@@ -82,6 +82,28 @@ impl AddressSpace {
         Some(pa)
     }
 
+    /// Amplia as permissões de uma página já mapeada (ex.: quando dois segmentos
+    /// do ELF dividem a mesma página, um só leitura e outro gravável).
+    pub fn add_perm(&mut self, va: usize, perm: Perm) {
+        unsafe {
+            let mut table = self.l1 as *mut Table;
+            for shift in [30, 21] {
+                let e = (*table).0[(va >> shift) & 511];
+                if e & VALID == 0 {
+                    return;
+                }
+                table = (e & ADDR_MASK) as *mut Table;
+            }
+            let leaf = &mut (*table).0[(va >> 12) & 511];
+            if perm.write {
+                *leaf &= !AP_RO;
+            }
+            if perm.exec {
+                *leaf &= !UXN;
+            }
+        }
+    }
+
     /// Endereço virtual de usuário -> físico (None se não mapeado).
     pub fn translate(&self, va: usize) -> Option<usize> {
         if !(USER_START..USER_END).contains(&va) {
@@ -133,6 +155,11 @@ impl AddressSpace {
             p += PAGE_SIZE;
         }
         true
+    }
+
+    /// Quantas páginas físicas este processo usa (dados + tabelas).
+    pub fn pages(&self) -> usize {
+        self.frames.len()
     }
 }
 

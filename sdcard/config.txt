@@ -1,9 +1,9 @@
-# config.txt do RustOS para o Raspberry Pi 500.
-# Vai na raiz da partição FAT do cartão SD, junto com rustos.img.
+# config.txt do LeanOS para o Raspberry Pi 500.
+# Vai na raiz da partição FAT do cartão SD, junto com leanos.img.
 
 [all]
 arm_64bit=1
-kernel=rustos.img
+kernel=leanos.img
 # Carrega o kernel onde o linker.ld espera.
 kernel_address=0x80000
 # Sem bordas pretas na imagem HDMI.

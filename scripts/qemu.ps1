@@ -15,7 +15,7 @@ if (-not $qemu -and (Test-Path 'C:\Program Files\qemu\qemu-system-aarch64.exe'))
 }
 if (-not $qemu) { throw "QEMU nao encontrado. Instale com: winget install SoftwareFreedomConservancy.QEMU" }
 
-$qemuArgs = @('-M', 'raspi4b', '-kernel', (Join-Path $root 'out\rustos-qemu.img'),
+$qemuArgs = @('-M', 'raspi4b', '-kernel', (Join-Path $root 'out\leanos-qemu.img'),
               '-dtb', (Join-Path $root 'out\qemu-raspi4b.dtb'), '-serial', 'stdio',
               '-drive', "file=$(Join-Path $root 'out\sd.img'),if=sd,format=raw")
 if ($Debug) { $qemuArgs += @('-s', '-S') }

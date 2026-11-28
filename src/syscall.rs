@@ -17,10 +17,17 @@ pub const SYS_UPTIME: u64 = 5; // uptime() -> milissegundos
 pub const SYS_CPU: u64 = 6; // cpu() -> número do core em que está rodando
 pub const SYS_READFILE: u64 = 7; // readfile(path, len, buf, buflen) -> bytes lidos
 pub const SYS_READDIR: u64 = 8; // readdir(path, len, buf, buflen) -> bytes ("nome\n"...)
-pub const SYS_SPAWN: u64 = 9; // spawn(path, len) -> pid
+pub const SYS_SPAWN: u64 = 9; // spawn(path, len, args, argslen) -> pid
 pub const SYS_GETCHAR: u64 = 10; // getchar() -> tecla, ou erro se não há nenhuma (não bloqueia)
+pub const SYS_WAIT: u64 = 11; // wait(pid) -> código de saída, ou RUNNING
+pub const SYS_PS: u64 = 12; // ps(buf, buflen) -> bytes (tabela de processos)
+pub const SYS_KILL: u64 = 13; // kill(pid) -> 0
+pub const SYS_REBOOT: u64 = 14; // reboot(modo): 0 = reiniciar, 1 = desligar
+pub const SYS_SYSINFO: u64 = 15; // sysinfo(buf, buflen) -> bytes (texto)
 
 const ERR: u64 = u64::MAX;
+/// Resposta do `wait` quando o processo ainda está rodando.
+const RUNNING: u64 = u64::MAX - 1;
 const MAX_PATH: usize = 256;
 
 /// Exceção síncrona vinda do EL0: syscall, ou o programa fez algo proibido.
@@ -58,8 +65,24 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_CPU => f.x[0] = crate::arch::core_id() as u64,
         SYS_READFILE => f.x[0] = sys_readfile(f, a[0], a[1], a[2], a[3]),
         SYS_READDIR => f.x[0] = sys_readdir(f, a[0], a[1], a[2], a[3]),
-        SYS_SPAWN => f.x[0] = sys_spawn(f, a[0], a[1]),
+        SYS_SPAWN => f.x[0] = sys_spawn(f, a[0], a[1], a[2], a[3]),
         SYS_GETCHAR => f.x[0] = crate::input::pop().map_or(ERR, |c| c as u64),
+        SYS_WAIT => {
+            f.x[0] = match task::wait_status(a[0] as u64) {
+                task::WaitStatus::Running => RUNNING,
+                task::WaitStatus::Exited(code) => code as u64,
+                task::WaitStatus::Unknown => ERR,
+            }
+        }
+        SYS_PS => f.x[0] = copy_out(f, task::ps_text().as_bytes(), a[0], a[1]),
+        SYS_KILL => f.x[0] = if task::kill(a[0] as u64) { 0 } else { ERR },
+        SYS_REBOOT => {
+            console::set_fg(0xFF, 0xD0, 0x60);
+            crate::println!("\n[kernel] {}...", if a[0] == 1 { "desligando" } else { "reiniciando" });
+            timer::delay_us(300_000);
+            if a[0] == 1 { crate::board::poweroff() } else { crate::board::reboot() }
+        }
+        SYS_SYSINFO => f.x[0] = copy_out(f, sysinfo_text().as_bytes(), a[0], a[1]),
         _ => f.x[0] = ERR,
     }
     frame
@@ -120,9 +143,36 @@ fn sys_readdir(f: &TrapFrame, path: usize, len: usize, buf: usize, buflen: usize
     copy_out(f, text.as_bytes(), buf, buflen)
 }
 
-fn sys_spawn(f: &TrapFrame, path: usize, len: usize) -> u64 {
+fn sys_spawn(f: &TrapFrame, path: usize, len: usize, args: usize, args_len: usize) -> u64 {
     let Some(path) = user_str(f, path, len) else { return ERR };
+    let args = if args_len == 0 { String::new() } else { user_str(f, args, args_len).unwrap_or_default() };
     let Ok(image) = fs::read_file(&path) else { return ERR };
     let name = path.rsplit('/').next().unwrap_or("?").to_ascii_lowercase();
-    task::spawn_user(&name, &image).unwrap_or(ERR)
+    task::spawn_user(&name, &image, args.as_bytes()).unwrap_or(ERR)
+}
+
+/// Texto do comando `info`.
+fn sysinfo_text() -> String {
+    use crate::{arch, board, drivers, mm, smp};
+    let secs = timer::uptime_us() / 1_000_000;
+    let (free, total) = mm::frame::stats();
+    let (heap_used, heap_free) = mm::heap::stats();
+    alloc::format!(
+        "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
+         RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\n",
+        board::NAME,
+        arch::cpu_name(),
+        smp::online(),
+        secs / 3600,
+        secs / 60 % 60,
+        secs % 60,
+        (free * mm::PAGE_SIZE) >> 20,
+        (total * mm::PAGE_SIZE) >> 20,
+        heap_used >> 10,
+        heap_free >> 10,
+        task::count(),
+        drivers::usb::keyboard_count(),
+        if fs::is_mounted() { "cartao SD (FAT32)" } else { "so os programas embutidos" },
+    )
 }

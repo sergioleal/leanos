@@ -117,6 +117,15 @@ impl Console {
         match ch {
             '\n' => self.newline(),
             '\r' => self.col = 0,
+            '\u{c}' => {
+                // Form feed: limpa a tela (menos a barra de status) e volta ao topo.
+                if let Some(fb) = &self.fb {
+                    let top = STATUS_ROWS * CELL_H;
+                    fb.fill_rect(0, top, fb.width, fb.height - top, self.bg);
+                }
+                self.col = 0;
+                self.row = STATUS_ROWS;
+            }
             '\u{8}' => {
                 // Backspace: volta uma coluna e apaga.
                 if self.col > 0 {

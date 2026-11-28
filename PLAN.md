@@ -1,4 +1,4 @@
-# RustOS — um SO do zero para o Raspberry Pi 500
+# LeanOS — um SO do zero para o Raspberry Pi 500
 
 **Objetivo:** aprender, construindo um kernel **monolítico simples**, em **modo texto**, escrito em **Rust**,
 que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI).
@@ -18,6 +18,7 @@ que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI
 | 5. Multicore (4 cores) | ✅ pronta | QEMU (spin table) + **Pi 500 (PSCI)** |
 | 6. Cartão SD + FAT32 | ✅ leitura pronta (escrita pendente) | QEMU raspi4b + **Pi 500** |
 | 7. Teclado USB (PCIe + xHCI + HID) | ✅ pronta | QEMU virt + **Pi 500 (teclado interno)** |
+| 8. Shell e userland | ✅ pronta (correção de cache aguardando reteste no Pi) | QEMU virt + **Pi 500** |
 
 **Primeiro boot no Pi 500 real (2026-11-28):** fases 1–6 funcionando. Confirmados no hardware: mailbox
 (`0x10_7C01_3880`), GIC (`0x10_7FFF_9000`), SDHCI (`0x10_00FF_F000`, com o clock base assumido),
@@ -94,7 +95,7 @@ usb0) digitou no programa `eco`. Como chegamos lá:
 ### Como o boot acontece
 
 1. A EEPROM liga, lê a partição FAT do cartão SD e processa o `config.txt`.
-2. O firmware (que inclui o TF-A em EL3) carrega o nosso `rustos.img` no endereço `0x80000`.
+2. O firmware (que inclui o TF-A em EL3) carrega o nosso `leanos.img` no endereço `0x80000`.
 3. Só o **core 0** pula para `_start`, em **EL2**, com o endereço do device tree em `x0`.
    Os cores 1–3 ficam presos no firmware (PSCI) até pedirmos para acordá-los (fase 6).
 
@@ -166,7 +167,7 @@ trabalha algumas horas por semana.
 - [ ] Cartão SD dedicado, formatado em FAT32 (ou gravado com Raspberry Pi OS Lite pelo Imager)
 - [ ] Ler: *Learn the Architecture* da ARM: "AArch64 Exception model" e "AArch64 memory management"
 
-**Pronto quando:** `scripts/build.ps1` gera `out/rustos.img` sem erro.
+**Pronto quando:** `scripts/build.ps1` gera `out/leanos.img` sem erro.
 
 ### Fase 1: hello, HDMI (1–2 semanas) ← **o esqueleto já faz isto**
 - [x] `_start` em assembly: identifica o core, sai de EL2 para EL1, monta a pilha, zera o BSS
@@ -244,18 +245,33 @@ num loop infinito não trava o sistema.
 
 **Pronto quando:** você digita no teclado do próprio Pi 500 e as letras aparecem na tela.
 
-### Fase 8: userland e shell (2–4 semanas)
-- [ ] Uma "libc" mínima em Rust para os programas de usuário (crate `ulib`)
-- [ ] Shell: `ls`, `cat`, `echo`, `ps`, `uptime`, `clear`, `reboot`
-- [ ] `reboot` e `poweroff` via PSCI
+### Fase 8: userland e shell (2–4 semanas) ✅
+- [x] "libc" mínima em Rust para os programas de usuário (`ulib`), com argumentos (`ulib::args()`)
+- [x] Shell `sh` (`user/src/bin/sh.rs`): `help`, `ls`, `cd`, `pwd`, `cat`, `echo`, `ps`, `kill`,
+      `info`, `uptime`, `clear`, `reboot`, `poweroff`, `exit`; roda `/BIN/<NOME>`; `&` = segundo plano;
+      histórico com setas, Ctrl+C, Ctrl+L
+- [x] Syscalls `wait`, `ps`, `kill`, `sysinfo`, `reboot` (PSCI no Pi 500 e na virt, watchdog no raspi4b)
+- [x] O kernel age como "init": inicia o shell e o reabre se ele terminar
+- [x] "initramfs": programas embutidos no kernel aparecem em `/BIN` sem cartão (QEMU virt)
+- [ ] Descritores de arquivo (`open`/`read`/`close`), escrita no FAT32, pipes (`|`), argumentos múltiplos (argv)
 
 **Marco final:** liga o Pi 500, aparece um prompt, você digita comandos. Um SO de verdade, seu.
+**Atingido em 2026-11-28** no Pi 500 real: `help`, `ls`, `info`, `hello`, `ps` e `reboot` funcionando.
+
+> **Lições da fase 8 (Pi real):**
+> - *Carregador de ELF:* a `.bss` dividia página com a `.rodata` e herdava "somente leitura".
+>   Agora as permissões de segmentos na mesma página são somadas, e o linker script separa as páginas.
+> - *Cache de instruções:* `spin &` logo depois de `hello` saltou para um endereço lixo. O `spin`
+>   reaproveitou páginas físicas do `hello`, e o cache de instruções ainda tinha o código antigo
+>   (no ARM, os caches de dados e de instruções não são coerentes entre si). Depois de copiar código,
+>   o carregador agora faz `dc cvau` + `ic ialluis` (`mmu::sync_icache`). O QEMU não emula caches,
+>   então esse tipo de bug só aparece no hardware.
 
 ---
 
 ## Release 2: equipamentos de música
 
-Objetivo: o RustOS reconhecer e usar o seu setup de música, ligado nas portas USB do Pi 500.
+Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas USB do Pi 500.
 
 | Equipamento | Tipo USB (provável) | O que o kernel precisa |
 |---|---|---|
@@ -312,7 +328,7 @@ modo gráfico com janelas · portar um joguinho.
   (periféricos em `0x3F00_0000` / `0xFE00_0000`). No BCM2712 o mailbox fica em `0x10_7C01_3880`.
   Em caso de dúvida, a fonte da verdade é o device tree `bcm2712.dtsi` do kernel Linux da
   Raspberry Pi.
-- **Tela preta no Pi real:** confira se o `rustos.img` e o `config.txt` estão na raiz da partição
+- **Tela preta no Pi real:** confira se o `leanos.img` e o `config.txt` estão na raiz da partição
   FAT. Se o LED de atividade piscar num padrão repetido, é o código de erro do bootloader
   (veja a documentação oficial de "LED warning flash codes").
 

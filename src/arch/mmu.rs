@@ -155,6 +155,25 @@ pub fn switch_table(l1_phys: usize) {
     }
 }
 
+/// Torna código recém-escrito na memória visível para a busca de instruções.
+///
+/// No ARM os caches de dados e de instruções NÃO são coerentes entre si: o
+/// carregador de ELF escreve o programa pelo cache de dados, mas a CPU busca
+/// instruções pelo cache de instruções, que pode ainda ter o código ANTIGO
+/// daquelas páginas físicas (ex.: de um programa que acabou de terminar).
+/// Lição do Pi 500 real: `spin &` logo depois de `hello` saltou para lixo.
+/// Sequência padrão: limpar o cache de dados até o "ponto de unificação"
+/// e invalidar o cache de instruções de todos os cores.
+pub fn sync_icache(addr: usize, len: usize) {
+    const LINE: usize = 64;
+    let mut a = addr & !(LINE - 1);
+    while a < addr + len {
+        unsafe { asm!("dc cvau, {}", in(reg) a) };
+        a += LINE;
+    }
+    unsafe { asm!("dsb ish", "ic ialluis", "dsb ish", "isb") };
+}
+
 /// Limpa e invalida uma faixa no cache de dados (para memória compartilhada
 /// com a GPU/firmware ou com DMA de periféricos).
 pub fn dcache_clean_invalidate(addr: usize, len: usize) {

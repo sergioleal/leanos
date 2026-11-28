@@ -18,9 +18,27 @@ fn psci_cpu_on(mpidr: u64, entry: usize) -> bool {
     ret == 0
 }
 
+/// PSCI SYSTEM_RESET / SYSTEM_OFF: pede ao firmware para reiniciar/desligar.
+#[allow(dead_code)]
+fn psci_system(func: u32) -> ! {
+    unsafe { core::arch::asm!("smc #0", in("x0") func as u64) };
+    crate::arch::halt() // se o firmware não atender, ao menos para aqui
+}
+#[allow(dead_code)]
+const PSCI_SYSTEM_OFF: u32 = 0x8400_0008;
+#[allow(dead_code)]
+const PSCI_SYSTEM_RESET: u32 = 0x8400_0009;
+
 #[cfg(not(any(feature = "board_qemu", feature = "board_virt")))]
 mod imp {
     use super::*;
+
+    pub fn reboot() -> ! {
+        psci_system(PSCI_SYSTEM_RESET)
+    }
+    pub fn poweroff() -> ! {
+        psci_system(PSCI_SYSTEM_OFF)
+    }
     pub const NAME: &str = "Raspberry Pi 500 (BCM2712)";
 
     /// Mailbox do VideoCore. bcm2712.dtsi: mailbox@7c013880, com o
@@ -75,6 +93,23 @@ mod imp {
 #[cfg(feature = "board_qemu")]
 mod imp {
     use super::*;
+
+    /// Sem PSCI no QEMU raspi4b: usa o watchdog do BCM2711 (PM_WDOG/PM_RSTC).
+    pub fn reboot() -> ! {
+        const PM_RSTC: usize = 0xFE10_001C;
+        const PM_WDOG: usize = 0xFE10_0024;
+        const PASSWORD: u32 = 0x5A00_0000;
+        unsafe {
+            core::ptr::write_volatile(PM_WDOG as *mut u32, PASSWORD | 10);
+            let rstc = core::ptr::read_volatile(PM_RSTC as *const u32);
+            core::ptr::write_volatile(PM_RSTC as *mut u32, PASSWORD | (rstc & !0x30) | 0x20);
+        }
+        crate::arch::halt()
+    }
+    pub fn poweroff() -> ! {
+        crate::arch::irq_disable();
+        crate::arch::halt()
+    }
     pub const NAME: &str = "QEMU raspi4b (BCM2711)";
     pub const MAILBOX_BASE: usize = 0xFE00_B880;
     pub const GICD_BASE: usize = 0xFF84_1000;
@@ -117,6 +152,13 @@ mod imp {
 #[cfg(feature = "board_virt")]
 mod imp {
     use super::*;
+
+    pub fn reboot() -> ! {
+        psci_system(PSCI_SYSTEM_RESET)
+    }
+    pub fn poweroff() -> ! {
+        psci_system(PSCI_SYSTEM_OFF)
+    }
     pub const NAME: &str = "QEMU virt (PCIe + USB xHCI)";
     /// Não existe VideoCore aqui (a tela vem do ramfb).
     #[allow(dead_code)]

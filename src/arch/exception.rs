@@ -73,7 +73,7 @@ pub fn describe(frame: &TrapFrame) -> (&'static str, &'static str) {
     (ec_name(ec), detail)
 }
 
-/// Mostra a "tela azul" do RustOS e trava.
+/// Mostra a "tela azul" do LeanOS e trava.
 pub fn fatal(frame: &TrapFrame, kind: u64) -> ! {
     console::force_unlock();
     console::set_fg(0xFF, 0x60, 0x60);

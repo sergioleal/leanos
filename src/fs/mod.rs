@@ -6,6 +6,7 @@
 //! Melhorias futuras: DMA + interrupção, cache de blocos, escrita.
 
 pub mod fat32;
+pub mod initramfs;
 
 use crate::board;
 use crate::drivers::sdhci::{SdError, Sdhci};
@@ -58,15 +59,36 @@ pub fn is_mounted() -> bool {
     FS.lock(|f| f.is_some())
 }
 
+/// Lê um arquivo do cartão; se não existir lá, tenta os programas embutidos.
 pub fn read_file(path: &str) -> Result<Vec<u8>, &'static str> {
-    FS.lock(|f| {
+    let from_sd = FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let entry = fs.lookup(path)?;
         fs.read_file(&entry)
-    })
+    });
+    match from_sd {
+        Ok(data) => Ok(data),
+        Err(e) => initramfs::lookup(path).map(|d| d.to_vec()).ok_or(e),
+    }
 }
 
 pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
+    if !is_mounted() {
+        // Sem cartão: só existe / com BIN/ dentro, e os programas embutidos.
+        let entry = |name: &str, is_dir: bool, size: usize| DirEntry {
+            name: name.into(),
+            is_dir,
+            cluster: 0,
+            size: size as u32,
+        };
+        return match path.trim_matches('/') {
+            "" => Ok(alloc::vec![entry("BIN", true, 0)]),
+            p if p.eq_ignore_ascii_case("BIN") => {
+                Ok(initramfs::FILES.iter().map(|(n, d)| entry(n, false, d.len())).collect())
+            }
+            _ => Err("diretorio nao encontrado"),
+        };
+    }
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let cluster = if path.trim_matches('/').is_empty() {

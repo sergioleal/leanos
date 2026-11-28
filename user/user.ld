@@ -16,7 +16,8 @@ SECTIONS
         *(.data .data.*)
         *(.got .got.*)
     }
-    .bss : ALIGN(16) {
+    /* Página própria: dados graváveis nunca dividem página com .rodata. */
+    .bss : ALIGN(4096) {
         *(.bss .bss.*)
         *(COMMON)
     }

@@ -32,13 +32,13 @@ Set-U32 454 $partStart; Set-U32 458 $partSectors
 $img[510] = 0x55; $img[511] = 0xAA
 
 # --- Setor de boot (BPB) ------------------------------------------------------
-Set-Bytes $vol ([byte[]](0xEB, 0x58, 0x90)); Set-Bytes ($vol + 3) (Ascii 'RUSTOS  ')
+Set-Bytes $vol ([byte[]](0xEB, 0x58, 0x90)); Set-Bytes ($vol + 3) (Ascii 'LEANOS  ')
 Set-U16 ($vol + 11) 512; $img[$vol + 13] = $spc; Set-U16 ($vol + 14) $rsvd; $img[$vol + 16] = $nfats
 $img[$vol + 21] = 0xF8; Set-U16 ($vol + 24) 63; Set-U16 ($vol + 26) 255
 Set-U32 ($vol + 28) $partStart; Set-U32 ($vol + 32) $partSectors; Set-U32 ($vol + 36) $fatsz
 Set-U32 ($vol + 44) 2; Set-U16 ($vol + 48) 1; Set-U16 ($vol + 50) 6
 $img[$vol + 64] = 0x80; $img[$vol + 66] = 0x29; Set-U32 ($vol + 67) 0x52555354
-Set-Bytes ($vol + 71) (Ascii 'RUSTOS     '); Set-Bytes ($vol + 82) (Ascii 'FAT32   ')
+Set-Bytes ($vol + 71) (Ascii 'LEANOS     '); Set-Bytes ($vol + 82) (Ascii 'FAT32   ')
 $img[$vol + 510] = 0x55; $img[$vol + 511] = 0xAA
 [Array]::Copy($img, $vol, $img, $vol + 6 * 512, 512)   # cópia de segurança do setor de boot
 
@@ -83,12 +83,12 @@ function Write-File([byte[]]$data) {
 $root = New-Chain 512           # cluster 2 (RootClus no BPB)
 $bin = New-Chain 1024           # /BIN (2 clusters = até 32 entradas)
 
-$leiame = (Ascii "Ola! Este arquivo veio do cartao SD, lido pelo driver SDHCI`ne pelo sistema de arquivos FAT32 do RustOS.`n")
+$leiame = (Ascii "Ola! Este arquivo veio do cartao SD, lido pelo driver SDHCI`ne pelo sistema de arquivos FAT32 do LeanOS.`n")
 $leiameC = Write-File $leiame
 
 $binEntries = New-Object System.Collections.Generic.List[byte[]]
 $binEntries.Add((New-Entry '.' '' 0x10 $bin 0)); $binEntries.Add((New-Entry '..' '' 0x10 0 0))
-foreach ($prog in 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
+foreach ($prog in 'sh', 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
     $path = Join-Path $UserDir $prog
     if (-not (Test-Path $path)) { throw "programa nao encontrado: $path (rode scripts\build.ps1 antes)" }
     $data = [IO.File]::ReadAllBytes($path)
@@ -99,7 +99,7 @@ $o = Get-ClusterOffset $bin
 foreach ($e in $binEntries) { Set-Bytes $o $e; $o += 32 }
 
 $o = Get-ClusterOffset $root
-Set-Bytes $o (New-Entry 'RUSTOS' '' 0x08 0 0); $o += 32        # rótulo do volume
+Set-Bytes $o (New-Entry 'LEANOS' '' 0x08 0 0); $o += 32        # rótulo do volume
 Set-Bytes $o (New-Entry 'LEIAME' 'TXT' 0x20 $leiameC $leiame.Length); $o += 32
 Set-Bytes $o (New-Entry 'BIN' '' 0x10 $bin 0); $o += 32
 

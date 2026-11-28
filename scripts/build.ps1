@@ -1,7 +1,7 @@
 # Compila o kernel e gera a imagem binária crua que o firmware/QEMU carrega.
-#   .\scripts\build.ps1            -> out\rustos.img       (Raspberry Pi 500)
-#   .\scripts\build.ps1 -Board qemu -> out\rustos-qemu.img (QEMU raspi4b)
-#   .\scripts\build.ps1 -Board virt -> out\rustos-virt.img (QEMU virt: PCIe + USB)
+#   .\scripts\build.ps1            -> out\leanos.img       (Raspberry Pi 500)
+#   .\scripts\build.ps1 -Board qemu -> out\leanos-qemu.img (QEMU raspi4b)
+#   .\scripts\build.ps1 -Board virt -> out\leanos-virt.img (QEMU virt: PCIe + USB)
 param(
     [ValidateSet('pi500', 'qemu', 'virt')]
     [string]$Board = 'pi500',
@@ -33,9 +33,9 @@ $hostTriple = ((& rustc -vV) | Select-String '^host: ').ToString().Substring(6).
 $objcopy = Join-Path $sysroot "lib\rustlib\$hostTriple\bin\llvm-objcopy.exe"
 if (-not (Test-Path $objcopy)) { throw "llvm-objcopy nao encontrado em $objcopy (rustup component add llvm-tools)" }
 
-$elf = Join-Path $root 'target\aarch64-unknown-none-softfloat\release\rustos'
+$elf = Join-Path $root 'target\aarch64-unknown-none-softfloat\release\leanos'
 New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
-$img = switch ($Board) { 'qemu' { 'out\rustos-qemu.img' } 'virt' { 'out\rustos-virt.img' } default { 'out\rustos.img' } }
+$img = switch ($Board) { 'qemu' { 'out\leanos-qemu.img' } 'virt' { 'out\leanos-virt.img' } default { 'out\leanos.img' } }
 & $objcopy -O binary $elf (Join-Path $root $img)
 if ($LASTEXITCODE -ne 0) { throw "objcopy falhou" }
 
@@ -43,5 +43,5 @@ $size = (Get-Item (Join-Path $root $img)).Length
 Write-Host "OK: $img ($size bytes)"
 if ($Board -eq 'qemu') { & (Join-Path $PSScriptRoot 'make-sd-image.ps1') }
 if ($Board -eq 'pi500') {
-    Write-Host "Copie out\rustos.img e sdcard\config.txt para a raiz da particao FAT do cartao SD."
+    Write-Host "Copie out\leanos.img e sdcard\config.txt para a raiz da particao FAT do cartao SD."
 }

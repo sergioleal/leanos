@@ -1,9 +1,10 @@
-//! ulib: a "libc" mínima dos programas do RustOS.
+//! ulib: a "libc" mínima dos programas do LeanOS.
 
 #![no_std]
 
 use core::arch::asm;
 use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod sys {
     //! Números das syscalls (iguais aos de src/syscall.rs no kernel).
@@ -18,6 +19,76 @@ pub mod sys {
     pub const READDIR: u64 = 8;
     pub const SPAWN: u64 = 9;
     pub const GETCHAR: u64 = 10;
+    pub const WAIT: u64 = 11;
+    pub const PS: u64 = 12;
+    pub const KILL: u64 = 13;
+    pub const REBOOT: u64 = 14;
+    pub const SYSINFO: u64 = 15;
+}
+
+/// Códigos que o teclado manda para as setas (acima de 0x7F, fora do ASCII).
+pub const KEY_UP: u8 = 0x80;
+pub const KEY_DOWN: u8 = 0x81;
+pub const KEY_LEFT: u8 = 0x82;
+pub const KEY_RIGHT: u8 = 0x83;
+
+const RUNNING: u64 = u64::MAX - 1;
+
+// Argumentos do programa: o kernel passa endereço e tamanho em x0/x1 no _start.
+static ARGS_PTR: AtomicUsize = AtomicUsize::new(0);
+static ARGS_LEN: AtomicUsize = AtomicUsize::new(0);
+
+#[doc(hidden)]
+pub fn set_args(ptr: usize, len: usize) {
+    ARGS_PTR.store(ptr, Ordering::Relaxed);
+    ARGS_LEN.store(len, Ordering::Relaxed);
+}
+
+/// Texto passado ao programa (ex.: "cat /LEIAME.TXT" -> "/LEIAME.TXT").
+pub fn args() -> &'static str {
+    let (p, n) = (ARGS_PTR.load(Ordering::Relaxed), ARGS_LEN.load(Ordering::Relaxed));
+    if p == 0 || n == 0 {
+        return "";
+    }
+    core::str::from_utf8(unsafe { core::slice::from_raw_parts(p as *const u8, n) }).unwrap_or("")
+}
+
+/// Espera o processo `pid` terminar. Retorna o código de saída
+/// (None se o pid não existe).
+pub fn wait(pid: u64) -> Option<i64> {
+    loop {
+        match syscall(sys::WAIT, pid, 0) {
+            RUNNING => sleep(20),
+            ERR => return None,
+            code => return Some(code as i64),
+        }
+    }
+}
+
+/// Tabela de processos em texto.
+pub fn ps<'a>(buf: &'a mut [u8]) -> &'a str {
+    let r = syscall(sys::PS, buf.as_mut_ptr() as u64, buf.len() as u64);
+    if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
+}
+
+/// Informações do sistema em texto.
+pub fn sysinfo<'a>(buf: &'a mut [u8]) -> &'a str {
+    let r = syscall(sys::SYSINFO, buf.as_mut_ptr() as u64, buf.len() as u64);
+    if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
+}
+
+pub fn kill(pid: u64) -> bool {
+    syscall(sys::KILL, pid, 0) != ERR
+}
+
+pub fn reboot() -> ! {
+    syscall(sys::REBOOT, 0, 0);
+    loop {}
+}
+
+pub fn poweroff() -> ! {
+    syscall(sys::REBOOT, 1, 0);
+    loop {}
 }
 
 /// Tenta ler uma tecla; `None` se ninguém digitou nada.
@@ -70,9 +141,9 @@ pub fn readdir<'a>(path: &str, buf: &'a mut [u8]) -> Option<&'a str> {
     core::str::from_utf8(&buf[..r as usize]).ok()
 }
 
-/// Inicia um programa do cartão. Retorna o pid.
-pub fn spawn(path: &str) -> Option<u64> {
-    let r = syscall(sys::SPAWN, path.as_ptr() as u64, path.len() as u64);
+/// Inicia um programa (do cartão ou embutido), passando `args`. Retorna o pid.
+pub fn spawn(path: &str, args: &str) -> Option<u64> {
+    let r = syscall4(sys::SPAWN, path.as_ptr() as u64, path.len() as u64, args.as_ptr() as u64, args.len() as u64);
     (r != ERR).then_some(r)
 }
 
@@ -162,7 +233,8 @@ macro_rules! entry {
     ($main:path) => {
         #[unsafe(no_mangle)]
         #[unsafe(link_section = ".text.start")]
-        pub extern "C" fn _start() -> ! {
+        pub extern "C" fn _start(args_ptr: usize, args_len: usize) -> ! {
+            $crate::set_args(args_ptr, args_len);
             $main();
             $crate::exit(0)
         }

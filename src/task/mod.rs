@@ -44,6 +44,9 @@ pub struct Thread {
     idle_core: Option<usize>,
     pub last_core: usize,
     pub cpu_ticks: u64,
+    /// Pediram para matar esta thread enquanto ela rodava em outro core:
+    /// ela morre no próximo tick daquele core.
+    kill_pending: bool,
 }
 
 // SAFETY: os ponteiros brutos só são usados com a trava do escalonador.
@@ -55,6 +58,9 @@ struct Scheduler {
     current: [u64; MAX_CORES],
     active_table: [usize; MAX_CORES],
     next_id: u64,
+    /// (id, código de saída) das threads já recolhidas, para o `wait` achar
+    /// mesmo depois que a memória da thread foi liberada. Guarda as últimas 64.
+    exited: Vec<(u64, i64)>,
 }
 
 static SCHED: SpinLock<Scheduler> = SpinLock::new(Scheduler {
@@ -62,7 +68,15 @@ static SCHED: SpinLock<Scheduler> = SpinLock::new(Scheduler {
     current: [u64::MAX; MAX_CORES],
     active_table: [0; MAX_CORES],
     next_id: 0,
+    exited: Vec::new(),
 });
+
+/// Resultado de esperar um processo.
+pub enum WaitStatus {
+    Running,
+    Exited(i64),
+    Unknown,
+}
 
 fn new_thread(id: u64, name: String, state: State) -> Thread {
     Thread {
@@ -75,6 +89,7 @@ fn new_thread(id: u64, name: String, state: State) -> Thread {
         idle_core: None,
         last_core: 0,
         cpu_ticks: 0,
+        kill_pending: false,
     }
 }
 
@@ -134,18 +149,30 @@ pub fn spawn_kernel(name: &str, entry: extern "C" fn(usize), arg: usize) -> Opti
 }
 
 /// Cria um processo de usuário a partir de um executável ELF.
-pub fn spawn_user(name: &str, image: &[u8]) -> Result<u64, &'static str> {
+/// `args` (texto, até 255 bytes) é copiado para o topo da pilha do processo;
+/// o programa recebe o endereço em x0 e o tamanho em x1 (veja ulib::args).
+pub fn spawn_user(name: &str, image: &[u8], args: &[u8]) -> Result<u64, &'static str> {
     let mut space = AddressSpace::new().ok_or("sem memoria")?;
     let entry = elf::load(image, &mut space)?;
     let rw = Perm { write: true, exec: false };
     for i in 1..=USER_STACK_PAGES {
         space.alloc_page(USER_STACK_TOP - i * PAGE_SIZE, rw).ok_or("sem memoria")?;
     }
+    // Argumentos no topo da pilha: escritos pelo endereço físico, porque a
+    // tabela de páginas ativa agora é a de quem chamou, não a do processo novo.
+    let args = &args[..args.len().min(255)];
+    let args_va = USER_STACK_TOP - 256;
+    for (i, &b) in args.iter().enumerate() {
+        let pa = space.translate(args_va + i).ok_or("pilha nao mapeada")?;
+        unsafe { core::ptr::write_volatile(pa as *mut u8, b) };
+    }
     let (kstack, f) = new_kstack().ok_or("sem memoria")?;
     unsafe {
         (*f).elr = entry as u64;
         (*f).spsr = SPSR_EL0T;
-        (*f).sp_el0 = USER_STACK_TOP as u64;
+        (*f).sp_el0 = args_va as u64 - 16; // pilha começa abaixo dos argumentos
+        (*f).x[0] = args_va as u64;
+        (*f).x[1] = args.len() as u64;
     }
     Ok(add_thread(name, f, kstack, Some(space)))
 }
@@ -210,6 +237,12 @@ impl Scheduler {
             let t = &self.threads[i];
             if matches!(t.state, State::Dead { .. }) && !running.contains(&t.id) {
                 let t = self.threads.remove(i);
+                if let State::Dead { code } = t.state {
+                    if self.exited.len() >= 64 {
+                        self.exited.remove(0);
+                    }
+                    self.exited.push((t.id, code));
+                }
                 if t.kstack != 0 {
                     free_kstack(t.kstack);
                 }
@@ -230,6 +263,9 @@ pub fn on_tick(frame: *mut TrapFrame) -> *mut TrapFrame {
         }
         let cur = s.current_index(core);
         s.threads[cur].cpu_ticks += 1;
+        if s.threads[cur].kill_pending {
+            s.threads[cur].state = State::Dead { code: -9 };
+        }
         if core == 0 {
             let now = timer::ticks();
             for t in s.threads.iter_mut() {
@@ -270,6 +306,71 @@ pub fn exit_current(frame: *mut TrapFrame, code: i64) -> *mut TrapFrame {
             s.threads[cur].state = State::Dead { code };
         }
         s.switch(core, frame)
+    })
+}
+
+/// Situação de um processo (para a syscall `wait`).
+pub fn wait_status(id: u64) -> WaitStatus {
+    SCHED.lock(|s| {
+        if let Some(t) = s.threads.iter().find(|t| t.id == id) {
+            return match t.state {
+                State::Dead { code } => WaitStatus::Exited(code),
+                _ => WaitStatus::Running,
+            };
+        }
+        match s.exited.iter().rev().find(|(i, _)| *i == id) {
+            Some(&(_, code)) => WaitStatus::Exited(code),
+            None => WaitStatus::Unknown,
+        }
+    })
+}
+
+/// Mata um processo de usuário (threads de kernel e idle são protegidas).
+pub fn kill(id: u64) -> bool {
+    SCHED.lock(|s| {
+        let running = s.current.contains(&id);
+        let Some(t) = s.threads.iter_mut().find(|t| t.id == id) else { return false };
+        if t.space.is_none() || matches!(t.state, State::Dead { .. }) {
+            return false;
+        }
+        if running {
+            t.kill_pending = true; // morre no próximo tick do core onde está
+        } else {
+            t.state = State::Dead { code: -9 };
+        }
+        true
+    })
+}
+
+/// Tabela de processos em texto, para o comando `ps`.
+pub fn ps_text() -> String {
+    SCHED.lock(|s| {
+        let mut out = String::from("  PID NOME      ESTADO     CORE   CPU(s)  MEM(KiB)\n");
+        for t in &s.threads {
+            if t.idle_core.is_some() {
+                continue;
+            }
+            let state = match t.state {
+                State::Ready => "pronto",
+                State::Running => "rodando",
+                State::Sleeping { .. } => "dormindo",
+                State::Dead { .. } => "morto",
+            };
+            let kind = if t.space.is_some() { "" } else { " [k]" };
+            let mem = t.space.as_ref().map_or(0, |a| a.pages() * PAGE_SIZE / 1024);
+            out.push_str(&format!(
+                "{:>5} {:<9} {:<10} {:>4} {:>8}.{:02} {:>9}{}\n",
+                t.id,
+                t.name,
+                state,
+                t.last_core,
+                t.cpu_ticks / timer::TICK_HZ,
+                t.cpu_ticks % timer::TICK_HZ,
+                mem,
+                kind
+            ));
+        }
+        out
     })
 }
 

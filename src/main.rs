@@ -1,4 +1,4 @@
-//! RustOS: kernel monolítico de estudo para o Raspberry Pi 500.
+//! LeanOS: kernel monolítico de estudo para o Raspberry Pi 500.
 
 #![no_std] // sem biblioteca padrão: não existe sistema operacional por baixo
 #![no_main] // quem chama o kernel é o boot.s, não um runtime
@@ -31,7 +31,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     let screen = console::init();
     arch::exception::init();
 
-    title(&alloc_free_str("RustOS v", env!("CARGO_PKG_VERSION")));
+    title(&alloc_free_str("LeanOS v", env!("CARGO_PKG_VERSION")));
     println!("Placa      : {}", board::NAME);
     match screen {
         Some((w, h, bpp)) => println!("Tela       : {w}x{h}, {bpp} bpp"),
@@ -91,25 +91,8 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     if drivers::usb::keyboard_count() > 0 {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
-    if fs::is_mounted() {
-        // Programas lidos do cartão.
-        for path in SD_PROGRAMS {
-            match fs::read_file(path).map_err(|e| e.into()).and_then(|img| {
-                task::spawn_user(&path[5..].to_ascii_lowercase(), &img).map(|pid| (pid, img.len()))
-            }) {
-                Ok((pid, size)) => println!("Processo   : {path} do cartao (pid {pid}, {} KiB)", size >> 10),
-                Err(e) => println!("Processo   : {path} falhou: {e}"),
-            }
-        }
-    } else {
-        // Sem cartão: programas embutidos no kernel.
-        for (name, image) in USER_PROGRAMS {
-            match task::spawn_user(name, image) {
-                Ok(pid) => println!("Processo   : {name} embutido (pid {pid}, {} KiB)", image.len() >> 10),
-                Err(e) => println!("Processo   : {name} falhou: {e}"),
-            }
-        }
-    }
+    // --- Fase 8: o primeiro processo é o shell ------------------------
+    let mut shell = start_shell();
 
     // --- Fase 2: interrupções ----------------------------------------
     gic::init();
@@ -125,7 +108,8 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     arch::irq_enable();
 
     // Daqui em diante este é a thread "idle" do core 0: só roda quando ninguém
-    // mais quer a CPU. Dorme em wfi e atualiza a barra de status a cada segundo.
+    // mais quer a CPU. Dorme em wfi, atualiza a barra de status a cada segundo
+    // e, como um "init", reinicia o shell se ele terminar (comando `exit`).
     let mut last = u64::MAX;
     let mut last_idle = task::idle_ticks();
     loop {
@@ -136,22 +120,26 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
             let idle = task::idle_ticks();
             update_status_bar(secs, &last_idle, &idle);
             last_idle = idle;
+            if let Some(pid) = shell {
+                if !matches!(task::wait_status(pid), task::WaitStatus::Running) {
+                    shell = start_shell();
+                }
+            }
         }
     }
 }
 
-/// Programas iniciados a partir do cartão SD, se houver.
-/// (Os outros programas continuam em /BIN; poucos aqui para a tela não rolar
-/// e esconder as mensagens do boot.)
-const SD_PROGRAMS: &[&str] = &["/BIN/CAT", "/BIN/ECO"];
-
-/// Executáveis embutidos no kernel: usados quando não há cartão SD.
-const USER_PROGRAMS: &[(&str, &[u8])] = &[
-    ("hello", include_bytes!(concat!(env!("USER_BIN_DIR"), "/hello"))),
-    ("spin", include_bytes!(concat!(env!("USER_BIN_DIR"), "/spin"))),
-    ("crash", include_bytes!(concat!(env!("USER_BIN_DIR"), "/crash"))),
-    ("eco", include_bytes!(concat!(env!("USER_BIN_DIR"), "/eco"))),
-];
+/// Carrega /BIN/SH (do cartão ou embutido) e o inicia. Retorna o pid.
+fn start_shell() -> Option<u64> {
+    let result = fs::read_file("/BIN/SH").and_then(|img| task::spawn_user("sh", &img, b""));
+    match result {
+        Ok(pid) => Some(pid),
+        Err(e) => {
+            println!("Shell      : falhou ao iniciar /BIN/SH: {e}");
+            None
+        }
+    }
+}
 
 fn update_status_bar(secs: u64, idle_before: &[u64], idle_now: &[u64]) {
     let (free, _) = mm::frame::stats();
@@ -163,7 +151,7 @@ fn update_status_bar(secs: u64, idle_before: &[u64], idle_now: &[u64]) {
         cpu.push_str(&format!(" {busy:>3}%"));
     }
     console::status(&format!(
-        " RustOS  {:02}:{:02}:{:02}  threads {}  RAM livre {} MiB  CPU{}",
+        " LeanOS  {:02}:{:02}:{:02}  threads {}  RAM livre {} MiB  CPU{}",
         secs / 3600,
         secs / 60 % 60,
         secs % 60,

@@ -36,7 +36,7 @@ function Cells([uint32[]]$cells) {
 
 Begin-Node ''
 Add-Prop 'compatible' (Str 'raspberrypi,4-model-b')
-Add-Prop 'model' (Str 'RustOS QEMU raspi4b')
+Add-Prop 'model' (Str 'LeanOS QEMU raspi4b')
 Add-Prop '#address-cells' (Cells 2)
 Add-Prop '#size-cells' (Cells 1)
 Begin-Node 'chosen'; End-Node

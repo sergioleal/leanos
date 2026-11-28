@@ -12,8 +12,21 @@ param(
     [switch]$NoSd,         # roda sem cartão SD (testa os programas embutidos)
     # Teclas para o comando "sendkey" do monitor (ex.: 'a', 'shift-a', 'spc', 'ret'),
     # enviadas depois de $Seconds; o screenshot é tirado 2 s depois.
-    [string[]]$Keys = @()
+    [string[]]$Keys = @(),
+    # Texto para digitar (convertido em teclas); '|' vira Enter.
+    # Ex.: -Type 'help|ls /BIN|'
+    [string]$Type = ''
 )
+
+# Converte texto em nomes de tecla do QEMU (layout US).
+$special = @{ ' ' = 'spc'; '|' = 'ret'; '/' = 'slash'; '.' = 'dot'; '-' = 'minus'; '&' = 'shift-7';
+              '_' = 'shift-minus'; ',' = 'comma'; '=' = 'equal'; ':' = 'shift-semicolon' }
+foreach ($ch in $Type.ToCharArray()) {
+    $s = [string]$ch
+    if ($special.ContainsKey($s)) { $Keys += $special[$s] }
+    elseif ($s -cmatch '[A-Z]') { $Keys += "shift-$($s.ToLower())" }
+    else { $Keys += $s }
+}
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'out'
@@ -29,7 +42,7 @@ $qemu = (Get-Command qemu-system-aarch64 -ErrorAction SilentlyContinue).Source
 if (-not $qemu) { $qemu = 'C:\Program Files\qemu\qemu-system-aarch64.exe' }
 
 # O monitor do QEMU não lida bem com espaços no caminho: usa uma pasta temporária.
-$tmp = Join-Path ([IO.Path]::GetTempPath()) 'rustos-qemu'
+$tmp = Join-Path ([IO.Path]::GetTempPath()) 'leanos-qemu'
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $tmpShort = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($tmp).ShortPath -replace '\\', '/'
 Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
@@ -40,10 +53,10 @@ if ($Board -eq 'virt') {
     # virt: entra em EL2 e liga cores por PSCI/smc (como o Pi 500); highmem=off põe o
     # PCIe abaixo de 4 GiB; ramfb = tela; qemu-xhci + usb-kbd = controladora e teclado USB.
     $args = @('-M', 'virt,gic-version=2,virtualization=on,highmem=off', '-cpu', 'cortex-a72', '-smp', '4',
-              '-m', '1G', '-nic', 'none', '-kernel', "`"$out\rustos-virt.img`"",
+              '-m', '1G', '-nic', 'none', '-kernel', "`"$out\leanos-virt.img`"",
               '-device', 'ramfb', '-device', 'qemu-xhci', '-device', 'usb-kbd') + $common
 } else {
-    $args = @('-M', 'raspi4b', '-kernel', "`"$out\rustos-qemu.img`"", '-dtb', "`"$out\qemu-raspi4b.dtb`"") + $common
+    $args = @('-M', 'raspi4b', '-kernel', "`"$out\leanos-qemu.img`"", '-dtb', "`"$out\qemu-raspi4b.dtb`"") + $common
     if (-not $NoSd) { $args += @('-drive', "`"file=$out\sd.img,if=sd,format=raw`"") }
 }
 $args += $ExtraArgs

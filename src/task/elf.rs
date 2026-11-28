@@ -53,11 +53,14 @@ pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str>
         let data = img.get(offset..offset + filesz).ok_or(bad)?;
         let perm = Perm { write: flags & PF_W != 0, exec: flags & PF_X != 0 };
 
-        // Mapeia as páginas que o segmento ocupa (zeradas = .bss pronto).
+        // Mapeia as páginas que o segmento ocupa (zeradas = .bss pronto). Se a
+        // página já existe (outro segmento na mesma página), soma as permissões.
         let mut page = vaddr & !(PAGE_SIZE - 1);
         while page < vaddr + memsz {
             if space.translate(page).is_none() {
                 space.alloc_page(page, perm).ok_or("sem memoria")?;
+            } else {
+                space.add_perm(page, perm);
             }
             page += PAGE_SIZE;
         }
@@ -68,6 +71,10 @@ pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str>
             let pa = space.translate(va).ok_or(bad)?;
             let n = (PAGE_SIZE - (va % PAGE_SIZE)).min(filesz - done);
             unsafe { core::ptr::copy_nonoverlapping(data[done..].as_ptr(), pa as *mut u8, n) };
+            if perm.exec {
+                // Código: precisa chegar ao cache de instruções (veja sync_icache).
+                crate::arch::mmu::sync_icache(pa, n);
+            }
             done += n;
         }
     }
