@@ -8,6 +8,7 @@
 #![no_std]
 #![no_main]
 
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use ulib::{print, println};
 
 ulib::entry!(main);
@@ -56,11 +57,51 @@ struct Shell {
     hist_count: usize,
 }
 
+const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
+static DECK_READY: AtomicBool = AtomicBool::new(false);
+static LAST_CHECK: AtomicU64 = AtomicU64::new(0);
+
+/// Mantém o D6 mostrando a tecla "Menu" (ele pode ser ligado depois do boot).
+fn deck_tick() {
+    let now = ulib::uptime_ms();
+    let last = LAST_CHECK.load(Ordering::Relaxed);
+    if now.saturating_sub(last) < 1000 && last != 0 {
+        return;
+    }
+    LAST_CHECK.store(now.max(1), Ordering::Relaxed);
+    let present = ulib::deck_present();
+    if present && !DECK_READY.load(Ordering::Relaxed) {
+        ulib::deck_brightness(80);
+        ulib::deck_clear();
+        ulib::deck_image(0, ICON_MENU);
+        ulib::deck_commit();
+        DECK_READY.store(true, Ordering::Relaxed);
+    } else if !present {
+        DECK_READY.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Próxima tecla do teclado. A tecla Menu do D6 vira o código 0xFE (volta ao menu).
+fn next_key() -> u8 {
+    loop {
+        deck_tick();
+        if let Some(c) = ulib::try_getchar() {
+            return c;
+        }
+        if let Some((0, true)) = ulib::deck_event() {
+            return 0xFE;
+        }
+        ulib::sleep(10);
+    }
+}
+
 fn main() {
     let mut sh = Shell { cwd: Str::new(), history: [Str::new(); HIST], hist_count: 0 };
     sh.cwd.push("/");
+    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
+    println!("Voltar ao menu: tecla Menu do D6 (sem o D6 ligado: comando exit).");
     loop {
         let line = sh.read_line();
         sh.execute(line.as_str());
@@ -78,7 +119,8 @@ impl Shell {
         let mut hist_pos = self.hist_count; // "depois do último" = linha nova
         self.prompt();
         loop {
-            match ulib::getchar() {
+            match next_key() {
+                0xFE => ulib::exit(0), // tecla Menu do D6: volta ao menu inicial
                 b'\n' => {
                     println!();
                     return line;
@@ -209,6 +251,13 @@ impl Shell {
                 let mut buf = [0u8; 1024];
                 print!("{}", ulib::sysinfo(&mut buf));
             }
+            "dmesg" => {
+                // Mensagens do kernel (boot, USB...). "dmesg 100" mostra mais linhas.
+                let lines = rest.parse::<usize>().unwrap_or(40);
+                static mut LOG: [u8; 16384] = [0; 16384];
+                let buf = unsafe { &mut *(&raw mut LOG) };
+                print!("{}", ulib::dmesg(buf, lines));
+            }
             "lsusb" => {
                 let mut buf = [0u8; 2048];
                 print!("{}", ulib::usb_list(&mut buf));
@@ -220,7 +269,14 @@ impl Shell {
             "clear" => print!("\x0c"),
             "reboot" => ulib::reboot(),
             "poweroff" => ulib::poweroff(),
-            "exit" => ulib::exit(0),
+            "exit" => {
+                // A navegação entre aplicativos é pelo D6; sem ele o comando serve de plano B.
+                if ulib::deck_present() {
+                    println!("Use a tecla Menu do D6 para voltar ao menu.");
+                } else {
+                    ulib::exit(0)
+                }
+            }
             _ => self.run(cmd, rest, background),
         }
     }
@@ -259,7 +315,8 @@ fn help() {
     println!("  ps            lista os processos        kill PID     mata um processo");
     println!("  info          informacoes do sistema    uptime       tempo ligado");
     println!("  reboot        reinicia                  poweroff     desliga");
-    println!("  lsusb         lista os dispositivos USB exit         sai (abre outro shell)");
+    println!("  lsusb         lista os dispositivos USB dmesg [N]    mensagens do kernel (boot, USB)");
+    println!("  exit          volta ao menu (so sem o D6; com o D6 use a tecla Menu)");
     println!("Programas em /BIN: midimon (MIDI ao vivo), deck (painel D6), hello, spin, eco, ls, cat.");
     println!("Teclas: setas = historico, Ctrl+C = cancela linha, Ctrl+L = limpa tela.");
 }

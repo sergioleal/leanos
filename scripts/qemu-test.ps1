@@ -25,6 +25,7 @@ param(
 
 # Converte texto em nomes de tecla do QEMU (layout US).
 $special = @{ ' ' = 'spc'; '|' = 'ret'; '/' = 'slash'; '.' = 'dot'; '-' = 'minus'; '&' = 'shift-7';
+              '+' = 'shift-equal'; '*' = 'shift-8'; '%' = 'shift-5';
               '_' = 'shift-minus'; ',' = 'comma'; '=' = 'equal'; ':' = 'shift-semicolon' }
 foreach ($ch in $Type.ToCharArray()) {
     $s = [string]$ch

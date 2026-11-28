@@ -1,13 +1,22 @@
-//! Leitor de FAT32 (somente leitura, por enquanto).
+//! FAT32: leitura e criação de arquivos novos na raiz (ainda sem apagar nem
+//! sobrescrever arquivos existentes).
 //!
 //! Estrutura de um volume FAT32:
 //!   [setor de boot/BPB][setores reservados][FAT 1][FAT 2][área de dados...]
 //! A área de dados é dividida em "clusters". Arquivos e diretórios são
 //! correntes de clusters; a FAT é uma tabela onde FAT[n] = próximo cluster
 //! depois de n (ou >= 0x0FFFFFF8 = fim da corrente).
+//!
+//! Criar um arquivo novo, na ordem que protege o volume de um corte de energia:
+//!   1. achar clusters livres (FAT[n] == 0);
+//!   2. gravar os DADOS neles (ainda ninguém aponta para lá);
+//!   3. gravar a corrente na FAT (nas duas cópias);
+//!   4. por último, a ENTRADA no diretório, que é o que faz o arquivo "existir";
+//!   5. atualizar o FSInfo (contagem de clusters livres e dica do próximo livre).
+//! Se algo falhar antes do passo 3, os clusters continuam livres e nada se perde.
 
 use super::BlockDevice;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 const SECTOR: usize = 512;
@@ -32,7 +41,30 @@ pub struct Fat32<D: BlockDevice> {
     pub label: String,
     /// Cache de um setor da FAT (leituras seguidas da corrente caem no mesmo setor).
     fat_cache: Option<(u64, [u8; SECTOR])>,
+    nfats: u64,
+    /// Setores por cópia da FAT.
+    fat_size: u64,
+    /// Setor do FSInfo (contagem de clusters livres), se o volume tiver.
+    fsinfo_lba: Option<u64>,
+    /// Quantos clusters de dados o volume tem (os números válidos vão de 2 a total+1).
+    total_clusters: u32,
 }
+
+/// Um arquivo novo em construção (veja o comentário do módulo).
+pub struct NewFile {
+    chain: Vec<u32>,
+    name83: [u8; 11],
+    /// Tamanho do arquivo em bytes.
+    pub size: usize,
+    /// Quantos bytes já foram gravados nos clusters.
+    pub written: usize,
+    /// Número usado no nome (SCR00007.BMP -> 7).
+    pub number: u32,
+}
+
+const EOC: u32 = 0x0FFF_FFFF;
+/// Quantos setores gravar por comando ao cartão (64 KiB).
+const CHUNK_SECTORS: u64 = 128;
 
 fn u16_at(b: &[u8], o: usize) -> u16 {
     u16::from_le_bytes([b[o], b[o + 1]])
@@ -69,6 +101,12 @@ impl<D: BlockDevice> Fat32<D> {
             return Err("BPB invalido (nao e FAT32?)");
         }
         let label = String::from_utf8_lossy(&s[71..82]).trim_end().into();
+        let total_sectors = match u32_at(&s, 32) {
+            0 => u16_at(&s, 19) as u64,
+            n => n as u64,
+        };
+        let data_sectors = total_sectors.saturating_sub(reserved + nfats * fat_size);
+        let fsinfo = u16_at(&s, 48) as u64;
         Ok(Self {
             dev,
             sectors_per_cluster: spc,
@@ -77,6 +115,10 @@ impl<D: BlockDevice> Fat32<D> {
             root_cluster,
             label,
             fat_cache: None,
+            nfats,
+            fat_size,
+            fsinfo_lba: (fsinfo != 0 && fsinfo != 0xFFFF).then_some(part_lba + fsinfo),
+            total_clusters: (data_sectors / spc as u64) as u32,
         })
     }
 
@@ -179,5 +221,230 @@ impl<D: BlockDevice> Fat32<D> {
 
     pub fn root(&self) -> u32 {
         self.root_cluster
+    }
+
+    // ------------------------------------------------------------ escrita
+
+    fn cluster_bytes(&self) -> usize {
+        self.sectors_per_cluster as usize * SECTOR
+    }
+
+    fn write_sectors(&mut self, lba: u64, data: &[u8]) -> Result<(), &'static str> {
+        self.fat_cache = None;
+        self.dev.write(lba, data).map_err(|_| "erro ao gravar no cartao")
+    }
+
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR]) -> Result<(), &'static str> {
+        self.dev.read(lba, buf).map_err(|_| "erro ao ler o cartao")
+    }
+
+    /// Dica do próximo cluster livre, guardada no FSInfo.
+    fn next_free_hint(&mut self) -> Option<u32> {
+        let lba = self.fsinfo_lba?;
+        let mut s = [0u8; SECTOR];
+        self.read_sector(lba, &mut s).ok()?;
+        let valid = u32_at(&s, 0) == 0x4161_5252 && u32_at(&s, 484) == 0x6141_7272;
+        let hint = u32_at(&s, 492);
+        (valid && hint != 0xFFFF_FFFF).then_some(hint)
+    }
+
+    /// Atualiza o FSInfo: `delta` clusters livres a mais (negativo = a menos) e a
+    /// dica do próximo livre. Se o volume não tiver FSInfo válido, não faz nada.
+    fn update_fsinfo(&mut self, delta: i64, next_hint: u32) -> Result<(), &'static str> {
+        let Some(lba) = self.fsinfo_lba else { return Ok(()) };
+        let mut s = [0u8; SECTOR];
+        self.read_sector(lba, &mut s)?;
+        if u32_at(&s, 0) != 0x4161_5252 || u32_at(&s, 484) != 0x6141_7272 {
+            return Ok(());
+        }
+        let free = u32_at(&s, 488);
+        if free != 0xFFFF_FFFF {
+            let new = (free as i64 + delta).clamp(0, self.total_clusters as i64) as u32;
+            s[488..492].copy_from_slice(&new.to_le_bytes());
+        }
+        s[492..496].copy_from_slice(&next_hint.to_le_bytes());
+        self.write_sectors(lba, &s)
+    }
+
+    /// Acha `count` clusters livres (FAT[n] == 0), começando perto da dica do FSInfo.
+    fn find_free(&mut self, count: usize) -> Result<Vec<u32>, &'static str> {
+        let limit = self.total_clusters + 2; // números válidos: 2..limit
+        let hint = self.next_free_hint().filter(|&h| (2..limit).contains(&h)).unwrap_or(2);
+        let mut found = Vec::with_capacity(count);
+        let mut buf = [0u8; SECTOR];
+        let mut loaded = u64::MAX;
+        let mut c = hint;
+        for _ in 0..(limit - 2) {
+            if found.len() == count {
+                break;
+            }
+            let lba = self.fat_lba + (c as u64 * 4) / SECTOR as u64;
+            if lba != loaded {
+                self.read_sector(lba, &mut buf)?;
+                loaded = lba;
+            }
+            if u32_at(&buf, ((c as u64 * 4) % SECTOR as u64) as usize) & 0x0FFF_FFFF == 0 {
+                found.push(c);
+            }
+            c = if c + 1 >= limit { 2 } else { c + 1 };
+        }
+        if found.len() < count { Err("cartao cheio") } else { Ok(found) }
+    }
+
+    /// Grava entradas da FAT (cluster, valor) nas duas cópias, um setor por vez.
+    fn write_fat_entries(&mut self, entries: &[(u32, u32)]) -> Result<(), &'static str> {
+        let mut sorted: Vec<(u32, u32)> = entries.to_vec();
+        sorted.sort_unstable();
+        let mut cur: Option<(u64, [u8; SECTOR])> = None;
+        for (cluster, value) in sorted {
+            let off = cluster as u64 * 4;
+            let rel = off / SECTOR as u64;
+            if cur.as_ref().map(|c| c.0) != Some(rel) {
+                if let Some((r, buf)) = cur.take() {
+                    self.flush_fat_sector(r, &buf)?;
+                }
+                let mut buf = [0u8; SECTOR];
+                self.read_sector(self.fat_lba + rel, &mut buf)?;
+                cur = Some((rel, buf));
+            }
+            let buf = &mut cur.as_mut().unwrap().1;
+            let o = (off % SECTOR as u64) as usize;
+            // Os 4 bits altos da entrada são reservados: preserva.
+            let new = (u32_at(buf, o) & 0xF000_0000) | (value & 0x0FFF_FFFF);
+            buf[o..o + 4].copy_from_slice(&new.to_le_bytes());
+        }
+        if let Some((r, buf)) = cur.take() {
+            self.flush_fat_sector(r, &buf)?;
+        }
+        self.fat_cache = None;
+        Ok(())
+    }
+
+    fn flush_fat_sector(&mut self, rel: u64, buf: &[u8; SECTOR]) -> Result<(), &'static str> {
+        for copy in 0..self.nfats {
+            self.write_sectors(self.fat_lba + copy * self.fat_size + rel, buf)?;
+        }
+        Ok(())
+    }
+
+    /// Põe uma entrada de 32 bytes no diretório `dir`, numa posição livre; se o
+    /// diretório estiver cheio, acrescenta um cluster a ele.
+    fn add_dir_entry(&mut self, dir: u32, entry: &[u8; 32]) -> Result<(), &'static str> {
+        let mut cluster = dir;
+        loop {
+            let lba0 = self.cluster_lba(cluster);
+            for s in 0..self.sectors_per_cluster as u64 {
+                let mut buf = [0u8; SECTOR];
+                self.read_sector(lba0 + s, &mut buf)?;
+                // 0x00 = livre e fim do diretório; 0xE5 = apagada (pode reaproveitar).
+                if let Some(i) = (0..SECTOR / 32).find(|&i| matches!(buf[i * 32], 0x00 | 0xE5)) {
+                    buf[i * 32..i * 32 + 32].copy_from_slice(entry);
+                    return self.write_sectors(lba0 + s, &buf);
+                }
+            }
+            match self.next_cluster(cluster)? {
+                Some(next) => cluster = next,
+                None => break,
+            }
+        }
+        // Diretório cheio: um cluster novo, zerado, com a entrada no começo.
+        let new = self.find_free(1)?[0];
+        let mut data = alloc::vec![0u8; self.cluster_bytes()];
+        data[..32].copy_from_slice(entry);
+        self.write_sectors(self.cluster_lba(new), &data)?;
+        self.write_fat_entries(&[(cluster, new), (new, EOC)])?;
+        self.update_fsinfo(-1, new + 1)
+    }
+
+    /// Próximo número livre para nomes "<prefixo>NNNNN.<ext>" na raiz.
+    fn next_number(&mut self, prefix: &str, ext: &str) -> Result<u32, &'static str> {
+        let mut max = 0u32;
+        for e in self.read_dir(self.root_cluster)? {
+            let name = e.name.to_ascii_uppercase();
+            let Some(rest) = name.strip_prefix(prefix) else { continue };
+            let Some(digits) = rest.strip_suffix(&alloc::format!(".{ext}")) else { continue };
+            if let Ok(n) = digits.parse::<u32>() {
+                max = max.max(n);
+            }
+        }
+        Ok(max + 1)
+    }
+
+    /// Passo 1: escolhe o nome ("SCR00007.BMP") e reserva os clusters (só na
+    /// memória; nada foi gravado ainda).
+    pub fn begin_file(&mut self, prefix: &str, ext: &str, size: usize) -> Result<NewFile, &'static str> {
+        let number = self.next_number(prefix, ext)?;
+        let mut name83 = [b' '; 11];
+        let base = alloc::format!("{prefix}{number:05}");
+        for (i, b) in base.bytes().take(8).enumerate() {
+            name83[i] = b.to_ascii_uppercase();
+        }
+        for (i, b) in ext.bytes().take(3).enumerate() {
+            name83[8 + i] = b.to_ascii_uppercase();
+        }
+        let clusters = size.div_ceil(self.cluster_bytes()).max(1);
+        let chain = self.find_free(clusters)?;
+        Ok(NewFile { chain, name83, size, written: 0, number })
+    }
+
+    /// Passo 2 (repetir): grava o próximo pedaço (até 64 KiB, em clusters
+    /// seguidos) chamando `fill(deslocamento, buffer)` para obter os bytes.
+    /// Retorna true quando todo o arquivo já foi gravado.
+    pub fn write_chunk(
+        &mut self,
+        f: &mut NewFile,
+        fill: &mut dyn FnMut(usize, &mut [u8]),
+    ) -> Result<bool, &'static str> {
+        let cb = self.cluster_bytes();
+        let first = f.written / cb;
+        if first >= f.chain.len() {
+            return Ok(true);
+        }
+        // Junta clusters consecutivos na FAT (fisicamente seguidos) até 128 setores.
+        let max_clusters = (CHUNK_SECTORS / self.sectors_per_cluster as u64).max(1) as usize;
+        let mut run = 1;
+        while run < max_clusters && first + run < f.chain.len() && f.chain[first + run] == f.chain[first + run - 1] + 1 {
+            run += 1;
+        }
+        let mut buf = alloc::vec![0u8; run * cb];
+        fill(f.written, &mut buf);
+        self.write_sectors(self.cluster_lba(f.chain[first]), &buf)?;
+        f.written += run * cb;
+        Ok(f.written >= f.size)
+    }
+
+    /// Passo 3: grava a corrente na FAT, cria a entrada no diretório e atualiza o FSInfo.
+    pub fn finish_file(&mut self, f: &NewFile) -> Result<(), &'static str> {
+        let n = f.chain.len();
+        let entries: Vec<(u32, u32)> =
+            (0..n).map(|i| (f.chain[i], if i + 1 < n { f.chain[i + 1] } else { EOC })).collect();
+        self.write_fat_entries(&entries)?;
+
+        let first = f.chain[0];
+        let mut e = [0u8; 32];
+        e[..11].copy_from_slice(&f.name83);
+        e[11] = 0x20; // atributo "arquivo"
+        // Data/hora fixas (o LeanOS ainda não tem relógio): 2026-11-28 12:00.
+        let date: u16 = ((2026 - 1980) << 9) | (11 << 5) | 28;
+        let time: u16 = 12 << 11;
+        for off in [14, 22] {
+            e[off..off + 2].copy_from_slice(&time.to_le_bytes());
+        }
+        for off in [16, 18, 24] {
+            e[off..off + 2].copy_from_slice(&date.to_le_bytes());
+        }
+        e[20..22].copy_from_slice(&((first >> 16) as u16).to_le_bytes());
+        e[26..28].copy_from_slice(&(first as u16).to_le_bytes());
+        e[28..32].copy_from_slice(&(f.size as u32).to_le_bytes());
+        self.add_dir_entry(self.root_cluster, &e)?;
+
+        self.update_fsinfo(-(n as i64), f.chain[n - 1] + 1)
+    }
+
+    /// Nome do arquivo novo, como aparece no cartão ("SCR00007.BMP").
+    pub fn file_name(f: &NewFile) -> String {
+        let base = String::from_utf8_lossy(&f.name83[..8]).trim_end().to_string();
+        let ext = String::from_utf8_lossy(&f.name83[8..]).trim_end().to_string();
+        alloc::format!("{base}.{ext}")
     }
 }

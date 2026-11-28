@@ -5,17 +5,24 @@ use crate::drivers::framebuffer::Framebuffer;
 use crate::drivers::uart;
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
-use font8x8::legacy::{BASIC_LEGACY, LATIN_LEGACY};
+use alloc::vec::Vec;
+use font8x8::legacy::{BASIC_LEGACY, BLOCK_LEGACY, LATIN_LEGACY};
 
-/// Glifo 8x8 de um caractere: ASCII e Latin-1 (acentos do português: é, ã, ç...).
-/// O que a fonte não tem vira '?'.
+/// Glifo 8x8 de um caractere: ASCII, Latin-1 (acentos do português: é, ã, ç...) e
+/// blocos (U+2580..U+259F, como o bloco cheio █ usado nos dígitos grandes da
+/// calculadora). O que a fonte não tem vira '?'.
 fn glyph_for(ch: char) -> [u8; 8] {
     match ch {
         ' '..='~' => BASIC_LEGACY[ch as usize],
         '\u{A0}'..='\u{FF}' => LATIN_LEGACY[ch as usize - 0xA0],
+        '\u{2580}'..='\u{259F}' => BLOCK_LEGACY[ch as usize - 0x2580],
         _ => BASIC_LEGACY[b'?' as usize],
     }
 }
+
+/// Tamanho do log do kernel (anel): guarda as mensagens do boot e dos drivers
+/// para o comando `dmesg`, já que um aplicativo pode ocupar a tela inteira.
+const LOG_SIZE: usize = 16 * 1024;
 
 /// Cada glifo 8x8 é desenhado ampliado neste fator (8x8 fica minúsculo em 1080p).
 const SCALE: u32 = 2;
@@ -31,6 +38,12 @@ pub struct Console {
     rows: u32,
     fg: u32,
     bg: u32,
+    /// O que está sendo impresso agora vem do kernel (vai para o log) ou de um
+    /// programa (não vai)?
+    record: bool,
+    log: [u8; LOG_SIZE],
+    /// Total de bytes já gravados no log (anel: o mais antigo é sobrescrito).
+    log_total: usize,
 }
 
 static CONSOLE: SpinLock<Console> = SpinLock::new(Console {
@@ -41,7 +54,32 @@ static CONSOLE: SpinLock<Console> = SpinLock::new(Console {
     rows: 0,
     fg: 0,
     bg: 0,
+    record: false,
+    log: [0; LOG_SIZE],
+    log_total: 0,
 });
+
+/// Últimas `lines` linhas do log do kernel (mensagens do boot e dos drivers).
+pub fn log_tail(lines: usize) -> Vec<u8> {
+    CONSOLE.lock(|c| {
+        let n = c.log_total.min(LOG_SIZE);
+        let start = if c.log_total > LOG_SIZE { c.log_total % LOG_SIZE } else { 0 };
+        let linear: Vec<u8> = (0..n).map(|i| c.log[(start + i) % LOG_SIZE]).collect();
+        // Anda para trás contando quebras de linha (ignorando a do fim).
+        let mut seen = 0;
+        let mut from = 0;
+        for i in (0..linear.len().saturating_sub(1)).rev() {
+            if linear[i] == b'\n' {
+                seen += 1;
+                if seen == lines {
+                    from = i + 1;
+                    break;
+                }
+            }
+        }
+        linear[from..].to_vec()
+    })
+}
 
 /// Tenta obter um framebuffer. Retorna (largura, altura, bits por pixel).
 pub fn init() -> Option<(u32, u32, u32)> {
@@ -59,6 +97,11 @@ pub fn init() -> Option<(u32, u32, u32)> {
         c.fb = Some(fb);
     });
     Some(size)
+}
+
+/// Executa `f` com o framebuffer (trava o console enquanto isso), se houver tela.
+pub fn with_framebuffer<R>(f: impl FnOnce(&Framebuffer) -> R) -> Option<R> {
+    CONSOLE.lock(|c| c.fb.as_ref().map(f))
 }
 
 /// Faixa de memória física do framebuffer (início, tamanho), se houver.
@@ -126,6 +169,12 @@ impl Console {
         match ch {
             '\n' => self.newline(),
             '\r' => self.col = 0,
+            '\u{b}' => {
+                // Cursor para o canto superior esquerdo SEM apagar: o programa redesenha
+                // a tela por cima (sem o "piscar" de limpar tudo).
+                self.col = 0;
+                self.row = STATUS_ROWS;
+            }
             '\u{c}' => {
                 // Form feed: limpa a tela (menos a barra de status) e volta ao topo.
                 if let Some(fb) = &self.fb {
@@ -156,6 +205,15 @@ impl Console {
 impl Write for Console {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         uart::write_str(s);
+        if self.record {
+            for b in s.bytes() {
+                // Só texto: os controles (\r, \x0b, \x0c, \x08...) ficam de fora.
+                if b == b'\n' || b >= 0x20 {
+                    self.log[self.log_total % LOG_SIZE] = b;
+                    self.log_total += 1;
+                }
+            }
+        }
         if self.fb.is_some() {
             for ch in s.chars() {
                 self.put_char(ch);
@@ -174,6 +232,15 @@ pub fn force_unlock() {
 #[doc(hidden)]
 pub fn _print(args: fmt::Arguments) {
     CONSOLE.lock(|c| {
+        c.record = true;
+        let _ = c.write_fmt(args);
+    });
+}
+
+/// Impressão de um programa de usuário: igual à do kernel, mas não entra no log.
+pub fn print_user(args: fmt::Arguments) {
+    CONSOLE.lock(|c| {
+        c.record = false;
         let _ = c.write_fmt(args);
     });
 }

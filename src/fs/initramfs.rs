@@ -5,6 +5,9 @@
 
 /// (nome em maiúsculas, executável ELF)
 pub const FILES: &[(&str, &[u8])] = &[
+    ("HOME", include_bytes!(concat!(env!("USER_BIN_DIR"), "/home"))),
+    ("CALC", include_bytes!(concat!(env!("USER_BIN_DIR"), "/calc"))),
+    ("SHOT", include_bytes!(concat!(env!("USER_BIN_DIR"), "/shot"))),
     ("SH", include_bytes!(concat!(env!("USER_BIN_DIR"), "/sh"))),
     ("MIDIMON", include_bytes!(concat!(env!("USER_BIN_DIR"), "/midimon"))),
     ("DECK", include_bytes!(concat!(env!("USER_BIN_DIR"), "/deck"))),

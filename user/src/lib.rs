@@ -28,6 +28,63 @@ pub mod sys {
     pub const MIDI_READ: u64 = 17;
     pub const MIDI_LIST: u64 = 18;
     pub const DECK: u64 = 19;
+    pub const DMESG: u64 = 20;
+    pub const SCREEN: u64 = 21;
+}
+
+/// Guarda uma cópia da tela atual (o menu faz isso ao voltar de um aplicativo).
+pub fn screen_snapshot() -> bool {
+    syscall4(sys::SCREEN, 0, 0, 0, 0) != ERR
+}
+
+/// Mostra de novo a cópia guardada.
+pub fn screen_restore() -> bool {
+    syscall4(sys::SCREEN, 1, 0, 0, 0) != ERR
+}
+
+/// (largura, altura) da cópia guardada.
+pub fn screen_size() -> Option<(u32, u32)> {
+    let r = syscall4(sys::SCREEN, 2, 0, 0, 0);
+    (r != ERR).then_some(((r & 0xFFFF) as u32, ((r >> 16) & 0xFFFF) as u32))
+}
+
+/// Grava a cópia guardada no cartão como BMP (SCRnnnnn.BMP). `progress` recebe a
+/// porcentagem durante a gravação. Retorna o número do arquivo.
+pub fn screen_save(mut progress: impl FnMut(u32)) -> Result<u32, &'static str> {
+    if syscall4(sys::SCREEN, 3, 0, 0, 0) == ERR {
+        return Err("nao foi possivel criar o arquivo");
+    }
+    loop {
+        let pct = syscall4(sys::SCREEN, 4, 0, 0, 0);
+        if pct == ERR {
+            return Err("erro ao gravar no cartao");
+        }
+        progress(pct as u32);
+        if pct >= 100 {
+            break;
+        }
+        yield_now(); // dá a vez a outros programas entre os pedaços
+    }
+    let n = syscall4(sys::SCREEN, 5, 0, 0, 0);
+    if n == ERR { Err("erro ao concluir o arquivo") } else { Ok(n as u32) }
+}
+
+/// Texto do último erro de captura de tela.
+pub fn screen_error<'a>(buf: &'a mut [u8]) -> &'a str {
+    let r = syscall4(sys::SCREEN, 6, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+    if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
+}
+
+/// Últimas `lines` linhas do log do kernel (mensagens do boot e dos drivers).
+pub fn dmesg<'a>(buf: &'a mut [u8], lines: usize) -> &'a str {
+    let r = syscall4(sys::DMESG, buf.as_mut_ptr() as u64, buf.len() as u64, lines as u64, 0);
+    if r == ERR {
+        return "";
+    }
+    // O corte pode cair no meio de um caractere UTF-8: pula até o primeiro byte válido.
+    let bytes = &buf[..r as usize];
+    let start = (0..bytes.len().min(4)).find(|&i| core::str::from_utf8(&bytes[i..]).is_ok()).unwrap_or(0);
+    core::str::from_utf8(&bytes[start..]).unwrap_or("")
 }
 
 /// O D6 (FIFINE AmpliGame, 15 teclas com tela) está conectado?

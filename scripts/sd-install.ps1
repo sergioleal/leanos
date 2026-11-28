@@ -40,7 +40,7 @@ Remove-Item (Join-Path $d 'rustos.img') -ErrorAction SilentlyContinue
 $bin = Join-Path $d 'BIN'
 New-Item -ItemType Directory -Force $bin | Out-Null
 $userDir = Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release'
-foreach ($p in 'sh', 'midimon', 'deck', 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
+foreach ($p in 'home', 'calc', 'shot', 'sh', 'midimon', 'deck', 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
     Copy-Item (Join-Path $userDir $p) (Join-Path $bin $p.ToUpper()) -Force
 }
 Set-Content (Join-Path $d 'LEIAME.TXT') "Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500." -Encoding ascii

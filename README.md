@@ -57,7 +57,11 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
    .\scripts\sd-install.ps1 -Drive D:
    ```
 
-3. Ligue o Pi com o monitor no HDMI0. Depois do boot aparece o shell: `leanos:/$`. Digite `help`.
+3. Ligue o Pi com o monitor no HDMI0. O boot abre o **menu** (`home`), que é comandado pelo
+   FIFINE AmpliGame D6 (use um cabo USB-C de dados): cada tecla abre um app e, dentro dele, o D6
+   mostra os comandos do app; a tecla **Menu** volta. Apps: Calculadora, Screenshot (grava
+   `SCRnnnnn.BMP` na raiz do cartão), MIDI monitor e Shell (digite `help`). Sem o D6 ligado,
+   o menu aceita o teclado (1–4, `r` reinicia, `o` desliga).
 
 ## Estrutura
 

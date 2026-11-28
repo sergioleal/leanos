@@ -13,6 +13,7 @@ mod fs;
 mod input;
 mod irq;
 mod mm;
+mod screenshot;
 mod smp;
 mod sync;
 mod syscall;
@@ -98,8 +99,9 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
-    // --- Fase 8: o primeiro processo é o shell ------------------------
-    let mut shell = start_shell();
+    // --- O primeiro processo é o menu inicial (a "tela" do sistema) -----
+    let mut front = Front::Menu;
+    let mut running = start_front(&mut front);
 
     // --- Fase 2: interrupções ----------------------------------------
     gic::init();
@@ -127,25 +129,51 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
             let idle = task::idle_ticks();
             update_status_bar(secs, &last_idle, &idle);
             last_idle = idle;
-            if let Some(pid) = shell {
+            // Se o programa da frente terminar, abre o outro (menu <-> shell).
+            if let Some(pid) = running {
                 if !matches!(task::wait_status(pid), task::WaitStatus::Running) {
-                    shell = start_shell();
+                    front = front.other();
+                    println!("[kernel] {} encerrado: abrindo {}.", if front == Front::Shell { "menu" } else { "shell" }, front.program().1);
+                    running = start_front(&mut front);
                 }
             }
         }
     }
 }
 
-/// Carrega /BIN/SH (do cartão ou embutido) e o inicia. Retorna o pid.
-fn start_shell() -> Option<u64> {
-    let result = fs::read_file("/BIN/SH").and_then(|img| task::spawn_user("sh", &img, b""));
-    match result {
-        Ok(pid) => Some(pid),
-        Err(e) => {
-            println!("Shell      : falhou ao iniciar /BIN/SH: {e}");
-            None
+/// O programa da frente: o menu inicial (o aplicativo do sistema) ou, como
+/// manutenção, o shell. Um sempre cobre a falta do outro.
+#[derive(Clone, Copy, PartialEq)]
+enum Front {
+    Menu,
+    Shell,
+}
+
+impl Front {
+    fn other(self) -> Front {
+        if self == Front::Menu { Front::Shell } else { Front::Menu }
+    }
+    fn program(self) -> (&'static str, &'static str) {
+        match self {
+            Front::Menu => ("/BIN/HOME", "home"),
+            Front::Shell => ("/BIN/SH", "sh"),
         }
     }
+}
+
+/// Inicia o programa da frente (e, se não der, o outro). Retorna o pid.
+fn start_front(front: &mut Front) -> Option<u64> {
+    for _ in 0..2 {
+        let (path, name) = front.program();
+        match fs::read_file(path).and_then(|img| task::spawn_user(name, &img, b"")) {
+            Ok(pid) => return Some(pid),
+            Err(e) => {
+                println!("Sistema    : falhou ao iniciar {path}: {e}");
+                *front = front.other();
+            }
+        }
+    }
+    None
 }
 
 fn update_status_bar(secs: u64, idle_before: &[u64], idle_now: &[u64]) {

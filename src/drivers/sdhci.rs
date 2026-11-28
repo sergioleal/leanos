@@ -31,6 +31,7 @@ const ST_DAT_INHIBIT: u32 = 1 << 1;
 const ST_CARD_INSERTED: u32 = 1 << 16;
 const INT_CMD_DONE: u32 = 1 << 0;
 const INT_DATA_DONE: u32 = 1 << 1;
+const INT_WRITE_RDY: u32 = 1 << 4;
 const INT_READ_RDY: u32 = 1 << 5;
 const INT_ERROR: u32 = 1 << 15;
 const C1_CLK_INTLEN: u32 = 1 << 0;
@@ -46,8 +47,13 @@ const RESP_136: u32 = 1; // R2
 const RESP_48: u32 = 2 | (1 << 3) | (1 << 4); // R1, R6, R7: com CRC e índice
 const RESP_48_BUSY: u32 = 3 | (1 << 3) | (1 << 4); // R1b
 const RESP_48_NOCRC: u32 = 2; // R3 (OCR)
-const DATA_PRESENT: u32 = 1 << 5;
+const DATA_PRESENT: u32 = 1 << 5; // no registrador de COMANDO (16 bits altos)
+// Bits do modo de transferência (16 bits baixos). Atenção: MULTI usa o mesmo número
+// de bit que DATA_PRESENT, mas em outro registrador.
+const TM_BLKCNT: u32 = 1 << 1;
+const TM_AUTOCMD12: u32 = 1 << 2;
 const TM_READ: u32 = 1 << 4;
+const TM_MULTI: u32 = 1 << 5;
 
 #[derive(Debug)]
 #[allow(dead_code)] // os campos aparecem nas mensagens de erro (Debug)
@@ -182,11 +188,13 @@ impl Sdhci {
 
     /// Envia um comando e devolve RESP0.
     fn cmd(&self, index: u32, resp: u32, arg: u32) -> Result<u32, SdError> {
-        self.cmd_data(index, resp, arg, 0)
+        self.cmd_data(index, resp, arg, 0, false)
     }
 
-    fn cmd_data(&self, index: u32, resp: u32, arg: u32, tm: u32) -> Result<u32, SdError> {
-        let inhibit = if resp == RESP_48_BUSY || tm & DATA_PRESENT != 0 {
+    /// `tm` = bits do modo de transferência (16 bits baixos do CMDTM); `data` = o
+    /// comando tem fase de dados (bit DATA_PRESENT, nos 16 bits altos).
+    fn cmd_data(&self, index: u32, resp: u32, arg: u32, tm: u32, data: bool) -> Result<u32, SdError> {
+        let inhibit = if resp == RESP_48_BUSY || data {
             ST_CMD_INHIBIT | ST_DAT_INHIBIT
         } else {
             ST_CMD_INHIBIT
@@ -194,8 +202,8 @@ impl Sdhci {
         self.wait("linha de comando livre", 100_000, || self.r(STATUS) & inhibit == 0)?;
         self.w(INTERRUPT, 0xFFFF_FFFF);
         self.w(ARG1, arg);
-        let data = tm & DATA_PRESENT;
-        self.w(CMDTM, ((index << 8 | resp | data) << 16) | (tm & !DATA_PRESENT));
+        let present = if data { DATA_PRESENT } else { 0 };
+        self.w(CMDTM, ((index << 8 | resp | present) << 16) | tm);
         self.wait("resposta", 500_000, || self.r(INTERRUPT) & (INT_CMD_DONE | INT_ERROR) != 0)?;
         let irq = self.r(INTERRUPT);
         if irq & INT_ERROR != 0 {
@@ -231,7 +239,7 @@ impl Sdhci {
         let addr = if self.block_addressing { lba } else { lba * 512 };
         let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
         self.w(BLKSIZECNT, (1 << 16) | 512);
-        self.cmd_data(17, RESP_48, addr, TM_READ | DATA_PRESENT)?; // READ_SINGLE_BLOCK
+        self.cmd_data(17, RESP_48, addr, TM_READ, true)?; // READ_SINGLE_BLOCK
         self.wait("dados", 500_000, || self.r(INTERRUPT) & (INT_READ_RDY | INT_ERROR) != 0)?;
         if self.r(INTERRUPT) & INT_ERROR != 0 {
             let e = self.r(INTERRUPT) >> 16;
@@ -245,6 +253,46 @@ impl Sdhci {
         }
         self.wait("fim da transferencia", 500_000, || self.r(INTERRUPT) & INT_DATA_DONE != 0)?;
         self.w(INTERRUPT, INT_DATA_DONE);
+        Ok(())
+    }
+
+    /// Escreve `data` (múltiplo de 512 bytes, até 65535 blocos) a partir do bloco `lba`.
+    /// Um bloco: CMD24. Vários: CMD25 com "auto CMD12" (a controladora manda o
+    /// comando de parada sozinha), que é muito mais rápido que um comando por
+    /// bloco, porque o cartão grava os blocos seguidos sem reiniciar a gravação.
+    pub fn write_blocks(&self, lba: u64, data: &[u8]) -> Result<(), SdError> {
+        let n = data.len() / 512;
+        if n == 0 || data.len() % 512 != 0 || n > 0xFFFF {
+            return Err(SdError::NotSupported);
+        }
+        let addr = if self.block_addressing { lba } else { lba * 512 };
+        let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
+        self.w(BLKSIZECNT, ((n as u32) << 16) | 512);
+        let (index, tm) = if n == 1 { (24, 0) } else { (25, TM_MULTI | TM_BLKCNT | TM_AUTOCMD12) };
+        self.cmd_data(index, RESP_48, addr, tm, true)?;
+        for block in data.chunks_exact(512) {
+            self.wait("buffer de escrita", 1_000_000, || self.r(INTERRUPT) & (INT_WRITE_RDY | INT_ERROR) != 0)?;
+            if self.r(INTERRUPT) & INT_ERROR != 0 {
+                let e = self.r(INTERRUPT) >> 16;
+                self.w(INTERRUPT, 0xFFFF_FFFF);
+                self.reset_line(C1_SRST_DATA | C1_SRST_CMD);
+                return Err(SdError::Command(index, e));
+            }
+            self.w(INTERRUPT, INT_WRITE_RDY);
+            for word in block.chunks_exact(4) {
+                self.w(DATA, u32::from_le_bytes([word[0], word[1], word[2], word[3]]));
+            }
+        }
+        // Fim da transferência: com auto CMD12 o cartão pode demorar a sair de "ocupado".
+        self.wait("fim da escrita", 3_000_000, || self.r(INTERRUPT) & (INT_DATA_DONE | INT_ERROR) != 0)?;
+        if self.r(INTERRUPT) & INT_ERROR != 0 {
+            let e = self.r(INTERRUPT) >> 16;
+            self.w(INTERRUPT, 0xFFFF_FFFF);
+            self.reset_line(C1_SRST_DATA | C1_SRST_CMD);
+            return Err(SdError::Command(index, e));
+        }
+        self.w(INTERRUPT, INT_DATA_DONE);
+        self.wait("cartao ocupado", 3_000_000, || self.r(STATUS) & ST_DAT_INHIBIT == 0)?;
         Ok(())
     }
 }

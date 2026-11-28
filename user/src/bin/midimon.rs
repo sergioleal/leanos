@@ -1,5 +1,7 @@
 //! midimon: mostra ao vivo tudo que os controladores MIDI mandam
-//! (teclas, knobs, faders, botões, pitch bend, clock). 'q' sai.
+//! (teclas, knobs, faders, botões, pitch bend, clock).
+//! D6: Menu (volta ao menu inicial) | Pausar/Retomar | Limpar tela. Só quando o D6
+//! não está ligado a tecla q serve de plano B para voltar ao menu.
 #![no_std]
 #![no_main]
 
@@ -9,42 +11,89 @@ ulib::entry!(main);
 
 const NOTES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
+const ICON_PAUSE: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/midi_pause.jpg"));
+const ICON_CLEAR: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/midi_clear.jpg"));
+const POS_MENU: usize = 0;
+const POS_PAUSE: usize = 1;
+const POS_CLEAR: usize = 2;
+
+fn send_icons() {
+    ulib::deck_brightness(80);
+    ulib::deck_clear();
+    ulib::deck_image(POS_MENU, ICON_MENU);
+    ulib::deck_image(POS_PAUSE, ICON_PAUSE);
+    ulib::deck_image(POS_CLEAR, ICON_CLEAR);
+    ulib::deck_commit();
+}
+
 fn main() {
-    let mut buf = [0u8; 512];
-    let list = ulib::midi_list(&mut buf);
-    if list.is_empty() {
-        println!("midimon: nenhum dispositivo MIDI encontrado no boot.");
-        println!("Ligue o controlador antes de ligar o Pi (ainda nao ha hotplug) e veja 'lsusb'.");
-        return;
-    }
     // Guarda os nomes (até 8 dispositivos, 24 letras cada) para mostrar nos eventos.
     let mut names = [[0u8; 24]; 8];
     let mut lens = [0usize; 8];
-    println!("Dispositivos MIDI:");
-    for line in list.lines() {
-        println!("  {line}");
-        if let Some((n, name)) = line.split_once(": ") {
-            if let Ok(i) = n.parse::<usize>() {
-                if i < 8 {
-                    let b = name.as_bytes();
-                    let len = b.len().min(24);
-                    names[i][..len].copy_from_slice(&b[..len]);
-                    lens[i] = len;
-                }
-            }
-        }
-    }
-    println!("Mexa nos knobs, faders e teclas. 'q' sai.");
+    let mut known = 0usize; // quantos dispositivos já foram mostrados
+    println!("Monitor MIDI. Mexa nos knobs, faders e teclas dos controladores.");
+    println!("D6: Menu volta ao menu | Pausar congela a lista | Limpar apaga a tela.");
 
+    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
+    let mut deck_ready = false;
+    let mut paused = false;
     let mut events = [MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 64];
     let mut clock_ticks: u64 = 0;
     let mut last_clock_report = ulib::uptime_ms();
+    let mut last_check = 0u64;
     loop {
-        if let Some(b'q') = ulib::try_getchar() {
-            println!("midimon: tchau");
-            return;
+        let now = ulib::uptime_ms();
+        // A cada segundo: o D6 pode ser (des)ligado e controladores podem aparecer.
+        if now.saturating_sub(last_check) >= 1000 || last_check == 0 {
+            last_check = now.max(1);
+            let present = ulib::deck_present();
+            if present && !deck_ready {
+                send_icons();
+                deck_ready = true;
+            } else if !present {
+                deck_ready = false;
+            }
+            let mut lbuf = [0u8; 512];
+            let list = ulib::midi_list(&mut lbuf);
+            if list.lines().count() > known {
+                for line in list.lines().skip(known) {
+                    println!("  [novo] dispositivo MIDI {line}");
+                    if let Some((n, name)) = line.split_once(": ") {
+                        if let Ok(i) = n.parse::<usize>() {
+                            if i < 8 {
+                                let b = name.as_bytes();
+                                let len = b.len().min(24);
+                                names[i][..len].copy_from_slice(&b[..len]);
+                                lens[i] = len;
+                            }
+                        }
+                    }
+                }
+                known = list.lines().count();
+            }
+        }
+        if let Some(c) = ulib::try_getchar() {
+            if (c == b'q' || c == b'Q') && !ulib::deck_present() {
+                return; // plano B sem D6
+            }
+        }
+        if let Some((pos, true)) = ulib::deck_event() {
+            match pos {
+                POS_MENU => return,
+                POS_PAUSE => {
+                    paused = !paused;
+                    println!("-- {} --", if paused { "pausado" } else { "retomado" });
+                }
+                POS_CLEAR => print!("\x0c"),
+                _ => {}
+            }
         }
         let n = ulib::midi_read(&mut events);
+        if paused {
+            continue_idle(n);
+            continue; // lê (para não acumular) mas não mostra
+        }
         for i in 0..n {
             let e = &events[i];
             if e.status == 0xF8 {
@@ -71,7 +120,6 @@ fn main() {
             describe(e);
         }
         // Clock MIDI (ex.: KeyStep tocando): mostra o andamento a cada 2 s.
-        let now = ulib::uptime_ms();
         if now - last_clock_report >= 2000 {
             if clock_ticks > 0 {
                 let bpm = clock_ticks * 60_000 / 24 / (now - last_clock_report);
@@ -83,6 +131,13 @@ fn main() {
         if n == 0 {
             ulib::sleep(5);
         }
+    }
+}
+
+/// Dorme um pouco quando não chegou nada.
+fn continue_idle(n: usize) {
+    if n == 0 {
+        ulib::sleep(5);
     }
 }
 

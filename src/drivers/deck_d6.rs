@@ -224,15 +224,27 @@ pub fn demo_flush() {
     }
 }
 
-/// Aperta a tecla 11 (página "Reunião") quando a 1ª página chega, e depois a
-/// tecla 1 ("Início") quando a 2ª chega.
+/// Roteiro de teclas do D6 simulado: (a partir de quantos "STP" já vistos, tecla).
+/// Cada STP é uma tela nova do aparelho: 1 = menu, 2 = calculadora, 3 = menu de
+/// novo, 4 = app de screenshot, 5 = menu de novo.
+#[cfg(feature = "demo_deck")]
+const DEMO_SCRIPT: &[(u32, u8)] = &[
+    (1, 0),  // menu: abre a Calculadora
+    (2, 6),  // calculadora: x2
+    (2, 14), // calculadora: =
+    (2, 10), // calculadora: Menu
+    (3, 1),  // menu: abre o Screenshot
+    (4, 0),  // screenshot: Capturar
+    (4, 14), // screenshot: Menu
+];
+
 #[cfg(feature = "demo_deck")]
 pub extern "C" fn demo_thread(_: usize) {
-    for (round, pos) in [(1u32, 10u8), (2, 0)] {
-        while DEMO_STP.load(Ordering::Relaxed) < round {
+    for &(stp, pos) in DEMO_SCRIPT {
+        while DEMO_STP.load(Ordering::Relaxed) < stp {
             crate::task::ksleep(100);
         }
-        crate::task::ksleep(800);
+        crate::task::ksleep(1200);
         push_event(pos, true);
         crate::task::ksleep(80);
         push_event(pos, false);

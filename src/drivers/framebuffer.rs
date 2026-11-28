@@ -117,6 +117,39 @@ impl Framebuffer {
         }
     }
 
+    /// Lê a linha `y` como pixels BGR de 24 bits (a ordem do BMP). `out` precisa ter
+    /// `width * 3` bytes. Funciona em 32 e em 16 bpp.
+    pub fn read_row_bgr(&self, y: u32, out: &mut [u8]) {
+        let row = self.row(y);
+        for x in 0..self.width as usize {
+            let (r, g, b) = unsafe {
+                if self.depth == 32 {
+                    let p = read_volatile((row as *const u32).add(x));
+                    if self.rgb { (p as u8, (p >> 8) as u8, (p >> 16) as u8) } else { ((p >> 16) as u8, (p >> 8) as u8, p as u8) }
+                } else {
+                    // RGB565 -> 8 bits por canal, repetindo os bits altos nos baixos.
+                    let p = read_volatile((row as *const u16).add(x)) as u32;
+                    let (r5, g6, b5) = ((p >> 11) & 0x1F, (p >> 5) & 0x3F, p & 0x1F);
+                    (((r5 << 3) | (r5 >> 2)) as u8, ((g6 << 2) | (g6 >> 4)) as u8, ((b5 << 3) | (b5 >> 2)) as u8)
+                }
+            };
+            out[x * 3] = b;
+            out[x * 3 + 1] = g;
+            out[x * 3 + 2] = r;
+        }
+    }
+
+    /// O inverso de `read_row_bgr`: desenha a linha `y` a partir de pixels BGR de 24 bits.
+    pub fn write_row_bgr(&self, y: u32, src: &[u8]) {
+        let row = self.row(y);
+        for x in 0..self.width as usize {
+            if x * 3 + 2 >= src.len() {
+                break;
+            }
+            self.write_px(row, x as u32, self.color(src[x * 3 + 2], src[x * 3 + 1], src[x * 3]));
+        }
+    }
+
     #[inline]
     #[allow(dead_code)] // usado nas próximas fases
     pub fn put_pixel(&self, x: u32, y: u32, color: u32) {

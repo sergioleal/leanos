@@ -31,6 +31,13 @@ pub const SYS_MIDI_LIST: u64 = 18; // midi_list(buf, buflen) -> bytes ("N: nome"
 /// (arg = posição 0-14, ptr/len = JPEG), 3 confirma (mostra), 4 brilho (arg = 0-100),
 /// 5 próximo evento de tecla (pos | apertada << 8), 6 pacotes ainda na fila de envio.
 pub const SYS_DECK: u64 = 19;
+/// dmesg(buf, buflen, linhas) -> bytes: as últimas linhas do log do kernel.
+pub const SYS_DMESG: u64 = 20;
+/// screen(op, ptr, len): captura de tela. op: 0 guarda a tela atual, 1 mostra a cópia
+/// guardada, 2 tamanho da cópia (largura | altura << 16), 3 começa a gravar o BMP no
+/// cartão (retorna o tamanho), 4 grava mais um pedaço (retorna a porcentagem),
+/// 5 conclui (retorna o número do arquivo), 6 texto do último erro.
+pub const SYS_SCREEN: u64 = 21;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -102,6 +109,13 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             f.x[0] = copy_out(f, &bytes, a[0], a[1]);
         }
         SYS_DECK => f.x[0] = sys_deck(f, a),
+        SYS_SCREEN => f.x[0] = sys_screen(f, a),
+        SYS_DMESG => {
+            let text = console::log_tail(a[2].clamp(1, 500));
+            // Se não couber, entrega o FIM do log (o mais recente).
+            let from = text.len().saturating_sub(a[1]);
+            f.x[0] = copy_out(f, &text[from..], a[0], a[1]);
+        }
         SYS_MIDI_LIST => {
             let mut text = String::new();
             for (i, n) in crate::drivers::usb_midi::device_names().iter().enumerate() {
@@ -146,7 +160,7 @@ fn sys_write(f: &TrapFrame, ptr: usize, len: usize) -> u64 {
     }
     let bytes = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
     let text = core::str::from_utf8(bytes).unwrap_or("<texto invalido>");
-    crate::print!("{text}");
+    console::print_user(format_args!("{text}"));
     len as u64
 }
 
@@ -205,6 +219,24 @@ fn sys_deck(f: &TrapFrame, a: [usize; 4]) -> u64 {
         }
         5 => deck::pop_event().map_or(ERR, |(pos, pressed)| pos as u64 | (pressed as u64) << 8),
         6 => deck::tx_pending() as u64,
+        _ => ERR,
+    }
+}
+
+/// Syscall `screen`: a = [op, ptr, len, _] (veja SYS_SCREEN).
+fn sys_screen(f: &TrapFrame, a: [usize; 4]) -> u64 {
+    use crate::screenshot as shot;
+    match a[0] {
+        0 => if shot::snapshot() { 0 } else { ERR },
+        1 => if shot::restore() { 0 } else { ERR },
+        2 => shot::size().map_or(ERR, |(w, h)| w as u64 | (h as u64) << 16),
+        3 => shot::begin().map_or(ERR, |total| total as u64),
+        4 => match shot::step() {
+            Ok((done, total)) => (done * 100 / total.max(1)) as u64,
+            Err(_) => ERR,
+        },
+        5 => shot::finish().map_or(ERR, |n| n as u64),
+        6 => copy_out(f, shot::last_error().as_bytes(), a[1], a[2]),
         _ => ERR,
     }
 }

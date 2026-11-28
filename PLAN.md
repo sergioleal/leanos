@@ -349,6 +349,19 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   oficial troca as imagens, ou procurar projetos open source de decks do mesmo fabricante (muitos
   "clones" de Stream Deck compartilham protocolo). Depois: desenhar ícones, codificar em JPEG e enviar.
 
+- **R2.6 Sistema mono-aplicativo comandado pelo D6** (2026-11-28, testado no QEMU; falta o Pi real):
+  o boot abre o menu `home` (`user/src/bin/home.rs`), cujas teclas do D6 lançam os apps; dentro de
+  cada app o D6 passa a mostrar os comandos dele, e a tecla **Menu** volta. Navegação só pelo D6
+  (teclado só como reserva quando o D6 está ausente). Apps: `calc` (calculadora com 10 dígitos,
+  encadeamento, memória, Ans, %, ±, √, x², 1/x, fita; as 15 teclas do D6 são as funções),
+  `shot` (screenshot: tira uma foto da tela, mostra a prévia e grava `SCRnnnnn.BMP` 24 bits na
+  raiz do cartão), `midimon` (Menu/Pausar/Limpar) e `sh`. Isso exigiu **escrita no SD** (CMD24/25
+  em `sdhci.rs`) e **criação de arquivos FAT32** (`fat32.rs`: cadeia de clusters, as duas FATs,
+  entrada de diretório, FSInfo). Verificado no QEMU: roteiro simulado do D6 (menu → calc → Menu →
+  shot → Capturar → Menu), BMP de 1280x720 aberto num leitor externo com a tela da calculadora,
+  FATs idênticas, `12+3*4=` dá 60. Reboot/desligar ficam nas teclas 13/14 do menu (confirmação dupla).
+  Pendente no Pi real: D6 no menu, calculadora, gravação do BMP no cartão.
+
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.
 > Vale guardar essas saídas em `docs/usb/`.
