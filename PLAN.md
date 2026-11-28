@@ -320,8 +320,10 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
 - **R2.5 Ampligame (FIFINE AmpliGame D6)** ✅ **ícones confirmados no Pi 500 (2026-11-28)**: o
   `deck` mostrou as 15 teclas da página "Inicio" nas posições e orientação certas. O D6 é
   high-speed, 1 interface HID com IN `0x82` (512 B) e OUT `0x01` (512 B); as imagens foram pelo
-  endpoint OUT (o `SET_REPORT` não foi necessário). Falta confirmar as **teclas** (navegação entre
-  páginas) no aparelho real. *Causa da demora:* o cabo USB-C anterior era só de carga.
+  endpoint OUT (o `SET_REPORT` não foi necessário). **Teclas também confirmadas**: Reuniao (linha 3,
+  coluna 1) trocou de página, Inicio voltou e Chrome só avisou a tecla; o mapa de toques linear do
+  projeto Python está certo. *Causa da demora:* o cabo USB-C anterior era só de carga.
+  Próximo: dar ações de verdade às teclas no LeanOS (hoje só as de página fazem algo).
   Histórico do desenvolvimento:
   O protocolo veio do projeto Python do usuário (`C:\tmp\d6`, `SPEC.md` + `d6.py`, testado no
   aparelho `3142:0007`; é um clone do Mirabox StreamDock 293S, protocolo v1): relatórios HID de
