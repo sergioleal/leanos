@@ -297,10 +297,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
 - **R2.0 Base USB** (2026-11-28): driver xHCI reestruturado em "dispositivo + driver de classe";
   **hub USB 2.0** com enumeração recursiva e Transaction Translator (testado no QEMU com
   `qemu-test.ps1 -UsbHub`); nome do produto lido do descritor de texto; comando `lsusb`;
-  **VBUS das portas de trás** (GPIO42/43 do RP1 na função `vbus1`). Hub e VBUS ainda não testados no Pi.
-- **R2.1 MIDI (entrada):** driver USB-MIDI (endpoint bulk, pacotes de 4 bytes) e programa `midimon`
-  prontos (`src/drivers/usb_midi.rs`, `user/src/bin/midimon.rs`); aguardando teste com os
-  controladores reais (o QEMU não emula MIDI). Descrição original: driver USB-MIDI. Um programa mostra na tela, ao vivo, cada knob, fader e tecla
+  **VBUS das portas de trás** (GPIO42/43 do RP1 na função `vbus1`): confirmado no Pi (o EC4 liga).
+  Hub USB ainda não testado no Pi real.
+- **R2.1 MIDI (entrada)** ✅ **confirmado no Pi 500 (2026-11-28) com o Faderfox EC4** (`2256:2010`,
+  full-speed, porta 2 da usb0): o `midimon` mostra botões como nota ON/OFF e os knobs como `CC 17 = ..`
+  com barra proporcional. Driver em `src/drivers/usb_midi.rs`, programa em `user/src/bin/midimon.rs`.
+  Faltam testar MIDImix, KeyStep e os três atrás de um hub real.
+  *Lição:* o reset do xHCI desliga o VBUS (que segue o bit PP da porta); o EC4, alimentado pela USB,
+  ainda estava iniciando e "aparecia conectado mas não habilitava". Resolvido com 1,5 s de espera
+  depois do PP e até 4 resets da porta, com pausa entre eles. Descrição original: driver USB-MIDI. Um programa mostra na tela, ao vivo, cada knob, fader e tecla
   do MIDImix, do EC4 e do KeyStep. É o mais fácil e dá retorno rápido.
 - **R2.2 MIDI (saída):** acender os LEDs do MIDImix e mudar o display do EC4 a partir do Pi.
 - **R2.3 Áudio:** driver UAC2 para a Quantum ES 2. Primeiro tocar uma senoide, depois gravar das
