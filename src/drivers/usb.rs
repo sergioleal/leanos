@@ -84,7 +84,10 @@ pub fn init() {
         for &off in board::DMA_OFFSETS {
             match Xhci::new(base, off) {
                 Ok(mut x) => {
-                    x.probe_ports();
+                    x.scan_ports();
+                    // Estado bruto de cada porta: mostra o que o hardware enxerga,
+                    // mesmo quando nenhum dispositivo foi encontrado.
+                    log(format!("portas (PORTSC):{}", x.port_summary()));
                     CONTROLLERS.lock(|c| c.push(x));
                     break;
                 }
@@ -114,9 +117,10 @@ pub fn device_list() -> String {
     })
 }
 
-/// Há algum dispositivo que precise da thread de leitura (teclado, MIDI ou D6)?
+/// A thread USB precisa rodar? Sim se há controladora (ela varre as portas atrás de
+/// dispositivos novos) ou o D6.
 pub fn has_input_devices() -> bool {
-    keyboard_count() > 0 || !super::usb_midi::device_names().is_empty() || super::deck_d6::present()
+    !CONTROLLERS.lock(|c| c.is_empty()) || super::deck_d6::present()
 }
 
 /// Thread de kernel: olha os teclados a cada 5 ms e põe as teclas na fila.
@@ -125,6 +129,8 @@ pub extern "C" fn poll_thread(_: usize) {
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 x.poll(&mut |ch| input::push(ch));
+                // Dispositivos conectados ou removidos depois do boot.
+                x.scan_tick(crate::arch::timer::uptime_us());
                 // Imagens e comandos do D6: poucos pacotes por vez, para não
                 // segurar a trava (e as interrupções) por muito tempo.
                 x.deck_flush(8);

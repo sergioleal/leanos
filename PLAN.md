@@ -299,6 +299,11 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   `qemu-test.ps1 -UsbHub`); nome do produto lido do descritor de texto; comando `lsusb`;
   **VBUS das portas de trás** (GPIO42/43 do RP1 na função `vbus1`): confirmado no Pi (o EC4 liga).
   Hub USB ainda não testado no Pi real.
+  **Hotplug nas portas raiz** (2026-11-28): o kernel varre as portas a cada 1 s e enumera o que
+  aparecer depois do boot (3 tentativas por porta), remove o que sumir (Disable Slot) e o boot
+  imprime o `PORTSC` de cada porta. Nasceu do D6, que ligava (tela de abertura dele acesa) mas não
+  era visto na única varredura do boot. Testado no QEMU com `qemu-test.ps1 -Monitor @{ 6 = 'device_add ...' }`.
+  Dispositivos atrás de hubs ainda só são vistos no boot.
 - **R2.1 MIDI (entrada)** ✅ **confirmado no Pi 500 (2026-11-28) com o Faderfox EC4** (`2256:2010`,
   full-speed, porta 2 da usb0): o `midimon` mostra botões como nota ON/OFF e os knobs como `CC 17 = ..`
   com barra proporcional. Driver em `src/drivers/usb_midi.rs`, programa em `user/src/bin/midimon.rs`.

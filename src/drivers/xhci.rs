@@ -35,6 +35,7 @@ const TRB_ENABLE_SLOT: u32 = 9;
 const TRB_ADDRESS_DEVICE: u32 = 11;
 const TRB_CONFIGURE_EP: u32 = 12;
 const TRB_EVALUATE_CTX: u32 = 13;
+const TRB_DISABLE_SLOT: u32 = 10;
 const TRB_NOOP_CMD: u32 = 23;
 const EV_TRANSFER: u32 = 32;
 const EV_CMD_COMPLETE: u32 = 33;
@@ -256,6 +257,8 @@ struct Location {
 
 pub struct Device {
     slot: u32,
+    /// Porta raiz onde ele (ou o hub dele) está ligado.
+    root_port: u32,
     input: Option<InputEndpoint>,
     tx: Option<DeckTx>,
     class: Option<Class>,
@@ -278,6 +281,11 @@ pub struct Xhci {
     /// Eventos de transferência que chegaram enquanto esperávamos outro (por
     /// exemplo, uma tecla chegando durante uma escrita no D6): o `poll` trata depois.
     pending: VecDeque<Trb>,
+    /// Portas raiz cujo dispositivo já foi tratado (com sucesso ou desistindo).
+    known_ports: Vec<u32>,
+    /// Tentativas de enumeração por porta (índice = número da porta).
+    retries: Vec<u8>,
+    last_scan_us: u64,
     pub devices: Vec<Device>,
 }
 
@@ -361,7 +369,22 @@ impl Xhci {
         w32(op + USBCMD, 1); // RUN
         wait("controladora nao ligou", &|| r32(op + USBSTS) & STS_HCH == 0)?;
 
-        let mut x = Xhci { op, rt, db, max_ports, ctx_size, dcbaa, dma_off, cmd, evt, pending: VecDeque::new(), devices: Vec::new() };
+        let mut x = Xhci {
+            op,
+            rt,
+            db,
+            max_ports,
+            ctx_size,
+            dcbaa,
+            dma_off,
+            cmd,
+            evt,
+            pending: VecDeque::new(),
+            known_ports: Vec::new(),
+            retries: alloc::vec![0; max_ports as usize + 1],
+            last_scan_us: 0,
+            devices: Vec::new(),
+        };
 
         // Teste do caminho de DMA: a controladora precisa LER o comando da nossa
         // memória e ESCREVER a resposta no event ring.
@@ -456,43 +479,108 @@ impl Xhci {
         self.wait_event(EV_TRANSFER, slot, 1).map(|_| ())
     }
 
-    /// Procura dispositivos nas portas raiz e configura cada um (e o que estiver
-    /// atrás de hubs).
-    pub fn probe_ports(&mut self) {
+    fn port_reg(&self, port: u32) -> usize {
+        self.op + PORTSC + 0x10 * (port as usize - 1)
+    }
+
+    /// Resumo do PORTSC de cada porta raiz, para diagnóstico no boot.
+    /// Bits úteis: 0 = conectado (CCS), 1 = habilitada, 5-8 = estado do link, 9 = energia.
+    pub fn port_summary(&self) -> String {
+        let mut s = String::new();
         for port in 1..=self.max_ports {
-            let reg = self.op + PORTSC + 0x10 * (port as usize - 1);
-            if r32(reg) & PORT_CCS == 0 {
-                continue;
-            }
-            // Portas USB 2 precisam de reset para habilitar (as USB 3 já vêm
-            // prontas). Aparelhos que acabaram de ligar podem não responder ao
-            // primeiro reset: tenta algumas vezes, com pausas.
-            for attempt in 0..4 {
-                let sc = r32(reg);
-                if sc & PORT_PED != 0 || sc & PORT_CCS == 0 {
-                    break;
-                }
-                if attempt > 0 {
-                    timer::delay_us(300_000);
-                }
-                // Limpa os bits de "mudou" (conexão, habilitação, reset) e reseta.
-                w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
-                w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PR);
-                let deadline = timer::uptime_us() + 500_000;
-                while r32(reg) & PORT_PRC == 0 && timer::uptime_us() < deadline {}
-                w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
-                timer::delay_us(20_000);
-            }
+            s.push_str(&format!(" p{port}={:#x}", r32(self.port_reg(port))));
+        }
+        s
+    }
+
+    /// Varre as portas raiz: configura dispositivos novos (também os que aparecem
+    /// depois do boot, que é o que acontece com aparelhos lentos para iniciar) e
+    /// remove os que sumiram. Dispositivos atrás de hubs só são vistos no boot.
+    pub fn scan_ports(&mut self) {
+        for port in 1..=self.max_ports {
+            let reg = self.port_reg(port);
             let sc = r32(reg);
-            if sc & PORT_PED == 0 {
-                super::usb::log(format!("porta {port}: dispositivo nao habilitou (PORTSC {sc:#010x})"));
+            let known = self.known_ports.contains(&port);
+            if sc & PORT_CCS == 0 {
+                if known {
+                    self.detach_port(port);
+                }
+                if sc & PORT_CHANGE_BITS != 0 {
+                    w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+                }
                 continue;
             }
-            let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
-            if let Err(e) = self.attach(loc, &format!("porta {port}")) {
-                super::usb::log(format!("porta {port}: {e}"));
+            if !known {
+                self.handle_new_port(port);
             }
         }
+    }
+
+    /// Chamada com frequência pela thread USB; só varre a cada 1 s.
+    pub fn scan_tick(&mut self, now_us: u64) {
+        if now_us.saturating_sub(self.last_scan_us) >= 1_000_000 {
+            self.last_scan_us = now_us;
+            self.scan_ports();
+        }
+    }
+
+    /// Algo foi conectado numa porta raiz: reseta (se preciso) e enumera.
+    fn handle_new_port(&mut self, port: u32) {
+        let reg = self.port_reg(port);
+        // Portas USB 2 precisam de reset para habilitar (as USB 3 já vêm prontas).
+        // Aparelhos que acabaram de ligar podem não responder ao primeiro reset:
+        // tenta algumas vezes, com pausas.
+        for attempt in 0..4 {
+            let sc = r32(reg);
+            if sc & PORT_PED != 0 || sc & PORT_CCS == 0 {
+                break;
+            }
+            if attempt > 0 {
+                timer::delay_us(300_000);
+            }
+            // Limpa os bits de "mudou" (conexão, habilitação, reset) e reseta.
+            w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+            w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PR);
+            let deadline = timer::uptime_us() + 500_000;
+            while r32(reg) & PORT_PRC == 0 && timer::uptime_us() < deadline {}
+            w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+            timer::delay_us(20_000);
+        }
+        let sc = r32(reg);
+        let result = if sc & PORT_PED == 0 {
+            Err(format!("dispositivo nao habilitou (PORTSC {sc:#010x})"))
+        } else {
+            let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
+            self.attach(loc, &format!("porta {port}"))
+        };
+        // Falhou? Tenta de novo nas próximas varreduras (até 3 vezes no total).
+        let tries = &mut self.retries[port as usize];
+        *tries += 1;
+        match result {
+            Ok(()) => self.known_ports.push(port),
+            Err(e) => {
+                super::usb::log(format!("porta {port}: {e} (tentativa {})", *tries));
+                if *tries >= 3 {
+                    self.known_ports.push(port); // desiste até desconectar e conectar de novo
+                }
+            }
+        }
+    }
+
+    /// A porta raiz ficou vazia: esquece os dispositivos dela (e o que havia atrás de hubs).
+    fn detach_port(&mut self, port: u32) {
+        self.known_ports.retain(|&p| p != port);
+        self.retries[port as usize] = 0;
+        let slots: Vec<u32> = self.devices.iter().filter(|d| d.root_port == port).map(|d| d.slot).collect();
+        for &slot in &slots {
+            if self.devices.iter().any(|d| d.slot == slot && matches!(d.class, Some(Class::Deck))) {
+                deck_d6::mark_absent();
+            }
+            let _ = self.command(Trb { control: (TRB_DISABLE_SLOT << 10) | (slot << 24), ..Default::default() });
+            unsafe { write_volatile((self.dcbaa + slot as usize * 8) as *mut u64, 0) };
+        }
+        self.devices.retain(|d| d.root_port != port);
+        super::usb::log(format!("porta {port}: dispositivo removido"));
     }
 
     /// Escreve o contexto do slot (onde está o dispositivo) no contexto de entrada.
@@ -623,7 +711,7 @@ impl Xhci {
         // 6) Ativa a configuração.
         self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
-        let mut dev = Device { slot, input: None, tx: None, class: None, description: String::new() };
+        let mut dev = Device { slot, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new() };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
             super::usb::log(dev.description.clone());

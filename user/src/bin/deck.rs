@@ -36,7 +36,7 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/deck_assets/layout.rs"));
 
 fn main() {
     if !ulib::deck_present() {
-        println!("deck: nenhum D6 encontrado. Ligue-o antes do boot e veja 'lsusb'.");
+        println!("deck: nenhum D6 encontrado. Ligue-o numa porta USB, espere uns segundos e veja 'lsusb'.");
         return;
     }
     let pages: usize = PROFILES.iter().map(|p| p.pages.len()).sum();

@@ -17,7 +17,10 @@ param(
     # Ex.: -Type 'help|ls /BIN|'
     [string]$Type = '',
     # virt: põe o teclado atrás de um hub USB (testa o driver de hub)
-    [switch]$UsbHub
+    [switch]$UsbHub,
+    # Comandos do monitor do QEMU em tempos fixos (segundos depois do início), para
+    # simular hotplug. Ex.: @{ 5 = 'device_add usb-kbd,bus=xhci.0,port=3,id=kb2'; 9 = 'device_del kb2' }
+    [hashtable]$Monitor = @{}
 )
 
 # Converte texto em nomes de tecla do QEMU (layout US).
@@ -57,7 +60,7 @@ if ($Board -eq 'virt') {
     $usb = if ($UsbHub) {
         @('-device', 'qemu-xhci,id=xhci', '-device', 'usb-hub,bus=xhci.0,port=1', '-device', 'usb-kbd,bus=xhci.0,port=1.2')
     } else {
-        @('-device', 'qemu-xhci', '-device', 'usb-kbd')
+        @('-device', 'qemu-xhci,id=xhci', '-device', 'usb-kbd,bus=xhci.0,port=1')
     }
     $args = @('-M', 'virt,gic-version=2,virtualization=on,highmem=off', '-cpu', 'cortex-a72', '-smp', '4',
               '-m', '1G', '-nic', 'none', '-kernel', "`"$out\leanos-virt.img`"", '-device', 'ramfb') + $usb + $common
@@ -67,7 +70,16 @@ if ($Board -eq 'virt') {
 }
 $args += $ExtraArgs
 $p = Start-Process $qemu -ArgumentList $args -PassThru -NoNewWindow
-Start-Sleep -Seconds $Seconds
+$elapsed = 0
+foreach ($t in ($Monitor.Keys | Sort-Object { [int]$_ })) {
+    Start-Sleep -Seconds ([math]::Max(0, [int]$t - $elapsed)); $elapsed = [int]$t
+    try {
+        $mc = New-Object Net.Sockets.TcpClient('127.0.0.1', $port)
+        $mw = New-Object IO.StreamWriter($mc.GetStream()); $mw.AutoFlush = $true
+        Start-Sleep -Milliseconds 300; $mw.WriteLine($Monitor[$t]); Start-Sleep -Milliseconds 300; $mc.Close()
+    } catch { Write-Warning "monitor ($($Monitor[$t])): $_" }
+}
+Start-Sleep -Seconds ([math]::Max(0, $Seconds - $elapsed))
 
 try {
     $c = New-Object Net.Sockets.TcpClient('127.0.0.1', $port)

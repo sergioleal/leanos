@@ -55,6 +55,13 @@ pub fn mark_present() {
     brightness(80);
 }
 
+/// O D6 foi desconectado: esquece a fila de envio e os eventos pendentes.
+pub fn mark_absent() {
+    PRESENT.store(false, Ordering::Relaxed);
+    TX.lock(|q| q.clear());
+    EVENTS.lock(|q| q.clear());
+}
+
 /// Enfileira um comando "CRT\0\0" + `body`, completado com zeros até 512 bytes.
 pub fn command(body: &[u8]) {
     let mut p = alloc::vec![0u8; PACKET];
