@@ -15,4 +15,6 @@ pub mod ramfb;
 pub mod sdhci;
 pub mod uart;
 pub mod usb;
+pub mod usb_hid;
+pub mod usb_midi;
 pub mod xhci;

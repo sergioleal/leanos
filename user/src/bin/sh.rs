@@ -209,6 +209,10 @@ impl Shell {
                 let mut buf = [0u8; 1024];
                 print!("{}", ulib::sysinfo(&mut buf));
             }
+            "lsusb" => {
+                let mut buf = [0u8; 2048];
+                print!("{}", ulib::usb_list(&mut buf));
+            }
             "uptime" => {
                 let s = ulib::uptime_ms() / 1000;
                 println!("ligado ha {:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60);
@@ -255,8 +259,8 @@ fn help() {
     println!("  ps            lista os processos        kill PID     mata um processo");
     println!("  info          informacoes do sistema    uptime       tempo ligado");
     println!("  reboot        reinicia                  poweroff     desliga");
-    println!("  exit          sai (o kernel abre outro shell)");
-    println!("Programas em /BIN: hello, spin, crash, eco, ls, cat (ex.: 'hello', 'spin &').");
+    println!("  lsusb         lista os dispositivos USB exit         sai (abre outro shell)");
+    println!("Programas em /BIN: midimon (MIDI ao vivo), hello, spin, crash, eco, ls, cat.");
     println!("Teclas: setas = historico, Ctrl+C = cancela linha, Ctrl+L = limpa tela.");
 }
 

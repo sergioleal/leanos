@@ -24,6 +24,49 @@ pub mod sys {
     pub const KILL: u64 = 13;
     pub const REBOOT: u64 = 14;
     pub const SYSINFO: u64 = 15;
+    pub const USB_LIST: u64 = 16;
+    pub const MIDI_READ: u64 = 17;
+    pub const MIDI_LIST: u64 = 18;
+}
+
+fn text_syscall<'a>(n: u64, buf: &'a mut [u8]) -> &'a str {
+    let r = syscall(n, buf.as_mut_ptr() as u64, buf.len() as u64);
+    if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
+}
+
+/// Dispositivos USB conectados, um por linha.
+pub fn usb_list<'a>(buf: &'a mut [u8]) -> &'a str {
+    text_syscall(sys::USB_LIST, buf)
+}
+
+/// Dispositivos MIDI ("N: nome" por linha).
+pub fn midi_list<'a>(buf: &'a mut [u8]) -> &'a str {
+    text_syscall(sys::MIDI_LIST, buf)
+}
+
+/// Evento MIDI: de qual dispositivo e a mensagem (status, dado1, dado2).
+#[derive(Clone, Copy)]
+pub struct MidiEvent {
+    pub device: u8,
+    pub status: u8,
+    pub data1: u8,
+    pub data2: u8,
+}
+
+/// Lê os eventos MIDI pendentes (não bloqueia). Retorna quantos vieram.
+pub fn midi_read(events: &mut [MidiEvent]) -> usize {
+    let mut raw = [0u8; 256];
+    let max = (events.len() * 4).min(raw.len());
+    let r = syscall(sys::MIDI_READ, raw.as_mut_ptr() as u64, max as u64);
+    if r == ERR {
+        return 0;
+    }
+    let n = r as usize / 4;
+    for (i, e) in events.iter_mut().take(n).enumerate() {
+        let p = &raw[i * 4..i * 4 + 4];
+        *e = MidiEvent { device: p[0], status: p[1], data1: p[2], data2: p[3] };
+    }
+    n
 }
 
 /// Códigos que o teclado manda para as setas (acima de 0x7F, fora do ASCII).

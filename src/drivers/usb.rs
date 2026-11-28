@@ -39,6 +39,8 @@ fn bring_up_southbridge() -> bool {
     match super::pcie_brcm::init_rp1() {
         Ok(msg) => {
             log(msg);
+            super::pcie_brcm::enable_usb_vbus();
+            log(String::from("VBUS das portas USB externas ligado (GPIO42/43 do RP1 = vbus1)"));
             true
         }
         Err(e) => {
@@ -93,7 +95,28 @@ pub fn init() {
 }
 
 pub fn keyboard_count() -> usize {
-    CONTROLLERS.lock(|c| c.iter().map(|x| x.keyboards.len()).sum())
+    CONTROLLERS.lock(|c| c.iter().map(|x| x.keyboard_count()).sum())
+}
+
+/// Lista dos dispositivos USB (para o comando `lsusb`).
+pub fn device_list() -> String {
+    CONTROLLERS.lock(|c| {
+        let mut s = String::new();
+        for (i, x) in c.iter().enumerate() {
+            for d in &x.devices {
+                s.push_str(&format!("usb{i} {}\n", d.description));
+            }
+        }
+        if s.is_empty() {
+            s.push_str("nenhum dispositivo USB\n");
+        }
+        s
+    })
+}
+
+/// Há algum dispositivo que precise da thread de leitura (teclado ou MIDI)?
+pub fn has_input_devices() -> bool {
+    keyboard_count() > 0 || !super::usb_midi::device_names().is_empty()
 }
 
 /// Thread de kernel: olha os teclados a cada 5 ms e põe as teclas na fila.

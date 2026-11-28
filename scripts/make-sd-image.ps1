@@ -88,7 +88,7 @@ $leiameC = Write-File $leiame
 
 $binEntries = New-Object System.Collections.Generic.List[byte[]]
 $binEntries.Add((New-Entry '.' '' 0x10 $bin 0)); $binEntries.Add((New-Entry '..' '' 0x10 0 0))
-foreach ($prog in 'sh', 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
+foreach ($prog in 'sh', 'midimon', 'hello', 'spin', 'crash', 'ls', 'cat', 'eco') {
     $path = Join-Path $UserDir $prog
     if (-not (Test-Path $path)) { throw "programa nao encontrado: $path (rode scripts\build.ps1 antes)" }
     $data = [IO.File]::ReadAllBytes($path)

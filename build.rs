@@ -15,7 +15,7 @@ fn main() {
     // Programas de usuário embutidos no kernel (compilados antes pelo scripts/build.ps1).
     let user = format!("{dir}/target/user/aarch64-unknown-none-softfloat/release");
     println!("cargo:rustc-env=USER_BIN_DIR={user}");
-    for prog in ["sh", "hello", "spin", "crash", "eco", "ls", "cat"] {
+    for prog in ["sh", "midimon", "hello", "spin", "crash", "eco", "ls", "cat"] {
         println!("cargo:rerun-if-changed={user}/{prog}");
     }
     println!("cargo:rerun-if-changed=src/arch/boot.s");

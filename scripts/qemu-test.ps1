@@ -15,7 +15,9 @@ param(
     [string[]]$Keys = @(),
     # Texto para digitar (convertido em teclas); '|' vira Enter.
     # Ex.: -Type 'help|ls /BIN|'
-    [string]$Type = ''
+    [string]$Type = '',
+    # virt: põe o teclado atrás de um hub USB (testa o driver de hub)
+    [switch]$UsbHub
 )
 
 # Converte texto em nomes de tecla do QEMU (layout US).
@@ -52,9 +54,13 @@ $common = @('-serial', "file:$tmpShort/serial.txt", '-display', 'none', '-monito
 if ($Board -eq 'virt') {
     # virt: entra em EL2 e liga cores por PSCI/smc (como o Pi 500); highmem=off põe o
     # PCIe abaixo de 4 GiB; ramfb = tela; qemu-xhci + usb-kbd = controladora e teclado USB.
+    $usb = if ($UsbHub) {
+        @('-device', 'qemu-xhci,id=xhci', '-device', 'usb-hub,bus=xhci.0,port=1', '-device', 'usb-kbd,bus=xhci.0,port=1.2')
+    } else {
+        @('-device', 'qemu-xhci', '-device', 'usb-kbd')
+    }
     $args = @('-M', 'virt,gic-version=2,virtualization=on,highmem=off', '-cpu', 'cortex-a72', '-smp', '4',
-              '-m', '1G', '-nic', 'none', '-kernel', "`"$out\leanos-virt.img`"",
-              '-device', 'ramfb', '-device', 'qemu-xhci', '-device', 'usb-kbd') + $common
+              '-m', '1G', '-nic', 'none', '-kernel', "`"$out\leanos-virt.img`"", '-device', 'ramfb') + $usb + $common
 } else {
     $args = @('-M', 'raspi4b', '-kernel', "`"$out\leanos-qemu.img`"", '-dtb', "`"$out\qemu-raspi4b.dtb`"") + $common
     if (-not $NoSd) { $args += @('-drive', "`"file=$out\sd.img,if=sd,format=raw`"") }

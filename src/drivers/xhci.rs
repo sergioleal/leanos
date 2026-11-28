@@ -10,10 +10,14 @@
 //! Depois de colocar TRBs numa fila, a CPU "toca a campainha" (doorbell).
 //! O bit de "ciclo" em cada TRB diz quem é o dono da posição (CPU ou controladora).
 //!
-//! Este driver faz polling (sem interrupções) e só entende teclados HID no
-//! modo "boot protocol" (o formato simples de 8 bytes que até a BIOS entende).
+//! Enumeração: cada dispositivo encontrado (direto numa porta ou atrás de um
+//! hub) ganha um slot, é endereçado, tem seus descritores lidos e recebe um
+//! "driver de classe" conforme as interfaces que anuncia:
+//!   hub (classe 9), teclado HID boot (3/1/1), MIDI (classe 1, subclasse 3).
+//! Tudo por polling (sem interrupções). Dispositivos precisam estar ligados
+//! no boot (ainda não há "hotplug").
 
-use super::dma;
+use super::{dma, usb_hid, usb_midi};
 use crate::arch::timer;
 use alloc::format;
 use alloc::string::String;
@@ -61,6 +65,19 @@ const PORT_PRC: u32 = 1 << 21; // reset terminou
 /// Bits que se limpam escrevendo 1 (e o PED, que desabilita a porta se escrito com 1).
 const PORT_KEEP_MASK: u32 = !(0x00FE_0000 | PORT_PED);
 
+// Velocidades (como aparecem no PORTSC e no contexto do slot)
+const SPEED_FULL: u32 = 1;
+const SPEED_LOW: u32 = 2;
+const SPEED_HIGH: u32 = 3;
+const SPEED_SUPER: u32 = 4;
+
+// Tipos de endpoint no contexto
+const EP_BULK_IN: u32 = 6;
+const EP_INTERRUPT_IN: u32 = 7;
+
+/// Profundidade máxima de hubs em cascata (o USB permite 5).
+const MAX_HUB_DEPTH: u32 = 5;
+
 #[derive(Clone, Copy, Default)]
 #[repr(C, align(16))]
 struct Trb {
@@ -98,6 +115,16 @@ fn ring_doorbell(db: usize, slot: u32, target: u32) {
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
     unsafe { core::arch::asm!("dsb sy") };
     w32(db + 4 * slot as usize, target);
+}
+
+fn speed_name(speed: u32) -> &'static str {
+    match speed {
+        SPEED_FULL => "full-speed",
+        SPEED_LOW => "low-speed",
+        SPEED_HIGH => "high-speed",
+        SPEED_SUPER => "SuperSpeed",
+        _ => "?",
+    }
 }
 
 /// Fila de produtor (a CPU escreve): command ring e transfer rings.
@@ -171,15 +198,40 @@ impl EventRing {
     }
 }
 
-/// Um teclado configurado e pronto para mandar relatórios.
-pub struct Keyboard {
-    slot: u32,
+/// O que um dispositivo é, para o kernel.
+enum Class {
+    Keyboard { last: [u8; 8] },
+    Midi { index: u8 },
+}
+
+/// Endpoint que o kernel lê continuamente (teclas, eventos MIDI...).
+struct InputEndpoint {
     dci: u32,
     ring: Ring,
     buf: usize,
-    /// Endereço do `buf` visto pela controladora.
     buf_bus: u64,
-    last: [u8; 8],
+    len: u32,
+}
+
+/// Onde o dispositivo está na árvore USB.
+#[derive(Clone, Copy)]
+struct Location {
+    root_port: u32,
+    /// "Route string": a porta usada em cada hub do caminho, 4 bits por nível.
+    route: u32,
+    /// Quantos hubs há entre a porta raiz e o dispositivo.
+    depth: u32,
+    speed: u32,
+    /// Transaction Translator: (slot do hub USB 2.0, porta nele), exigido
+    /// pelo xHCI para dispositivos full/low-speed atrás de hub high-speed.
+    tt: Option<(u32, u32)>,
+}
+
+pub struct Device {
+    slot: u32,
+    input: Option<InputEndpoint>,
+    class: Option<Class>,
+    pub description: String,
 }
 
 pub struct Xhci {
@@ -191,11 +243,11 @@ pub struct Xhci {
     dcbaa: usize,
     /// Deslocamento entre o endereço físico (visto pela CPU) e o endereço que a
     /// controladora usa para acessar a RAM. QEMU: 0. Pi 500: o RP1 enxerga a
-    /// RAM através da janela de entrada do PCIe (provavelmente em 0x10_0000_0000).
+    /// RAM através da janela de entrada do PCIe (0x10_0000_0000).
     dma_off: u64,
     cmd: Ring,
     evt: EventRing,
-    pub keyboards: Vec<Keyboard>,
+    pub devices: Vec<Device>,
 }
 
 impl Xhci {
@@ -244,7 +296,7 @@ impl Xhci {
         w32(op + USBCMD, 1 << 1); // reset
         wait("reset nao terminou", &|| r32(op + USBCMD) & 2 == 0 && r32(op + USBSTS) & STS_CNR == 0)?;
 
-        let slots = max_slots.min(16);
+        let slots = max_slots.min(32);
         w32(op + CONFIG, slots);
 
         // DCBAA: tabela com o "contexto" (estado) de cada dispositivo, por slot.
@@ -264,7 +316,7 @@ impl Xhci {
         w64(op + CRCR, cmd.base as u64 + dma_off | 1);
 
         // Event ring: um segmento, descrito numa tabela (ERST) de 1 entrada.
-        let evt = EventRing { base: dma::alloc(64 * 16, 64), size: 64, dequeue: 0, cycle: 1 };
+        let evt = EventRing { base: dma::alloc(128 * 16, 64), size: 128, dequeue: 0, cycle: 1 };
         let erst = dma::alloc(16, 64);
         unsafe {
             write_volatile(erst as *mut u64, evt.base as u64 + dma_off);
@@ -278,7 +330,7 @@ impl Xhci {
         w32(op + USBCMD, 1); // RUN
         wait("controladora nao ligou", &|| r32(op + USBSTS) & STS_HCH == 0)?;
 
-        let mut x = Xhci { op, rt, db, max_ports, ctx_size, dcbaa, dma_off, cmd, evt, keyboards: Vec::new() };
+        let mut x = Xhci { op, rt, db, max_ports, ctx_size, dcbaa, dma_off, cmd, evt, devices: Vec::new() };
 
         // Teste do caminho de DMA: a controladora precisa LER o comando da nossa
         // memória e ESCREVER a resposta no event ring.
@@ -336,6 +388,7 @@ impl Xhci {
     }
 
     /// Transferência de controle no endpoint 0 (pedidos padrão do USB).
+    #[allow(clippy::too_many_arguments)]
     fn control(
         &mut self,
         slot: u32,
@@ -364,7 +417,8 @@ impl Xhci {
         self.wait_event(EV_TRANSFER, slot).map(|_| ())
     }
 
-    /// Procura dispositivos em todas as portas e configura os teclados.
+    /// Procura dispositivos nas portas raiz e configura cada um (e o que estiver
+    /// atrás de hubs).
     pub fn probe_ports(&mut self) {
         for port in 1..=self.max_ports {
             let reg = self.op + PORTSC + 0x10 * (port as usize - 1);
@@ -385,22 +439,27 @@ impl Xhci {
                 super::usb::log(format!("porta {port}: dispositivo nao habilitou"));
                 continue;
             }
-            let speed = (sc >> 10) & 0xF;
-            if let Err(e) = self.setup_device(port, speed) {
+            let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
+            if let Err(e) = self.attach(loc, &format!("porta {port}")) {
                 super::usb::log(format!("porta {port}: {e}"));
             }
         }
     }
 
-    fn setup_device(&mut self, port: u32, speed: u32) -> Result<(), String> {
+    /// Escreve o contexto do slot (onde está o dispositivo) no contexto de entrada.
+    fn write_slot_ctx(&self, in_ctx: usize, loc: &Location, entries: u32, hub_ports: Option<u32>) {
         let cs = self.ctx_size;
-        let speed_name = match speed {
-            1 => "full-speed",
-            2 => "low-speed",
-            3 => "high-speed",
-            4 => "SuperSpeed",
-            _ => "?",
-        };
+        let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
+        let hub_bit = if hub_ports.is_some() { 1 << 26 } else { 0 };
+        w(cs, (entries << 27) | hub_bit | (loc.speed << 20) | (loc.route & 0xF_FFFF));
+        w(cs + 4, (hub_ports.unwrap_or(0) << 24) | (loc.root_port << 16));
+        let tt = loc.tt.map_or(0, |(slot, port)| slot | (port << 8));
+        w(cs + 8, tt);
+    }
+
+    /// Enumera um dispositivo recém-habilitado em `loc` e escolhe seu driver.
+    fn attach(&mut self, loc: Location, place: &str) -> Result<(), String> {
+        let cs = self.ctx_size;
 
         // 1) Pede um "slot" (identificador do dispositivo na controladora).
         let ev = self.command(Trb { control: TRB_ENABLE_SLOT << 10, ..Default::default() })?;
@@ -410,30 +469,29 @@ impl Xhci {
         let out_ctx = dma::alloc(cs * 32, 64);
         unsafe { write_volatile((self.dcbaa + slot as usize * 8) as *mut u64, self.bus(out_ctx)) };
         let in_ctx = dma::alloc(cs * 33, 64);
+        let in_bus = self.bus(in_ctx);
         let mut ep0 = Ring::new(32, self.dma_off);
         let ep0_bus = self.bus(ep0.base);
-        let mut mps0: u32 = match speed {
-            3 => 64,
-            4 => 512,
+        let mut mps0: u32 = match loc.speed {
+            SPEED_HIGH => 64,
+            SPEED_SUPER => 512,
             _ => 8,
         };
         let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
         w(4, 0b11); // adicionar: slot (A0) e endpoint 0 (A1)
-        w(cs, (1 << 27) | (speed << 20)); // slot: 1 contexto de endpoint, velocidade
-        w(cs + 4, port << 16); // porta do root hub
+        self.write_slot_ctx(in_ctx, &loc, 1, None);
         w(2 * cs + 4, (3 << 1) | (4 << 3) | (mps0 << 16)); // EP0: 3 tentativas, tipo controle
         w(2 * cs + 8, ep0_bus as u32 | 1);
         w(2 * cs + 12, (ep0_bus >> 32) as u32);
         w(2 * cs + 16, 8);
 
         // 3) Address Device: a controladora dá um endereço USB ao dispositivo.
-        let in_bus = self.bus(in_ctx);
         self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (slot << 24) })?;
 
         // 4) Descritor do dispositivo (quem é você?).
-        let buf = dma::alloc(256, 64);
+        let buf = dma::alloc(512, 64);
         let b = |i: usize| unsafe { read_volatile((buf + i) as *const u8) };
-        if speed == 1 {
+        if loc.speed == SPEED_FULL {
             // Full-speed: o pacote do EP0 pode ser 8, 16, 32 ou 64 bytes. Lê só os
             // 8 primeiros bytes do descritor (que trazem o tamanho certo) e, se
             // for diferente, avisa a controladora com Evaluate Context.
@@ -450,15 +508,20 @@ impl Xhci {
         self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 18)?;
         let vid = b(8) as u16 | (b(9) as u16) << 8;
         let pid = b(10) as u16 | (b(11) as u16) << 8;
+        let device_class = b(4);
+        let i_product = b(15);
+        let name = if i_product != 0 { self.read_string(slot, &mut ep0, i_product, buf) } else { String::new() };
+        let label = if name.is_empty() { format!("{vid:04x}:{pid:04x}") } else { format!("{name} ({vid:04x}:{pid:04x})") };
 
         // 5) Descritor de configuração: interfaces e endpoints.
         self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, 9)?;
-        let total = (b(2) as u16 | (b(3) as u16) << 8).min(255);
+        let total = (b(2) as u16 | (b(3) as u16) << 8).min(512);
         self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, total)?;
-        let mut config_value = 1;
-        let mut iface = None; // (número, é teclado boot?)
-        let mut kbd_ep = None; // (endereço, tamanho máximo, intervalo, número da interface)
-        let mut classes = String::new();
+        let config_value = b(5);
+        let mut is_hub = device_class == 9;
+        let mut iface: (u8, u8, u8, u8) = (0, 0, 0, 0); // (número, classe, subclasse, protocolo)
+        let mut keyboard = None; // (endpoint, tamanho máximo, intervalo, interface)
+        let mut midi = None; // (endpoint, tamanho máximo)
         let mut i = 0usize;
         while i + 1 < total as usize {
             let (len, kind) = (b(i) as usize, b(i + 1));
@@ -466,134 +529,252 @@ impl Xhci {
                 break;
             }
             match kind {
-                2 => config_value = b(i + 5),
                 4 => {
-                    let (num, class, sub, proto) = (b(i + 2), b(i + 5), b(i + 6), b(i + 7));
-                    classes.push_str(&format!(" {class:02x}/{sub:02x}/{proto:02x}"));
-                    iface = Some((num, class == 3 && sub == 1 && proto == 1));
+                    iface = (b(i + 2), b(i + 5), b(i + 6), b(i + 7));
+                    if iface.1 == 9 {
+                        is_hub = true;
+                    }
                 }
                 5 => {
-                    let addr = b(i + 2);
-                    let attr = b(i + 3);
-                    if let Some((num, true)) = iface {
-                        if addr & 0x80 != 0 && attr & 3 == 3 && kbd_ep.is_none() {
-                            let mps = (b(i + 4) as u32 | (b(i + 5) as u32) << 8) & 0x7FF;
-                            kbd_ep = Some((addr, mps, b(i + 6), num));
-                        }
+                    let (addr, attr) = (b(i + 2), b(i + 3) & 3);
+                    let mps = (b(i + 4) as u32 | (b(i + 5) as u32) << 8) & 0x7FF;
+                    let is_in = addr & 0x80 != 0;
+                    if (iface.1, iface.2, iface.3) == (3, 1, 1) && is_in && attr == 3 && keyboard.is_none() {
+                        keyboard = Some((addr, mps, b(i + 6), iface.0));
+                    }
+                    if (iface.1, iface.2) == (1, 3) && is_in && attr == 2 && midi.is_none() {
+                        midi = Some((addr, mps));
                     }
                 }
                 _ => {}
             }
             i += len;
         }
-        let Some((ep_addr, mps, interval, iface_num)) = kbd_ep else {
-            super::usb::log(format!(
-                "porta {port}: {vid:04x}:{pid:04x} {speed_name}, classes{classes} (sem driver ainda)"
-            ));
-            return Ok(());
-        };
 
-        // 6) Ativa a configuração e põe o teclado no "boot protocol" (8 bytes simples).
-        self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?; // SET_CONFIGURATION
-        self.control(slot, &mut ep0, 0x21, 0x0B, 0, iface_num as u16, 0, 0)?; // SET_PROTOCOL(boot)
-        let _ = self.control(slot, &mut ep0, 0x21, 0x0A, 0, iface_num as u16, 0, 0); // SET_IDLE(0)
+        // 6) Ativa a configuração.
+        self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
-        // 7) Configure Endpoint: cria a fila do endpoint de interrupção (as teclas).
+        let mut dev = Device { slot, input: None, class: None, description: String::new() };
+        if is_hub {
+            dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
+            super::usb::log(dev.description.clone());
+            self.devices.push(dev);
+            return self.setup_hub(slot, &mut ep0, in_ctx, buf, loc, place);
+        }
+        if let Some((ep, mps, interval, iface_num)) = keyboard {
+            self.control(slot, &mut ep0, 0x21, 0x0B, 0, iface_num as u16, 0, 0)?; // SET_PROTOCOL(boot)
+            let _ = self.control(slot, &mut ep0, 0x21, 0x0A, 0, iface_num as u16, 0, 0); // SET_IDLE(0)
+            dev.input = Some(self.configure_input(slot, in_ctx, &loc, ep, EP_INTERRUPT_IN, mps, interval, 8)?);
+            dev.class = Some(Class::Keyboard { last: [0; 8] });
+            dev.description = format!("{place}: teclado {label} ({})", speed_name(loc.speed));
+        } else if let Some((ep, mps)) = midi {
+            let index = usb_midi::register(if name.is_empty() { label.clone() } else { name.clone() });
+            dev.input = Some(self.configure_input(slot, in_ctx, &loc, ep, EP_BULK_IN, mps, 0, mps)?);
+            dev.class = Some(Class::Midi { index });
+            dev.description = format!("{place}: MIDI #{index} {label} ({})", speed_name(loc.speed));
+        } else {
+            dev.description = format!("{place}: {label} ({}) sem driver ainda", speed_name(loc.speed));
+        }
+        super::usb::log(dev.description.clone());
+        self.devices.push(dev);
+        Ok(())
+    }
+
+    /// Lê um descritor de texto (UTF-16) e devolve só os caracteres ASCII.
+    fn read_string(&mut self, slot: u32, ep0: &mut Ring, index: u8, buf: usize) -> String {
+        if self.control(slot, ep0, 0x80, 6, 0x0300 | index as u16, 0x0409, buf, 255).is_err() {
+            return String::new();
+        }
+        let b = |i: usize| unsafe { read_volatile((buf + i) as *const u8) };
+        let len = (b(0) as usize).min(255);
+        let mut s = String::new();
+        let mut i = 2;
+        while i + 1 < len {
+            let c = b(i) as u16 | (b(i + 1) as u16) << 8;
+            s.push(if (0x20..0x7F).contains(&c) { c as u8 as char } else { '?' });
+            i += 2;
+        }
+        String::from(s.trim())
+    }
+
+    /// Configure Endpoint: cria a fila de um endpoint de entrada e já deixa um
+    /// pedido de leitura pendente (a controladora completa quando vierem dados).
+    #[allow(clippy::too_many_arguments)]
+    fn configure_input(
+        &mut self,
+        slot: u32,
+        in_ctx: usize,
+        loc: &Location,
+        ep_addr: u8,
+        ep_type: u32,
+        mps: u32,
+        interval: u8,
+        buf_len: u32,
+    ) -> Result<InputEndpoint, String> {
+        let cs = self.ctx_size;
         let dci = (ep_addr as u32 & 0xF) * 2 + 1; // índice do endpoint IN no contexto
         unsafe { core::ptr::write_bytes(in_ctx as *mut u8, 0, cs * 33) };
         let ring = Ring::new(32, self.dma_off);
         let ring_bus = self.bus(ring.base);
-        // Intervalo em unidades de 125 µs * 2^n.
-        let ivl = if speed >= 3 {
-            (interval as u32).saturating_sub(1).min(15)
-        } else {
-            (interval.max(1) as u32 * 8).ilog2().clamp(3, 10)
+        // Intervalo (só para interrupção), em unidades de 125 µs * 2^n.
+        let ivl = match (ep_type, loc.speed) {
+            (EP_INTERRUPT_IN, SPEED_HIGH | SPEED_SUPER) => (interval as u32).saturating_sub(1).min(15),
+            (EP_INTERRUPT_IN, _) => (interval.max(1) as u32 * 8).ilog2().clamp(3, 10),
+            _ => 0,
         };
+        let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
         let ep = (dci as usize + 1) * cs;
         w(4, 1 | (1 << dci));
-        w(cs, (dci << 27) | (speed << 20));
-        w(cs + 4, port << 16);
+        self.write_slot_ctx(in_ctx, loc, dci, None);
         w(ep, ivl << 16);
-        w(ep + 4, (3 << 1) | (7 << 3) | (mps << 16)); // tipo 7 = interrupção IN
+        w(ep + 4, (3 << 1) | (ep_type << 3) | (mps << 16));
         w(ep + 8, ring_bus as u32 | 1);
         w(ep + 12, (ring_bus >> 32) as u32);
-        w(ep + 16, mps | (mps << 16));
-        self.command(Trb { param: in_bus, status: 0, control: (TRB_CONFIGURE_EP << 10) | (slot << 24) })?;
+        let esit = if ep_type == EP_INTERRUPT_IN { mps } else { 0 };
+        w(ep + 16, mps | (esit << 16));
+        self.command(Trb { param: self.bus(in_ctx), status: 0, control: (TRB_CONFIGURE_EP << 10) | (slot << 24) })?;
 
-        let mut kb = Keyboard { slot, dci, ring, buf: dma::alloc(8, 64), last: [0; 8], buf_bus: 0 };
-        kb.buf_bus = self.bus(kb.buf);
-        kb.ring.push(Trb { param: kb.buf_bus, status: 8, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
+        let buf_len = buf_len.max(8);
+        let buf = dma::alloc(buf_len as usize, 64);
+        let mut input = InputEndpoint { dci, ring, buf, buf_bus: self.bus(buf), len: buf_len };
+        input.ring.push(Trb { param: input.buf_bus, status: buf_len, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
         self.doorbell(slot, dci);
-        super::usb::log(format!(
-            "porta {port}: teclado USB {vid:04x}:{pid:04x} ({speed_name}, EP0 {mps0} B), slot {slot}"
-        ));
-        self.keyboards.push(kb);
+        Ok(input)
+    }
+
+    /// Hub USB 2.0: avisa a controladora que o slot é um hub, liga cada porta e
+    /// enumera o que estiver conectado (recursivo).
+    fn setup_hub(
+        &mut self,
+        slot: u32,
+        ep0: &mut Ring,
+        in_ctx: usize,
+        buf: usize,
+        loc: Location,
+        place: &str,
+    ) -> Result<(), String> {
+        if loc.speed == SPEED_SUPER {
+            // Um hub USB 3 aparece duas vezes: a metade SuperSpeed (aqui) e a
+            // metade USB 2.0 (em outra porta raiz), que é a que usamos.
+            return Ok(());
+        }
+        if loc.depth >= MAX_HUB_DEPTH {
+            return Err(String::from("hubs demais em cascata"));
+        }
+        let b = |i: usize| unsafe { read_volatile((buf + i) as *const u8) };
+        // Descritor de hub (classe): número de portas e tempo até a energia estabilizar.
+        self.control(slot, ep0, 0xA0, 6, 0x2900, 0, buf, 8)?;
+        let ports = b(2) as u32;
+        let power_ms = (b(5) as u64 * 2).max(100);
+
+        // Diz à controladora que este slot é um hub com `ports` portas.
+        let cs = self.ctx_size;
+        unsafe { core::ptr::write_bytes(in_ctx as *mut u8, 0, cs * 33) };
+        unsafe { write_volatile((in_ctx + 4) as *mut u32, 1) }; // adicionar: só o slot
+        self.write_slot_ctx(in_ctx, &loc, 1, Some(ports));
+        self.command(Trb { param: self.bus(in_ctx), status: 0, control: (TRB_CONFIGURE_EP << 10) | (slot << 24) })?;
+
+        // Liga todas as portas e espera a energia estabilizar.
+        for p in 1..=ports {
+            self.control(slot, ep0, 0x23, 3, 8, p as u16, 0, 0)?; // SET_FEATURE(PORT_POWER)
+        }
+        timer::delay_us(power_ms * 1000 + 100_000);
+
+        for p in 1..=ports {
+            let (status, _) = self.hub_port_status(slot, ep0, p, buf)?;
+            if status & 1 == 0 {
+                continue; // nada conectado
+            }
+            self.control(slot, ep0, 0x23, 3, 4, p as u16, 0, 0)?; // SET_FEATURE(PORT_RESET)
+            let deadline = timer::uptime_us() + 500_000;
+            let mut status = 0;
+            while timer::uptime_us() < deadline {
+                timer::delay_us(10_000);
+                status = self.hub_port_status(slot, ep0, p, buf)?.0;
+                if status & (1 << 4) == 0 && status & (1 << 1) != 0 {
+                    break; // reset terminou e a porta está habilitada
+                }
+            }
+            let _ = self.control(slot, ep0, 0x23, 1, 20, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_RESET)
+            let _ = self.control(slot, ep0, 0x23, 1, 16, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_CONNECTION)
+            let child_place = format!("{place}.{p}");
+            if status & (1 << 1) == 0 {
+                super::usb::log(format!("{child_place}: porta do hub nao habilitou"));
+                continue;
+            }
+            timer::delay_us(20_000);
+            let speed = if status & (1 << 9) != 0 {
+                SPEED_LOW
+            } else if status & (1 << 10) != 0 {
+                SPEED_HIGH
+            } else {
+                SPEED_FULL
+            };
+            // Full/low-speed atrás de hub high-speed: o hub faz a tradução (TT).
+            let tt = if matches!(speed, SPEED_FULL | SPEED_LOW) && loc.speed == SPEED_HIGH {
+                Some((slot, p))
+            } else {
+                loc.tt
+            };
+            let child = Location {
+                root_port: loc.root_port,
+                route: loc.route | (p.min(15) << (4 * loc.depth)),
+                depth: loc.depth + 1,
+                speed,
+                tt,
+            };
+            if let Err(e) = self.attach(child, &child_place) {
+                super::usb::log(format!("{child_place}: {e}"));
+            }
+        }
         Ok(())
     }
 
-    /// Processa eventos pendentes; cada tecla nova vira um caractere em `out`.
-    pub fn poll(&mut self, out: &mut dyn FnMut(u8)) {
+    /// GET_STATUS de uma porta do hub: (wPortStatus, wPortChange).
+    fn hub_port_status(&mut self, slot: u32, ep0: &mut Ring, port: u32, buf: usize) -> Result<(u16, u16), String> {
+        self.control(slot, ep0, 0xA3, 0, 0, port as u16, buf, 4)?;
+        let b = |i: usize| unsafe { read_volatile((buf + i) as *const u8) } as u16;
+        Ok((b(0) | b(1) << 8, b(2) | b(3) << 8))
+    }
+
+    pub fn keyboard_count(&self) -> usize {
+        self.devices.iter().filter(|d| matches!(d.class, Some(Class::Keyboard { .. }))).count()
+    }
+
+    /// Processa eventos pendentes: teclas vão para `key`, MIDI para a fila MIDI.
+    pub fn poll(&mut self, key: &mut dyn FnMut(u8)) {
         while let Some(ev) = self.evt.pop() {
             self.advance_erdp();
             if ev.kind() != EV_TRANSFER {
                 continue;
             }
             let dci = (ev.control >> 16) & 0x1F;
-            let Some(idx) = self.keyboards.iter().position(|k| k.slot == ev.slot() && k.dci == dci) else {
+            let db = self.db;
+            let Some(dev) = self
+                .devices
+                .iter_mut()
+                .find(|d| d.slot == ev.slot() && d.input.as_ref().is_some_and(|i| i.dci == dci))
+            else {
                 continue;
             };
-            let db = self.db;
-            let kb = &mut self.keyboards[idx];
-            let mut report = [0u8; 8];
-            for (i, r) in report.iter_mut().enumerate() {
-                *r = unsafe { read_volatile((kb.buf + i) as *const u8) };
-            }
+            let input = dev.input.as_mut().unwrap();
+            let got = (input.len.saturating_sub(ev.status & 0xFF_FFFF)) as usize;
+            let data: Vec<u8> = (0..got).map(|i| unsafe { read_volatile((input.buf + i) as *const u8) }).collect();
             if matches!(ev.cc(), CC_SUCCESS | CC_SHORT_PACKET) {
-                decode_report(&report, &kb.last, out);
-                kb.last = report;
+                match &mut dev.class {
+                    Some(Class::Keyboard { last }) => {
+                        usb_hid::decode_report(&data, last, key);
+                        if data.len() >= 8 {
+                            last.copy_from_slice(&data[..8]);
+                        }
+                    }
+                    Some(Class::Midi { index }) => usb_midi::receive(*index, &data),
+                    None => {}
+                }
             }
-            // Devolve o buffer à fila para o próximo relatório.
-            kb.ring.push(Trb { param: kb.buf_bus, status: 8, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
-            ring_doorbell(db, kb.slot, kb.dci);
+            // Devolve o buffer à fila para o próximo pacote.
+            input.ring.push(Trb { param: input.buf_bus, status: input.len, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
+            ring_doorbell(db, dev.slot, input.dci);
         }
     }
-}
-
-/// Relatório "boot" de teclado: [modificadores, reservado, tecla1..tecla6].
-/// Cada tecla é um "usage code" HID. Uma tecla é NOVA se não estava no relatório anterior.
-fn decode_report(now: &[u8; 8], before: &[u8; 8], out: &mut dyn FnMut(u8)) {
-    let shift = now[0] & 0x22 != 0; // shift esquerdo (bit 1) ou direito (bit 5)
-    let ctrl = now[0] & 0x11 != 0; // ctrl esquerdo (bit 0) ou direito (bit 4)
-    for &usage in &now[2..8] {
-        if usage == 0 || before[2..8].contains(&usage) {
-            continue;
-        }
-        let c = match usage {
-            // Setas viram códigos acima de 0x7F (não existem em ASCII).
-            0x52 => Some(KEY_UP),
-            0x51 => Some(KEY_DOWN),
-            0x50 => Some(KEY_LEFT),
-            0x4F => Some(KEY_RIGHT),
-            // Ctrl+letra = código de controle (Ctrl+C = 3, Ctrl+L = 12...).
-            0x04..=0x1D if ctrl => Some(usage - 0x04 + 1),
-            _ => hid_to_ascii(usage, shift),
-        };
-        if let Some(c) = c {
-            out(c);
-        }
-    }
-}
-
-pub const KEY_UP: u8 = 0x80;
-pub const KEY_DOWN: u8 = 0x81;
-pub const KEY_LEFT: u8 = 0x82;
-pub const KEY_RIGHT: u8 = 0x83;
-
-/// Tabela de layout americano (US). O ABNT2 (ç, acentos) fica para depois.
-fn hid_to_ascii(usage: u8, shift: bool) -> Option<u8> {
-    const NORMAL: &[u8; 57] = b"\0\0\0\0abcdefghijklmnopqrstuvwxyz1234567890\n\x1b\x08\t -=[]\\#;'`,./";
-    const SHIFTED: &[u8; 57] = b"\0\0\0\0ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\n\x1b\x08\t _+{}|~:\"~<>?";
-    let table = if shift { SHIFTED } else { NORMAL };
-    let c = *table.get(usage as usize)?;
-    (c != 0).then_some(c)
 }

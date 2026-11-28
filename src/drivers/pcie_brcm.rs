@@ -154,6 +154,31 @@ fn device_cfg(bus: u32, dev: u32, func: u32) -> usize {
     BRIDGE + EXT_CFG_DATA
 }
 
+/// Liga a energia (VBUS) das portas USB de trás.
+///
+/// No Pi 5/500 o pino GPIO42 do RP1 ("USB_VBUS_EN") liga a chave de energia
+/// das portas, e o GPIO43 ("USB_OC_N") avisa sobrecorrente. Na função "vbus1"
+/// (posição 2 do multiplexador) os dois ficam ligados direto à controladora
+/// USB, que então aciona a energia quando o bit PP (port power) da porta é 1.
+/// Depois que o kernel reseta o RP1, esses pinos voltam ao padrão (desligados).
+/// Fonte dos fatos: pinctrl-rp1.c e bcm2712-rpi-5-b.dts (Linux).
+pub fn enable_usb_vbus() {
+    const IO_BANK2: usize = 0x1F_000D_8000; // GPIO 34-53: STATUS/CTRL, 8 bytes por pino
+    const PADS_BANK2: usize = 0x1F_000F_8004; // pads, 4 bytes por pino
+    const FUNC_VBUS1: u32 = 2;
+    const PAD_IN_ENABLE: u32 = 1 << 6;
+    const PAD_OUT_DISABLE: u32 = 1 << 7;
+    for (gpio, is_output) in [(42usize, true), (43usize, false)] {
+        let j = gpio - 34;
+        let ctrl = IO_BANK2 + 8 * j + 4;
+        let pad = PADS_BANK2 + 4 * j;
+        let p = r32(pad);
+        let p = if is_output { p & !PAD_OUT_DISABLE } else { (p | PAD_IN_ENABLE) & !PAD_OUT_DISABLE };
+        w32(pad, p);
+        w32(ctrl, (r32(ctrl) & !0x1F) | FUNC_VBUS1);
+    }
+}
+
 /// Reseta e configura o PCIe e o RP1. Retorna uma descrição para o log.
 pub fn init_rp1() -> Result<String, String> {
     rescal()?;

@@ -294,7 +294,13 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
 5. **API para programas de usuário:** algo como `/dev/midiN` e `/dev/audio` no VFS da fase 6.
 
 ### Fases do Release 2
-- **R2.1 MIDI (entrada):** driver USB-MIDI. Um programa mostra na tela, ao vivo, cada knob, fader e tecla
+- **R2.0 Base USB** (2026-11-28): driver xHCI reestruturado em "dispositivo + driver de classe";
+  **hub USB 2.0** com enumeração recursiva e Transaction Translator (testado no QEMU com
+  `qemu-test.ps1 -UsbHub`); nome do produto lido do descritor de texto; comando `lsusb`;
+  **VBUS das portas de trás** (GPIO42/43 do RP1 na função `vbus1`). Hub e VBUS ainda não testados no Pi.
+- **R2.1 MIDI (entrada):** driver USB-MIDI (endpoint bulk, pacotes de 4 bytes) e programa `midimon`
+  prontos (`src/drivers/usb_midi.rs`, `user/src/bin/midimon.rs`); aguardando teste com os
+  controladores reais (o QEMU não emula MIDI). Descrição original: driver USB-MIDI. Um programa mostra na tela, ao vivo, cada knob, fader e tecla
   do MIDImix, do EC4 e do KeyStep. É o mais fácil e dá retorno rápido.
 - **R2.2 MIDI (saída):** acender os LEDs do MIDImix e mudar o display do EC4 a partir do Pi.
 - **R2.3 Áudio:** driver UAC2 para a Quantum ES 2. Primeiro tocar uma senoide, depois gravar das

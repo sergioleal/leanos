@@ -24,6 +24,9 @@ pub const SYS_PS: u64 = 12; // ps(buf, buflen) -> bytes (tabela de processos)
 pub const SYS_KILL: u64 = 13; // kill(pid) -> 0
 pub const SYS_REBOOT: u64 = 14; // reboot(modo): 0 = reiniciar, 1 = desligar
 pub const SYS_SYSINFO: u64 = 15; // sysinfo(buf, buflen) -> bytes (texto)
+pub const SYS_USB_LIST: u64 = 16; // usb_list(buf, buflen) -> bytes (texto, um dispositivo por linha)
+pub const SYS_MIDI_READ: u64 = 17; // midi_read(buf, buflen) -> bytes (eventos de 4 bytes)
+pub const SYS_MIDI_LIST: u64 = 18; // midi_list(buf, buflen) -> bytes ("N: nome" por linha)
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -83,6 +86,24 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             if a[0] == 1 { crate::board::poweroff() } else { crate::board::reboot() }
         }
         SYS_SYSINFO => f.x[0] = copy_out(f, sysinfo_text().as_bytes(), a[0], a[1]),
+        SYS_USB_LIST => f.x[0] = copy_out(f, crate::drivers::usb::device_list().as_bytes(), a[0], a[1]),
+        SYS_MIDI_READ => {
+            // Valida o buffer ANTES de tirar os eventos da fila (senão se perderiam).
+            if !user_ok(f, a[0], a[1], true) {
+                f.x[0] = ERR;
+                return frame;
+            }
+            let events = crate::drivers::usb_midi::take(a[1] / 4);
+            let bytes: alloc::vec::Vec<u8> = events.iter().flatten().copied().collect();
+            f.x[0] = copy_out(f, &bytes, a[0], a[1]);
+        }
+        SYS_MIDI_LIST => {
+            let mut text = String::new();
+            for (i, n) in crate::drivers::usb_midi::device_names().iter().enumerate() {
+                text.push_str(&alloc::format!("{i}: {n}\n"));
+            }
+            f.x[0] = copy_out(f, text.as_bytes(), a[0], a[1]);
+        }
         _ => f.x[0] = ERR,
     }
     frame

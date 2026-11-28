@@ -88,7 +88,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
-    if drivers::usb::keyboard_count() > 0 {
+    if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
     // --- Fase 8: o primeiro processo é o shell ------------------------
