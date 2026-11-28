@@ -7,6 +7,7 @@
 pub const FILES: &[(&str, &[u8])] = &[
     ("SH", include_bytes!(concat!(env!("USER_BIN_DIR"), "/sh"))),
     ("MIDIMON", include_bytes!(concat!(env!("USER_BIN_DIR"), "/midimon"))),
+    ("DECK", include_bytes!(concat!(env!("USER_BIN_DIR"), "/deck"))),
     ("HELLO", include_bytes!(concat!(env!("USER_BIN_DIR"), "/hello"))),
     ("SPIN", include_bytes!(concat!(env!("USER_BIN_DIR"), "/spin"))),
     ("CRASH", include_bytes!(concat!(env!("USER_BIN_DIR"), "/crash"))),

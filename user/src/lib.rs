@@ -27,6 +27,43 @@ pub mod sys {
     pub const USB_LIST: u64 = 16;
     pub const MIDI_READ: u64 = 17;
     pub const MIDI_LIST: u64 = 18;
+    pub const DECK: u64 = 19;
+}
+
+/// O D6 (FIFINE AmpliGame, 15 teclas com tela) está conectado?
+pub fn deck_present() -> bool {
+    syscall4(sys::DECK, 0, 0, 0, 0) == 1
+}
+
+/// Apaga todas as teclas.
+pub fn deck_clear() {
+    syscall4(sys::DECK, 1, 0, 0, 0);
+}
+
+/// Envia um JPEG 100x100 (girado 180 graus) para a tecla `pos` (0 = canto
+/// superior esquerdo, linha a linha). Só aparece depois de `deck_commit`.
+pub fn deck_image(pos: usize, jpeg: &[u8]) -> bool {
+    syscall4(sys::DECK, 2, pos as u64, jpeg.as_ptr() as u64, jpeg.len() as u64) != ERR
+}
+
+/// Mostra o que foi enviado.
+pub fn deck_commit() {
+    syscall4(sys::DECK, 3, 0, 0, 0);
+}
+
+pub fn deck_brightness(pct: u8) {
+    syscall4(sys::DECK, 4, pct as u64, 0, 0);
+}
+
+/// Próxima tecla: (posição 0-14, apertada?). `None` se não há evento.
+pub fn deck_event() -> Option<(usize, bool)> {
+    let r = syscall4(sys::DECK, 5, 0, 0, 0);
+    (r != ERR).then_some(((r & 0xFF) as usize, r & 0x100 != 0))
+}
+
+/// Quantos pacotes o kernel ainda não enviou ao aparelho.
+pub fn deck_pending() -> usize {
+    syscall4(sys::DECK, 6, 0, 0, 0) as usize
 }
 
 fn text_syscall<'a>(n: u64, buf: &'a mut [u8]) -> &'a str {

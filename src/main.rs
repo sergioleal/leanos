@@ -90,6 +90,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     task::init_core(0);
     #[cfg(feature = "demo_midi")]
     task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);
+    #[cfg(feature = "demo_deck")]
+    {
+        drivers::deck_d6::mark_present();
+        task::spawn_kernel("deck-demo", drivers::deck_d6::demo_thread, 0);
+    }
     if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }

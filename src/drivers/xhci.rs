@@ -17,8 +17,9 @@
 //! Tudo por polling (sem interrupções). Dispositivos precisam estar ligados
 //! no boot (ainda não há "hotplug").
 
-use super::{dma, usb_hid, usb_midi};
+use super::{deck_d6, dma, usb_hid, usb_midi};
 use crate::arch::timer;
+use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -74,6 +75,7 @@ const SPEED_HIGH: u32 = 3;
 const SPEED_SUPER: u32 = 4;
 
 // Tipos de endpoint no contexto
+const EP_INTERRUPT_OUT: u32 = 3;
 const EP_BULK_IN: u32 = 6;
 const EP_INTERRUPT_IN: u32 = 7;
 
@@ -204,6 +206,29 @@ impl EventRing {
 enum Class {
     Keyboard { last: [u8; 8] },
     Midi { index: u8 },
+    /// FIFINE AmpliGame D6 (veja deck_d6.rs): recebe teclas, aceita imagens.
+    Deck,
+}
+
+/// Como escrever num dispositivo (ex.: o D6): pelo endpoint interrupt OUT do HID
+/// ou, se ele não tiver, por SET_REPORT no endpoint 0 (o que o hidapi faz).
+struct DeckTx {
+    /// Índice (DCI) do endpoint OUT; 0 = usar SET_REPORT no controle.
+    dci: u32,
+    ring: Option<Ring>,
+    ep0: Option<Ring>,
+    iface: u8,
+    buf: usize,
+    buf_bus: u64,
+}
+
+/// Uma interface HID do aparelho, vista no descritor de configuração.
+struct HidIface {
+    num: u8,
+    report_len: u16,
+    /// (endereço, tamanho máximo, intervalo) dos endpoints interrupt.
+    in_ep: Option<(u8, u32, u8)>,
+    out_ep: Option<(u8, u32, u8)>,
 }
 
 /// Endpoint que o kernel lê continuamente (teclas, eventos MIDI...).
@@ -232,6 +257,7 @@ struct Location {
 pub struct Device {
     slot: u32,
     input: Option<InputEndpoint>,
+    tx: Option<DeckTx>,
     class: Option<Class>,
     pub description: String,
 }
@@ -249,6 +275,9 @@ pub struct Xhci {
     dma_off: u64,
     cmd: Ring,
     evt: EventRing,
+    /// Eventos de transferência que chegaram enquanto esperávamos outro (por
+    /// exemplo, uma tecla chegando durante uma escrita no D6): o `poll` trata depois.
+    pending: VecDeque<Trb>,
     pub devices: Vec<Device>,
 }
 
@@ -332,7 +361,7 @@ impl Xhci {
         w32(op + USBCMD, 1); // RUN
         wait("controladora nao ligou", &|| r32(op + USBSTS) & STS_HCH == 0)?;
 
-        let mut x = Xhci { op, rt, db, max_ports, ctx_size, dcbaa, dma_off, cmd, evt, devices: Vec::new() };
+        let mut x = Xhci { op, rt, db, max_ports, ctx_size, dcbaa, dma_off, cmd, evt, pending: VecDeque::new(), devices: Vec::new() };
 
         // Teste do caminho de DMA: a controladora precisa LER o comando da nossa
         // memória e ESCREVER a resposta no event ring.
@@ -367,18 +396,23 @@ impl Xhci {
         w64(self.rt + 0x20 + 0x18, (self.evt.dequeue_addr() + self.dma_off) | (1 << 3));
     }
 
-    /// Espera um evento de um tipo (e slot, se != 0). Eventos de outros tipos
-    /// (ex.: "porta mudou") são ignorados.
-    fn wait_event(&mut self, kind: u32, slot: u32) -> Result<Trb, String> {
+    /// Espera um evento de um tipo (e slot / endpoint `dci`, se != 0). Eventos de
+    /// transferência de OUTROS endpoints (teclas, MIDI...) vão para `pending`, para
+    /// o `poll` tratar depois; os demais (ex.: "porta mudou") são ignorados.
+    fn wait_event(&mut self, kind: u32, slot: u32, dci: u32) -> Result<Trb, String> {
         let deadline = timer::uptime_us() + 1_000_000;
         loop {
             if let Some(ev) = self.evt.pop() {
                 self.advance_erdp();
-                if ev.kind() == kind && (slot == 0 || ev.slot() == slot) {
+                let ev_dci = (ev.control >> 16) & 0x1F;
+                if ev.kind() == kind && (slot == 0 || ev.slot() == slot) && (dci == 0 || ev_dci == dci) {
                     return match ev.cc() {
                         CC_SUCCESS | CC_SHORT_PACKET => Ok(ev),
                         cc => Err(format!("codigo de erro {cc}")),
                     };
+                }
+                if ev.kind() == EV_TRANSFER && self.pending.len() < 256 {
+                    self.pending.push_back(ev);
                 }
             } else if timer::uptime_us() > deadline {
                 return Err(String::from("tempo esgotado"));
@@ -389,7 +423,7 @@ impl Xhci {
     fn command(&mut self, trb: Trb) -> Result<Trb, String> {
         self.cmd.push(trb);
         self.doorbell(0, 0);
-        self.wait_event(EV_CMD_COMPLETE, 0)
+        self.wait_event(EV_CMD_COMPLETE, 0, 0)
     }
 
     /// Transferência de controle no endpoint 0 (pedidos padrão do USB).
@@ -419,7 +453,7 @@ impl Xhci {
         let status_in = len == 0 || !dir_in;
         ep0.push(Trb { param: 0, status: 0, control: (TRB_STATUS << 10) | TRB_IOC | if status_in { TRB_DIR_IN } else { 0 } });
         self.doorbell(slot, 1);
-        self.wait_event(EV_TRANSFER, slot).map(|_| ())
+        self.wait_event(EV_TRANSFER, slot, 1).map(|_| ())
     }
 
     /// Procura dispositivos nas portas raiz e configura cada um (e o que estiver
@@ -537,6 +571,7 @@ impl Xhci {
         let mut iface: (u8, u8, u8, u8) = (0, 0, 0, 0); // (número, classe, subclasse, protocolo)
         let mut keyboard = None; // (endpoint, tamanho máximo, intervalo, interface)
         let mut midi = None; // (endpoint, tamanho máximo)
+        let mut hid_ifaces: Vec<HidIface> = Vec::new();
         let mut i = 0usize;
         while i + 1 < total as usize {
             let (len, kind) = (b(i) as usize, b(i + 1));
@@ -549,11 +584,30 @@ impl Xhci {
                     if iface.1 == 9 {
                         is_hub = true;
                     }
+                    if iface.1 == 3 {
+                        hid_ifaces.push(HidIface { num: iface.0, report_len: 0, in_ep: None, out_ep: None });
+                    }
+                }
+                // Descritor HID: wDescriptorLength do descritor de relatório (offsets 7-8).
+                0x21 => {
+                    if let Some(h) = hid_ifaces.last_mut() {
+                        h.report_len = b(i + 7) as u16 | (b(i + 8) as u16) << 8;
+                    }
                 }
                 5 => {
                     let (addr, attr) = (b(i + 2), b(i + 3) & 3);
                     let mps = (b(i + 4) as u32 | (b(i + 5) as u32) << 8) & 0x7FF;
                     let is_in = addr & 0x80 != 0;
+                    if iface.1 == 3 && attr == 3 {
+                        if let Some(h) = hid_ifaces.last_mut() {
+                            let ep = Some((addr, mps, b(i + 6)));
+                            if is_in && h.in_ep.is_none() {
+                                h.in_ep = ep;
+                            } else if !is_in && h.out_ep.is_none() {
+                                h.out_ep = ep;
+                            }
+                        }
+                    }
                     if (iface.1, iface.2, iface.3) == (3, 1, 1) && is_in && attr == 3 && keyboard.is_none() {
                         keyboard = Some((addr, mps, b(i + 6), iface.0));
                     }
@@ -569,14 +623,55 @@ impl Xhci {
         // 6) Ativa a configuração.
         self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
-        let mut dev = Device { slot, input: None, class: None, description: String::new() };
+        let mut dev = Device { slot, input: None, tx: None, class: None, description: String::new() };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
             super::usb::log(dev.description.clone());
             self.devices.push(dev);
             return self.setup_hub(slot, &mut ep0, in_ctx, buf, loc, place);
         }
-        if let Some((ep, mps, interval, iface_num)) = keyboard {
+        let is_deck = vid == deck_d6::VID && pid == deck_d6::PID;
+        if is_deck && hid_ifaces.iter().any(|h| h.in_ep.is_some()) {
+            // O D6 pode ter várias interfaces HID; a de comandos é a que declara a
+            // "usage page" 0xFFA0 (primeiros bytes do descritor de relatório: 06 A0 FF).
+            let candidates: Vec<usize> = (0..hid_ifaces.len()).filter(|&k| hid_ifaces[k].in_ep.is_some()).collect();
+            let mut chosen = candidates[0];
+            if candidates.len() > 1 {
+                for &k in &candidates {
+                    let h = &hid_ifaces[k];
+                    let len = h.report_len.clamp(3, 64);
+                    if self.control(slot, &mut ep0, 0x81, 6, 0x2200, h.num as u16, buf, len).is_ok()
+                        && (b(0), b(1), b(2)) == (0x06, 0xA0, 0xFF)
+                    {
+                        chosen = k;
+                        break;
+                    }
+                }
+            }
+            let h = &hid_ifaces[chosen];
+            let (in_ep, out_ep, iface_num) = (h.in_ep.unwrap(), h.out_ep, h.num);
+            let (input, out) = self.configure_deck(slot, in_ctx, &loc, in_ep, out_ep)?;
+            dev.input = Some(input);
+            let tx_buf = dma::alloc(deck_d6::PACKET, 64);
+            dev.tx = Some(match out {
+                Some((dci, ring)) => DeckTx { dci, ring: Some(ring), ep0: None, iface: iface_num, buf: tx_buf, buf_bus: self.bus(tx_buf) },
+                None => DeckTx { dci: 0, ring: None, ep0: Some(ep0), iface: iface_num, buf: tx_buf, buf_bus: self.bus(tx_buf) },
+            });
+            dev.class = Some(Class::Deck);
+            dev.description = format!(
+                "{place}: Ampligame D6 ({}), HID {} de {}: IN {:#04x} ({} B){}",
+                speed_name(loc.speed),
+                chosen + 1,
+                hid_ifaces.len(),
+                in_ep.0,
+                in_ep.1,
+                match out_ep {
+                    Some((a, m, _)) => format!(", OUT {a:#04x} ({m} B)"),
+                    None => String::from(", sem OUT: usa SET_REPORT"),
+                }
+            );
+            deck_d6::mark_present();
+        } else if let Some((ep, mps, interval, iface_num)) = keyboard {
             self.control(slot, &mut ep0, 0x21, 0x0B, 0, iface_num as u16, 0, 0)?; // SET_PROTOCOL(boot)
             let _ = self.control(slot, &mut ep0, 0x21, 0x0A, 0, iface_num as u16, 0, 0); // SET_IDLE(0)
             dev.input = Some(self.configure_input(slot, in_ctx, &loc, ep, EP_INTERRUPT_IN, mps, interval, 8)?);
@@ -655,6 +750,114 @@ impl Xhci {
         input.ring.push(Trb { param: input.buf_bus, status: buf_len, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
         self.doorbell(slot, dci);
         Ok(input)
+    }
+
+    /// Configure Endpoint para o D6: o endpoint IN (teclas) e, se houver, o OUT
+    /// (imagens e comandos), num comando só. Deixa uma leitura pendente no IN.
+    fn configure_deck(
+        &mut self,
+        slot: u32,
+        in_ctx: usize,
+        loc: &Location,
+        in_ep: (u8, u32, u8),
+        out_ep: Option<(u8, u32, u8)>,
+    ) -> Result<(InputEndpoint, Option<(u32, Ring)>), String> {
+        let cs = self.ctx_size;
+        unsafe { core::ptr::write_bytes(in_ctx as *mut u8, 0, cs * 33) };
+        let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
+        let ivl = |interval: u8| match loc.speed {
+            SPEED_HIGH | SPEED_SUPER => (interval as u32).saturating_sub(1).min(15),
+            _ => (interval.max(1) as u32 * 8).ilog2().clamp(3, 10),
+        };
+
+        let dci_in = (in_ep.0 as u32 & 0xF) * 2 + 1;
+        let in_ring = Ring::new(32, self.dma_off);
+        let in_bus = self.bus(in_ring.base);
+        let ep = (dci_in as usize + 1) * cs;
+        w(ep, ivl(in_ep.2) << 16);
+        w(ep + 4, (3 << 1) | (EP_INTERRUPT_IN << 3) | (in_ep.1 << 16));
+        w(ep + 8, in_bus as u32 | 1);
+        w(ep + 12, (in_bus >> 32) as u32);
+        w(ep + 16, in_ep.1 | (in_ep.1 << 16));
+        let mut add = 1 | (1 << dci_in);
+        let mut entries = dci_in;
+
+        let mut out = None;
+        if let Some((addr, mps, interval)) = out_ep {
+            let dci_out = (addr as u32 & 0xF) * 2;
+            let ring = Ring::new(32, self.dma_off);
+            let bus = self.bus(ring.base);
+            let ep = (dci_out as usize + 1) * cs;
+            w(ep, ivl(interval) << 16);
+            w(ep + 4, (3 << 1) | (EP_INTERRUPT_OUT << 3) | (mps << 16));
+            w(ep + 8, bus as u32 | 1);
+            w(ep + 12, (bus >> 32) as u32);
+            w(ep + 16, mps | (mps << 16));
+            add |= 1 << dci_out;
+            entries = entries.max(dci_out);
+            out = Some((dci_out, ring));
+        }
+        w(4, add);
+        self.write_slot_ctx(in_ctx, loc, entries, None);
+        self.command(Trb { param: self.bus(in_ctx), status: 0, control: (TRB_CONFIGURE_EP << 10) | (slot << 24) })?;
+
+        let len = deck_d6::PACKET as u32;
+        let buf = dma::alloc(len as usize, 64);
+        let mut input = InputEndpoint { dci: dci_in, ring: in_ring, buf, buf_bus: self.bus(buf), len };
+        input.ring.push(Trb { param: input.buf_bus, status: len, control: (TRB_NORMAL << 10) | TRB_IOC | TRB_ISP });
+        self.doorbell(slot, dci_in);
+        Ok((input, out))
+    }
+
+    /// Envia um relatório (até 512 bytes) ao D6: pelo endpoint OUT, ou por
+    /// SET_REPORT no controle se o aparelho não tiver endpoint OUT.
+    fn deck_write(&mut self, report: &[u8]) -> Result<(), String> {
+        let idx = self
+            .devices
+            .iter()
+            .position(|d| matches!(d.class, Some(Class::Deck)))
+            .ok_or_else(|| String::from("sem D6 nesta controladora"))?;
+        let slot = self.devices[idx].slot;
+        let n = report.len().min(deck_d6::PACKET);
+        let (dci, ctrl) = {
+            let tx = self.devices[idx].tx.as_mut().ok_or_else(|| String::from("D6 sem canal de escrita"))?;
+            for (i, &byte) in report.iter().take(n).enumerate() {
+                unsafe { write_volatile((tx.buf + i) as *mut u8, byte) };
+            }
+            if let Some(ring) = tx.ring.as_mut() {
+                ring.push(Trb { param: tx.buf_bus, status: n as u32, control: (TRB_NORMAL << 10) | TRB_IOC });
+                (tx.dci, None)
+            } else {
+                (0, Some((tx.ep0.take(), tx.iface, tx.buf)))
+            }
+        };
+        if let Some((ep0, iface, buf)) = ctrl {
+            let mut ep0 = ep0.ok_or_else(|| String::from("endpoint 0 indisponivel"))?;
+            // SET_REPORT(Output, id 0): o que o hidapi faz sem endpoint OUT.
+            let r = self.control(slot, &mut ep0, 0x21, 0x09, 0x0200, iface as u16, buf, n as u16);
+            self.devices[idx].tx.as_mut().unwrap().ep0 = Some(ep0);
+            return r;
+        }
+        ring_doorbell(self.db, slot, dci);
+        self.wait_event(EV_TRANSFER, slot, dci).map(|_| ())
+    }
+
+    /// Escoa até `max` pacotes da fila de envio do D6. Em caso de erro descarta a
+    /// fila (o programa reenvia), para não ficar preso em timeouts repetidos.
+    pub fn deck_flush(&mut self, max: usize) {
+        if !self.devices.iter().any(|d| matches!(d.class, Some(Class::Deck))) {
+            return;
+        }
+        for _ in 0..max {
+            let Some(report) = deck_d6::next_tx() else { break };
+            if let Err(e) = self.deck_write(&report) {
+                if deck_d6::note_write_error() {
+                    super::usb::log(format!("D6: erro ao escrever: {e}"));
+                }
+                deck_d6::drop_tx();
+                break;
+            }
+        }
     }
 
     /// Hub USB 2.0: avisa a controladora que o slot é um hub, liga cada porta e
@@ -768,8 +971,16 @@ impl Xhci {
 
     /// Processa eventos pendentes: teclas vão para `key`, MIDI para a fila MIDI.
     pub fn poll(&mut self, key: &mut dyn FnMut(u8)) {
-        while let Some(ev) = self.evt.pop() {
-            self.advance_erdp();
+        loop {
+            // Primeiro os eventos que chegaram durante uma espera (veja `pending`).
+            let ev = if let Some(ev) = self.pending.pop_front() {
+                ev
+            } else if let Some(ev) = self.evt.pop() {
+                self.advance_erdp();
+                ev
+            } else {
+                break;
+            };
             if ev.kind() != EV_TRANSFER {
                 continue;
             }
@@ -794,6 +1005,7 @@ impl Xhci {
                         }
                     }
                     Some(Class::Midi { index }) => usb_midi::receive(*index, &data),
+                    Some(Class::Deck) => deck_d6::parse_report(&data),
                     None => {}
                 }
             }

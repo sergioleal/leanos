@@ -8,6 +8,7 @@ edition = "2024"
 board_qemu = []   # QEMU -M raspi4b (BCM2711), para depurar no PC
 board_virt = []   # QEMU -M virt (PCIe + xHCI): para desenvolver USB no PC
 demo_fault = []   # lê um endereço não mapeado de propósito para testar a tela de exceção
+demo_deck = []    # simula o D6 (sem USB): confere o protocolo e aperta teclas, para testar no QEMU
 demo_midi = []    # injeta eventos MIDI falsos (testa o midimon no QEMU, que não emula MIDI)
 fb16 = []         # pede framebuffer de 16 bpp (testa o caminho que o Pi usou sem framebuffer_depth=32)
 

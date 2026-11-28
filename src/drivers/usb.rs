@@ -114,9 +114,9 @@ pub fn device_list() -> String {
     })
 }
 
-/// Há algum dispositivo que precise da thread de leitura (teclado ou MIDI)?
+/// Há algum dispositivo que precise da thread de leitura (teclado, MIDI ou D6)?
 pub fn has_input_devices() -> bool {
-    keyboard_count() > 0 || !super::usb_midi::device_names().is_empty()
+    keyboard_count() > 0 || !super::usb_midi::device_names().is_empty() || super::deck_d6::present()
 }
 
 /// Thread de kernel: olha os teclados a cada 5 ms e põe as teclas na fila.
@@ -125,8 +125,14 @@ pub extern "C" fn poll_thread(_: usize) {
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 x.poll(&mut |ch| input::push(ch));
+                // Imagens e comandos do D6: poucos pacotes por vez, para não
+                // segurar a trava (e as interrupções) por muito tempo.
+                x.deck_flush(8);
             }
         });
+        #[cfg(feature = "demo_deck")]
+        super::deck_d6::demo_flush();
+        super::deck_d6::keepalive_tick(crate::arch::timer::uptime_us());
         task::ksleep(5);
     }
 }

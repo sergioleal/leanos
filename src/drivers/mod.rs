@@ -1,5 +1,6 @@
 //! Drivers de periféricos.
 
+pub mod deck_d6;
 pub mod dma;
 // Na placa virt não há VideoCore: o caminho do mailbox fica sem uso.
 #[cfg_attr(feature = "board_virt", allow(dead_code))]

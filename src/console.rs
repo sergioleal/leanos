@@ -5,7 +5,17 @@ use crate::drivers::framebuffer::Framebuffer;
 use crate::drivers::uart;
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
-use font8x8::legacy::BASIC_LEGACY;
+use font8x8::legacy::{BASIC_LEGACY, LATIN_LEGACY};
+
+/// Glifo 8x8 de um caractere: ASCII e Latin-1 (acentos do português: é, ã, ç...).
+/// O que a fonte não tem vira '?'.
+fn glyph_for(ch: char) -> [u8; 8] {
+    match ch {
+        ' '..='~' => BASIC_LEGACY[ch as usize],
+        '\u{A0}'..='\u{FF}' => LATIN_LEGACY[ch as usize - 0xA0],
+        _ => BASIC_LEGACY[b'?' as usize],
+    }
+}
 
 /// Cada glifo 8x8 é desenhado ampliado neste fator (8x8 fica minúsculo em 1080p).
 const SCALE: u32 = 2;
@@ -74,10 +84,10 @@ pub fn status(text: &str) {
     CONSOLE.lock(|c| {
         let Some(fb) = &c.fb else { return };
         let (fg, bg) = (fb.color(0x10, 0x18, 0x28), fb.color(0x7C, 0xD9, 0x92));
-        let bytes = text.as_bytes();
+        let mut chars = text.chars();
         for col in 0..c.cols {
-            let ch = bytes.get(col as usize).copied().unwrap_or(b' ');
-            c.draw_glyph_at(ch, col, 0, fg, bg);
+            let ch = chars.next().unwrap_or(' ');
+            c.draw_glyph_at(glyph_for(ch), col, 0, fg, bg);
         }
         // Faixa de 2 px abaixo do texto, na cor da barra.
         fb.fill_rect(0, 8 * SCALE, fb.width, CELL_H - 8 * SCALE, bg);
@@ -96,13 +106,12 @@ impl Console {
         }
     }
 
-    fn draw_glyph(&self, ch: u8) {
-        self.draw_glyph_at(ch, self.col, self.row, self.fg, self.bg);
+    fn draw_glyph(&self, ch: char) {
+        self.draw_glyph_at(glyph_for(ch), self.col, self.row, self.fg, self.bg);
     }
 
-    fn draw_glyph_at(&self, ch: u8, col: u32, row: u32, fg: u32, bg: u32) {
+    fn draw_glyph_at(&self, glyph: [u8; 8], col: u32, row: u32, fg: u32, bg: u32) {
         let Some(fb) = &self.fb else { return };
-        let glyph = BASIC_LEGACY[(ch as usize) & 0x7F];
         let (x0, y0) = (col * CELL_W, row * CELL_H);
         for (gy, bits) in glyph.iter().enumerate() {
             for gx in 0..8 {
@@ -130,15 +139,14 @@ impl Console {
                 // Backspace: volta uma coluna e apaga.
                 if self.col > 0 {
                     self.col -= 1;
-                    self.draw_glyph(b' ');
+                    self.draw_glyph(' ');
                 }
             }
             _ => {
                 if self.col >= self.cols {
                     self.newline();
                 }
-                let byte = if ch.is_ascii() { ch as u8 } else { b'?' };
-                self.draw_glyph(byte);
+                self.draw_glyph(ch);
                 self.col += 1;
             }
         }

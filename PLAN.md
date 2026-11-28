@@ -312,7 +312,20 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   entradas.
 - **R2.4 Juntar tudo:** um sintetizador ou mixer simples. O KeyStep toca notas, o MIDImix controla
   volume e filtros, o som sai pela Quantum.
-- **R2.5 Ampligame:** capturar o protocolo no Windows com **Wireshark + USBPcap** enquanto o software
+- **R2.5 Ampligame (FIFINE AmpliGame D6)** — código pronto, **aguardando teste no Pi** (2026-11-28).
+  O protocolo veio do projeto Python do usuário (`C:\tmp\d6`, `SPEC.md` + `d6.py`, testado no
+  aparelho `3142:0007`; é um clone do Mirabox StreamDock 293S, protocolo v1): relatórios HID de
+  512 bytes com `CRT\0\0` + `DIS`/`LIG`/`CONNECT`/`CLE`/`BAT`/`STP`, JPEG 100x100 girado 180°,
+  imagens com índice espelhado e toques lineares. Reescrito em Rust, sem Python em tempo de execução:
+  `src/drivers/deck_d6.rs` (protocolo, fila de envio, eventos, keepalive de 8 s), escrita em
+  endpoints no xHCI (interrupt OUT, ou SET_REPORT se o aparelho não tiver OUT), escolha da
+  interface HID pela usage page `0xFFA0`, syscall `deck` e o programa `deck`
+  (`user/src/bin/deck.rs`): mostra o layout configurado (1 perfil, 5 páginas) e navega pelas
+  teclas de página; as demais ações (apps/atalhos do Windows) só avisam a tecla na tela.
+  Os ícones (JPEG) e `layout.rs` foram exportados uma vez do layout do usuário, **sem acentos**
+  (`user/deck_assets/`). No QEMU o D6 é simulado (`-Features demo_deck`): confere BAT/JPEG/STP e
+  navega entre páginas. Console agora desenha Latin-1 (é, ã, ç). Descrição original:
+- **R2.5 Ampligame (original):** capturar o protocolo no Windows com **Wireshark + USBPcap** enquanto o software
   oficial troca as imagens, ou procurar projetos open source de decks do mesmo fabricante (muitos
   "clones" de Stream Deck compartilham protocolo). Depois: desenhar ícones, codificar em JPEG e enviar.
 

@@ -27,6 +27,10 @@ pub const SYS_SYSINFO: u64 = 15; // sysinfo(buf, buflen) -> bytes (texto)
 pub const SYS_USB_LIST: u64 = 16; // usb_list(buf, buflen) -> bytes (texto, um dispositivo por linha)
 pub const SYS_MIDI_READ: u64 = 17; // midi_read(buf, buflen) -> bytes (eventos de 4 bytes)
 pub const SYS_MIDI_LIST: u64 = 18; // midi_list(buf, buflen) -> bytes ("N: nome" por linha)
+/// deck(op, arg, ptr, len): controla o FIFINE D6. op: 0 presente?, 1 apaga, 2 imagem
+/// (arg = posição 0-14, ptr/len = JPEG), 3 confirma (mostra), 4 brilho (arg = 0-100),
+/// 5 próximo evento de tecla (pos | apertada << 8), 6 pacotes ainda na fila de envio.
+pub const SYS_DECK: u64 = 19;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -97,6 +101,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             let bytes: alloc::vec::Vec<u8> = events.iter().flatten().copied().collect();
             f.x[0] = copy_out(f, &bytes, a[0], a[1]);
         }
+        SYS_DECK => f.x[0] = sys_deck(f, a),
         SYS_MIDI_LIST => {
             let mut text = String::new();
             for (i, n) in crate::drivers::usb_midi::device_names().iter().enumerate() {
@@ -170,6 +175,38 @@ fn sys_spawn(f: &TrapFrame, path: usize, len: usize, args: usize, args_len: usiz
     let Ok(image) = fs::read_file(&path) else { return ERR };
     let name = path.rsplit('/').next().unwrap_or("?").to_ascii_lowercase();
     task::spawn_user(&name, &image, args.as_bytes()).unwrap_or(ERR)
+}
+
+/// Syscall `deck`: a = [op, arg, ptr, len] (veja SYS_DECK).
+fn sys_deck(f: &TrapFrame, a: [usize; 4]) -> u64 {
+    use crate::drivers::deck_d6 as deck;
+    match a[0] {
+        0 => deck::present() as u64,
+        1 => {
+            deck::clear();
+            0
+        }
+        2 => {
+            let (pos, ptr, len) = (a[1], a[2], a[3]);
+            // Valida o buffer do usuário antes de ler (uma imagem JPEG tem poucos KiB).
+            if pos >= 15 || len == 0 || len > 0xFFFF || !user_ok(f, ptr, len, false) {
+                return ERR;
+            }
+            let data = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+            if deck::image(pos, data) { 0 } else { ERR }
+        }
+        3 => {
+            deck::commit();
+            0
+        }
+        4 => {
+            deck::brightness(a[1].min(100) as u8);
+            0
+        }
+        5 => deck::pop_event().map_or(ERR, |(pos, pressed)| pos as u64 | (pressed as u64) << 8),
+        6 => deck::tx_pending() as u64,
+        _ => ERR,
+    }
 }
 
 /// Texto do comando `info`.

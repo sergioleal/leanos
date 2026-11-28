@@ -1,0 +1,230 @@
+//! FIFINE AmpliGame D6 (USB 3142:0007): 15 teclas com tela LCD, 3 linhas x 5 colunas.
+//!
+//! É um clone do Mirabox StreamDock 293S ("protocolo v1"): fala por HID com
+//! relatórios de 512 bytes. Os fatos do protocolo (comandos, formato da imagem,
+//! mapa de teclas) vêm de uma implementação em Python já testada neste aparelho
+//! (projeto d6 do usuário) e foram reescritos aqui do zero.
+//!
+//! Escrita: pacotes de 512 bytes começando com "CRT\0\0":
+//!   DIS                          acorda a tela (na conexão)
+//!   LIG 00 00 <0-100>            brilho
+//!   CONNECT                      keepalive: a cada 8 s, senão o 1º toque depois
+//!                                de ociosidade se perde
+//!   CLE 00 00 00 FF              apaga todas as teclas
+//!   BAT 00 00 <tam_hi> <tam_lo> <índice+1>   anuncia uma imagem; os bytes do
+//!                                JPEG vêm nos pacotes seguintes (512 em 512,
+//!                                o último completado com zeros)
+//!   STP                          confirma: mostra o que foi enviado
+//! Imagem: JPEG 100x100 já girado 180 graus. Um envio (BAT + dados) NÃO pode ser
+//! intercalado com outros comandos: por isso a fila de envio recebe os pacotes
+//! de uma imagem todos de uma vez.
+//! Leitura: relatórios de 512 bytes; "ACK" nos bytes 0-2, byte 9 = tecla (1-15,
+//! 0 = reset do aparelho), byte 10 = 1 apertada / 0 solta.
+//! ATENÇÃO ao mapa: as IMAGENS usam um índice espelhado (linhas de baixo para
+//! cima), mas os TOQUES são lineares: tecla N-1 = posição visual (0 = canto
+//! superior esquerdo, linha a linha).
+
+use crate::sync::SpinLock;
+use alloc::collections::VecDeque;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+pub const VID: u16 = 0x3142;
+pub const PID: u16 = 0x0007;
+pub const PACKET: usize = 512;
+const KEYS: usize = 15;
+const KEEPALIVE_US: u64 = 8_000_000;
+
+/// Posição visual -> índice de imagem do aparelho (veja a nota sobre o mapa).
+const IMAGE_INDEX: [u8; KEYS] = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
+
+static PRESENT: AtomicBool = AtomicBool::new(false);
+static TX: SpinLock<VecDeque<Vec<u8>>> = SpinLock::new(VecDeque::new());
+static EVENTS: SpinLock<VecDeque<(u8, bool)>> = SpinLock::new(VecDeque::new());
+static LAST_KEEPALIVE_US: AtomicU64 = AtomicU64::new(0);
+static WRITE_ERRORS: AtomicU32 = AtomicU32::new(0);
+
+pub fn present() -> bool {
+    PRESENT.load(Ordering::Relaxed)
+}
+
+/// Chamado pelo driver USB quando o D6 é encontrado: acorda e acende a tela.
+pub fn mark_present() {
+    PRESENT.store(true, Ordering::Relaxed);
+    command(b"DIS");
+    brightness(80);
+}
+
+/// Enfileira um comando "CRT\0\0" + `body`, completado com zeros até 512 bytes.
+pub fn command(body: &[u8]) {
+    let mut p = alloc::vec![0u8; PACKET];
+    p[..5].copy_from_slice(b"CRT\0\0");
+    let n = body.len().min(PACKET - 5);
+    p[5..5 + n].copy_from_slice(&body[..n]);
+    TX.lock(|q| q.push_back(p));
+}
+
+pub fn clear() {
+    command(b"CLE\0\0\0\xff");
+}
+
+pub fn commit() {
+    command(b"STP");
+}
+
+pub fn brightness(pct: u8) {
+    command(&[b'L', b'I', b'G', 0, 0, pct.min(100)]);
+}
+
+/// Enfileira uma imagem JPEG para a tecla na posição visual `pos`.
+/// Os pacotes entram todos juntos (nada pode ser intercalado no meio).
+pub fn image(pos: usize, jpeg: &[u8]) -> bool {
+    if pos >= KEYS || jpeg.is_empty() || jpeg.len() > 0xFFFF {
+        return false;
+    }
+    let n = jpeg.len();
+    let mut packets = Vec::with_capacity(1 + n.div_ceil(PACKET));
+    let mut bat = alloc::vec![0u8; PACKET];
+    bat[..5].copy_from_slice(b"CRT\0\0");
+    bat[5..10].copy_from_slice(b"BAT\0\0");
+    bat[10] = (n >> 8) as u8;
+    bat[11] = n as u8;
+    bat[12] = IMAGE_INDEX[pos] + 1;
+    packets.push(bat);
+    for chunk in jpeg.chunks(PACKET) {
+        let mut p = alloc::vec![0u8; PACKET];
+        p[..chunk.len()].copy_from_slice(chunk);
+        packets.push(p);
+    }
+    TX.lock(|q| q.extend(packets));
+    true
+}
+
+pub fn next_tx() -> Option<Vec<u8>> {
+    TX.lock(|q| q.pop_front())
+}
+
+pub fn tx_pending() -> usize {
+    TX.lock(|q| q.len())
+}
+
+/// Descarta tudo que estava na fila de envio (depois de um erro de escrita).
+pub fn drop_tx() {
+    TX.lock(|q| q.clear());
+}
+
+/// Registra uma falha de escrita; retorna true só nas primeiras (para não poluir a tela).
+pub fn note_write_error() -> bool {
+    WRITE_ERRORS.fetch_add(1, Ordering::Relaxed) < 3
+}
+
+/// Keepalive: chamado com frequência pela thread USB, só age a cada 8 s.
+pub fn keepalive_tick(now_us: u64) {
+    if present() && now_us.saturating_sub(LAST_KEEPALIVE_US.load(Ordering::Relaxed)) >= KEEPALIVE_US {
+        LAST_KEEPALIVE_US.store(now_us, Ordering::Relaxed);
+        command(b"CONNECT");
+    }
+}
+
+/// Interpreta um relatório recebido do aparelho.
+pub fn parse_report(data: &[u8]) {
+    if data.len() >= 11 && &data[..3] == b"ACK" {
+        let (key, state) = (data[9], data[10]);
+        if (1..=KEYS as u8).contains(&key) {
+            push_event(key - 1, state != 0);
+        }
+    }
+}
+
+pub fn push_event(pos: u8, pressed: bool) {
+    EVENTS.lock(|q| {
+        if q.len() < 64 {
+            q.push_back((pos, pressed));
+        }
+    });
+}
+
+pub fn pop_event() -> Option<(u8, bool)> {
+    EVENTS.lock(|q| q.pop_front())
+}
+
+// ---------------------------------------------------------------------
+// Modo de demonstração (feature `demo_deck`): o QEMU não tem o D6. Em vez de
+// USB, a fila de envio é lida aqui, o protocolo é conferido e o resumo vai
+// para a tela; e uma thread "aperta" teclas para testar a navegação.
+// ---------------------------------------------------------------------
+
+#[cfg(feature = "demo_deck")]
+static DEMO_STP: AtomicU32 = AtomicU32::new(0);
+
+#[cfg(feature = "demo_deck")]
+struct DemoState {
+    expect: usize,
+    got: usize,
+    images: u32,
+    bytes: usize,
+    jpeg_ok: bool,
+    first_chunk: bool,
+}
+
+#[cfg(feature = "demo_deck")]
+static DEMO: SpinLock<DemoState> =
+    SpinLock::new(DemoState { expect: 0, got: 0, images: 0, bytes: 0, jpeg_ok: true, first_chunk: false });
+
+#[cfg(feature = "demo_deck")]
+pub fn demo_flush() {
+    while let Some(p) = next_tx() {
+        if &p[..5] == b"CRT\0\0" {
+            let cmd = &p[5..8];
+            if cmd == b"BAT" {
+                DEMO.lock(|d| {
+                    d.expect = (p[10] as usize) << 8 | p[11] as usize;
+                    d.got = 0;
+                    d.first_chunk = true;
+                });
+            } else if cmd == b"STP" {
+                let (images, bytes, ok) = DEMO.lock(|d| {
+                    let r = (d.images, d.bytes, d.jpeg_ok);
+                    *d = DemoState { expect: 0, got: 0, images: 0, bytes: 0, jpeg_ok: true, first_chunk: false };
+                    r
+                });
+                crate::println!("[deck-demo] STP: {images} imagens, {bytes} bytes de JPEG, cabecalhos FFD8 ok: {ok}");
+                DEMO_STP.fetch_add(1, Ordering::Relaxed);
+            } else if cmd == b"CLE" {
+                crate::println!("[deck-demo] CLE (apaga as teclas)");
+            }
+        } else {
+            DEMO.lock(|d| {
+                if d.expect == 0 {
+                    return;
+                }
+                if d.first_chunk {
+                    d.jpeg_ok &= p[0] == 0xFF && p[1] == 0xD8;
+                    d.first_chunk = false;
+                }
+                let take = PACKET.min(d.expect - d.got);
+                d.got += take;
+                d.bytes += take;
+                if d.got >= d.expect {
+                    d.images += 1;
+                    d.expect = 0;
+                }
+            });
+        }
+    }
+}
+
+/// Aperta a tecla 11 (página "Reunião") quando a 1ª página chega, e depois a
+/// tecla 1 ("Início") quando a 2ª chega.
+#[cfg(feature = "demo_deck")]
+pub extern "C" fn demo_thread(_: usize) {
+    for (round, pos) in [(1u32, 10u8), (2, 0)] {
+        while DEMO_STP.load(Ordering::Relaxed) < round {
+            crate::task::ksleep(100);
+        }
+        crate::task::ksleep(800);
+        push_event(pos, true);
+        crate::task::ksleep(80);
+        push_event(pos, false);
+    }
+}

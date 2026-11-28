@@ -260,7 +260,7 @@ fn help() {
     println!("  info          informacoes do sistema    uptime       tempo ligado");
     println!("  reboot        reinicia                  poweroff     desliga");
     println!("  lsusb         lista os dispositivos USB exit         sai (abre outro shell)");
-    println!("Programas em /BIN: midimon (MIDI ao vivo), hello, spin, crash, eco, ls, cat.");
+    println!("Programas em /BIN: midimon (MIDI ao vivo), deck (painel D6), hello, spin, eco, ls, cat.");
     println!("Teclas: setas = historico, Ctrl+C = cancela linha, Ctrl+L = limpa tela.");
 }
 
