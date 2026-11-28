@@ -18,7 +18,9 @@ que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI
 | 5. Multicore (4 cores) | ✅ pronta | QEMU (spin table) + **Pi 500 (PSCI)** |
 | 6. Cartão SD + FAT32 | ✅ leitura pronta (escrita pendente) | QEMU raspi4b + **Pi 500** |
 | 7. Teclado USB (PCIe + xHCI + HID) | ✅ pronta | QEMU virt + **Pi 500 (teclado interno)** |
-| 8. Shell e userland | ✅ pronta (correção de cache aguardando reteste no Pi) | QEMU virt + **Pi 500** |
+| 8. Shell e userland | ✅ pronta | QEMU virt + **Pi 500** |
+
+**Release 1 completo (2026-11-28):** as 8 fases rodam no Pi 500 real. Próximo: Release 2.
 
 **Primeiro boot no Pi 500 real (2026-11-28):** fases 1–6 funcionando. Confirmados no hardware: mailbox
 (`0x10_7C01_3880`), GIC (`0x10_7FFF_9000`), SDHCI (`0x10_00FF_F000`, com o clock base assumido),
@@ -265,7 +267,8 @@ num loop infinito não trava o sistema.
 >   reaproveitou páginas físicas do `hello`, e o cache de instruções ainda tinha o código antigo
 >   (no ARM, os caches de dados e de instruções não são coerentes entre si). Depois de copiar código,
 >   o carregador agora faz `dc cvau` + `ic ialluis` (`mmu::sync_icache`). O QEMU não emula caches,
->   então esse tipo de bug só aparece no hardware.
+>   então esse tipo de bug só aparece no hardware. Reteste no Pi: `hello` e depois `spin &` rodam
+>   normalmente (~359 milhões de voltas/s no A76 real, contra ~45 milhões no QEMU).
 
 ---
 
