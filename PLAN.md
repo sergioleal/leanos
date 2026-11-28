@@ -329,7 +329,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   teclas de página; as demais ações (apps/atalhos do Windows) só avisam a tecla na tela.
   Os ícones (JPEG) e `layout.rs` foram exportados uma vez do layout do usuário, **sem acentos**
   (`user/deck_assets/`). No QEMU o D6 é simulado (`-Features demo_deck`): confere BAT/JPEG/STP e
-  navega entre páginas. Console agora desenha Latin-1 (é, ã, ç). Descrição original:
+  navega entre páginas. Console agora desenha Latin-1 (é, ã, ç).
+  *Descritor lido no Windows (hidapi, só leitura):* 1 interface HID, usage page `0xFFA0`/usage 1,
+  PID `0007` rev 3.00; relatórios de 512 bytes nos dois sentidos, sem report ID. O Windows não diz
+  se há endpoint OUT; o boot do LeanOS mostra isso na linha do D6.
+  *Lição do cabo:* com um cabo USB-C só de carga o D6 acende a tela de abertura mas nada enumera
+  (nem no Windows). Com um cabo de dados o app da Fifine o reconhece. No Pi 500 ainda sem
+  detecção: o boot agora mostra, por porta, conexão/habilitação/energia/**sobrecorrente**/velocidade
+  (suspeita: a chave de energia das portas cortando por corrente; a opção `usb_max_current_enable=1`
+  do config.txt só se o PORTSC mostrar sobrecorrente e a fonte for de 5 A). Descrição original:
 - **R2.5 Ampligame (original):** capturar o protocolo no Windows com **Wireshark + USBPcap** enquanto o software
   oficial troca as imagens, ou procurar projetos open source de decks do mesmo fabricante (muitos
   "clones" de Stream Deck compartilham protocolo). Depois: desenhar ícones, codificar em JPEG e enviar.

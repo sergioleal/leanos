@@ -20,6 +20,9 @@
 //! de uma imagem todos de uma vez.
 //! Leitura: relatórios de 512 bytes; "ACK" nos bytes 0-2, byte 9 = tecla (1-15,
 //! 0 = reset do aparelho), byte 10 = 1 apertada / 0 solta.
+//! Descritor HID lido no Windows (hidapi, só leitura): 1 interface, usage page
+//! 0xFFA0 / usage 1, PID 0007 rev 3.00; relatório de ENTRADA de 1 + 511 bytes e de
+//! SAÍDA de 1 + 511 bytes, sem report ID, ou seja, 512 bytes nos dois sentidos.
 //! ATENÇÃO ao mapa: as IMAGENS usam um índice espelhado (linhas de baixo para
 //! cima), mas os TOQUES são lineares: tecla N-1 = posição visual (0 = canto
 //! superior esquerdo, linha a linha).

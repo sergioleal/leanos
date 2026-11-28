@@ -62,6 +62,7 @@ const STS_CNR: u32 = 1 << 11; // controladora ainda não pronta
 const PORT_CCS: u32 = 1 << 0; // há dispositivo conectado
 const PORT_PED: u32 = 1 << 1; // porta habilitada
 const PORT_PR: u32 = 1 << 4; // reset da porta
+const PORT_OCA: u32 = 1 << 3; // sobrecorrente ativa (a chave de energia da porta cortou)
 const PORT_PP: u32 = 1 << 9; // energia da porta
 const PORT_PRC: u32 = 1 << 21; // reset terminou
 /// Bits que se limpam escrevendo 1 (e o PED, que desabilita a porta se escrito com 1).
@@ -286,6 +287,9 @@ pub struct Xhci {
     /// Tentativas de enumeração por porta (índice = número da porta).
     retries: Vec<u8>,
     last_scan_us: u64,
+    /// Último estado visto de cada porta (conexão, habilitação, energia,
+    /// sobrecorrente, velocidade); u32::MAX = ainda não visto.
+    last_port_state: Vec<u32>,
     pub devices: Vec<Device>,
 }
 
@@ -383,6 +387,7 @@ impl Xhci {
             known_ports: Vec::new(),
             retries: alloc::vec![0; max_ports as usize + 1],
             last_scan_us: 0,
+            last_port_state: alloc::vec![u32::MAX; max_ports as usize + 1],
             devices: Vec::new(),
         };
 
@@ -496,10 +501,29 @@ impl Xhci {
     /// Varre as portas raiz: configura dispositivos novos (também os que aparecem
     /// depois do boot, que é o que acontece com aparelhos lentos para iniciar) e
     /// remove os que sumiram. Dispositivos atrás de hubs só são vistos no boot.
+    /// Registra no log quando uma porta muda de conexão, habilitação, energia,
+    /// sobrecorrente ou velocidade (a primeira leitura não conta: o boot já a mostra).
+    fn note_port_change(&mut self, port: u32, sc: u32) {
+        let state = sc & (PORT_CCS | PORT_PED | PORT_OCA | PORT_PP | (0xF << 10));
+        let last = self.last_port_state[port as usize];
+        self.last_port_state[port as usize] = state;
+        if last != u32::MAX && last != state {
+            super::usb::log(format!(
+                "porta {port}: conectado={} habilitada={} energia={} SOBRECORRENTE={} vel={} (PORTSC {sc:#x})",
+                sc & 1,
+                (sc >> 1) & 1,
+                (sc >> 9) & 1,
+                (sc >> 3) & 1,
+                (sc >> 10) & 0xF
+            ));
+        }
+    }
+
     pub fn scan_ports(&mut self) {
         for port in 1..=self.max_ports {
             let reg = self.port_reg(port);
             let sc = r32(reg);
+            self.note_port_change(port, sc);
             let known = self.known_ports.contains(&port);
             if sc & PORT_CCS == 0 {
                 if known {
