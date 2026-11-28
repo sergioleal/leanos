@@ -64,6 +64,8 @@ const PORT_PP: u32 = 1 << 9; // energia da porta
 const PORT_PRC: u32 = 1 << 21; // reset terminou
 /// Bits que se limpam escrevendo 1 (e o PED, que desabilita a porta se escrito com 1).
 const PORT_KEEP_MASK: u32 = !(0x00FE_0000 | PORT_PED);
+/// Bits de "mudou": conexão (CSC), habilitação (PEC), reset (PRC). Escrever 1 limpa.
+const PORT_CHANGE_BITS: u32 = (1 << 17) | (1 << 18) | PORT_PRC;
 
 // Velocidades (como aparecem no PORTSC e no contexto do slot)
 const SPEED_FULL: u32 = 1;
@@ -338,7 +340,10 @@ impl Xhci {
             .map_err(|e| format!("sem resposta ao No-Op com DMA +{dma_off:#x} ({e})"))?;
 
         // Liga a energia das portas que estiverem desligadas e dá tempo para os
-        // dispositivos se apresentarem (no hardware real isso leva centenas de ms).
+        // dispositivos se apresentarem. No Pi 500 o reset da controladora
+        // desliga o VBUS (ele segue o bit PP), então aparelhos alimentados pela
+        // USB (ex.: Faderfox EC4) acabaram de ligar e ainda estão iniciando:
+        // com 500 ms o EC4 aparecia "conectado" mas não habilitava.
         for port in 0..max_ports as usize {
             let reg = op + PORTSC + 0x10 * port;
             let sc = r32(reg);
@@ -346,7 +351,7 @@ impl Xhci {
                 w32(reg, (sc & PORT_KEEP_MASK) | PORT_PP);
             }
         }
-        timer::delay_us(500_000);
+        timer::delay_us(1_500_000);
 
         super::usb::log(format!(
             "xHCI em {base:#x}: {max_ports} portas, {max_slots} slots, contexto {ctx_size} B, DMA +{dma_off:#x} ok"
@@ -422,21 +427,31 @@ impl Xhci {
     pub fn probe_ports(&mut self) {
         for port in 1..=self.max_ports {
             let reg = self.op + PORTSC + 0x10 * (port as usize - 1);
-            let sc = r32(reg);
-            if sc & PORT_CCS == 0 {
+            if r32(reg) & PORT_CCS == 0 {
                 continue;
             }
-            if sc & PORT_PED == 0 {
-                // Portas USB 2 precisam de reset para habilitar (as USB 3 já vêm prontas).
-                w32(reg, (sc & PORT_KEEP_MASK) | PORT_PR);
-                let deadline = timer::uptime_us() + 200_000;
+            // Portas USB 2 precisam de reset para habilitar (as USB 3 já vêm
+            // prontas). Aparelhos que acabaram de ligar podem não responder ao
+            // primeiro reset: tenta algumas vezes, com pausas.
+            for attempt in 0..4 {
+                let sc = r32(reg);
+                if sc & PORT_PED != 0 || sc & PORT_CCS == 0 {
+                    break;
+                }
+                if attempt > 0 {
+                    timer::delay_us(300_000);
+                }
+                // Limpa os bits de "mudou" (conexão, habilitação, reset) e reseta.
+                w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+                w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PR);
+                let deadline = timer::uptime_us() + 500_000;
                 while r32(reg) & PORT_PRC == 0 && timer::uptime_us() < deadline {}
-                w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PRC);
-                timer::delay_us(10_000);
+                w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+                timer::delay_us(20_000);
             }
             let sc = r32(reg);
             if sc & PORT_PED == 0 {
-                super::usb::log(format!("porta {port}: dispositivo nao habilitou"));
+                super::usb::log(format!("porta {port}: dispositivo nao habilitou (PORTSC {sc:#010x})"));
                 continue;
             }
             let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
@@ -685,18 +700,27 @@ impl Xhci {
             if status & 1 == 0 {
                 continue; // nada conectado
             }
-            self.control(slot, ep0, 0x23, 3, 4, p as u16, 0, 0)?; // SET_FEATURE(PORT_RESET)
-            let deadline = timer::uptime_us() + 500_000;
+            // Reset da porta, com novas tentativas (aparelho pode estar iniciando).
             let mut status = 0;
-            while timer::uptime_us() < deadline {
-                timer::delay_us(10_000);
-                status = self.hub_port_status(slot, ep0, p, buf)?.0;
-                if status & (1 << 4) == 0 && status & (1 << 1) != 0 {
-                    break; // reset terminou e a porta está habilitada
+            for attempt in 0..4 {
+                if attempt > 0 {
+                    timer::delay_us(300_000);
+                }
+                self.control(slot, ep0, 0x23, 3, 4, p as u16, 0, 0)?; // SET_FEATURE(PORT_RESET)
+                let deadline = timer::uptime_us() + 500_000;
+                while timer::uptime_us() < deadline {
+                    timer::delay_us(10_000);
+                    status = self.hub_port_status(slot, ep0, p, buf)?.0;
+                    if status & (1 << 4) == 0 {
+                        break; // reset terminou
+                    }
+                }
+                let _ = self.control(slot, ep0, 0x23, 1, 20, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_RESET)
+                let _ = self.control(slot, ep0, 0x23, 1, 16, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_CONNECTION)
+                if status & (1 << 1) != 0 || status & 1 == 0 {
+                    break; // habilitou (ou foi desconectado)
                 }
             }
-            let _ = self.control(slot, ep0, 0x23, 1, 20, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_RESET)
-            let _ = self.control(slot, ep0, 0x23, 1, 16, p as u16, 0, 0); // CLEAR_FEATURE(C_PORT_CONNECTION)
             let child_place = format!("{place}.{p}");
             if status & (1 << 1) == 0 {
                 super::usb::log(format!("{child_place}: porta do hub nao habilitou"));
