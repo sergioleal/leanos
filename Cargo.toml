@@ -1,0 +1,27 @@
+[package]
+name = "rustos"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+# Placa alvo. Sem feature = Raspberry Pi 500 (BCM2712).
+board_qemu = []   # QEMU -M raspi4b (BCM2711), para depurar no PC
+board_virt = []   # QEMU -M virt (PCIe + xHCI): para desenvolver USB no PC
+demo_fault = []   # lê um endereço não mapeado de propósito para testar a tela de exceção
+fb16 = []         # pede framebuffer de 16 bpp (testa o caminho que o Pi usou sem framebuffer_depth=32)
+
+[dependencies]
+# Fonte bitmap 8x8 de domínio público (no_std).
+font8x8 = { version = "0.3", default-features = false }
+# Leitor de device tree (no_std).
+fdt = "0.1"
+# Algoritmo de heap (lista encadeada de blocos livres); a trava é nossa.
+linked_list_allocator = { version = "0.10", default-features = false }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+debug = true      # símbolos no ELF ajudam o GDB; não vão para o .img

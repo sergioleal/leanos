@@ -1,0 +1,47 @@
+# Compila o kernel e gera a imagem binária crua que o firmware/QEMU carrega.
+#   .\scripts\build.ps1            -> out\rustos.img       (Raspberry Pi 500)
+#   .\scripts\build.ps1 -Board qemu -> out\rustos-qemu.img (QEMU raspi4b)
+#   .\scripts\build.ps1 -Board virt -> out\rustos-virt.img (QEMU virt: PCIe + USB)
+param(
+    [ValidateSet('pi500', 'qemu', 'virt')]
+    [string]$Board = 'pi500',
+    # Features extras do Cargo, ex.: -Features demo_fault
+    [string[]]$Features = @()
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+$cargoArgs = @('build', '--release')
+if ($Board -eq 'qemu') { $Features = @('board_qemu') + $Features }
+if ($Board -eq 'virt') { $Features = @('board_virt') + $Features }
+if ($Features.Count -gt 0) { $cargoArgs += @('--features', ($Features -join ',')) }
+# O cargo escreve progresso no stderr; no PowerShell 5.1 isso viraria erro fatal.
+$ErrorActionPreference = 'Continue'
+# 1) Programas de usuário (o kernel os embute com include_bytes!).
+& cargo build --release --manifest-path user/Cargo.toml --target-dir target/user 2>&1 | ForEach-Object { "$_" }
+if ($LASTEXITCODE -ne 0) { throw "build dos programas de usuario falhou" }
+# 2) Kernel.
+& cargo @cargoArgs 2>&1 | ForEach-Object { "$_" }
+$code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($code -ne 0) { throw "cargo build falhou" }
+
+# llvm-objcopy vem com o componente llvm-tools do rustup.
+$sysroot = (& rustc --print sysroot).Trim()
+$hostTriple = ((& rustc -vV) | Select-String '^host: ').ToString().Substring(6).Trim()
+$objcopy = Join-Path $sysroot "lib\rustlib\$hostTriple\bin\llvm-objcopy.exe"
+if (-not (Test-Path $objcopy)) { throw "llvm-objcopy nao encontrado em $objcopy (rustup component add llvm-tools)" }
+
+$elf = Join-Path $root 'target\aarch64-unknown-none-softfloat\release\rustos'
+New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
+$img = switch ($Board) { 'qemu' { 'out\rustos-qemu.img' } 'virt' { 'out\rustos-virt.img' } default { 'out\rustos.img' } }
+& $objcopy -O binary $elf (Join-Path $root $img)
+if ($LASTEXITCODE -ne 0) { throw "objcopy falhou" }
+
+$size = (Get-Item (Join-Path $root $img)).Length
+Write-Host "OK: $img ($size bytes)"
+if ($Board -eq 'qemu') { & (Join-Path $PSScriptRoot 'make-sd-image.ps1') }
+if ($Board -eq 'pi500') {
+    Write-Host "Copie out\rustos.img e sdcard\config.txt para a raiz da particao FAT do cartao SD."
+}

@@ -1,0 +1,18 @@
+[package]
+name = "user"
+version = "0.1.0"
+edition = "2024"
+
+# Biblioteca comum dos programas (syscalls, print!, panic).
+[lib]
+name = "ulib"
+path = "src/lib.rs"
+
+# Cada arquivo em src/bin/ vira um programa.
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"

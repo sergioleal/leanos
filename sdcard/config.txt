@@ -1,0 +1,19 @@
+# config.txt do RustOS para o Raspberry Pi 500.
+# Vai na raiz da partição FAT do cartão SD, junto com rustos.img.
+
+[all]
+arm_64bit=1
+kernel=rustos.img
+# Carrega o kernel onde o linker.ld espera.
+kernel_address=0x80000
+# Sem bordas pretas na imagem HDMI.
+disable_overscan=1
+# Framebuffer de 32 bits por pixel. Sem isto o firmware usa 16 (RGB565)
+# e ignora o pedido do kernel. O kernel suporta os dois, mas 32 tem cores melhores.
+framebuffer_depth=32
+
+# --- Para quando você tiver um adaptador serial (opcional) ----------
+# Mantém o RP1 configurado pelo firmware e liga a UART do GPIO14/15.
+# Depois mude UART_BASE em src/board.rs para Some(0x1F_0003_0000).
+#pciex4_reset=0
+#enable_rp1_uart=1

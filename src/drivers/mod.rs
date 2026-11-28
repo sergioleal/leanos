@@ -1,0 +1,16 @@
+//! Drivers de periféricos.
+
+pub mod dma;
+// Na placa virt não há VideoCore: o caminho do mailbox fica sem uso.
+#[cfg_attr(feature = "board_virt", allow(dead_code))]
+pub mod framebuffer;
+pub mod gic;
+#[cfg_attr(feature = "board_virt", allow(dead_code))]
+pub mod mailbox;
+pub mod pci;
+#[cfg(feature = "board_virt")]
+pub mod ramfb;
+pub mod sdhci;
+pub mod uart;
+pub mod usb;
+pub mod xhci;

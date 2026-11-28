@@ -1,0 +1,4 @@
+[build]
+# AArch64 sem sistema operacional e sem registradores de ponto flutuante no kernel.
+# Este alvo já liga +strict-align (obrigatório enquanto a MMU está desligada).
+target = "aarch64-unknown-none-softfloat"
