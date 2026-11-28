@@ -88,6 +88,8 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
+    #[cfg(feature = "demo_midi")]
+    task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);
     if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }

@@ -681,6 +681,7 @@ impl Xhci {
         self.control(slot, ep0, 0xA0, 6, 0x2900, 0, buf, 8)?;
         let ports = b(2) as u32;
         let power_ms = (b(5) as u64 * 2).max(100);
+        super::usb::log(format!("{place}: hub com {ports} portas, energia estavel em {power_ms} ms"));
 
         // Diz à controladora que este slot é um hub com `ports` portas.
         let cs = self.ctx_size;
@@ -723,7 +724,7 @@ impl Xhci {
             }
             let child_place = format!("{place}.{p}");
             if status & (1 << 1) == 0 {
-                super::usb::log(format!("{child_place}: porta do hub nao habilitou"));
+                super::usb::log(format!("{child_place}: porta do hub nao habilitou (status {status:#06x})"));
                 continue;
             }
             timer::delay_us(20_000);

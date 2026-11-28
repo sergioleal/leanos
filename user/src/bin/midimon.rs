@@ -45,9 +45,24 @@ fn main() {
             return;
         }
         let n = ulib::midi_read(&mut events);
-        for e in &events[..n] {
+        for i in 0..n {
+            let e = &events[i];
             if e.status == 0xF8 {
                 clock_ticks += 1; // clock: 24 por semínima, não imprime um por um
+                continue;
+            }
+            if e.status == 0xFE {
+                continue; // "active sensing": só diz que o cabo está vivo
+            }
+            // Girar um knob manda dezenas de valores seguidos. Se há um valor MAIS
+            // NOVO do mesmo controle (CC ou pitch bend) neste lote, mostra só ele.
+            let is_cc = e.status & 0xF0 == 0xB0;
+            let is_bend = e.status & 0xF0 == 0xE0;
+            if (is_cc || is_bend)
+                && events[i + 1..n]
+                    .iter()
+                    .any(|o| o.device == e.device && o.status == e.status && (is_bend || o.data1 == e.data1))
+            {
                 continue;
             }
             let d = e.device as usize;

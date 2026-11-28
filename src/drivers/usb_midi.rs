@@ -45,6 +45,30 @@ pub fn receive(dev: u8, data: &[u8]) {
     });
 }
 
+/// Thread de demonstração (feature `demo_midi`): um aparelho falso que toca uma
+/// nota, varre um knob (CC 17) em rajadas e manda clock, como um controlador real.
+#[cfg(feature = "demo_midi")]
+pub extern "C" fn demo_thread(_: usize) {
+    let dev = register(String::from("Demo MIDI"));
+    receive(dev, &[0x09, 0x90, 60, 100]); // nota ON C4
+    crate::task::ksleep(300);
+    receive(dev, &[0x08, 0x80, 60, 0]); // nota OFF
+    loop {
+        for base in (0..128u8).step_by(8) {
+            // Rajada de 8 valores de uma vez, como um knob girado depressa.
+            for v in base..base + 8 {
+                receive(dev, &[0x0B, 0xB0, 17, v]);
+            }
+            receive(dev, &[0x0F, 0xF8, 0, 0]); // clock
+            receive(dev, &[0x0F, 0xFE, 0, 0]); // active sensing
+            crate::task::ksleep(120);
+        }
+        receive(dev, &[0x09, 0x91, 64, 90]); // nota ON E4 no canal 2
+        crate::task::ksleep(200);
+        receive(dev, &[0x08, 0x81, 64, 0]);
+    }
+}
+
 /// Tira até `max` eventos da fila.
 pub fn take(max: usize) -> Vec<[u8; 4]> {
     EVENTS.lock(|q| {
