@@ -84,13 +84,10 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     }
 
     // --- Fase 7: USB -------------------------------------------------
-    for line in drivers::usb::init() {
-        println!("USB        : {line}");
-    }
+    drivers::usb::init();
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
-    task::spawn_kernel("kdemo", kernel_demo_thread, 3);
     if drivers::usb::keyboard_count() > 0 {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
@@ -144,7 +141,9 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 }
 
 /// Programas iniciados a partir do cartão SD, se houver.
-const SD_PROGRAMS: &[&str] = &["/BIN/LS", "/BIN/CAT", "/BIN/HELLO", "/BIN/SPIN", "/BIN/CRASH", "/BIN/ECO"];
+/// (Os outros programas continuam em /BIN; poucos aqui para a tela não rolar
+/// e esconder as mensagens do boot.)
+const SD_PROGRAMS: &[&str] = &["/BIN/CAT", "/BIN/ECO"];
 
 /// Executáveis embutidos no kernel: usados quando não há cartão SD.
 const USER_PROGRAMS: &[(&str, &[u8])] = &[
@@ -153,14 +152,6 @@ const USER_PROGRAMS: &[(&str, &[u8])] = &[
     ("crash", include_bytes!(concat!(env!("USER_BIN_DIR"), "/crash"))),
     ("eco", include_bytes!(concat!(env!("USER_BIN_DIR"), "/eco"))),
 ];
-
-/// Uma thread de kernel: imprime algumas vezes e termina (retornando).
-extern "C" fn kernel_demo_thread(times: usize) {
-    for i in 1..=times {
-        println!("[kdemo] thread de kernel, rodada {i}/{times}");
-        task::ksleep(1000);
-    }
-}
 
 fn update_status_bar(secs: u64, idle_before: &[u64], idle_now: &[u64]) {
     let (free, _) = mm::frame::stats();

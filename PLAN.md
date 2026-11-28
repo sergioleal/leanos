@@ -17,7 +17,7 @@ que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI
 | 4. Processos (threads, EL0, syscalls, ELF) | ✅ pronta | QEMU raspi4b + **Pi 500** |
 | 5. Multicore (4 cores) | ✅ pronta | QEMU (spin table) + **Pi 500 (PSCI)** |
 | 6. Cartão SD + FAT32 | ✅ leitura pronta (escrita pendente) | QEMU raspi4b + **Pi 500** |
-| 7. Teclado USB (PCIe + xHCI + HID) | ✅ pronta no QEMU **virt** (falta ligar no RP1 do Pi 500) | QEMU virt |
+| 7. Teclado USB (PCIe + xHCI + HID) | ✅ pronta | QEMU virt + **Pi 500 (teclado interno)** |
 
 **Primeiro boot no Pi 500 real (2026-11-28):** fases 1–6 funcionando. Confirmados no hardware: mailbox
 (`0x10_7C01_3880`), GIC (`0x10_7FFF_9000`), SDHCI (`0x10_00FF_F000`, com o clock base assumido),
@@ -37,11 +37,21 @@ PSCI `CPU_ON` via `smc`, grupos do GIC no mundo não-seguro e os caches.
 | QEMU `raspi4b` | Fases 1–6 (mailbox, SDHCI, spin table) | `-Board qemu` |
 | QEMU `virt` | Fase 7+ (PCIe, xHCI, teclado USB; entra em EL2 e usa PSCI como o Pi 500) | `-Board virt` |
 
-O QEMU `raspi4b` não emula PCIe nem USB, por isso a fase 7 foi feita na `virt`. O driver xHCI é o
-mesmo que o Pi 500 vai usar: o USB do RP1 é uma DWC3 em modo host, que fala xHCI padrão.
-Próximo passo para o Pi: ligar `pciex4_reset=0` no `config.txt`, preencher `XHCI_FIXED` com
-`0x1F_0020_0000`/`0x1F_0030_0000` e verificar se a DWC3 precisa de inicialização própria
-(registradores "GCTL") antes do xHCI responder.
+O QEMU `raspi4b` não emula PCIe nem USB, por isso a fase 7 foi desenvolvida na `virt`. O driver xHCI
+é o mesmo no Pi 500: o USB do RP1 é uma DWC3 (v3.30b), que fala xHCI padrão.
+
+**Fase 7 no Pi 500 real (2026-11-28):** o teclado interno (`2e8a:0010`, full-speed, porta 2 da
+usb0) digitou no programa `eco`. Como chegamos lá:
+1. 1ª tentativa, com `pciex4_reset=0` (RP1 deixado pelo firmware): o USB lia `0xDEADDEAD` e o
+   kernel caía num acesso desalinhado. Solução parcial: o driver passou a validar o que lê.
+2. 2ª tentativa: o kernel **reseta e configura sozinho o PCIe do BCM2712 e o RP1**
+   (`src/drivers/pcie_brcm.rs`: rescal, reset da ponte, PLL de 54 MHz, janelas de entrada/saída,
+   PERST#, link, BARs). Funcionou de primeira. A janela de DMA que o kernel configura (RAM vista em
+   `0x10_0000_0000`) foi confirmada pelo No-Op do xHCI.
+3. O teclado usa pacotes de controle de 64 bytes; o *Evaluate Context* corrigiu isso.
+
+> Brinde do teste: no Pi real, o mesmo laço de leitura leva 183.834 µs sem cache e 438 µs com
+> MMU e cache ligados (~420x).
 
 > **Ideia para o Release 2:** se o QEMU para Windows suportar `usb-host`, dá para repassar o
 > **MIDImix real** para dentro da VM `virt` e desenvolver o driver MIDI sem o Pi.
@@ -219,14 +229,15 @@ num loop infinito não trava o sistema.
 - [x] Syscalls `readfile`, `readdir`, `spawn` (VFS com descritores fica para a fase 8)
 - [x] Carregar programas de usuário do cartão (sem cartão, usa os embutidos)
 
-### Fase 7: o teclado do Pi 500 (4–8 semanas, a mais difícil) ✅ no QEMU virt
+### Fase 7: o teclado do Pi 500 (4–8 semanas, a mais difícil) ✅
 - [x] PCIe mínimo (ECAM, BAR, bus master) para a placa `virt` (`src/drivers/pci.rs`)
 - [x] Driver **xHCI**: command ring, event ring, transfer rings, doorbells (`src/drivers/xhci.rs`)
 - [x] Enumeração USB: reset de porta, Enable Slot, Address Device, descritores, SET_CONFIGURATION
 - [x] Classe **HID boot protocol** (teclado): relatórios de 8 bytes, layout US com Shift e Backspace
 - [x] Pool de DMA sem cache (`src/drivers/dma.rs`) e MMU com granularidade de 2 MiB onde preciso
 - [x] Syscall `getchar` + programa `eco`; o teste automático digita via `sendkey` do QEMU
-- [ ] No Pi 500: `pciex4_reset=0`, endereços do RP1 em `XHCI_FIXED`, inicialização da DWC3
+- [x] No Pi 500: reset/configuração do PCIe e do RP1 pelo kernel, USB do RP1 em `XHCI_FIXED`
+- [ ] VBUS das portas externas (GPIO 42/43 do RP1, função `vbus1`), para dispositivos nas portas de trás
 - [ ] Layout ABNT2 (ç, acentos), Caps Lock, LEDs do teclado
 - [ ] Suporte a hub USB (necessário para o Release 2: 5 equipamentos, 3 portas)
 - [ ] Interrupções em vez de polling (a thread `usb` hoje acorda a cada 5 ms)

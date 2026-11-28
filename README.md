@@ -5,7 +5,7 @@ Kernel de estudo, do zero, em Rust, para o Raspberry Pi 500. O roteiro completo 
 
 Já tem: boot em EL1, console HDMI, exceções, GIC + timer, MMU + caches + heap, processos em EL0 com
 syscalls, escalonador preemptivo em 4 cores, leitura de cartão SD com FAT32 (fases 1–6 testadas no
-Pi 500 real) e teclado USB via PCIe + xHCI (fase 7, testada no QEMU `virt`).
+Pi 500 real) e teclado USB via PCIe + xHCI (fase 7: o teclado interno do Pi 500 já digita).
 
 ## Compilar
 
@@ -63,7 +63,7 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
 | Pasta | O quê |
 |---|---|
 | `src/arch/` | Só depende da CPU: boot, vetores de exceção, MMU, timer |
-| `src/drivers/` | Periféricos: mailbox, framebuffer, ramfb, GIC, UART, SDHCI, PCIe, xHCI/USB, DMA |
+| `src/drivers/` | Periféricos: mailbox, framebuffer, ramfb, GIC, UART, SDHCI, PCIe (genérico e BCM2712/RP1), xHCI/USB, DMA |
 | `src/mm/` | Memória: mapa da RAM, alocador de páginas, heap, espaços de processo |
 | `src/task/` | Threads, escalonador, carregador ELF |
 | `src/fs/` | FAT32 sobre o cartão SD |

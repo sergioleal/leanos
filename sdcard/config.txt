@@ -12,8 +12,12 @@ disable_overscan=1
 # e ignora o pedido do kernel. O kernel suporta os dois, mas 32 tem cores melhores.
 framebuffer_depth=32
 
+# O kernel reseta e configura sozinho o PCIe e o RP1 (USB, Ethernet, GPIO):
+# NÃO use pciex4_reset=0. Com ele, o RP1 ficava num estado em que o USB
+# respondia 0xDEADDEAD (primeiro teste da fase 7 no Pi 500).
+
 # --- Para quando você tiver um adaptador serial (opcional) ----------
-# Mantém o RP1 configurado pelo firmware e liga a UART do GPIO14/15.
-# Depois mude UART_BASE em src/board.rs para Some(0x1F_0003_0000).
+# Mantém o RP1 do firmware e liga a UART do GPIO14/15 (incompatível com o
+# reset do RP1 feito pelo kernel). Depois mude UART_BASE em src/board.rs.
 #pciex4_reset=0
 #enable_rp1_uart=1

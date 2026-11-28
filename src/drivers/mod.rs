@@ -8,6 +8,8 @@ pub mod gic;
 #[cfg_attr(feature = "board_virt", allow(dead_code))]
 pub mod mailbox;
 pub mod pci;
+#[cfg(not(any(feature = "board_qemu", feature = "board_virt")))]
+pub mod pcie_brcm;
 #[cfg(feature = "board_virt")]
 pub mod ramfb;
 pub mod sdhci;

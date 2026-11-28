@@ -7,39 +7,89 @@ use crate::{board, input, task};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::ptr::read_volatile;
 
 static CONTROLLERS: SpinLock<Vec<Xhci>> = SpinLock::new(Vec::new());
 
-/// Inicializa tudo e devolve mensagens para mostrar no boot.
-pub fn init() -> Vec<String> {
-    let mut log = Vec::new();
+/// Mostra uma mensagem do USB na hora (se algo travar depois, ela já está na tela).
+pub fn log(msg: String) {
+    crate::println!("USB        : {msg}");
+}
+
+/// A controladora USB do RP1 (Pi 5/500) é uma Synopsys DWC3. Além dos
+/// registradores xHCI padrão, ela tem registradores "globais" próprios a
+/// partir de 0xC100; o GSNPSID identifica o bloco. Só lemos, para diagnóstico.
+/// Retorna false se o bloco não responde.
+fn dwc3_check(base: usize) -> bool {
+    const GCTL: usize = 0xC110;
+    const GSNPSID: usize = 0xC120; // identificação: 0x5533xxxx = DWC3 ("U3")
+    let r = |off: usize| unsafe { read_volatile((base + off) as *const u32) };
+    let id = r(GSNPSID);
+    if id >> 16 != 0x5533 {
+        log(format!("DWC3 em {base:#x}: nao responde (id {id:#010x})"));
+        return false;
+    }
+    log(format!("DWC3 em {base:#x}: id {id:#010x}, GCTL {:#x}", r(GCTL)));
+    true
+}
+
+/// Pi 5/500: reseta e configura o PCIe e o RP1 antes de usar o USB dele.
+#[cfg(not(any(feature = "board_qemu", feature = "board_virt")))]
+fn bring_up_southbridge() -> bool {
+    match super::pcie_brcm::init_rp1() {
+        Ok(msg) => {
+            log(msg);
+            true
+        }
+        Err(e) => {
+            log(format!("PCIe do RP1 falhou: {e}"));
+            false
+        }
+    }
+}
+
+#[cfg(any(feature = "board_qemu", feature = "board_virt"))]
+fn bring_up_southbridge() -> bool {
+    true
+}
+
+/// Inicializa as controladoras e os dispositivos (mensagens vão direto para a tela).
+pub fn init() {
+    if !board::XHCI_FIXED.is_empty() && !bring_up_southbridge() {
+        return;
+    }
     let mut bases: Vec<usize> = board::XHCI_FIXED.to_vec();
     for d in pci::scan() {
         if d.class == pci::CLASS_XHCI {
             match pci::enable_bar0(&d) {
                 Some(bar) => {
-                    log.push(format!("PCIe {:02x}:{:02x}.{} xHCI {:04x}:{:04x}", d.bus, d.dev, d.func, d.vendor, d.device));
+                    log(format!("PCIe {:02x}:{:02x}.{} xHCI {:04x}:{:04x}", d.bus, d.dev, d.func, d.vendor, d.device));
                     bases.push(bar);
                 }
-                None => log.push(format!("PCIe {:02x}:{:02x}.{}: sem BAR utilizavel", d.bus, d.dev, d.func)),
+                None => log(format!("PCIe {:02x}:{:02x}.{}: sem BAR utilizavel", d.bus, d.dev, d.func)),
             }
         }
     }
     if bases.is_empty() {
-        log.push(String::from("nenhuma controladora nesta placa"));
-        return log;
+        log(String::from("nenhuma controladora nesta placa"));
+        return;
     }
     for base in bases {
-        match Xhci::new(base) {
-            Ok(mut x) => {
-                x.probe_ports();
-                log.append(&mut x.log);
-                CONTROLLERS.lock(|c| c.push(x));
+        if board::XHCI_DWC3 && !dwc3_check(base) {
+            continue;
+        }
+        // Tenta cada deslocamento de DMA possível até a controladora responder.
+        for &off in board::DMA_OFFSETS {
+            match Xhci::new(base, off) {
+                Ok(mut x) => {
+                    x.probe_ports();
+                    CONTROLLERS.lock(|c| c.push(x));
+                    break;
+                }
+                Err(e) => log(format!("xHCI em {base:#x}: {e}")),
             }
-            Err(e) => log.push(format!("xHCI em {base:#x}: {e}")),
         }
     }
-    log
 }
 
 pub fn keyboard_count() -> usize {

@@ -54,10 +54,14 @@ mod imp {
     /// Sem PCIe para enumerar: o RP1 já vem configurado pelo firmware.
     pub const PCIE_ECAM: Option<usize> = None;
     pub const PCIE_MMIO: (usize, usize) = (0, 0);
-    /// Controladoras USB do RP1 (DWC3 em modo host = xHCI): 0x1F_0020_0000 e
-    /// 0x1F_0030_0000. Exigem `pciex4_reset=0` no config.txt (senão o acesso
-    /// gera exceção) e ainda não foram testadas: desligadas até o teste no Pi.
-    pub const XHCI_FIXED: &[usize] = &[];
+    /// Controladoras USB do RP1 (DWC3 = xHCI). O kernel reseta o PCIe e o RP1
+    /// (drivers/pcie_brcm.rs) e mapeia os periféricos do RP1 em 0x1F_0000_0000:
+    /// usb0 em +0x20_0000, usb1 em +0x30_0000.
+    pub const XHCI_FIXED: &[usize] = &[0x1F_0020_0000, 0x1F_0030_0000];
+    pub const XHCI_DWC3: bool = true;
+    /// O RP1 enxerga a RAM pela janela de entrada do PCIe, que o próprio kernel
+    /// configura em 0x10_0000_0000 (pcie_brcm::DMA_BUS_BASE).
+    pub const DMA_OFFSETS: &[u64] = &[0x10_0000_0000];
 
     pub fn start_core(core: usize, entry: usize) -> bool {
         psci_cpu_on((core as u64) << 8, entry) // A76: número do core em Aff1
@@ -91,6 +95,8 @@ mod imp {
     pub const PCIE_ECAM: Option<usize> = None;
     pub const PCIE_MMIO: (usize, usize) = (0, 0);
     pub const XHCI_FIXED: &[usize] = &[];
+    pub const XHCI_DWC3: bool = false;
+    pub const DMA_OFFSETS: &[u64] = &[0];
 
     /// Spin table: os cores 1-3 ficam num loop lendo o endereço 0xD8 + 8*core;
     /// quando deixa de ser zero, pulam para lá. `sev` os acorda do `wfe`.
@@ -131,6 +137,8 @@ mod imp {
     /// Janela onde os registradores (BARs) dos dispositivos PCIe são colocados.
     pub const PCIE_MMIO: (usize, usize) = (0x1000_0000, 0x2EFF_0000);
     pub const XHCI_FIXED: &[usize] = &[];
+    pub const XHCI_DWC3: bool = false;
+    pub const DMA_OFFSETS: &[u64] = &[0];
 
     pub fn start_core(core: usize, entry: usize) -> bool {
         psci_cpu_on(core as u64, entry) // A72 do QEMU: número do core em Aff0
