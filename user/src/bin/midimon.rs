@@ -1,90 +1,110 @@
 //! midimon: mostra ao vivo tudo que os controladores MIDI mandam
 //! (teclas, knobs, faders, botões, pitch bend, clock).
-//! D6: Menu (volta ao menu inicial) | Pausar/Retomar | Limpar tela. Só quando o D6
-//! não está ligado a tecla q serve de plano B para voltar ao menu.
+//! D6: Pausar/Retomar | Limpar tela | Menu (tecla 15). Só quando o D6 não está ligado
+//! a tecla q serve de plano B para voltar ao menu.
 #![no_std]
 #![no_main]
 
-use ulib::app::{self, Deck};
+use ulib::app::{self, App};
 use ulib::{print, println, MidiEvent};
 
 ulib::entry!(main);
 
 const NOTES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-const POS_MENU: usize = 0;
-const POS_PAUSE: usize = 1;
-const POS_CLEAR: usize = 2;
-const ICONS: [(usize, &[u8]); 3] = [
-    (POS_MENU, app::ICON_MENU),
+const POS_PAUSE: usize = 0;
+const POS_CLEAR: usize = 1;
+const ICONS: [(usize, &[u8]); 2] = [
     (POS_PAUSE, ulib::icon!("midi_pause")),
     (POS_CLEAR, ulib::icon!("midi_clear")),
 ];
 
-fn main() {
-    // Guarda os nomes (até 8 dispositivos, 24 letras cada) para mostrar nos eventos.
-    let mut names = [[0u8; 24]; 8];
-    let mut lens = [0usize; 8];
-    let mut known = 0usize; // quantos dispositivos já foram mostrados
-    println!("Monitor MIDI. Mexa nos knobs, faders e teclas dos controladores.");
-    println!("D6: Menu volta ao menu | Pausar congela a lista | Limpar apaga a tela.");
+struct MidiMon {
+    /// Nomes dos dispositivos (até 8, 24 letras cada) para mostrar nos eventos.
+    names: [[u8; 24]; 8],
+    lens: [usize; 8],
+    /// Quantos dispositivos já foram mostrados.
+    known: usize,
+    paused: bool,
+    events: [MidiEvent; 64],
+    clock_ticks: u64,
+    last_clock_report: u64,
+    last_check: u64,
+}
 
-    let mut deck = Deck::new();
-    let mut paused = false;
-    let mut events = [MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 64];
-    let mut clock_ticks: u64 = 0;
-    let mut last_clock_report = ulib::uptime_ms();
-    let mut last_check = 0u64;
-    loop {
-        deck.tick(|| app::show_icons(&ICONS));
+impl App for MidiMon {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &ICONS
+    }
+    fn idle_ms(&self) -> u64 {
+        5
+    }
+    fn on_start(&mut self) {
+        println!("Monitor MIDI. Mexa nos knobs, faders e teclas dos controladores.");
+        println!("D6: Pausar congela a lista | Limpar apaga a tela | Menu (tecla F) volta.");
+    }
+    fn on_press(&mut self, pos: usize) {
+        match pos {
+            POS_PAUSE => {
+                self.paused = !self.paused;
+                println!("-- {} --", if self.paused { "pausado" } else { "retomado" });
+            }
+            POS_CLEAR => print!("\x0c"),
+            _ => {}
+        }
+    }
+    fn on_tick(&mut self) -> bool {
         let now = ulib::uptime_ms();
-        // A cada segundo: o D6 pode ser (des)ligado e controladores podem aparecer.
-        if now.saturating_sub(last_check) >= 1000 || last_check == 0 {
-            last_check = now.max(1);
-            let mut lbuf = [0u8; 512];
-            let list = ulib::midi_list(&mut lbuf);
-            if list.lines().count() > known {
-                for line in list.lines().skip(known) {
-                    println!("  [novo] dispositivo MIDI {line}");
-                    if let Some((n, name)) = line.split_once(": ") {
-                        if let Ok(i) = n.parse::<usize>() {
-                            if i < 8 {
-                                let b = name.as_bytes();
-                                let len = b.len().min(24);
-                                names[i][..len].copy_from_slice(&b[..len]);
-                                lens[i] = len;
-                            }
+        // A cada segundo: controladores podem aparecer.
+        if now.saturating_sub(self.last_check) >= 1000 || self.last_check == 0 {
+            self.last_check = now.max(1);
+            self.scan_devices();
+        }
+        let n = ulib::midi_read(&mut self.events);
+        if self.paused {
+            return n > 0; // lê (para não acumular) mas não mostra
+        }
+        self.show(n);
+        // Clock MIDI (ex.: KeyStep tocando): mostra o andamento a cada 2 s.
+        if now - self.last_clock_report >= 2000 {
+            if self.clock_ticks > 0 {
+                let bpm = self.clock_ticks * 60_000 / 24 / (now - self.last_clock_report);
+                println!("[clock] {} pulsos em 2 s = ~{bpm} BPM", self.clock_ticks);
+            }
+            self.clock_ticks = 0;
+            self.last_clock_report = now;
+        }
+        n > 0
+    }
+}
+
+impl MidiMon {
+    fn scan_devices(&mut self) {
+        let mut lbuf = [0u8; 512];
+        let list = ulib::midi_list(&mut lbuf);
+        if list.lines().count() > self.known {
+            for line in list.lines().skip(self.known) {
+                println!("  [novo] dispositivo MIDI {line}");
+                if let Some((n, name)) = line.split_once(": ") {
+                    if let Ok(i) = n.parse::<usize>() {
+                        if i < 8 {
+                            let b = name.as_bytes();
+                            let len = b.len().min(24);
+                            self.names[i][..len].copy_from_slice(&b[..len]);
+                            self.lens[i] = len;
                         }
                     }
                 }
-                known = list.lines().count();
             }
+            self.known = list.lines().count();
         }
-        if let Some(c) = ulib::try_getchar() {
-            if Deck::is_quit(c) {
-                return; // plano B sem D6
-            }
-        }
-        if let Some(pos) = deck.press() {
-            match pos {
-                POS_MENU => return,
-                POS_PAUSE => {
-                    paused = !paused;
-                    println!("-- {} --", if paused { "pausado" } else { "retomado" });
-                }
-                POS_CLEAR => print!("\x0c"),
-                _ => {}
-            }
-        }
-        let n = ulib::midi_read(&mut events);
-        if paused {
-            continue_idle(n);
-            continue; // lê (para não acumular) mas não mostra
-        }
+    }
+
+    fn show(&mut self, n: usize) {
         for i in 0..n {
-            let e = &events[i];
+            let e = self.events[i];
             if e.status == 0xF8 {
-                clock_ticks += 1; // clock: 24 por semínima, não imprime um por um
+                self.clock_ticks += 1; // clock: 24 por semínima, não imprime um por um
                 continue;
             }
             if e.status == 0xFE {
@@ -95,37 +115,31 @@ fn main() {
             let is_cc = e.status & 0xF0 == 0xB0;
             let is_bend = e.status & 0xF0 == 0xE0;
             if (is_cc || is_bend)
-                && events[i + 1..n]
+                && self.events[i + 1..n]
                     .iter()
                     .any(|o| o.device == e.device && o.status == e.status && (is_bend || o.data1 == e.data1))
             {
                 continue;
             }
             let d = e.device as usize;
-            let name = if d < 8 { core::str::from_utf8(&names[d][..lens[d]]).unwrap_or("?") } else { "?" };
+            let name = if d < 8 { core::str::from_utf8(&self.names[d][..self.lens[d]]).unwrap_or("?") } else { "?" };
             print!("[{name}] ");
-            describe(e);
-        }
-        // Clock MIDI (ex.: KeyStep tocando): mostra o andamento a cada 2 s.
-        if now - last_clock_report >= 2000 {
-            if clock_ticks > 0 {
-                let bpm = clock_ticks * 60_000 / 24 / (now - last_clock_report);
-                println!("[clock] {clock_ticks} pulsos em 2 s = ~{bpm} BPM");
-            }
-            clock_ticks = 0;
-            last_clock_report = now;
-        }
-        if n == 0 {
-            ulib::sleep(5);
+            describe(&e);
         }
     }
 }
 
-/// Dorme um pouco quando não chegou nada.
-fn continue_idle(n: usize) {
-    if n == 0 {
-        ulib::sleep(5);
-    }
+fn main() {
+    app::run(&mut MidiMon {
+        names: [[0; 24]; 8],
+        lens: [0; 8],
+        known: 0,
+        paused: false,
+        events: [MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 64],
+        clock_ticks: 0,
+        last_clock_report: ulib::uptime_ms(),
+        last_check: 0,
+    });
 }
 
 fn describe(e: &MidiEvent) {

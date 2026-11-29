@@ -1,20 +1,21 @@
-//! ulib::app: o esqueleto comum dos aplicativos comandados pelo D6.
+//! ulib::app: o framework comum dos aplicativos comandados pelo D6.
 //!
-//! Todo app faz o mesmo: descarta toques que sobraram do menu, a cada segundo confere se
-//! o D6 está ligado (e, quando liga, envia os ícones dele), trata a tecla "Menu" e, sem
-//! o D6, aceita `q` como plano B para voltar. Isso mora aqui; o app só diz quais ícones
-//! mostrar e o que cada tecla faz:
+//! O app implementa o trait [`App`] (ícones, o que fazer com teclas e a cada volta) e chama
+//! [`run`]; o framework cuida do resto: descartar toques que sobraram do menu, conferir o D6
+//! a cada segundo (enviando os ícones quando liga), a tecla Menu (padrão: posição 14), o
+//! plano B `q` sem D6, o sleep quando ocioso e o fechamento das teclas ao sair.
 //!
 //! ```ignore
-//! const ICONS: [(usize, &[u8]); 2] = [(0, ulib::icon!("shot_capture")), (14, app::ICON_MENU)];
-//! let mut deck = app::Deck::new();
-//! loop {
-//!     deck.tick(|| app::show_icons(&ICONS));
-//!     if let Some(c) = ulib::try_getchar() { if Deck::is_quit(c) { break; } }
-//!     if let Some(pos) = deck.press() { if pos == 14 { break; } }
+//! struct Meu;
+//! impl ulib::app::App for Meu {
+//!     fn icons(&self) -> &[(usize, &'static [u8])] { &[(0, ulib::icon!("meu_icone"))] }
+//!     fn on_press(&mut self, pos: usize) { /* tecla do D6 apertada */ }
 //! }
-//! deck.finish();
+//! fn main() { ulib::app::run(&mut Meu); }
 //! ```
+//!
+//! Os pedaços ([`Deck`], [`show_icons`]) também podem ser usados soltos, por apps com laço
+//! próprio (como o `home`).
 
 use crate::{
     deck_brightness, deck_clear, deck_commit, deck_event, deck_image, deck_pending, deck_present,
@@ -28,6 +29,9 @@ macro_rules! icon {
         include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/", $name, ".jpg"))
     };
 }
+
+/// Tecla padrão do Menu (canto inferior direito do D6, 0 = canto superior esquerdo).
+pub const MENU_POS: usize = 14;
 
 /// Brilho padrão das teclas do D6 (%).
 pub const BRIGHTNESS: u8 = 80;
@@ -123,4 +127,80 @@ impl Deck {
             sleep(20);
         }
     }
+}
+
+/// Aplicativo comandado pelo D6. Só `icons` é obrigatório.
+pub trait App {
+    /// Ícones deste app (posição, JPEG), sem o do Menu.
+    fn icons(&self) -> &[(usize, &'static [u8])];
+    /// Tecla que volta ao menu. O padrão é [`MENU_POS`]; mude só se o layout exigir.
+    fn menu_pos(&self) -> usize {
+        MENU_POS
+    }
+    /// Ícone do Menu (`None` se o app já inclui o dele em `icons`).
+    fn menu_icon(&self) -> Option<&'static [u8]> {
+        Some(ICON_MENU)
+    }
+    /// Pausa (ms) quando nada aconteceu numa volta.
+    fn idle_ms(&self) -> u64 {
+        10
+    }
+    /// Chamado uma vez, antes do laço (desenhe a tela inicial).
+    fn on_start(&mut self) {}
+    /// O D6 foi ligado (`true`) ou desligado (`false`).
+    fn on_deck(&mut self, _connected: bool) {}
+    /// Tecla do teclado (o `q` de volta ao menu, sem D6, já foi tratado pelo framework).
+    fn on_char(&mut self, _c: u8) {}
+    /// Tecla do D6 apertada (a do Menu já foi tratada pelo framework).
+    fn on_press(&mut self, _pos: usize) {}
+    /// Trabalho periódico, a cada volta. Retorne `true` se fez algo (então não dorme).
+    fn on_tick(&mut self) -> bool {
+        false
+    }
+    /// Chamado ao sair, antes de apagar as teclas. Não apague a tela: o screenshot usa.
+    fn on_exit(&mut self) {}
+}
+
+fn send_app_icons(app: &impl App) {
+    deck_brightness(BRIGHTNESS);
+    deck_clear();
+    for &(pos, jpeg) in app.icons() {
+        deck_image(pos, jpeg);
+    }
+    if let Some(jpeg) = app.menu_icon() {
+        deck_image(app.menu_pos(), jpeg);
+    }
+    deck_commit();
+}
+
+/// Roda o app até apertarem Menu no D6 (ou `q` no teclado, sem D6).
+pub fn run(app: &mut impl App) {
+    let mut deck = Deck::new();
+    app.on_start();
+    loop {
+        if let Some(connected) = deck.tick(|| send_app_icons(&*app)) {
+            app.on_deck(connected);
+        }
+        let mut busy = false;
+        if let Some(c) = crate::try_getchar() {
+            busy = true;
+            if Deck::is_quit(c) {
+                break;
+            }
+            app.on_char(c);
+        }
+        if let Some(pos) = deck.press() {
+            busy = true;
+            if pos == app.menu_pos() {
+                break;
+            }
+            app.on_press(pos);
+        }
+        busy |= app.on_tick();
+        if !busy {
+            sleep(app.idle_ms());
+        }
+    }
+    app.on_exit();
+    deck.finish();
 }

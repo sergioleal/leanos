@@ -23,7 +23,7 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
 use nam::Nam;
-use ulib::app::{self, Deck};
+use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
 
 ulib::entry!(main);
@@ -589,20 +589,18 @@ fn main() {
     }
 }
 
-/// Deixa o resultado na tela ate apertar Menu no D6 (ou `q` no teclado).
-fn wait_menu() {
-    println!("Aperte Menu no D6 (ou q) para voltar.");
-    let mut deck = Deck::new(); // descarta toques feitos durante a medicao
-    loop {
-        deck.tick(|| app::show_icons(&[(0, app::ICON_MENU)]));
-        if deck.press() == Some(0) {
-            return;
-        }
-        if let Some(c) = ulib::try_getchar() {
-            if Deck::is_quit(c) {
-                return;
-            }
-        }
-        ulib::sleep(10);
+/// App sem teclas proprias: so deixa o resultado na tela ate apertar Menu no D6 (ou ).
+struct WaitMenu;
+
+impl App for WaitMenu {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &[]
     }
+    fn on_start(&mut self) {
+        println!("Aperte Menu no D6 (ou q) para voltar.");
+    }
+}
+
+fn wait_menu() {
+    app::run(&mut WaitMenu);
 }

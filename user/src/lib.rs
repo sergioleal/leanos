@@ -7,6 +7,7 @@ use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
+pub mod registry;
 
 pub mod sys {
     //! Números das syscalls (iguais aos de src/syscall.rs no kernel).

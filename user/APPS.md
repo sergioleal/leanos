@@ -1,8 +1,14 @@
 # Como criar um aplicativo do LeanOS
 
 Um aplicativo é um arquivo em `user/src/bin/<nome>.rs`; o Cargo o transforma em `/BIN/<NOME>`
-no cartão e embutido no kernel. Tudo que é comum a todos os apps mora em `ulib` (`user/src/lib.rs`)
-e em `ulib::app` (`user/src/app.rs`).
+no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na biblioteca `ulib`:
+
+| Módulo | O que centraliza |
+|---|---|
+| `ulib` (`lib.rs`) | syscalls, `print!`, `entry!`, args |
+| `ulib::app` (`app.rs`) | trait `App` + `run`: laço, D6, tecla Menu, plano B `q`, sleep, saída |
+| `ulib::registry` (`registry.rs`) | lista dos apps do menu (`APPS`), teclas de reiniciar/desligar |
+| `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
 ## Esqueleto
 
@@ -10,35 +16,30 @@ e em `ulib::app` (`user/src/app.rs`).
 #![no_std]
 #![no_main]
 
-use ulib::app::{self, Deck};
+use ulib::app::{self, App};
 use ulib::println;
 
 ulib::entry!(main);
 
-const POS_MENU: usize = 14;                     // tecla do D6 (0 = canto superior esquerdo)
-const ICONS: [(usize, &[u8]); 2] = [
-    (0, ulib::icon!("meu_icone")),              // user/ui_assets/meu_icone.jpg
-    (POS_MENU, app::ICON_MENU),
-];
+const POS_FAZ: usize = 0;                       // tecla do D6 (0 = canto superior esquerdo)
+const ICONS: [(usize, &[u8]); 1] = [(POS_FAZ, ulib::icon!("meu_icone"))]; // ui_assets/meu_icone.jpg
 
-fn main() {
-    let mut deck = Deck::new();                 // descarta toques que sobraram do menu
-    loop {
-        deck.tick(|| app::show_icons(&ICONS));  // a cada 1 s: liga/desliga do D6, envia ícones
-        let mut idle = true;
-        if let Some(c) = ulib::try_getchar() {
-            idle = false;
-            if Deck::is_quit(c) { break; }      // plano B: 'q', só quando não há D6
-        }
-        if let Some(pos) = deck.press() {       // só teclas apertadas
-            idle = false;
-            match pos { POS_MENU => break, _ => {} }
-        }
-        if idle { ulib::sleep(10); }
-    }
-    // A tela não é apagada: o menu guarda a última tela para o app de screenshot.
+struct Meu;
+
+impl App for Meu {
+    fn icons(&self) -> &[(usize, &'static [u8])] { &ICONS }   // o Menu (tecla 15) é automático
+    fn on_start(&mut self) { println!("ola"); }               // desenhe a tela inicial
+    fn on_press(&mut self, pos: usize) { if pos == POS_FAZ { /* ... */ } }
+    // opcionais: on_char (teclado), on_tick (trabalho periódico, devolva true se fez algo),
+    // on_deck (D6 ligou/desligou), on_exit, idle_ms, menu_pos/menu_icon (só se o layout exigir)
 }
+
+fn main() { app::run(&mut Meu); }
 ```
+
+O `run` cuida de: descartar toques que sobraram do menu, enviar os ícones quando o D6 liga (e
+reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posição 14 = tecla `F`),
+`q` como plano B só sem D6, dormir quando ocioso e apagar as teclas ao sair.
 
 ## Regras do sistema
 
@@ -46,14 +47,15 @@ fn main() {
   O teclado só é plano B quando o D6 está ausente.
 - Teclas do D6 no teclado (plano B) e nas telas são sempre em **hexadecimal**, um caractere por
   tecla: posição+1 = 1-9, A-F (tecla 15 = F). Nunca exija dois dígitos.
-- Sempre dormir (`ulib::sleep(10)`) quando não há o que fazer.
-- Não apagar a tela ao sair (o screenshot depende dela). `print!("\x0c")` limpa ao entrar.
+- Não apague a tela ao sair (o screenshot depende dela). `print!("\x0c")` limpa ao entrar.
 - Ícones: JPEG 100x100 já girado 180°, em `user/ui_assets/` (gerados por `scripts/make-ui-icons.py`).
-  Ícones muito específicos de um app podem ter pasta própria (`calc_assets/`).
+  Os de layout fixo de um app ficam numa subpasta (`ui_assets/calc/k0.jpg` → `icon!("calc/k0")`).
+  `deck_assets/` é gerado pelo estúdio do D6 (veja o README dela) e não deve ser movida.
 - Apps com ponto flutuante/NEON precisam de feature `fp` e build à parte (ver `user/Cargo.toml`, nambench).
+- Apps com laço próprio (como o `home`) podem usar só as peças: `app::Deck` e `app::show_icons`.
 
 ## Registrar no menu
 
-1. Adicione o app em `APPS` em `user/src/bin/home.rs` (nome, caminho, posição, ícone `launch_*`).
+1. Acrescente uma linha em `APPS` em `user/src/registry.rs` (nome, caminho, posição, ícone `launch_*`).
 2. Para ícone de lançamento novo, inclua-o em `scripts/make-ui-icons.py`.
-3. Teste: `scripts/qemu-test.ps1 -Features demo_deck`; depois no Pi 500.
+3. Teste: `scripts/qemu-test.ps1 -Seconds 14 -Features demo_deck`; depois no Pi 500.

@@ -361,6 +361,11 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   shot → Capturar → Menu), BMP de 1280x720 aberto num leitor externo com a tela da calculadora,
   FATs idênticas, `12+3*4=` dá 60. Reboot/desligar ficam nas teclas 13/14 do menu (confirmação dupla).
   Pendente no Pi real: D6 no menu, calculadora, gravação do BMP no cartão.
+  *Framework de apps (2026-11-29, QEMU ok; falta o Pi real):* tudo que é comum aos apps foi para a
+  `ulib`: trait `App` + `app::run` (`user/src/app.rs`: laço, presença do D6, tecla Menu padrão =
+  posição 14/`F`, plano B `q`, sleep, fechamento), `ulib::registry` (lista `APPS` do menu) e ícones
+  unificados em `user/ui_assets/`. Teclado do menu em hexa (1-5 abrem, `E` reinicia, `F` desliga).
+  Guia para apps novos: `user/APPS.md`.
 
 - **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas

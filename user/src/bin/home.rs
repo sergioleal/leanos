@@ -11,32 +11,10 @@
 #![no_main]
 
 use ulib::app::{self, Deck};
+use ulib::registry::{AppInfo, APPS, ICON_OFF, ICON_REBOOT, POS_OFF, POS_REBOOT};
 use ulib::{print, println};
 
 ulib::entry!(main);
-
-struct App {
-    name: &'static str,
-    path: &'static str,
-    /// Posição da tecla no D6 (0 = canto superior esquerdo).
-    pos: usize,
-    icon: &'static [u8],
-    /// O app de screenshot não troca a cópia da tela guardada ao fechar (senão a
-    /// próxima captura pegaria a tela dele mesmo).
-    keeps_screen: bool,
-}
-
-const APPS: [App; 5] = [
-    App { name: "Calculadora", path: "/BIN/CALC", pos: 0, icon: ulib::icon!("launch_calc"), keeps_screen: false },
-    App { name: "Screenshot", path: "/BIN/SHOT", pos: 1, icon: ulib::icon!("launch_shot"), keeps_screen: true },
-    App { name: "Monitor MIDI", path: "/BIN/MIDIMON", pos: 2, icon: ulib::icon!("launch_midi"), keeps_screen: false },
-    App { name: "Shell (manutencao)", path: "/BIN/SH", pos: 3, icon: ulib::icon!("launch_shell"), keeps_screen: false },
-    App { name: "NAM bench", path: "/BIN/NAMBENCH", pos: 4, icon: ulib::icon!("launch_nambench"), keeps_screen: false },
-];
-const POS_REBOOT: usize = 13;
-const POS_OFF: usize = 14;
-const ICON_REBOOT: &[u8] = ulib::icon!("launch_reboot");
-const ICON_OFF: &[u8] = ulib::icon!("launch_off");
 
 fn send_icons() {
     ulib::deck_brightness(app::BRIGHTNESS);
@@ -79,7 +57,7 @@ fn draw(deck: bool, msg: &str) {
 }
 
 /// Abre o aplicativo e espera ele terminar.
-fn launch(app: &App) -> bool {
+fn launch(app: &AppInfo) -> bool {
     let Some(pid) = ulib::spawn(app.path, "") else { return false };
     ulib::wait(pid);
     true

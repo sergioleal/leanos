@@ -17,28 +17,29 @@
 #![no_main]
 
 use core::fmt::{self, Write};
-use ulib::app::{self, Deck};
+use ulib::app::{self, App};
 use ulib::print;
 
 ulib::entry!(main);
 
-/// Ícones das 15 teclas do D6 (JPEG 100x100 girado 180 graus), em ordem visual.
-const ICONS: [&[u8]; 15] = [
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k0.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k1.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k2.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k3.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k4.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k5.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k6.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k7.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k8.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k9.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k10.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k11.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k12.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k13.jpg")),
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/calc_assets/k14.jpg")),
+/// Ícones das 15 teclas do D6 (JPEG 100x100 girado 180 graus), em ordem visual. A tecla 10
+/// já é o Menu (por isso `menu_icon` devolve None).
+const ICONS: [(usize, &[u8]); 15] = [
+    (0, ulib::icon!("calc/k0")),
+    (1, ulib::icon!("calc/k1")),
+    (2, ulib::icon!("calc/k2")),
+    (3, ulib::icon!("calc/k3")),
+    (4, ulib::icon!("calc/k4")),
+    (5, ulib::icon!("calc/k5")),
+    (6, ulib::icon!("calc/k6")),
+    (7, ulib::icon!("calc/k7")),
+    (8, ulib::icon!("calc/k8")),
+    (9, ulib::icon!("calc/k9")),
+    (10, ulib::icon!("calc/k10")),
+    (11, ulib::icon!("calc/k11")),
+    (12, ulib::icon!("calc/k12")),
+    (13, ulib::icon!("calc/k13")),
+    (14, ulib::icon!("calc/k14")),
 ];
 
 const PI: f64 = 3.141592653589793;
@@ -714,48 +715,42 @@ impl Calc {
 
 // ----------------------------------------------------------------- D6
 
-fn send_icons() {
-    ulib::deck_brightness(app::BRIGHTNESS);
-    ulib::deck_clear();
-    for (pos, img) in ICONS.iter().enumerate() {
-        ulib::deck_image(pos, img);
+/// A calculadora ligada ao framework (`ulib::app`).
+struct CalcApp {
+    calc: Calc,
+    deck_ready: bool,
+}
+
+impl App for CalcApp {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &ICONS
     }
-    ulib::deck_commit();
+    fn menu_pos(&self) -> usize {
+        10
+    }
+    fn menu_icon(&self) -> Option<&'static [u8]> {
+        None
+    }
+    fn on_start(&mut self) {
+        print!("\x0c");
+        self.calc.draw(false);
+    }
+    fn on_deck(&mut self, connected: bool) {
+        self.deck_ready = connected;
+        self.calc.draw(connected);
+    }
+    fn on_char(&mut self, c: u8) {
+        if self.calc.key(c) {
+            self.calc.draw(self.deck_ready);
+        }
+    }
+    fn on_press(&mut self, pos: usize) {
+        self.calc.deck_key(pos);
+        self.calc.draw(self.deck_ready);
+    }
+    // A tela não é apagada ao sair: o menu guarda a última tela para o app de screenshot.
 }
 
 fn main() {
-    let mut calc = Calc::new();
-    let mut deck = Deck::new();
-    print!("");
-    calc.draw(false);
-    loop {
-        let mut redraw = false;
-        // O D6 pode ser ligado ou desligado a qualquer momento.
-        redraw |= deck.tick(send_icons).is_some();
-        let mut idle = true;
-        if let Some(c) = ulib::try_getchar() {
-            idle = false;
-            // A navegação entre aplicativos é pelo D6; o teclado só serve de
-            // plano B quando o D6 não está ligado (senão ficaria preso aqui).
-            if Deck::is_quit(c) {
-                break;
-            }
-            redraw |= calc.key(c);
-        }
-        if let Some(pos) = deck.press() {
-            idle = false;
-            if pos == 10 {
-                break; // tecla Menu
-            }
-            calc.deck_key(pos);
-            redraw = true;
-        }
-        if redraw {
-            calc.draw(deck.ready());
-        } else if idle {
-            ulib::sleep(10);
-        }
-    }
-    deck.finish();
-    // A tela não é apagada: o menu guarda a última tela para o app de screenshot.
+    app::run(&mut CalcApp { calc: Calc::new(), deck_ready: false });
 }
