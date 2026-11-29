@@ -1,0 +1,8 @@
+# Teste de host do FAT32 (src/fs/fat32.rs) com um disco em memoria.
+#   cargo test --manifest-path tests/fat_host/Cargo.toml --target x86_64-pc-windows-msvc
+[package]
+name = "fat_host"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]

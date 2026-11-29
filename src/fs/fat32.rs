@@ -172,11 +172,19 @@ impl<D: BlockDevice> Fat32<D> {
         let mut cluster = Some(first);
         let mut s = [0u8; SECTOR];
         let mut hops = 0u32;
+        // Brent: detecta ciclo (cluster que aponta para um anterior) sem alocar memoria.
+        let (mut tortoise, mut steps, mut power) = (0u32, 0u32, 1u32);
         while let Some(c) = cluster {
             self.check_cluster(c)?;
             hops += 1;
-            if hops > self.total_clusters {
+            if hops > self.total_clusters || c == tortoise {
                 return Err("corrente da FAT circular");
+            }
+            steps += 1;
+            if steps == power {
+                tortoise = c;
+                steps = 0;
+                power = power.saturating_mul(2);
             }
             let lba = self.cluster_lba(c);
             for i in 0..self.sectors_per_cluster as u64 {
