@@ -22,10 +22,10 @@ fn u64_at(b: &[u8], o: usize) -> Option<usize> {
 
 /// Carrega a imagem no espaço de endereçamento. Retorna o ponto de entrada.
 pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str> {
-    if img.get(0..4) != Some(b"\x7FELF") {
+    if img.get(0..4) != Some(b"ELF") {
         return Err("nao e um ELF");
     }
-    if img[4] != 2 || img[5] != 1 {
+    if img.get(4) != Some(&2) || img.get(5) != Some(&1) {
         return Err("ELF precisa ser 64 bits little-endian");
     }
     if u16_at(img, 18) != Some(EM_AARCH64) {
@@ -36,9 +36,16 @@ pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str>
     let phoff = u64_at(img, 32).ok_or(bad)?;
     let phentsize = u16_at(img, 54).ok_or(bad)? as usize;
     let phnum = u16_at(img, 56).ok_or(bad)? as usize;
+    if phentsize < 56 || phnum == 0 || phnum > 64 {
+        return Err(bad);
+    }
+    let mut entry_ok = false;
 
     for i in 0..phnum {
-        let ph = phoff + i * phentsize;
+        let ph = i
+            .checked_mul(phentsize)
+            .and_then(|x| x.checked_add(phoff))
+            .ok_or(bad)?;
         if u32_at(img, ph).ok_or(bad)? != PT_LOAD {
             continue;
         }
@@ -50,7 +57,14 @@ pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str>
         if vaddr < USER_START || vaddr.checked_add(memsz).is_none_or(|e| e > USER_END) {
             return Err("segmento fora da area de usuario");
         }
-        let data = img.get(offset..offset + filesz).ok_or(bad)?;
+        if filesz > memsz {
+            return Err(bad);
+        }
+        let end = offset.checked_add(filesz).ok_or(bad)?;
+        let data = img.get(offset..end).ok_or(bad)?;
+        if flags & PF_X != 0 && (vaddr..vaddr + memsz).contains(&entry) {
+            entry_ok = true;
+        }
         let perm = Perm { write: flags & PF_W != 0, exec: flags & PF_X != 0 };
 
         // Mapeia as páginas que o segmento ocupa (zeradas = .bss pronto). Se a
@@ -78,7 +92,7 @@ pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str>
             done += n;
         }
     }
-    if !(USER_START..USER_END).contains(&entry) {
+    if !entry_ok || !(USER_START..USER_END).contains(&entry) {
         return Err("ponto de entrada invalido");
     }
     Ok(entry)
