@@ -123,6 +123,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
+    storage::start(); // thread dona do cartao (so se ha regiao crua com superbloco)
     println!("Rede      : {}", net::init());
     #[cfg(feature = "demo_midi")]
     task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);

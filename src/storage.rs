@@ -9,9 +9,15 @@ use crate::arch::timer;
 use crate::drivers::sdhci::{SdError, Sdhci};
 use crate::fs::{SD_BUS, SD_HANDLE};
 use crate::mm::{self, frame};
+use crate::println;
 use crate::sync::SpinLock;
+use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::String;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicBool, Ordering};
+use leanos_store::log::Log;
 use leanos_store::block::{BlockDev, SETOR};
 use leanos_store::pkg::Package;
 use leanos_store::region::{Layout, acha_particao};
@@ -75,7 +81,6 @@ fn libera(base: usize, paginas: usize) {
 }
 
 struct Estado {
-    layout: Layout,
     pacote: &'static [u8],
 }
 
@@ -87,10 +92,12 @@ pub fn pacote() -> Option<Package<'static>> {
     ESTADO.lock(|e| e.as_ref().map(|e| e.pacote)).and_then(|b| Package::parse(b).ok())
 }
 
-/// Layout da região (para a thread dona abrir o log).
+/// Layout da região, assim que o superbloco é válido (mesmo sem pacote): a thread dona abre o log por ele.
+static LAYOUT: SpinLock<Option<Layout>> = SpinLock::new(None);
+
 #[allow(dead_code)]
 pub fn layout() -> Option<Layout> {
-    ESTADO.lock(|e| e.as_ref().map(|e| e.layout))
+    LAYOUT.lock(|l| *l)
 }
 
 /// Procura a partição 0xDA, valida o superbloco e carrega o pacote. Retorna uma descrição
@@ -108,6 +115,7 @@ pub fn init() -> String {
         Ok(l) => l,
         Err(e) => return format!("particao 0xDA em {inicio} sem superbloco valido ({e:?}); rode o storepack/gravacao"),
     };
+    LAYOUT.lock(|l| *l = Some(layout));
     let desc = format!(
         "regiao crua em {inicio} ({} MiB), log 2x{} KiB",
         setores >> 11,
@@ -133,7 +141,7 @@ pub fn init() -> String {
     match Package::parse(buf) {
         Ok(p) => {
             let n = p.len();
-            ESTADO.lock(|e| *e = Some(Estado { layout, pacote: buf }));
+            ESTADO.lock(|e| *e = Some(Estado { pacote: buf }));
             format!("{desc}; pacote de {} KiB, {n} entradas, lido em {ms} ms", total >> 10)
         }
         Err(e) => {
@@ -141,4 +149,154 @@ pub fn init() -> String {
             format!("{desc}; pacote invalido ({e:?})")
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thread DONA do cartão (docs/STORE.md, seção 5): é a única que mexe no log. Os demais pedem por
+// fila; um SD tem uma fila só, então paralelismo não ajudaria e a serialização garante o `seq`
+// consecutivo do log. Quem chama nunca toca o cartão: a thread de áudio só enfileira e segue.
+// ---------------------------------------------------------------------------------------------
+
+enum Op {
+    Put(Vec<u8>, Vec<u8>),
+    Delete(Vec<u8>),
+    Get(Vec<u8>),
+    Compacta,
+}
+
+/// Resposta de um pedido: `pronto` vira true depois que `res` foi preenchido.
+pub struct Resposta {
+    pronto: AtomicBool,
+    res: SpinLock<Option<Result<Option<Vec<u8>>, Error>>>,
+}
+
+impl Resposta {
+    pub fn pronta(&self) -> bool {
+        self.pronto.load(Ordering::Acquire)
+    }
+    /// Tira o resultado (só depois de `pronta()`). `Ok(Some(v))` só no `get`.
+    pub fn resultado(&self) -> Option<Result<Option<Vec<u8>>, Error>> {
+        if !self.pronta() {
+            return None;
+        }
+        self.res.lock(|r| r.take())
+    }
+}
+
+struct Pedido {
+    op: Op,
+    resp: Arc<Resposta>,
+}
+
+static FILA: SpinLock<VecDeque<Pedido>> = SpinLock::new(VecDeque::new());
+static DONA_ATIVA: AtomicBool = AtomicBool::new(false);
+
+fn enfileira(op: Op) -> Option<Arc<Resposta>> {
+    if !DONA_ATIVA.load(Ordering::Acquire) {
+        return None;
+    }
+    let resp = Arc::new(Resposta { pronto: AtomicBool::new(false), res: SpinLock::new(None) });
+    FILA.lock(|f| f.push_back(Pedido { op, resp: resp.clone() }));
+    Some(resp)
+}
+
+/// Pedidos sem esperar (a thread de áudio usa estes). `None` = não há log (sem partição/superbloco).
+#[allow(dead_code)]
+pub fn put_async(chave: &[u8], valor: &[u8]) -> Option<Arc<Resposta>> {
+    enfileira(Op::Put(chave.to_vec(), valor.to_vec()))
+}
+#[allow(dead_code)]
+pub fn delete_async(chave: &[u8]) -> Option<Arc<Resposta>> {
+    enfileira(Op::Delete(chave.to_vec()))
+}
+#[allow(dead_code)]
+pub fn get_async(chave: &[u8]) -> Option<Arc<Resposta>> {
+    enfileira(Op::Get(chave.to_vec()))
+}
+#[allow(dead_code)]
+pub fn compacta_async() -> Option<Arc<Resposta>> {
+    enfileira(Op::Compacta)
+}
+
+/// Espera a resposta (SÓ para threads de kernel: dorme com `ksleep`). Não use dentro de syscall.
+#[allow(dead_code)]
+pub fn espera(r: &Resposta) -> Result<Option<Vec<u8>>, Error> {
+    while !r.pronta() {
+        crate::task::ksleep(1);
+    }
+    r.resultado().unwrap_or(Err(Error::Io))
+}
+
+/// Há uma thread dona rodando (o log abriu)?
+#[allow(dead_code)]
+pub fn log_ativo() -> bool {
+    DONA_ATIVA.load(Ordering::Acquire)
+}
+
+extern "C" fn thread_dona(_: usize) {
+    let Some(layout) = layout() else { crate::task::exit_kernel_thread(1) };
+    let Some(dev) = SdRaw::novo() else { crate::task::exit_kernel_thread(1) };
+    let mut log = match Log::open(dev, layout.log_lba, layout.log_half) {
+        Ok(l) => l,
+        Err(e) => {
+            println!("Armazen.   : log nao abriu ({e:?}); sem presets salvos nesta sessao");
+            crate::task::exit_kernel_thread(1)
+        }
+    };
+    let i = log.info;
+    println!(
+        "Armazen.   : log aberto, {} registros, metade {}, epoca {}{}",
+        i.registros,
+        i.metade,
+        i.epoca,
+        if i.descartou_cauda { ", cauda rasgada descartada (queda de energia?)" } else { "" }
+    );
+    DONA_ATIVA.store(true, Ordering::Release);
+    loop {
+        let Some(p) = FILA.lock(|f| f.pop_front()) else {
+            crate::task::ksleep(2);
+            continue;
+        };
+        let r = match p.op {
+            Op::Put(k, v) => log.put(&k, &v).map(|_| None),
+            Op::Delete(k) => log.delete(&k).map(|_| None),
+            Op::Get(k) => log.get(&k),
+            Op::Compacta => log.compacta().map(|_| None),
+        };
+        p.resp.res.lock(|x| *x = Some(r));
+        p.resp.pronto.store(true, Ordering::Release);
+    }
+}
+
+/// Sobe a thread dona do cartão (chame depois de `task::init_core`). Sem superbloco válido, não faz nada.
+pub fn start() {
+    if layout().is_none() {
+        return;
+    }
+    if crate::task::spawn_kernel("store", thread_dona, 0).is_none() {
+        println!("Armazen.   : sem memoria para a thread do cartao");
+    }
+    #[cfg(feature = "demo_store")]
+    crate::task::spawn_kernel("store-demo", demo_thread, 0);
+}
+
+/// Teste de bancada (feature `demo_store`): um contador gravado no log. Se ele continua de onde parou
+/// depois de desligar da tomada, o armazenamento persiste. ATENÇÃO: escreve no log do cartão.
+#[cfg(feature = "demo_store")]
+extern "C" fn demo_thread(_: usize) {
+    while !log_ativo() {
+        crate::task::ksleep(10);
+    }
+    let lido = get_async(b"demo/contador").map(|r| espera(&r));
+    let n = match lido {
+        Some(Ok(Some(v))) if v.len() == 4 => u32::from_le_bytes([v[0], v[1], v[2], v[3]]),
+        _ => 0,
+    };
+    println!("store-demo : contador lido = {n}");
+    for k in n + 1..n + 6 {
+        let r = put_async(b"demo/contador", &k.to_le_bytes()).map(|r| espera(&r));
+        println!("store-demo : gravou {k}: {r:?}");
+        crate::task::ksleep(500);
+    }
+    crate::task::exit_kernel_thread(0)
 }
