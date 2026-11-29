@@ -78,7 +78,7 @@ try {
             $d = Find-Card
             & .\scripts\sd-store.ps1 -Drive $d -Dados $Dados -DryRun
             if (-not $Yes) {
-                $a = Read-Host "Gravar o pacote na regiao crua 0xDA do cartao $d? [s/N]"
+                $a = Read-Host "Gravar o pacote na regiao crua 0xDA do cartao ${d}? [s/N]"
                 if ($a -notmatch '^[sSyY]') { throw 'cancelado: nada foi gravado' }
             }
             & .\scripts\sd-store.ps1 -Drive $d -Dados $Dados

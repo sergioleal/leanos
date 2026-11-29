@@ -98,8 +98,12 @@ if ($DryRun) {
 }
 
 # Nao grava ao mesmo tempo que outra sessao monta a imagem ou grava o cartao.
-$lock = New-Object System.Threading.Mutex($false, 'Global\LeanOSSdroot')
-if (-not $lock.WaitOne(120000)) { throw 'outra sessao esta mexendo em out\sdroot ou gravando o cartao' }
+# (O processo elevado, aberto pelo de fora com -LogFile, NAO pega o mutex: o pai ja o segura.)
+$lock = $null
+if (-not $LogFile) {
+    $lock = New-Object System.Threading.Mutex($false, 'Global\LeanOSSdroot')
+    if (-not $lock.WaitOne(120000)) { throw 'outra sessao esta mexendo em out\sdroot ou gravando o cartao' }
+}
 try {
     if (-not $isAdmin) {
         $log = Join-Path $env:TEMP 'leanos-store.log'
@@ -117,7 +121,9 @@ try {
     }
     # Elevado: o Windows nao deixa escrever num disco com volume montado em cima dos setores; a
     # particao 0xDA nao tem volume, entao a escrita direta nela e aceita.
-    Invoke-Native { & $exe write $alvo $setores $Pkg --base-setor $off @extra } | ForEach-Object { Say "$_" }
-    if ($LASTEXITCODE -ne 0) { throw 'storepack write falhou' }
-    Say '[STORE-OK]'
-} finally { $lock.ReleaseMutex() }
+    try {
+        Invoke-Native { & $exe write $alvo $setores $Pkg --base-setor $off @extra } | ForEach-Object { Say "$_" }
+        if ($LASTEXITCODE -ne 0) { throw 'storepack write falhou' }
+        Say '[STORE-OK]'
+    } catch { Say "[ERRO] $($_.Exception.Message)"; exit 1 }
+} finally { if ($lock) { $lock.ReleaseMutex() } }
