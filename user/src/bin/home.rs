@@ -42,7 +42,7 @@ fn draw(deck: bool, msg: &str) {
     println!("   {:<22} tecla {:X}  (aperte duas vezes)", "Reiniciar", POS_REBOOT + 1);
     println!("   {:<22} tecla {:X}  (aperte duas vezes)", "Desligar", POS_OFF + 1);
     println!();
-    println!(" Teclado (tecla do D6 em hexa): 1-5 abre, E reinicia, F desliga.");
+    println!(" Teclado (tecla do D6 em hexa): 1-6 abre, E reinicia, F desliga.");
     if deck {
         println!(" D6: conectado");
     } else {

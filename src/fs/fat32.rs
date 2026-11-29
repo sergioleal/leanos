@@ -171,15 +171,9 @@ impl<D: BlockDevice> Fat32<D> {
             if attr == ATTR_LFN || attr & ATTR_VOLUME != 0 {
                 continue; // nome longo (VFAT) ou rótulo do volume
             }
-            let base = core::str::from_utf8(&e[0..8]).unwrap_or("?").trim_end();
-            let ext = core::str::from_utf8(&e[8..11]).unwrap_or("").trim_end();
-            if base == "." || base == ".." {
+            let name = short_name(e);
+            if name == "." || name == ".." {
                 continue;
-            }
-            let mut name = String::from(base);
-            if !ext.is_empty() {
-                name.push('.');
-                name.push_str(ext);
             }
             entries.push(DirEntry {
                 name,
@@ -413,17 +407,134 @@ impl<D: BlockDevice> Fat32<D> {
         Ok(f.written >= f.size)
     }
 
-    /// Passo 3: grava a corrente na FAT, cria a entrada no diretório e atualiza o FSInfo.
+    /// Passo 3: grava a corrente na FAT, cria a entrada na raiz e atualiza o FSInfo.
     pub fn finish_file(&mut self, f: &NewFile) -> Result<(), &'static str> {
-        let n = f.chain.len();
-        let entries: Vec<(u32, u32)> =
-            (0..n).map(|i| (f.chain[i], if i + 1 < n { f.chain[i + 1] } else { EOC })).collect();
-        self.write_fat_entries(&entries)?;
+        self.finish_file_in(self.root_cluster, f)
+    }
 
-        let first = f.chain[0];
+    /// Como `finish_file`, mas no diretório `dir`. Arquivo vazio não tem corrente.
+    pub fn finish_file_in(&mut self, dir: u32, f: &NewFile) -> Result<(), &'static str> {
+        let n = f.chain.len();
+        if n > 0 {
+            let entries: Vec<(u32, u32)> =
+                (0..n).map(|i| (f.chain[i], if i + 1 < n { f.chain[i + 1] } else { EOC })).collect();
+            self.write_fat_entries(&entries)?;
+        }
+        let first = f.chain.first().copied().unwrap_or(0);
+        self.add_dir_entry(dir, &Self::make_entry(&f.name83, 0x20, first, f.size as u32))?;
+        if n > 0 {
+            self.update_fsinfo(-(n as i64), f.chain[n - 1] + 1)?;
+        }
+        Ok(())
+    }
+
+    /// Nome do arquivo novo, como aparece no cartão ("SCR00007.BMP").
+    pub fn file_name(f: &NewFile) -> String {
+        let base = String::from_utf8_lossy(&f.name83[..8]).trim_end().to_string();
+        let ext = String::from_utf8_lossy(&f.name83[8..]).trim_end().to_string();
+        alloc::format!("{base}.{ext}")
+    }
+
+    // ------------------------------------------- operações de arquivo (gerenciador)
+    //
+    // Só nomes 8.3 (maiúsculas): o LeanOS ainda não escreve nomes longos (VFAT). Ao apagar ou
+    // mover um arquivo que TEM nome longo, as entradas VFAT dele são apagadas junto.
+
+    /// Procura `name` (sem diferenciar maiúsculas) no diretório `dir`.
+    pub fn find_entry(&mut self, dir: u32, name: &str) -> Result<Option<Found>, &'static str> {
+        let raw = self.read_chain(dir, 1 << 20)?;
+        let mut lfn_start: Option<usize> = None;
+        for (i, e) in raw.chunks_exact(32).enumerate() {
+            match e[0] {
+                0x00 => break,
+                0xE5 => {
+                    lfn_start = None;
+                    continue;
+                }
+                _ => {}
+            }
+            let attr = e[11];
+            if attr == ATTR_LFN {
+                lfn_start.get_or_insert(i);
+                continue;
+            }
+            let first = lfn_start.take().unwrap_or(i);
+            if attr & ATTR_VOLUME != 0 {
+                continue;
+            }
+            let short = short_name(e);
+            if short == "." || short == ".." || !short.eq_ignore_ascii_case(name) {
+                continue;
+            }
+            let mut r = [0u8; 32];
+            r.copy_from_slice(e);
+            return Ok(Some(Found {
+                entry: DirEntry {
+                    name: short,
+                    is_dir: attr & ATTR_DIR != 0,
+                    cluster: ((u16_at(e, 20) as u32) << 16) | u16_at(e, 26) as u32,
+                    size: u32_at(e, 28),
+                },
+                raw: r,
+                first_idx: first,
+                idx: i,
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Clusters de um diretório, em ordem.
+    fn dir_clusters(&mut self, first: u32) -> Result<Vec<u32>, &'static str> {
+        let mut v = alloc::vec![first];
+        while let Some(n) = self.next_cluster(*v.last().unwrap())? {
+            v.push(n);
+            if v.len() > 1 << 16 {
+                return Err("diretorio corrompido");
+            }
+        }
+        Ok(v)
+    }
+
+    /// Sobrescreve bytes (dentro de um mesmo setor) numa posição do diretório.
+    fn patch_dir(&mut self, dir: u32, byte_off: usize, data: &[u8]) -> Result<(), &'static str> {
+        let cb = self.cluster_bytes();
+        let chain = self.dir_clusters(dir)?;
+        let c = *chain.get(byte_off / cb).ok_or("fora do diretorio")?;
+        let within = byte_off % cb;
+        let lba = self.cluster_lba(c) + (within / SECTOR) as u64;
+        let mut buf = [0u8; SECTOR];
+        self.read_sector(lba, &mut buf)?;
+        let o = within % SECTOR;
+        buf[o..o + data.len()].copy_from_slice(data);
+        self.write_sectors(lba, &buf)
+    }
+
+    /// Apaga a entrada (e as entradas de nome longo que a precedem) do diretório.
+    fn mark_deleted(&mut self, dir: u32, f: &Found) -> Result<(), &'static str> {
+        for i in f.first_idx..=f.idx {
+            self.patch_dir(dir, i * 32, &[0xE5])?;
+        }
+        Ok(())
+    }
+
+    /// Devolve à FAT todos os clusters da corrente que começa em `first`.
+    fn free_chain(&mut self, first: u32) -> Result<(), &'static str> {
+        let mut chain = alloc::vec![first];
+        while let Some(n) = self.next_cluster(*chain.last().unwrap())? {
+            chain.push(n);
+            if chain.len() as u32 > self.total_clusters {
+                return Err("corrente da FAT corrompida");
+            }
+        }
+        let entries: Vec<(u32, u32)> = chain.iter().map(|&c| (c, 0)).collect();
+        self.write_fat_entries(&entries)?;
+        self.update_fsinfo(chain.len() as i64, first)
+    }
+
+    fn make_entry(name83: &[u8; 11], attr: u8, cluster: u32, size: u32) -> [u8; 32] {
         let mut e = [0u8; 32];
-        e[..11].copy_from_slice(&f.name83);
-        e[11] = 0x20; // atributo "arquivo"
+        e[..11].copy_from_slice(name83);
+        e[11] = attr;
         // Data/hora fixas (o LeanOS ainda não tem relógio): 2026-11-28 12:00.
         let date: u16 = ((2026 - 1980) << 9) | (11 << 5) | 28;
         let time: u16 = 12 << 11;
@@ -433,18 +544,147 @@ impl<D: BlockDevice> Fat32<D> {
         for off in [16, 18, 24] {
             e[off..off + 2].copy_from_slice(&date.to_le_bytes());
         }
-        e[20..22].copy_from_slice(&((first >> 16) as u16).to_le_bytes());
-        e[26..28].copy_from_slice(&(first as u16).to_le_bytes());
-        e[28..32].copy_from_slice(&(f.size as u32).to_le_bytes());
-        self.add_dir_entry(self.root_cluster, &e)?;
-
-        self.update_fsinfo(-(n as i64), f.chain[n - 1] + 1)
+        e[20..22].copy_from_slice(&((cluster >> 16) as u16).to_le_bytes());
+        e[26..28].copy_from_slice(&(cluster as u16).to_le_bytes());
+        e[28..32].copy_from_slice(&size.to_le_bytes());
+        e
     }
 
-    /// Nome do arquivo novo, como aparece no cartão ("SCR00007.BMP").
-    pub fn file_name(f: &NewFile) -> String {
-        let base = String::from_utf8_lossy(&f.name83[..8]).trim_end().to_string();
-        let ext = String::from_utf8_lossy(&f.name83[8..]).trim_end().to_string();
-        alloc::format!("{base}.{ext}")
+    /// Cria o arquivo `name` com o conteúdo `data` no diretório `dir`.
+    pub fn create_file(&mut self, dir: u32, name: &str, data: &[u8]) -> Result<(), &'static str> {
+        let name83 = name83(name).ok_or("nome invalido (use NOME.EXT, 8.3)")?;
+        if self.find_entry(dir, name)?.is_some() {
+            return Err("ja existe");
+        }
+        let size = data.len();
+        let chain = if size == 0 { Vec::new() } else { self.find_free(size.div_ceil(self.cluster_bytes()))? };
+        let mut f = NewFile { chain, name83, size, written: 0, number: 0 };
+        while f.written < size {
+            self.write_chunk(&mut f, &mut |off, buf| {
+                let n = data.len().saturating_sub(off).min(buf.len());
+                buf[..n].copy_from_slice(&data[off..off + n]);
+            })?;
+        }
+        self.finish_file_in(dir, &f)
     }
+
+    /// Cria o diretório `name` dentro de `parent`.
+    pub fn mkdir(&mut self, parent: u32, name: &str) -> Result<(), &'static str> {
+        let name83 = name83(name).ok_or("nome invalido (use NOME ou NOME.EXT, 8.3)")?;
+        if self.find_entry(parent, name)?.is_some() {
+            return Err("ja existe");
+        }
+        let c = self.find_free(1)?[0];
+        let mut data = alloc::vec![0u8; self.cluster_bytes()];
+        let dot = Self::make_entry(b".          ", ATTR_DIR, c, 0);
+        // O ".." de um filho da raiz aponta para o cluster 0.
+        let up = if parent == self.root_cluster { 0 } else { parent };
+        let dotdot = Self::make_entry(b"..         ", ATTR_DIR, up, 0);
+        data[..32].copy_from_slice(&dot);
+        data[32..64].copy_from_slice(&dotdot);
+        self.write_sectors(self.cluster_lba(c), &data)?;
+        self.write_fat_entries(&[(c, EOC)])?;
+        self.add_dir_entry(parent, &Self::make_entry(&name83, ATTR_DIR, c, 0))?;
+        self.update_fsinfo(-1, c + 1)
+    }
+
+    /// Apaga um arquivo, ou um diretório VAZIO.
+    pub fn remove(&mut self, dir: u32, f: &Found) -> Result<(), &'static str> {
+        if f.entry.is_dir && !self.read_dir(f.entry.cluster)?.is_empty() {
+            return Err("diretorio nao esta vazio");
+        }
+        if f.entry.cluster >= 2 {
+            self.free_chain(f.entry.cluster)?;
+        }
+        self.mark_deleted(dir, f)
+    }
+
+    /// Move/renomeia sem copiar dados: cria a entrada nova apontando para a mesma corrente
+    /// e só então apaga a antiga.
+    pub fn rename(&mut self, src_dir: u32, f: &Found, dst_dir: u32, dst_name: &str) -> Result<(), &'static str> {
+        let n83 = name83(dst_name).ok_or("nome invalido (use NOME.EXT, 8.3)")?;
+        if self.find_entry(dst_dir, dst_name)?.is_some() {
+            return Err("ja existe");
+        }
+        let mut e = f.raw;
+        e[..11].copy_from_slice(&n83);
+        self.add_dir_entry(dst_dir, &e)?;
+        self.mark_deleted(src_dir, f)?;
+        if f.entry.is_dir && src_dir != dst_dir {
+            // O ".." (segunda entrada do próprio diretório) passa a apontar para o pai novo.
+            let up = if dst_dir == self.root_cluster { 0 } else { dst_dir };
+            self.patch_dir(f.entry.cluster, 32 + 20, &((up >> 16) as u16).to_le_bytes())?;
+            self.patch_dir(f.entry.cluster, 32 + 26, &(up as u16).to_le_bytes())?;
+        }
+        Ok(())
+    }
+
+    /// (clusters livres, clusters no volume).
+    pub fn usage(&mut self) -> Result<(u32, u32), &'static str> {
+        if let Some(lba) = self.fsinfo_lba {
+            let mut s = [0u8; SECTOR];
+            self.read_sector(lba, &mut s)?;
+            let free = u32_at(&s, 488);
+            if u32_at(&s, 0) == 0x4161_5252 && free != 0xFFFF_FFFF && free <= self.total_clusters {
+                return Ok((free, self.total_clusters));
+            }
+        }
+        let mut free = 0u32;
+        let mut buf = [0u8; SECTOR];
+        let mut loaded = u64::MAX;
+        for c in 2..self.total_clusters + 2 {
+            let lba = self.fat_lba + (c as u64 * 4) / SECTOR as u64;
+            if lba != loaded {
+                self.read_sector(lba, &mut buf)?;
+                loaded = lba;
+            }
+            if u32_at(&buf, ((c as u64 * 4) % SECTOR as u64) as usize) & 0x0FFF_FFFF == 0 {
+                free += 1;
+            }
+        }
+        Ok((free, self.total_clusters))
+    }
+
+    /// Tamanho de um cluster em bytes.
+    pub fn bytes_per_cluster(&self) -> usize {
+        self.cluster_bytes()
+    }
+}
+
+/// Uma entrada localizada no diretório (posições em entradas de 32 bytes).
+pub struct Found {
+    pub entry: DirEntry,
+    pub raw: [u8; 32],
+    /// Primeira entrada do grupo (nome longo + curto) e a entrada curta.
+    first_idx: usize,
+    idx: usize,
+}
+
+/// "NOME.EXT" -> 11 bytes "NOME    EXT" em maiúsculas (None se não for um nome 8.3 válido).
+pub fn name83(name: &str) -> Option<[u8; 11]> {
+    let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    let ok = |s: &str| s.bytes().all(|c| c.is_ascii_alphanumeric() || b"!#$%&'()-@^_`{}~".contains(&c));
+    if base.is_empty() || base.len() > 8 || ext.len() > 3 || !ok(base) || !ok(ext) {
+        return None;
+    }
+    let mut out = [b' '; 11];
+    for (i, b) in base.bytes().enumerate() {
+        out[i] = b.to_ascii_uppercase();
+    }
+    for (i, b) in ext.bytes().enumerate() {
+        out[8 + i] = b.to_ascii_uppercase();
+    }
+    Some(out)
+}
+
+/// Nome curto de uma entrada de diretório ("NOME.EXT").
+fn short_name(e: &[u8]) -> String {
+    let base = core::str::from_utf8(&e[0..8]).unwrap_or("?").trim_end();
+    let ext = core::str::from_utf8(&e[8..11]).unwrap_or("").trim_end();
+    let mut name = String::from(base);
+    if !ext.is_empty() {
+        name.push('.');
+        name.push_str(ext);
+    }
+    name
 }

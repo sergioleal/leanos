@@ -5,6 +5,14 @@ pub const KEY_UP: u8 = 0x80;
 pub const KEY_DOWN: u8 = 0x81;
 pub const KEY_LEFT: u8 = 0x82;
 pub const KEY_RIGHT: u8 = 0x83;
+pub const KEY_HOME: u8 = 0x84;
+pub const KEY_END: u8 = 0x85;
+pub const KEY_PGUP: u8 = 0x86;
+pub const KEY_PGDN: u8 = 0x87;
+pub const KEY_DEL: u8 = 0x88;
+pub const KEY_INS: u8 = 0x89;
+/// F1..F10 = 0x90..0x99.
+pub const KEY_F1: u8 = 0x90;
 
 /// Compara o relatório atual com o anterior; cada tecla NOVA vira um caractere.
 pub fn decode_report(now: &[u8], before: &[u8; 8], out: &mut dyn FnMut(u8)) {
@@ -23,6 +31,13 @@ pub fn decode_report(now: &[u8], before: &[u8; 8], out: &mut dyn FnMut(u8)) {
             0x51 => Some(KEY_DOWN),
             0x50 => Some(KEY_LEFT),
             0x4F => Some(KEY_RIGHT),
+            0x4A => Some(KEY_HOME),
+            0x4D => Some(KEY_END),
+            0x4B => Some(KEY_PGUP),
+            0x4E => Some(KEY_PGDN),
+            0x4C => Some(KEY_DEL),
+            0x49 => Some(KEY_INS),
+            0x3A..=0x43 => Some(KEY_F1 + (usage - 0x3A)), // F1..F10
             // Ctrl+letra = código de controle (Ctrl+C = 3, Ctrl+L = 12...).
             0x04..=0x1D if ctrl => Some(usage - 0x04 + 1),
             _ => hid_to_ascii(usage, shift),

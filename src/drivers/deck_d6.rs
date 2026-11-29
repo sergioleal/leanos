@@ -227,7 +227,9 @@ pub fn demo_flush() {
 /// Roteiro de teclas do D6 simulado: (a partir de quantos "STP" já vistos, tecla).
 /// Cada STP é uma tela nova do aparelho (todo app que fecha apaga as teclas, e isso também
 /// conta). Ordem: 1 menu, 2 calculadora, 3 apagar, 4 menu, 5 screenshot, 6 apagar, 7 menu,
-/// 8 monitor MIDI, 9 apagar, 10 menu, 11 shell, 12 menu (o shell sai sem apagar).
+/// 8 monitor MIDI, 9 apagar, 10 menu, 11 shell, 12 menu (o shell sai sem apagar), 13 File
+/// Commander (teclas dele: 0 cima, 1 baixo, 2 Enter, 3 Tab, 4 Voltar, 5 Ver, 6 Hex, 7 Copia,
+/// 8 Move, 9 Pasta, 10 Apaga, 11 Renomear, 12 PgUp, 13 PgDn, 14 Menu), 14 apagar, 15 menu.
 #[cfg(feature = "demo_deck")]
 const DEMO_SCRIPT: &[(u32, u8)] = &[
     (1, 0),   // menu: abre a Calculadora
@@ -243,6 +245,33 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (8, 14),  // monitor MIDI: Menu
     (10, 3),  // menu: abre o Shell
     (11, 14), // shell: Menu
+    // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN".
+    (12, 5),  // menu: abre o File Commander
+    (13, 1),  // baixo: LEIAME.TXT
+    (13, 5),  // Ver
+    (13, 4),  // Voltar: fecha o visualizador
+    (13, 7),  // Copia (para /BIN/LEIAME.TXT)
+    (13, 2),  // Enter: confirma o nome
+    (13, 3),  // Tab: painel direito (/BIN, com a copia selecionada)
+    (13, 8),  // Move (para /LEIAME.TXT, que ja existe)
+    (13, 2),  // Enter: confirma o nome
+    (13, 2),  // Enter: sim, sobrescrever
+    (13, 9),  // Pasta (NOVA em /BIN)
+    (13, 2),  // Enter
+    (13, 10), // Apaga (NOVA)
+    (13, 2),  // Enter: sim
+    (13, 3),  // Tab: painel esquerdo ("/")
+    (13, 9),  // Pasta (NOVA em /)
+    (13, 2),  // Enter
+    (13, 2),  // Enter: entra em /NOVA
+    (13, 3),  // Tab: painel direito (/BIN)
+    (13, 4),  // Voltar: direito sobe para "/"
+    (13, 7),  // Copia a pasta BIN para /NOVA/BIN (recursivo)
+    (13, 2),  // Enter
+    (13, 1),  // baixo: NOVA
+    (13, 10), // Apaga a pasta NOVA e tudo dentro (recursivo)
+    (13, 2),  // Enter: sim
+    (13, 14), // Menu: sai
 ];
 
 #[cfg(feature = "demo_deck")]

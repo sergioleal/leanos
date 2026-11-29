@@ -149,3 +149,96 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
         fs.read_dir(cluster)
     })
 }
+
+// ------------------------------------------------------------------ gerenciador de arquivos
+//
+// Operações por caminho ("/BIN/HELLO"), usadas pelo app `fc` (syscall `fs`). Só no cartão SD
+// e só com nomes 8.3 (veja fat32.rs). Cada uma segura a trava do sistema de arquivos até o fim.
+
+/// Separa "/A/B/C" em ("/A/B", "C").
+fn split_path(path: &str) -> Result<(&str, &str), &'static str> {
+    let p = path.trim_end_matches('/');
+    let (parent, name) = p.rsplit_once('/').unwrap_or(("", p));
+    if name.is_empty() { Err("caminho invalido") } else { Ok((parent, name)) }
+}
+
+fn with_fs<R>(f: impl FnOnce(&mut Fat32<Sdhci>) -> Result<R, &'static str>) -> Result<R, &'static str> {
+    FS.lock(|g| f(g.as_mut().ok_or("sem cartao SD")?))
+}
+
+fn dir_cluster(fs: &mut Fat32<Sdhci>, path: &str) -> Result<u32, &'static str> {
+    if path.trim_matches('/').is_empty() {
+        return Ok(fs.root());
+    }
+    let e = fs.lookup(path)?;
+    if e.is_dir { Ok(e.cluster) } else { Err("nao e um diretorio") }
+}
+
+/// Existe? `Some((tamanho, é_diretório))`.
+pub fn stat(path: &str) -> Result<(u32, bool), &'static str> {
+    if path.trim_matches('/').is_empty() {
+        return Ok((0, true));
+    }
+    with_fs(|fs| fs.lookup(path).map(|e| (e.size, e.is_dir)))
+}
+
+pub fn mkdir(path: &str) -> Result<(), &'static str> {
+    let (parent, name) = split_path(path)?;
+    with_fs(|fs| {
+        let dir = dir_cluster(fs, parent)?;
+        fs.mkdir(dir, name)
+    })
+}
+
+/// Apaga um arquivo ou um diretório vazio.
+pub fn remove(path: &str) -> Result<(), &'static str> {
+    let (parent, name) = split_path(path)?;
+    with_fs(|fs| {
+        let dir = dir_cluster(fs, parent)?;
+        let found = fs.find_entry(dir, name)?.ok_or("arquivo nao encontrado")?;
+        fs.remove(dir, &found)
+    })
+}
+
+/// Move ou renomeia (no mesmo volume, sem copiar dados).
+pub fn rename(src: &str, dst: &str) -> Result<(), &'static str> {
+    let (sp, sn) = split_path(src)?;
+    let (dp, dn) = split_path(dst)?;
+    let norm = |s: &str| s.trim_matches('/').to_ascii_uppercase();
+    let (s_full, d_full) = (norm(src), norm(dst));
+    if s_full == d_full {
+        return Err("origem e destino sao iguais");
+    }
+    if d_full.starts_with(&format!("{s_full}/")) {
+        return Err("nao da para mover uma pasta para dentro dela mesma");
+    }
+    with_fs(|fs| {
+        let sd = dir_cluster(fs, sp)?;
+        let found = fs.find_entry(sd, sn)?.ok_or("arquivo nao encontrado")?;
+        let dd = dir_cluster(fs, dp)?;
+        fs.rename(sd, &found, dd, dn)
+    })
+}
+
+/// Copia um arquivo (não diretório) para um nome novo.
+pub fn copy_file(src: &str, dst: &str) -> Result<(), &'static str> {
+    let (dp, dn) = split_path(dst)?;
+    with_fs(|fs| {
+        let entry = fs.lookup(src)?;
+        if entry.is_dir {
+            return Err("e um diretorio");
+        }
+        let data = fs.read_file(&entry)?;
+        let dd = dir_cluster(fs, dp)?;
+        fs.create_file(dd, dn, &data)
+    })
+}
+
+/// (KiB livres, KiB totais) do cartão.
+pub fn usage_kib() -> Result<(u64, u64), &'static str> {
+    with_fs(|fs| {
+        let (free, total) = fs.usage()?;
+        let kib = fs.bytes_per_cluster() as u64 / 1024;
+        Ok((free as u64 * kib, total as u64 * kib))
+    })
+}

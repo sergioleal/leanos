@@ -54,6 +54,9 @@ def check():
     for pos, names in seen.items():
         if len(names) > 1:
             problems.append(f"posicao {pos} repetida: {', '.join(names)}")
+    for i in range(len(FC_KEYS)):
+        if not (OUT / "fc" / f"k{i}.jpg").exists():
+            problems.append(f"icone ui_assets/fc/k{i}.jpg falta")
     for icon in RESERVED_ICONS:
         if not (OUT / f"{icon}.jpg").exists():
             problems.append(f"icone ui_assets/{icon}.jpg falta")
@@ -114,6 +117,46 @@ def draw_default(name):
     return im
 
 
+
+# ---- teclas do File Commander (ui_assets/fc/k0..k13; a 14 e o Menu, ja existente) --------------
+
+FC_KEYS = [  # (linhas de texto ou seta, cor de fundo)
+    ("^", (0, 0, 150)), ("v", (0, 0, 150)), ("Enter", (0, 110, 110)), ("Tab|painel", (0, 110, 110)),
+    ("Voltar", (90, 90, 90)),
+    ("Ver|F3", (0, 100, 60)), ("Hex|F4", (0, 100, 60)), ("Copia|F5", (150, 100, 0)), ("Move|F6", (150, 100, 0)),
+    ("Pasta|F7", (60, 60, 160)),
+    ("Apaga|F8", (160, 30, 30)), ("Renom|F2", (150, 100, 0)), ("PgUp", (0, 0, 150)), ("PgDn", (0, 0, 150)),
+]
+
+
+def draw_fc_key(label, bg):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (100, 100), bg)
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    if label == "^":
+        d.polygon([(50, 22), (22, 70), (78, 70)], fill=(255, 255, 255))
+    elif label == "v":
+        d.polygon([(50, 78), (22, 30), (78, 30)], fill=(255, 255, 255))
+    else:
+        lines = label.split("|")
+        f = font(24 if len(lines) == 1 else 20)
+        y = 50 - 14 * len(lines)
+        for ln in lines:
+            d.text(((100 - d.textlength(ln, font=f)) / 2, y), ln, font=f, fill=(255, 255, 255))
+            y += 30
+    return im
+
+
+def make_fc_icons(force):
+    (OUT / "fc").mkdir(exist_ok=True)
+    for i, (label, bg) in enumerate(FC_KEYS):
+        icon = f"fc/k{i}"
+        if (OUT / f"{icon}.jpg").exists() and not force:
+            continue
+        save(draw_fc_key(label, bg), icon)
+
+
 # Desenhos próprios, por nome do ícone (launch_<x> -> draw_<x>). Os demais ícones do menu
 # foram feitos à mão antes e só são regerados se faltarem.
 DRAWERS = {"launch_nambench": draw_nambench}
@@ -130,6 +173,7 @@ def main():
 
     apps, _ = read_registry()
     force = "--force" in args
+    make_fc_icons(force)
     for name, _path, _pos, icon in apps:
         exists = (OUT / f"{icon}.jpg").exists()
         if exists and not (force and icon in DRAWERS):

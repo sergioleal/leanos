@@ -5,3 +5,4 @@
 # Capturas NAM/IR do TONE3000 (licenca T3K: nao redistribuir)
 models/
 /nam/target
+scripts/__pycache__/

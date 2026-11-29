@@ -371,6 +371,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
   Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
   confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
+- **R2.8 File Commander (`fc`)** (2026-11-29, QEMU ok; falta o Pi real): gerenciador de arquivos no estilo
+  Norton Commander (tecla 6 do menu): dois painéis, ver texto/hex (64 KiB), copiar, mover/renomear,
+  criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).
+  Kernel: escrita no FAT32 (`src/fs/fat32.rs`: criar arquivo/pasta em qualquer diretório, apagar,
+  mover sem copiar dados, espaço livre), syscall `fs` (23), teclas F1-F10/Home/End/PgUp/PgDn/Del/Ins
+  no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
+  ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
+  o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.
+  Pendente: testar no Pi real (a escrita no cartão físico só foi exercitada antes pelo screenshot).
 
 - **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas

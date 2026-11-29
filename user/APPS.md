@@ -11,6 +11,7 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | `ulib::text` (`text.rs`) | `Text<N>`: texto de tamanho fixo (sem heap) |
 | `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
 | `app::header`, `app::key_label` | cabeçalho padrão da tela e rótulo hexa da tecla |
+| `ulib::fs` (`fs.rs`) | criar pasta, apagar, mover, copiar, espaço livre, lista com tamanhos (syscall `fs`) |
 | `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
 ## Esqueleto
@@ -34,7 +35,9 @@ impl App for Meu {
     fn on_start(&mut self) { println!("ola"); }               // desenhe a tela inicial
     fn on_press(&mut self, pos: usize) { if pos == POS_FAZ { /* ... */ } }
     // opcionais: on_char (teclado), on_tick (trabalho periódico, devolva true se fez algo),
-    // on_deck (D6 ligou/desligou), on_exit, idle_ms, menu_pos/menu_icon (só se o layout exigir)
+    // on_deck (D6 ligou/desligou), on_exit, idle_ms, menu_pos/menu_icon (só se o layout exigir),
+    // text_input (true enquanto lê texto digitado: o `q` deixa de voltar ao menu),
+    // wants_exit (o app pede para sair, ex.: F10)
 }
 
 fn main() { app::run(&mut Meu); }
@@ -67,6 +70,18 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
    → shell com o D6 simulado). Para incluir o app novo, acrescente teclas em `DEMO_SCRIPT`
    (`src/drivers/deck_d6.rs`; o comentário lista a ordem das telas) e uma marca em `$checks`.
 4. Depois, no Pi 500.
+
+## File Commander (`fc`)
+
+Gerenciador de arquivos no estilo Norton Commander: dois painéis, ver (texto/hex), copiar, mover,
+renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pelo teclado (F1-F10).
+Só nomes 8.3 (o kernel ainda não escreve nomes longos). Serve de exemplo de app grande:
+usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `fs` e as
+teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartão simulado com
+`python scripts/fat-check.py out/sd.img` (o `qemu-apps-test.ps1` já faz isso).
+
+Um programa novo precisa constar em TRÊS listas (por enquanto à mão): `src/fs/initramfs.rs`,
+`scripts/make-sd-image.ps1` e `scripts/sd-install.ps1`.
 
 ## Fora do framework (de propósito)
 

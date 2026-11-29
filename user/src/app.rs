@@ -156,6 +156,14 @@ pub trait App {
     fn on_tick(&mut self) -> bool {
         false
     }
+    /// O app está lendo texto digitado (um nome, por exemplo)? Então o `q` NÃO volta ao menu.
+    fn text_input(&self) -> bool {
+        false
+    }
+    /// O app pediu para sair (por exemplo, a tecla F10).
+    fn wants_exit(&self) -> bool {
+        false
+    }
     /// Chamado ao sair, antes de apagar as teclas. Não apague a tela: o screenshot usa.
     fn on_exit(&mut self) {}
 }
@@ -183,7 +191,7 @@ pub fn run(app: &mut impl App) {
         let mut busy = false;
         if let Some(c) = crate::try_getchar() {
             busy = true;
-            if Deck::is_quit(c) {
+            if Deck::is_quit(c) && !app.text_input() {
                 break;
             }
             app.on_char(c);
@@ -196,6 +204,9 @@ pub fn run(app: &mut impl App) {
             app.on_press(pos);
         }
         busy |= app.on_tick();
+        if app.wants_exit() {
+            break;
+        }
         if !busy {
             sleep(app.idle_ms());
         }

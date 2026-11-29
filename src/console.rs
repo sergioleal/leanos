@@ -38,6 +38,8 @@ pub struct Console {
     rows: u32,
     fg: u32,
     bg: u32,
+    /// Vídeo reverso ligado (SO liga, SI desliga): troca texto e fundo.
+    reverse: bool,
     /// O que está sendo impresso agora vem do kernel (vai para o log) ou de um
     /// programa (não vai)?
     record: bool,
@@ -54,6 +56,7 @@ static CONSOLE: SpinLock<Console> = SpinLock::new(Console {
     rows: 0,
     fg: 0,
     bg: 0,
+    reverse: false,
     record: false,
     log: [0; LOG_SIZE],
     log_total: 0,
@@ -197,7 +200,8 @@ impl Console {
     }
 
     fn draw_glyph(&self, ch: char) {
-        self.draw_glyph_at(glyph_for(ch), self.col, self.row, self.fg, self.bg);
+        let (fg, bg) = if self.reverse { (self.bg, self.fg) } else { (self.fg, self.bg) };
+        self.draw_glyph_at(glyph_for(ch), self.col, self.row, fg, bg);
     }
 
     fn draw_glyph_at(&self, glyph: [u8; 8], col: u32, row: u32, fg: u32, bg: u32) {
@@ -216,6 +220,8 @@ impl Console {
         match ch {
             '\n' => self.newline(),
             '\r' => self.col = 0,
+            '\u{e}' => self.reverse = true,
+            '\u{f}' => self.reverse = false,
             '\u{b}' => {
                 // Cursor para o canto superior esquerdo SEM apagar: o programa redesenha
                 // a tela por cima (sem o "piscar" de limpar tudo).

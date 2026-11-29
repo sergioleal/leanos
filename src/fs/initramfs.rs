@@ -19,6 +19,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("CAT", include_bytes!(concat!(env!("USER_BIN_DIR"), "/cat"))),
     ("NAMBENCH", include_bytes!(concat!(env!("USER_BIN_DIR"), "/nambench"))),
     ("TELA2", include_bytes!(concat!(env!("USER_BIN_DIR"), "/tela2"))),
+    ("FC", include_bytes!(concat!(env!("USER_BIN_DIR"), "/fc"))),
 ];
 
 /// Procura "/BIN/NOME" (sem diferenciar maiúsculas).

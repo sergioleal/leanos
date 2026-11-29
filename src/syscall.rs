@@ -44,6 +44,12 @@ pub const SYS_SCREEN: u64 = 21;
 /// 3 desenha linhas BGRX de 32 bits (x1 = y | largura << 16, x2 = ptr, x3 = bytes);
 /// 4 texto (x1 = ptr, x2 = len, x3 = x | y << 16 | escala << 32, x4 = cor, x5 = fundo).
 pub const SYS_DISPLAY: u64 = 22;
+/// fs(op, ...): gerenciador de arquivos. Argumentos em x0..x4 (x0 = op, caminhos = ptr, len):
+/// 0 mkdir(x1,x2); 1 apaga arquivo/diretório vazio (x1,x2); 2 move/renomeia (x1,x2 -> x3,x4);
+/// 3 copia arquivo (x1,x2 -> x3,x4); 4 espaço livre em KiB; 5 espaço total em KiB;
+/// 6 lista com tamanhos (path x1,x2; buf x3,x4): linhas "NOME[/]\tBYTES"; 7 texto do último erro
+/// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório).
+pub const SYS_FS: u64 = 23;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -117,6 +123,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_DECK => f.x[0] = sys_deck(f, a),
         SYS_SCREEN => f.x[0] = sys_screen(f, a),
         SYS_DISPLAY => f.x[0] = sys_display(f),
+        SYS_FS => f.x[0] = sys_fs(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 500));
             // Se não couber, entrega o FIM do log (o mais recente).
@@ -356,4 +363,63 @@ fn firmware_health() -> String {
         }
     };
     alloc::format!("{temp}, ARM medido {clk}, estrangulamento {thr}")
+}
+
+static FS_ERROR: crate::sync::SpinLock<&'static str> = crate::sync::SpinLock::new("");
+
+/// Syscall `fs` (veja SYS_FS).
+fn sys_fs(f: &TrapFrame) -> u64 {
+    let x = f.x;
+    let fail = |e: &'static str| {
+        FS_ERROR.lock(|m| *m = e);
+        ERR
+    };
+    let done = |r: Result<(), &'static str>| match r {
+        Ok(()) => 0,
+        Err(e) => fail(e),
+    };
+    let (p1, p2) = (user_str(f, x[1] as usize, x[2] as usize), user_str(f, x[3] as usize, x[4] as usize));
+    match x[0] {
+        0 => match p1 {
+            Some(p) => done(fs::mkdir(&p)),
+            None => fail("caminho invalido"),
+        },
+        1 => match p1 {
+            Some(p) => done(fs::remove(&p)),
+            None => fail("caminho invalido"),
+        },
+        2 | 3 => match (p1, p2) {
+            (Some(a), Some(b)) => done(if x[0] == 2 { fs::rename(&a, &b) } else { fs::copy_file(&a, &b) }),
+            _ => fail("caminho invalido"),
+        },
+        4 | 5 => match fs::usage_kib() {
+            Ok((free, total)) => if x[0] == 4 { free } else { total },
+            Err(e) => fail(e),
+        },
+        6 => {
+            let Some(path) = p1 else { return fail("caminho invalido") };
+            match fs::list_dir(&path) {
+                Ok(entries) => {
+                    let mut text = String::new();
+                    for e in entries {
+                        text.push_str(&alloc::format!("{}{}\t{}\n", e.name, if e.is_dir { "/" } else { "" }, e.size));
+                    }
+                    copy_out(f, text.as_bytes(), x[3] as usize, x[4] as usize)
+                }
+                Err(e) => fail(e),
+            }
+        }
+        7 => {
+            let msg = FS_ERROR.lock(|m| *m);
+            copy_out(f, msg.as_bytes(), x[1] as usize, x[2] as usize)
+        }
+        8 => match p1 {
+            Some(p) => match fs::stat(&p) {
+                Ok((size, dir)) => size as u64 | if dir { 1 << 60 } else { 0 },
+                Err(e) => fail(e),
+            },
+            None => fail("caminho invalido"),
+        },
+        _ => ERR,
+    }
 }

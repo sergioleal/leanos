@@ -7,6 +7,7 @@ use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
+pub mod fs;
 pub mod registry;
 pub mod text;
 pub mod util;
@@ -36,6 +37,7 @@ pub mod sys {
     pub const DMESG: u64 = 20;
     pub const SCREEN: u64 = 21;
     pub const DISPLAY: u64 = 22;
+    pub const FS: u64 = 23;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -207,6 +209,14 @@ pub const KEY_UP: u8 = 0x80;
 pub const KEY_DOWN: u8 = 0x81;
 pub const KEY_LEFT: u8 = 0x82;
 pub const KEY_RIGHT: u8 = 0x83;
+pub const KEY_HOME: u8 = 0x84;
+pub const KEY_END: u8 = 0x85;
+pub const KEY_PGUP: u8 = 0x86;
+pub const KEY_PGDN: u8 = 0x87;
+pub const KEY_DEL: u8 = 0x88;
+pub const KEY_INS: u8 = 0x89;
+/// F1..F10 = KEY_F1 + 0..9.
+pub const KEY_F1: u8 = 0x90;
 
 const RUNNING: u64 = u64::MAX - 1;
 

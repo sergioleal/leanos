@@ -13,6 +13,12 @@ impl<const N: usize> Text<N> {
     pub const fn new() -> Self {
         Self { b: [0; N], n: 0 }
     }
+    /// Texto novo já com `s` (o que não couber é descartado).
+    pub fn from_str(s: &str) -> Self {
+        let mut t = Self::new();
+        t.push_str(s);
+        t
+    }
     pub fn clear(&mut self) {
         self.n = 0;
     }
