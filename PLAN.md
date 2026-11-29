@@ -371,7 +371,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
   Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
   confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
-- **R2.8 File Commander (`fc`)** (2026-11-29, QEMU ok; falta o Pi real): gerenciador de arquivos no estilo
+- **R2.8 File Commander (`fc`)** ✅ (2026-11-29, QEMU ok e **confirmado no Pi 500**): gerenciador de arquivos no estilo
   Norton Commander (tecla 6 do menu): dois painéis, ver texto/hex (64 KiB), copiar, mover/renomear,
   criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).
   Kernel: escrita no FAT32 (`src/fs/fat32.rs`: criar arquivo/pasta em qualquer diretório, apagar,
@@ -379,7 +379,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
   ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
   o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.
-  Pendente: testar no Pi real (a escrita no cartão físico só foi exercitada antes pelo screenshot).
+  Confirmado no Pi 500: painéis, D6/teclado e as operações de escrita no cartão físico funcionam.
 
 - **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas
@@ -658,7 +658,36 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       de entrada); erro máximo pequeno (ex. < 1e-4).
     - *Entrega:* tabela modelo × (média, pior caso, % do orçamento) no PLAN, e decisão de quais tipos
       de NAM o LeanOS suporta.
-  - **R2.7b Convolução de IR:** FFT particionada, 48 kHz, IRs de até ~1 s; medir da mesma forma.
+  - **R2.7b Convolução de IR (2026-11-29; implementada e testada no PC/QEMU; falta medir no Pi):**
+    - `nam/src/conv.rs` (`no_std` + `alloc`, sem libm): **convolução por partições uniformes com FFT**
+      (overlap-save). Bloco `b` = 64 (o mesmo do NAM), IR cortada em `ceil(len/b)` partições, cada uma
+      transformada uma vez (FFT real de 2b pontos feita com FFT complexa de b pontos + passo de
+      desembaralhar; tabelas de seno/cosseno em f64 por série de Taylor). A cada bloco: 1 FFT da
+      entrada, `p` produtos complexos acumulados na linha de atraso em frequência, 1 FFT inversa.
+      **Latência zero** além do bloco. Espectros com partes real/imaginária separadas e bins
+      completados até múltiplo de 4 (o laço `mac` vetoriza em NEON: confirmado no disassembly,
+      4 `fmul` + `fsub` + 3 `fadd` em 4 lanes). API: `Convolver::new(ir, b)`, `process_block`,
+      `process` (múltiplo de `b`), `reset`, `partitions`, `taps`, `memory_bytes`.
+    - **`scripts/ir2nbi.py`** (só `numpy`): WAV (PCM 8/16/24/32, float 32/64, EXTENSIBLE) →
+      mono (média dos canais) → reamostra para 48 kHz (sinc de Hann) → corta silêncio do final
+      (< −80 dB) → limita a `--max-ms` (padrão 2000) com fade de 5 ms → `.nbi` (`"NAMI"`, versão 1,
+      taxa, n, f32[n]). `--ref DIR` gera referência numpy; `--selftest` confere os 3 formatos
+      (energia 0,989 preservada; seno de 1 kHz reamostrado com erro 9e-7).
+    - **Testes (`nam/tests/conv.rs`, 10, todos ok):** IR em delta atrasa a entrada; contra a
+      convolução direta em f64 para IRs de 1 a 20.000 amostras; blocos de 4 a 512; bloco a bloco =
+      tudo de uma vez; reset; silêncio/IR zero; parser `.nbi`; e **IRs de verdade**: WAV sintético de
+      44,1 kHz/24 bits → conversor → `Ir::parse` → `Convolver` contra o numpy (erro máx 1,7e-6 para
+      2880 taps, 7,6e-6 para 57.600 taps).
+    - **`nambench` (padrão, tecla 5) agora mede:** custo da IR por bloco de 64 para 1152, 2400, 9600,
+      48.000 e 96.000 taps (0,024 a 2 s), e **cadeias NAM Full + IR de caixa de 2400 taps** em
+      1×1, 1×4, 2×4 (**as 8 cadeias da meta**) e 4×2 processos. A varredura da janela do NAM ficou atrás
+      do token `sweep`. Usa IRs sintéticas (ruído com decaimento); falta validar com IRs reais.
+    - **Limitações conhecidas / próximos passos:** partição uniforme de 64 faz o custo crescer
+      linearmente com o tamanho da IR (reverbs de 1–2 s ficam caros; a saída é partição **não
+      uniforme**: partições pequenas no começo e grandes depois). Memória: ~0,83 KB por 64 amostras
+      de IR (espectros + linha de atraso); 1,2 s ≈ 0,9 MB por instância, mais a pressão de cache já
+      vista no NAM. IR estéreo hoje vira mono. Ainda sem arquivo `.nbi` no cartão (o `nambench`
+      não lê `/CAB.NBI`): precisa de uma IR real da TONE3000 (licença T3K, não redistribuir).
   - **R2.7c Cadeia de efeitos:** noise gate → NAM → IR → EQ/volume, com o MIDImix/D6 nos controles.
     Depende de R2.3 (áudio pela Quantum ES 2).
 
