@@ -22,7 +22,8 @@ use core::arch::asm;
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
-use nam::{Convolver, Nam};
+use nam::fx::{Band, BandKind, Eq, Gate};
+use nam::{Chain, Convolver, Ir, Nam};
 use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
 
@@ -451,6 +452,156 @@ fn chain_sweep(path: &str, f: u64, runs: usize) {
     fw_line("firmware apos as cadeias:");
 }
 
+// ---- cadeia completa com IRs reais (gate -> NAM -> caixa -> EQ -> [sala] -> volume) -------
+
+/// Le uma IR `.nbi` do cartao (None se nao existir ou for invalida).
+fn load_ir(path: &str) -> Option<Vec<f32>> {
+    let mut buf = vec![0u8; 1 << 20];
+    let n = read_file(path, &mut buf)?;
+    let ir = Ir::parse(&buf[..n]).ok()?;
+    (ir.sample_rate == 48000).then_some(ir.samples)
+}
+
+/// Modo da plataforma: 0 = caixa; 1 = caixa + sala propria em cada cadeia; 2 = caixa + uma sala
+/// compartilhada por processo (alimentada pela soma das cadeias).
+struct Rig {
+    chains: Vec<Chain>,
+    shared: Option<Convolver>,
+}
+
+fn make_rig(model: &Model, k: usize, mode: usize, cab: &[f32], room: &[f32]) -> Rig {
+    let bands = [
+        Band { kind: BandKind::HighPass, freq: 80.0, gain_db: 0.0, q: 0.707 },
+        Band { kind: BandKind::Peak, freq: 800.0, gain_db: 3.0, q: 1.0 },
+        Band { kind: BandKind::Peak, freq: 3000.0, gain_db: -2.0, q: 1.4 },
+        Band { kind: BandKind::LowPass, freq: 9000.0, gain_db: 0.0, q: 0.707 },
+    ];
+    let mut chains = Vec::new();
+    for _ in 0..k {
+        let mut nam = Nam::new_with_ring(model, 64, 2);
+        nam.select(model.subs.len() - 1);
+        let mut c = Chain::new(model.sample_rate, nam);
+        c.set_gate(Some(Gate::new(48000.0, -60.0, 6.0, 1.0, 20.0, 50.0, -80.0)));
+        c.set_cab(Some(cab));
+        c.set_eq(Eq::new(48000.0, &bands));
+        c.set_volume_db(-3.0);
+        if mode == 1 {
+            c.set_room(Some(room), -12.0);
+        }
+        chains.push(c);
+    }
+    let shared = (mode == 2).then(|| {
+        let e: f32 = room.iter().map(|v| v * v).sum();
+        let s = (1.0 / nam::fx::sqrt(e.max(1e-12) as f64)) as f32 * 0.25; // norma L2 = 1, misturada a ~ -12 dB
+        let scaled: Vec<f32> = room.iter().map(|v| v * s).collect();
+        Convolver::new(&scaled, 64)
+    });
+    Rig { chains, shared }
+}
+
+/// Roda as `n` primeiras cadeias do `rig` em serie (e a sala compartilhada, se houver).
+fn run_rig(rig: &mut Rig, n: usize, runs: usize, f: u64, go_ms: u64) -> Stats {
+    for c in rig.chains.iter_mut() {
+        c.reset();
+    }
+    if let Some(s) = rig.shared.as_mut() {
+        s.reset();
+    }
+    let input = test_input(64);
+    let mut out = vec![0.0f32; 64];
+    let mut mix = vec![0.0f32; 64];
+    let mut wet = vec![0.0f32; 64];
+    let mut step = |rig: &mut Rig, sum: &mut u32| {
+        mix.fill(0.0);
+        for c in rig.chains[..n].iter_mut() {
+            c.process_block(&input, &mut out);
+            for (m, o) in mix.iter_mut().zip(&out) {
+                *m += *o;
+            }
+            *sum = sum.wrapping_add(out[0].to_bits() ^ out[63].to_bits().rotate_left(7));
+        }
+        if let Some(s) = rig.shared.as_mut() {
+            s.process_block(&mix, &mut wet);
+            *sum = sum.wrapping_add(wet[0].to_bits() ^ wet[63].to_bits().rotate_left(3));
+        }
+    };
+    let mut dummy = 0u32;
+    for _ in 0..30 {
+        step(rig, &mut dummy);
+    }
+    while ulib::uptime_ms() < go_ms {
+        ulib::sleep(1);
+    }
+    let core0 = ulib::cpu();
+    let mut dt = vec![0u32; runs];
+    let mut sum = 0u32;
+    for d in dt.iter_mut() {
+        let t0 = ticks();
+        step(rig, &mut sum);
+        *d = (ticks() - t0) as u32;
+    }
+    let core1 = ulib::cpu();
+    dt.sort_unstable();
+    let us = |t: u32| t as f64 * 1e6 / f as f64;
+    Stats { med: us(dt[runs / 2]), p99: us(dt[runs * 99 / 100]), worst: us(dt[runs - 1]), sum, core0, core1 }
+}
+
+/// 8 NAM Full, cada um com a sua IR real: processos x cadeias, em tres modos.
+fn real_chain_sweep(path: &str, f: u64, runs: usize) {
+    let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else {
+        println!("--- cadeias com IR real: /CAB.NBI e /ROOM.NBI nao encontrados no cartao; pulei");
+        return;
+    };
+    let (m, _src) = load_or_synth(path);
+    let budget = 64.0 * 1e6 / m.sample_rate as f64;
+    println!(
+        "--- cadeias COMPLETAS (gate, NAM Full, caixa {} taps = {:.0} ms, EQ de 4 bandas, volume) com IR real",
+        cab.len(),
+        cab.len() as f64 / 48.0
+    );
+    println!("    sala: {} taps = {:.1} s. modo: A = so caixa; B = sala propria por cadeia; C = uma sala por processo", room.len(), room.len() as f64 / 48000.0);
+    println!("  modo  procs x cadeias = total  mediana(us)  % do orcamento  somas");
+    for (mode, tag) in [(0usize, 'A'), (1, 'B'), (2, 'C')] {
+        let mut rig = make_rig(&m, 4, mode, &cab, &room);
+        for (par, inst) in [(1usize, 1usize), (2, 4), (4, 2)] {
+            if fw_undervolt() {
+                fw_line("antes da config:");
+                println!("  *** SUBTENSAO agora: parei os testes para nao derrubar o Pi (troque a fonte/cabo) ***");
+                return;
+            }
+            let alone = run_rig(&mut rig, inst, runs, f, 0);
+            let go = ulib::uptime_ms() + 1500;
+            let mut pids: Vec<u64> = Vec::new();
+            for i in 1..par {
+                let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} rig={mode} go={go} ref={:08x} {path}", alone.sum);
+                if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+                    pids.push(p);
+                }
+            }
+            let mine = run_rig(&mut rig, inst, runs, f, go);
+            let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
+            for p in pids {
+                match ulib::wait(p) {
+                    Some(c) if c >= 0 => {
+                        worst = worst.max((c % 1_000_000_000) as f64);
+                        bad |= c >= 1_000_000_000;
+                    }
+                    _ => lost += 1,
+                }
+            }
+            println!(
+                "   {tag}     {par} x {inst:>2}    = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
+                par * inst,
+                worst,
+                100.0 * worst / budget,
+                if bad { "DIFERENTES" } else { "iguais" },
+                if lost > 0 { " (processo perdido)" } else { "" }
+            );
+        }
+    }
+    fw_line("firmware apos as cadeias reais:");
+}
+
 /// Roda `insts` em serie (e, se `convs` tiver o mesmo tamanho, cada NAM seguido da sua IR).
 fn run_worker(insts: &mut [Nam], convs: &mut [Convolver], runs: usize, f: u64, go_ms: u64) -> Stats {
     for n in insts.iter_mut() {
@@ -579,7 +730,16 @@ fn par_fpcheck(par: usize) {
 }
 
 /// Processo filho do teste paralelo.
-fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize, chain: usize) {
+fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize, chain: usize, rig: Option<usize>) {
+    if let Some(mode) = rig {
+        // Cadeia completa com IR real (filho da varredura `real_chain_sweep`).
+        let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else { ulib::exit(-1) };
+        let (m, _src) = load_or_synth(path);
+        let mut r = make_rig(&m, inst, mode, &cab, &room);
+        let st = run_rig(&mut r, inst, runs, f, go);
+        let bad = refsum.is_some_and(|x| x != st.sum);
+        ulib::exit(st.med as i64 + if bad { 1_000_000_000 } else { 0 });
+    }
     let (m, src) = load_or_synth(path);
     let mut insts = make_insts_ring(&m, inst, ring);
     let mut convs: Vec<Convolver> = (0..if chain > 0 { inst } else { 0 }).map(|_| Convolver::new(&synth_ir(chain, 5), 64)).collect();
@@ -694,6 +854,8 @@ fn main() {
     let mut fpcheck = false;
     let mut quiet = false;
     let mut chain = 0usize; // taps da IR de cada cadeia (so nos filhos do teste de cadeias)
+    let mut rig: Option<usize> = None; // modo da cadeia completa com IR real (so nos filhos)
+    let mut full = false; // tambem as tabelas do NAM e as cadeias sinteticas (padrao: so IR e cadeias reais)
     let mut sweep = false; // varredura detalhada da janela do NAM (em vez de IR + cadeias)
     let mut ring = 2usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
@@ -708,6 +870,10 @@ fn main() {
             only = true; // so o teste paralelo (sem calibracao nem tabelas)
         } else if let Some(v) = num("ring=") {
             ring = (v as usize).clamp(1, 64);
+        } else if tok == "full" {
+            full = true;
+        } else if let Some(v) = num("rig=") {
+            rig = Some(v as usize);
         } else if tok == "sweep" {
             sweep = true;
         } else if let Some(v) = num("chain=") {
@@ -746,7 +912,7 @@ fn main() {
         if fpcheck {
             fp_worker(id, go, fpn);
         } else {
-            worker_main(names[0], f, runs, inst, id, go, refsum, quiet, ring, chain);
+            worker_main(names[0], f, runs, inst, id, go, refsum, quiet, ring, chain, rig);
         }
         return;
     }
@@ -773,8 +939,8 @@ fn main() {
     }
     println!("{runs} chamadas medidas por configuracao");
     let mut buf = vec![0u8; 256 * 1024];
-    let mut any = only; // `only` pula as tabelas
-    for &path in names.iter().filter(|_| !only) {
+    let mut any = only || !full; // so `full` mostra as tabelas do NAM
+    for &path in names.iter().filter(|_| !only && full) {
         let Some(n) = read_file(path, &mut buf) else {
             println!("{path}: nao encontrado");
             continue;
@@ -801,7 +967,10 @@ fn main() {
             par_sweep(names[0], f, runs);
         } else {
             ir_bench(f, runs);
-            chain_sweep(names[0], f, runs);
+            if full {
+                chain_sweep(names[0], f, runs);
+            }
+            real_chain_sweep(names[0], f, runs);
         }
         par_fpcheck(par.max(2)); // os registradores NEON sobrevivem a preempcao e migracao?
     }

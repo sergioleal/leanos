@@ -714,8 +714,54 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       (gate → NAM → IR → EQ/volume, mais uma sala em barramento) com a IR de 2 s dentro das
       cadeias do 2×4 (cada convolver de 2 s ocupa 1,6 MB: a pressão de cache pode subir); e o
       áudio de verdade depende do R2.3 (USB Audio da Quantum ES 2).
-  - **R2.7c Cadeia de efeitos:** noise gate → NAM → IR → EQ/volume, com o MIDImix/D6 nos controles.
-    Depende de R2.3 (áudio pela Quantum ES 2).
+  - **R2.7c Cadeia de efeitos (2026-11-29; implementada e testada no PC; falta medir no Pi):**
+    gate → NAM → IR de caixa → EQ → (sala em paralelo) → volume. O controle pelo MIDImix/D6 e o áudio
+    de verdade dependem de R2.3 (áudio pela Quantum ES 2).
+    - `nam/src/fx.rs` (`no_std`, sem libm: `exp`, `sqrt` e seno/cosseno próprios em f64, só na
+      configuração): **`Gate`** (detector de pico de 8 ms, histerese, hold, ataque/release e piso em
+      dB), **`Eq`** (fila de biquads do "Audio EQ Cookbook": passa-altas, passa-baixas, prateleiras
+      grave/agudo e pico; forma transposta II), **`Gain`** (ganho com rampa de 1 polo, sem clique;
+      `snap` vai direto ao alvo) e `db_to_lin`.
+    - `nam/src/chain.rs`: **`Chain`** mono, em blocos de 64, latência zero além do bloco: ganho de
+      entrada → gate → NAM → caixa (`Convolver`) → EQ → sala em paralelo (IR normalizada a norma L2 = 1,
+      misturada em dB) → volume. `set_gate/cab/eq/room/volume_db/input_gain_db`, `reset` (zera estados e
+      leva os ganhos aos alvos), `ir_memory_bytes`.
+    - **11 testes** (`nam/tests/chain.rs`, todos ok): EQ atinge o ganho de projeto (pico ±6/9 dB,
+      passa-altas/baixas, prateleiras longe do canto), gate passa sinal alto e fecha em ruído baixo,
+      volume sem clique, **cadeia reta = NAM sozinho (idêntica bit a bit)**, cadeia com caixa = convolução
+      direta em f64 do NAM, volume −6 dB = metade, sala em paralelo = seco × (1 + mix), cadeia completa
+      repete após `reset`. Total do crate: 28 testes.
+    - **IRs reais baixadas (2026-11-29, T3K, em `models/ir/`, fora do git):** caixa "Mesa Oversized 4x12 V30"
+      (3 IRs a 48 kHz mono: 16 ms, 15 ms e **82 ms "5150 Power"**, que traz o amp de potência
+      embutido) e reverb "Plate Reverb 1964" (2 IRs **estéreo de 15 s**: Plate Large a 96 kHz e Plate
+      Medium a 44,1 kHz). Convertidas com `ir2nbi.py` (`cab.nbi` 3960 taps; `room.nbi` 2 s = 96.000
+      taps a partir do Plate Large; `room4s.nbi` 4 s do Plate Medium) e validadas contra o numpy
+      (erro máx 1,1e-6 e 1,5e-5 com pico 55; a placa precisa de nível de mistura: a IR não é
+      normalizada). `sd-stage.ps1` e `make-sd-image.ps1` copiam `models\ir\*.nbi` para a raiz do cartão.
+    - **`nambench` (padrão, tecla 5):** IR por tamanho + **8 cadeias COMPLETAS com IR real**, cada uma
+      com a sua (gate, NAM Full, caixa de 3960 taps, EQ de 4 bandas, volume), em 1×1, 2×4 e 4×2 e em
+      três modos: **A** só caixa, **B** sala de 2 s própria em cada cadeia, **C** uma sala por processo
+      (alimentada pela soma das cadeias). As tabelas do NAM e as cadeias sintéticas ficaram atrás de `full`.
+    - **RESULTADO no Pi 500 (2026-11-29; firmware 37–45 °C / 2400 MHz / sem estrangulamento; somas
+      `iguais`; FP íntegro; IRs REAIS: caixa Mesa Oversized 3960 taps = 82 ms, sala Plate Large 2 s;
+      bloco 64; orçamento 1333 µs; mediana do processo mais lento):**
+
+      | Modo | 1×1 | **2×4 = 8 cadeias** | 4×2 = 8 cadeias |
+      |---|---|---|---|
+      | **A: gate + NAM Full + caixa + EQ + volume** | 81,6 µs (6,1%) | **553 µs (41,5%)** | 1280 µs (96,0%) |
+      | B: A + sala de 2 s própria em cada cadeia | 162 µs (12,2%) | 3866 µs (289,9%) | 5445 µs (408%) |
+      | C: A + uma sala de 2 s por processo (soma das cadeias) | 164 µs (12,3%) | 1585 µs (118,9%) | 3355 µs (251,6%) |
+
+      **Meta cumprida para o modo A: 8 NAM Full, cada um com a sua IR de caixa real, mais gate, EQ e volume, a
+      41,5% do orçamento por core em 2 cores** (4 cores: 96%, de novo pior). **Com sala de 2 s não cabe:** nem
+      uma por cadeia (290%) nem uma por processo (119%). Em 1×1 a sala custa os ~82 µs esperados (8,2→12,3%), mas
+      com 4 cadeias por processo o espectro da sala (1,6 MB lido/escrito a cada bloco) **vara o L2 e
+      polui o cache do NAM**, e o custo dispara além da soma (553 + 82 → 1585 µs). Em 2×4 a cadeia A também
+      ficou mais cara que a sintética (553 contra 359 µs): caixa mais longa (63 partições), EQ, gate e
+      mais memória. **Próximos passos para a sala:** convolução **não uniforme** (partições de 64
+      no início e blocos grandes na cauda, o que reduz ~10× o tráfego por bloco), espectros em f16,
+      sala mais curta (≤ 0,5 s) ou reverb a meia taxa (24 kHz); e medir a combinação com a caixa longa.
+      O ganho de entrada, o gate e o volume não pesam (todos juntos < 3 µs por cadeia).
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

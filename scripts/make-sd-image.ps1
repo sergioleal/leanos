@@ -110,6 +110,13 @@ foreach ($m in Get-ChildItem $models -Filter '*.nbn' -ErrorAction SilentlyContin
     $c = Write-File $data
     Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBN' 0x20 $c $data.Length); $o += 32
 }
+# IRs convertidas (models\ir\*.nbi, fora do git), para testar as cadeias com IR no QEMU.
+$irs = Join-Path (Split-Path -Parent $PSScriptRoot) 'models\ir'
+foreach ($m in Get-ChildItem $irs -Filter '*.nbi' -ErrorAction SilentlyContinue) {
+    $data = [IO.File]::ReadAllBytes($m.FullName)
+    $c = Write-File $data
+    Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBI' 0x20 $c $data.Length); $o += 32
+}
 
 # --- FSInfo -------------------------------------------------------------------------
 $fsi = $vol + 512

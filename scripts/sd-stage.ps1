@@ -42,6 +42,10 @@ foreach ($p in Get-ProgramNames) {
 foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue) {
     Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
 }
+# IRs convertidas (models\ir\*.nbi, fora do git, licenca T3K): viram /CAB.NBI, /ROOM.NBI etc.
+foreach ($m in Get-ChildItem (Join-Path $root 'models\ir') -Filter '*.nbi' -ErrorAction SilentlyContinue) {
+    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
+}
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
