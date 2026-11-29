@@ -43,6 +43,15 @@ $src = Join-Path $root 'out\sdroot'
 if (-not (Test-Path (Join-Path $src 'MANIFEST.txt'))) { throw 'imagem local nao existe: rode .\scripts\sd-stage.ps1 -Build (ou use -Stage)' }
 Write-Host (Get-Content (Join-Path $src 'MANIFEST.txt') -TotalCount 1)
 
+# Valida a imagem local ANTES de mexer no cartao: sem isso o boot poderia apontar para um arquivo ausente.
+foreach ($req in 'config.txt', 'leanos.img', 'BIN\HOME') {
+    if (-not (Test-Path (Join-Path $src $req))) { throw "imagem local incompleta: falta $req (rode sd-stage.ps1 -Build)" }
+}
+if ((Get-Item (Join-Path $src 'leanos.img')).Length -eq 0) { throw 'leanos.img da imagem local esta vazio' }
+$free = (Get-PSDrive $Drive.Substring(0, 1)).Free
+$need = (Get-ChildItem $src -Recurse -File | Measure-Object Length -Sum).Sum
+if ($null -ne $free -and $free -lt $need) { throw "espaco insuficiente no cartao ($free livres, ate $need necessarios)" }
+
 # Guarda o config.txt do Linux (so se ainda nao foi guardado e se nao for o nosso).
 if ((Test-Path $cfg) -and -not (Test-Path $cfgLinux)) {
     if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos.img') {
@@ -52,7 +61,10 @@ if ((Test-Path $cfg) -and -not (Test-Path $cfgLinux)) {
 
 # Sincroniza: copia so o que e novo ou mudou (tamanho, depois SHA-256). MANIFEST.txt fica so no PC.
 $changed = 0; $same = 0
-foreach ($f in Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne 'MANIFEST.txt' }) {
+# config.txt por ultimo: o boot so passa a apontar para o LeanOS depois que tudo o mais foi copiado.
+$files = Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne 'MANIFEST.txt' } |
+         Sort-Object { if ($_.FullName.Substring($src.Length + 1) -eq 'config.txt') { 1 } else { 0 } }
+foreach ($f in $files) {
     $rel = $f.FullName.Substring($src.Length + 1)
     $dest = Join-Path $d $rel
     $igual = (Test-Path $dest) -and ((Get-Item $dest).Length -eq $f.Length) -and
@@ -65,6 +77,9 @@ foreach ($f in Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne 'M
         $dir = Split-Path $dest
         if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
         Copy-Item $f.FullName $dest -Force
+        if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne (Get-FileHash $f.FullName -Algorithm SHA256).Hash) {
+            throw "copia corrompida em $rel (o config.txt anterior de boot nao foi trocado se o erro veio antes dele)"
+        }
     }
 }
 
