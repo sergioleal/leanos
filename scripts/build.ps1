@@ -2,15 +2,32 @@
 #   .\scripts\build.ps1            -> out\leanos.img       (Raspberry Pi 500)
 #   .\scripts\build.ps1 -Board qemu -> out\leanos-qemu.img (QEMU raspi4b)
 #   .\scripts\build.ps1 -Board virt -> out\leanos-virt.img (QEMU virt: PCIe + USB)
+#   .\scripts\build.ps1 -Deck sdcard\files\DECK  -> usa o layout do estudio D6: so os apps que estao em
+#       alguma tecla entram no kernel, e o menu (home) sai do LAYOUT.TXT (veja user/build.rs)
 param(
     [ValidateSet('pi500', 'qemu', 'virt')]
     [string]$Board = 'pi500',
     # Features extras do Cargo, ex.: -Features demo_fault
-    [string[]]$Features = @()
+    [string[]]$Features = @(),
+    # Pasta exportada pelo estudio D6 (LAYOUT.TXT, APPS.TXT e icones). Vazio = todos os apps e menu padrao.
+    [string]$Deck = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+
+# O build.rs do kernel e o do user/ leem LEANOS_DECK_DIR; nunca herde um valor antigo do ambiente.
+$deckApps = $null
+if ($Deck) {
+    $deckDir = if ([IO.Path]::IsPathRooted($Deck)) { $Deck } else { Join-Path $root $Deck }
+    if (-not (Test-Path (Join-Path $deckDir 'LAYOUT.TXT'))) { throw "layout do estudio nao encontrado em $deckDir" }
+    $env:LEANOS_DECK_DIR = $deckDir
+    $appsFile = Join-Path $deckDir 'APPS.TXT'
+    if (Test-Path $appsFile) { $deckApps = @(Get-Content $appsFile | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -and -not $_.StartsWith('#') }) }
+    Write-Host "Layout do estudio: $deckDir"
+} else {
+    Remove-Item Env:LEANOS_DECK_DIR -ErrorAction SilentlyContinue
+}
 
 $cargoArgs = @('build', '--release', '--locked')
 if ($Board -eq 'qemu') { $Features = @('board_qemu') + $Features }
@@ -23,11 +40,16 @@ $ErrorActionPreference = 'Continue'
 if ($LASTEXITCODE -ne 0) { throw "build dos programas de usuario falhou" }
 # 1b) nambench: unico programa com ponto flutuante/NEON (hardfloat), compilado a parte e
 #     colocado junto dos outros para o kernel embutir e o sd-install copiar.
-& cargo build --release --locked --manifest-path user/Cargo.toml --target-dir target/user-fp `
-    --target aarch64-unknown-none --features fp --bin nambench 2>&1 | ForEach-Object { "$_" }
-if ($LASTEXITCODE -ne 0) { throw "build do nambench falhou" }
-Copy-Item (Join-Path $root 'target\user-fp\aarch64-unknown-none\release\nambench') `
-          (Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release\nambench') -Force
+#     Com layout do estudio sem o NAM numa tecla, nem compila (o app nao vai ao cartao nem ao kernel).
+if ($null -eq $deckApps -or $deckApps -contains 'NAMBENCH') {
+    & cargo build --release --locked --manifest-path user/Cargo.toml --target-dir target/user-fp `
+        --target aarch64-unknown-none --features fp --bin nambench 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { throw "build do nambench falhou" }
+    Copy-Item (Join-Path $root 'target\user-fp\aarch64-unknown-none\release\nambench') `
+              (Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release\nambench') -Force
+} else {
+    Write-Host 'nambench fora das teclas do estudio: nao compilado.'
+}
 # 2) Kernel.
 & cargo @cargoArgs 2>&1 | ForEach-Object { "$_" }
 $code = $LASTEXITCODE

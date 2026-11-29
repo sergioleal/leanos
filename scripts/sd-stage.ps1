@@ -17,8 +17,15 @@ $lock = New-Object System.Threading.Mutex($false, 'Global\LeanOSSdroot')
 if (-not $lock.WaitOne(120000)) { throw 'outra sessao esta mexendo em out\sdroot ha mais de 2 min' }
 try {
 
+# Layout do estudio D6 (exportado por sd-run -Step stage): APPS.TXT decide quais programas vao ao
+# kernel e ao cartao; o menu sai do LAYOUT.TXT, embutido no leanos.img. Sem a pasta, vale tudo.
+$deckDir = Join-Path $root 'sdcard\files\DECK'
+$useDeck = Test-Path (Join-Path $deckDir 'LAYOUT.TXT')
+if ($useDeck -and -not $Build) { Write-Host 'AVISO: ha layout do estudio, mas sem -Build o leanos.img atual nao o reflete.' }
+
 if ($Build) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500
+    if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Deck $deckDir }
+    else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 }
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 falhou' }
 }
 
@@ -33,7 +40,15 @@ New-Item -ItemType Directory -Force (Join-Path $stage 'BIN') | Out-Null
 
 Copy-Item (Join-Path $root 'sdcard\config.txt') (Join-Path $stage 'config.txt')
 Copy-Item $img (Join-Path $stage 'leanos.img')
-foreach ($p in Get-ProgramNames) {
+$apps = Get-ProgramNames
+if ($useDeck -and (Test-Path (Join-Path $deckDir 'APPS.TXT'))) {
+    $want = @(Get-Content (Join-Path $deckDir 'APPS.TXT') | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+    $missing = @($want | Where-Object { $_ -ne 'HOME' -and ($apps | ForEach-Object { $_.ToUpper() }) -notcontains $_ })
+    if ($missing.Count -gt 0) { throw "APPS.TXT lista programas que nao existem em user/src/bin: $($missing -join ', ')" }
+    $apps = @($apps | Where-Object { $_ -eq 'home' -or $want -contains $_.ToUpper() })
+    Write-Host ("Apps no cartao (so os das teclas do estudio): " + (($apps | ForEach-Object { $_.ToUpper() }) -join ', '))
+}
+foreach ($p in $apps) {
     $src = Join-Path $userDir $p
     if (-not (Test-Path $src)) { throw "programa nao compilado: $src (rode com -Build)" }
     Copy-Item $src (Join-Path $stage ('BIN\' + $p.ToUpper()))
@@ -49,6 +64,8 @@ foreach ($m in Get-ChildItem (Join-Path $root 'models\ir') -Filter '*.nbi' -Erro
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
+# O layout do estudio (DECK) ja esta dentro do leanos.img: nao vai ao cartao.
+Remove-Item (Join-Path $stage 'DECK') -Recurse -Force -ErrorAction SilentlyContinue
 Set-Content (Join-Path $stage 'LEIAME.TXT') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
 
 # Manifesto: o que esta na imagem local e de que commit saiu.

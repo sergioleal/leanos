@@ -1,0 +1,5 @@
+# programas gravados (teste)
+HOME
+CALC
+MIDIMON
+SHOT

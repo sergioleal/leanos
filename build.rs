@@ -23,6 +23,23 @@ fn main() {
         .filter_map(|e| e.file_name().to_str()?.strip_suffix(".rs").map(String::from))
         .collect();
     progs.sort();
+    // Layout do estúdio D6 (LEANOS_DECK_DIR/APPS.TXT): só entram no /BIN embutido os programas que
+    // estão em alguma tecla, mais o `home` (o menu, do sistema). Sem a variável, entram todos
+    // (desenvolvimento e testes do QEMU).
+    println!("cargo:rerun-if-env-changed=LEANOS_DECK_DIR");
+    if let Ok(deck) = std::env::var("LEANOS_DECK_DIR") {
+        let file = std::path::Path::new(&deck).join("APPS.TXT");
+        println!("cargo:rerun-if-changed={}", file.display());
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            let wanted: Vec<String> = text
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(str::to_uppercase)
+                .collect();
+            progs.retain(|p| p == "home" || wanted.contains(&p.to_uppercase()));
+        }
+    }
     let mut table = String::from("/// (nome em maiúsculas, executável ELF) — gerado pelo build.rs.
 pub const FILES: &[(&str, &[u8])] = &[
 ");

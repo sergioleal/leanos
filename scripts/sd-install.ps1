@@ -93,9 +93,9 @@ foreach ($old in Get-ChildItem (Join-Path $d 'BIN') -File -ErrorAction SilentlyC
         if (-not $DryRun) { Remove-Item $old.FullName -Force }
     }
 }
-foreach ($legacy in 'rustos.img') {
+foreach ($legacy in 'rustos.img', 'DECK') {
     $p = Join-Path $d $legacy
-    if (Test-Path $p) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Force } }
+    if (Test-Path $p) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Recurse -Force } }
 }
 
 $prefix = if ($DryRun) { '[dry-run] ' } else { '' }

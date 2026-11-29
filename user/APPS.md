@@ -111,3 +111,20 @@ A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho 
 - `deck`: usa as 15 teclas para o layout do estúdio; não há tecla livre para o Menu.
 - `nambench`: mantém o alocador e o contador próprios (já usava `ulib::app` só na espera do Menu).
 - Apps sem D6 (`ls`, `cat`, `eco`, `hello`, `crash`, `spin`, `tela2`).
+
+## Menu e apps vindos do estúdio D6 (layout embutido)
+
+O usuário arrasta os apps para as teclas do D6 no estúdio (perfil LeanOS, em `C:\tmp\d6`). O passo
+Montar imagem exporta para `sdcard/files/DECK/` (fora do git): `LAYOUT.TXT` (páginas e teclas),
+`APPS.TXT` (os programas que estão em alguma tecla) e os ícones. `scripts/sd-stage.ps1 -Build`
+chama `build.ps1 -Deck sdcard/files/DECK`, que define `LEANOS_DECK_DIR` e então:
+
+- o `build.rs` do kernel embute no `/BIN` só os programas de `APPS.TXT` (mais o `home`), e o
+  `sd-stage` copia só esses para `out/sdroot/BIN`: **app fora de tecla não é gravado em lugar nenhum**;
+- o `user/build.rs` gera `ulib::layout::PAGES` (layout + ícones dentro do `leanos.img`) e o `home`
+  monta o menu daí, com várias páginas (tecla `page`), `reboot`/`off` com confirmação e `planejado`
+  só avisando. Nada de `DECK` no cartão.
+
+Sem `-Deck` (desenvolvimento e `scripts/qemu-apps-test.ps1`) vale tudo como antes: todos os apps e o
+menu de `registry.rs`. `scripts/qemu-deck-test.ps1` testa o caminho com layout, usando
+`scripts/testdata/deck`. App novo que deva aparecer no estúdio só precisa de um `user/src/bin/<nome>.rs`.

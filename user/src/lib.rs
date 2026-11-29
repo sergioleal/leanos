@@ -8,6 +8,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
 pub mod fs;
+pub mod layout;
 pub mod registry;
 pub mod state;
 pub mod text;

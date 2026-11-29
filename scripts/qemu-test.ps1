@@ -22,7 +22,9 @@ param(
     # simular hotplug. Ex.: @{ 5 = 'device_add usb-kbd,bus=xhci.0,port=3,id=kb2'; 9 = 'device_del kb2' }
     [hashtable]$Monitor = @{},
     # Usa este cartao simulado em vez do recem-gerado (testa o que ficou gravado, ex.: /STATE)
-    [string]$SdImage = ''
+    [string]$SdImage = '',
+    # Pasta de layout do estudio D6 (LAYOUT.TXT/APPS.TXT/icones): so esses apps entram e o menu sai dele
+    [string]$Deck = ''
 )
 
 # Converte texto em nomes de tecla do QEMU (layout US).
@@ -39,10 +41,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'out'
 
+$deckArgs = @{}
+if ($Deck) { $deckArgs.Deck = $Deck }
 if ($Board -eq 'virt') {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Board virt -Features $Features | Out-Null
+    & (Join-Path $PSScriptRoot 'build.ps1') -Board virt -Features $Features @deckArgs | Out-Null
 } else {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu -Features $Features | Out-Null
+    & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu -Features $Features @deckArgs | Out-Null
     & (Join-Path $PSScriptRoot 'make-qemu-dtb.ps1') | Out-Null
 }
 

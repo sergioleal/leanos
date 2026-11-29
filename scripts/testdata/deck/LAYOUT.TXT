@@ -1,0 +1,10 @@
+# layout de teste (3 apps: calc, midimon, shot; sem sh, fc, nambench)
+PAGE|Menu
+KEY|0|leanos|/BIN/CALC|Calc|LG0K0.JPG
+KEY|1|leanos|/BIN/MIDIMON|MIDI|LG0K1.JPG
+KEY|2|page|Extra|Extra|LG0K2.JPG
+KEY|13|leanos|reboot|Reiniciar|LG0K13.JPG
+KEY|14|leanos|off|Desligar|LG0K14.JPG
+PAGE|Extra
+KEY|0|page|Menu|Menu|LG1K0.JPG
+KEY|1|leanos|/BIN/SHOT|Screenshot|LG1K1.JPG

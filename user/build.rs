@@ -1,5 +1,78 @@
+use std::{env, fs, path::Path};
+
 fn main() {
-    let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     println!("cargo:rustc-link-arg-bins=-T{dir}/user.ld");
     println!("cargo:rerun-if-changed=user.ld");
+    gen_layout(&dir);
+}
+
+/// Escapa um texto para um literal Rust.
+fn lit(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// Layout das teclas do D6 exportado pelo estúdio (LEANOS_DECK_DIR/LAYOUT.TXT + ícones JPEG):
+/// vira a tabela `PAGES` dentro do `ulib`, para o `home` montar o menu sem ler o cartão.
+/// Sem a variável (ou sem LAYOUT.TXT) `HAS_LAYOUT` é false e o `home` usa o menu de registry.rs.
+///
+/// Formato (uma linha por item, sem acentos): `PAGE|nome` e `KEY|pos|tipo|valor|rotulo|ARQUIVO.JPG`.
+/// Tipos usados: `leanos` (valor = /BIN/NOME, `reboot`, `off` ou `planejado`) e `page`.
+fn gen_layout(manifest: &str) {
+    println!("cargo:rerun-if-env-changed=LEANOS_DECK_DIR");
+    let out = Path::new(&env::var("OUT_DIR").unwrap()).join("deck_layout.rs");
+    let deck = env::var("LEANOS_DECK_DIR").ok().map(|d| {
+        let p = Path::new(&d).to_path_buf();
+        if p.is_absolute() { p } else { Path::new(manifest).join("..").join(p) }
+    });
+    let layout = deck.as_ref().map(|d| d.join("LAYOUT.TXT")).filter(|f| f.is_file());
+    let (Some(deck), Some(layout)) = (deck, layout) else {
+        fs::write(&out, "pub const HAS_LAYOUT: bool = false;\npub static PAGES: &[Page] = &[];\n").unwrap();
+        return;
+    };
+    println!("cargo:rerun-if-changed={}", layout.display());
+
+    let text = fs::read_to_string(&layout).unwrap();
+    let mut code = String::from("pub const HAS_LAYOUT: bool = true;\npub static PAGES: &[Page] = &[\n");
+    let mut open = false; // há uma página aberta
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let f: Vec<&str> = line.splitn(6, '|').collect();
+        match f[0] {
+            "PAGE" if f.len() >= 2 => {
+                if open {
+                    code.push_str("    ] },\n");
+                }
+                code.push_str(&format!("    Page {{ name: \"{}\", slots: &[\n", lit(f[1])));
+                open = true;
+            }
+            "KEY" if f.len() == 6 && open => {
+                let (pos, kind, value, label, file) = (f[1], f[2], f[3], f[4], f[5]);
+                let action = match kind {
+                    "page" => format!("Action::Page(\"{}\")", lit(value)),
+                    "leanos" if value.to_ascii_uppercase().starts_with("/BIN/") => {
+                        format!("Action::App(\"{}\")", lit(&value.to_ascii_uppercase()))
+                    }
+                    "leanos" if value.eq_ignore_ascii_case("reboot") => "Action::Reboot".into(),
+                    "leanos" if value.eq_ignore_ascii_case("off") => "Action::Off".into(),
+                    "leanos" => "Action::Planned".into(),
+                    _ => continue, // tipos do Windows (atalho, url...) não existem no LeanOS
+                };
+                let icon = deck.join(file);
+                assert!(icon.is_file(), "icone do layout nao encontrado: {}", icon.display());
+                println!("cargo:rerun-if-changed={}", icon.display());
+                let icon = icon.to_string_lossy().replace('\\', "/");
+                code.push_str(&format!(
+                    "        Slot {{ pos: {pos}, label: \"{}\", action: {action}, icon: include_bytes!(\"{}\") }},\n",
+                    lit(label),
+                    lit(&icon)
+                ));
+            }
+            _ => {}
+        }
+    }
+    if open {
+        code.push_str("    ] },\n");
+    }
+    code.push_str("];\n");
+    fs::write(&out, code).unwrap();
 }

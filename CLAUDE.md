@@ -20,7 +20,8 @@
 - O D6 do LeanOS fica no **Pi 500**, não no Windows: o estúdio (C:\tmp\d6, http://localhost:8766) só **edita** o perfil
   LeanOS. O painel **Cartão SD (LeanOS)** da UI web dispara os scripts (Montar imagem, Ver mudanças, Gravar,
   Ejetar, Tudo) via `scripts\sd-run.ps1 -Step status|stage|dryrun|install|eject` (acha o cartão removível
-  sozinho; o `stage` também exporta o layout do estúdio para `sdcard\files\DECK`). A confirmação de gravar é o
+  sozinho; o `stage` também exporta o layout do estúdio para `sdcard\files\DECK`). Os apps se arrastam do painel "Apps do LeanOS" para as teclas (app fora de tecla não é gravado nem
+  embutido no kernel; ver `user/APPS.md`). A confirmação de gravar é o
   `confirm()` do navegador. É o usuário clicando: não rode `sd-run` nem chame `/api/sd` por conta própria.
 - **Zerar o cartão** (`scripts\sd-wipe.ps1`, botão "Zerar cartão…" do painel, passo `wipe`): apaga TODAS as partições e recria
   uma FAT32 só com o firmware do Pi (copiado antes para `sdcard\firmware`, fora do git; backup da partição em
