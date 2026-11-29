@@ -23,6 +23,8 @@ param(
     [hashtable]$Monitor = @{},
     # Usa este cartao simulado em vez do recem-gerado (testa o que ficou gravado, ex.: /STATE)
     [string]$SdImage = '',
+    # virt: liga uma placa de rede virtio-net (testa a pilha /LIB/NET)
+    [switch]$Net,
     # Pasta de layout do estudio D6 (LAYOUT.TXT/APPS.TXT/icones): so esses apps entram e o menu sai dele
     [string]$Deck = ''
 )
@@ -73,8 +75,14 @@ if ($Board -eq 'virt') {
     } else {
         @('-device', 'qemu-xhci,id=xhci', '-device', 'usb-kbd,bus=xhci.0,port=1')
     }
+    # -Net: placa virtio-net (virtio-mmio moderno) com rede "user" do QEMU (o PC aparece em 10.0.2.2).
+    $nic = if ($Net) {
+        @('-global', 'virtio-mmio.force-legacy=false', '-netdev', 'user,id=n0', '-device', 'virtio-net-device,netdev=n0')
+    } else {
+        @('-nic', 'none')
+    }
     $args = @('-M', 'virt,gic-version=2,virtualization=on,highmem=off', '-cpu', 'cortex-a72', '-smp', '4',
-              '-m', '1G', '-nic', 'none', '-kernel', "`"$out\leanos-virt.img`"", '-device', 'ramfb') + $usb + $common
+              '-m', '1G') + $nic + @('-kernel', "`"$out\leanos-virt.img`"", '-device', 'ramfb') + $usb + $common
 } else {
     $args = @('-M', 'raspi4b', '-kernel', "`"$out\leanos-qemu.img`"", '-dtb', "`"$out\qemu-raspi4b.dtb`"") + $common
     if (-not $NoSd) { $args += @('-drive', "`"file=$out\sd.img,if=sd,format=raw`"") }

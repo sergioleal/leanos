@@ -23,11 +23,20 @@ nam = { path = "../nam", optional = true }
 # Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
 font8x8 = { version = "0.3", default-features = false }
 
+# Pilha TCP/IP da biblioteca compartilhada /LIB/NET (user/lib/net.rs): sem heap, sockets estaticos.
+smoltcp = { version = "0.14", default-features = false, features = ["medium-ethernet", "proto-ipv4", "proto-dhcpv4", "proto-dns", "socket-tcp", "socket-udp", "socket-icmp", "socket-dhcpv4", "socket-dns"] }
+
 # Biblioteca compartilhada /LIB/GFX (user/lib/gfx.rs, ligada pelo user/gfx.ld). Fica fora de
 # src/bin de propósito: não é um programa, e só vai ao cartão se algum app declarar `//@ usa: gfx`.
 [[bin]]
 name = "gfx"
 path = "lib/gfx.rs"
+
+# Biblioteca compartilhada /LIB/NET (user/lib/net.rs, ligada pelo user/net.ld): so vai ao cartao se algum
+# app escolhido declarar `//@ usa: net`.
+[[bin]]
+name = "net"
+path = "lib/net.rs"
 
 [[bin]]
 name = "nambench"

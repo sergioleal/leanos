@@ -12,6 +12,7 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
 | `app::header`, `app::key_label` | cabeçalho padrão da tela e rótulo hexa da tecla |
 | `ulib::fs` (`fs.rs`) | criar pasta, apagar, mover, copiar, espaço livre, lista com tamanhos (syscall `fs`) |
+| `ulib::net` (`net.rs`) | cliente da pilha TCP/IP `/LIB/NET` (`Net`, `Tcp`, `Udp`; só com `//@ usa: net`) |
 | `ulib::state` (`state.rs`) | estado do app: `StateWriter`/`StateReader`, versão e checksum (syscall `state`) |
 | `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
@@ -132,6 +133,36 @@ O desenho vai para um back buffer (até 1920x1080) dentro da biblioteca; `presen
 Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern "C"` com
 `#[link_section = ".text.<nome>_entry"]` que devolve a tabela), `user/<nome>.ld` com outra base dentro da
 janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o cliente em `ulib`.
+
+## Rede TCP/IP (`//@ usa: net`)
+
+A pilha de rede é a biblioteca compartilhada **/LIB/NET** (`user/lib/net.rs`, smoltcp sem heap): ARP,
+IPv4, ICMP, UDP, TCP, DHCP e DNS. Mesmo mecanismo da `/LIB/GFX`: o app declara no começo do arquivo
+
+```rust
+//@ usa: net            // (ou `//@ usa: gfx, net` num app gráfico com rede)
+```
+
+e só então a biblioteca entra no kernel e no cartão; sem nenhum app escolhido que a declare, ela nem é
+gravada. O kernel só entrega a **placa crua** (syscall `nic`, quadros Ethernet, um processo por vez); o
+estado da pilha (IP, sockets) é do processo que a abriu, e o DHCP roda de novo a cada abertura.
+
+```rust
+use ulib::net::{Dns, Net};
+let mut net = Net::open()?;                       // abre a placa e inicia o DHCP
+while !net.configured() { ulib::sleep(10); }      // `configured` já faz o poll
+let q = net.dns_start("example.com").unwrap();    // ... net.dns_result(q): Pending / Failed / Ip(..)
+let tcp = net.tcp_connect([93, 184, 216, 34], 80).unwrap();
+// tcp.state().is_established(), tcp.write(b"GET / HTTP/1.0\r\n\r\n"), tcp.read(&mut buf)
+```
+
+- Tudo sem bloquear; chame `net.poll()` no `on_tick`. Limites: 4 sockets TCP (8 KiB por direção), 2 UDP,
+  1 consulta DNS e 1 ping por vez. `Tcp`/`Udp` fecham sozinhos no `Drop`.
+- Exemplo completo: `user/src/bin/netdemo.rs` (DHCP, DNS, ping no gateway e GET HTTP com a resposta).
+- Placas: **virtio-net** (QEMU virt) pronta; a Ethernet do RP1 do Pi 500 e adaptadores USB ainda não têm
+  driver (`src/net/nic.rs` define o trait `Nic`; no Pi o app avisa "sem placa de rede").
+- Teste: `scripts/qemu-net-test.ps1` (servidor HTTP no PC, netdemo no QEMU virt, e confere que a
+  biblioteca só entra quando um app selecionado a usa).
 
 ## File Commander (`fc`)
 

@@ -109,6 +109,10 @@ pub fn throttled() -> Option<u32> {
 /// Envia o buffer ao firmware e espera a resposta.
 /// Retorna `true` se o firmware respondeu com sucesso.
 pub fn call(buf: &mut Buffer, channel: u32) -> bool {
+    // Sem VideoCore (QEMU virt): a base é 0 e o loop abaixo esperaria para sempre por uma resposta.
+    if MAILBOX_BASE == 0 {
+        return false;
+    }
     MAILBOX_LOCK.lock(|_| call_locked(buf, channel))
 }
 

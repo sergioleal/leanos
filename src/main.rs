@@ -12,6 +12,7 @@ mod drivers;
 mod fs;
 mod gfx;
 mod input;
+mod net;
 mod irq;
 mod mm;
 mod screenshot;
@@ -122,6 +123,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
+    println!("Rede      : {}", net::init());
     #[cfg(feature = "demo_midi")]
     task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);
     #[cfg(feature = "demo_deck")]
@@ -190,6 +192,8 @@ impl Front {
         match self {
             // demo_nambench: o benchmark NAM toma o lugar do menu (testa no QEMU).
             Front::Menu if cfg!(feature = "demo_nambench") => ("/BIN/NAMBENCH", "nambench"),
+            // demo_net: o app de rede roda sozinho no lugar do menu (testa a pilha no QEMU virt).
+            Front::Menu if cfg!(feature = "demo_net") => ("/BIN/NETDEMO", "netdemo"),
             Front::Menu => ("/BIN/HOME", "home"),
             Front::Shell => ("/BIN/SH", "sh"),
         }
@@ -200,7 +204,13 @@ impl Front {
 fn start_front(front: &mut Front) -> Option<u64> {
     for _ in 0..2 {
         let (path, name) = front.program();
-        let args: &[u8] = if cfg!(feature = "demo_nambench") { b"n=20 nowait" } else { b"" };
+        let args: &[u8] = if cfg!(feature = "demo_nambench") {
+            b"n=20 nowait"
+        } else if cfg!(feature = "demo_net") {
+            b"auto 10.0.2.2:8089 /"
+        } else {
+            b""
+        };
         match fs::read_file_limited(path, fs::MAX_EXEC_BYTES).and_then(|img| task::spawn_user(name, &img, args)) {
             Ok(pid) => return Some(pid),
             Err(e) => {

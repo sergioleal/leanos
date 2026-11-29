@@ -393,6 +393,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   mover sem copiar dados, espaço livre), syscall `fs` (23), teclas F1-F10/Home/End/PgUp/PgDn/Del/Ins
   no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
   ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
+- **R2.10 Pilha de rede TCP/IP compartilhada (`/LIB/NET`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
+  apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
+  heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/LIB/GFX`: só entra no kernel e no
+  cartão se um app escolhido declara `//@ usa: net`. O kernel só fornece a placa crua (syscall `nic`, 30; posse
+  exclusiva por processo; `src/net`) com o driver virtio-net do QEMU virt; cliente `ulib::net`; exemplo
+  `netdemo`. `scripts/qemu-net-test.ps1`: DHCP, GET HTTP num servidor do PC e o gating (passa). Corrigido junto:
+  a `mailbox::call` travava no QEMU virt (sem VideoCore), e por isso a `virt` não subia desde o clock do ARM.
+  **Falta:** driver da Ethernet do RP1 (Cadence GEM, PHY BCM54213PE, relógios do RP1) para o Pi 500, e/ou de
+  adaptadores USB; TLS/HTTPS; compartilhar a concessão DHCP entre apps (hoje cada abertura refaz o DHCP).
   o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.
   Confirmado no Pi 500: painéis, D6/teclado e as operações de escrita no cartão físico funcionam.
 

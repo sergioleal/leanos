@@ -54,6 +54,10 @@ pub const SYS_FS: u64 = 23;
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
 /// no cartão (retorna quantos).
 pub const SYS_STATE: u64 = 24;
+/// nic(op, ...): placa de rede crua para a biblioteca /LIB/NET (veja src/net). Um processo por vez.
+/// 0 abre (exclusivo); 1 fecha; 2 info (buf x1, len x2): texto com a placa e o MAC; 3 recv (buf x1,
+/// len x2) -> bytes do quadro (0 = nenhum); 4 send (ptr x1, len x2) -> 0 / erro.
+pub const SYS_NIC: u64 = 30;
 /// lib(op, ptr, len): bibliotecas compartilhadas (/LIB/<NOME>, veja shlib.rs). op 0: mapeia a
 /// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
 /// devolve a tabela de funções dela). (Números 40 e 41: longe dos usados por outras frentes.)
@@ -157,6 +161,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             f.x[0] = copy_out(f, text.as_bytes(), a[0], a[1]);
         }
+        SYS_NIC => f.x[0] = sys_nic(f),
         _ => f.x[0] = ERR,
     }
     frame
@@ -522,6 +527,42 @@ fn sys_gfx(f: &TrapFrame) -> u64 {
             let c = x[2];
             crate::gfx::fill((c & 0xFFFF) as u32, ((c >> 16) & 0xFFFF) as u32, ((c >> 32) & 0xFFFF) as u32, ((c >> 48) & 0xFFFF) as u32, x[1] as u32);
             0
+        }
+        _ => ERR,
+    }
+}
+
+/// Syscall `nic` (veja SYS_NIC).
+fn sys_nic(f: &TrapFrame) -> u64 {
+    use crate::net;
+    let x = f.x;
+    let pid = task::current_id();
+    match x[0] {
+        0 => if net::open(pid) { 0 } else { ERR },
+        1 => {
+            net::close(pid);
+            0
+        }
+        2 => match net::info() {
+            Some(t) => copy_out(f, t.as_bytes(), x[1] as usize, x[2] as usize),
+            None => ERR,
+        },
+        3 => {
+            let len = (x[2] as usize).min(2048);
+            let mut buf = alloc::vec![0u8; len];
+            match net::recv(pid, &mut buf) {
+                Some(Some(n)) => copy_out(f, &buf[..n], x[1] as usize, len),
+                Some(None) => 0,
+                None => ERR,
+            }
+        }
+        4 => {
+            let (p, l) = (x[1] as usize, (x[2] as usize).min(2048));
+            if !user_ok(f, p, l, false) {
+                return ERR;
+            }
+            let frame = unsafe { core::slice::from_raw_parts(p as *const u8, l) };
+            if net::send(pid, frame) { 0 } else { ERR }
         }
         _ => ERR,
     }

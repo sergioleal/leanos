@@ -54,6 +54,9 @@ def check():
     for pos, names in seen.items():
         if len(names) > 1:
             problems.append(f"posicao {pos} repetida: {', '.join(names)}")
+    for i in range(len(NETDEMO_KEYS)):
+        if not (OUT / "netdemo" / f"k{i}.jpg").exists():
+            problems.append(f"icone ui_assets/netdemo/k{i}.jpg falta")
     for i in range(len(FC_KEYS)):
         if not (OUT / "fc" / f"k{i}.jpg").exists():
             problems.append(f"icone ui_assets/fc/k{i}.jpg falta")
@@ -162,6 +165,20 @@ def make_fc_icons(force):
 DRAWERS = {"launch_nambench": draw_nambench}
 
 
+# ---- teclas do netdemo (ui_assets/netdemo/k0..k3; a 14 e o Menu) ----------------------------------
+
+NETDEMO_KEYS = [("GET|http", (0, 90, 140)), ("DNS|nome", (0, 100, 60)), ("Ping|gateway", (150, 100, 0)), ("Info|rede", (60, 60, 160))]
+
+
+def make_netdemo_icons(force):
+    (OUT / "netdemo").mkdir(exist_ok=True)
+    for i, (label, bg) in enumerate(NETDEMO_KEYS):
+        icon = f"netdemo/k{i}"
+        if (OUT / f"{icon}.jpg").exists() and not force:
+            continue
+        save(draw_fc_key(label, bg), icon)
+
+
 def main():
     args = set(sys.argv[1:])
     if "--check" in args:
@@ -174,6 +191,7 @@ def main():
     apps, _ = read_registry()
     force = "--force" in args
     make_fc_icons(force)
+    make_netdemo_icons(force)
     for name, _path, _pos, icon in apps:
         exists = (OUT / f"{icon}.jpg").exists()
         if exists and not (force and icon in DRAWERS):

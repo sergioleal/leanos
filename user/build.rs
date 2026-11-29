@@ -12,8 +12,10 @@ fn main() {
         }
     }
     println!("cargo:rustc-link-arg-bin=gfx=-T{dir}/gfx.ld");
+    println!("cargo:rustc-link-arg-bin=net=-T{dir}/net.ld");
     println!("cargo:rerun-if-changed=user.ld");
     println!("cargo:rerun-if-changed=gfx.ld");
+    println!("cargo:rerun-if-changed=net.ld");
     println!("cargo:rerun-if-changed=src/bin");
     gen_layout(&dir);
 }
