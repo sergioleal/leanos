@@ -8,7 +8,7 @@
 #![no_std]
 #![no_main]
 
-use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use ulib::app::{self, Deck};
 use ulib::{print, println};
 
 ulib::entry!(main);
@@ -55,40 +55,17 @@ struct Shell {
     cwd: Str<128>,
     history: [Str<LINE>; HIST],
     hist_count: usize,
+    deck: Deck,
 }
 
-const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
-static DECK_READY: AtomicBool = AtomicBool::new(false);
-static LAST_CHECK: AtomicU64 = AtomicU64::new(0);
-
-/// Mantém o D6 mostrando a tecla "Menu" (ele pode ser ligado depois do boot).
-fn deck_tick() {
-    let now = ulib::uptime_ms();
-    let last = LAST_CHECK.load(Ordering::Relaxed);
-    if now.saturating_sub(last) < 1000 && last != 0 {
-        return;
-    }
-    LAST_CHECK.store(now.max(1), Ordering::Relaxed);
-    let present = ulib::deck_present();
-    if present && !DECK_READY.load(Ordering::Relaxed) {
-        ulib::deck_brightness(80);
-        ulib::deck_clear();
-        ulib::deck_image(0, ICON_MENU);
-        ulib::deck_commit();
-        DECK_READY.store(true, Ordering::Relaxed);
-    } else if !present {
-        DECK_READY.store(false, Ordering::Relaxed);
-    }
-}
-
-/// Próxima tecla do teclado. A tecla Menu do D6 vira o código 0xFE (volta ao menu).
-fn next_key() -> u8 {
+/// Próxima tecla do teclado. A tecla Menu do D6 (padrão do framework) vira o código 0xFE.
+fn next_key(deck: &mut Deck) -> u8 {
     loop {
-        deck_tick();
+        deck.tick(|| app::show_icons(&[(app::MENU_POS, app::ICON_MENU)]));
         if let Some(c) = ulib::try_getchar() {
             return c;
         }
-        if let Some((0, true)) = ulib::deck_event() {
+        if deck.press() == Some(app::MENU_POS) {
             return 0xFE;
         }
         ulib::sleep(10);
@@ -96,9 +73,8 @@ fn next_key() -> u8 {
 }
 
 fn main() {
-    let mut sh = Shell { cwd: Str::new(), history: [Str::new(); HIST], hist_count: 0 };
+    let mut sh = Shell { cwd: Str::new(), history: [Str::new(); HIST], hist_count: 0, deck: Deck::new() };
     sh.cwd.push("/");
-    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (sem o D6 ligado: comando exit).");
@@ -119,7 +95,7 @@ impl Shell {
         let mut hist_pos = self.hist_count; // "depois do último" = linha nova
         self.prompt();
         loop {
-            match next_key() {
+            match next_key(&mut self.deck) {
                 0xFE => ulib::exit(0), // tecla Menu do D6: volta ao menu inicial
                 b'\n' => {
                     println!();
