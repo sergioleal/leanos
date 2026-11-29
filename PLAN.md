@@ -362,7 +362,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   FATs idênticas, `12+3*4=` dá 60. Reboot/desligar ficam nas teclas 13/14 do menu (confirmação dupla).
   Pendente no Pi real: D6 no menu, calculadora, gravação do BMP no cartão.
 
-- **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; não começou).
+- **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas
   que o LeanOS não tem), suportar só as capturas do [TONE3000](https://www.tone3000.com/): modelos
   **NAM** (Neural Amp Modeler, rede neural de amps/pedais) e **IR** (resposta ao impulso de caixas e
@@ -370,7 +370,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   Referência do formato e da rede: NeuralAmpModelerCore (MIT, C++). Os arquivos entram, no começo,
   copiados para o cartão SD (a API do TONE3000 pede rede + TLS, que o LeanOS ainda não tem; licença
   de cada captura e escopo da API ainda não verificados).
-  - **R2.7a Benchmark de NAM (próximo passo):** medir quanto da CPU do Pi 500 cada tipo de modelo
+  - **R2.7a Benchmark de NAM ✅ (2026-11-28; resultado final no fim desta seção):** medir quanto da CPU do Pi 500 cada tipo de modelo
     consome, **antes** de desenhar a API de áudio. Isso decide se NAM em tempo real é viável e de
     que tipo.
     - *Modelos a medir* (baixar do TONE3000 um de cada, com o mesmo tipo de fonte, ex. um amp
@@ -480,7 +480,33 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       Efeito: `ldrb` no binário 5.571 → 255, binário 33,9k → 17,1k instruções. **Aviso do rustc:**
       `strict-align` como `-Ctarget-feature` é "unstable... will become a hard error"
       (rust-lang/rust#162235): se quebrar numa versão futura, usar alvo customizado/nightly ou
-      alinhar os dados e usar `ptr.read` alinhado. Falta medir no Pi.
+      alinhar os dados e usar `ptr.read` alinhado.
+    - **RESULTADO FINAL R2.7a, medido no Pi 500 (2026-11-28; CPU a 2,40 GHz, Mesa = JCM800,
+      verificação NEON × escalar `ok`, erro máx ~4e-7):** com `-strict-align` a leitura sequencial NEON
+      foi de 3 GB/s para **21,8 / 20,0 / 18,3 / 15,9 GB/s** (16K/128K/1M/4M) e o NEON ficou
+      **6,5× a 8,2× mais rápido que antes**.
+
+      | NEON | Bloco | Mediana | Pior caso | % do orçamento (mediana / pior) | µs/amostra |
+      |---|---|---|---|---|---|
+      | **Full** (8 canais) | 64 | 74,1 µs | 75,9 µs | **5,6% / 5,7%** | 1,16 |
+      | Full | 128 | 125,1 µs | 127,0 µs | 4,7% / 4,8% | 0,98 |
+      | Full | 256 | 226,0 µs | 228,0 µs | 4,2% / 4,3% | 0,88 |
+      | **Lite** (4 c/ enchimento) | 64 | 28,2 µs | 30,2 µs | 2,1% / 2,3% | 0,44 |
+      | Lite | 256 | 76,5 µs | 183,8 µs | 1,4% / 3,4% | 0,30 |
+
+      (Lite a 128 deu 107 µs: o Lite é dominado por custo fixo por bloco, ver abaixo.) Escalar,
+      por comparação: Full 436 µs (32,7%) e Lite 382 µs (28,6%) no bloco de 64.
+      **Várias instâncias do Full em série, bloco 64: 1 = 5,5%, 2 = 11,2%, 3 = 16,9%, 4 = 22,6%**
+      (pior caso 23%): custo linear de ~5,6% de um core por Full, ou seja, **dezenas de NAM por core**
+      e ainda sobram 3 cores. **Critério (pior caso < 50% do orçamento): atendido com folga.**
+      Decisão: o LeanOS suporta **NAM A2 (WaveNet, Lite e Full)**; A1 descartado (obsoleto);
+      LSTM/AIDA-X não medidos (só se algum dia fizerem falta).
+      Pendências de otimização (não bloqueiam): (1) custo fixo por bloco: `finish_block` copia o
+      histórico inteiro (~200 KB no Full, 100 KB no Lite) com `memmove` da libcore (compilada com
+      strict-align, lenta); trocar por buffer circular ou avançar o ponteiro, o que ajuda blocos
+      pequenos (latência de 32/64 amostras); (2) buffers alinhados em 16 bytes (hoje a leitura
+      chega a 22 GB/s no L1, longe dos ~76 teóricos); (3) salvar v0–v31 no contexto de tarefa antes
+      de usar FP em mais de uma tarefa (R2.7c); (4) o aviso do `rustc` sobre `-strict-align`.
     - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
       teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
       fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera
