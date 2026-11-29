@@ -5,7 +5,8 @@
 param(
     [string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) 'out\sd.img'),
     [string]$UserDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'target\user\aarch64-unknown-none-softfloat\release'),
-    [int]$SizeMB = 64   # o QEMU exige tamanho potência de 2
+    [int]$SizeMB = 64,   # o QEMU exige tamanho potência de 2
+    [int]$SectorsPerCluster = 1   # 1 no teste padrão; 8-16 imita um cartão formatado pelo Windows
 )
 $ErrorActionPreference = 'Stop'
 
@@ -18,7 +19,7 @@ function Ascii([string]$s) { [Text.Encoding]::ASCII.GetBytes($s) }
 # --- Geometria ------------------------------------------------------------
 $partStart = 2048                       # setor onde a partição começa (1 MiB)
 $partSectors = $SizeMB * 2048 - $partStart
-$rsvd = 32; $nfats = 2; $spc = 1        # 1 setor (512 bytes) por cluster
+$rsvd = 32; $nfats = 2; $spc = $SectorsPerCluster   # setores (512 bytes) por cluster
 $fatsz = [math]::Ceiling((($partSectors - $rsvd) / $spc + 2) * 4 / 512)
 $dataStart = $rsvd + $nfats * $fatsz    # setor (relativo à partição) do cluster 2
 $clusters = [math]::Floor(($partSectors - $dataStart) / $spc)
