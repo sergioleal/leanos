@@ -22,6 +22,10 @@
   Ejetar, Tudo) via `scripts\sd-run.ps1 -Step status|stage|dryrun|install|eject` (acha o cartão removível
   sozinho; o `stage` também exporta o layout do estúdio para `sdcard\files\DECK`). A confirmação de gravar é o
   `confirm()` do navegador. É o usuário clicando: não rode `sd-run` nem chame `/api/sd` por conta própria.
+- **Zerar o cartão** (`scripts\sd-wipe.ps1`, botão "Zerar cartão…" do painel, passo `wipe`): apaga TODAS as partições e recria
+  uma FAT32 só com o firmware do Pi (copiado antes para `sdcard\firmware`, fora do git; backup da partição em
+  `out\sd-backup`). Exige digitar APAGAR no navegador e o UAC do Windows. **Nunca rode por conta própria.**
+  `-DryRun` só valida o plano. Depois de zerar, é preciso Montar imagem + Gravar para instalar o LeanOS.
 
 ## Outros
 - Hexadecimal nas teclas do D6, Menu = tecla F; comentários em português; veja `user/APPS.md`.

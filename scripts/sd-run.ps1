@@ -6,9 +6,10 @@
 #   .\scripts\sd-run.ps1 -Step install    grava no cartao (pede confirmacao)
 #   .\scripts\sd-run.ps1 -Step eject      ejeta o cartao
 #   .\scripts\sd-run.ps1 -Step all        stage + dryrun + (confirma) install + eject
+#   .\scripts\sd-run.ps1 -Step wipe       ZERA o cartao inteiro (pede para digitar APAGAR e o UAC)
 #   -Drive D: forca a unidade (se houver mais de um removivel)
 param(
-    [Parameter(Mandatory)] [ValidateSet('status', 'stage', 'dryrun', 'install', 'eject', 'all')] [string]$Step,
+    [Parameter(Mandatory)] [ValidateSet('status', 'stage', 'dryrun', 'install', 'eject', 'all', 'wipe')] [string]$Step,
     [string]$Drive,
     # Pula a pergunta s/N: quem chama (a UI do estudio, que ja confirmou no navegador) responde por ela.
     [switch]$Yes
@@ -50,6 +51,14 @@ try {
         'stage'  { Export-Deck; & .\scripts\sd-stage.ps1 -Build }
         'dryrun'  { & .\scripts\sd-install.ps1 -Drive (Find-Card) -DryRun }
         'install' { $d = Find-Card; & .\scripts\sd-install.ps1 -Drive $d -DryRun; Confirm-Write $d; & .\scripts\sd-install.ps1 -Drive $d }
+        'wipe'    {
+            $d = Find-Card
+            if (-not $Yes) {
+                $a = Read-Host "ISTO APAGA O CARTAO $d INTEIRO (todas as particoes). Digite APAGAR"
+                if ($a -cne 'APAGAR') { throw 'cancelado: nada foi apagado' }
+            }
+            & .\scripts\sd-wipe.ps1 -Drive $d
+        }
         'eject'   { & .\scripts\sd-eject.ps1 -Drive (Find-Card) }
         'all' {
             Export-Deck
