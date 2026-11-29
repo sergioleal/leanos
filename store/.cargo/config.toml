@@ -1,0 +1,3 @@
+[build]
+# Crate de host (ferramenta + testes): sobrepoe o alvo aarch64 do .cargo/config.toml da raiz.
+target = "x86_64-pc-windows-msvc"

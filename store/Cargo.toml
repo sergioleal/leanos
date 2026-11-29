@@ -1,0 +1,25 @@
+[package]
+name = "leanos-store"
+version = "0.1.0"
+edition = "2024"
+description = "Armazenamento do LeanOS: pacote somente leitura + log append-only com CRC (no_std)"
+
+# Crate independente do kernel (não entra no build do LeanOS ainda).
+[workspace]
+
+[features]
+default = ["std", "vstboard"]
+# `alloc`: o log (índice em BTreeMap), o carregador do pacote e os formatos de board/setlist.
+alloc = []
+# `std`: construtor do pacote, ferramenta de linha de comando e testes.
+std = ["alloc"]
+# `vstboard`: importa uma pasta de dados/show do VSTBoard (lê os .toml; só na ferramenta do PC).
+vstboard = ["std", "dep:toml"]
+
+[[bin]]
+name = "storepack"
+path = "src/bin/storepack.rs"
+required-features = ["std"]
+
+[dependencies]
+toml = { version = "0.8", optional = true }
