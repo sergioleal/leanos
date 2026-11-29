@@ -102,6 +102,13 @@ $o = Get-ClusterOffset $root
 Set-Bytes $o (New-Entry 'LEANOS' '' 0x08 0 0); $o += 32        # rótulo do volume
 Set-Bytes $o (New-Entry 'LEIAME' 'TXT' 0x20 $leiameC $leiame.Length); $o += 32
 Set-Bytes $o (New-Entry 'BIN' '' 0x10 $bin 0); $o += 32
+# Modelos NAM convertidos (models\nam\*.nbn, fora do git), para testar o nambench no QEMU.
+$models = Join-Path (Split-Path -Parent $PSScriptRoot) 'models\nam'
+foreach ($m in Get-ChildItem $models -Filter '*.nbn' -ErrorAction SilentlyContinue) {
+    $data = [IO.File]::ReadAllBytes($m.FullName)
+    $c = Write-File $data
+    Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBN' 0x20 $c $data.Length); $o += 32
+}
 
 # --- FSInfo -------------------------------------------------------------------------
 $fsi = $vol + 512

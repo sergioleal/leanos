@@ -10,6 +10,7 @@ board_virt = []   # QEMU -M virt (PCIe + xHCI): para desenvolver USB no PC
 demo_fault = []   # lê um endereço não mapeado de propósito para testar a tela de exceção
 demo_deck = []    # simula o D6 (sem USB): confere o protocolo e aperta teclas, para testar no QEMU
 demo_midi = []    # injeta eventos MIDI falsos (testa o midimon no QEMU, que não emula MIDI)
+demo_nambench = []  # roda o nambench no lugar do menu, com poucas medidas (testa no QEMU)
 fb16 = []         # pede framebuffer de 16 bpp (testa o caminho que o Pi usou sem framebuffer_depth=32)
 
 [dependencies]

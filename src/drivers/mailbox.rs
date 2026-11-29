@@ -29,6 +29,46 @@ fn reg(offset: usize) -> *mut u32 {
     (MAILBOX_BASE + offset) as *mut u32
 }
 
+/// Id do clock do ARM nas tags de clock do firmware.
+pub const CLOCK_ARM: u32 = 3;
+const TAG_GET_CLOCK_RATE: u32 = 0x0003_0002;
+const TAG_GET_MAX_CLOCK_RATE: u32 = 0x0003_0004;
+const TAG_SET_CLOCK_RATE: u32 = 0x0003_8002;
+
+/// Uma tag de clock (get/get-max/set). `rate` so vale para a tag de set.
+/// Retorna a frequencia em Hz que o firmware devolveu.
+fn clock_tag(tag: u32, id: u32, rate: u32) -> Option<u32> {
+    let mut b = Buffer([0; 36]);
+    let m = &mut b.0;
+    let set = tag == TAG_SET_CLOCK_RATE;
+    m[1] = REQUEST;
+    m[2] = tag;
+    m[3] = if set { 12 } else { 8 }; // tamanho do buffer de valores
+    m[4] = 0;
+    m[5] = id;
+    m[6] = if set { rate } else { 0 };
+    let end = if set { 8 } else { 7 };
+    if set {
+        m[7] = 0; // skip_setting_turbo = 0
+    }
+    m[end] = TAG_END;
+    m[0] = ((end + 1) * 4) as u32;
+    if !call(&mut b, CHANNEL_PROPERTY) || b.0[4] & 0x8000_0000 == 0 {
+        return None;
+    }
+    Some(b.0[6])
+}
+
+/// Frequencia atual e maxima do clock do ARM, em Hz.
+pub fn arm_clock() -> Option<(u32, u32)> {
+    Some((clock_tag(TAG_GET_CLOCK_RATE, CLOCK_ARM, 0)?, clock_tag(TAG_GET_MAX_CLOCK_RATE, CLOCK_ARM, 0)?))
+}
+
+/// Pede ao firmware a frequencia `hz` para o clock do ARM; retorna a que ficou valendo.
+pub fn set_arm_clock(hz: u32) -> Option<u32> {
+    clock_tag(TAG_SET_CLOCK_RATE, CLOCK_ARM, hz)
+}
+
 /// Envia o buffer ao firmware e espera a resposta.
 /// Retorna `true` se o firmware respondeu com sucesso.
 pub fn call(buf: &mut Buffer, channel: u32) -> bool {

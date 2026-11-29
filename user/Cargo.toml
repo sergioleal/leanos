@@ -10,6 +10,26 @@ path = "src/lib.rs"
 
 # Cada arquivo em src/bin/ vira um programa.
 
+# Programas que usam ponto flutuante/NEON (inferencia NAM). O kernel e todos os outros
+# programas sao softfloat; o contexto de tarefa ainda NAO salva v0-v31 (so 1 tarefa por vez
+# pode usar FP). Por isso este programa e compilado a parte, para aarch64-unknown-none:
+#   cargo build --release --manifest-path user/Cargo.toml --target aarch64-unknown-none \
+#         --features fp --bin nambench   (o scripts/build.ps1 faz isso)
+[features]
+fp = ["dep:nam"]
+
+[dependencies]
+nam = { path = "../nam", optional = true }
+
+[[bin]]
+name = "nambench"
+path = "src/bin/nambench.rs"
+required-features = ["fp"]
+
+# O perfil release dos programas e opt-level "s"; o motor de inferencia precisa de 3.
+[profile.release.package.nam]
+opt-level = 3
+
 [profile.dev]
 panic = "abort"
 

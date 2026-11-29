@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "nam"
+version = "0.1.0"
+
+[[package]]
 name = "user"
 version = "0.1.0"
+dependencies = [
+ "nam",
+]

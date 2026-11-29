@@ -51,6 +51,8 @@
 1:  // Agora em EL1.
     mov     x9, #(3 << 20)          // CPACR_EL1.FPEN=11: não gera exceção se algo usar FP
     msr     cpacr_el1, x9
+    mov     x9, #3                  // CNTKCTL_EL1.EL0PCTEN|EL0VCTEN: programas de usuário leem o contador
+    msr     cntkctl_el1, x9         // (o nambench mede ciclos sem syscall)
     isb
 .endm
 

@@ -362,6 +362,147 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   FATs idênticas, `12+3*4=` dá 60. Reboot/desligar ficam nas teclas 13/14 do menu (confirmação dupla).
   Pendente no Pi real: D6 no menu, calculadora, gravação do BMP no cartão.
 
+- **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; não começou).
+  *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas
+  que o LeanOS não tem), suportar só as capturas do [TONE3000](https://www.tone3000.com/): modelos
+  **NAM** (Neural Amp Modeler, rede neural de amps/pedais) e **IR** (resposta ao impulso de caixas e
+  reverbs). Tudo nativo em Rust `no_std`, dentro do kernel/userland. Host CLAP fica como meta distante.
+  Referência do formato e da rede: NeuralAmpModelerCore (MIT, C++). Os arquivos entram, no começo,
+  copiados para o cartão SD (a API do TONE3000 pede rede + TLS, que o LeanOS ainda não tem; licença
+  de cada captura e escopo da API ainda não verificados).
+  - **R2.7a Benchmark de NAM (próximo passo):** medir quanto da CPU do Pi 500 cada tipo de modelo
+    consome, **antes** de desenhar a API de áudio. Isso decide se NAM em tempo real é viável e de
+    que tipo.
+    - *Modelos a medir* (baixar do TONE3000 um de cada, com o mesmo tipo de fonte, ex. um amp
+      high-gain): arquiteturas **WaveNet** (standard, lite, feather, nano), **LSTM** (tamanhos
+      variados) e os **A2** citados no site; ver `config.architecture` no `.nam` de cada um.
+      Registrar para cada: arquivo, arquitetura, nº de parâmetros, sample rate do modelo.
+    - *Modelos reais baixados (2026-11-28, em `models/nam/`, fora do git: licença T3K proíbe
+      redistribuir):* Mesa Dual Rectifier (AmalgamAudio) e Marshall JCM800 (flaviospanker). **A1 foi
+      descartado (obsoleto)**; só A2. Descoberta: cada `.nam` A2 é um `SlimmableContainer`
+      (versão 0.7.0, 48 kHz) com **2 submodelos WaveNet** no mesmo arquivo: **Lite** (`max_value`
+      0.5; 3 canais, 1.871 pesos) e **Full** (`max_value` 1; 8 canais, 12.146 pesos). Ambos:
+      1 array de 23 camadas, `kernel_sizes` 6 (e 15 em duas), dilatações até 239, LeakyReLU 0,01,
+      `layer1x1` ativo, `head1x1` inativo, sem gating, sem FiLM, grupos = 1, campo receptivo
+      ~6.347 amostras, `head_scale` por modelo. O inferidor tem de suportar o contêiner e essas
+      opções do NAM Core 0.7 (as inativas podem ser rejeitadas com erro claro).
+      Estimativa grosseira (a confirmar): Full ~13k MACs/amostra (~0,6 GMAC/s a 48 kHz), Lite ~1,5k.
+    - **Feito (2026-11-28):** crate `nam/` (`no_std` + `alloc`): leitor `.nbn`, motor WaveNet em
+      blocos, contêiner slimmable (`Nam::set_size`/`select`/`process`); conversor
+      `scripts/nam2nbn.py` (.nam → .nbn, com referência numpy independente); 6 testes no PC
+      (`cd nam; cargo test --release --target x86_64-pc-windows-msvc`: invariância de bloco, oráculo
+      f64, parser, seleção slimmable, modelos reais vs numpy com erro máx ~5e-7) e
+      `examples/bench.rs`. *Limite:* a referência segue a minha leitura da spec do NAM Core; não
+      foi comparada com o plugin oficial. Referências lidas: NeuralAmpModelerCore (MIT).
+      Bench no PC (x86, só indicativo; Full = 8 canais, ~11,8k MACs/amostra): 1ª versão 11–16
+      µs/amostra; com pesos em layout "axpy" ~5 µs/amostra (Full), ~1,5–2,3 µs (Lite). Falta
+      especializar C/B com const generics e NEON.
+    - **Programa `nambench` (2026-11-28, testado no QEMU; falta rodar no Pi 500):**
+      `user/src/bin/nambench.rs`, compilado à parte para `aarch64-unknown-none` (hardfloat/NEON;
+      `scripts/build.ps1` faz isso e embute no kernel; só ele usa FP, ver nota abaixo). Lê
+      `/MESA.NBN` e `/JCM800.NBN` da raiz do cartão (o `sd-install.ps1` copia `models\nam\*.nbn`),
+      ou um modelo sintético de mesma forma se não achar. Mede cada chamada com `CNTPCT_EL0`
+      (liberado ao EL0 via `CNTKCTL_EL1` no `boot.s`) e imprime mediana, p99 e pior caso, em µs e
+      em % do orçamento do bloco, para Lite/Full × blocos de 64/128/256. Argumentos: arquivos e
+      `n=NUM` (padrão 1000 chamadas). No QEMU a feature `demo_nambench` roda no lugar do menu
+      (`qemu-test.ps1 -Features demo_nambench`); os tempos do QEMU **não valem** (NEON emulado).
+      Rodar no Pi: `scripts\build.ps1`, `scripts\sd-install.ps1 -Drive X:`, abrir o shell (tecla 4
+      do menu) e digitar `nambench`; tirar screenshot com o app `shot`.
+    - **Resultado no Pi 500 real (2026-11-28, 1ª versão do motor: escalar `f32` com layout
+      "axpy", sem especialização; contador a 54 MHz = 18,5 ns; 1000 chamadas por linha; Mesa e JCM800
+      deram o mesmo):**
+
+      | Submodelo | MACs/amostra | Bloco | Mediana (µs) | Pior caso (µs) | % do orçamento (mediana / pior) |
+      |---|---|---|---|---|---|
+      | Lite (3 canais) | 1.731 | 64 | 317,9 | 325,1 | 23,8% / 24% |
+      | Lite | | 128 | 627,5 | 629,4 | 23,5% / 24% |
+      | Lite | | 256 | 1246,7 | 1253,7 | 23,4% / 24% |
+      | Full (8 canais) | 11.776 | 64 | 703,1 | 705,4 | 52,7% / 53% |
+      | Full | | 128 | 1384,2 | 1391,3 | 51,9% / 52% |
+      | Full | | 256 | 2746,3 | 2753,8 | 51,5% / 52% |
+
+      Leitura: tempo **por amostra constante** (Lite ~4,9 µs, Full ~10,8 µs, orçamento 20,8 µs) e
+      **sem jitter** (pior caso ≈ mediana, p99 ≈ mediana): é limitado por cálculo, não por cache
+      nem escalonador. Lite passa no critério (< 50%); Full fica em ~52% de **1 core**, só 1
+      modelo, mono, sem IR: **não passa ainda**. Full roda a ~1,1 GMAC/s, perto de 6% do pico
+      NEON do A76 (~19 GMAC/s a 2,4 GHz), então há muito espaço para otimizar. A suspeitar/medir:
+      clock real do ARM (o firmware pode estar numa frequência baixa; ler `GET_CLOCK_RATE` pelo
+      mailbox), atributos de cache das páginas de usuário, laços com tamanho dinâmico (C/B por
+      const generics + NEON explícito, `fmla` por lane) e o custo por MAC do Lite (2,9 ns, pior
+      que o do Full, por laços muito curtos).
+    - **Otimização NEON (2026-11-28, verificada no QEMU; falta medir no Pi):** canais e bottleneck
+      completados com zeros até múltiplo de 4 (Lite 3→4, Full 8); núcleo NEON em
+      `nam/src/wavenet.rs` (módulo `neon`) que processa **4 amostras por vez** com `fmla` por
+      elemento (cada vetor de pesos é reaproveitado 4×), soma no head e 1×1 também em NEON;
+      caminho escalar mantido como referência (`set_force_generic`). Estimativa teórica do Full:
+      ~2,6k `fmla`/amostra ≈ 0,5 µs/amostra a 2,4 GHz (hoje 10,8 µs), a confirmar. O `nambench`
+      agora (1) compara NEON × escalar no próprio aparelho (erro máx ~4e-7 no QEMU), (2) mede os
+      dois caminhos, (3) mede 1 a 4 instâncias do Full em série na mesma thread. Os 6 testes do PC
+      cobrem o layout com enchimento. **Ainda não feito:** ler o clock real do ARM (mailbox
+      `GET_CLOCK_RATE`) e conferir os atributos de cache das páginas de usuário.
+    - **Resultado NEON no Pi 500 (2026-11-28; contador 54 MHz; Mesa = JCM800; verificação NEON ×
+      escalar ok no hardware, erro máx ~4e-7):**
+
+      | Caminho | Submodelo | Mediana por bloco de 64 | % do orçamento | µs/amostra |
+      |---|---|---|---|---|
+      | NEON | Lite (4 canais c/ enchimento) | 182,9 µs | 13,7% | 2,86 |
+      | NEON | Full (8 canais) | 479,9 µs | 36,0% | 7,50 |
+      | escalar | Lite | 417,3 µs | 31,3% | 6,52 |
+      | escalar | Full | 709,6 µs | 53,2% | 11,1 |
+
+      Pior caso ≈ mediana (sem jitter), tempo por amostra igual para blocos de 64/128/256.
+      Full em série (bloco 64): 1 = 36%, 2 = 72%, 3 = 108%, 4 = 145% (linear): **no máximo 2
+      Full por core** nesta versão. *Ganho do NEON só 1,5× (Full) e 2,3× (Lite), muito abaixo do
+      esperado (~10×):* a contagem de instruções do núcleo (136 `fmla` na função do Full, 64 por
+      passo de convolução, 4 amostras por vez) prevê ~0,7 µs/amostra, 10× menos que o medido.
+      Descartado: cache das páginas de usuário (MAIR 0xFF, write-back, inner shareable) e custo
+      fixo por bloco (o tempo por amostra não muda com o tamanho do bloco). Suspeita principal: clock
+      do ARM baixo no bare metal. O boot agora imprime "Clock ARM" (atual e máximo, via mailbox) e,
+      se estiver abaixo do máximo, pede o máximo; o `nambench` repete a linha no topo.
+    - **Clock do ARM (2026-11-28, medido no Pi 500):** o firmware informou **1500 MHz** (máx.
+      2400) no bare metal; o kernel pediu o máximo e a resposta foi "ficou 2400 MHz", **mas os tempos
+      do benchmark não mudaram em nada** (Full NEON 479,6 µs, igual aos 479,9 de antes). Então ou
+      o pedido não tem efeito real, ou o gargalo não é o clock da CPU. Para separar, o `nambench`
+      ganhou a **calibração** (cadeia de somas dependentes = GHz efetivos; 8 `fmla` independentes =
+      pico NEON em GMAC/s; leitura sequencial NEON de 16 KiB a 4 MiB = banda de L1/L2/L3). Rodar e
+      comparar: se o GHz efetivo for 1,5, o pedido de clock não vale (investigar `arm_freq` /
+      `arm_boost` no config.txt); se for 2,4 e o pico NEON for ~19 GMAC/s, o gargalo está no
+      meu laço (memória/latência), não na CPU.
+    - **Calibração no Pi 500 (2026-11-28) e CAUSA da lentidão:** CPU efetiva **2,40 GHz** (o pedido
+      de clock funcionou; o `Clock ARM` do boot é 1500 → 2400 MHz) e pico NEON **19,2 GMAC/s** (= 8 ×
+      GHz, o teórico). Mas a leitura sequencial NEON deu **3 GB/s para 16 KiB a 4 MiB**, igual no L1 e
+      na DRAM. Causa (vista no disassembly): o alvo `aarch64-unknown-none` vem com `+strict-align` e
+      o LLVM expande **cada `vld1q_f32`/`vst1q_f32` em `ldrb`/`strb` + shifts + `str`/`ldr q` pela
+      pilha**; o código não era limitado por clock nem por cache, e sim por essas cargas de bytes.
+      Correção: `rustflags = ["-C", "target-feature=-strict-align"]` em `[target.aarch64-unknown-none]`
+      no `.cargo/config.toml` (só o `nambench`; o kernel softfloat segue com strict-align; programas de
+      usuário rodam com MMU e cache ligados, onde acesso desalinhado a memória Normal é permitido).
+      Efeito: `ldrb` no binário 5.571 → 255, binário 33,9k → 17,1k instruções. **Aviso do rustc:**
+      `strict-align` como `-Ctarget-feature` é "unstable... will become a hard error"
+      (rust-lang/rust#162235): se quebrar numa versão futura, usar alvo customizado/nightly ou
+      alinhar os dados e usar `ptr.read` alinhado. Falta medir no Pi.
+    - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
+      teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
+      fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera
+      (usado pelo `demo_nambench`). Depois de fechar, o `screenshot` (tecla 2) captura o resultado.
+    - **Nota FP:** `boot.s` já liga `CPACR_EL1.FPEN`, mas o **TrapFrame não salva v0–v31**: só pode
+      haver 1 tarefa usando FP por vez (ok para o benchmark; para a cadeia de áudio R2.7c é preciso
+      salvar/restaurar FP no contexto). Por isso só o `nambench` é hardfloat.
+    - *Como medir:* primeiro um **inferidor de referência** em `f32` escalar, depois com NEON.
+      Processar blocos de 64/128/256 amostras a 48 kHz (e 44,1 kHz) com um sinal sintético, lendo
+      o contador de ciclos (`CNTPCT_EL0`) em volta de cada bloco.
+      Medir média, **pior caso** (p99/máx.) e uso em % do orçamento de tempo do bloco (bloco de N
+      amostras = N/48000 s). Em um core dedicado e com todos os cores ocupados.
+    - *Critério de sucesso:* pior caso < 50% do orçamento do bloco (sobra para IR, EQ e o resto da
+      cadeia). Em 1 core, e depois quantos modelos cabem em paralelo.
+    - *Validação de correção:* comparar a saída com a do NeuralAmpModelerCore no PC (mesmo arquivo
+      de entrada); erro máximo pequeno (ex. < 1e-4).
+    - *Entrega:* tabela modelo × (média, pior caso, % do orçamento) no PLAN, e decisão de quais tipos
+      de NAM o LeanOS suporta.
+  - **R2.7b Convolução de IR:** FFT particionada, 48 kHz, IRs de até ~1 s; medir da mesma forma.
+  - **R2.7c Cadeia de efeitos:** noise gate → NAM → IR → EQ/volume, com o MIDImix/D6 nos controles.
+    Depende de R2.3 (áudio pela Quantum ES 2).
+
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.
 > Vale guardar essas saídas em `docs/usb/`.

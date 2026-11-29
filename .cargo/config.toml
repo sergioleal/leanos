@@ -2,3 +2,10 @@
 # AArch64 sem sistema operacional e sem registradores de ponto flutuante no kernel.
 # Este alvo já liga +strict-align (obrigatório enquanto a MMU está desligada).
 target = "aarch64-unknown-none-softfloat"
+
+# Programas hardfloat (nambench). Rodam com a MMU e os caches ligados, onde acesso desalinhado
+# a memoria Normal e permitido. O alvo aarch64-unknown-none vem com +strict-align, e com ele o
+# LLVM expande CADA carga/gravacao NEON de 16 bytes em ldrb/strb + shifts (medido no Pi 500:
+# leitura sequencial a 3 GB/s mesmo no L1). O kernel (softfloat) continua com strict-align.
+[target.aarch64-unknown-none]
+rustflags = ["-C", "target-feature=-strict-align"]

@@ -40,6 +40,16 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     }
     println!("CPU        : {}, EL{} (entrou em EL{})", arch::cpu_name(), arch::current_el(), boot_el);
     println!("Timer      : {} Hz", timer::frequency());
+    // Clock do ARM: no bare metal o firmware pode deixar a CPU abaixo do maximo (quem sobe
+    // e o Linux, pelo cpufreq). Mostra o valor e, se estiver abaixo do maximo, pede o maximo.
+    match drivers::mailbox::arm_clock() {
+        Some((cur, max)) if cur < max => match drivers::mailbox::set_arm_clock(max) {
+            Some(now) => println!("Clock ARM  : {} MHz (max {} MHz) -> pedi o maximo, ficou {} MHz", cur / 1_000_000, max / 1_000_000, now / 1_000_000),
+            None => println!("Clock ARM  : {} MHz (max {} MHz), o pedido de subir falhou", cur / 1_000_000, max / 1_000_000),
+        },
+        Some((cur, max)) => println!("Clock ARM  : {} MHz (max {} MHz)", cur / 1_000_000, max / 1_000_000),
+        None => println!("Clock ARM  : o firmware nao respondeu"),
+    }
 
     // --- Fase 3: memória ---------------------------------------------
     let fb = console::framebuffer_region();
@@ -155,6 +165,8 @@ impl Front {
     }
     fn program(self) -> (&'static str, &'static str) {
         match self {
+            // demo_nambench: o benchmark NAM toma o lugar do menu (testa no QEMU).
+            Front::Menu if cfg!(feature = "demo_nambench") => ("/BIN/NAMBENCH", "nambench"),
             Front::Menu => ("/BIN/HOME", "home"),
             Front::Shell => ("/BIN/SH", "sh"),
         }
@@ -165,7 +177,8 @@ impl Front {
 fn start_front(front: &mut Front) -> Option<u64> {
     for _ in 0..2 {
         let (path, name) = front.program();
-        match fs::read_file(path).and_then(|img| task::spawn_user(name, &img, b"")) {
+        let args: &[u8] = if cfg!(feature = "demo_nambench") { b"n=20 nowait" } else { b"" };
+        match fs::read_file(path).and_then(|img| task::spawn_user(name, &img, args)) {
             Ok(pid) => return Some(pid),
             Err(e) => {
                 println!("Sistema    : falhou ao iniciar {path}: {e}");

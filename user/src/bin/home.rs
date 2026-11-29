@@ -3,7 +3,7 @@
 //! O D6 mostra os aplicativos disponíveis; apertar uma tecla abre o aplicativo, que
 //! passa a mostrar no D6 os comandos dele, e toda tela tem uma tecla "Menu" que volta
 //! para cá. TODA a navegação entre aplicativos é pelo D6; só quando o D6 não está
-//! ligado o teclado serve de plano B (1-4 abrem, r reinicia, o desliga).
+//! ligado o teclado serve de plano B (1-5 abrem, r reinicia, o desliga).
 //!
 //! Antes de desenhar o menu, ele guarda uma cópia da última tela do aplicativo que
 //! acabou de fechar: é a imagem que o app de screenshot captura.
@@ -31,11 +31,12 @@ macro_rules! icon {
     };
 }
 
-const APPS: [App; 4] = [
+const APPS: [App; 5] = [
     App { name: "Calculadora", path: "/BIN/CALC", pos: 0, icon: icon!("launch_calc"), keeps_screen: false },
     App { name: "Screenshot", path: "/BIN/SHOT", pos: 1, icon: icon!("launch_shot"), keeps_screen: true },
     App { name: "Monitor MIDI", path: "/BIN/MIDIMON", pos: 2, icon: icon!("launch_midi"), keeps_screen: false },
     App { name: "Shell (manutencao)", path: "/BIN/SH", pos: 3, icon: icon!("launch_shell"), keeps_screen: false },
+    App { name: "NAM bench", path: "/BIN/NAMBENCH", pos: 4, icon: icon!("launch_nambench"), keeps_screen: false },
 ];
 const POS_REBOOT: usize = 13;
 const POS_OFF: usize = 14;
@@ -71,7 +72,7 @@ fn draw(deck: bool, msg: &str) {
     if deck {
         println!(" D6: conectado");
     } else {
-        println!(" D6: ausente (ligue-o numa porta USB). Plano B pelo teclado: 1-4 abre, r reinicia, o desliga.");
+        println!(" D6: ausente (ligue-o numa porta USB). Plano B pelo teclado: 1-5 abre, r reinicia, o desliga.");
     }
     let mut buf = [0u8; 512];
     let midi = ulib::midi_list(&mut buf).lines().count();
@@ -131,7 +132,7 @@ fn main() {
         if let Some(c) = ulib::try_getchar() {
             if !ulib::deck_present() {
                 pressed_pos = match c {
-                    b'1'..=b'4' => Some((c - b'1') as usize),
+                    b'1'..=b'5' => Some((c - b'1') as usize),
                     b'r' | b'R' => Some(POS_REBOOT),
                     b'o' | b'O' => Some(POS_OFF),
                     _ => pressed_pos,
