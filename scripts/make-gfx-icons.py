@@ -31,6 +31,19 @@ def mode_icon():
     return im.rotate(180)
 
 
+def bench_icon():
+    """Tecla "Bench": mede a velocidade de escrita na tela (tela cheia e 100x100)."""
+    im = Image.new("RGB", (100, 100), (110, 60, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    for i, h in enumerate((14, 26, 38, 50)):  # barras do "medidor"
+        d.rectangle([14 + i * 18, 58 - h, 26 + i * 18, 58], fill=(255, 200, 80))
+    f = font(22)
+    d.text(((100 - d.textlength("Bench", font=f)) / 2, 66), "Bench", font=f, fill=(255, 255, 255))
+    return im.rotate(180)
+
+
 if __name__ == "__main__":
-    mode_icon().save(OUT / "gfxdemo_mode.jpg", quality=90)
-    print("gerado", OUT / "gfxdemo_mode.jpg")
+    for name, icon in (("gfxdemo_mode", mode_icon()), ("gfxdemo_bench", bench_icon())):
+        icon.save(OUT / (name + ".jpg"), quality=90)
+        print("gerado", OUT / (name + ".jpg"))

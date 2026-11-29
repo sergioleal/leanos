@@ -34,7 +34,9 @@ $checks = @(
     @('gfx: biblioteca carregada',     '[shlib] gfx: carregada'),
     @('gfx: mapeada no app',           '[shlib] gfx: mapeada no processo'),
     @('gfx: app entrou no modo grafico', '[gfxdemo] modo grafico'),
-    @('gfx: redesenho parcial (retangulos sujos)', 'redesenho parcial')
+    @('gfx: redesenho parcial (retangulos sujos)', 'redesenho parcial'),
+    @('gfx: redesenho tela cheia', 'redesenho tela cheia'),
+    @('gfx: bench da escrita na tela', '[gfxdemo] BENCH tela')
 )
 $bad = 0
 foreach ($c in $checks) {

@@ -285,9 +285,10 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     // Modo gráfico: abre o app de exemplo (biblioteca /LIB/GFX) e o deixa rodando; a tela final
     // capturada pelo teste precisa ser o desenho dele (STP 20 apagar, 21 menu).
     (21, 6),  // menu: abre o gfxdemo
+    (22, 0),  // gfxdemo: tecla Modo (o padrao e o redesenho parcial; passa a tela cheia)
     (22, 14), // gfxdemo: Menu (sai do modo grafico: o console volta a desenhar)
-    (24, 6),  // menu: abre o gfxdemo de novo (biblioteca ja carregada)
-    (25, 0),  // gfxdemo: tecla Modo (passa a redesenhar so o que muda) e o deixa rodando
+    (24, 6),  // menu: abre o gfxdemo de novo (biblioteca ja carregada; redesenho parcial)
+    (25, 1),  // gfxdemo: tecla Bench (mede a escrita na tela) e o deixa rodando
 ];
 
 #[cfg(feature = "demo_deck")]
