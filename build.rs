@@ -15,9 +15,26 @@ fn main() {
     // Programas de usuário embutidos no kernel (compilados antes pelo scripts/build.ps1).
     let user = format!("{dir}/target/user/aarch64-unknown-none-softfloat/release");
     println!("cargo:rustc-env=USER_BIN_DIR={user}");
-    for prog in ["home", "calc", "shot", "sh", "midimon", "deck", "hello", "spin", "crash", "eco", "ls", "cat", "nambench", "tela2"] {
-        println!("cargo:rerun-if-changed={user}/{prog}");
+    // A lista vem dos arquivos de user/src/bin/*.rs: um programa novo entra sozinho no
+    // /BIN embutido (e nos scripts, que leem a mesma pasta).
+    let mut progs: Vec<String> = std::fs::read_dir(format!("{dir}/user/src/bin"))
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str()?.strip_suffix(".rs").map(String::from))
+        .collect();
+    progs.sort();
+    let mut table = String::from("/// (nome em maiúsculas, executável ELF) — gerado pelo build.rs.
+pub const FILES: &[(&str, &[u8])] = &[
+");
+    for p in &progs {
+        table.push_str(&format!("    (\"{}\", include_bytes!(concat!(env!(\"USER_BIN_DIR\"), \"/{p}\"))),
+", p.to_uppercase()));
+        println!("cargo:rerun-if-changed={user}/{p}");
     }
+    table.push_str("];
+");
+    std::fs::write(format!("{out}/programs.rs"), table).unwrap();
+    println!("cargo:rerun-if-changed=user/src/bin");
     println!("cargo:rerun-if-changed=src/arch/boot.s");
     println!("cargo:rerun-if-changed=src/arch/vectors.s");
 }

@@ -80,8 +80,8 @@ usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `
 teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartão simulado com
 `python scripts/fat-check.py out/sd.img` (o `qemu-apps-test.ps1` já faz isso).
 
-Um programa novo precisa constar em TRÊS listas (por enquanto à mão): `src/fs/initramfs.rs`,
-`scripts/make-sd-image.ps1` e `scripts/sd-install.ps1`.
+A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho no `/BIN` embutido
+(`build.rs`), na imagem do cartão simulado e no `sd-install.ps1` (`scripts/programs.ps1`).
 
 ## Fora do framework (de propósito)
 
