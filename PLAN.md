@@ -427,15 +427,23 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   isso só gigabit), reset do PHY (GPIO do RP1), atrasos RGMII. App `rp1dbg` (fora do menu) lê/escreve registradores
   do RP1 (syscall `nic` 5/6) para descobrir isso. **Falta:** o teste no Pi, a configuração dos relógios do RP1,
   adaptadores USB, TLS/HTTPS, compartilhar a concessão DHCP entre apps.
-- **R2.10 Pilha de rede TCP/IP compartilhada (`/LIB/NET`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
-  apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
-  heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/LIB/GFX`: só entra no kernel e no
-  cartão se um app escolhido declara `//@ usa: net`. O kernel só fornece a placa crua (syscall `nic`, 30; posse
-  exclusiva por processo; `src/net`) com o driver virtio-net do QEMU virt; cliente `ulib::net`; exemplo
-  `netdemo`. `scripts/qemu-net-test.ps1`: DHCP, GET HTTP num servidor do PC e o gating (passa). Corrigido junto:
-  a `mailbox::call` travava no QEMU virt (sem VideoCore), e por isso a `virt` não subia desde o clock do ARM.
-  **Falta:** driver da Ethernet do RP1 (Cadence GEM, PHY BCM54213PE, relógios do RP1) para o Pi 500, e/ou de
-  adaptadores USB; TLS/HTTPS; compartilhar a concessão DHCP entre apps (hoje cada abertura refaz o DHCP).
+  **Resultado no Pi 500 (2026-11-29, só com o switch):** a GEM responde (MID 0x70109, relógio do RP1 já ligado); o PHY
+  só respondeu depois de pulsar **ETH_RST_N = GPIO 32 do RP1** (o driver faz isso sozinho); PHY BCM54213PE id
+  0x600d84a2; **link 1000 Mb/s full** com o switch (BMSR 0x796d, GBSR 0x2800). Ainda sem validar: envio/recebimento
+  de quadros e o DHCP (precisa de um servidor DHCP: MR3020 em modo WISP + switch).
+- **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
+  `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
+  guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`
+  ao reiniciar/desligar; depois do boot o primeiro `get` lê do cartão. calc, fc, shell e midimon migrados:
+  trocar de app pelo menu ou reiniciar não perde calculadora (memória/fita), pastas do fc, histórico do shell.
+  `qemu-apps-test.ps1` confere guardar/restaurar na RAM e, num segundo boot com o mesmo cartão, do cartão.
+- **R2.8 File Commander (`fc`)** ✅ (2026-11-29, QEMU ok e **confirmado no Pi 500**): gerenciador de arquivos no estilo
+  Norton Commander (tecla 6 do menu): dois painéis, ver texto/hex (64 KiB), copiar, mover/renomear,
+  criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).
+  Kernel: escrita no FAT32 (`src/fs/fat32.rs`: criar arquivo/pasta em qualquer diretório, apagar,
+  mover sem copiar dados, espaço livre), syscall `fs` (23), teclas F1-F10/Home/End/PgUp/PgDn/Del/Ins
+  no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
+  ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
   o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.
   Confirmado no Pi 500: painéis, D6/teclado e as operações de escrita no cartão físico funcionam.
 
