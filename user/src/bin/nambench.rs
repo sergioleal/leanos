@@ -341,13 +341,21 @@ fn load_or_synth(path: &str) -> (Model, &'static str) {
 
 /// `k` instancias do Full em serie (bloco 64), `runs` chamadas medidas. Espera `go_ms`
 /// (uptime) antes de medir, para os processos largarem juntos.
-fn run_worker(model: &Model, k: usize, runs: usize, f: u64, go_ms: u64) -> Stats {
+/// `k` instancias do submodelo maior (Full), bloco maximo 64.
+fn make_insts(model: &Model, k: usize) -> Vec<Nam> {
     let last = model.subs.len() - 1;
     let mut insts: Vec<Nam> = Vec::new();
     for _ in 0..k {
         let mut n = Nam::new(model, 64);
         n.select(last);
         insts.push(n);
+    }
+    insts
+}
+
+fn run_worker(insts: &mut [Nam], runs: usize, f: u64, go_ms: u64) -> Stats {
+    for n in insts.iter_mut() {
+        n.reset(); // estado zerado: a sequencia (e a soma) so depende do modelo e da entrada
     }
     let input = test_input(64);
     let mut out = vec![0.0f32; 64];
@@ -458,9 +466,15 @@ fn par_fpcheck(par: usize) {
 }
 
 /// Processo filho do teste paralelo.
-fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>) {
+fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool) {
     let (m, src) = load_or_synth(path);
-    let st = run_worker(&m, inst, runs, f, go);
+    let mut insts = make_insts(&m, inst);
+    let st = run_worker(&mut insts, runs, f, go);
+    if quiet {
+        // Devolve o resultado ao pai pelo codigo de saida: mediana em us (+1e9 se a soma diferir).
+        let bad = refsum.is_some_and(|r| r != st.sum);
+        ulib::exit(st.med as i64 + if bad { 1_000_000_000 } else { 0 });
+    }
     print_stats(&alloc::format!("proc {id} [{src}]"), inst, &st, m.sample_rate, refsum);
 }
 
@@ -468,7 +482,8 @@ fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64,
 fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
     println!("--- paralelo: {par} processos x {inst} Full = {} NAM Full ao mesmo tempo (bloco 64)", par * inst);
     let (m, src) = load_or_synth(path);
-    let alone = run_worker(&m, inst, runs, f, 0);
+    let mut insts = make_insts(&m, inst);
+    let alone = run_worker(&mut insts, runs, f, 0);
     print_stats(&alloc::format!("sozinho [{src}]"), inst, &alone, m.sample_rate, None);
     let go = ulib::uptime_ms() + 2500;
     let mut pids: Vec<u64> = Vec::new();
@@ -479,12 +494,63 @@ fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
             None => println!("  nao consegui iniciar o processo {i}"),
         }
     }
-    let mine = run_worker(&m, inst, runs, f, go);
+    let mine = run_worker(&mut insts, runs, f, go);
     print_stats("proc 0", inst, &mine, m.sample_rate, Some(alone.sum));
     for p in pids {
         ulib::wait(p);
     }
     println!("  todos terminaram.");
+}
+
+/// Varredura compacta da escala em paralelo: N processos x K Full, bloco 64. Para cada
+/// configuracao mostra a mediana do processo MAIS LENTO. Se a memoria for o gargalo, o custo
+/// por processo sobe quando mais cores trabalham juntos (e quando cada processo tem mais dados).
+/// Linha "Firmware" do kernel: temperatura, clock do ARM medido pelo firmware e flags de
+/// subtensao/estrangulamento (a CPU pode cair de 2,4 para 1,0 GHz sem aviso).
+fn fw_line(label: &str) {
+    let mut buf = [0u8; 1024];
+    if let Some(l) = ulib::sysinfo(&mut buf).lines().find(|l| l.starts_with("Firmware")) {
+        println!("  {label} {}", l.trim_start_matches("Firmware  : "));
+    }
+}
+
+fn par_sweep(path: &str, f: u64, runs: usize) {
+    let (m, _src) = load_or_synth(path);
+    let budget = 64.0 * 1e6 / m.sample_rate as f64;
+    println!("--- escala em paralelo (bloco 64; mediana do processo mais lento)");
+    println!("  procs x Full = total  mediana(us)  % do orcamento  somas");
+    let mut insts = make_insts(&m, 4);
+    for (par, inst) in [(1usize, 4usize), (2, 4), (4, 4), (4, 1), (4, 2)] {
+        fw_line(&alloc::format!("antes de {par}x{inst}:"));
+        let alone = run_worker(&mut insts[..inst], runs, f, 0);
+        let go = ulib::uptime_ms() + 1500;
+        let mut pids: Vec<u64> = Vec::new();
+        for i in 1..par {
+            let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} go={go} ref={:08x} {path}", alone.sum);
+            if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+                pids.push(p);
+            }
+        }
+        let mine = run_worker(&mut insts[..inst], runs, f, go);
+        let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
+        for p in pids {
+            match ulib::wait(p) {
+                Some(c) if c >= 0 => {
+                    worst = worst.max((c % 1_000_000_000) as f64);
+                    bad |= c >= 1_000_000_000;
+                }
+                _ => lost += 1,
+            }
+        }
+        println!(
+            "  {par} x {inst:>2}   = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
+            par * inst,
+            worst,
+            100.0 * worst / budget,
+            if bad { "DIFERENTES" } else { "iguais" },
+            if lost > 0 { " (processo perdido)" } else { "" }
+        );
+    }
 }
 
 fn main() {
@@ -497,6 +563,8 @@ fn main() {
     let mut wait = true;
     let mut only = false;
     let mut fpcheck = false;
+    let mut quiet = false;
+    let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
     let mut fpn = 16_000_000u64;
     let (mut par, mut inst) = (4usize, 4usize);
     let (mut worker, mut id, mut go, mut refsum) = (false, 0usize, 0u64, None::<u32>);
@@ -506,6 +574,8 @@ fn main() {
             wait = false; // testes automaticos: nao espera a tecla Menu no fim
         } else if tok == "only" {
             only = true; // so o teste paralelo (sem calibracao nem tabelas)
+        } else if tok == "quiet" {
+            quiet = true;
         } else if tok == "fpcheck" {
             fpcheck = true; // teste de integridade dos registradores NEON (sem modelo)
         } else if tok == "worker" {
@@ -517,8 +587,10 @@ fn main() {
             fpn = v.clamp(1, 1 << 24);
         } else if let Some(v) = num("par=") {
             par = (v as usize).min(8);
+            explicit = true;
         } else if let Some(v) = num("inst=") {
             inst = (v as usize).clamp(1, 8);
+            explicit = true;
         } else if let Some(v) = num("id=") {
             id = v as usize;
         } else if let Some(v) = num("go=") {
@@ -536,7 +608,7 @@ fn main() {
         if fpcheck {
             fp_worker(id, go, fpn);
         } else {
-            worker_main(names[0], f, runs, inst, id, go, refsum);
+            worker_main(names[0], f, runs, inst, id, go, refsum, quiet);
         }
         return;
     }
@@ -556,8 +628,10 @@ fn main() {
     if let Some(line) = ulib::dmesg(&mut log, 500).lines().find(|l| l.contains("Clock ARM")) {
         println!("{line}");
     }
+    fw_line("firmware:");
     if !only {
         calib(f);
+        fw_line("firmware apos a calibracao:");
     }
     println!("{runs} chamadas medidas por configuracao");
     let mut buf = vec![0u8; 256 * 1024];
@@ -580,9 +654,14 @@ fn main() {
         bench("sintetico", &synthetic_model(), f, runs);
     }
     if par > 0 {
-        par_test(names[0], f, runs, par, inst);
+        if explicit {
+            par_test(names[0], f, runs, par, inst);
+        } else {
+            par_sweep(names[0], f, runs);
+        }
         par_fpcheck(par.max(2)); // os registradores NEON sobrevivem a preempcao e migracao?
     }
+    fw_line("firmware (fim):");
     println!("fim.");
     if wait {
         wait_menu();

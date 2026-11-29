@@ -9,7 +9,11 @@
 
 use crate::board::MAILBOX_BASE;
 use core::ptr::{read_volatile, write_volatile};
+use crate::sync::SpinLock;
 use core::sync::atomic::{compiler_fence, Ordering};
+
+/// Serializa o acesso ao mailbox (varios cores podem consultar o firmware).
+static MAILBOX_LOCK: SpinLock<()> = SpinLock::new(());
 
 const READ: usize = 0x00;
 const STATUS: usize = 0x18;
@@ -69,9 +73,46 @@ pub fn set_arm_clock(hz: u32) -> Option<u32> {
     clock_tag(TAG_SET_CLOCK_RATE, CLOCK_ARM, hz)
 }
 
+const TAG_GET_TEMPERATURE: u32 = 0x0003_0006;
+const TAG_GET_THROTTLED: u32 = 0x0003_0046;
+const TAG_GET_CLOCK_MEASURED: u32 = 0x0003_0047;
+
+/// Temperatura do SoC em milésimos de grau Celsius (None se o firmware nao responder).
+pub fn temperature_millic() -> Option<u32> {
+    clock_tag(TAG_GET_TEMPERATURE, 0, 0)
+}
+
+/// Frequencia do ARM realmente medida pelo firmware, em Hz.
+pub fn arm_clock_measured() -> Option<u32> {
+    clock_tag(TAG_GET_CLOCK_MEASURED, CLOCK_ARM, 0)
+}
+
+/// Flags de estrangulamento (como `vcgencmd get_throttled`): bit 0 subtensao agora, bit 1 freq
+/// limitada agora, bit 2 estrangulado agora, bit 3 limite termico agora; bits 16-19 = o mesmo
+/// "ja ocorreu desde o boot".
+pub fn throttled() -> Option<u32> {
+    let mut b = Buffer([0; 64]);
+    let m = &mut b.0;
+    m[0] = 7 * 4;
+    m[1] = REQUEST;
+    m[2] = TAG_GET_THROTTLED;
+    m[3] = 4; // tamanho do buffer de valores
+    m[4] = 0;
+    m[5] = 0;
+    m[6] = TAG_END;
+    if !call(&mut b, CHANNEL_PROPERTY) || b.0[4] & 0x8000_0000 == 0 {
+        return None;
+    }
+    Some(b.0[5])
+}
+
 /// Envia o buffer ao firmware e espera a resposta.
 /// Retorna `true` se o firmware respondeu com sucesso.
 pub fn call(buf: &mut Buffer, channel: u32) -> bool {
+    MAILBOX_LOCK.lock(|_| call_locked(buf, channel))
+}
+
+fn call_locked(buf: &mut Buffer, channel: u32) -> bool {
     let addr = buf.0.as_mut_ptr() as usize;
     // O firmware só enxerga os primeiros 4 GiB, e os 4 bits baixos são o canal.
     debug_assert!(addr < 0x1_0000_0000 && addr & 0xF == 0);

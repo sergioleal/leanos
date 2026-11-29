@@ -313,7 +313,7 @@ fn sysinfo_text() -> String {
     alloc::format!(
         "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
          RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
-         Threads   : {}\nTeclados  : {}\nArquivos  : {}\n",
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\n",
         board::NAME,
         arch::cpu_name(),
         smp::online(),
@@ -327,5 +327,33 @@ fn sysinfo_text() -> String {
         task::count(),
         drivers::usb::keyboard_count(),
         if fs::is_mounted() { "cartao SD (FAT32)" } else { "so os programas embutidos" },
+        firmware_health(),
     )
+}
+
+/// Saude da placa segundo o firmware: temperatura, clock do ARM medido e flags de
+/// estrangulamento (subtensao, limite de frequencia, limite termico).
+fn firmware_health() -> String {
+    use crate::drivers::mailbox as mb;
+    let temp = mb::temperature_millic().map_or(String::from("?"), |m| alloc::format!("{}.{} C", m / 1000, m % 1000 / 100));
+    let clk = mb::arm_clock_measured().map_or(String::from("?"), |h| alloc::format!("{} MHz", h / 1_000_000));
+    let thr = match mb::throttled() {
+        None => String::from("?"),
+        Some(0) => String::from("nenhum"),
+        Some(f) => {
+            let names = [
+                (0, "SUBTENSAO agora"),
+                (1, "freq limitada agora"),
+                (2, "estrangulado agora"),
+                (3, "limite termico agora"),
+                (16, "subtensao ja ocorreu"),
+                (17, "freq limitada ja ocorreu"),
+                (18, "estrangulamento ja ocorreu"),
+                (19, "limite termico ja ocorreu"),
+            ];
+            let list: alloc::vec::Vec<&str> = names.iter().filter(|(bit, _)| f >> bit & 1 == 1).map(|&(_, n)| n).collect();
+            alloc::format!("{:#x} ({})", f, list.join(", "))
+        }
+    };
+    alloc::format!("{temp}, ARM medido {clk}, estrangulamento {thr}")
 }
