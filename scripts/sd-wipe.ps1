@@ -144,8 +144,9 @@ try {
     elseif ($style -ne 'MBR') { Set-Disk -Number $n -PartitionStyle MBR }
 
     $size = [math]::Min([int64]$SizeGB * 1GB, $p.Disk.Size - 1GB)
-    if ($letter) { $part = New-Partition -DiskNumber $n -Size $size -DriveLetter $letter -IsActive -MbrType FAT32 }
-    else { $part = New-Partition -DiskNumber $n -Size $size -AssignDriveLetter -IsActive -MbrType FAT32 }
+    # Deixa o Windows escolher a letra: depois do Clear-Disk a letra antiga (ex.: D:) ainda fica presa a um
+    # volume vazio do leitor, e pedi-la de volta dava "The requested access path is already in use".
+    $part = New-Partition -DiskNumber $n -Size $size -AssignDriveLetter -IsActive -MbrType FAT32
     $letter = [string]$part.DriveLetter
     Format-Volume -DriveLetter $letter -FileSystem FAT32 -NewFileSystemLabel $Label -Confirm:$false -Force | Out-Null
     Say "Particao FAT32 '$Label' criada em ${letter}:"
