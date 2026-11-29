@@ -273,10 +273,12 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (13, 2),  // Enter: sim
     (13, 0),  // cima: BIN
     (13, 2),  // Enter: o painel direito entra em /BIN
-    (13, 14), // Menu: sai (o estado é guardado)
+    (13, 1),  // baixo: primeiro arquivo
+    (13, 5),  // Ver: abre o visualizador
+    (13, 14), // Menu: sai com o visualizador aberto (o estado é guardado)
     // Estado dos apps: abrir de novo restaura (STP 14 apagar, 15 menu, 16 fc, 17 apagar, 18 menu,
     // 19 calculadora).
-    (15, 5),  // menu: abre o File Commander de novo (painel direito em /BIN)
+    (15, 5),  // menu: abre o File Commander de novo (o visualizador volta aberto)
     (16, 14), // fc: Menu
     (18, 0),  // menu: abre a Calculadora de novo
     (19, 10), // calculadora: Menu

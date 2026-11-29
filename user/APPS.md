@@ -91,8 +91,8 @@ fn load_state(&mut self, r: &mut StateReader) { self.cursor = r.get_u32(); self.
 - Não guarde ponteiros nem `&'static str`; guarde índices e textos. Estado transitório (diálogos, o que
   está na tela) não entra: o app redesenha a partir do estado em `on_start`.
 - Apps com laço próprio usam `ulib::state::save`/`load` direto (veja o `sh`). `ulib::state::clear()` esquece.
-- Hoje guardam estado: calc (memória, Ans, fita, o que estava sendo digitado), fc (pastas, seleção e
-  painel ativo), shell (pasta e histórico) e midimon (pausado).
+- Hoje guardam estado: calc (memória, Ans, fita, o que estava sendo digitado), fc (pastas, seleção, painel ativo e o visualizador aberto),
+  shell (pasta e histórico) e midimon (pausado).
 
 ## File Commander (`fc`)
 

@@ -359,6 +359,8 @@ struct Fc {
     free: Option<(u64, u64)>,
     view: View,
     quit: bool,
+    /// Estado restaurado: visualizador que estava aberto (arquivo, hex, linha de cima).
+    reopen: Option<(Path, bool, usize)>,
 }
 
 impl Fc {
@@ -378,6 +380,7 @@ impl Fc {
             free: None,
             view: View { path: Path::new(), len: 0, hex: false, top: 0, nlines: 0, truncated: false },
             quit: false,
+            reopen: None,
         };
         s.panels[0].path.push_str("/");
         s.panels[1].path.push_str("/BIN");
@@ -786,6 +789,11 @@ impl Fc {
             return;
         }
         let path = self.cur_path(e.name.as_str());
+        self.open_view_at(path, hex);
+    }
+
+    /// Abre o visualizador num arquivo (também usado para reabrir o que estava aberto).
+    fn open_view_at(&mut self, path: Path, hex: bool) {
         let buf = view_buf();
         let Some(len) = ulib::read_file(path.as_str(), &mut buf[..]) else {
             self.err("nao foi possivel ler o arquivo");
@@ -1094,7 +1102,7 @@ fn emit_bar(text: &str) {
 
 impl App for Fc {
     fn state_version(&self) -> u32 {
-        1
+        2
     }
     /// Painéis (pasta, seleção e rolagem) e qual está ativo: reabre exatamente onde estava.
     fn save_state(&self, w: &mut StateWriter) {
@@ -1104,6 +1112,14 @@ impl App for Fc {
             w.put_u16(p.sel as u16);
             w.put_u16(p.top as u16);
         }
+        // Visualizador aberto: arquivo, modo e posição.
+        let viewing = self.mode == Mode::Viewer;
+        w.put_bool(viewing);
+        if viewing {
+            w.put_str(self.view.path.as_str());
+            w.put_bool(self.view.hex);
+            w.put_u32(self.view.top as u32);
+        }
     }
     fn load_state(&mut self, r: &mut StateReader) {
         let active = (r.get_u8() as usize).min(1);
@@ -1111,9 +1127,12 @@ impl App for Fc {
         for s in saved.iter_mut() {
             *s = (Path::from_str(r.get_str()), r.get_u16() as usize, r.get_u16() as usize);
         }
+        let viewing = r.get_bool();
+        let view = if viewing { Some((Path::from_str(r.get_str()), r.get_bool(), r.get_u32() as usize)) } else { None };
         if r.failed() {
             return;
         }
+        self.reopen = view;
         self.active = active;
         for (p, (path, sel, top)) in self.panels.iter_mut().zip(saved) {
             if path.as_str().starts_with('/') {
@@ -1139,6 +1158,12 @@ impl App for Fc {
         print!("\x0c");
         self.reload_all();
         self.say("F1 = ajuda");
+        if let Some((path, hex, top)) = self.reopen.take() {
+            self.open_view_at(path, hex);
+            if self.mode == Mode::Viewer {
+                self.view.top = top.min(self.view_rows().saturating_sub(ROWS + 1));
+            }
+        }
         self.draw();
     }
     fn on_char(&mut self, c: u8) {

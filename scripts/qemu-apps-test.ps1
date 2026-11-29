@@ -39,11 +39,11 @@ foreach ($c in $checks) {
 }
 if ($serial -match 'ERRO:') { Write-Host "  FALHA  mensagem de erro do File Commander"; $bad++ }
 if ($serial -match 'panic') { Write-Host "  FALHA  panic na saida"; $bad++ }
-# O File Commander reaberto volta onde estava: o painel direito em /BIN.
+# O File Commander reaberto volta onde estava: com o visualizador aberto no mesmo arquivo.
 $m = [regex]::Matches($serial, '\[state\] fc: \d+ bytes restaurados')
 $i = if ($m.Count -gt 0) { $m[$m.Count - 1].Index } else { -1 }
-if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains(' /BIN ')) { Write-Host "  ok     estado: fc reabriu em /BIN" }
-else { Write-Host "  FALTA  estado: fc reabriu em /BIN"; $bad++ }
+if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains('Ver: /BIN/')) { Write-Host "  ok     estado: fc reabriu com o visualizador aberto" }
+else { Write-Host "  FALTA  estado: fc reabriu com o visualizador aberto"; $bad++ }
 # Segundo boot com o MESMO cartao: o estado gravado em /STATE volta do cartao (sem a RAM).
 $boot1 = Join-Path ([IO.Path]::GetTempPath()) 'leanos-boot1.img'
 Copy-Item (Join-Path $root 'out\sd.img') $boot1 -Force
