@@ -53,6 +53,12 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
 
 - Navegação entre apps é pelo D6; toda tela tem uma tecla **Menu** que volta ao `home`.
   O teclado vale sempre, com ou sem D6 (`q` volta ao menu).
+- **Todo app funciona com e sem o D6, e a tecla n do D6 = a tecla Fn do teclado**: F1..F12 são as teclas
+  1-12 e F13..F15 (ou Shift+F1..F3, já que quase nenhum teclado tem F13-F15) são as teclas 13-15; a 15
+  é o Menu (S-F3). O framework já converte F-tecla em `on_press(pos)` (`app::fkey_pos`/`fkey_name`),
+  então o app só trata `on_press` e nunca fica sem as funções quando não há D6. `on_char` recebe o resto do
+  teclado (letras, setas, Enter...) e serve para atalhos extras. Apps com laço próprio (home, sh, deck)
+  usam `app::fkey_pos` do mesmo jeito. Qualquer função do D6 deve existir também no teclado.
 - Teclas do D6 no teclado (plano B) e nas telas são sempre em **hexadecimal**, um caractere por
   tecla: posição+1 = 1-9, A-F (tecla 15 = F). Nunca exija dois dígitos.
 - Não apague a tela ao sair (o screenshot depende dela). `print!("\x0c")` limpa ao entrar.
