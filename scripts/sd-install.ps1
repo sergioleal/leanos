@@ -1,12 +1,17 @@
-# Instala o LeanOS num cartão SD do Raspberry Pi OS sem apagar o Linux:
+# Atualiza o cartao SD do Raspberry Pi OS com o LeanOS, sem apagar o Linux, a partir da
+# imagem local out\sdroot (monte-a com .\scripts\sd-stage.ps1). So copia o que mudou.
 #   config.txt (do Linux) -> config-linux.txt
-#   + config.txt do LeanOS, leanos.img e /BIN com os programas.
+#   + config.txt do LeanOS, leanos.img, /BIN e modelos .NBN, conforme out\sdroot.
 #
+#   .\scripts\sd-install.ps1 -Drive D: -DryRun    so mostra o que seria copiado/removido
 #   .\scripts\sd-install.ps1 -Drive D:            instala / atualiza o LeanOS
 #   .\scripts\sd-install.ps1 -Drive D: -Restore   volta a dar boot no Linux
+#   .\scripts\sd-install.ps1 -Drive D: -Stage     monta a imagem local (com build) antes
 param(
     [Parameter(Mandatory)] [string]$Drive,
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$DryRun,
+    [switch]$Stage
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -22,32 +27,65 @@ $cfgRust = Join-Path $d 'config-leanos.txt'
 
 if ($Restore) {
     if (-not (Test-Path $cfgLinux)) { throw "config-linux.txt nao existe; nada a restaurar" }
+    if ($DryRun) { Write-Host '[dry-run] config.txt do LeanOS -> config-leanos.txt; config-linux.txt -> config.txt'; return }
     if (Test-Path $cfg) { Move-Item $cfg $cfgRust -Force }
     Move-Item $cfgLinux $cfg
     Write-Host "Pronto: o cartao volta a iniciar o Raspberry Pi OS. (config do LeanOS guardado em config-leanos.txt)"
     return
 }
 
-# Guarda o config.txt do Linux (só se ainda não foi guardado e se não for o nosso).
+# Nao grava enquanto outra sessao remonta a imagem local (nem duas gravacoes ao mesmo tempo).
+$lock = New-Object System.Threading.Mutex($false, 'Global\LeanOSSdroot')
+if (-not $lock.WaitOne(120000)) { throw 'outra sessao esta mexendo em out\sdroot ou gravando o cartao' }
+try {
+if ($Stage) { & (Join-Path $PSScriptRoot 'sd-stage.ps1') -Build }
+$src = Join-Path $root 'out\sdroot'
+if (-not (Test-Path (Join-Path $src 'MANIFEST.txt'))) { throw 'imagem local nao existe: rode .\scripts\sd-stage.ps1 -Build (ou use -Stage)' }
+Write-Host (Get-Content (Join-Path $src 'MANIFEST.txt') -TotalCount 1)
+
+# Guarda o config.txt do Linux (so se ainda nao foi guardado e se nao for o nosso).
 if ((Test-Path $cfg) -and -not (Test-Path $cfgLinux)) {
-    if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos.img') { Move-Item $cfg $cfgLinux }
+    if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos.img') {
+        if ($DryRun) { Write-Host '[dry-run] config.txt do Linux -> config-linux.txt' } else { Move-Item $cfg $cfgLinux }
+    }
 }
-Copy-Item (Join-Path $root 'sdcard\config.txt') $cfg -Force
-Copy-Item (Join-Path $root 'out\leanos.img') (Join-Path $d 'leanos.img') -Force
-# O projeto se chamava RustOS: remove a imagem antiga, se ainda estiver no cartão.
-Remove-Item (Join-Path $d 'rustos.img') -ErrorAction SilentlyContinue
 
-$bin = Join-Path $d 'BIN'
-New-Item -ItemType Directory -Force $bin | Out-Null
-$userDir = Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release'
-. (Join-Path $PSScriptRoot 'programs.ps1')
-foreach ($p in Get-ProgramNames) {
-    Copy-Item (Join-Path $userDir $p) (Join-Path $bin $p.ToUpper()) -Force
+# Sincroniza: copia so o que e novo ou mudou (tamanho, depois SHA-256). MANIFEST.txt fica so no PC.
+$changed = 0; $same = 0
+foreach ($f in Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne 'MANIFEST.txt' }) {
+    $rel = $f.FullName.Substring($src.Length + 1)
+    $dest = Join-Path $d $rel
+    $igual = (Test-Path $dest) -and ((Get-Item $dest).Length -eq $f.Length) -and
+             ((Get-FileHash $dest -Algorithm SHA256).Hash -eq (Get-FileHash $f.FullName -Algorithm SHA256).Hash)
+    if ($igual) { $same++; continue }
+    $changed++
+    $acao = if (Test-Path $dest) { 'atualiza' } else { 'novo' }
+    Write-Host ("  {0,-8} {1}" -f $acao, $rel)
+    if (-not $DryRun) {
+        $dir = Split-Path $dest
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+        Copy-Item $f.FullName $dest -Force
+    }
 }
-# Modelos NAM convertidos (models\nam\*.nbn, fora do git) para o nambench: viram /MESA.NBN etc.
-foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue) {
-    Copy-Item $m.FullName (Join-Path $d $m.Name.ToUpper()) -Force
-}
-Set-Content (Join-Path $d 'LEIAME.TXT') "Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500." -Encoding ascii
 
-Write-Host "Pronto: LeanOS instalado em $d. Para voltar ao Linux: .\scripts\sd-install.ps1 -Drive $Drive -Restore"
+# Remove do cartao o que o LeanOS nao tem mais: programas antigos em /BIN e a imagem do nome antigo.
+$removed = 0
+$binSrc = Join-Path $src 'BIN'
+foreach ($old in Get-ChildItem (Join-Path $d 'BIN') -File -ErrorAction SilentlyContinue) {
+    if (-not (Test-Path (Join-Path $binSrc $old.Name))) {
+        $removed++
+        Write-Host ("  remove   BIN\{0}" -f $old.Name)
+        if (-not $DryRun) { Remove-Item $old.FullName -Force }
+    }
+}
+foreach ($legacy in 'rustos.img') {
+    $p = Join-Path $d $legacy
+    if (Test-Path $p) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Force } }
+}
+
+$prefix = if ($DryRun) { '[dry-run] ' } else { '' }
+Write-Host ("{0}{1} copiado(s), {2} igual(is), {3} removido(s)." -f $prefix, $changed, $same, $removed)
+if (-not $DryRun) {
+    Write-Host "Pronto: LeanOS atualizado em $d. Ejete o cartao antes de tirar. Voltar ao Linux: .\scripts\sd-install.ps1 -Drive $Drive -Restore"
+}
+} finally { $lock.ReleaseMutex() }

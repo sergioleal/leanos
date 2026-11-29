@@ -1,0 +1,65 @@
+# Monta a "imagem local" do cartao: out\sdroot\ e uma copia exata do que o LeanOS poe na
+# particao FAT do cartao SD (config.txt, leanos.img, BIN\, modelos .NBN, LEIAME.TXT), mais
+# o MANIFEST.txt (tamanho, SHA-256 e caminho de cada arquivo, e o commit de origem).
+# Nada aqui toca o cartao: o sd-install.ps1 so sincroniza esta pasta com ele.
+#
+#   .\scripts\sd-stage.ps1           monta a partir do que ja esta compilado
+#   .\scripts\sd-stage.ps1 -Build    roda scripts\build.ps1 (pi500) antes
+#
+# Pode abrir out\sdroot no Explorer para conferir o que vai para o cartao.
+param([switch]$Build)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$stage = Join-Path $root 'out\sdroot'
+
+# Uma sessao por vez mexe na imagem local (varias sessoes trabalham neste repositorio).
+$lock = New-Object System.Threading.Mutex($false, 'Global\LeanOSSdroot')
+if (-not $lock.WaitOne(120000)) { throw 'outra sessao esta mexendo em out\sdroot ha mais de 2 min' }
+try {
+
+if ($Build) {
+    & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500
+    if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 falhou' }
+}
+
+$img = Join-Path $root 'out\leanos.img'
+$userDir = Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release'
+if (-not (Test-Path $img)) { throw 'out\leanos.img nao existe: rode .\scripts\sd-stage.ps1 -Build' }
+. (Join-Path $PSScriptRoot 'programs.ps1')
+
+# Recria a pasta do zero, para nao sobrar arquivo antigo.
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Force (Join-Path $stage 'BIN') | Out-Null
+
+Copy-Item (Join-Path $root 'sdcard\config.txt') (Join-Path $stage 'config.txt')
+Copy-Item $img (Join-Path $stage 'leanos.img')
+foreach ($p in Get-ProgramNames) {
+    $src = Join-Path $userDir $p
+    if (-not (Test-Path $src)) { throw "programa nao compilado: $src (rode com -Build)" }
+    Copy-Item $src (Join-Path $stage ('BIN\' + $p.ToUpper()))
+}
+# Modelos NAM convertidos (models\nam\*.nbn, fora do git): viram /MESA.NBN etc.
+foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue) {
+    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
+}
+# Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
+$extra = Join-Path $root 'sdcard\files'
+if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
+Set-Content (Join-Path $stage 'LEIAME.TXT') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
+
+# Manifesto: o que esta na imagem local e de que commit saiu.
+$commit = (& git -C $root rev-parse --short HEAD 2>$null)
+$dirty = if ((& git -C $root status --porcelain 2>$null)) { ' (com alteracoes nao commitadas)' } else { '' }
+$lines = @("# imagem local do cartao LeanOS - commit $commit$dirty - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+$files = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -ne 'MANIFEST.txt' } | Sort-Object FullName
+foreach ($f in $files) {
+    $rel = $f.FullName.Substring($stage.Length + 1)
+    $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+    $lines += ('{0,9}  {1}  {2}' -f $f.Length, $h.Substring(0, 16), $rel)
+}
+Set-Content (Join-Path $stage 'MANIFEST.txt') $lines -Encoding ascii
+
+$total = ($files | Measure-Object Length -Sum).Sum
+Write-Host ("Imagem local pronta: out\sdroot ({0} arquivos, {1:N0} bytes, commit {2}{3})" -f $files.Count, $total, $commit, $dirty)
+Write-Host 'Para gravar no cartao: .\scripts\sd-install.ps1 -Drive D:  (use -DryRun para so ver o que mudaria)'
+} finally { $lock.ReleaseMutex() }

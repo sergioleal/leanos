@@ -51,10 +51,15 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
 ## Rodar no Raspberry Pi 500
 
 1. Grave um cartão com o Raspberry Pi OS Lite (Raspberry Pi Imager) e coloque-o no PC.
-2. Instale o LeanOS na partição `bootfs` (o Linux continua lá; `-Restore` volta para ele):
+2. Monte a imagem local do cartão (`out\sdroot`, com `MANIFEST.txt`) e sincronize-a com a partição
+   `bootfs` (o Linux continua lá; `-Restore` volta para ele). O `sd-install.ps1` é o único que grava
+   no cartão e só copia o que mudou:
 
    ```powershell
+   .\scripts\sd-stage.ps1 -Build
+   .\scripts\sd-install.ps1 -Drive D: -DryRun   # só mostra o que mudaria
    .\scripts\sd-install.ps1 -Drive D:
+   .\scripts\sd-eject.ps1 -Drive D:        # descarrega o cache e ejeta, sem o Explorer
    ```
 
 3. Ligue o Pi com o monitor no HDMI0. O boot abre o **menu** (`home`), que é comandado pelo
