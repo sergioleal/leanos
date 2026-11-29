@@ -62,19 +62,23 @@ $setores = [int64]($part.Size / 512)
 
 # Ferramenta e pacote (feitos sem administrador).
 $exe = Join-Path $root 'store\target\x86_64-pc-windows-msvc\release\storepack.exe'
-if (-not $PSCommandPath -or $true) {
-    & cargo build --release --manifest-path (Join-Path $root 'store\Cargo.toml') 2>&1 | ForEach-Object { if ($_ -match '^(error|warning: unused)') { Write-Host $_ } }
-    if (-not (Test-Path $exe)) { throw 'storepack nao compilou (cargo build --release --manifest-path store\Cargo.toml)' }
+# No PowerShell 5.1 o stderr de programa nativo vira erro fatal com 'Stop': roda com 'Continue' e olha o codigo de saida.
+function Invoke-Native([scriptblock]$cmd) {
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & $cmd 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $old }
+    $out
 }
+$cargoOut = Invoke-Native { cargo build --release --quiet --target x86_64-pc-windows-msvc --manifest-path (Join-Path $root 'store\Cargo.toml') }
+if (-not (Test-Path $exe)) { $cargoOut | Select-Object -First 15 | ForEach-Object { Write-Host $_ }; throw 'storepack nao compilou (cargo build --release --target x86_64-pc-windows-msvc --manifest-path store\Cargo.toml)' }
 if (-not $Pkg) {
     if (-not $Dados) { throw 'informe -Dados <pasta de dados do VSTBoard> ou -Pkg <arquivo.pkg>' }
     $Pkg = Join-Path $root 'out\store\data.pkg'
     New-Item -ItemType Directory -Force (Split-Path $Pkg) | Out-Null
-    & $exe import $Dados $Pkg
+    Invoke-Native { & $exe import $Dados $Pkg } | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw 'storepack import falhou' }
 }
 if (-not (Test-Path $Pkg)) { throw "pacote nao existe: $Pkg" }
-& $exe verify $Pkg
+Invoke-Native { & $exe verify $Pkg } | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) { throw "pacote invalido: $Pkg" }
 $pkgMiB = [math]::Round((Get-Item $Pkg).Length / 1MB, 1)
 
@@ -87,7 +91,7 @@ $alvo = "\\.\PhysicalDrive$n"
 $extra = @(); if ($Formata) { $extra += '--formata' }
 
 if ($DryRun) {
-    if ($isAdmin) { & $exe write $alvo $setores $Pkg --base-setor $off --dry @extra }
+    if ($isAdmin) { Invoke-Native { & $exe write $alvo $setores $Pkg --base-setor $off --dry @extra } | ForEach-Object { Write-Host $_ } }
     else { Say '[dry-run] (sem administrador nao leio o cartao: o superbloco existente so e conferido na gravacao)' }
     Say '[dry-run] nada foi gravado.'
     return
@@ -113,8 +117,7 @@ try {
     }
     # Elevado: o Windows nao deixa escrever num disco com volume montado em cima dos setores; a
     # particao 0xDA nao tem volume, entao a escrita direta nela e aceita.
-    $r = & $exe write $alvo $setores $Pkg --base-setor $off @extra 2>&1
-    $r | ForEach-Object { Say "$_" }
+    Invoke-Native { & $exe write $alvo $setores $Pkg --base-setor $off @extra } | ForEach-Object { Say "$_" }
     if ($LASTEXITCODE -ne 0) { throw 'storepack write falhou' }
     Say '[STORE-OK]'
 } finally { $lock.ReleaseMutex() }

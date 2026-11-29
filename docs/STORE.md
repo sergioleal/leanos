@@ -181,8 +181,8 @@ storepack info|verify <arq.pkg>
 storepack region <saida.img> <arq.pkg> [pkg_mib=512] [log_metade_setores=32768]  # imagem da região, para teste
 ```
 
-`cargo build --manifest-path store/Cargo.toml` (o `store/.cargo/config.toml` troca o alvo aarch64 da raiz
-pelo do host). Dependência: só `toml` (ferramenta do PC, atrás da feature `vstboard`); o leitor/log `no_std`
+`cd store; cargo build` (o `store/.cargo/config.toml` troca o alvo aarch64 da raiz pelo do host; de fora da
+pasta `store`, passe `--target x86_64-pc-windows-msvc`, como faz o `sd-store.ps1`). Dependência: só `toml` (ferramenta do PC, atrás da feature `vstboard`); o leitor/log `no_std`
 não depende de nada.
 
 ## 8. Falta para integrar ao kernel
