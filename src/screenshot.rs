@@ -142,7 +142,7 @@ fn bmp_fill(offset: usize, buf: &mut [u8]) {
 pub fn begin() -> Result<usize, &'static str> {
     let (w, h) = size().ok_or("nao ha tela guardada")?;
     let total = bmp_size(w, h);
-    fs::create_begin("SCR", "BMP", total).map_err(|e| {
+    fs::create_begin(crate::task::current_id(), "SCR", "BMP", total).map_err(|e| {
         set_error(e);
         e
     })?;
@@ -151,7 +151,7 @@ pub fn begin() -> Result<usize, &'static str> {
 
 /// Etapa 2 (repetir): grava mais um pedaço. Retorna (bytes gravados, total).
 pub fn step() -> Result<(usize, usize), &'static str> {
-    fs::create_step(&mut |offset, buf| bmp_fill(offset, buf)).map_err(|e| {
+    fs::create_step(crate::task::current_id(), &mut |offset, buf| bmp_fill(offset, buf)).map_err(|e| {
         set_error(e);
         e
     })
@@ -159,7 +159,7 @@ pub fn step() -> Result<(usize, usize), &'static str> {
 
 /// Etapa 3: conclui. Retorna o número do arquivo (SCR00007.BMP -> 7).
 pub fn finish() -> Result<u32, &'static str> {
-    fs::create_finish().map_err(|e| {
+    fs::create_finish(crate::task::current_id()).map_err(|e| {
         set_error(e);
         e
     })

@@ -36,43 +36,76 @@ impl BlockDevice for Sdhci {
 
 static FS: SpinLock<Option<Fat32<Sdhci>>> = SpinLock::new(None);
 
-/// Arquivo novo sendo gravado em etapas (veja `Fat32::begin_file`).
-static JOB: SpinLock<Option<fat32::NewFile>> = SpinLock::new(None);
+/// Arquivo novo sendo gravado em etapas (veja `Fat32::begin_file`), com o processo dono.
+static JOB: SpinLock<Option<(u64, fat32::NewFile)>> = SpinLock::new(None);
+
+/// Dono atual da gravação em etapas (0 = ninguém). Usado só para decidir se um job parado
+/// pertence a um processo que já morreu.
+fn job_owner() -> Option<u64> {
+    JOB.lock(|j| j.as_ref().map(|(o, _)| *o))
+}
 
 /// Etapa 1: escolhe o nome (`<prefixo>NNNNN.<ext>`) e reserva espaço para `size` bytes.
-pub fn create_begin(prefix: &str, ext: &str, size: usize) -> Result<String, &'static str> {
+/// Só uma gravação por vez: se outro processo vivo já está gravando, falha.
+pub fn create_begin(owner: u64, prefix: &str, ext: &str, size: usize) -> Result<String, &'static str> {
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem cartao SD")?;
+        if let Some(o) = job_owner() {
+            if o != owner && matches!(crate::task::wait_status(o), crate::task::WaitStatus::Running) {
+                return Err("outra gravacao em andamento");
+            }
+            // Job do próprio processo (recomeço) ou de quem já saiu: descartado, nada foi ligado à FAT.
+            JOB.lock(|j| *j = None);
+        }
         let file = fs.begin_file(prefix, ext, size)?;
         let name = Fat32::<Sdhci>::file_name(&file);
-        JOB.lock(|j| *j = Some(file));
+        JOB.lock(|j| *j = Some((owner, file)));
         Ok(name)
     })
 }
 
 /// Etapa 2 (repetir): grava mais um pedaço. Retorna (bytes gravados, total).
-pub fn create_step(fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<(usize, usize), &'static str> {
+pub fn create_step(owner: u64, fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<(usize, usize), &'static str> {
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem cartao SD")?;
-        let mut file = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
+        if job_owner() != Some(owner) {
+            return Err("nenhum arquivo em criacao");
+        }
+        let (_, mut file) = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
         let result = fs.write_chunk(&mut file, fill);
         let progress = (file.written.min(file.size), file.size);
         // Se deu erro, o arquivo em criação é descartado (nada foi ligado à FAT ainda).
         if result.is_ok() {
-            JOB.lock(|j| *j = Some(file));
+            JOB.lock(|j| *j = Some((owner, file)));
         }
         result.map(|_| progress)
     })
 }
 
 /// Etapa 3: liga o arquivo à FAT e ao diretório. Retorna o número do arquivo.
-pub fn create_finish() -> Result<u32, &'static str> {
+/// Só conclui se todos os dados foram gravados (senão o arquivo teria lixo do cartão).
+pub fn create_finish(owner: u64) -> Result<u32, &'static str> {
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem cartao SD")?;
-        let file = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
+        if job_owner() != Some(owner) {
+            return Err("nenhum arquivo em criacao");
+        }
+        let (_, file) = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
+        if file.written < file.size {
+            // Descarta: nada foi publicado, os clusters reservados continuam livres.
+            return Err("gravacao incompleta");
+        }
         fs.finish_file(&file)?;
         Ok(file.number)
     })
+}
+
+/// Cancela a gravação em etapas do processo `owner` (se houver).
+#[allow(dead_code)]
+pub fn create_abort(owner: u64) {
+    if job_owner() == Some(owner) {
+        JOB.lock(|j| *j = None);
+    }
 }
 
 /// Procura o cartão SD e monta a partição FAT32. Retorna uma descrição.
@@ -105,16 +138,57 @@ pub fn is_mounted() -> bool {
     FS.lock(|f| f.is_some())
 }
 
+/// Maior arquivo que o kernel carrega inteiro no heap (o heap tem 32 MiB).
+pub const MAX_FILE_BYTES: usize = 16 << 20;
+/// Maior executável aceito por `spawn`.
+pub const MAX_EXEC_BYTES: usize = 8 << 20;
+
 /// Lê um arquivo do cartão; se não existir lá, tenta os programas embutidos.
+/// Falha se o arquivo passar de `MAX_FILE_BYTES`.
 pub fn read_file(path: &str) -> Result<Vec<u8>, &'static str> {
+    read_file_limited(path, MAX_FILE_BYTES)
+}
+
+/// Como `read_file`, mas falha se o arquivo for maior que `max` (antes de ler os dados).
+pub fn read_file_limited(path: &str, max: usize) -> Result<Vec<u8>, &'static str> {
     let from_sd = FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let entry = fs.lookup(path)?;
+        if entry.size as usize > max {
+            return Err("arquivo grande demais");
+        }
         fs.read_file(&entry)
     });
     match from_sd {
         Ok(data) => Ok(data),
         Err(e) => initramfs::lookup(path).map(|d| d.to_vec()).ok_or(e),
+    }
+}
+
+/// Tamanho de um arquivo (cartão ou programas embutidos), sem ler os dados.
+pub fn file_size(path: &str) -> Result<usize, &'static str> {
+    let from_sd = FS.lock(|f| {
+        let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
+        let entry = fs.lookup(path)?;
+        if entry.is_dir { Err("e um diretorio") } else { Ok(entry.size as usize) }
+    });
+    match from_sd {
+        Ok(n) => Ok(n),
+        Err(e) => initramfs::lookup(path).map(|d| d.len()).ok_or(e),
+    }
+}
+
+/// Lê só os primeiros `max` bytes (ou o arquivo todo, se menor): para `readfile` com
+/// buffer pequeno de um arquivo enorme.
+pub fn read_file_prefix(path: &str, max: usize) -> Result<Vec<u8>, &'static str> {
+    let from_sd = FS.lock(|f| {
+        let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
+        let entry = fs.lookup(path)?;
+        fs.read_file_upto(&entry, max)
+    });
+    match from_sd {
+        Ok(data) => Ok(data),
+        Err(e) => initramfs::lookup(path).map(|d| d[..d.len().min(max)].to_vec()).ok_or(e),
     }
 }
 

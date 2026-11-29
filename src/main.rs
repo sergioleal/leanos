@@ -196,7 +196,7 @@ fn start_front(front: &mut Front) -> Option<u64> {
     for _ in 0..2 {
         let (path, name) = front.program();
         let args: &[u8] = if cfg!(feature = "demo_nambench") { b"n=20 nowait" } else { b"" };
-        match fs::read_file(path).and_then(|img| task::spawn_user(name, &img, args)) {
+        match fs::read_file_limited(path, fs::MAX_EXEC_BYTES).and_then(|img| task::spawn_user(name, &img, args)) {
             Ok(pid) => return Some(pid),
             Err(e) => {
                 println!("Sistema    : falhou ao iniciar {path}: {e}");

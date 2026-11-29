@@ -97,7 +97,7 @@ impl<D: BlockDevice> Fat32<D> {
         let nfats = s[16] as u64;
         let fat_size = u32_at(&s, 36) as u64;
         let root_cluster = u32_at(&s, 44);
-        if spc == 0 || fat_size == 0 {
+        if spc == 0 || !spc.is_power_of_two() || spc > 128 || fat_size == 0 || nfats == 0 || nfats > 2 || reserved == 0 {
             return Err("BPB invalido (nao e FAT32?)");
         }
         let label = String::from_utf8_lossy(&s[71..82]).trim_end().into();
@@ -105,7 +105,19 @@ impl<D: BlockDevice> Fat32<D> {
             0 => u16_at(&s, 19) as u64,
             n => n as u64,
         };
-        let data_sectors = total_sectors.saturating_sub(reserved + nfats * fat_size);
+        let meta = reserved + nfats * fat_size;
+        if total_sectors <= meta {
+            return Err("BPB invalido (total de setores menor que as FATs)");
+        }
+        let data_sectors = total_sectors - meta;
+        let n_clusters = data_sectors / spc as u64;
+        // A FAT precisa ter uma entrada de 4 bytes para cada cluster (+2 reservadas).
+        if n_clusters == 0 || (n_clusters + 2) * 4 > fat_size * SECTOR as u64 {
+            return Err("BPB invalido (FAT menor que o numero de clusters)");
+        }
+        if root_cluster < 2 || root_cluster as u64 >= n_clusters + 2 {
+            return Err("BPB invalido (cluster da raiz fora do volume)");
+        }
         let fsinfo = u16_at(&s, 48) as u64;
         Ok(Self {
             dev,
@@ -122,11 +134,20 @@ impl<D: BlockDevice> Fat32<D> {
         })
     }
 
+    /// Confere que `cluster` existe no volume (0 e 1 são reservados).
+    fn check_cluster(&self, cluster: u32) -> Result<(), &'static str> {
+        if cluster < 2 || cluster as u64 >= self.total_clusters as u64 + 2 {
+            return Err("cluster invalido (fora do volume)");
+        }
+        Ok(())
+    }
+
     fn cluster_lba(&self, cluster: u32) -> u64 {
         self.data_lba + (cluster as u64 - 2) * self.sectors_per_cluster as u64
     }
 
     fn next_cluster(&mut self, cluster: u32) -> Result<Option<u32>, &'static str> {
+        self.check_cluster(cluster)?;
         let offset = cluster as u64 * 4;
         let lba = self.fat_lba + offset / SECTOR as u64;
         if self.fat_cache.as_ref().is_none_or(|(l, _)| *l != lba) {
@@ -136,7 +157,13 @@ impl<D: BlockDevice> Fat32<D> {
         }
         let s = &self.fat_cache.as_ref().unwrap().1;
         let next = u32_at(s, (offset % SECTOR as u64) as usize) & 0x0FFF_FFFF;
-        Ok(if (2..0x0FFF_FFF8).contains(&next) { Some(next) } else { None })
+        if next >= 0x0FFF_FFF8 {
+            return Ok(None); // fim da corrente
+        }
+        // Livre (0), reservado (1), cluster defeituoso (0x0FFFFFF7) ou fora do volume no meio
+        // de uma corrente: a FAT está corrompida.
+        self.check_cluster(next).map_err(|_| "corrente da FAT invalida")?;
+        Ok(Some(next))
     }
 
     /// Lê uma corrente de clusters inteira (até `limit` bytes).
@@ -144,7 +171,13 @@ impl<D: BlockDevice> Fat32<D> {
         let mut out = Vec::new();
         let mut cluster = Some(first);
         let mut s = [0u8; SECTOR];
+        let mut hops = 0u32;
         while let Some(c) = cluster {
+            self.check_cluster(c)?;
+            hops += 1;
+            if hops > self.total_clusters {
+                return Err("corrente da FAT circular");
+            }
             let lba = self.cluster_lba(c);
             for i in 0..self.sectors_per_cluster as u64 {
                 if out.len() >= limit {
@@ -202,14 +235,23 @@ impl<D: BlockDevice> Fat32<D> {
     }
 
     pub fn read_file(&mut self, entry: &DirEntry) -> Result<Vec<u8>, &'static str> {
+        self.read_file_upto(entry, usize::MAX)
+    }
+
+    /// Lê no máximo `max` bytes do começo do arquivo (sem carregar o resto no heap).
+    pub fn read_file_upto(&mut self, entry: &DirEntry, max: usize) -> Result<Vec<u8>, &'static str> {
         if entry.is_dir {
             return Err("e um diretorio");
         }
-        if entry.size == 0 {
+        let want = (entry.size as usize).min(max);
+        if want == 0 {
             return Ok(Vec::new());
         }
-        let mut data = self.read_chain(entry.cluster, entry.size as usize)?;
-        data.truncate(entry.size as usize);
+        let mut data = self.read_chain(entry.cluster, want)?;
+        if data.len() < want {
+            return Err("arquivo truncado (corrente menor que o tamanho)");
+        }
+        data.truncate(want);
         Ok(data)
     }
 
@@ -325,7 +367,13 @@ impl<D: BlockDevice> Fat32<D> {
     /// diretório estiver cheio, acrescenta um cluster a ele.
     fn add_dir_entry(&mut self, dir: u32, entry: &[u8; 32]) -> Result<(), &'static str> {
         let mut cluster = dir;
+        let mut hops = 0u32;
         loop {
+            self.check_cluster(cluster)?;
+            hops += 1;
+            if hops > self.total_clusters {
+                return Err("diretorio circular");
+            }
             let lba0 = self.cluster_lba(cluster);
             for s in 0..self.sectors_per_cluster as u64 {
                 let mut buf = [0u8; SECTOR];

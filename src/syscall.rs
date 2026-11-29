@@ -185,7 +185,13 @@ fn sys_write(f: &TrapFrame, ptr: usize, len: usize) -> u64 {
 
 fn sys_readfile(f: &TrapFrame, path: usize, len: usize, buf: usize, buflen: usize) -> u64 {
     let Some(path) = user_str(f, path, len) else { return ERR };
-    match fs::read_file(&path) {
+    // Valida o destino ANTES de ler do cartão e lê só o que cabe no buffer.
+    let Ok(size) = fs::file_size(&path) else { return ERR };
+    let want = buflen.min(size).min(fs::MAX_FILE_BYTES);
+    if !user_ok(f, buf, want, true) {
+        return ERR;
+    }
+    match fs::read_file_prefix(&path, want) {
         Ok(data) => copy_out(f, &data, buf, buflen),
         Err(_) => ERR,
     }
@@ -205,7 +211,7 @@ fn sys_readdir(f: &TrapFrame, path: usize, len: usize, buf: usize, buflen: usize
 fn sys_spawn(f: &TrapFrame, path: usize, len: usize, args: usize, args_len: usize) -> u64 {
     let Some(path) = user_str(f, path, len) else { return ERR };
     let args = if args_len == 0 { String::new() } else { user_str(f, args, args_len).unwrap_or_default() };
-    let Ok(image) = fs::read_file(&path) else { return ERR };
+    let Ok(image) = fs::read_file_limited(&path, fs::MAX_EXEC_BYTES) else { return ERR };
     let name = path.rsplit('/').next().unwrap_or("?").to_ascii_lowercase();
     task::spawn_user(&name, &image, args.as_bytes()).unwrap_or(ERR)
 }
