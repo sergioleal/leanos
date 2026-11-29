@@ -40,6 +40,29 @@ fn main() {
             progs.retain(|p| p == "home" || wanted.contains(&p.to_uppercase()));
         }
     }
+    // Bibliotecas compartilhadas (user/lib/<nome>.rs -> /LIB/<NOME>): só entram no kernel se algum
+    // programa escolhido declarar `//@ usa: <nome>` no começo do arquivo.
+    let mut libs: Vec<String> = Vec::new();
+    for p in &progs {
+        if let Ok(src) = std::fs::read_to_string(format!("{dir}/user/src/bin/{p}.rs")) {
+            for l in src.lines().take_while(|l| l.starts_with("//")) {
+                if let Some(list) = l.strip_prefix("//@ usa:") {
+                    for name in list.split(',').map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()) {
+                        if !libs.contains(&name) {
+                            libs.push(name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    libs.sort();
+    let mut lib_table = String::from("/// Bibliotecas compartilhadas embutidas (só as usadas pelos programas escolhidos).\npub const LIBS: &[(&str, &[u8])] = &[\n");
+    for l in &libs {
+        lib_table.push_str(&format!("    (\"{}\", include_bytes!(concat!(env!(\"USER_BIN_DIR\"), \"/{l}\"))),\n", l.to_uppercase()));
+        println!("cargo:rerun-if-changed={user}/{l}");
+    }
+    lib_table.push_str("];\n");
     let mut table = String::from("/// (nome em maiúsculas, executável ELF) — gerado pelo build.rs.
 pub const FILES: &[(&str, &[u8])] = &[
 ");
@@ -50,6 +73,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     }
     table.push_str("];
 ");
+    table.push_str(&lib_table);
     std::fs::write(format!("{out}/programs.rs"), table).unwrap();
     println!("cargo:rerun-if-changed=user/src/bin");
     println!("cargo:rerun-if-changed=src/arch/boot.s");

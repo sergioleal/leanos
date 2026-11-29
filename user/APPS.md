@@ -94,6 +94,45 @@ fn load_state(&mut self, r: &mut StateReader) { self.cursor = r.get_u32(); self.
 - Hoje guardam estado: calc (memória, Ans, fita, o que estava sendo digitado), fc (pastas, seleção, painel ativo e o visualizador aberto),
   shell (pasta e histórico) e midimon (pausado).
 
+## Bibliotecas compartilhadas e o modo gráfico (`ulib::gfx`)
+
+Uma **biblioteca compartilhada** é um ELF em `/LIB/<NOME>` (fonte em `user/lib/<nome>.rs`, linker
+script `user/<nome>.ld`) que o kernel carrega UMA vez e mapeia em cada app que a pede (`lib` syscall,
+`src/shlib.rs`): código e constantes são as mesmas páginas na RAM para todos; `.data`/`.bss` são
+privados do processo. Ela exporta só o ponto de entrada, que devolve uma tabela de funções
+`extern "C"`; o app usa um cliente fino em `ulib` que chama essa tabela.
+
+**Só vai para o kernel e para o cartão se algum app escolhido a usar.** O app declara a dependência
+numa linha de comentário no começo do arquivo:
+
+```rust
+//@ usa: gfx
+```
+
+`build.rs` (kernel) e `scripts/sd-stage.ps1` leem essa linha só dos apps que estão em teclas do estúdio D6
+(`APPS.TXT`); se nenhum a declarar, `/LIB/GFX` não é embutida nem gravada (e o `sd-install.ps1` remove a
+que sobrou no cartão). Sem layout do estúdio (desenvolvimento/QEMU) entram todos os apps e, portanto, as bibliotecas.
+
+**Biblioteca gráfica (`gfx`)**: um app que quer a tela inteira abre o modo gráfico:
+
+```rust
+let mut g = ulib::gfx::Gfx::open()?;          // assume a tela: o console para de desenhar
+g.clear(0x101828);
+g.fill_circle(200, 200, 80, 0xFFA040);        // cores 0xRRGGBB
+g.text(20, 20, 3, "ola", 0xFFFFFF, ulib::gfx::TRANSPARENT);
+g.present();                                  // manda só as linhas alteradas para a tela
+// Drop (ou o app morrer) devolve a tela ao console
+```
+
+Primitivas: `clear`, `pixel`, `fill_rect`, `rect`, `line`, `circle`/`fill_circle`, `text` (fonte 8x8 ampliada,
+acentos do português), `blit` (pixels 0xRRGGBB, bit 24 = transparente), `bmp` (BMP 24/32 bits sem compressão).
+O desenho vai para um back buffer (até 1920x1080) dentro da biblioteca; `present` usa a syscall `gfx`
+(41). O exemplo completo é `user/src/bin/gfxdemo.rs` (gradiente, formas, texto, relógio, bolinha quicando).
+
+Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern "C"` com
+`#[link_section = ".text.<nome>_entry"]` que devolve a tabela), `user/<nome>.ld` com outra base dentro da
+janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o cliente em `ulib`.
+
 ## File Commander (`fc`)
 
 Gerenciador de arquivos no estilo Norton Commander: dois painéis, ver (texto/hex), copiar, mover,

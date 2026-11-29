@@ -2,7 +2,7 @@
 # confere o registro (user/src/registry.rs), roda menu -> calc -> screenshot -> midimon -> shell
 # e procura na saida da UART as marcas de cada app. Sai com codigo 1 se algo falhar.
 #   .\scripts\qemu-apps-test.ps1
-param([int]$Seconds = 95)
+param([int]$Seconds = 115)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -15,7 +15,7 @@ $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction 
 
 # (descricao, trecho que deve aparecer)
 $checks = @(
-    @('menu: 8 icones',                'STP: 8 imagens'),
+    @('menu: 9 icones',                'STP: 9 imagens'),
     @('calculadora: 15 teclas',        'STP: 15 imagens'),
     @('screenshot: Capturar + Menu',   'STP: 2 imagens'),
     @('monitor MIDI: Pausar/Limpar/Menu', 'STP: 3 imagens'),
@@ -30,7 +30,10 @@ $checks = @(
     @('estado: calc guardou',          '[state] calc:'),
     @('estado: calc restaurou da RAM', 'restaurados da RAM'),
     @('estado: fc guardou e restaurou', '[state] fc:'),
-    @('estado: gravado no cartao',     'estado(s) gravados no cartao')
+    @('estado: gravado no cartao',     'estado(s) gravados no cartao'),
+    @('gfx: biblioteca carregada',     '[shlib] gfx: carregada'),
+    @('gfx: mapeada no app',           '[shlib] gfx: mapeada no processo'),
+    @('gfx: app entrou no modo grafico', '[gfxdemo] modo grafico')
 )
 $bad = 0
 foreach ($c in $checks) {
@@ -44,6 +47,11 @@ $m = [regex]::Matches($serial, '\[state\] fc: \d+ bytes restaurados')
 $i = if ($m.Count -gt 0) { $m[$m.Count - 1].Index } else { -1 }
 if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains('Ver: /BIN/')) { Write-Host "  ok     estado: fc reabriu com o visualizador aberto" }
 else { Write-Host "  FALTA  estado: fc reabriu com o visualizador aberto"; $bad++ }
+# A tela final do primeiro boot e a do gfxdemo (modo grafico): confere pixels do desenho.
+$screen1 = Join-Path $root 'out\test-screen-apps.png'
+Copy-Item (Join-Path $root 'out\test-screen.png') $screen1 -Force
+& python scripts/check-gfx-screen.py $screen1
+if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  tela do modo grafico"; $bad++ }
 # Segundo boot com o MESMO cartao: o estado gravado em /STATE volta do cartao (sem a RAM).
 $boot1 = Join-Path ([IO.Path]::GetTempPath()) 'leanos-boot1.img'
 Copy-Item (Join-Path $root 'out\sd.img') $boot1 -Force
@@ -55,7 +63,7 @@ else { Write-Host "  FALTA  estado: calc voltou do cartao depois do reboot"; $ba
 & python scripts/fat-check.py (Join-Path $root 'out\sd.img')
 if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  FAT32 do cartao simulado"; $bad++ }
 # Todo app que abre tem de voltar ao menu: depois do fc o menu reaparece (>= 6 telas de menu: inicial + volta de calc, shot, midimon, shell e fc).
-$menus = ([regex]::Matches($serial, 'STP: 8 imagens')).Count
+$menus = ([regex]::Matches($serial, 'STP: 9 imagens')).Count
 if ($menus -lt 6) { Write-Host "  FALTA  voltas ao menu: $menus (esperado >= 6)"; $bad++ } else { Write-Host "  ok     voltas ao menu: $menus" }
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }
 Write-Host "Todos os apps passaram."

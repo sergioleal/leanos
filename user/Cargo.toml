@@ -20,6 +20,14 @@ fp = ["dep:nam"]
 
 [dependencies]
 nam = { path = "../nam", optional = true }
+# Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
+font8x8 = { version = "0.3", default-features = false }
+
+# Biblioteca compartilhada /LIB/GFX (user/lib/gfx.rs, ligada pelo user/gfx.ld). Fica fora de
+# src/bin de propósito: não é um programa, e só vai ao cartão se algum app declarar `//@ usa: gfx`.
+[[bin]]
+name = "gfx"
+path = "lib/gfx.rs"
 
 [[bin]]
 name = "nambench"

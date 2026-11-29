@@ -282,6 +282,11 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (16, 14), // fc: Menu
     (18, 0),  // menu: abre a Calculadora de novo
     (19, 10), // calculadora: Menu
+    // Modo gráfico: abre o app de exemplo (biblioteca /LIB/GFX) e o deixa rodando; a tela final
+    // capturada pelo teste precisa ser o desenho dele (STP 20 apagar, 21 menu).
+    (21, 6),  // menu: abre o gfxdemo
+    (22, 14), // gfxdemo: Menu (sai do modo grafico: o console volta a desenhar)
+    (24, 6),  // menu: abre o gfxdemo de novo (biblioteca ja carregada) e o deixa rodando
 ];
 
 #[cfg(feature = "demo_deck")]

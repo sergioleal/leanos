@@ -371,6 +371,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
   Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
   confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
+- **R2.10 Biblioteca gráfica compartilhada (`/LIB/GFX`)** (2026-11-29, QEMU ok; falta o Pi real): primeira
+  biblioteca **dinâmica** do LeanOS. O kernel carrega o ELF `/LIB/<NOME>` uma vez (`src/shlib.rs`) e o mapeia
+  em cada app que a pede (syscall `lib`, 40): código/constantes = as mesmas páginas na RAM, `.data/.bss`
+  privados. `gfx` (`user/lib/gfx.rs`, cliente `ulib::gfx::Gfx`): back buffer 1920x1080, formas, texto 8x8,
+  blit, BMP e `present` só das linhas alteradas; modo gráfico da tela principal (`src/gfx.rs`, syscall `gfx`,
+  41: o console e a barra de status calam enquanto o dono vive; se ele morre a tela volta). **Só vai ao
+  kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
+  App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
+  tela capturada (`scripts/check-gfx-screen.py`).
 - **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
   `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
   guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`

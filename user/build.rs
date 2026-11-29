@@ -2,8 +2,19 @@ use std::{env, fs, path::Path};
 
 fn main() {
     let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
-    println!("cargo:rustc-link-arg-bins=-T{dir}/user.ld");
+    // Programas (src/bin/*.rs) usam user.ld; as bibliotecas compartilhadas (lib/<nome>.rs) usam
+    // <nome>.ld, ligadas na janela de bibliotecas.
+    if let Ok(rd) = fs::read_dir(format!("{dir}/src/bin")) {
+        for e in rd.filter_map(|e| e.ok()) {
+            if let Some(name) = e.file_name().to_str().and_then(|n| n.strip_suffix(".rs")) {
+                println!("cargo:rustc-link-arg-bin={name}=-T{dir}/user.ld");
+            }
+        }
+    }
+    println!("cargo:rustc-link-arg-bin=gfx=-T{dir}/gfx.ld");
     println!("cargo:rerun-if-changed=user.ld");
+    println!("cargo:rerun-if-changed=gfx.ld");
+    println!("cargo:rerun-if-changed=src/bin");
     gen_layout(&dir);
 }
 

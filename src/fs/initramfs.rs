@@ -9,8 +9,12 @@ include!(concat!(env!("OUT_DIR"), "/programs.rs"));
 pub fn lookup(path: &str) -> Option<&'static [u8]> {
     let path = path.trim_start_matches('/');
     let (dir, name) = path.split_once('/')?;
-    if !dir.eq_ignore_ascii_case("BIN") {
+    let table = if dir.eq_ignore_ascii_case("BIN") {
+        FILES
+    } else if dir.eq_ignore_ascii_case("LIB") {
+        LIBS
+    } else {
         return None;
-    }
-    FILES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, data)| *data)
+    };
+    table.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, data)| *data)
 }

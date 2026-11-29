@@ -174,6 +174,9 @@ const STATUS_ROWS: u32 = 1;
 
 /// Escreve `text` na barra de status do topo (não mexe no cursor nem rola).
 pub fn status(text: &str) {
+    if crate::gfx::active() {
+        return; // um programa ocupa a tela inteira (modo grafico)
+    }
     CONSOLE.lock(|c| {
         let Some(fb) = &c.fb else { return };
         let (fg, bg) = (fb.color(0x10, 0x18, 0x28), fb.color(0x7C, 0xD9, 0x92));
@@ -267,7 +270,7 @@ impl Write for Console {
                 }
             }
         }
-        if self.fb.is_some() {
+        if self.fb.is_some() && !crate::gfx::active() {
             for ch in s.chars() {
                 self.put_char(ch);
             }

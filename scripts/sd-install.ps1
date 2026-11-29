@@ -93,6 +93,17 @@ foreach ($old in Get-ChildItem (Join-Path $d 'BIN') -File -ErrorAction SilentlyC
         if (-not $DryRun) { Remove-Item $old.FullName -Force }
     }
 }
+$libSrc = Join-Path $src 'LIB'
+foreach ($old in Get-ChildItem (Join-Path $d 'LIB') -File -ErrorAction SilentlyContinue) {
+    if (-not (Test-Path (Join-Path $libSrc $old.Name))) {
+        $removed++
+        Write-Host ("  remove   LIB\{0}" -f $old.Name)
+        if (-not $DryRun) { Remove-Item $old.FullName -Force }
+    }
+}
+if (-not $DryRun -and (Test-Path (Join-Path $d 'LIB')) -and -not (Get-ChildItem (Join-Path $d 'LIB') -ErrorAction SilentlyContinue)) {
+    Remove-Item (Join-Path $d 'LIB') -Force   # nenhuma biblioteca em uso: some a pasta
+}
 foreach ($legacy in 'rustos.img', 'DECK') {
     $p = Join-Path $d $legacy
     if (Test-Path $p) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Recurse -Force } }

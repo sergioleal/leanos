@@ -142,6 +142,12 @@ impl AddressSpace {
         }
     }
 
+    /// (endereço físico da página, gravável?, executável?) se `va` está mapeada.
+    pub fn page_info(&self, va: usize) -> Option<(usize, bool, bool)> {
+        let e = self.leaf(va)?;
+        Some(((e & ADDR_MASK) as usize, e & AP_RO == 0, e & UXN == 0))
+    }
+
     /// Todos os bytes de [va, va+len) estão mapeados (e graváveis, se `write`)?
     /// Toda syscall que recebe ponteiro do usuário precisa checar isto.
     pub fn check_range(&self, va: usize, len: usize, write: bool) -> bool {

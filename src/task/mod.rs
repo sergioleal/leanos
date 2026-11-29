@@ -316,6 +316,7 @@ pub fn on_tick(frame: *mut TrapFrame) -> *mut TrapFrame {
         s.threads[cur].cpu_ticks += 1;
         if s.threads[cur].kill_pending {
             s.threads[cur].state = State::Dead { code: -9 };
+            crate::gfx::owner_gone(s.threads[cur].id);
         }
         if core == 0 {
             let now = timer::ticks();
@@ -367,6 +368,7 @@ pub fn exit_current(frame: *mut TrapFrame, code: i64) -> *mut TrapFrame {
         let cur = s.current_index(core);
         if s.threads[cur].idle_core.is_none() {
             s.threads[cur].state = State::Dead { code };
+            crate::gfx::owner_gone(s.threads[cur].id);
         }
         s.switch(core, frame)
     })
@@ -400,6 +402,7 @@ pub fn kill(id: u64) -> bool {
             t.kill_pending = true; // morre no próximo tick do core onde está
         } else {
             t.state = State::Dead { code: -9 };
+            crate::gfx::owner_gone(t.id);
         }
         true
     })
@@ -443,6 +446,15 @@ pub fn with_current_space<R>(f: impl FnOnce(Option<&AddressSpace>) -> R) -> R {
     SCHED.lock(|s| {
         let cur = s.current_index(core);
         f(s.threads[cur].space.as_ref())
+    })
+}
+
+/// Como `with_current_space`, com acesso para alterar (o carregador de bibliotecas mapeia páginas).
+pub fn with_current_space_mut<R>(f: impl FnOnce(Option<&mut AddressSpace>) -> R) -> R {
+    let core = arch::core_id();
+    SCHED.lock(|s| {
+        let cur = s.current_index(core);
+        f(s.threads[cur].space.as_mut())
     })
 }
 

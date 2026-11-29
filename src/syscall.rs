@@ -54,6 +54,15 @@ pub const SYS_FS: u64 = 23;
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
 /// no cartão (retorna quantos).
 pub const SYS_STATE: u64 = 24;
+/// lib(op, ptr, len): bibliotecas compartilhadas (/LIB/<NOME>, veja shlib.rs). op 0: mapeia a
+/// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
+/// devolve a tabela de funções dela). (Números 40 e 41: longe dos usados por outras frentes.)
+pub const SYS_LIB: u64 = 40;
+/// gfx(op, ...): modo gráfico da tela principal (veja gfx.rs). Argumentos em x0..x3:
+/// 0 entra (retorna largura | altura << 16); 1 sai; 2 desenha linhas (x1 = y | largura << 16,
+/// x2 = ptr de pixels 0x00RRGGBB, x3 = quantidade de pixels); 3 preenche retângulo (x1 = 0xRRGGBB,
+/// x2 = x | y << 16 | w << 32 | h << 48).
+pub const SYS_GFX: u64 = 41;
 /// rt(on): marca a thread como "tempo real" (audio). Com ao menos uma thread rt, os cores 2 e 3 so
 /// rodam threads rt (e as demais ficam nos cores 0 e 1); a thread migra na hora. 0 desliga.
 pub const SYS_RT: u64 = 25;
@@ -133,6 +142,8 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_DISPLAY => f.x[0] = sys_display(f),
         SYS_FS => f.x[0] = sys_fs(f),
         SYS_STATE => f.x[0] = sys_state(f),
+        SYS_LIB => f.x[0] = sys_lib(f),
+        SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 500));
             // Se não couber, entrega o FIM do log (o mais recente).
@@ -460,6 +471,58 @@ fn sys_state(f: &TrapFrame) -> u64 {
             0
         }
         3 => crate::state::persist().map_or(ERR, |n| n as u64),
+        _ => ERR,
+    }
+}
+
+/// Syscall `lib` (veja SYS_LIB).
+fn sys_lib(f: &TrapFrame) -> u64 {
+    let (op, ptr, len) = (f.x[0], f.x[1] as usize, f.x[2] as usize);
+    let Some(name) = user_str(f, ptr, len) else { return ERR };
+    if op != 0 || name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric()) {
+        return ERR;
+    }
+    let r = task::with_current_space_mut(|space| match space {
+        Some(space) => crate::shlib::attach(space, &name),
+        None => Err("so programas de usuario"),
+    });
+    match r {
+        Ok(entry) => entry as u64,
+        Err(e) => {
+            crate::println!("[shlib] {name}: {e}");
+            ERR
+        }
+    }
+}
+
+/// Syscall `gfx` (veja SYS_GFX).
+fn sys_gfx(f: &TrapFrame) -> u64 {
+    let x = f.x;
+    let pid = task::current_id();
+    match x[0] {
+        0 => crate::gfx::enter(pid).map_or(ERR, |(w, h)| w as u64 | (h as u64) << 16),
+        1 => {
+            crate::gfx::leave(pid);
+            0
+        }
+        2 => {
+            let (y, width) = ((x[1] & 0xFFFF) as u32, ((x[1] >> 16) & 0xFFFF) as usize);
+            let (ptr, count) = (x[2] as usize, (x[3] as usize).min(1 << 23));
+            if !crate::gfx::is_owner(pid) || width == 0 || ptr % 4 != 0 || !user_ok(f, ptr, count * 4, false) {
+                return ERR;
+            }
+            let px = unsafe { core::slice::from_raw_parts(ptr as *const u32, count) };
+            crate::gfx::blit(y, width, px);
+            0
+        }
+        3 => {
+            if !crate::gfx::is_owner(pid) {
+                return ERR;
+            }
+            let c = x[2];
+            crate::gfx::fill((c & 0xFFFF) as u32, ((c >> 16) & 0xFFFF) as u32, ((c >> 32) & 0xFFFF) as u32, ((c >> 48) & 0xFFFF) as u32, x[1] as u32);
+            0
+        }
         _ => ERR,
     }
 }

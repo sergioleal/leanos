@@ -8,6 +8,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
 pub mod fs;
+pub mod gfx;
 pub mod layout;
 pub mod registry;
 pub mod state;
@@ -41,6 +42,8 @@ pub mod sys {
     pub const DISPLAY: u64 = 22;
     pub const FS: u64 = 23;
     pub const STATE: u64 = 24;
+    pub const LIB: u64 = 40;
+    pub const GFX: u64 = 41;
     pub const RT: u64 = 25;
 }
 

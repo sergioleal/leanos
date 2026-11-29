@@ -170,6 +170,22 @@ impl Framebuffer {
         }
     }
 
+    /// Desenha a linha `y` a partir de pixels 0x00RRGGBB (um `u32` por pixel). Em 32 bpp com
+    /// a ordem B,G,R da tela, a palavra é copiada como está.
+    pub fn write_row_rgb32(&self, y: u32, src: &[u32]) {
+        let row = self.row(y);
+        let n = src.len().min(self.width as usize);
+        if self.depth == 32 && !self.rgb {
+            for (x, &p) in src[..n].iter().enumerate() {
+                unsafe { write_volatile((row as *mut u32).add(x), p & 0x00FF_FFFF) };
+            }
+            return;
+        }
+        for (x, &p) in src[..n].iter().enumerate() {
+            self.write_px(row, x as u32, self.color((p >> 16) as u8, (p >> 8) as u8, p as u8));
+        }
+    }
+
     #[inline]
     #[allow(dead_code)] // usado nas próximas fases
     pub fn put_pixel(&self, x: u32, y: u32, color: u32) {

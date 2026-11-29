@@ -53,6 +53,17 @@ foreach ($p in $apps) {
     if (-not (Test-Path $src)) { throw "programa nao compilado: $src (rode com -Build)" }
     Copy-Item $src (Join-Path $stage ('BIN\' + $p.ToUpper()))
 }
+# Bibliotecas compartilhadas: so vao ao cartao (LIB\) se algum app escolhido declara "//@ usa: <nome>".
+$libs = @(Get-ProgramLibs $apps)
+if ($libs.Count -gt 0) {
+    New-Item -ItemType Directory -Force (Join-Path $stage 'LIB') | Out-Null
+    foreach ($l in $libs) {
+        $src = Join-Path $userDir $l
+        if (-not (Test-Path $src)) { throw "biblioteca nao compilada: $src (rode com -Build)" }
+        Copy-Item $src (Join-Path $stage ('LIB\' + $l.ToUpper()))
+    }
+    Write-Host ("Bibliotecas no cartao (usadas pelos apps escolhidos): " + (($libs | ForEach-Object { $_.ToUpper() }) -join ', '))
+}
 # Modelos NAM convertidos (models\nam\*.nbn, fora do git): viram /MESA.NBN etc.
 foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue) {
     Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
