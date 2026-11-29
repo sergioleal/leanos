@@ -225,17 +225,24 @@ pub fn demo_flush() {
 }
 
 /// Roteiro de teclas do D6 simulado: (a partir de quantos "STP" já vistos, tecla).
-/// Cada STP é uma tela nova do aparelho: 1 = menu, 2 = calculadora, 3 = menu de
-/// novo, 4 = app de screenshot, 5 = menu de novo.
+/// Cada STP é uma tela nova do aparelho (todo app que fecha apaga as teclas, e isso também
+/// conta). Ordem: 1 menu, 2 calculadora, 3 apagar, 4 menu, 5 screenshot, 6 apagar, 7 menu,
+/// 8 monitor MIDI, 9 apagar, 10 menu, 11 shell, 12 menu (o shell sai sem apagar).
 #[cfg(feature = "demo_deck")]
 const DEMO_SCRIPT: &[(u32, u8)] = &[
-    (1, 0),  // menu: abre a Calculadora
-    (2, 6),  // calculadora: x2
-    (2, 14), // calculadora: =
-    (2, 10), // calculadora: Menu
-    (3, 1),  // menu: abre o Screenshot
-    (4, 0),  // screenshot: Capturar
-    (4, 14), // screenshot: Menu
+    (1, 0),   // menu: abre a Calculadora
+    (2, 6),   // calculadora: x2
+    (2, 14),  // calculadora: =
+    (2, 10),  // calculadora: Menu
+    (4, 1),   // menu: abre o Screenshot
+    (5, 0),   // screenshot: Capturar
+    (5, 14),  // screenshot: Menu
+    (7, 2),   // menu: abre o Monitor MIDI
+    (8, 0),   // monitor MIDI: Pausar
+    (8, 1),   // monitor MIDI: Limpar
+    (8, 14),  // monitor MIDI: Menu
+    (10, 3),  // menu: abre o Shell
+    (11, 14), // shell: Menu
 ];
 
 #[cfg(feature = "demo_deck")]

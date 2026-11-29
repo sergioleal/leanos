@@ -365,7 +365,10 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   `ulib`: trait `App` + `app::run` (`user/src/app.rs`: laço, presença do D6, tecla Menu padrão =
   posição 14/`F`, plano B `q`, sleep, fechamento), `ulib::registry` (lista `APPS` do menu) e ícones
   unificados em `user/ui_assets/`. Teclado do menu em hexa (1-5 abrem, `E` reinicia, `F` desliga).
-  Guia para apps novos: `user/APPS.md`.
+  Guia para apps novos: `user/APPS.md`. Depois: `ulib::text` (`Text<N>`, antes duplicado em calc e sh),
+  `ulib::util`, `app::header`/`key_label` (rótulo hexa), `make-ui-icons.py` gera o ícone que falta e
+  confere o registro (`--check`), e `scripts/qemu-apps-test.ps1` percorre todos os apps no QEMU
+  (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
 
 - **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas

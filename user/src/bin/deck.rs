@@ -103,16 +103,11 @@ fn on_press(p: &mut usize, g: &mut usize, pos: usize) -> bool {
     false
 }
 
-/// Compara o começo do texto ignorando maiúsculas ASCII (acentos comparam byte a byte).
-fn starts_with_ci(s: &str, prefix: &str) -> bool {
-    s.len() >= prefix.len() && s.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
-}
-
 /// Navegação, igual à do estúdio: "Perfil: nome", "Próxima", "Anterior",
 /// nome da página ou o número dela.
 fn goto(p: &mut usize, g: &mut usize, value: &str) {
     let v = value.trim();
-    if starts_with_ci(v, "perfil:") {
+    if ulib::util::starts_with_ci(v, "perfil:") {
         let name = v[7..].trim();
         if let Some(i) = PROFILES.iter().position(|pr| pr.name.eq_ignore_ascii_case(name)) {
             *p = i;
@@ -122,9 +117,9 @@ fn goto(p: &mut usize, g: &mut usize, value: &str) {
     }
     let pages = PROFILES[*p].pages;
     let n = pages.len();
-    if starts_with_ci(v, "próx") || starts_with_ci(v, "prox") || v.eq_ignore_ascii_case("next") {
+    if ulib::util::starts_with_ci(v, "próx") || ulib::util::starts_with_ci(v, "prox") || v.eq_ignore_ascii_case("next") {
         *g = (*g + 1) % n;
-    } else if starts_with_ci(v, "ant") || v.eq_ignore_ascii_case("prev") {
+    } else if ulib::util::starts_with_ci(v, "ant") || v.eq_ignore_ascii_case("prev") {
         *g = (*g + n - 1) % n;
     } else if let Some(i) = pages.iter().position(|pg| pg.name.eq_ignore_ascii_case(v)) {
         *g = i;

@@ -40,8 +40,13 @@ impl App for MidiMon {
         5
     }
     fn on_start(&mut self) {
-        println!("Monitor MIDI. Mexa nos knobs, faders e teclas dos controladores.");
-        println!("D6: Pausar congela a lista | Limpar apaga a tela | Menu (tecla F) volta.");
+        app::header("Monitor MIDI", "Mexa nos knobs, faders e teclas dos controladores.");
+        println!(
+            " D6: Pausar (tecla {}) congela a lista | Limpar (tecla {}) apaga a tela | Menu (tecla {}) volta.",
+            app::key_label(POS_PAUSE),
+            app::key_label(POS_CLEAR),
+            app::key_label(app::MENU_POS)
+        );
     }
     fn on_press(&mut self, pos: usize) {
         match pos {

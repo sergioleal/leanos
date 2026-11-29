@@ -204,3 +204,22 @@ pub fn run(app: &mut impl App) {
     app.on_exit();
     deck.finish();
 }
+
+/// Rótulo da tecla do D6 em hexadecimal (1-9, A-F para as posições 0-14): um caractere só,
+/// como o teclado do plano B. Use nos textos de ajuda: `println!("Menu: tecla {}", key_label(MENU_POS))`.
+pub fn key_label(pos: usize) -> char {
+    char::from_digit(pos as u32 + 1, 16).map(|c| c.to_ascii_uppercase()).unwrap_or('?')
+}
+
+/// Limpa a tela e escreve o cabeçalho padrão: `titulo` e, se houver, a dica de teclas.
+/// (O app de screenshot não usa: ele precisa da tela guardada, não de uma limpa.)
+pub fn header(title: &str, hint: &str) {
+    crate::print!("");
+    crate::println!();
+    crate::println!(" {title}");
+    crate::println!(" ------------------------------------------------------------");
+    if !hint.is_empty() {
+        crate::println!(" {hint}");
+        crate::println!();
+    }
+}

@@ -26,23 +26,10 @@ fn main() {
         display2_fill(x, 160, 60, 60, 0xFFA040);
         let mut buf = [0u8; 24];
         let secs = (uptime_ms() / 1000) as u32;
-        let s = fmt_u32(&mut buf, secs);
+        let s = ulib::util::fmt_u32(&mut buf, secs);
         display2_text(40, 100, 3, s, 0xE0E0E0, 0x101828);
         sleep(30);
     }
-}
-
-fn fmt_u32(buf: &mut [u8; 24], mut n: u32) -> &str {
-    let mut i = buf.len();
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
-        }
-    }
-    core::str::from_utf8(&buf[i..]).unwrap()
 }
 
 ulib::entry!(main);

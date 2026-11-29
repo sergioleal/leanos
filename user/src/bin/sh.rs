@@ -9,6 +9,7 @@
 #![no_main]
 
 use ulib::app::{self, Deck};
+use ulib::text::Text;
 use ulib::{print, println};
 
 ulib::entry!(main);
@@ -16,44 +17,9 @@ ulib::entry!(main);
 const LINE: usize = 128;
 const HIST: usize = 8;
 
-/// Texto de tamanho fixo (os programas ainda não têm heap).
-#[derive(Clone, Copy)]
-struct Str<const N: usize> {
-    b: [u8; N],
-    n: usize,
-}
-
-impl<const N: usize> Str<N> {
-    const fn new() -> Self {
-        Self { b: [0; N], n: 0 }
-    }
-    fn push(&mut self, s: &str) {
-        for &c in s.as_bytes() {
-            if self.n < N {
-                self.b[self.n] = c;
-                self.n += 1;
-            }
-        }
-    }
-    fn pop_byte(&mut self) -> bool {
-        if self.n > 0 {
-            self.n -= 1;
-            true
-        } else {
-            false
-        }
-    }
-    fn as_str(&self) -> &str {
-        core::str::from_utf8(&self.b[..self.n]).unwrap_or("")
-    }
-    fn clear(&mut self) {
-        self.n = 0;
-    }
-}
-
 struct Shell {
-    cwd: Str<128>,
-    history: [Str<LINE>; HIST],
+    cwd: Text<128>,
+    history: [Text<LINE>; HIST],
     hist_count: usize,
     deck: Deck,
 }
@@ -73,8 +39,8 @@ fn next_key(deck: &mut Deck) -> u8 {
 }
 
 fn main() {
-    let mut sh = Shell { cwd: Str::new(), history: [Str::new(); HIST], hist_count: 0, deck: Deck::new() };
-    sh.cwd.push("/");
+    let mut sh = Shell { cwd: Text::new(), history: [Text::new(); HIST], hist_count: 0, deck: Deck::new() };
+    sh.cwd.push_str("/");
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (sem o D6 ligado: comando exit).");
@@ -90,8 +56,8 @@ impl Shell {
     }
 
     /// Lê uma linha do teclado, com edição e histórico.
-    fn read_line(&mut self) -> Str<LINE> {
-        let mut line = Str::<LINE>::new();
+    fn read_line(&mut self) -> Text<LINE> {
+        let mut line = Text::<LINE>::new();
         let mut hist_pos = self.hist_count; // "depois do último" = linha nova
         self.prompt();
         loop {
@@ -102,7 +68,7 @@ impl Shell {
                     return line;
                 }
                 0x08 | 0x7F => {
-                    if line.pop_byte() {
+                    if line.pop() {
                         print!("\x08");
                     }
                 }
@@ -126,14 +92,14 @@ impl Shell {
                         (hist_pos + 1).min(self.hist_count)
                     };
                     // Apaga o que está na tela e mostra a linha do histórico.
-                    for _ in 0..line.n {
+                    for _ in 0..line.len() {
                         print!("\x08");
                     }
-                    line = if hist_pos < self.hist_count { self.history[hist_pos % HIST] } else { Str::new() };
+                    line = if hist_pos < self.hist_count { self.history[hist_pos % HIST] } else { Text::new() };
                     print!("{}", line.as_str());
                 }
-                c if (b' '..0x7F).contains(&c) && line.n < LINE => {
-                    line.push(core::str::from_utf8(&[c]).unwrap_or("?"));
+                c if (b' '..0x7F).contains(&c) && line.len() < LINE => {
+                    line.push_str(core::str::from_utf8(&[c]).unwrap_or("?"));
                     print!("{}", c as char);
                 }
                 _ => {}
@@ -142,35 +108,35 @@ impl Shell {
     }
 
     fn remember(&mut self, line: &str) {
-        let mut s = Str::<LINE>::new();
-        s.push(line);
+        let mut s = Text::<LINE>::new();
+        s.push_str(line);
         self.history[self.hist_count % HIST] = s;
         self.hist_count += 1;
     }
 
     /// Transforma um caminho (absoluto ou relativo ao diretório atual) em absoluto,
     /// resolvendo "." e "..".
-    fn resolve(&self, path: &str) -> Str<128> {
-        let mut out = Str::<128>::new();
+    fn resolve(&self, path: &str) -> Text<128> {
+        let mut out = Text::<128>::new();
         let full_rel = if path.starts_with('/') { "" } else { self.cwd.as_str() };
         for part in full_rel.split('/').chain(path.split('/')) {
             match part {
                 "" | "." => {}
                 ".." => {
                     // Remove o último componente.
-                    while out.n > 0 && out.b[out.n - 1] != b'/' {
-                        out.n -= 1;
+                    while out.as_bytes().last().is_some_and(|&c| c != b'/') {
+                        out.pop();
                     }
-                    out.pop_byte();
+                    out.pop();
                 }
                 p => {
-                    out.push("/");
-                    out.push(p);
+                    out.push_str("/");
+                    out.push_str(p);
                 }
             }
         }
-        if out.n == 0 {
-            out.push("/");
+        if out.is_empty() {
+            out.push_str("/");
         }
         out
     }
@@ -262,9 +228,9 @@ impl Shell {
         let path = if cmd.contains('/') {
             self.resolve(cmd)
         } else {
-            let mut p = Str::<128>::new();
-            p.push("/BIN/");
-            p.push(cmd);
+            let mut p = Text::<128>::new();
+            p.push_str("/BIN/");
+            p.push_str(cmd);
             p
         };
         let Some(pid) = ulib::spawn(path.as_str(), args) else {

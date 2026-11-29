@@ -16,9 +16,10 @@
 #![no_std]
 #![no_main]
 
-use core::fmt::{self, Write};
+use core::fmt::Write;
 use ulib::app::{self, App};
 use ulib::print;
+use ulib::text::Text;
 
 ulib::entry!(main);
 
@@ -49,45 +50,6 @@ const MAX_DIGITS: usize = 10;
 const TAPE: usize = 8;
 
 // ---------------------------------------------------------------- texto
-
-/// Texto de tamanho fixo (os programas não têm heap).
-struct Text<const N: usize> {
-    b: [u8; N],
-    n: usize,
-}
-
-impl<const N: usize> Text<N> {
-    const fn new() -> Self {
-        Self { b: [0; N], n: 0 }
-    }
-    fn clear(&mut self) {
-        self.n = 0;
-    }
-    fn push_str(&mut self, s: &str) {
-        for &c in s.as_bytes() {
-            if self.n < N {
-                self.b[self.n] = c;
-                self.n += 1;
-            }
-        }
-    }
-    fn pop(&mut self) {
-        self.n = self.n.saturating_sub(1);
-    }
-    fn as_str(&self) -> &str {
-        core::str::from_utf8(&self.b[..self.n]).unwrap_or("")
-    }
-    fn chars(&self) -> usize {
-        self.as_str().chars().count()
-    }
-}
-
-impl<const N: usize> Write for Text<N> {
-    fn write_str(&mut self, s: &str) -> fmt::Result {
-        self.push_str(s);
-        Ok(())
-    }
-}
 
 // ------------------------------------------------------------- números
 
@@ -491,8 +453,7 @@ impl Calc {
     fn log_tape(&mut self, a: f64, op: u8, b: f64, r: f64) {
         if self.tape_n == TAPE {
             for i in 1..TAPE {
-                let line = Text::<56> { b: self.tape[i].b, n: self.tape[i].n };
-                self.tape[i - 1] = line;
+                self.tape[i - 1] = self.tape[i];
             }
             self.tape_n -= 1;
         }

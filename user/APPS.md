@@ -8,6 +8,9 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | `ulib` (`lib.rs`) | syscalls, `print!`, `entry!`, args |
 | `ulib::app` (`app.rs`) | trait `App` + `run`: laço, D6, tecla Menu, plano B `q`, sleep, saída |
 | `ulib::registry` (`registry.rs`) | lista dos apps do menu (`APPS`), teclas de reiniciar/desligar |
+| `ulib::text` (`text.rs`) | `Text<N>`: texto de tamanho fixo (sem heap) |
+| `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
+| `app::header`, `app::key_label` | cabeçalho padrão da tela e rótulo hexa da tecla |
 | `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
 ## Esqueleto
@@ -57,5 +60,16 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
 ## Registrar no menu
 
 1. Acrescente uma linha em `APPS` em `user/src/registry.rs` (nome, caminho, posição, ícone `launch_*`).
-2. Para ícone de lançamento novo, inclua-o em `scripts/make-ui-icons.py`.
-3. Teste: `scripts/qemu-test.ps1 -Seconds 14 -Features demo_deck`; depois no Pi 500.
+2. `python scripts/make-ui-icons.py` gera o ícone que faltar (bloco colorido com o nome; para um
+   desenho próprio, acrescente `draw_<nome>` em `DRAWERS`). `--check` só confere o registro:
+   binário existe, ícone existe, posições sem repetição.
+3. Teste: `scripts/qemu-apps-test.ps1` (confere o registro e percorre menu → calc → shot → midimon
+   → shell com o D6 simulado). Para incluir o app novo, acrescente teclas em `DEMO_SCRIPT`
+   (`src/drivers/deck_d6.rs`; o comentário lista a ordem das telas) e uma marca em `$checks`.
+4. Depois, no Pi 500.
+
+## Fora do framework (de propósito)
+
+- `deck`: usa as 15 teclas para o layout do estúdio; não há tecla livre para o Menu.
+- `nambench`: mantém o alocador e o contador próprios (já usava `ulib::app` só na espera do Menu).
+- Apps sem D6 (`ls`, `cat`, `eco`, `hello`, `crash`, `spin`, `tela2`).

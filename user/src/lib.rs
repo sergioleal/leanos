@@ -8,6 +8,8 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
 pub mod registry;
+pub mod text;
+pub mod util;
 
 pub mod sys {
     //! Números das syscalls (iguais aos de src/syscall.rs no kernel).
