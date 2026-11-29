@@ -10,8 +10,8 @@ pub mod app;
 pub mod audio;
 pub mod fs;
 pub mod gfx;
-pub mod layout;
 pub mod net;
+pub mod layout;
 pub mod registry;
 pub mod state;
 pub mod text;
@@ -46,10 +46,10 @@ pub mod sys {
     pub const STATE: u64 = 24;
     pub const LIB: u64 = 40;
     pub const GFX: u64 = 41;
+    pub const NIC: u64 = 30;
     pub const RT: u64 = 25;
     pub const AUDIO_WRITE: u64 = 26;
     pub const AUDIO_INFO: u64 = 27;
-    pub const NIC: u64 = 30;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).

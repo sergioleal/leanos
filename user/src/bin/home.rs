@@ -106,7 +106,7 @@ fn draw(page: usize, deck: bool, msg: &str) {
         println!("   {:<22} tecla {:X} (linha {}, coluna {}){note}", s.label, s.pos + 1, s.pos / 5 + 1, s.pos % 5 + 1);
     }
     println!();
-    println!(" Teclado: a tecla do D6 em hexa (1-9, A-F).");
+    println!(" Teclado: F1-F12 e S-F1..S-F3 = teclas 1-15 do D6 (ou o hexa 1-9, A-F).");
     if deck {
         println!(" D6: conectado");
     } else {
@@ -158,6 +158,10 @@ fn main() {
         // Toda ação vira uma posição do D6; o teclado vale sempre, com ou sem o D6.
         let mut pressed_pos: Option<usize> = deck.press();
         if let Some(c) = ulib::try_getchar() {
+            // F1..F15 = teclas 1-15 do D6 (como nos apps).
+            if let Some(pos) = app::fkey_pos(c) {
+                pressed_pos = Some(pos);
+            }
             // Uma tecla por posição, em hexadecimal (1-9, A-F = teclas 1-15): assim
             // "15" não precisa de dois toques e o "1" não dispara antes da hora.
             pressed_pos = match (c as char).to_digit(16) {

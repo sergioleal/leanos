@@ -30,6 +30,12 @@ fn next_key(deck: &mut Deck) -> u8 {
     loop {
         deck.tick(|| app::show_icons(&[(app::MENU_POS, app::ICON_MENU)]));
         if let Some(c) = ulib::try_getchar() {
+            // F-tecla = tecla do D6 de mesmo número: a do Menu (F15, Shift+F3) volta ao menu.
+            match app::fkey_pos(c) {
+                Some(p) if p == app::MENU_POS => return 0xFE,
+                Some(_) => continue,
+                None => {}
+            }
             return c;
         }
         if deck.press() == Some(app::MENU_POS) {

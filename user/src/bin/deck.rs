@@ -46,8 +46,16 @@ fn main() {
     let (mut p, mut g) = (0usize, 0usize);
     show(p, g);
     loop {
-        if let Some(b'q') = ulib::try_getchar() {
-            break;
+        // 'q' sai; F1..F15 = teclas 1-15 do D6 (as teclas do layout).
+        if let Some(c) = ulib::try_getchar() {
+            if c == b'q' {
+                break;
+            }
+            if let Some(pos) = ulib::app::fkey_pos(c) {
+                if on_press(&mut p, &mut g, pos) {
+                    show(p, g);
+                }
+            }
         }
         match ulib::deck_event() {
             Some((pos, true)) => {

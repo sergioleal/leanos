@@ -31,6 +31,22 @@ macro_rules! icon {
     };
 }
 
+/// Tecla F do teclado -> posição da tecla do D6 com o mesmo número: F1..F12 = teclas 1-12
+/// (posições 0-11); F13..F15, ou Shift+F1..F3, = teclas 13-15 (posições 12-14). Assim todo app
+/// funciona igual com o D6 e só com o teclado: o framework entrega as duas coisas em `on_press`.
+/// (O teclado manda F1 = 0x90 ... F15 = 0x9E.)
+pub fn fkey_pos(c: u8) -> Option<usize> {
+    (0x90..=0x9E).contains(&c).then(|| (c - 0x90) as usize)
+}
+
+/// Rótulo da tecla do D6 / F-tecla em texto: "F1".."F12" e "S-F1".."S-F3" (as teclas 13-15).
+pub fn fkey_name(pos: usize) -> &'static str {
+    const NAMES: [&str; 15] = [
+        "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "S-F1", "S-F2", "S-F3",
+    ];
+    NAMES.get(pos).copied().unwrap_or("?")
+}
+
 /// Tecla padrão do Menu (canto inferior direito do D6, 0 = canto superior esquerdo).
 pub const MENU_POS: usize = 14;
 
@@ -149,9 +165,9 @@ pub trait App {
     fn on_start(&mut self) {}
     /// O D6 foi ligado (`true`) ou desligado (`false`).
     fn on_deck(&mut self, _connected: bool) {}
-    /// Tecla do teclado (o `q`, que volta ao menu, já foi tratado pelo framework).
+    /// Tecla do teclado (o `q` e as F-teclas, que o framework converte em `on_press`, não chegam aqui).
     fn on_char(&mut self, _c: u8) {}
-    /// Tecla do D6 apertada (a do Menu já foi tratada pelo framework).
+    /// Tecla do D6 apertada, ou a F-tecla de mesmo número (a do Menu já foi tratada pelo framework).
     fn on_press(&mut self, _pos: usize) {}
     /// Trabalho periódico, a cada volta. Retorne `true` se fez algo (então não dorme).
     fn on_tick(&mut self) -> bool {
@@ -205,10 +221,17 @@ pub fn run(app: &mut impl App) {
         let mut busy = false;
         if let Some(c) = crate::try_getchar() {
             busy = true;
-            if Deck::is_quit(c) && !app.text_input() {
+            if let Some(pos) = fkey_pos(c) {
+                // F-tecla = tecla do D6 de mesmo número (mesmo tratamento do D6, abaixo).
+                if pos == app.menu_pos() {
+                    break;
+                }
+                app.on_press(pos);
+            } else if Deck::is_quit(c) && !app.text_input() {
                 break;
+            } else {
+                app.on_char(c);
             }
-            app.on_char(c);
         }
         if let Some(pos) = deck.press() {
             busy = true;

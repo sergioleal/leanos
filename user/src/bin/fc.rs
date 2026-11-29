@@ -1,10 +1,10 @@
 //! fc: File Commander, no estilo do Norton Commander do DOS. Dois painéis, navegação, ver
 //! (texto/hex), copiar, mover, renomear, criar pasta e apagar (pastas inteiras, recursivo).
 //!
-//! Teclado: setas/PgUp/PgDn/Home/End movem, Tab troca de painel, Enter abre (programas em
-//! /BIN rodam), Backspace sobe, F1 ajuda, F2 renomear, F3 ver, F4 hex, F5 copiar, F6 mover,
-//! F7 pasta, F8/Del apagar, F9 atualizar, F10 sair.
-//! D6: Cima, Baixo, Enter, Tab, Voltar / Ver, Hex, Copia, Move, Pasta / Apaga, Renom, PgUp, PgDn / Menu.
+//! As teclas do D6 e as F-teclas são as MESMAS (a tecla n do D6 = Fn; as teclas 13-15 = Shift+F1..F3):
+//! F1 Cima, F2 Baixo, F3 Enter, F4 Tab, F5 Voltar, F6 Ver, F7 Hex, F8 Copia, F9 Move, F10 Pasta,
+//! F11 Apaga, F12 Renomear, S-F1 PgUp, S-F2 PgDn, S-F3 Menu (sai). O teclado ainda tem as setas,
+//! PgUp/PgDn/Home/End, Tab, Enter, Backspace, Del (apagar), `?` (ajuda), `r` (atualizar) e `q` (sai).
 //!
 //! Só nomes 8.3 (NOME.EXT) no cartão: o kernel ainda não escreve nomes longos (VFAT).
 #![no_std]
@@ -17,7 +17,7 @@ use ulib::app::{self, App};
 use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
 use ulib::{print, println};
-use ulib::{KEY_DEL, KEY_DOWN, KEY_END, KEY_F1, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
+use ulib::{KEY_DEL, KEY_DOWN, KEY_END, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
 
 ulib::entry!(main);
 
@@ -280,9 +280,6 @@ enum K {
     Rename,
     Mkdir,
     Delete,
-    Refresh,
-    Help,
-    Quit,
     Char(u8),
 }
 
@@ -299,18 +296,6 @@ fn map_char(c: u8) -> K {
         b'\n' | b'\r' => K::Enter,
         0x08 | 0x7F => K::Backspace,
         0x1B => K::Esc,
-        c if (KEY_F1..KEY_F1 + 10).contains(&c) => match c - KEY_F1 {
-            0 => K::Help,
-            1 => K::Rename,
-            2 => K::View,
-            3 => K::Hex,
-            4 => K::Copy,
-            5 => K::Move,
-            6 => K::Mkdir,
-            7 => K::Delete,
-            8 => K::Refresh,
-            _ => K::Quit,
-        },
         c => K::Char(c),
     }
 }
@@ -358,7 +343,6 @@ struct Fc {
     msg: Text<W>,
     free: Option<(u64, u64)>,
     view: View,
-    quit: bool,
     /// Estado restaurado: visualizador que estava aberto (arquivo, hex, linha de cima).
     reopen: Option<(Path, bool, usize)>,
 }
@@ -379,7 +363,6 @@ impl Fc {
             msg: Text::new(),
             free: None,
             view: View { path: Path::new(), len: 0, hex: false, top: 0, nlines: 0, truncated: false },
-            quit: false,
             reopen: None,
         };
         s.panels[0].path.push_str("/");
@@ -458,12 +441,11 @@ impl Fc {
             K::Rename => self.begin(Op::Rename),
             K::Mkdir => self.begin(Op::Mkdir),
             K::Delete => self.begin(Op::Delete),
-            K::Refresh => {
+            K::Char(b'?') => self.mode = Mode::Help,
+            K::Char(b'r' | b'R') => {
                 self.reload_all();
                 self.say("Atualizado.");
             }
-            K::Help => self.mode = Mode::Help,
-            K::Quit => self.quit = true,
             K::Esc | K::Char(_) => {}
         }
     }
@@ -843,7 +825,7 @@ impl Fc {
                 v.hex = !v.hex;
                 v.top = 0;
             }
-            K::Esc | K::Back | K::View | K::Enter | K::Quit | K::Backspace => self.mode = Mode::Normal,
+            K::Esc | K::Back | K::View | K::Enter | K::Backspace => self.mode = Mode::Normal,
             _ => {}
         }
         let rows = self.view_rows();
@@ -908,7 +890,8 @@ impl Fc {
             }
         }
         emit(&t);
-        emit_bar(" 1Ajuda  2Renom  3Ver   4Hex   5Copia  6Move  7Pasta  8Apaga  9Atual  10Sair");
+        emit_bar(" F1 Cima  F2 Baixo  F3 Enter  F4 Tab  F5 Volta  F6 Ver  F7 Hex  F8 Copia");
+        emit_bar(" F9 Move  F10 Pasta  F11 Apaga  F12 Renom  S-F1 PgUp  S-F2 PgDn  S-F3 Menu");
     }
 
     /// Uma linha (`row`) de um painel, com exatamente PW colunas visíveis.
@@ -1028,28 +1011,31 @@ impl Fc {
             let _ = t.write_str(" Setas/PgUp/PgDn rolam | F4 ou Hex alterna texto/hex | Esc, Enter ou Voltar fecham");
             t
         });
-        emit_bar(" Menu (D6) fecha o File Commander");
+        emit_bar(" S-F3 / Menu (D6) fecha o File Commander");
     }
 
     fn draw_help(&self) {
-        const HELP: [&str; 17] = [
+        const HELP: [&str; 20] = [
             " File Commander - ajuda",
             "",
-            " Teclado                           D6",
-            " Setas, PgUp, PgDn, Home, End      Cima, Baixo, PgUp, PgDn",
-            " Tab (ou Esq/Dir)                  Tab    troca de painel",
-            " Enter                             Enter  abre pasta / roda programa / ve arquivo",
-            " Backspace                         Voltar sobe uma pasta",
-            " F2  renomear                      Renom",
-            " F3  ver arquivo (texto)           Ver",
-            " F4  ver arquivo (hex)             Hex",
-            " F5  copiar (para o outro painel)  Copia",
-            " F6  mover                         Move",
-            " F7  criar pasta                   Pasta",
-            " F8 ou Del  apagar                 Apaga",
-            " F9  atualizar     F10  sair       Menu sai",
-            " Nos campos de nome: Enter confirma, Esc cancela (D6: Enter / Voltar).",
+            " As teclas do D6 e as F-teclas sao as mesmas (tecla n do D6 = Fn):",
+            "   F1 Cima      F2 Baixo     F3 Enter     F4 Tab (troca de painel)    F5 Voltar (sobe)",
+            "   F6 Ver (texto)   F7 Hex   F8 Copia     F9 Move     F10 Pasta (cria)",
+            "   F11 Apaga    F12 Renomear     S-F1 PgUp    S-F2 PgDn    S-F3 Menu (sai)",
+            "",
+            " So no teclado: setas, PgUp, PgDn, Home, End, Tab, Enter, Backspace (sobe), Del (apaga),",
+            "   ? (esta ajuda), r (atualiza), q (sai).",
+            "",
+            " Enter abre pasta, roda programa (em /BIN) ou mostra o arquivo.",
+            " Copiar e mover vao para o outro painel (o campo de nome pode ser editado).",
+            " Nos campos de nome: Enter confirma, Esc cancela (D6: F3 / F5).",
             " Apenas nomes 8.3 (NOME.EXT). Aperte qualquer tecla para voltar.",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
         ];
         emit_bar(HELP[0]);
         for r in 1..SCREEN_ROWS - 1 {
@@ -1151,13 +1137,10 @@ impl App for Fc {
     fn text_input(&self) -> bool {
         self.mode == Mode::Prompt
     }
-    fn wants_exit(&self) -> bool {
-        self.quit
-    }
     fn on_start(&mut self) {
         print!("\x0c");
         self.reload_all();
-        self.say("F1 = ajuda");
+        self.say("? = ajuda");
         if let Some((path, hex, top)) = self.reopen.take() {
             self.open_view_at(path, hex);
             if self.mode == Mode::Viewer {
