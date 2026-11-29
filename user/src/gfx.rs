@@ -21,7 +21,7 @@
 use crate::{sys, syscall6, ERR};
 
 /// Versão da tabela de funções (a biblioteca e o cliente precisam concordar).
-pub const API_VERSION: u32 = 1;
+pub const API_VERSION: u32 = 2;
 /// Cor de fundo "transparente" para `text`.
 pub const TRANSPARENT: u32 = 1 << 24;
 
@@ -47,6 +47,11 @@ pub struct GfxApi {
     /// x, y, arquivo BMP (24/32 bits sem compressão) na memória. Retorna 1 se desenhou.
     pub bmp: extern "C" fn(i32, i32, *const u8, usize) -> u32,
     pub present: extern "C" fn(),
+    /// (v2) Ponteiro do back buffer (pixels 0x00RRGGBB, `largura` pixels por linha): o app pode escrever
+    /// direto nele (efeitos por software) e depois avisar com `mark`.
+    pub buffer: extern "C" fn() -> *mut u32,
+    /// (v2) Avisa que o retângulo x, y, largura, altura do back buffer mudou (vai no próximo `present`).
+    pub mark: extern "C" fn(i32, i32, i32, i32),
 }
 
 // ---- syscalls do kernel (usadas pela biblioteca) ---------------------------------------------
@@ -145,6 +150,20 @@ impl Gfx {
     /// Desenha um arquivo BMP (24 ou 32 bits, sem compressão) já carregado na memória.
     pub fn bmp(&mut self, x: i32, y: i32, data: &[u8]) -> bool {
         (self.api.bmp)(x, y, data.as_ptr(), data.len()) != 0
+    }
+    /// O back buffer inteiro como pixels 0x00RRGGBB, `width` por linha (`width * height` pixels). Para
+    /// efeitos por software: escreva direto aqui, chame `mark_all`/`mark_rect` e depois `present`.
+    pub fn buffer(&mut self) -> &mut [u32] {
+        let n = (self.width * self.height) as usize;
+        unsafe { core::slice::from_raw_parts_mut((self.api.buffer)(), n) }
+    }
+    /// Marca a tela inteira como alterada (depois de escrever em `buffer`).
+    pub fn mark_all(&mut self) {
+        (self.api.mark)(0, 0, self.width as i32, self.height as i32)
+    }
+    /// Marca só um retângulo como alterado (o `present` manda só ele).
+    pub fn mark_rect(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        (self.api.mark)(x, y, w, h)
     }
     /// Manda o quadro desenhado para a tela.
     pub fn present(&mut self) {

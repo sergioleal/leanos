@@ -43,7 +43,63 @@ def bench_icon():
     return im.rotate(180)
 
 
+def showcase_icons():
+    """Teclas do showcase (ui_assets/showcase/k0..k5): plasma, fractal, particulas, mais, menos, pausa."""
+    import math
+    out = []
+    # k0 plasma
+    im = Image.new("RGB", (100, 100))
+    px = im.load()
+    for y in range(100):
+        for x in range(100):
+            v = math.sin(x / 9.0) + math.sin(y / 7.0) + math.sin((x + y) / 11.0) + math.sin(math.hypot(x - 50, y - 50) / 6.0)
+            px[x, y] = (int(128 + 127 * math.sin(v)), int(128 + 127 * math.sin(v + 2.1)), int(128 + 127 * math.sin(v + 4.2)))
+    out.append(im)
+    # k1 fractal (Mandelbrot de verdade, 100x100)
+    im = Image.new("RGB", (100, 100))
+    px = im.load()
+    for y in range(100):
+        for x in range(100):
+            c = complex(-2.1 + x * 3.0 / 100, -1.25 + y * 2.5 / 100)
+            z, n = 0j, 0
+            while abs(z) < 2 and n < 40:
+                z = z * z + c
+                n += 1
+            px[x, y] = (0, 0, 0) if n == 40 else (min(255, n * 9), min(255, n * 4), 160 + n * 2 if n < 40 else 255)
+    out.append(im)
+    # k2 particulas
+    import random
+    random.seed(7)
+    im = Image.new("RGB", (100, 100), (8, 8, 24))
+    d = ImageDraw.Draw(im)
+    for _ in range(260):
+        a = random.random() * 6.283
+        r = 8 + random.random() ** 0.6 * 42
+        x, y = 50 + r * math.cos(a + r / 18), 50 + r * math.sin(a + r / 18)
+        k = int(255 - r * 4)
+        d.point((x, y), fill=(255, max(60, k), 40))
+    out.append(im)
+    # k3 mais, k4 menos, k5 pausa
+    for kind in ("+", "-", "||"):
+        im = Image.new("RGB", (100, 100), (30, 60, 110))
+        d = ImageDraw.Draw(im)
+        d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+        if kind in "+-":
+            d.rectangle([24, 44, 76, 56], fill=(255, 255, 255))
+            if kind == "+":
+                d.rectangle([44, 24, 56, 76], fill=(255, 255, 255))
+        else:
+            d.rectangle([30, 26, 43, 74], fill=(255, 255, 255))
+            d.rectangle([57, 26, 70, 74], fill=(255, 255, 255))
+        out.append(im)
+    return [i.rotate(180) for i in out]
+
+
 if __name__ == "__main__":
+    (OUT / "showcase").mkdir(exist_ok=True)
+    for i, icon in enumerate(showcase_icons()):
+        icon.save(OUT / "showcase" / f"k{i}.jpg", quality=90)
+        print("gerado", OUT / "showcase" / f"k{i}.jpg")
     for name, icon in (("gfxdemo_mode", mode_icon()), ("gfxdemo_bench", bench_icon())):
         icon.save(OUT / (name + ".jpg"), quality=90)
         print("gerado", OUT / (name + ".jpg"))

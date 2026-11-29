@@ -136,6 +136,14 @@ acentos do português), `blit` (pixels 0xRRGGBB, bit 24 = transparente), `bmp` (
 O desenho vai para um back buffer (até 1920x1080) dentro da biblioteca; `present` usa a syscall `gfx`
 (41). O exemplo completo é `user/src/bin/gfxdemo.rs` (gradiente, formas, texto, relógio, bolinha quicando).
 
+**Efeitos por software (`buffer`)**: para desenhar pixel a pixel (plasma, fractal, partículas...) sem a cópia
+extra de `blit`, escreva direto no back buffer da biblioteca: `let px = g.buffer();` (`width * height` pixels
+0x00RRGGBB, `width` por linha), depois `g.mark_all()` (ou `mark_rect`) e `g.present()`. O app
+`user/src/bin/showcase.rs` faz isso com três demos em inteiros (os programas são softfloat): **F1 plasma**,
+**F2 Mandelbrot** com zoom contínuo (resolução adaptativa, mostra 1:N) e **F3 partículas** (centenas de milhares
+atraídas por 3 corpos, com rastro); F4/F5 mais/menos, F6 pausa. O topo mostra fps, o custo do render (a conta)
+e do present (a escrita na tela). Teste sem D6 e com 3 capturas: `scripts/qemu-showcase-test.ps1`.
+
 Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern "C"` com
 `#[link_section = ".text.<nome>_entry"]` que devolve a tabela), `user/<nome>.ld` com outra base dentro da
 janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o cliente em `ulib`.

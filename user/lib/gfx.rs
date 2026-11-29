@@ -342,6 +342,15 @@ extern "C" fn present() {
     s.nd = 0;
 }
 
+extern "C" fn buffer() -> *mut u32 {
+    st().back.as_mut_ptr()
+}
+
+extern "C" fn mark(x: i32, y: i32, w: i32, h: i32) {
+    let s = st();
+    s.mark(x, y, x.saturating_add(w), y.saturating_add(h));
+}
+
 // ------------------------------------------------------------------ ponto de entrada
 
 static API: GfxApi = GfxApi {
@@ -359,6 +368,8 @@ static API: GfxApi = GfxApi {
     blit,
     bmp,
     present,
+    buffer,
+    mark,
 };
 
 /// Ponto de entrada do ELF: devolve a tabela de funções.
