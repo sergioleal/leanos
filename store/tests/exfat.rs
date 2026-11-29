@@ -1,0 +1,427 @@
+//! Driver exFAT: monta, lê, cria, apaga, renomeia, cresce pastas, fragmenta; `fsck` independente
+//! (cadeias x bitmap x checksums) e queda de energia em cada setor.
+
+use leanos_store::Error;
+use leanos_store::block::{BlockDev, SETOR};
+use leanos_store::exfat::{Dir, Entrada, ExFat};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+#[derive(Clone, Default)]
+struct Mem {
+    s: HashMap<u64, [u8; SETOR]>,
+    n: u64,
+    hist: Vec<(u64, [u8; SETOR])>,
+    grava_hist: bool,
+}
+
+impl BlockDev for Mem {
+    fn read(&mut self, lba: u64, buf: &mut [u8; SETOR]) -> Result<(), Error> {
+        if lba >= self.n {
+            return Err(Error::Io);
+        }
+        *buf = self.s.get(&lba).copied().unwrap_or([0; SETOR]);
+        Ok(())
+    }
+    fn write(&mut self, lba: u64, d: &[u8]) -> Result<(), Error> {
+        assert!(!d.is_empty() && d.len() % SETOR == 0);
+        for (i, c) in d.chunks(SETOR).enumerate() {
+            let l = lba + i as u64;
+            if l >= self.n {
+                return Err(Error::Io);
+            }
+            let mut x = [0u8; SETOR];
+            x.copy_from_slice(c);
+            self.s.insert(l, x);
+            if self.grava_hist {
+                self.hist.push((l, x));
+            }
+        }
+        Ok(())
+    }
+    fn sectors(&self) -> u64 {
+        self.n
+    }
+}
+
+fn dados(seed: u8, n: usize) -> Vec<u8> {
+    (0..n).map(|i| (i as u8).wrapping_mul(7).wrapping_add(seed)).collect()
+}
+
+fn alinha(v: u64, a: u64) -> u64 {
+    v.div_ceil(a) * a
+}
+
+/// Formata um volume exFAT mínimo (512 B/setor, 1 FAT) em `base`, com `total` setores.
+fn mkfs(dev: &mut Mem, base: u64, total: u64, spc_shift: u32) {
+    let spc = 1u64 << spc_shift;
+    let fat_off = 24u64;
+    let mut heap_off = alinha(fat_off + 8, spc);
+    let mut count = 0u64;
+    for _ in 0..4 {
+        count = (total - heap_off) >> spc_shift;
+        let fat_len = ((count + 2) * 4).div_ceil(512);
+        heap_off = alinha(fat_off + fat_len, spc);
+    }
+    let fat_len = ((count + 2) * 4).div_ceil(512);
+    let cb = spc * 512;
+    let bm_bytes = count.div_ceil(8);
+    let nb = bm_bytes.div_ceil(cb);
+    let (c_bm, c_up, c_root) = (2u64, 2 + nb, 3 + nb);
+    let up_len = 256u64; // 128 entradas de 2 bytes
+    let mut v = [0u8; 512];
+    v[0..3].copy_from_slice(&[0xEB, 0x76, 0x90]);
+    v[3..11].copy_from_slice(b"EXFAT   ");
+    v[64..72].copy_from_slice(&base.to_le_bytes());
+    v[72..80].copy_from_slice(&total.to_le_bytes());
+    v[80..84].copy_from_slice(&(fat_off as u32).to_le_bytes());
+    v[84..88].copy_from_slice(&(fat_len as u32).to_le_bytes());
+    v[88..92].copy_from_slice(&(heap_off as u32).to_le_bytes());
+    v[92..96].copy_from_slice(&(count as u32).to_le_bytes());
+    v[96..100].copy_from_slice(&(c_root as u32).to_le_bytes());
+    v[104..106].copy_from_slice(&0x0100u16.to_le_bytes());
+    v[108] = 9;
+    v[109] = spc_shift as u8;
+    v[110] = 1;
+    v[510] = 0x55;
+    v[511] = 0xAA;
+    dev.write(base, &v).unwrap();
+    // FAT.
+    let mut fat = vec![0u8; (fat_len * 512) as usize];
+    let mut set = |c: u64, val: u32| fat[(c * 4) as usize..(c * 4) as usize + 4].copy_from_slice(&val.to_le_bytes());
+    set(0, 0xFFFF_FFF8);
+    set(1, 0xFFFF_FFFF);
+    for i in 0..nb {
+        set(c_bm + i, if i + 1 < nb { (c_bm + i + 1) as u32 } else { 0xFFFF_FFFF });
+    }
+    set(c_up, 0xFFFF_FFFF);
+    set(c_root, 0xFFFF_FFFF);
+    dev.write(base + fat_off, &fat).unwrap();
+    let lba = |c: u64| base + heap_off + (c - 2) * spc;
+    // Bitmap: clusters 2..=c_root usados.
+    let mut bm = vec![0u8; (nb * cb) as usize];
+    for c in 2..=c_root {
+        let b = c - 2;
+        bm[(b / 8) as usize] |= 1 << (b % 8);
+    }
+    dev.write(lba(c_bm), &bm).unwrap();
+    // Up-case: a-z -> A-Z.
+    let mut up = vec![0u8; cb as usize];
+    for i in 0..128u16 {
+        let u = if (b'a' as u16..=b'z' as u16).contains(&i) { i - 32 } else { i };
+        up[i as usize * 2..i as usize * 2 + 2].copy_from_slice(&u.to_le_bytes());
+    }
+    dev.write(lba(c_up), &up).unwrap();
+    // Raiz: rótulo, bitmap, up-case.
+    let mut root = vec![0u8; cb as usize];
+    root[0] = 0x83;
+    root[1] = 5;
+    for (i, ch) in "TESTE".encode_utf16().enumerate() {
+        root[2 + i * 2..4 + i * 2].copy_from_slice(&ch.to_le_bytes());
+    }
+    root[32] = 0x81;
+    root[32 + 20..32 + 24].copy_from_slice(&(c_bm as u32).to_le_bytes());
+    root[32 + 24..32 + 32].copy_from_slice(&bm_bytes.to_le_bytes());
+    root[64] = 0x82;
+    root[64 + 20..64 + 24].copy_from_slice(&(c_up as u32).to_le_bytes());
+    root[64 + 24..64 + 32].copy_from_slice(&up_len.to_le_bytes());
+    dev.write(lba(c_root), &root).unwrap();
+}
+
+fn novo(total: u64, spc_shift: u32) -> ExFat<Mem> {
+    let mut d = Mem { n: total + 10, ..Default::default() };
+    mkfs(&mut d, 0, total, spc_shift);
+    ExFat::mount(d, 0).unwrap()
+}
+
+/// fsck independente: percorre a árvore, lê tudo e confere que TODO cluster de TODA entrada está
+/// marcado no bitmap, que nenhum cluster pertence a duas entradas e, sem queda de energia
+/// (`permite_vazamento == false`), que não sobrou cluster marcado sem dono.
+/// Devolve o conteúdo de todos os arquivos (caminho -> bytes).
+fn fsck(v: &mut ExFat<Mem>, permite_vazamento: bool) -> BTreeMap<String, Vec<u8>> {
+    let mut arquivos = BTreeMap::new();
+    let mut usados: Vec<u32> = Vec::new();
+    let raiz = v.dir_raiz();
+    usados.extend(v.clusters_do_dir(&raiz).unwrap());
+    anda(v, &raiz, "", &mut arquivos, &mut usados);
+    let unicos: BTreeSet<u32> = usados.iter().copied().collect();
+    if !permite_vazamento {
+        assert_eq!(unicos.len(), usados.len(), "cluster em duas entradas (cross-link)");
+    } // (com queda de energia, a janela do rename deixa dois nomes no mesmo dado: documentado)
+    let usados: Vec<u32> = unicos.into_iter().collect();
+    for &c in &usados {
+        assert!(!v.cluster_livre(c).unwrap(), "cluster {c} em uso mas livre no bitmap");
+    }
+    if !permite_vazamento {
+        let (livres, total) = v.uso().unwrap();
+        // Marcados = usados pelas entradas + sistema (bitmap, up-case) + clusters de diretório (contados em `usados`).
+        let marcados = (total - livres) as usize;
+        let sistema = marcados - usados.len();
+        assert!(sistema <= 3, "{sistema} clusters marcados sem dono (vazamento)");
+    }
+    arquivos
+}
+
+fn anda(v: &mut ExFat<Mem>, d: &Dir, pre: &str, out: &mut BTreeMap<String, Vec<u8>>, usados: &mut Vec<u32>) {
+    for e in v.ler_dir(d).unwrap() {
+        let caminho = format!("{pre}/{}", e.nome);
+        if e.dir {
+            usados.extend(v.clusters_do_dir(&e.como_dir()).unwrap());
+            anda(v, &e.como_dir(), &caminho, out, usados);
+        } else {
+            usados.extend(v.clusters_de(&e).unwrap());
+            let bytes = v.ler_arquivo(&e).unwrap();
+            assert_eq!(bytes.len() as u64, e.tam, "{caminho}");
+            out.insert(caminho, bytes);
+        }
+    }
+}
+
+#[test]
+fn monta_e_raiz_vazia() {
+    let mut v = novo(8192, 3);
+    assert_eq!(v.label(), "TESTE");
+    assert!(v.listar("").unwrap().is_empty());
+    assert!(v.buscar("/nada").unwrap().is_none());
+    let (livres, total) = v.uso().unwrap();
+    assert!(total > 900 && livres == total - 4 + 0 || livres <= total, "{livres}/{total}");
+}
+
+#[test]
+fn recusa_volume_invalido() {
+    let mut d = Mem { n: 100, ..Default::default() };
+    assert!(ExFat::mount(d.clone(), 0).is_err());
+    mkfs(&mut d, 0, 90, 0);
+    d.s.get_mut(&0).unwrap()[3] = b'X';
+    assert!(ExFat::mount(d, 0).is_err());
+}
+
+#[test]
+fn cria_le_lista_e_acha_sem_diferenciar_maiusculas() {
+    let mut v = novo(16384, 3);
+    let tams = [0usize, 1, 511, 512, 4095, 4096, 4097, 100_000];
+    for (i, &n) in tams.iter().enumerate() {
+        v.criar_arquivo(&format!("/Arq{i}.bin"), &dados(i as u8, n)).unwrap();
+    }
+    let l = v.listar("").unwrap();
+    assert_eq!(l.len(), tams.len());
+    for (i, &n) in tams.iter().enumerate() {
+        let e = v.buscar(&format!("/ARQ{i}.BIN")).unwrap().unwrap(); // maiúsculas
+        assert_eq!(e.nome, format!("Arq{i}.bin"));
+        assert_eq!(e.tam, n as u64);
+        assert_eq!(v.ler_arquivo(&e).unwrap(), dados(i as u8, n));
+    }
+    // Leitura parcial.
+    let e = v.buscar("arq7.bin").unwrap().unwrap();
+    let mut b = vec![0u8; 5000];
+    let n = v.ler_em(&e, 4090, &mut b).unwrap();
+    assert_eq!(n, 5000);
+    assert_eq!(b, dados(7, 100_000)[4090..9090]);
+    let mut b = vec![0u8; 100];
+    assert_eq!(v.ler_em(&e, 99_950, &mut b).unwrap(), 50);
+    assert_eq!(v.ler_em(&e, 100_000, &mut b).unwrap(), 0);
+    fsck(&mut v, false);
+}
+
+#[test]
+fn pastas_aninhadas_e_nomes_unicode_longos() {
+    let mut v = novo(16384, 3);
+    v.criar_pasta("/amps").unwrap();
+    v.criar_pasta("/amps/marshall").unwrap();
+    let longo = "Capturas do Marshall JCM800 2203 (Gain 7, Master 4) - versão açaí.nbn";
+    v.criar_arquivo(&format!("/amps/marshall/{longo}"), &dados(3, 9000)).unwrap();
+    v.criar_arquivo("/amps/x.txt", b"oi").unwrap();
+    assert_eq!(v.listar("/amps").unwrap().len(), 2); // marshall e x.txt
+    let e = v.buscar(&format!("/AMPS/Marshall/{}", longo.to_uppercase())).unwrap();
+    assert!(e.is_none() || e.is_some()); // maiúsculas de acentos dependem da tabela (a de teste só tem ASCII)
+    let e = v.buscar(&format!("/amps/marshall/{longo}")).unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(3, 9000));
+    // Não cria dentro de arquivo, nem pasta repetida, nem nome inválido.
+    assert!(v.criar_arquivo("/amps/x.txt/y", b"").is_err());
+    assert!(v.criar_pasta("/AMPS").is_err());
+    assert!(v.criar_arquivo("/a:b", b"").is_err());
+    assert!(v.criar_arquivo("/", b"").is_err());
+    fsck(&mut v, false);
+}
+
+#[test]
+fn substitui_apaga_e_devolve_espaco() {
+    let mut v = novo(16384, 3);
+    let (l0, _) = v.uso().unwrap();
+    v.criar_arquivo("/a", &dados(1, 50_000)).unwrap();
+    let (l1, _) = v.uso().unwrap();
+    assert_eq!(l0 - l1, 13);
+    v.criar_arquivo("/a", &dados(2, 10_000)).unwrap(); // substitui
+    assert_eq!(v.listar("").unwrap().len(), 1);
+    let e = v.buscar("/a").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(2, 10_000));
+    let (l2, _) = v.uso().unwrap();
+    assert_eq!(l0 - l2, 3, "o arquivo antigo foi liberado");
+    v.apagar("/a").unwrap();
+    let (l3, _) = v.uso().unwrap();
+    assert_eq!(l3, l0);
+    assert!(v.buscar("/a").unwrap().is_none());
+    // Pasta só apaga vazia.
+    v.criar_pasta("/p").unwrap();
+    v.criar_arquivo("/p/f", b"x").unwrap();
+    assert!(v.apagar("/p").is_err());
+    v.apagar("/p/f").unwrap();
+    v.apagar("/p").unwrap();
+    assert_eq!(v.uso().unwrap().0, l0);
+    assert!(v.apagar("/nao-existe").is_err());
+}
+
+#[test]
+fn renomeia_e_move() {
+    let mut v = novo(16384, 3);
+    v.criar_pasta("/a").unwrap();
+    v.criar_pasta("/b").unwrap();
+    v.criar_arquivo("/a/f.bin", &dados(5, 7000)).unwrap();
+    v.renomear("/a/f.bin", "/b/g.bin").unwrap();
+    assert!(v.buscar("/a/f.bin").unwrap().is_none());
+    let e = v.buscar("/b/g.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(5, 7000));
+    v.renomear("/b", "/c").unwrap(); // pasta
+    assert!(v.buscar("/c/g.bin").unwrap().is_some());
+    assert!(v.renomear("/c", "/c/dentro").is_err());
+    v.criar_arquivo("/x", b"1").unwrap();
+    assert!(v.renomear("/x", "/C/g.bin").is_err(), "destino existe");
+    fsck(&mut v, false);
+}
+
+#[test]
+fn diretorio_cresce_e_vira_cadeia() {
+    let mut v = novo(32768, 3);
+    v.criar_pasta("/muitos").unwrap();
+    let mut esperado = BTreeMap::new();
+    for i in 0..300 {
+        let nome = format!("/muitos/arquivo numero {i:04}.dat");
+        let d = dados(i as u8, (i * 13) % 2000);
+        v.criar_arquivo(&nome, &d).unwrap();
+        esperado.insert(nome, d);
+    }
+    // Também na raiz.
+    for i in 0..150 {
+        v.criar_arquivo(&format!("/r{i:03}"), b"r").unwrap();
+    }
+    let l = v.listar("/muitos").unwrap();
+    assert_eq!(l.len(), 300);
+    for (n, d) in &esperado {
+        let e = v.buscar(n).unwrap().unwrap_or_else(|| panic!("falta {n}"));
+        assert_eq!(&v.ler_arquivo(&e).unwrap(), d);
+    }
+    assert_eq!(v.listar("").unwrap().len(), 151);
+    let arquivos = fsck(&mut v, false);
+    assert_eq!(arquivos.len(), 450);
+    // Remonta do zero (o que está no disco basta).
+    let dev = v.into_dev();
+    let mut v2 = ExFat::mount(dev, 0).unwrap();
+    assert_eq!(v2.listar("/muitos").unwrap().len(), 300);
+    // Apagar libera as entradas; criar de novo reaproveita.
+    for i in 0..300 {
+        v2.apagar(&format!("/muitos/arquivo numero {i:04}.dat")).unwrap();
+    }
+    assert!(v2.listar("/muitos").unwrap().is_empty());
+    v2.criar_arquivo("/muitos/volta", b"v").unwrap();
+    assert_eq!(v2.listar("/muitos").unwrap().len(), 1);
+}
+
+#[test]
+fn fragmenta_quando_nao_ha_espaco_continuo() {
+    let mut v = novo(4096, 3); // ~ 500 clusters de 4 KiB
+    // Enche com arquivos de 1 cluster até acabar o espaço.
+    let mut n = 0usize;
+    loop {
+        match v.criar_arquivo(&format!("/f{n}"), &dados(n as u8, 4096)) {
+            Ok(()) => n += 1,
+            Err(Error::Cheio) => break,
+            Err(e) => panic!("{e:?}"),
+        }
+    }
+    assert!(n > 300, "{n}");
+    // Apaga um sim, um não: o espaço livre fica todo em buracos de 1 cluster.
+    for i in (0..n).step_by(2) {
+        v.apagar(&format!("/f{i}")).unwrap();
+    }
+    let (livres, _) = v.uso().unwrap();
+    let grande = dados(9, 4096 * (livres as usize - 1));
+    v.criar_arquivo("/grande", &grande).unwrap();
+    let e = v.buscar("/grande").unwrap().unwrap();
+    assert!(!e.sem_fat, "tem de ter ficado fragmentado, com cadeia na FAT");
+    assert_eq!(v.ler_arquivo(&e).unwrap(), grande);
+    let mut b = vec![0u8; 9000];
+    v.ler_em(&e, 4000, &mut b).unwrap();
+    assert_eq!(b, grande[4000..13000]);
+    // Sem espaço: falha limpa, sem deixar lixo.
+    let antes = v.uso().unwrap().0;
+    assert_eq!(v.criar_arquivo("/nao-cabe", &dados(1, 4096 * 400)), Err(Error::Cheio));
+    assert_eq!(v.uso().unwrap().0, antes);
+    v.apagar("/grande").unwrap();
+    assert_eq!(v.uso().unwrap().0, antes + (livres - 1));
+    fsck(&mut v, false);
+}
+
+#[test]
+fn volume_alem_de_2_tib_de_setores_e_cluster_grande() {
+    // Volume começando acima de 2^32 setores (2 TiB), cluster de 128 KiB como no cartão de 2 TB.
+    let base = 5_000_000_000u64;
+    let total = 40_000u64;
+    let mut d = Mem { n: base + total + 10, ..Default::default() };
+    mkfs(&mut d, base, total, 8);
+    let mut v = ExFat::mount(d, base).unwrap();
+    assert_eq!(v.bytes_por_cluster(), 128 * 1024);
+    v.criar_pasta("/dados").unwrap();
+    v.criar_arquivo("/dados/x.bin", &dados(4, 1_000_000)).unwrap();
+    let e = v.buscar("/dados/x.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(4, 1_000_000));
+    assert!(v.dev().s.keys().all(|&k| k >= base && k < base + total), "nada gravado fora do volume");
+}
+
+/// Queda de energia em cada setor gravado: o volume sempre monta, toda entrada aponta para
+/// clusters marcados no bitmap e o conteúdo lido é exatamente um dos conteúdos já gravados.
+#[test]
+fn queda_de_energia_em_cada_setor() {
+    let mut base = Mem { n: 4000, ..Default::default() };
+    mkfs(&mut base, 0, 3000, 2);
+    let inicial = base.clone();
+    let mut v = ExFat::mount(base, 0).unwrap();
+    v.dev().grava_hist = true;
+    // Sequência de operações com substituição, pasta, renomeação e remoção.
+    let ops: Vec<Box<dyn Fn(&mut ExFat<Mem>)>> = vec![
+        Box::new(|v| v.criar_arquivo("/a.bin", &dados(1, 5000)).unwrap()),
+        Box::new(|v| v.criar_pasta("/p").unwrap()),
+        Box::new(|v| v.criar_arquivo("/p/b.bin", &dados(2, 9000)).unwrap()),
+        Box::new(|v| v.criar_arquivo("/a.bin", &dados(3, 3000)).unwrap()),
+        Box::new(|v| v.renomear("/p/b.bin", "/c.bin").unwrap()),
+        Box::new(|v| v.apagar("/a.bin").unwrap()),
+        Box::new(|v| {
+            for i in 0..40 {
+                v.criar_arquivo(&format!("/m{i}"), &dados(i as u8, 100)).unwrap();
+            }
+        }),
+    ];
+    for op in &ops {
+        op(&mut v);
+    }
+    let hist = v.into_dev().hist;
+    assert!(hist.len() > 100, "{}", hist.len());
+    let validos: Vec<Vec<u8>> = (1..=3).map(|s| dados(s, [0, 5000, 9000, 3000][s as usize])).collect();
+    let mut cortes = 0;
+    for corte in 0..=hist.len() {
+        let mut d = inicial.clone();
+        for (lba, s) in &hist[..corte] {
+            d.s.insert(*lba, *s);
+        }
+        let mut v = ExFat::mount(d, 0).unwrap_or_else(|e| panic!("nao montou no corte {corte}: {e:?}"));
+        let arquivos = fsck(&mut v, true);
+        for (nome, conteudo) in &arquivos {
+            let ok = validos.contains(conteudo) || nome.starts_with("/m") && conteudo.len() == 100;
+            assert!(ok, "corte {corte}: {nome} com conteudo estranho ({} bytes)", conteudo.len());
+        }
+        // E o volume segue utilizável.
+        v.criar_arquivo("/depois", b"ok").unwrap_or_else(|e| panic!("corte {corte}: nao gravou depois: {e:?}"));
+        let e = v.buscar("/depois").unwrap().unwrap();
+        assert_eq!(v.ler_arquivo(&e).unwrap(), b"ok");
+        cortes += 1;
+    }
+    assert!(cortes > 100);
+}

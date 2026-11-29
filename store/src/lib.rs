@@ -5,6 +5,7 @@
 //! * [`region`]: onde cada coisa fica na região crua do cartão (LBA em `u64`: cartões de 2 TB).
 //! * [`show`]: formato compacto de board e setlist (o que o LeanOS usa do VSTBoard).
 //! * [`vstboard`]: importador da pasta de dados/show do VSTBoard (ferramenta do PC).
+//! * [`exfat`]: driver exFAT (partição de DADOS do cartão: arquivos e pastas, até 2 TB).
 //! * [`block`]: o trait de dispositivo de blocos de 512 B.
 #![cfg_attr(not(feature = "std"), no_std)]
 
@@ -13,6 +14,8 @@ extern crate alloc;
 
 pub mod block;
 pub mod crc;
+#[cfg(feature = "alloc")]
+pub mod exfat;
 #[cfg(feature = "alloc")]
 pub mod log;
 pub mod pkg;
