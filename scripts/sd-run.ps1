@@ -1,7 +1,7 @@
 # Roda um passo do fluxo do cartao achando o cartao sozinho (usado pelas teclas do estudio D6,
 # mas serve na mao). So age em disco REMOVIVEL com cara de Raspberry Pi (start4.elf ou o dtb do Pi 500).
 #
-#   .\scripts\sd-run.ps1 -Step stage      monta a imagem local (compila antes)
+#   .\scripts\sd-run.ps1 -Step stage      exporta o layout do estudio e monta a imagem local (compila antes)
 #   .\scripts\sd-run.ps1 -Step dryrun     mostra o que o install mudaria (nao grava)
 #   .\scripts\sd-run.ps1 -Step install    grava no cartao (pede confirmacao)
 #   .\scripts\sd-run.ps1 -Step eject      ejeta o cartao
@@ -25,6 +25,16 @@ function Find-Card {
     "$($found[0].DriveLetter):"
 }
 
+# Exporta o perfil LeanOS do estudio D6 (icones + LAYOUT.TXT) para sdcard\files\DECK, que o
+# sd-stage copia para a imagem local. Sem o estudio no PC, so avisa e segue.
+function Export-Deck {
+    $exp = 'C:\tmp\d6\exportar-leanos.py'
+    if (-not (Test-Path $exp)) { Write-Host '(estudio D6 nao encontrado: layout do deck nao atualizado)'; return }
+    $out = Join-Path (Get-Location) 'sdcard\files\DECK'
+    & python $exp --out $out
+    if ($LASTEXITCODE -ne 0) { throw 'exportar-leanos.py falhou' }
+}
+
 function Confirm-Write($d) {
     $label = (Get-Volume -DriveLetter $d.TrimEnd(':')).FileSystemLabel
     $a = Read-Host "Gravar o LeanOS no cartao $d ($label)? [s/N]"
@@ -33,11 +43,12 @@ function Confirm-Write($d) {
 
 try {
     switch ($Step) {
-        'stage'   { & .\scripts\sd-stage.ps1 -Build }
+        'stage'   { Export-Deck; & .\scripts\sd-stage.ps1 -Build }
         'dryrun'  { & .\scripts\sd-install.ps1 -Drive (Find-Card) -DryRun }
         'install' { $d = Find-Card; & .\scripts\sd-install.ps1 -Drive $d -DryRun; Confirm-Write $d; & .\scripts\sd-install.ps1 -Drive $d }
         'eject'   { & .\scripts\sd-eject.ps1 -Drive (Find-Card) }
         'all' {
+            Export-Deck
             & .\scripts\sd-stage.ps1 -Build
             $d = Find-Card
             & .\scripts\sd-install.ps1 -Drive $d -DryRun
