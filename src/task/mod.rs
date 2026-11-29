@@ -39,6 +39,11 @@ unsafe extern "C" {
     fn fp_restore(state: *const FpState);
 }
 
+/// Primeiro core reservado ao audio. Enquanto existir ao menos uma thread "tempo real" (`rt`) e o
+/// sistema tiver 4 cores, os cores `RT_FIRST_CORE..` so rodam threads `rt` e as demais (kernel,
+/// interface, USB...) ficam nos cores abaixo: o audio deixa de ser interrompido por elas.
+const RT_FIRST_CORE: usize = 2;
+
 const KSTACK_PAGES: usize = 4; // 16 KiB de pilha de kernel por thread
 const USER_STACK_PAGES: usize = 16; // 64 KiB de pilha de usuário
 pub const USER_STACK_TOP: usize = USER_END - 16 * PAGE_SIZE;
@@ -70,6 +75,8 @@ pub struct Thread {
     /// Estado de FP/NEON (só threads de usuário). Alocado na criação, nunca dentro da
     /// interrupção: o `switch` só copia de/para ele.
     fp: Option<Box<FpState>>,
+    /// Thread de tempo real (audio): roda so nos cores reservados quando a reserva esta ativa.
+    rt: bool,
 }
 
 // SAFETY: os ponteiros brutos só são usados com a trava do escalonador.
@@ -114,6 +121,7 @@ fn new_thread(id: u64, name: String, state: State) -> Thread {
         cpu_ticks: 0,
         kill_pending: false,
         fp: None,
+        rt: false,
     }
 }
 
@@ -238,9 +246,15 @@ impl Scheduler {
         // Próxima thread pronta depois da atual (que não seja idle de ninguém);
         // se não houver, a idle deste core.
         let n = self.threads.len();
+        // Reserva de cores: ativa enquanto houver uma thread rt viva e 4 cores no sistema.
+        let reserve = crate::smp::online() > RT_FIRST_CORE
+            && self.threads.iter().any(|t| t.rt && !matches!(t.state, State::Dead { .. }));
         let next = (1..=n)
             .map(|k| (cur + k) % n)
-            .find(|&i| self.threads[i].state == State::Ready && self.threads[i].idle_core.is_none())
+            .find(|&i| {
+                let t = &self.threads[i];
+                t.state == State::Ready && t.idle_core.is_none() && (!reserve || t.rt == (core >= RT_FIRST_CORE))
+            })
             .unwrap_or_else(|| {
                 self.threads.iter().position(|t| t.idle_core == Some(core)).expect("core sem idle")
             });
@@ -314,6 +328,18 @@ pub fn on_tick(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             s.reap();
         }
+        s.switch(core, frame)
+    })
+}
+
+/// Liga/desliga a marca de tempo real da thread atual (syscall `rt`). Retorna 0 em x0 e troca de
+/// thread na hora: se a reserva passou a valer, esta thread migra para um core reservado.
+pub fn set_rt(frame: *mut TrapFrame, on: bool) -> *mut TrapFrame {
+    let core = arch::core_id();
+    SCHED.lock(|s| {
+        let cur = s.current_index(core);
+        s.threads[cur].rt = on;
+        unsafe { (*frame).x[0] = 0 };
         s.switch(core, frame)
     })
 }

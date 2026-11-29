@@ -29,6 +29,9 @@ use ulib::{args, print, println, read_file};
 
 ulib::entry!(main);
 
+/// Marca "tempo real" (reserva dos cores 2 e 3 para o audio) nos filhos: token `rt=1`.
+static RT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 // ---- alocador simples: um bloco fixo no .bss, sem liberar nada --------------------------
 
 const HEAP_SIZE: usize = 56 << 20;
@@ -555,6 +558,49 @@ fn run_rig(rig: &mut Rig, n: usize, runs: usize, f: u64, go_ms: u64) -> Stats {
     Stats { med: us(dt[runs / 2]), p99: us(dt[runs * 99 / 100]), worst: us(dt[runs - 1]), sum, core0, core1 }
 }
 
+/// Resultado de uma configuracao de cadeias completas: mediana e pior caso (us), soma diferente,
+/// processos perdidos e os cores em que o processo pai comecou e terminou.
+struct RigRes {
+    med: f64,
+    worst: f64,
+    bad: bool,
+    lost: usize,
+    cores: (u64, u64),
+}
+
+/// Roda `par` processos x `inst` cadeias no modo `mode`; com `rt_on` todos se marcam como tempo real
+/// (cores 2 e 3 reservados) e voltam ao normal no fim.
+fn rig_config(rig: &mut Rig, path: &str, mode: usize, par: usize, inst: usize, runs: usize, f: u64, rt_on: bool) -> RigRes {
+    let alone = run_rig(rig, inst, runs, f, 0);
+    let go = ulib::uptime_ms() + 1500;
+    let mut pids: Vec<u64> = Vec::new();
+    for i in 1..par {
+        let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} rig={mode} rt={} go={go} ref={:08x} {path}", rt_on as u8, alone.sum);
+        if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+            pids.push(p);
+        }
+    }
+    if rt_on {
+        ulib::rt(true);
+    }
+    let mine = run_rig(rig, inst, runs, f, go);
+    if rt_on {
+        ulib::rt(false);
+    }
+    let mut r = RigRes { med: mine.med, worst: mine.worst, bad: mine.sum != alone.sum, lost: 0, cores: (mine.core0, mine.core1) };
+    for p in pids {
+        match ulib::wait(p) {
+            Some(c) if c >= 0 => {
+                r.med = r.med.max((c % 100_000) as f64);
+                r.worst = r.worst.max(((c / 100_000) % 10_000) as f64);
+                r.bad |= c >= 1_000_000_000_000;
+            }
+            _ => r.lost += 1,
+        }
+    }
+    r
+}
+
 /// 8 NAM Full, cada um com a sua IR real: processos x cadeias, em tres modos.
 fn real_chain_sweep(path: &str, f: u64, runs: usize) {
     let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else {
@@ -569,45 +615,43 @@ fn real_chain_sweep(path: &str, f: u64, runs: usize) {
         cab.len() as f64 / 48.0
     );
     println!("    sala: {} taps = {:.1} s. modo: A = so caixa; B = sala propria por cadeia; C = uma sala por processo", room.len(), room.len() as f64 / 48000.0);
-    println!("  modo  procs x cadeias = total  mediana/pior(us)       % do orcamento (med / pior)  somas");
+    println!("  RT=nao/sim: cores 2 e 3 reservados ao audio (o resto do sistema fica nos cores 0 e 1)");
+    println!("  modo  RT   procs x cadeias = total  mediana/pior(us)       % do orcamento (med / pior)  somas");
+    // Comparacao direta do pior caso sem e com a reserva (2 x 4, modos A e C), depois a tabela com RT.
+    let mut plan: Vec<(usize, char, bool, usize, usize)> = Vec::new();
+    for (mode, tag) in [(0usize, 'A'), (2, 'C')] {
+        plan.push((mode, tag, false, 2, 4));
+        plan.push((mode, tag, true, 2, 4));
+    }
     for (mode, tag) in [(0usize, 'A'), (1, 'B'), (2, 'C')] {
-        let mut rig = make_rig(&m, 4, mode, &cab, &room);
         for (par, inst) in [(1usize, 1usize), (2, 4), (4, 2)] {
-            if fw_undervolt() {
-                fw_line("antes da config:");
-                println!("  *** SUBTENSAO agora: parei os testes para nao derrubar o Pi (troque a fonte/cabo) ***");
-                return;
+            if !(par == 2 && inst == 4 && mode != 1) {
+                plan.push((mode, tag, true, par, inst));
             }
-            let alone = run_rig(&mut rig, inst, runs, f, 0);
-            let go = ulib::uptime_ms() + 1500;
-            let mut pids: Vec<u64> = Vec::new();
-            for i in 1..par {
-                let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} rig={mode} go={go} ref={:08x} {path}", alone.sum);
-                if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
-                    pids.push(p);
-                }
-            }
-            let mine = run_rig(&mut rig, inst, runs, f, go);
-            let (mut med, mut worst, mut bad, mut lost) = (mine.med, mine.worst, mine.sum != alone.sum, 0);
-            for p in pids {
-                match ulib::wait(p) {
-                    Some(c) if c >= 0 => {
-                        med = med.max((c % 100_000) as f64);
-                        worst = worst.max(((c / 100_000) % 10_000) as f64);
-                        bad |= c >= 1_000_000_000_000;
-                    }
-                    _ => lost += 1,
-                }
-            }
-            println!(
-                "   {tag}     {par} x {inst:>2}    = {:>2}   {med:>8.1} / {worst:>7.1}   {:>6.1}% / {:>6.1}%   {}{}",
-                par * inst,
-                100.0 * med / budget,
-                100.0 * worst / budget,
-                if bad { "DIFERENTES" } else { "iguais" },
-                if lost > 0 { " (processo perdido)" } else { "" }
-            );
         }
+    }
+    let mut rigs: Vec<Option<Rig>> = (0..3).map(|_| None).collect();
+    for (mode, tag, rt_on, par, inst) in plan {
+        if fw_undervolt() {
+            fw_line("antes da config:");
+            println!("  *** SUBTENSAO agora: parei os testes para nao derrubar o Pi (troque a fonte/cabo) ***");
+            return;
+        }
+        let rig = rigs[mode].get_or_insert_with(|| make_rig(&m, 4, mode, &cab, &room));
+        let r = rig_config(rig, path, mode, par, inst, runs, f, rt_on);
+        println!(
+            "   {tag}    {}   {par} x {inst:>2}    = {:>2}   {:>8.1} / {:>7.1}   {:>6.1}% / {:>6.1}%   {}{}  cores {}->{}",
+            if rt_on { "sim" } else { "nao" },
+            par * inst,
+            r.med,
+            r.worst,
+            100.0 * r.med / budget,
+            100.0 * r.worst / budget,
+            if r.bad { "DIFERENTES" } else { "iguais" },
+            if r.lost > 0 { " (processo perdido)" } else { "" },
+            r.cores.0,
+            r.cores.1
+        );
     }
     fw_line("firmware apos as cadeias reais:");
 }
@@ -746,6 +790,9 @@ fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64,
         let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else { ulib::exit(-1) };
         let (m, _src) = load_or_synth(path);
         let mut r = make_rig(&m, inst, mode, &cab, &room);
+        if RT.load(core::sync::atomic::Ordering::Relaxed) {
+            ulib::rt(true);
+        }
         let st = run_rig(&mut r, inst, runs, f, go);
         let bad = refsum.is_some_and(|x| x != st.sum);
         // mediana (us, ate 99.999) + 100.000 * pior caso (us, ate 9.999) + 1e12 se a soma diferir
@@ -910,6 +957,8 @@ fn main() {
             id = v as usize;
         } else if let Some(v) = num("go=") {
             go = v;
+        } else if let Some(v) = num("rt=") {
+            RT.store(v != 0, core::sync::atomic::Ordering::Relaxed);
         } else {
             names.push(tok);
         }

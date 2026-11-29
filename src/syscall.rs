@@ -54,6 +54,9 @@ pub const SYS_FS: u64 = 23;
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
 /// no cartão (retorna quantos).
 pub const SYS_STATE: u64 = 24;
+/// rt(on): marca a thread como "tempo real" (audio). Com ao menos uma thread rt, os cores 2 e 3 so
+/// rodam threads rt (e as demais ficam nos cores 0 e 1); a thread migra na hora. 0 desliga.
+pub const SYS_RT: u64 = 25;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -88,6 +91,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
     match f.x[8] {
         SYS_EXIT => return task::exit_current(frame, a[0] as i64),
         SYS_YIELD => return task::yield_now(frame),
+        SYS_RT => return task::set_rt(frame, a[0] != 0),
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
         SYS_WRITE => f.x[0] = sys_write(f, a[0], a[1]),
         SYS_GETPID => f.x[0] = task::current_id(),

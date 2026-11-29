@@ -40,6 +40,7 @@ pub mod sys {
     pub const DISPLAY: u64 = 22;
     pub const FS: u64 = 23;
     pub const STATE: u64 = 24;
+    pub const RT: u64 = 25;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -342,6 +343,12 @@ pub fn exit(code: i64) -> ! {
 
 pub fn write(s: &str) -> u64 {
     syscall(sys::WRITE, s.as_ptr() as u64, s.len() as u64)
+}
+
+/// Marca este processo como "tempo real" (audio): ele passa a rodar so nos cores reservados (2 e 3)
+/// enquanto a marca estiver ligada, e o resto do sistema (interface, USB...) fica nos cores 0 e 1.
+pub fn rt(on: bool) {
+    syscall(sys::RT, on as u64, 0);
 }
 
 pub fn yield_now() {

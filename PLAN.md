@@ -809,6 +809,27 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       áudio. **O critério antigo (pior caso < 50%) NÃO é atendido em 2×4** (pior ≈ 80%): para áudio
       sem estouro é preciso **reservar cores para o áudio** (afinidade/prioridade no escalonador,
       item "tempo real suave" dos pré-requisitos do R2) e medir de novo; o resto do R2.7 está cumprido.
+    - **Reserva de cores para o áudio (2026-11-29; medido no Pi 500, 2,4 GHz, sem estrangulamento):**
+      syscall `rt(on)` (`SYS_RT` = 25, `ulib::rt`): com ao menos uma thread rt viva e 4 cores, os cores 2 e 3
+      só rodam threads rt e o resto do sistema fica nos cores 0 e 1 (a thread migra na hora; as threads
+      ociosas ficam isentas). O nambench compara RT=não/sim em 2×4 (1000 blocos, mediana / pior, % do orçamento):
+
+      | modo (2×4 = 8 NAM Full) | RT=não | RT=sim |
+      |---|---|---|
+      | A: só caixa | 399 / 1141 µs (29,9% / 85,6%) | 451 / 749 µs (33,8% / 56,2%) |
+      | C: caixa + sala por processo | 572 / 1056 µs (42,9% / 79,2%) | 569 / 1006 µs (42,7% / 75,5%) |
+
+      Com RT, 1×1 fica em ~82–92 / 175 µs (A 82/82,5; B 92/175; C 92/174). B 2×4 segue inviável (1025 / 2000 µs =
+      76,9% / 150%). **4 processos × 2 em 2 cores reservados dá pior caso de ~10 ms** (7,7× o orçamento): é a
+      fatia de tempo do round-robin com mais processos que cores; nunca usar mais processos de áudio que cores.
+      **Conclusão:** a reserva ajuda bastante no modo A (pior caso 85,6% → 56,2%) mas quase nada no modo C
+      (79,2% → 75,5%); a hipótese de threads do kernel/UI nos cores de áudio explica só uma parte. O jitter
+      restante (~1 ms em cima de 0,57 ms) deve vir de contenção de memória/L3 entre os cores e das
+      interrupções de timer; fica como ponto de atenção para o R2.3 (se o áudio USB estourar, fazer os
+      blocos em processamento por thread com buffer de 2 blocos). **Fechamento do R2.7:** o alvo "8 NAM Full,
+      cada um com a sua caixa + sala de 2 s" roda no modo C com RT em 2 cores, com **pior caso 75,5% (< 100%)
+      em 1000 blocos** (≈1,3 s): cabe, mas com folga menor que os 50% planejados, e 1000 blocos é pouco para
+      afirmar zero estouros: repetir com mais blocos (`n=20000`) antes de depender disso ao vivo.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.
