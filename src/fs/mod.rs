@@ -16,7 +16,12 @@ use crate::sync::SpinLock;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use crate::storage::SdRaw;
+use alloc::string::ToString;
 use fat32::{DirEntry, Fat32};
+use leanos_store::Error as StoreError;
+use leanos_store::block::BlockDev;
+use leanos_store::exfat::ExFat;
 
 /// Qualquer coisa que leia e grave blocos de 512 bytes (cartão SD, ramdisk, USB...).
 pub trait BlockDevice {
@@ -43,6 +48,78 @@ impl BlockDevice for Sdhci {
 }
 
 static FS: SpinLock<Option<Fat32<Sdhci>>> = SpinLock::new(None);
+
+// ------------------------------------------------------------------ /DADOS (exFAT)
+//
+// A segunda partição do cartão (exFAT, o resto do cartão, até 2 TB) aparece como a pasta /DADOS:
+// o Windows a vê com letra de unidade e os apps usam caminhos normais ("/DADOS/amps/X.NBN").
+// Trava: nunca segurar FS e DADOS ao mesmo tempo; as duas pedem SD_BUS por último.
+static DADOS: SpinLock<Option<ExFat<SdRaw>>> = SpinLock::new(None);
+const NOME_DADOS: &str = "DADOS";
+
+/// Se `path` está dentro de /DADOS (e o volume está montado), devolve o resto ("" = a própria pasta).
+fn em_dados(path: &str) -> Option<String> {
+    let p = path.trim_start_matches('/');
+    let (head, resto) = p.split_once('/').unwrap_or((p, ""));
+    if head.eq_ignore_ascii_case(NOME_DADOS) && DADOS.lock(|d| d.is_some()) {
+        Some(resto.to_string())
+    } else {
+        None
+    }
+}
+
+fn erro_store(e: StoreError) -> &'static str {
+    match e {
+        StoreError::Io => "erro de leitura/gravacao no cartao",
+        StoreError::Formato => "exFAT invalido",
+        StoreError::Crc => "exFAT corrompido",
+        StoreError::Limites => "exFAT fora dos limites",
+        StoreError::Cheio => "sem espaco no /DADOS",
+        StoreError::Argumento => "caminho ou nome invalido",
+    }
+}
+
+fn com_dados<R>(f: impl FnOnce(&mut ExFat<SdRaw>) -> Result<R, StoreError>) -> Result<R, &'static str> {
+    DADOS.lock(|d| f(d.as_mut().ok_or("sem /DADOS")?).map_err(erro_store))
+}
+
+fn dir_entry(e: &leanos_store::exfat::Entrada) -> DirEntry {
+    DirEntry { name: e.nome.clone(), is_dir: e.dir, cluster: e.primeiro, size: e.tam.min(u32::MAX as u64) as u32 }
+}
+
+/// Monta a partição exFAT (a primeira de tipo 0x07) como /DADOS.
+/// Chame depois de `init()` (que guarda o identificador da controladora). Retorna uma descrição.
+pub fn init_dados() -> String {
+    let Some(mut dev) = SdRaw::novo() else { return String::from("sem cartao SD") };
+    let mut mbr = [0u8; 512];
+    if dev.read(0, &mut mbr).is_err() || mbr[510] != 0x55 || mbr[511] != 0xAA {
+        return String::from("sem MBR");
+    }
+    for i in 0..4 {
+        let e = 446 + i * 16;
+        if mbr[e + 4] != 0x07 {
+            continue;
+        }
+        let lba = u32::from_le_bytes([mbr[e + 8], mbr[e + 9], mbr[e + 10], mbr[e + 11]]) as u64;
+        match ExFat::mount(dev, lba) {
+            Ok(mut v) => {
+                let (livres, total) = v.uso().unwrap_or((0, 0));
+                let kib = v.bytes_por_cluster() / 1024;
+                let desc = format!(
+                    "/DADOS exFAT {:?}, {} GiB ({} GiB livres), clusters de {} KiB",
+                    v.label(),
+                    (total * kib) >> 20,
+                    (livres * kib) >> 20,
+                    kib
+                );
+                DADOS.lock(|d| *d = Some(v));
+                return desc;
+            }
+            Err(e) => return format!("particao 0x07 em {lba} nao monta como exFAT ({e:?})"),
+        }
+    }
+    String::from("sem particao exFAT (/DADOS indisponivel)")
+}
 
 /// Arquivo novo sendo gravado em etapas (veja `Fat32::begin_file`), com o processo dono.
 static JOB: SpinLock<Option<(u64, fat32::NewFile)>> = SpinLock::new(None);
@@ -160,6 +237,15 @@ pub fn read_file(path: &str) -> Result<Vec<u8>, &'static str> {
 
 /// Como `read_file`, mas falha se o arquivo for maior que `max` (antes de ler os dados).
 pub fn read_file_limited(path: &str, max: usize) -> Result<Vec<u8>, &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| {
+            let e = v.buscar(&r)?.ok_or(StoreError::Argumento)?;
+            if e.dir || e.tam as usize > max {
+                return Err(StoreError::Argumento);
+            }
+            v.ler_arquivo(&e)
+        });
+    }
     let from_sd = FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let entry = fs.lookup(path)?;
@@ -176,6 +262,12 @@ pub fn read_file_limited(path: &str, max: usize) -> Result<Vec<u8>, &'static str
 
 /// Tamanho de um arquivo (cartão ou programas embutidos), sem ler os dados.
 pub fn file_size(path: &str) -> Result<usize, &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| match v.buscar(&r)? {
+            Some(e) if !e.dir => Ok(e.tam as usize),
+            _ => Err(StoreError::Argumento),
+        });
+    }
     let from_sd = FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let entry = fs.lookup(path)?;
@@ -190,6 +282,16 @@ pub fn file_size(path: &str) -> Result<usize, &'static str> {
 /// Lê só os primeiros `max` bytes (ou o arquivo todo, se menor): para `readfile` com
 /// buffer pequeno de um arquivo enorme.
 pub fn read_file_prefix(path: &str, max: usize) -> Result<Vec<u8>, &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| {
+            let e = v.buscar(&r)?.ok_or(StoreError::Argumento)?;
+            let n = (e.tam as usize).min(max);
+            let mut buf = alloc::vec![0u8; n];
+            let lidos = v.ler_em(&e, 0, &mut buf)?;
+            buf.truncate(lidos);
+            Ok(buf)
+        });
+    }
     let from_sd = FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem sistema de arquivos")?;
         let entry = fs.lookup(path)?;
@@ -202,6 +304,21 @@ pub fn read_file_prefix(path: &str, max: usize) -> Result<Vec<u8>, &'static str>
 }
 
 pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| Ok(v.listar(&r)?.iter().map(dir_entry).collect()));
+    }
+    // A raiz ganha a pasta DADOS (volume exFAT), se montado.
+    if path.trim_matches('/').is_empty() && DADOS.lock(|d| d.is_some()) {
+        let mut l = list_dir_fat(path)?;
+        if !l.iter().any(|e| e.name.eq_ignore_ascii_case(NOME_DADOS)) {
+            l.push(DirEntry { name: NOME_DADOS.to_string(), is_dir: true, cluster: 0, size: 0 });
+        }
+        return Ok(l);
+    }
+    list_dir_fat(path)
+}
+
+fn list_dir_fat(path: &str) -> Result<Vec<DirEntry>, &'static str> {
     if !is_mounted() {
         // Sem cartão: só existe / com BIN/ dentro, e os programas embutidos.
         let entry = |name: &str, is_dir: bool, size: usize| DirEntry {
@@ -262,10 +379,22 @@ pub fn stat(path: &str) -> Result<(u32, bool), &'static str> {
     if path.trim_matches('/').is_empty() {
         return Ok((0, true));
     }
+    if let Some(r) = em_dados(path) {
+        if r.is_empty() {
+            return Ok((0, true));
+        }
+        return com_dados(|v| match v.buscar(&r)? {
+            Some(e) => Ok((e.tam.min(u32::MAX as u64) as u32, e.dir)),
+            None => Err(StoreError::Argumento),
+        });
+    }
     with_fs(|fs| fs.lookup(path).map(|e| (e.size, e.is_dir)))
 }
 
 pub fn mkdir(path: &str) -> Result<(), &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| v.criar_pasta(&r));
+    }
     let (parent, name) = split_path(path)?;
     with_fs(|fs| {
         let dir = dir_cluster(fs, parent)?;
@@ -275,6 +404,9 @@ pub fn mkdir(path: &str) -> Result<(), &'static str> {
 
 /// Apaga um arquivo ou um diretório vazio.
 pub fn remove(path: &str) -> Result<(), &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| v.apagar(&r));
+    }
     let (parent, name) = split_path(path)?;
     with_fs(|fs| {
         let dir = dir_cluster(fs, parent)?;
@@ -285,6 +417,11 @@ pub fn remove(path: &str) -> Result<(), &'static str> {
 
 /// Move ou renomeia (no mesmo volume, sem copiar dados).
 pub fn rename(src: &str, dst: &str) -> Result<(), &'static str> {
+    match (em_dados(src), em_dados(dst)) {
+        (Some(a), Some(b)) => return com_dados(|v| v.renomear(&a, &b)),
+        (None, None) => {}
+        _ => return Err("mover entre o cartao de boot e /DADOS: copie e apague"),
+    }
     let (sp, sn) = split_path(src)?;
     let (dp, dn) = split_path(dst)?;
     let norm = |s: &str| s.trim_matches('/').to_ascii_uppercase();
@@ -305,6 +442,11 @@ pub fn rename(src: &str, dst: &str) -> Result<(), &'static str> {
 
 /// Copia um arquivo (não diretório) para um nome novo.
 pub fn copy_file(src: &str, dst: &str) -> Result<(), &'static str> {
+    if em_dados(src).is_some() || em_dados(dst).is_some() {
+        // Entre volumes (ou dentro do /DADOS): lê inteiro e grava.
+        let data = read_file_limited(src, MAX_FILE_BYTES)?;
+        return write_file(dst, &data);
+    }
     let (dp, dn) = split_path(dst)?;
     with_fs(|fs| {
         let entry = fs.lookup(src)?;
@@ -328,6 +470,9 @@ pub fn usage_kib() -> Result<(u64, u64), &'static str> {
 
 /// Grava `data` em `path` (cria; se já existir, troca o conteúdo).
 pub fn write_file(path: &str, data: &[u8]) -> Result<(), &'static str> {
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| v.criar_arquivo(&r, data));
+    }
     let (parent, name) = split_path(path)?;
     with_fs(|fs| {
         let dir = dir_cluster(fs, parent)?;

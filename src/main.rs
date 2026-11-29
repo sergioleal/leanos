@@ -115,15 +115,14 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
         Ok(desc) => println!("Cartao SD  : {desc}"),
         Err(e) => println!("Cartao SD  : nao disponivel ({e})"),
     }
-    // Região crua (pacote + log): partição MBR 0xDA, se houver (docs/STORE.md).
-    println!("Armazen.   : {}", storage::init());
+    // Segunda partição (exFAT) vira a pasta /DADOS (docs/STORE.md).
+    println!("Dados      : {}", fs::init_dados());
 
     // --- Fase 7: USB -------------------------------------------------
     drivers::usb::init();
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
-    storage::start(); // thread dona do cartao (so se ha regiao crua com superbloco)
     println!("Rede      : {}", net::init());
     #[cfg(feature = "demo_midi")]
     task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);

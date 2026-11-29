@@ -10,7 +10,6 @@ board_virt = []   # QEMU -M virt (PCIe + xHCI): para desenvolver USB no PC
 demo_fault = []   # lê um endereço não mapeado de propósito para testar a tela de exceção
 demo_deck = []    # simula o D6 (sem USB): confere o protocolo e aperta teclas, para testar no QEMU
 demo_midi = []    # injeta eventos MIDI falsos (testa o midimon no QEMU, que não emula MIDI)
-demo_store = []    # grava um contador no log do armazenamento (testa persistencia; ESCREVE no cartao)
 demo_nambench = []  # roda o nambench no lugar do menu, com poucas medidas (testa no QEMU)
 demo_net = []    # roda o app netdemo no lugar do menu, com GET num servidor do PC (QEMU virt)
 fb16 = []         # pede framebuffer de 16 bpp (testa o caminho que o Pi usou sem framebuffer_depth=32)
@@ -22,7 +21,7 @@ font8x8 = { version = "0.3", default-features = false }
 fdt = "0.1"
 # Algoritmo de heap (lista encadeada de blocos livres); a trava é nossa.
 linked_list_allocator = { version = "0.10", default-features = false }
-# Armazenamento (pacote somente leitura + log append-only com CRC): veja docs/STORE.md.
+# Armazenamento: driver exFAT da particao de dados (/DADOS); veja docs/STORE.md.
 leanos-store = { path = "store", default-features = false, features = ["alloc"] }
 
 [profile.dev]
