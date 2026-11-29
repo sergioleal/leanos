@@ -8,8 +8,10 @@
 #   .\scripts\sd-run.ps1 -Step all        stage + dryrun + (confirma) install + eject
 #   -Drive D: forca a unidade (se houver mais de um removivel)
 param(
-    [Parameter(Mandatory)] [ValidateSet('stage', 'dryrun', 'install', 'eject', 'all')] [string]$Step,
-    [string]$Drive
+    [Parameter(Mandatory)] [ValidateSet('status', 'stage', 'dryrun', 'install', 'eject', 'all')] [string]$Step,
+    [string]$Drive,
+    # Pula a pergunta s/N: quem chama (a UI do estudio, que ja confirmou no navegador) responde por ela.
+    [switch]$Yes
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -36,6 +38,7 @@ function Export-Deck {
 }
 
 function Confirm-Write($d) {
+    if ($Yes) { return }
     $label = (Get-Volume -DriveLetter $d.TrimEnd(':')).FileSystemLabel
     $a = Read-Host "Gravar o LeanOS no cartao $d ($label)? [s/N]"
     if ($a -notmatch '^[sSyY]') { throw 'cancelado: nada foi gravado' }
@@ -43,7 +46,8 @@ function Confirm-Write($d) {
 
 try {
     switch ($Step) {
-        'stage'   { Export-Deck; & .\scripts\sd-stage.ps1 -Build }
+        'status'  { $d = Find-Card; Write-Host ("Cartao: {0} ({1})" -f $d, (Get-Volume -DriveLetter $d.TrimEnd(':')).FileSystemLabel) }
+        'stage'  { Export-Deck; & .\scripts\sd-stage.ps1 -Build }
         'dryrun'  { & .\scripts\sd-install.ps1 -Drive (Find-Card) -DryRun }
         'install' { $d = Find-Card; & .\scripts\sd-install.ps1 -Drive $d -DryRun; Confirm-Write $d; & .\scripts\sd-install.ps1 -Drive $d }
         'eject'   { & .\scripts\sd-eject.ps1 -Drive (Find-Card) }
@@ -60,4 +64,5 @@ try {
     Write-Host "`n[OK] passo '$Step' concluido." -ForegroundColor Green
 } catch {
     Write-Host "`n[ERRO] $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
 }

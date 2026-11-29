@@ -17,9 +17,11 @@
 - **Antes de rodar `sd-install.ps1` no cartão real, pergunte ao usuário** (e use `-DryRun` para
   mostrar o que mudaria). Ejetar (`scripts\sd-eject.ps1 -Drive D:`, que descarrega o cache e confirma que
   a unidade sumiu) também só depois do "sim". Build e QEMU seguem sem pedir.
-- O estúdio D6 (`C:\tmp\d6`, página **Cartão SD** do perfil Sérgio, tecla Dev→14) dispara esses passos
-  por `scripts\sd-run.ps1 -Step stage|dryrun|install|eject|all` (acha o cartão removível sozinho; o
-  `install` pede confirmação s/N no terminal). É o usuário apertando a tecla: não rode `sd-run` por conta própria.
+- O D6 do LeanOS fica no **Pi 500**, não no Windows: o estúdio (C:\tmp\d6, http://localhost:8766) só **edita** o perfil
+  LeanOS. O painel **Cartão SD (LeanOS)** da UI web dispara os scripts (Montar imagem, Ver mudanças, Gravar,
+  Ejetar, Tudo) via `scripts\sd-run.ps1 -Step status|stage|dryrun|install|eject` (acha o cartão removível
+  sozinho; o `stage` também exporta o layout do estúdio para `sdcard\files\DECK`). A confirmação de gravar é o
+  `confirm()` do navegador. É o usuário clicando: não rode `sd-run` nem chame `/api/sd` por conta própria.
 
 ## Outros
 - Hexadecimal nas teclas do D6, Menu = tecla F; comentários em português; veja `user/APPS.md`.
