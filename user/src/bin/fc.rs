@@ -14,6 +14,7 @@ use core::cell::UnsafeCell;
 use core::cmp::Ordering;
 use core::fmt::Write;
 use ulib::app::{self, App};
+use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
 use ulib::{print, println};
 use ulib::{KEY_DEL, KEY_DOWN, KEY_END, KEY_F1, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
@@ -1092,6 +1093,36 @@ fn emit_bar(text: &str) {
 // ------------------------------------------------------------------ framework
 
 impl App for Fc {
+    fn state_version(&self) -> u32 {
+        1
+    }
+    /// Painéis (pasta, seleção e rolagem) e qual está ativo: reabre exatamente onde estava.
+    fn save_state(&self, w: &mut StateWriter) {
+        w.put_u8(self.active as u8);
+        for p in &self.panels {
+            w.put_str(p.path.as_str());
+            w.put_u16(p.sel as u16);
+            w.put_u16(p.top as u16);
+        }
+    }
+    fn load_state(&mut self, r: &mut StateReader) {
+        let active = (r.get_u8() as usize).min(1);
+        let mut saved = [(Path::new(), 0usize, 0usize); 2];
+        for s in saved.iter_mut() {
+            *s = (Path::from_str(r.get_str()), r.get_u16() as usize, r.get_u16() as usize);
+        }
+        if r.failed() {
+            return;
+        }
+        self.active = active;
+        for (p, (path, sel, top)) in self.panels.iter_mut().zip(saved) {
+            if path.as_str().starts_with('/') {
+                p.path = path;
+                p.sel = sel;
+                p.top = top;
+            }
+        }
+    }
     fn icons(&self) -> &[(usize, &'static [u8])] {
         &ICONS
     }

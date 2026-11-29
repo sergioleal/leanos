@@ -6,6 +6,7 @@
 #![no_main]
 
 use ulib::app::{self, App};
+use ulib::state::{StateReader, StateWriter};
 use ulib::{print, println, MidiEvent};
 
 ulib::entry!(main);
@@ -35,6 +36,18 @@ struct MidiMon {
 impl App for MidiMon {
     fn icons(&self) -> &[(usize, &'static [u8])] {
         &ICONS
+    }
+    fn state_version(&self) -> u32 {
+        1
+    }
+    fn save_state(&self, w: &mut StateWriter) {
+        w.put_bool(self.paused);
+    }
+    fn load_state(&mut self, r: &mut StateReader) {
+        let paused = r.get_bool();
+        if !r.failed() {
+            self.paused = paused;
+        }
     }
     fn idle_ms(&self) -> u64 {
         5

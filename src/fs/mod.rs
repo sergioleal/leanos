@@ -242,3 +242,15 @@ pub fn usage_kib() -> Result<(u64, u64), &'static str> {
         Ok((free as u64 * kib, total as u64 * kib))
     })
 }
+
+/// Grava `data` em `path` (cria; se já existir, troca o conteúdo).
+pub fn write_file(path: &str, data: &[u8]) -> Result<(), &'static str> {
+    let (parent, name) = split_path(path)?;
+    with_fs(|fs| {
+        let dir = dir_cluster(fs, parent)?;
+        if let Some(found) = fs.find_entry(dir, name)? {
+            fs.remove(dir, &found)?;
+        }
+        fs.create_file(dir, name, data)
+    })
+}

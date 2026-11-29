@@ -18,6 +18,7 @@
 
 use core::fmt::Write;
 use ulib::app::{self, App};
+use ulib::state::{StateReader, StateWriter};
 use ulib::print;
 use ulib::text::Text;
 
@@ -308,6 +309,41 @@ impl Calc {
             msg: "",
             tape: [const { Text::new() }; TAPE],
             tape_n: 0,
+        }
+    }
+
+    /// Estado para a próxima abertura (memória, Ans, fita, o que estava sendo digitado...).
+    fn save(&self, w: &mut StateWriter) {
+        w.put_f64(self.acc);
+        w.put_u8(self.op.unwrap_or(0));
+        w.put_str(self.entry.as_str());
+        w.put_bool(self.entering);
+        w.put_bool(self.after_op);
+        w.put_f64(self.shown);
+        w.put_f64(self.mem);
+        w.put_f64(self.ans);
+        w.put_u8(self.tape_n as u8);
+        for i in 0..self.tape_n {
+            w.put_str(self.tape[i].as_str());
+        }
+    }
+
+    fn load(&mut self, r: &mut StateReader) {
+        let mut c = Calc::new();
+        c.acc = r.get_f64();
+        c.op = Some(r.get_u8()).filter(|&o| o != 0);
+        c.entry = Text::from_str(r.get_str());
+        c.entering = r.get_bool();
+        c.after_op = r.get_bool();
+        c.shown = r.get_f64();
+        c.mem = r.get_f64();
+        c.ans = r.get_f64();
+        c.tape_n = (r.get_u8() as usize).min(TAPE);
+        for i in 0..c.tape_n {
+            c.tape[i] = Text::from_str(r.get_str());
+        }
+        if !r.failed() {
+            *self = c; // só troca se o estado veio inteiro
         }
     }
 
@@ -691,6 +727,15 @@ impl App for CalcApp {
     }
     fn menu_icon(&self) -> Option<&'static [u8]> {
         None
+    }
+    fn state_version(&self) -> u32 {
+        1
+    }
+    fn save_state(&self, w: &mut StateWriter) {
+        self.calc.save(w);
+    }
+    fn load_state(&mut self, r: &mut StateReader) {
+        self.calc.load(r);
     }
     fn on_start(&mut self) {
         print!("\x0c");

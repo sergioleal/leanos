@@ -371,6 +371,12 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
   Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
   confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
+- **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
+  `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
+  guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`
+  ao reiniciar/desligar; depois do boot o primeiro `get` lê do cartão. calc, fc, shell e midimon migrados:
+  trocar de app pelo menu ou reiniciar não perde calculadora (memória/fita), pastas do fc, histórico do shell.
+  `qemu-apps-test.ps1` confere guardar/restaurar na RAM e, num segundo boot com o mesmo cartão, do cartão.
 - **R2.8 File Commander (`fc`)** ✅ (2026-11-29, QEMU ok e **confirmado no Pi 500**): gerenciador de arquivos no estilo
   Norton Commander (tecla 6 do menu): dois painéis, ver texto/hex (64 KiB), copiar, mover/renomear,
   criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).

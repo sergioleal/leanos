@@ -271,7 +271,15 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (13, 1),  // baixo: NOVA
     (13, 10), // Apaga a pasta NOVA e tudo dentro (recursivo)
     (13, 2),  // Enter: sim
-    (13, 14), // Menu: sai
+    (13, 0),  // cima: BIN
+    (13, 2),  // Enter: o painel direito entra em /BIN
+    (13, 14), // Menu: sai (o estado é guardado)
+    // Estado dos apps: abrir de novo restaura (STP 14 apagar, 15 menu, 16 fc, 17 apagar, 18 menu,
+    // 19 calculadora).
+    (15, 5),  // menu: abre o File Commander de novo (painel direito em /BIN)
+    (16, 14), // fc: Menu
+    (18, 0),  // menu: abre a Calculadora de novo
+    (19, 10), // calculadora: Menu
 ];
 
 #[cfg(feature = "demo_deck")]
@@ -285,4 +293,7 @@ pub extern "C" fn demo_thread(_: usize) {
         crate::task::ksleep(80);
         push_event(pos, false);
     }
+    // Fim do roteiro: grava o estado dos apps no cartao (o menu faz isso ao reiniciar).
+    crate::task::ksleep(1500);
+    let _ = crate::state::persist();
 }

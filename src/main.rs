@@ -15,6 +15,7 @@ mod irq;
 mod mm;
 mod screenshot;
 mod smp;
+mod state;
 mod sync;
 mod syscall;
 mod task;

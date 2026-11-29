@@ -9,6 +9,7 @@
 #![no_main]
 
 use ulib::app::{self, Deck};
+use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
 use ulib::{print, println};
 
@@ -41,6 +42,7 @@ fn next_key(deck: &mut Deck) -> u8 {
 fn main() {
     let mut sh = Shell { cwd: Text::new(), history: [Text::new(); HIST], hist_count: 0, deck: Deck::new() };
     sh.cwd.push_str("/");
+    ulib::state::load(STATE_VERSION, |r| sh.load_state(r));
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (sem o D6 ligado: comando exit).");
@@ -50,7 +52,35 @@ fn main() {
     }
 }
 
+const STATE_VERSION: u32 = 1;
+
 impl Shell {
+    /// Pasta atual e histórico de comandos: o shell reabre como foi deixado.
+    fn load_state(&mut self, r: &mut StateReader) {
+        let cwd = Text::<128>::from_str(r.get_str());
+        let n = (r.get_u8() as usize).min(HIST);
+        let mut history = [Text::new(); HIST];
+        for h in history.iter_mut().take(n) {
+            *h = Text::from_str(r.get_str());
+        }
+        if !r.failed() && cwd.as_str().starts_with('/') {
+            self.cwd = cwd;
+            self.history = history;
+            self.hist_count = n;
+        }
+    }
+
+    fn save_state(&self) {
+        ulib::state::save(STATE_VERSION, |w: &mut StateWriter| {
+            w.put_str(self.cwd.as_str());
+            let n = self.hist_count.min(HIST);
+            w.put_u8(n as u8);
+            for h in &self.history[..n] {
+                w.put_str(h.as_str());
+            }
+        });
+    }
+
     fn prompt(&self) {
         print!("leanos:{}$ ", self.cwd.as_str());
     }
@@ -62,7 +92,11 @@ impl Shell {
         self.prompt();
         loop {
             match next_key(&mut self.deck) {
-                0xFE => ulib::exit(0), // tecla Menu do D6: volta ao menu inicial
+                0xFE => {
+                    // tecla Menu do D6: volta ao menu inicial
+                    self.save_state();
+                    ulib::exit(0)
+                }
                 b'\n' => {
                     println!();
                     return line;
@@ -212,6 +246,7 @@ impl Shell {
             "reboot" => ulib::reboot(),
             "poweroff" => ulib::poweroff(),
             "exit" => {
+                self.save_state();
                 ulib::exit(0)
             }
             _ => self.run(cmd, rest, background),

@@ -12,6 +12,7 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
 | `app::header`, `app::key_label` | cabeçalho padrão da tela e rótulo hexa da tecla |
 | `ulib::fs` (`fs.rs`) | criar pasta, apagar, mover, copiar, espaço livre, lista com tamanhos (syscall `fs`) |
+| `ulib::state` (`state.rs`) | estado do app: `StateWriter`/`StateReader`, versão e checksum (syscall `state`) |
 | `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
 ## Esqueleto
@@ -70,6 +71,28 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
    → shell com o D6 simulado). Para incluir o app novo, acrescente teclas em `DEMO_SCRIPT`
    (`src/drivers/deck_d6.rs`; o comentário lista a ordem das telas) e uma marca em `$checks`.
 4. Depois, no Pi 500.
+
+## Estado do app (trocar de app sem perder nada)
+
+O framework guarda e restaura o estado sozinho: ao sair (Menu) chama `save_state`, ao abrir chama
+`load_state` antes de `on_start`. Implemente três métodos do trait `App`:
+
+```rust
+fn state_version(&self) -> u32 { 1 }                       // 0 = sem estado; mude se o formato mudar
+fn save_state(&self, w: &mut StateWriter) { w.put_u32(self.cursor); w.put_str(self.path.as_str()); }
+fn load_state(&mut self, r: &mut StateReader) { self.cursor = r.get_u32(); self.path = Text::from_str(r.get_str()); }
+```
+
+- O bloco (até 4 KiB, versionado e com CRC) fica na RAM do kernel, chaveado pelo nome do programa, e
+  sobrevive às trocas de app. Estado de outra versão, truncado ou corrompido é ignorado (começa do zero).
+- Ao reiniciar ou desligar, o menu chama `ulib::state::persist_all()`, que grava `/STATE/<NOME>.BIN`
+  no cartão; no primeiro uso depois do boot o kernel lê de lá.
+- `load_state`: leia na mesma ordem de `save_state`, valide o que ler e só aplique se `!r.failed()`.
+- Não guarde ponteiros nem `&'static str`; guarde índices e textos. Estado transitório (diálogos, o que
+  está na tela) não entra: o app redesenha a partir do estado em `on_start`.
+- Apps com laço próprio usam `ulib::state::save`/`load` direto (veja o `sh`). `ulib::state::clear()` esquece.
+- Hoje guardam estado: calc (memória, Ans, fita, o que estava sendo digitado), fc (pastas, seleção e
+  painel ativo), shell (pasta e histórico) e midimon (pausado).
 
 ## File Commander (`fc`)
 

@@ -9,6 +9,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 pub mod app;
 pub mod fs;
 pub mod registry;
+pub mod state;
 pub mod text;
 pub mod util;
 
@@ -38,6 +39,7 @@ pub mod sys {
     pub const SCREEN: u64 = 21;
     pub const DISPLAY: u64 = 22;
     pub const FS: u64 = 23;
+    pub const STATE: u64 = 24;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).

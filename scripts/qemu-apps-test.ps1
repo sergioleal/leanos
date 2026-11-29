@@ -2,7 +2,7 @@
 # confere o registro (user/src/registry.rs), roda menu -> calc -> screenshot -> midimon -> shell
 # e procura na saida da UART as marcas de cada app. Sai com codigo 1 se algo falhar.
 #   .\scripts\qemu-apps-test.ps1
-param([int]$Seconds = 75)
+param([int]$Seconds = 95)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -26,7 +26,11 @@ $checks = @(
     @('fc: copiou',                    'Copiado.'),
     @('fc: moveu (sobrescrevendo)',    'Movido.'),
     @('fc: criou pasta',               'Pasta criada.'),
-    @('fc: apagou',                    'Apagado.')
+    @('fc: apagou',                    'Apagado.'),
+    @('estado: calc guardou',          '[state] calc:'),
+    @('estado: calc restaurou da RAM', 'restaurados da RAM'),
+    @('estado: fc guardou e restaurou', '[state] fc:'),
+    @('estado: gravado no cartao',     'estado(s) gravados no cartao')
 )
 $bad = 0
 foreach ($c in $checks) {
@@ -35,6 +39,18 @@ foreach ($c in $checks) {
 }
 if ($serial -match 'ERRO:') { Write-Host "  FALHA  mensagem de erro do File Commander"; $bad++ }
 if ($serial -match 'panic') { Write-Host "  FALHA  panic na saida"; $bad++ }
+# O File Commander reaberto volta onde estava: o painel direito em /BIN.
+$m = [regex]::Matches($serial, '\[state\] fc: \d+ bytes restaurados')
+$i = if ($m.Count -gt 0) { $m[$m.Count - 1].Index } else { -1 }
+if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains(' /BIN ')) { Write-Host "  ok     estado: fc reabriu em /BIN" }
+else { Write-Host "  FALTA  estado: fc reabriu em /BIN"; $bad++ }
+# Segundo boot com o MESMO cartao: o estado gravado em /STATE volta do cartao (sem a RAM).
+$boot1 = Join-Path ([IO.Path]::GetTempPath()) 'leanos-boot1.img'
+Copy-Item (Join-Path $root 'out\sd.img') $boot1 -Force
+& (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds 14 -Features demo_deck -SdImage $boot1 | Out-Null
+$serial2 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
+if ($serial2 -match '\[state\] calc: \d+ bytes restaurados do cartao') { Write-Host "  ok     estado: calc voltou do cartao depois do reboot" }
+else { Write-Host "  FALTA  estado: calc voltou do cartao depois do reboot"; $bad++ }
 # O cartao simulado tem de continuar um FAT32 sem defeitos depois das operacoes do File Commander.
 & python scripts/fat-check.py (Join-Path $root 'out\sd.img')
 if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  FAT32 do cartao simulado"; $bad++ }

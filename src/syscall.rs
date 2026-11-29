@@ -50,6 +50,10 @@ pub const SYS_DISPLAY: u64 = 22;
 /// 6 lista com tamanhos (path x1,x2; buf x3,x4): linhas "NOME[/]\tBYTES"; 7 texto do último erro
 /// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório).
 pub const SYS_FS: u64 = 23;
+/// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
+/// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
+/// no cartão (retorna quantos).
+pub const SYS_STATE: u64 = 24;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -124,6 +128,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_SCREEN => f.x[0] = sys_screen(f, a),
         SYS_DISPLAY => f.x[0] = sys_display(f),
         SYS_FS => f.x[0] = sys_fs(f),
+        SYS_STATE => f.x[0] = sys_state(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 500));
             // Se não couber, entrega o FIM do log (o mais recente).
@@ -420,6 +425,31 @@ fn sys_fs(f: &TrapFrame) -> u64 {
             },
             None => fail("caminho invalido"),
         },
+        _ => ERR,
+    }
+}
+
+/// Syscall `state` (veja SYS_STATE).
+fn sys_state(f: &TrapFrame) -> u64 {
+    let (op, ptr, len) = (f.x[0], f.x[1] as usize, f.x[2] as usize);
+    let name = task::current_name();
+    match op {
+        0 => match crate::state::get(&name) {
+            Some(data) if data.len() <= len => copy_out(f, &data, ptr, len),
+            _ => ERR,
+        },
+        1 => {
+            if len > crate::state::MAX_BLOB || !user_ok(f, ptr, len, false) {
+                return ERR;
+            }
+            let data = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+            if crate::state::put(&name, data) { 0 } else { ERR }
+        }
+        2 => {
+            crate::state::clear(&name);
+            0
+        }
+        3 => crate::state::persist().map_or(ERR, |n| n as u64),
         _ => ERR,
     }
 }

@@ -17,6 +17,7 @@
 //! Os pedaços ([`Deck`], [`show_icons`]) também podem ser usados soltos, por apps com laço
 //! próprio (como o `home`).
 
+use crate::state::{self, StateReader, StateWriter};
 use crate::{
     deck_brightness, deck_clear, deck_commit, deck_event, deck_image, deck_pending, deck_present,
     sleep, uptime_ms,
@@ -164,6 +165,15 @@ pub trait App {
     fn wants_exit(&self) -> bool {
         false
     }
+    /// Versão do formato do estado (veja `ulib::state`). 0 = este app não guarda estado.
+    fn state_version(&self) -> u32 {
+        0
+    }
+    /// Grava o estado (cursor, textos, listas...). Chamado ao sair, para a próxima abertura.
+    fn save_state(&self, _w: &mut StateWriter) {}
+    /// Restaura o estado gravado. Chamado antes de `on_start`, só se houver um estado válido
+    /// desta versão; leia na mesma ordem de `save_state` e valide o que ler.
+    fn load_state(&mut self, _r: &mut StateReader) {}
     /// Chamado ao sair, antes de apagar as teclas. Não apague a tela: o screenshot usa.
     fn on_exit(&mut self) {}
 }
@@ -183,6 +193,10 @@ fn send_app_icons(app: &impl App) {
 /// Roda o app até apertarem Menu no D6 (ou `q` no teclado).
 pub fn run(app: &mut impl App) {
     let mut deck = Deck::new();
+    let version = app.state_version();
+    if version != 0 {
+        state::load(version, |r| app.load_state(r));
+    }
     app.on_start();
     loop {
         if let Some(connected) = deck.tick(|| send_app_icons(&*app)) {
@@ -212,6 +226,9 @@ pub fn run(app: &mut impl App) {
         }
     }
     app.on_exit();
+    if version != 0 {
+        state::save(version, |w| app.save_state(w));
+    }
     deck.finish();
 }
 

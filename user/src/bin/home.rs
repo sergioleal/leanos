@@ -111,6 +111,8 @@ fn main() {
                 redraw = true;
             } else if pos == POS_REBOOT || pos == POS_OFF {
                 if confirm.map(|(p, _)| p) == Some(pos) {
+                    // O estado dos apps vai para o cartão (/STATE) e volta depois do boot.
+                    ulib::state::persist_all();
                     if pos == POS_REBOOT {
                         ulib::reboot();
                     } else {
