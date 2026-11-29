@@ -26,6 +26,11 @@ use alloc::vec::Vec;
 /// (lixo descartado), para sempre trabalhar de 4 em 4.
 const SLACK: usize = 4;
 
+/// Janela deslizante: cada buffer tem `hist + RING_BLOCKS * max_block` linhas e o bloco avanca
+/// por ela; o historico so e copiado para o inicio quando a janela acaba (a cada RING_BLOCKS
+/// blocos), em vez de a cada bloco (eram ~200 KB por instancia por bloco no Full).
+const RING_BLOCKS: usize = 4;
+
 struct LayerRt {
     k: usize,
     d: usize,
@@ -55,11 +60,14 @@ pub struct WaveNet {
     head_scale: f32,
     hk: usize,
     max_block: usize,
+    /// Linhas da janela alem do historico, e quantas ja foram consumidas.
+    ring: usize,
+    pos: usize,
     /// Entrada do bloco, com zeros ate o proximo multiplo de 4.
     cond: Vec<f32>,
-    /// Um buffer de entrada por camada: `(hist + max_block + SLACK) * cp`.
+    /// Um buffer de entrada por camada: `(hist + ring + SLACK) * cp`.
     bufs: Vec<Vec<f32>>,
-    /// Acumulador do head: `(hk - 1 + max_block + SLACK) * bp`.
+    /// Acumulador do head: `(hk - 1 + ring + SLACK) * bp`.
     head_buf: Vec<f32>,
     /// Caminho NEON disponivel para esta forma de modelo?
     neon_ok: bool,
@@ -69,6 +77,12 @@ pub struct WaveNet {
 impl WaveNet {
     /// `spec` ja foi validado por `Model::parse` (contagem de pesos e limites).
     pub fn new(spec: &SubSpec, max_block: usize) -> WaveNet {
+        WaveNet::new_with(spec, max_block, RING_BLOCKS)
+    }
+
+    /// Como `new`, escolhendo o tamanho da janela deslizante em blocos (1 = copia o historico
+    /// a cada bloco; maior = menos copia, mas buffers maiores e mais pressao no cache).
+    pub fn new_with(spec: &SubSpec, max_block: usize, ring_blocks: usize) -> WaveNet {
         assert!(max_block > 0);
         let (c, b) = (spec.channels, spec.bottleneck);
         assert!(c <= MAX_WIDTH && b <= MAX_WIDTH);
@@ -126,8 +140,9 @@ impl WaveNet {
         let head_scale = take(1)[0];
         debug_assert_eq!(pos, w.len());
 
-        let bufs = layers.iter().map(|l| vec![0.0f32; (l.hist + max_block + SLACK) * cp]).collect();
-        let head_buf = vec![0.0f32; (hk - 1 + max_block + SLACK) * bp];
+        let ring = (ring_blocks.max(1) * max_block).max(max_block + 3);
+        let bufs = layers.iter().map(|l| vec![0.0f32; (l.hist + ring + SLACK) * cp]).collect();
+        let head_buf = vec![0.0f32; (hk - 1 + ring + SLACK) * bp];
         let neon_ok = cp == bp && (4..=16).contains(&cp) && (0.0..=1.0).contains(&spec.negative_slope);
         WaveNet {
             cp,
@@ -140,6 +155,8 @@ impl WaveNet {
             head_scale,
             hk,
             max_block,
+            ring,
+            pos: 0,
             cond: vec![0.0f32; max_block + SLACK],
             bufs,
             head_buf,
@@ -155,6 +172,7 @@ impl WaveNet {
         }
         self.head_buf.fill(0.0);
         self.cond.fill(0.0);
+        self.pos = 0;
     }
 
     pub fn max_block(&self) -> usize {
@@ -185,6 +203,11 @@ impl WaveNet {
         let n4 = (n + 3) & !3;
         let (cp, bp, hk) = (self.cp, self.bp, self.hk);
 
+        if self.pos + n4 > self.ring {
+            self.rebase(); // fim da janela: traz o historico de volta para o inicio
+        }
+        let p = self.pos;
+
         self.cond[..n].copy_from_slice(inp);
         self.cond[n..n4].fill(0.0);
 
@@ -193,7 +216,7 @@ impl WaveNet {
             let h0 = self.layers[0].hist;
             let buf = &mut self.bufs[0];
             for t in 0..n4 {
-                let row = &mut buf[(h0 + t) * cp..][..cp];
+                let row = &mut buf[(h0 + p + t) * cp..][..cp];
                 let x = self.cond[t];
                 for (r, &wr) in row.iter_mut().zip(&self.rechannel) {
                     *r = wr * x;
@@ -201,7 +224,7 @@ impl WaveNet {
             }
         }
         // O acumulador do head comeca zerado na regiao deste bloco.
-        self.head_buf[(hk - 1) * bp..(hk - 1 + n4) * bp].fill(0.0);
+        self.head_buf[(hk - 1 + p) * bp..(hk - 1 + p + n4) * bp].fill(0.0);
 
         #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
         if self.uses_neon() {
@@ -218,22 +241,30 @@ impl WaveNet {
         self.finish_block(n);
     }
 
-    /// O fim deste bloco vira o historico do proximo.
+    /// Avanca a janela. O historico do proximo bloco sao as ultimas `hist` linhas, que ja
+    /// estao no lugar: so e preciso copiar quando a janela acabar (`rebase`).
     fn finish_block(&mut self, n: usize) {
-        let (cp, bp, hk) = (self.cp, self.bp, self.hk);
+        self.pos += n;
+    }
+
+    /// Copia as ultimas `hist` linhas de cada buffer para o inicio e recomeca a janela.
+    fn rebase(&mut self) {
+        let (cp, bp, hk, p) = (self.cp, self.bp, self.hk, self.pos);
         for (lay, buf) in self.layers.iter().zip(self.bufs.iter_mut()) {
-            if lay.hist > 0 {
-                buf.copy_within(n * cp..(n + lay.hist) * cp, 0);
+            if lay.hist > 0 && p > 0 {
+                buf.copy_within(p * cp..(p + lay.hist) * cp, 0);
             }
         }
-        if hk > 1 {
-            self.head_buf.copy_within(n * bp..(n + hk - 1) * bp, 0);
+        if hk > 1 && p > 0 {
+            self.head_buf.copy_within(p * bp..(p + hk - 1) * bp, 0);
         }
+        self.pos = 0;
     }
 
     /// Caminho escalar (referencia).
     fn run_generic(&mut self, n: usize, out: &mut [f32]) {
         let (cp, bp, hk, slope) = (self.cp, self.bp, self.hk, self.slope);
+        let p = self.pos;
         let nl = self.layers.len();
         for l in 0..nl {
             // Buffer desta camada (leitura) e da proxima (escrita).
@@ -251,7 +282,7 @@ impl WaveNet {
                     z[i] = lay.bc[i] + lay.wm[i] * x0;
                 }
                 for tap in 0..k {
-                    let xrow = &cur[(t + tap * d) * cp..][..cp];
+                    let xrow = &cur[(p + t + tap * d) * cp..][..cp];
                     let wtap = &lay.wc[tap * cp * bp..][..cp * bp];
                     for j in 0..cp {
                         let xv = xrow[j];
@@ -262,7 +293,7 @@ impl WaveNet {
                     }
                 }
                 // Ativacao e acumulo no head.
-                let hrow = &mut self.head_buf[(hk - 1 + t) * bp..][..bp];
+                let hrow = &mut self.head_buf[(hk - 1 + p + t) * bp..][..bp];
                 for i in 0..bp {
                     let v = z[i];
                     let a = if v > 0.0 { v } else { slope * v };
@@ -271,8 +302,8 @@ impl WaveNet {
                 }
                 // Residual: proximo x = x + 1x1(a).
                 if let Some((nbuf, nhist)) = next.as_mut() {
-                    let xcur = &cur[(hist + t) * cp..][..cp];
-                    let orow = &mut nbuf[(*nhist + t) * cp..][..cp];
+                    let xcur = &cur[(hist + p + t) * cp..][..cp];
+                    let orow = &mut nbuf[(*nhist + p + t) * cp..][..cp];
                     orow.copy_from_slice(&lay.b1);
                     for i in 0..bp {
                         let av = z[i];
@@ -291,7 +322,7 @@ impl WaveNet {
         for t in 0..n {
             let mut acc = self.head_bias;
             for tap in 0..hk {
-                let hrow = &self.head_buf[(t + tap) * bp..][..bp];
+                let hrow = &self.head_buf[(p + t + tap) * bp..][..bp];
                 let wrow = &self.head_w[tap * bp..][..bp];
                 for i in 0..bp {
                     acc += wrow[i] * hrow[i];
@@ -304,10 +335,11 @@ impl WaveNet {
     /// Caminho NEON: `Q` = canais / 4 (1..=4).
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     fn run_neon<const Q: usize>(&mut self, n: usize, n4: usize, out: &mut [f32]) {
-        let (bp, hk) = (self.bp, self.hk);
+        let (cp, bp, hk) = (self.cp, self.bp, self.hk);
+        let pos = self.pos;
         let nl = self.layers.len();
         let cond = self.cond.as_ptr();
-        let head_rows = unsafe { self.head_buf.as_mut_ptr().add((hk - 1) * bp) };
+        let head_rows = unsafe { self.head_buf.as_mut_ptr().add((hk - 1 + pos) * bp) };
         for l in 0..nl {
             let lay = &self.layers[l];
             let p = neon::LayerPtrs {
@@ -320,9 +352,9 @@ impl WaveNet {
                 d: lay.d,
                 hist: lay.hist,
             };
-            let cur = self.bufs[l].as_ptr();
+            let cur = unsafe { self.bufs[l].as_ptr().add(pos * cp) };
             let (next, nhist) = if l + 1 < nl {
-                (self.bufs[l + 1].as_mut_ptr(), self.layers[l + 1].hist)
+                (unsafe { self.bufs[l + 1].as_mut_ptr().add(pos * cp) }, self.layers[l + 1].hist)
             } else {
                 (core::ptr::null_mut(), 0)
             };
@@ -331,7 +363,7 @@ impl WaveNet {
             unsafe { neon::layer::<Q>(&p, cur, next, nhist, cond, head_rows, self.slope, n4) };
         }
         unsafe {
-            neon::head::<Q>(self.head_w.as_ptr(), hk, self.head_buf.as_ptr(), self.head_bias, self.head_scale, n, out.as_mut_ptr())
+            neon::head::<Q>(self.head_w.as_ptr(), hk, self.head_buf.as_ptr().add(pos * bp), self.head_bias, self.head_scale, n, out.as_mut_ptr())
         };
     }
 }

@@ -160,6 +160,22 @@ fn matches_naive_f64_oracle() {
 }
 
 #[test]
+fn many_window_rebases_match_oracle() {
+    // max_block 16 => janela de 128 linhas: 5000 amostras forcam dezenas de rebases.
+    let spec = synthetic(4, 4, &[3, 3, 3, 2], &[1, 4, 16, 37], 8, true, 21);
+    let x = signal(5000, 9);
+    let want = oracle(&spec, &x);
+    for (block, max_block) in [(16, 16), (5, 16), (13, 16), (1, 16), (16, 32)] {
+        let got = run(&model_of(vec![spec.clone()]), &x, block, max_block);
+        let mut worst = 0.0f64;
+        for (g, w) in got.iter().zip(&want) {
+            worst = worst.max((*g as f64 - w).abs() / w.abs().max(1.0));
+        }
+        assert!(worst < 1e-4, "bloco {block}, max_block {max_block}: erro relativo maximo {worst}");
+    }
+}
+
+#[test]
 fn history_survives_blocks_and_reset_clears_it() {
     let spec = synthetic(3, 3, &[4, 4], &[1, 9], 3, true, 3);
     let model = model_of(vec![spec]);

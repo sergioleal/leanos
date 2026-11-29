@@ -573,6 +573,39 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       colapsar: bloquear 8 amostras por passada de pesos (metade do tráfego de pesos), compartilhar
       os pesos entre instâncias do mesmo modelo, e mapear o precipício com mais configurações
       (3×2, 2×3, 3×3...).
+    - **Resultado da janela = 8 blocos no Pi 500 (2026-11-29, fonte oficial, sem estrangulamento):**
+      **melhorou** o que tinha muito tráfego de cópia: Full no bloco 64 73 → **53 µs** (4,0%), Lite
+      28 → **17 µs**, 4 Full em série 298 → **242 µs**, 1×4 298 → 221 µs, 4×2 1449 → 814 µs, 4×4
+      3893 → 1867 µs. **Piorou** os que eram perfeitos: **4×1 73 → 260 µs** e 2×4 298 → 532 µs.
+      Leitura: a janela de 8 blocos inflou cada instância de ~300 KB para ~580 KB (a janela tem
+      `hist + 8×64` linhas **em cada uma das 23 camadas**), passando dos 512 KB de L2 por core; com
+      os 4 cores disputando o L3, o custo explode. Há dois efeitos opostos (tráfego da cópia ×
+      tamanho do conjunto de trabalho). **Experimento montado:** o `nambench` agora varre a janela
+      em {1, 2, 4, 8} blocos × {4×1, 2×4, 4×2, 4×4} (`Nam::new_with_ring`, token `ring=N`; heap de
+      56 MiB). Ideias para o ponto ideal: janela por camada proporcional ao seu histórico (as
+      camadas de dilatação pequena quase não precisam de janela), histórico em f16, e compartilhar
+      os pesos entre instâncias do mesmo modelo.
+    - **Varredura da janela no Pi 500 (2026-11-29; mediana do processo mais lento, bloco 64, % do
+      orçamento de 1333 µs; somas `iguais`, FP íntegro, firmware limpo):**
+
+      | Janela | 4×1 | 2×4 | 4×2 | 4×4 |
+      |---|---|---|---|---|
+      | 1 (copia todo bloco) | 72,9 µs (5,5%) | 297,9 (22,3%) | 1521 (114%) | 3862 (290%) |
+      | 2 | 73,5 (5,5%) | 308 (23,1%) | 1120 (84%) | 2647 (199%) |
+      | **4** | **70,0 (5,2%)** | 391,5 (29,4%) | 905 (67,9%) | 2003 (150%) |
+      | 8 | 252 (18,9%) | 506 (38,0%) | 801 (60,1%) | 1857 (139%) |
+
+      Conclusões: **janela 4 é o melhor compromisso** (mantém o 4×1 perfeito e quase metade do custo
+      nos casos pesados), e passou a ser o padrão (`RING_BLOCKS = 4`). Com janela 8 o 4×1 desaba
+      (a instância passa de 512 KB de L2). **Usar mais cores não ajuda:** os mesmos 8 Full custam
+      22–29% em 2 cores (2×4) e 68% em 4 cores (4×2); 16 Full em 4 cores (4×4) não cabem em nenhuma
+      janela (≥ 139%). Modelo mental: cada core precisa de um conjunto de trabalho ≲ 512 KB (L2) e
+      mais de ~2 cores brigando pelo L3 degrada tudo. **8 Full em tempo real: sim** (2×4 = 22%;
+      4×2 = 68% é apertado). Mono, só NAM, sem IR/efeitos. "% do orçamento" = tempo de cálculo ÷ tempo
+      do bloco (64/48000 s = 1,333 ms) **em um core**, não capacidade total do chip (18% de um core
+      ≈ 4,5% dos 4 cores). **Próxima medição montada (gravada no cartão, aguardando o Pi):** a
+      varredura agora roda janelas {1, 2, 4} × {4×1, 2×4, 3×4, 1×8, 2×8}, para decidir se
+      **16 Full em 2 cores (2×8)** cabem (estimativa linear ≈ 44%; não medido).
     - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
       teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
       fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera

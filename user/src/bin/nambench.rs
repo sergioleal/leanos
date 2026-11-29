@@ -30,7 +30,7 @@ ulib::entry!(main);
 
 // ---- alocador simples: um bloco fixo no .bss, sem liberar nada --------------------------
 
-const HEAP_SIZE: usize = 24 << 20;
+const HEAP_SIZE: usize = 56 << 20;
 
 #[repr(align(64))]
 struct Heap(UnsafeCell<[u8; HEAP_SIZE]>);
@@ -343,10 +343,15 @@ fn load_or_synth(path: &str) -> (Model, &'static str) {
 /// (uptime) antes de medir, para os processos largarem juntos.
 /// `k` instancias do submodelo maior (Full), bloco maximo 64.
 fn make_insts(model: &Model, k: usize) -> Vec<Nam> {
+    make_insts_ring(model, k, 4)
+}
+
+/// `k` instancias com a janela deslizante de `ring` blocos (1 = copia o historico a cada bloco).
+fn make_insts_ring(model: &Model, k: usize, ring: usize) -> Vec<Nam> {
     let last = model.subs.len() - 1;
     let mut insts: Vec<Nam> = Vec::new();
     for _ in 0..k {
-        let mut n = Nam::new(model, 64);
+        let mut n = Nam::new_with_ring(model, 64, ring);
         n.select(last);
         insts.push(n);
     }
@@ -466,9 +471,9 @@ fn par_fpcheck(par: usize) {
 }
 
 /// Processo filho do teste paralelo.
-fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool) {
+fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize) {
     let (m, src) = load_or_synth(path);
-    let mut insts = make_insts(&m, inst);
+    let mut insts = make_insts_ring(&m, inst, ring);
     let st = run_worker(&mut insts, runs, f, go);
     if quiet {
         // Devolve o resultado ao pai pelo codigo de saida: mediana em us (+1e9 se a soma diferir).
@@ -525,43 +530,47 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
     let (m, _src) = load_or_synth(path);
     let budget = 64.0 * 1e6 / m.sample_rate as f64;
     println!("--- escala em paralelo (bloco 64; mediana do processo mais lento)");
-    println!("  procs x Full = total  mediana(us)  % do orcamento  somas");
-    let mut insts = make_insts(&m, 4);
-    for (par, inst) in [(1usize, 4usize), (2, 4), (4, 4), (4, 1), (4, 2)] {
-        fw_line(&alloc::format!("antes de {par}x{inst}:"));
-        if fw_undervolt() {
-            println!("  *** SUBTENSAO agora: parei a varredura para nao derrubar o Pi (troque a fonte/cabo) ***");
-            return;
-        }
-        let alone = run_worker(&mut insts[..inst], runs, f, 0);
-        let go = ulib::uptime_ms() + 1500;
-        let mut pids: Vec<u64> = Vec::new();
-        for i in 1..par {
-            let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} go={go} ref={:08x} {path}", alone.sum);
-            if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
-                pids.push(p);
+    println!("  janela = blocos de historico antes de copiar (1 = copia a cada bloco)");
+    println!("  janela  procs x Full = total  mediana(us)  % do orcamento  somas");
+    for ring in [1usize, 2, 4] {
+        let mut insts = make_insts_ring(&m, 8, ring);
+        for (par, inst) in [(4usize, 1usize), (2, 4), (3, 4), (1, 8), (2, 8)] {
+            if fw_undervolt() {
+                fw_line("antes da config:");
+                println!("  *** SUBTENSAO agora: parei a varredura para nao derrubar o Pi (troque a fonte/cabo) ***");
+                return;
             }
-        }
-        let mine = run_worker(&mut insts[..inst], runs, f, go);
-        let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
-        for p in pids {
-            match ulib::wait(p) {
-                Some(c) if c >= 0 => {
-                    worst = worst.max((c % 1_000_000_000) as f64);
-                    bad |= c >= 1_000_000_000;
+            let alone = run_worker(&mut insts[..inst], runs, f, 0);
+            let go = ulib::uptime_ms() + 1500;
+            let mut pids: Vec<u64> = Vec::new();
+            for i in 1..par {
+                let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} ring={ring} go={go} ref={:08x} {path}", alone.sum);
+                if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+                    pids.push(p);
                 }
-                _ => lost += 1,
             }
+            let mine = run_worker(&mut insts[..inst], runs, f, go);
+            let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
+            for p in pids {
+                match ulib::wait(p) {
+                    Some(c) if c >= 0 => {
+                        worst = worst.max((c % 1_000_000_000) as f64);
+                        bad |= c >= 1_000_000_000;
+                    }
+                    _ => lost += 1,
+                }
+            }
+            println!(
+                "  {ring:>5}   {par} x {inst:>2}   = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
+                par * inst,
+                worst,
+                100.0 * worst / budget,
+                if bad { "DIFERENTES" } else { "iguais" },
+                if lost > 0 { " (processo perdido)" } else { "" }
+            );
         }
-        println!(
-            "  {par} x {inst:>2}   = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
-            par * inst,
-            worst,
-            100.0 * worst / budget,
-            if bad { "DIFERENTES" } else { "iguais" },
-            if lost > 0 { " (processo perdido)" } else { "" }
-        );
     }
+    fw_line("firmware apos a varredura:");
 }
 
 fn main() {
@@ -575,6 +584,7 @@ fn main() {
     let mut only = false;
     let mut fpcheck = false;
     let mut quiet = false;
+    let mut ring = 4usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
     let mut fpn = 16_000_000u64;
     let (mut par, mut inst) = (4usize, 4usize);
@@ -585,6 +595,8 @@ fn main() {
             wait = false; // testes automaticos: nao espera a tecla Menu no fim
         } else if tok == "only" {
             only = true; // so o teste paralelo (sem calibracao nem tabelas)
+        } else if let Some(v) = num("ring=") {
+            ring = (v as usize).clamp(1, 64);
         } else if tok == "quiet" {
             quiet = true;
         } else if tok == "fpcheck" {
@@ -619,7 +631,7 @@ fn main() {
         if fpcheck {
             fp_worker(id, go, fpn);
         } else {
-            worker_main(names[0], f, runs, inst, id, go, refsum, quiet);
+            worker_main(names[0], f, runs, inst, id, go, refsum, quiet, ring);
         }
         return;
     }

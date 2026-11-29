@@ -42,6 +42,16 @@ impl Nam {
         }
     }
 
+    /// Como `new`, com a janela deslizante de `ring_blocks` blocos (veja `WaveNet::new_with`).
+    pub fn new_with_ring(model: &Model, max_block: usize, ring_blocks: usize) -> Nam {
+        Nam {
+            nets: model.subs.iter().map(|s| WaveNet::new_with(s, max_block, ring_blocks)).collect(),
+            max_values: model.subs.iter().map(|s| s.max_value).collect(),
+            active: model.subs.len() - 1,
+            sample_rate: model.sample_rate,
+        }
+    }
+
     pub fn submodels(&self) -> usize {
         self.nets.len()
     }
