@@ -159,8 +159,12 @@ let tcp = net.tcp_connect([93, 184, 216, 34], 80).unwrap();
 - Tudo sem bloquear; chame `net.poll()` no `on_tick`. Limites: 4 sockets TCP (8 KiB por direção), 2 UDP,
   1 consulta DNS e 1 ping por vez. `Tcp`/`Udp` fecham sozinhos no `Drop`.
 - Exemplo completo: `user/src/bin/netdemo.rs` (DHCP, DNS, ping no gateway e GET HTTP com a resposta).
-- Placas: **virtio-net** (QEMU virt) pronta; a Ethernet do RP1 do Pi 500 e adaptadores USB ainda não têm
-  driver (`src/net/nic.rs` define o trait `Nic`; no Pi o app avisa "sem placa de rede").
+- Placas: **virtio-net** (QEMU virt) pronta e testada. **Ethernet do RP1 (Pi 500): driver escrito, nunca rodou
+  no aparelho** (`src/net/rp1_gem.rs`: GEM Cadence + PHY BCM54213PE, só gigabit). O boot não toca nela: só abrir
+  a placa (o `netdemo`) a liga, e o `netdemo` mostra na tela o diagnóstico (`eth=...`: MID da GEM, PHY, BMSR,
+  contadores). O kernel reseta o RP1 no boot, então o relógio da Ethernet pode estar desligado: se travar em
+  "lendo a GEM" ou aparecer "a GEM nao responde", é isso. O app `rp1dbg` (fora do menu) lê/escreve
+  registradores do RP1 para investigar. Adaptadores USB ainda não têm driver (`src/net/nic.rs`: trait `Nic`).
 - Teste: `scripts/qemu-net-test.ps1` (servidor HTTP no PC, netdemo no QEMU virt, e confere que a
   biblioteca só entra quando um app selecionado a usa).
 

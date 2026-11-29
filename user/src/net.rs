@@ -95,6 +95,19 @@ pub fn sys_send(frame: &[u8]) -> bool {
     syscall6(sys::NIC, 4, frame.as_ptr() as u64, frame.len() as u64, 0, 0, 0) != ERR
 }
 
+/// Lê um registrador de 32 bits do RP1 (endereço da CPU na janela 0x1F_0000_0000..+16 MiB). Diagnóstico.
+#[doc(hidden)]
+pub fn sys_peek(addr: u64) -> Option<u32> {
+    let r = syscall6(sys::NIC, 5, addr, 0, 0, 0, 0);
+    (r != ERR).then_some(r as u32)
+}
+
+/// Escreve um registrador de 32 bits do RP1. Diagnóstico: um valor errado pode derrubar o USB.
+#[doc(hidden)]
+pub fn sys_poke(addr: u64, value: u32) -> bool {
+    syscall6(sys::NIC, 6, addr, value as u64, 0, 0, 0) != ERR
+}
+
 /// Há placa de rede neste sistema? (Não abre; serve para o app avisar o usuário.)
 pub fn nic_present() -> bool {
     let mut b = [0u8; 8];

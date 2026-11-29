@@ -400,6 +400,21 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   exclusiva por processo; `src/net`) com o driver virtio-net do QEMU virt; cliente `ulib::net`; exemplo
   `netdemo`. `scripts/qemu-net-test.ps1`: DHCP, GET HTTP num servidor do PC e o gating (passa). Corrigido junto:
   a `mailbox::call` travava no QEMU virt (sem VideoCore), e por isso a `virt` não subia desde o clock do ARM.
+  *Pi 500 (2026-11-29, 1ª etapa, **não testada no aparelho**):* driver da Ethernet do RP1 em `src/net/rp1_gem.rs`
+  (MAC Cadence GEM em 0x1F_0010_0000, descritores de 64 bits com a janela de DMA 0x10_0000_0000, MDIO, PHY
+  BCM54213PE no endereço 1 anunciando só 1000BASE-T full duplex, MAC do firmware pelo mailbox, polling). **Só é
+  ligado quando o app de rede abre a placa** (o boot não toca nela) e mostra o diagnóstico na tela (`eth=`).
+  Incógnitas, porque o kernel reseta o RP1 no boot: relógio da Ethernet do RP1 (e o do RGMII por velocidade, por
+  isso só gigabit), reset do PHY (GPIO do RP1), atrasos RGMII. App `rp1dbg` (fora do menu) lê/escreve registradores
+  do RP1 (syscall `nic` 5/6) para descobrir isso. **Falta:** o teste no Pi, a configuração dos relógios do RP1,
+  adaptadores USB, TLS/HTTPS, compartilhar a concessão DHCP entre apps.
+- **R2.10 Pilha de rede TCP/IP compartilhada (`/LIB/NET`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
+  apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
+  heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/LIB/GFX`: só entra no kernel e no
+  cartão se um app escolhido declara `//@ usa: net`. O kernel só fornece a placa crua (syscall `nic`, 30; posse
+  exclusiva por processo; `src/net`) com o driver virtio-net do QEMU virt; cliente `ulib::net`; exemplo
+  `netdemo`. `scripts/qemu-net-test.ps1`: DHCP, GET HTTP num servidor do PC e o gating (passa). Corrigido junto:
+  a `mailbox::call` travava no QEMU virt (sem VideoCore), e por isso a `virt` não subia desde o clock do ARM.
   **Falta:** driver da Ethernet do RP1 (Cadence GEM, PHY BCM54213PE, relógios do RP1) para o Pi 500, e/ou de
   adaptadores USB; TLS/HTTPS; compartilhar a concessão DHCP entre apps (hoje cada abertura refaz o DHCP).
   o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.

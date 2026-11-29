@@ -7,6 +7,14 @@ use alloc::boxed::Box;
 pub trait Nic: Send {
     fn name(&self) -> &'static str;
     fn mac(&self) -> [u8; 6];
+    /// Chamado quando um processo abre a placa: aqui (e só aqui) o driver liga o hardware. Deve
+    /// ser rápido (roda com as interrupções desligadas); esperas longas, como a do link, ficam em
+    /// `recv`/`send`.
+    fn open(&mut self) {}
+    /// Texto de diagnóstico (estado do link, contadores, registradores), mostrado em `nic info`.
+    fn status(&self) -> alloc::string::String {
+        alloc::string::String::new()
+    }
     /// Copia o próximo quadro recebido para `buf`; `None` se não há nenhum.
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize>;
     /// Transmite um quadro. Retorna false se a placa não pôde aceitar (fila cheia).
@@ -17,6 +25,11 @@ pub trait Nic: Send {
 pub fn probe() -> Option<Box<dyn Nic>> {
     #[cfg(feature = "board_virt")]
     if let Some(n) = super::virtio::probe() {
+        return Some(Box::new(n));
+    }
+    // Pi 500: Ethernet do RP1 (só é tocada quando alguém abre a placa; o boot não mexe nela).
+    #[cfg(not(any(feature = "board_virt", feature = "board_qemu")))]
+    if let Some(n) = super::rp1_gem::probe() {
         return Some(Box::new(n));
     }
     None

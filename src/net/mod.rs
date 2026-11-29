@@ -9,6 +9,8 @@
 //! implementando `nic::Nic`.
 
 pub mod nic;
+#[cfg(not(any(feature = "board_virt", feature = "board_qemu")))]
+mod rp1_gem;
 #[cfg(feature = "board_virt")]
 mod virtio;
 
@@ -58,6 +60,7 @@ pub fn open(pid: u64) -> bool {
     NIC.lock(|s| {
         let Some(s) = s else { return false };
         s.owner = pid;
+        s.nic.open();
         // Quadros que chegaram antes de alguém abrir não interessam.
         let mut junk = [0u8; 2048];
         while s.nic.recv(&mut junk).is_some() {}
@@ -77,7 +80,7 @@ pub fn close(pid: u64) {
 
 /// "placa=<nome>\nmac=aa:bb:...\n"
 pub fn info() -> Option<String> {
-    NIC.lock(|s| s.as_ref().map(|s| format!("placa={}\nmac={}\n", s.nic.name(), fmt_mac(&s.nic.mac()))))
+    NIC.lock(|s| s.as_ref().map(|s| format!("placa={}\nmac={}\n{}", s.nic.name(), fmt_mac(&s.nic.mac()), s.nic.status())))
 }
 
 /// Próximo quadro recebido: `Some(Some(n))`, `Some(None)` se não há, `None` se `pid` não é o dono.
@@ -90,4 +93,31 @@ pub fn recv(pid: u64, buf: &mut [u8]) -> Option<Option<usize>> {
 
 pub fn send(pid: u64, frame: &[u8]) -> bool {
     NIC.lock(|s| s.as_mut().filter(|s| s.owner == pid).is_some_and(|s| s.nic.send(frame)))
+}
+
+// ------------------------------------------------------------------ depuração do RP1
+
+/// Janela de periféricos do RP1 que a depuração pode ler/escrever (16 MiB).
+#[cfg(not(any(feature = "board_virt", feature = "board_qemu")))]
+const RP1_WINDOW: core::ops::Range<usize> = 0x1F_0000_0000..0x1F_0100_0000;
+
+/// Lê um registrador de 32 bits do RP1 (endereço da CPU, alinhado). Só para diagnóstico.
+pub fn rp1_read(addr: usize) -> Option<u32> {
+    #[cfg(not(any(feature = "board_virt", feature = "board_qemu")))]
+    if RP1_WINDOW.contains(&addr) && addr % 4 == 0 {
+        return Some(unsafe { core::ptr::read_volatile(addr as *const u32) });
+    }
+    let _ = addr;
+    None
+}
+
+/// Escreve um registrador de 32 bits do RP1. Só para diagnóstico: um valor errado pode derrubar o USB.
+pub fn rp1_write(addr: usize, value: u32) -> bool {
+    #[cfg(not(any(feature = "board_virt", feature = "board_qemu")))]
+    if RP1_WINDOW.contains(&addr) && addr % 4 == 0 {
+        unsafe { core::ptr::write_volatile(addr as *mut u32, value) };
+        return true;
+    }
+    let _ = (addr, value);
+    false
 }

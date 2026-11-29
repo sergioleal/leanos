@@ -57,6 +57,8 @@ pub const SYS_STATE: u64 = 24;
 /// nic(op, ...): placa de rede crua para a biblioteca /LIB/NET (veja src/net). Um processo por vez.
 /// 0 abre (exclusivo); 1 fecha; 2 info (buf x1, len x2): texto com a placa e o MAC; 3 recv (buf x1,
 /// len x2) -> bytes do quadro (0 = nenhum); 4 send (ptr x1, len x2) -> 0 / erro.
+/// Depuração do RP1 (Pi 500; janela 0x1F_0000_0000..+16 MiB): 5 lê o registrador de 32 bits em x1;
+/// 6 escreve x2 em x1 -> 0 / erro.
 pub const SYS_NIC: u64 = 30;
 /// lib(op, ptr, len): bibliotecas compartilhadas (/LIB/<NOME>, veja shlib.rs). op 0: mapeia a
 /// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
@@ -567,3 +569,5 @@ fn sys_nic(f: &TrapFrame) -> u64 {
         _ => ERR,
     }
 }
+        5 => net::rp1_read(x[1] as usize).map_or(ERR, |v| v as u64),
+        6 => if net::rp1_write(x[1] as usize, x[2] as u32) { 0 } else { ERR },
