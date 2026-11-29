@@ -108,6 +108,10 @@ pub fn device_list() -> String {
         for (i, x) in c.iter().enumerate() {
             for d in &x.devices {
                 s.push_str(&format!("usb{i} {}\n", d.description));
+                for l in &d.audio_info {
+                    s.push_str(l);
+                    s.push('\n');
+                }
             }
         }
         if s.is_empty() {
@@ -129,6 +133,7 @@ pub extern "C" fn poll_thread(_: usize) {
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 x.poll(&mut |ch| input::push(ch));
+                x.audio_service();
                 // Dispositivos conectados ou removidos depois do boot.
                 x.scan_tick(crate::arch::timer::uptime_us());
                 // Imagens e comandos do D6: poucos pacotes por vez, para não

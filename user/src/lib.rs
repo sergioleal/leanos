@@ -7,6 +7,7 @@ use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
+pub mod audio;
 pub mod fs;
 pub mod gfx;
 pub mod layout;
@@ -46,6 +47,8 @@ pub mod sys {
     pub const LIB: u64 = 40;
     pub const GFX: u64 = 41;
     pub const RT: u64 = 25;
+    pub const AUDIO_WRITE: u64 = 26;
+    pub const AUDIO_INFO: u64 = 27;
     pub const NIC: u64 = 30;
 }
 
@@ -355,6 +358,19 @@ pub fn write(s: &str) -> u64 {
 /// enquanto a marca estiver ligada, e o resto do sistema (interface, USB...) fica nos cores 0 e 1.
 pub fn rt(on: bool) {
     syscall(sys::RT, on as u64, 0);
+}
+
+/// Manda quadros estereo (L, R intercalados, i32 de 24 bits) para a saida de audio USB.
+/// Devolve quantos QUADROS entraram na fila (nao bloqueia; 0 = fila cheia).
+pub fn audio_write(samples: &[i32]) -> usize {
+    let frames = samples.len() / 2;
+    let r = syscall(sys::AUDIO_WRITE, samples.as_ptr() as u64, frames as u64);
+    if r == ERR { 0 } else { r as usize }
+}
+
+/// Estado da saida de audio USB (texto).
+pub fn audio_info<'a>(buf: &'a mut [u8]) -> &'a str {
+    text_syscall(sys::AUDIO_INFO, buf)
 }
 
 pub fn yield_now() {

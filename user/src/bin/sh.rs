@@ -234,6 +234,18 @@ impl Shell {
                 let buf = unsafe { &mut *(&raw mut LOG) };
                 print!("{}", ulib::dmesg(buf, lines));
             }
+            "audio" => {
+                // audio [segundos] [hz]: senoide pela saida USB; "audio info": estado do fluxo.
+                let mut it = rest.split(' ').filter(|t| !t.is_empty());
+                match it.next() {
+                    Some("info") => ulib::audio::info(),
+                    first => {
+                        let secs = first.and_then(|t| t.parse::<u64>().ok()).unwrap_or(5);
+                        let hz = it.next().and_then(|t| t.parse::<u64>().ok()).unwrap_or(440);
+                        ulib::audio::tone(secs, hz);
+                    }
+                }
+            }
             "lsusb" => {
                 let mut buf = [0u8; 2048];
                 print!("{}", ulib::usb_list(&mut buf));
@@ -288,6 +300,7 @@ fn help() {
     println!("  info          informacoes do sistema    uptime       tempo ligado");
     println!("  reboot        reinicia                  poweroff     desliga");
     println!("  lsusb         lista os dispositivos USB dmesg [N]    mensagens do kernel (boot, USB)");
+    println!("  audio [S] [HZ] toca uma senoide pela saida USB (S segundos, HZ Hz); audio info = estado");
     println!("  exit          volta ao menu (so sem o D6; com o D6 use a tecla Menu)");
     println!("Programas em /BIN: midimon (MIDI ao vivo), deck (painel D6), hello, spin, eco, ls, cat.");
     println!("Teclas: setas = historico, Ctrl+C = cancela linha, Ctrl+L = limpa tela.");

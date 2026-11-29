@@ -74,6 +74,11 @@ pub const SYS_GFX: u64 = 41;
 /// rt(on): marca a thread como "tempo real" (audio). Com ao menos uma thread rt, os cores 2 e 3 so
 /// rodam threads rt (e as demais ficam nos cores 0 e 1); a thread migra na hora. 0 desliga.
 pub const SYS_RT: u64 = 25;
+/// audio_write(ptr, quadros): coloca quadros estereo (L,R em i32 de 24 bits) na fila da saida de
+/// audio USB; devolve quantos coube (nao bloqueia).
+pub const SYS_AUDIO_WRITE: u64 = 26;
+/// audio_info(buf, buflen): texto com o estado da saida de audio.
+pub const SYS_AUDIO_INFO: u64 = 27;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -109,6 +114,16 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_EXIT => return task::exit_current(frame, a[0] as i64),
         SYS_YIELD => return task::yield_now(frame),
         SYS_RT => return task::set_rt(frame, a[0] != 0),
+        SYS_AUDIO_WRITE => {
+            let frames = a[1].min(2048);
+            if !user_ok(f, a[0], frames * 8, false) {
+                f.x[0] = ERR;
+                return frame;
+            }
+            let src = unsafe { core::slice::from_raw_parts(a[0] as *const i32, frames * 2) };
+            f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
+        }
+        SYS_AUDIO_INFO => f.x[0] = copy_out(f, crate::drivers::usb_audio::status().as_bytes(), a[0], a[1]),
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
         SYS_WRITE => f.x[0] = sys_write(f, a[0], a[1]),
         SYS_GETPID => f.x[0] = task::current_id(),

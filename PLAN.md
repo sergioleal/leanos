@@ -315,6 +315,25 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
 - **R2.2 MIDI (saída):** acender os LEDs do MIDImix e mudar o display do EC4 a partir do Pi.
 - **R2.3 Áudio:** driver UAC2 para a Quantum ES 2. Primeiro tocar uma senoide, depois gravar das
   entradas.
+  *Descritor lido no Pi 500 (2026-11-29, `lsusb`):* Quantum ES 2 = `194f:0609`, **high-speed**, UAC2 2.00,
+  clock interno programável (id 7) e também USB-MIDI (já funciona como dispositivo MIDI). **Saída
+  (iface 2 alt 1):** 4 canais, PCM 24 bits em 4 B/amostra, endpoint isócrono OUT `0x03` assíncrono
+  (pacote até 400 B, 1 por microquadro) + **endpoint de feedback `0x85`** (isócrono IN, 4 B, a cada 1 ms).
+  **Entrada (iface 1 alt 1):** 6 canais, 24 bits, isócrono IN `0x83` (até 600 B) com feedback implícito.
+  *Alimentação:* a Quantum **não liga numa porta USB-A comum** (nem no Windows); funciona ligando a porta
+  **Aux (USB-C)** a uma fonte e o cabo de dados no Pi.
+  *Driver (2026-11-29, 1ª etapa, **testado no Pi 500**):* `usb_audio.rs` (decodificador, achar as
+  alternativas de reprodução e captura, fila de PCM, estatísticas) + xHCI isócrono em `xhci.rs`
+  (`AudioStream`: um TD por microquadro, amostras por pacote seguindo o feedback 16.16, anel de 64 ms
+  com ~58 ms adiantados, eventos só a cada 32/8 pacotes; os fluxos começam na 1ª volta da thread USB);
+  syscalls `audio_write`/`audio_info` (26/27); comando `audio [seg] [hz]` no shell (e programa
+  `audiotest`). Taxa fixa de 48 kHz, saída estéreo copiada nos 2 pares (principal + fones).
+  **Resultado:** o clock aceita 48 kHz, o feedback do aparelho lê 6,000 amostras/microquadro estável e a
+  senoide **chega à interface** (medidor Main da Quantum acende L e R); não se ouviu som no fone
+  (roteamento/volume do painel, não investigado). Erros `14` (ring underrun) raros (2–3 por vários
+  minutos); a thread USB às vezes passa de 20 ms entre voltas. **Captura (entrada, 6 canais, EP `0x83`):**
+  ligada, com medidor de pico por canal no `audio info`; ainda sem teste com a guitarra. Falta: latência
+  baixa (hoje ~58 ms, só para teste), entrada para o programa de usuário, integrar ao nambench/cadeia.
 - **R2.4 Juntar tudo:** um sintetizador ou mixer simples. O KeyStep toca notas, o MIDImix controla
   volume e filtros, o som sai pela Quantum.
 - **R2.5 Ampligame (FIFINE AmpliGame D6)** ✅ **ícones confirmados no Pi 500 (2026-11-28)**: o

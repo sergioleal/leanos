@@ -17,7 +17,7 @@
 //! Tudo por polling (sem interrupções). Dispositivos precisam estar ligados
 //! no boot (ainda não há "hotplug").
 
-use super::{deck_d6, dma, usb_hid, usb_midi};
+use super::{deck_d6, dma, usb_audio, usb_hid, usb_midi};
 use crate::arch::timer;
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -27,6 +27,8 @@ use core::ptr::{read_volatile, write_volatile};
 
 // Tipos de TRB
 const TRB_NORMAL: u32 = 1;
+const TRB_ISOCH: u32 = 5;
+const TRB_SIA: u32 = 1 << 31; // isocrono: comecar assim que possivel (e encadear no TD anterior)
 const TRB_SETUP: u32 = 2;
 const TRB_DATA: u32 = 3;
 const TRB_STATUS: u32 = 4;
@@ -78,6 +80,8 @@ const SPEED_SUPER: u32 = 4;
 
 // Tipos de endpoint no contexto
 const EP_INTERRUPT_OUT: u32 = 3;
+const EP_ISOCH_OUT: u32 = 1;
+const EP_ISOCH_IN: u32 = 5;
 const EP_BULK_IN: u32 = 6;
 const EP_INTERRUPT_IN: u32 = 7;
 
@@ -256,6 +260,224 @@ struct Location {
     tt: Option<(u32, u32)>,
 }
 
+const AUDIO_OUT_RING: usize = 512; // TRBs do anel de saida (511 pacotes de 125 us = 64 ms)
+const AUDIO_FB_RING: usize = 128;
+const FB_SLOT: usize = 16; // bytes reservados para cada leitura de feedback
+const AUDIO_LEAD_MAX: u64 = 464; // pacotes adiantados (58 ms)
+const OUT_IOC_EVERY: u64 = 32; // evento a cada N pacotes de saida
+const FB_IOC_EVERY: u64 = 8; // evento a cada N leituras de feedback
+const AUDIO_CAP_RING: usize = 256; // anel da captura (255 pacotes = 32 ms)
+const CAP_FILL: u64 = 240; // pacotes pre-enfileirados na captura
+const CAP_IOC_EVERY: u64 = 8; // evento a cada N pacotes da captura
+
+/// Entrada de audio isocrona (aparelho -> host): anel de pacotes IN lidos continuamente.
+struct CapStream {
+    dci: u32,
+    ring: Ring,
+    bus: u64,
+    buf: usize,
+    buf_bus: u64,
+    slot_len: usize,
+    mps: usize,
+    channels: usize,
+    pushed: u64,
+}
+
+impl CapStream {
+    fn queue(&mut self) {
+        let idx = (self.pushed % (AUDIO_CAP_RING as u64 - 1)) as usize;
+        self.ring.push(Trb {
+            param: self.buf_bus + (idx * self.slot_len) as u64,
+            status: self.mps as u32,
+            control: (TRB_ISOCH << 10) | TRB_SIA | if self.pushed % CAP_IOC_EVERY == CAP_IOC_EVERY - 1 { TRB_IOC } else { 0 },
+        });
+        self.pushed += 1;
+    }
+}
+
+/// Saida de audio isocrona: um pacote (TD) por microquadro (125 us), o numero de amostras de
+/// cada um segue o feedback do aparelho (o clock dele e quem manda).
+struct AudioStream {
+    slot: u32,
+    db: usize,
+    out_dci: u32,
+    out_ring: Ring,
+    out_bus: u64,
+    out_buf: usize,
+    out_buf_bus: u64,
+    slot_len: usize,
+    mps: usize,
+    channels: usize,
+    pushed: u64,
+    done: u64,
+    fb_dci: u32,
+    fb_ring: Ring,
+    fb_bus: u64,
+    fb_buf: usize,
+    fb_buf_bus: u64,
+    fb_pushed: u64,
+    /// Amostras por microquadro em 16.16.
+    fb: u32,
+    nominal: u32,
+    acc: u32,
+    last_feed_us: u64,
+    /// Os fluxos so comecam na primeira volta da thread USB (antes ela nao esta la para alimentar).
+    started: bool,
+    cap: Option<CapStream>,
+}
+
+impl AudioStream {
+    fn owns(&self, dci: u32) -> bool {
+        dci == self.out_dci || dci == self.fb_dci || self.cap.as_ref().is_some_and(|c| c.dci == dci)
+    }
+
+    fn start(&mut self) {
+        for _ in 0..AUDIO_FB_RING - 8 {
+            self.queue_fb();
+        }
+        ring_doorbell(self.db, self.slot, self.fb_dci);
+        if let Some(c) = self.cap.as_mut() {
+            for _ in 0..CAP_FILL {
+                c.queue();
+            }
+            ring_doorbell(self.db, self.slot, c.dci);
+        }
+        self.started = true;
+    }
+
+    fn queue_fb(&mut self) {
+        let idx = (self.fb_pushed % (AUDIO_FB_RING as u64 - 1)) as usize;
+        self.fb_ring.push(Trb {
+            param: self.fb_buf_bus + (idx * FB_SLOT) as u64,
+            status: 4,
+            control: (TRB_ISOCH << 10) | TRB_SIA | if self.fb_pushed % FB_IOC_EVERY == FB_IOC_EVERY - 1 { TRB_IOC } else { 0 },
+        });
+        self.fb_pushed += 1;
+    }
+
+    fn queue_out(&mut self) {
+        self.acc += self.fb;
+        let n = ((self.acc >> 16) as usize).min(self.mps / (self.channels * 4)).min(32);
+        self.acc &= 0xFFFF;
+        let idx = (self.pushed % (AUDIO_OUT_RING as u64 - 1)) as usize;
+        let base = self.out_buf + idx * self.slot_len;
+        let mut pcm = [0i32; 64];
+        usb_audio::pcm_take(&mut pcm[..2 * n]);
+        let mut off = 0;
+        for k in 0..n {
+            for c in 0..self.channels {
+                // Canais 0/1 = principal, 2/3 = fones: o mesmo sinal nos dois pares.
+                let v = pcm[2 * k + (c & 1)];
+                unsafe { write_volatile((base + off) as *mut i32, v << 8) };
+                off += 4;
+            }
+        }
+        let ioc = if self.pushed % OUT_IOC_EVERY == OUT_IOC_EVERY - 1 { TRB_IOC } else { 0 };
+        self.out_ring.push(Trb {
+            param: self.out_buf_bus + (idx * self.slot_len) as u64,
+            status: off as u32,
+            control: (TRB_ISOCH << 10) | TRB_SIA | ioc,
+        });
+        self.pushed += 1;
+    }
+
+    /// Mantem o anel de saida cheio ate `AUDIO_LEAD_MAX` pacotes adiante.
+    fn feed(&mut self) {
+        use core::sync::atomic::Ordering::Relaxed;
+        if !self.started {
+            self.start();
+        }
+        // Diagnostico: intervalo entre voltas da thread USB (se passar de ~58 ms, a fila esvazia).
+        let now = timer::uptime_us();
+        if self.last_feed_us != 0 {
+            let gap = (now - self.last_feed_us) as u32;
+            if gap > usb_audio::MAX_GAP_US.load(Relaxed) {
+                usb_audio::MAX_GAP_US.store(gap, Relaxed);
+            }
+            if gap > 20_000 {
+                usb_audio::BIG_GAPS.fetch_add(1, Relaxed);
+            }
+        }
+        self.last_feed_us = now;
+        let mut added = false;
+        while self.pushed - self.done < AUDIO_LEAD_MAX {
+            self.queue_out();
+            added = true;
+        }
+        usb_audio::LEAD.store((self.pushed - self.done) as u32, core::sync::atomic::Ordering::Relaxed);
+        if added {
+            ring_doorbell(self.db, self.slot, self.out_dci);
+        }
+    }
+
+    /// Evento de transferencia de um dos dois endpoints de audio.
+    fn on_event(&mut self, ev: &Trb) {
+        use core::sync::atomic::Ordering::Relaxed;
+        let dci = (ev.control >> 16) & 0x1F;
+        let cc = ev.cc();
+        usb_audio::EVENTS.fetch_add(1, Relaxed);
+        if !matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
+            usb_audio::ERRORS.fetch_add(1, Relaxed);
+            usb_audio::LAST_CC.store(cc, Relaxed);
+            if cc == 14 {
+                usb_audio::UNDERRUN.fetch_add(1, Relaxed);
+            }
+        }
+        if dci == self.out_dci {
+            let n = AUDIO_OUT_RING as u64 - 1;
+            let pos = ev.param.wrapping_sub(self.out_bus) / 16;
+            if self.pushed > 0 && pos < n {
+                let last = self.pushed - 1;
+                let back = ((last % n) + n - pos) % n;
+                if back <= last {
+                    self.done = self.done.max(last - back + 1);
+                }
+            }
+        } else if dci == self.fb_dci {
+            let n = AUDIO_FB_RING as u64 - 1;
+            let pos = ev.param.wrapping_sub(self.fb_bus) / 16;
+            if pos < n && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) && (ev.status & 0xFF_FFFF) == 0 {
+                let v = unsafe { read_volatile((self.fb_buf + pos as usize * FB_SLOT) as *const u32) };
+                // So aceita valores perto do nominal (+-12%): o resto e lixo.
+                if v > self.nominal - self.nominal / 8 && v < self.nominal + self.nominal / 8 {
+                    self.fb = v;
+                    usb_audio::FB_VALUE.store(v, Relaxed);
+                }
+                usb_audio::FB_EVENTS.fetch_add(1, Relaxed);
+            }
+            for _ in 0..FB_IOC_EVERY {
+                self.queue_fb();
+            }
+            ring_doorbell(self.db, self.slot, self.fb_dci);
+        } else if self.cap.as_ref().is_some_and(|c| c.dci == dci) {
+            self.on_cap(ev);
+        }
+    }
+
+    /// Pacote de captura pronto: mede o pico de cada canal e devolve os TDs ao anel.
+    fn on_cap(&mut self, ev: &Trb) {
+        use core::sync::atomic::Ordering::Relaxed;
+        let cc = ev.cc();
+        let (db, slot) = (self.db, self.slot);
+        let Some(c) = self.cap.as_mut() else { return };
+        let pos = ev.param.wrapping_sub(c.bus) / 16;
+        if pos < AUDIO_CAP_RING as u64 - 1 && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
+            let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
+            usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
+            usb_audio::CAP_LAST_LEN.store(got as u32, Relaxed);
+            let base = c.buf + pos as usize * c.slot_len;
+            for k in 0..(got / 4).min(c.mps / 4) {
+                let v = unsafe { read_volatile((base + k * 4) as *const i32) } >> 8;
+                usb_audio::PEAK_IN[k % c.channels.min(8)].fetch_max(v.unsigned_abs(), Relaxed);
+            }
+        }
+        for _ in 0..CAP_IOC_EVERY {
+            c.queue();
+        }
+        ring_doorbell(db, slot, c.dci);
+    }
+}
+
 pub struct Device {
     slot: u32,
     /// Porta raiz onde ele (ou o hub dele) está ligado.
@@ -264,6 +486,8 @@ pub struct Device {
     tx: Option<DeckTx>,
     class: Option<Class>,
     pub description: String,
+    /// Estrutura de audio (UAC) decodificada do descritor de configuracao, para o `lsusb`.
+    pub audio_info: Vec<String>,
 }
 
 pub struct Xhci {
@@ -291,6 +515,8 @@ pub struct Xhci {
     /// sobrecorrente, velocidade); u32::MAX = ainda não visto.
     last_port_state: Vec<u32>,
     pub devices: Vec<Device>,
+    /// Saida de audio USB (UAC2) em andamento, se houver (um aparelho por vez).
+    audio: Option<AudioStream>,
 }
 
 impl Xhci {
@@ -389,6 +615,7 @@ impl Xhci {
             last_scan_us: 0,
             last_port_state: alloc::vec![u32::MAX; max_ports as usize + 1],
             devices: Vec::new(),
+            audio: None,
         };
 
         // Teste do caminho de DMA: a controladora precisa LER o comando da nossa
@@ -597,6 +824,11 @@ impl Xhci {
         self.retries[port as usize] = 0;
         let slots: Vec<u32> = self.devices.iter().filter(|d| d.root_port == port).map(|d| d.slot).collect();
         for &slot in &slots {
+            if self.audio.as_ref().is_some_and(|a| a.slot == slot) {
+                self.audio = None;
+                usb_audio::ACTIVE.store(0, core::sync::atomic::Ordering::Relaxed);
+                usb_audio::CAP_ACTIVE.store(0, core::sync::atomic::Ordering::Relaxed);
+            }
             if self.devices.iter().any(|d| d.slot == slot && matches!(d.class, Some(Class::Deck))) {
                 deck_d6::mark_absent();
             }
@@ -679,6 +911,7 @@ impl Xhci {
         let total = (b(2) as u16 | (b(3) as u16) << 8).min(512);
         self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, total)?;
         let config_value = b(5);
+        let cfg_bytes: Vec<u8> = (0..total as usize).map(|k| b(k)).collect();
         let mut is_hub = device_class == 9;
         let mut iface: (u8, u8, u8, u8) = (0, 0, 0, 0); // (número, classe, subclasse, protocolo)
         let mut keyboard = None; // (endpoint, tamanho máximo, intervalo, interface)
@@ -735,12 +968,31 @@ impl Xhci {
         // 6) Ativa a configuração.
         self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
-        let mut dev = Device { slot, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new() };
+        let audio_info = if super::usb_audio::has_audio(cfg_bytes.as_slice()) { super::usb_audio::describe(&cfg_bytes) } else { Vec::new() };
+        let mut dev = Device { slot, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
             super::usb::log(dev.description.clone());
             self.devices.push(dev);
             return self.setup_hub(slot, &mut ep0, in_ctx, buf, loc, place);
+        }
+        if let Some(p) = usb_audio::find_playback(&cfg_bytes) {
+            let cap = usb_audio::find_capture(&cfg_bytes);
+            match self.setup_audio(slot, &mut ep0, in_ctx, &loc, &p, cap.as_ref(), buf) {
+                Ok(()) => super::usb::log(format!(
+                    "audio: saida ativa ({} canais, {} bits, EP {:#04x} {} B, feedback EP {:#04x}), 48000 Hz; entrada: {}",
+                    p.channels,
+                    p.bits,
+                    p.out_ep,
+                    p.out_mps,
+                    p.fb_ep,
+                    match cap {
+                        Some(c) => format!("{} canais, EP {:#04x} {} B", c.channels, c.in_ep, c.in_mps),
+                        None => String::from("nao achei"),
+                    }
+                )),
+                Err(e) => super::usb::log(format!("audio: nao consegui ligar a saida: {e}")),
+            }
         }
         let is_deck = vid == deck_d6::VID && pid == deck_d6::PID;
         if is_deck && hid_ifaces.iter().any(|h| h.in_ep.is_some()) {
@@ -798,7 +1050,133 @@ impl Xhci {
             dev.description = format!("{place}: {label} ({}) sem driver ainda", speed_name(loc.speed));
         }
         super::usb::log(dev.description.clone());
+        for l in &dev.audio_info {
+            super::usb::log(l.clone());
+        }
         self.devices.push(dev);
+        Ok(())
+    }
+
+    /// Liga a saida de audio UAC2: define a taxa no clock, cria os endpoints isocronos (dados e
+    /// feedback), troca a interface para a alternativa de reproducao e enche o anel.
+    fn setup_audio(
+        &mut self,
+        slot: u32,
+        ep0: &mut Ring,
+        in_ctx: usize,
+        loc: &Location,
+        p: &usb_audio::Playback,
+        cap: Option<&usb_audio::Capture>,
+        buf: usize,
+    ) -> Result<(), String> {
+        if self.audio.is_some() {
+            return Err(String::from("ja ha uma saida de audio ativa"));
+        }
+        if loc.speed != SPEED_HIGH {
+            return Err(format!("so high-speed por enquanto (este e {})", speed_name(loc.speed)));
+        }
+        let rate: u32 = 48000;
+        for (i, b) in rate.to_le_bytes().iter().enumerate() {
+            unsafe { write_volatile((buf + i) as *mut u8, *b) };
+        }
+        // SET_CUR da frequencia (CS_SAM_FREQ_CONTROL = 1) na fonte de clock; GET_CUR para conferir.
+        let idx = ((p.clock as u16) << 8) | p.ac_iface as u16;
+        self.control(slot, ep0, 0x21, 0x01, 0x0100, idx, buf, 4).map_err(|e| format!("SET_CUR da taxa: {e}"))?;
+        unsafe { core::ptr::write_bytes(buf as *mut u8, 0, 4) };
+        self.control(slot, ep0, 0xA1, 0x01, 0x0100, idx, buf, 4).map_err(|e| format!("GET_CUR da taxa: {e}"))?;
+        let got = unsafe { read_volatile(buf as *const u32) };
+        if got != rate {
+            return Err(format!("o aparelho ficou em {got} Hz (pedi {rate})"));
+        }
+
+        // Endpoints isocronos.
+        let cs = self.ctx_size;
+        unsafe { core::ptr::write_bytes(in_ctx as *mut u8, 0, cs * 33) };
+        let out_dci = (p.out_ep as u32 & 0xF) * 2;
+        let fb_dci = (p.fb_ep as u32 & 0xF) * 2 + 1;
+        let out_ring = Ring::new(AUDIO_OUT_RING, self.dma_off);
+        let fb_ring = Ring::new(AUDIO_FB_RING, self.dma_off);
+        let (out_bus, fb_bus) = (self.bus(out_ring.base), self.bus(fb_ring.base));
+        let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
+        let ivl = |i: u8| (i as u32).saturating_sub(1).min(15);
+        let mut eps = alloc::vec![
+            (out_dci, EP_ISOCH_OUT, p.out_mps, p.out_ival, out_bus),
+            (fb_dci, EP_ISOCH_IN, p.fb_mps, p.fb_ival, fb_bus),
+        ];
+        let cap_ring = cap.map(|_| Ring::new(AUDIO_CAP_RING, self.dma_off));
+        let cap_dci = cap.map_or(0, |c| (c.in_ep as u32 & 0xF) * 2 + 1);
+        if let (Some(c), Some(r)) = (cap, cap_ring.as_ref()) {
+            eps.push((cap_dci, EP_ISOCH_IN, c.in_mps, c.in_ival, self.bus(r.base)));
+        }
+        let mut add = 1u32;
+        for (dci, ty, mps, ival, ring_bus) in eps {
+            let ep = (dci as usize + 1) * cs;
+            w(ep, ivl(ival) << 16);
+            w(ep + 4, (ty << 3) | (mps << 16)); // CErr = 0: isocrono nao repete
+            w(ep + 8, ring_bus as u32 | 1);
+            w(ep + 12, (ring_bus >> 32) as u32);
+            w(ep + 16, mps | (mps << 16));
+            add |= 1 << dci;
+        }
+        w(4, add);
+        self.write_slot_ctx(in_ctx, loc, 15, None);
+        self.command(Trb { param: self.bus(in_ctx), status: 0, control: (TRB_CONFIGURE_EP << 10) | (slot << 24) })
+            .map_err(|e| format!("Configure Endpoint: {e}"))?;
+        // Alternativa de reproducao (com os endpoints ativos).
+        self.control(slot, ep0, 0x01, 0x0B, p.alt as u16, p.iface as u16, 0, 0).map_err(|e| format!("SET_INTERFACE: {e}"))?;
+        if let Some(c) = cap {
+            self.control(slot, ep0, 0x01, 0x0B, c.alt as u16, c.iface as u16, 0, 0).map_err(|e| format!("SET_INTERFACE da captura: {e}"))?;
+        }
+
+        let slot_len = (p.out_mps as usize + 63) & !63;
+        let out_buf = dma::alloc(AUDIO_OUT_RING * slot_len, 64);
+        let fb_buf = dma::alloc(AUDIO_FB_RING * FB_SLOT, 64);
+        let nominal = (rate << 16) / 8000;
+        let mut a = AudioStream {
+            slot,
+            db: self.db,
+            out_dci,
+            out_ring,
+            out_bus,
+            out_buf,
+            out_buf_bus: self.bus(out_buf),
+            slot_len,
+            mps: p.out_mps as usize,
+            channels: p.channels as usize,
+            pushed: 0,
+            done: 0,
+            fb_dci,
+            fb_ring,
+            fb_bus,
+            fb_buf,
+            fb_buf_bus: self.bus(fb_buf),
+            fb_pushed: 0,
+            fb: nominal,
+            nominal,
+            acc: 0,
+            last_feed_us: 0,
+            started: false,
+            cap: None,
+        };
+        if let (Some(c), Some(ring)) = (cap, cap_ring) {
+            let slot_len = (c.in_mps as usize + 63) & !63;
+            let buf = dma::alloc(AUDIO_CAP_RING * slot_len, 64);
+            a.cap = Some(CapStream {
+                dci: cap_dci,
+                bus: self.bus(ring.base),
+                ring,
+                buf,
+                buf_bus: self.bus(buf),
+                slot_len,
+                mps: c.in_mps as usize,
+                channels: c.channels as usize,
+                pushed: 0,
+            });
+            usb_audio::CAP_ACTIVE.store(1, core::sync::atomic::Ordering::Relaxed);
+        }
+        self.audio = Some(a);
+        usb_audio::RATE.store(rate, core::sync::atomic::Ordering::Relaxed);
+        usb_audio::ACTIVE.store(1, core::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
 
@@ -847,7 +1225,9 @@ impl Xhci {
         let w = |off: usize, v: u32| unsafe { write_volatile((in_ctx + off) as *mut u32, v) };
         let ep = (dci as usize + 1) * cs;
         w(4, 1 | (1 << dci));
-        self.write_slot_ctx(in_ctx, loc, dci, None);
+        // Com audio ativo neste slot, o contexto do slot precisa continuar cobrindo os endpoints dele.
+        let entries = if self.audio.as_ref().is_some_and(|a| a.slot == slot) { dci.max(15) } else { dci };
+        self.write_slot_ctx(in_ctx, loc, entries, None);
         w(ep, ivl << 16);
         w(ep + 4, (3 << 1) | (ep_type << 3) | (mps << 16));
         w(ep + 8, ring_bus as u32 | 1);
@@ -1077,6 +1457,13 @@ impl Xhci {
         Ok((b(0) | b(1) << 8, b(2) | b(3) << 8))
     }
 
+    /// Mantem a saida de audio alimentada (chamada a cada volta da thread USB).
+    pub fn audio_service(&mut self) {
+        if let Some(a) = self.audio.as_mut() {
+            a.feed();
+        }
+    }
+
     pub fn keyboard_count(&self) -> usize {
         self.devices.iter().filter(|d| matches!(d.class, Some(Class::Keyboard { .. }))).count()
     }
@@ -1098,6 +1485,12 @@ impl Xhci {
             }
             let dci = (ev.control >> 16) & 0x1F;
             let db = self.db;
+            if let Some(a) = self.audio.as_mut() {
+                if ev.slot() == a.slot && a.owns(dci) {
+                    a.on_event(&ev);
+                    continue;
+                }
+            }
             let Some(dev) = self
                 .devices
                 .iter_mut()
