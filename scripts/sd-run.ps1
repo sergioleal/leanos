@@ -52,12 +52,22 @@ try {
         'dryrun'  { & .\scripts\sd-install.ps1 -Drive (Find-Card) -DryRun }
         'install' { $d = Find-Card; & .\scripts\sd-install.ps1 -Drive $d -DryRun; Confirm-Write $d; & .\scripts\sd-install.ps1 -Drive $d }
         'wipe'    {
-            $d = Find-Card
+            $d = try { Find-Card } catch { $null }
+            $empty = $null
+            if (-not $d) {
+                # Cartao ja apagado (sem particoes, p.ex. um wipe que parou no meio): acha o unico disco USB/SD vazio.
+                $empty = @(Get-Disk | Where-Object {
+                    $_.BusType -in 'USB', 'SD', 'MMC' -and -not $_.IsSystem -and -not $_.IsBoot -and
+                    $_.Size -gt 0 -and $_.Size -lt 512GB -and
+                    (@(Get-Partition -DiskNumber $_.Number -ErrorAction SilentlyContinue).Count -eq 0) })
+                if ($empty.Count -ne 1) { throw 'nenhum cartao do Raspberry Pi encontrado (nem um disco USB/SD vazio)' }
+            }
+            $alvo = if ($d) { "O CARTAO $d INTEIRO (todas as particoes)" } else { "O DISCO $($empty[0].Number) (sem particoes)" }
             if (-not $Yes) {
-                $a = Read-Host "ISTO APAGA O CARTAO $d INTEIRO (todas as particoes). Digite APAGAR"
+                $a = Read-Host "ISTO APAGA $alvo. Digite APAGAR"
                 if ($a -cne 'APAGAR') { throw 'cancelado: nada foi apagado' }
             }
-            & .\scripts\sd-wipe.ps1 -Drive $d
+            if ($d) { & .\scripts\sd-wipe.ps1 -Drive $d } else { & .\scripts\sd-wipe.ps1 -DiskNumber $empty[0].Number }
         }
         'eject'   { & .\scripts\sd-eject.ps1 -Drive (Find-Card) }
         'all' {
