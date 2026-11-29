@@ -45,7 +45,21 @@ pub fn blit(y0: u32, width: usize, pixels: &[u32]) {
             if y >= fb.height {
                 break;
             }
-            fb.write_row_rgb32(y, row);
+            fb.write_span_rgb32(0, y, row);
+        }
+    });
+}
+
+/// Desenha o retângulo (x, y, w, h) de uma imagem de `stride` pixels por linha (`px` começa no
+/// canto superior esquerdo do retângulo e vai até o fim da última linha dele).
+pub fn blit_rect(x: u32, y: u32, w: usize, h: usize, stride: usize, px: &[u32]) {
+    console::with_framebuffer(|fb| {
+        for row in 0..h {
+            if y + row as u32 >= fb.height {
+                break;
+            }
+            let start = row * stride;
+            fb.write_span_rgb32(x, y + row as u32, &px[start..start + w]);
         }
     });
 }

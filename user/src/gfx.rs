@@ -68,6 +68,14 @@ pub fn sys_blit(y: u32, width: u32, pixels: &[u32]) -> bool {
     syscall6(sys::GFX, 2, y as u64 | (width as u64) << 16, pixels.as_ptr() as u64, pixels.len() as u64, 0, 0) != ERR
 }
 
+/// Desenha o retângulo (x, y, w, h) de uma imagem de `stride` pixels por linha. `pixels` começa no
+/// canto superior esquerdo do retângulo e vai até o fim da última linha dele.
+#[doc(hidden)]
+pub fn sys_blit_rect(x: u32, y: u32, w: u32, h: u32, stride: u32, pixels: &[u32]) -> bool {
+    let packed = x as u64 | (y as u64) << 16 | (w as u64) << 32 | (h as u64) << 48;
+    syscall6(sys::GFX, 4, packed, pixels.as_ptr() as u64, stride as u64, pixels.len() as u64, 0) != ERR
+}
+
 // ---- cliente --------------------------------------------------------------------------------
 
 /// Modo gráfico aberto. Ao sair de escopo (Drop), o console volta a desenhar.

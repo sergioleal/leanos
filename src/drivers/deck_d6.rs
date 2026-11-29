@@ -286,7 +286,8 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     // capturada pelo teste precisa ser o desenho dele (STP 20 apagar, 21 menu).
     (21, 6),  // menu: abre o gfxdemo
     (22, 14), // gfxdemo: Menu (sai do modo grafico: o console volta a desenhar)
-    (24, 6),  // menu: abre o gfxdemo de novo (biblioteca ja carregada) e o deixa rodando
+    (24, 6),  // menu: abre o gfxdemo de novo (biblioteca ja carregada)
+    (25, 0),  // gfxdemo: tecla Modo (passa a redesenhar so o que muda) e o deixa rodando
 ];
 
 #[cfg(feature = "demo_deck")]

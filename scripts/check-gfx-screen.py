@@ -25,6 +25,10 @@ def main(path):
     if not close(footer, (0x7C, 0xD9, 0x92)):
         print(f"PROBLEMA: rodape do gfxdemo ausente (pixel {footer}, esperado ~7CD992)")
         ok = False
+    bar = im.getpixel((60, 155))
+    if not close(bar, (0xE0, 0x40, 0x40)):
+        print(f"PROBLEMA: barra vermelha (parte fixa, desenhada uma vez) ausente (pixel {bar})")
+        ok = False
     if close(top, (0x7C, 0xD9, 0x92)):
         print("PROBLEMA: a barra de status do console desenhou por cima do modo grafico")
         ok = False

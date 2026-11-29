@@ -170,20 +170,29 @@ impl Framebuffer {
         }
     }
 
-    /// Desenha a linha `y` a partir de pixels 0x00RRGGBB (um `u32` por pixel). Em 32 bpp com
-    /// a ordem B,G,R da tela, a palavra é copiada como está.
-    pub fn write_row_rgb32(&self, y: u32, src: &[u32]) {
-        let row = self.row(y);
-        let n = src.len().min(self.width as usize);
-        if self.depth == 32 && !self.rgb {
-            for (x, &p) in src[..n].iter().enumerate() {
-                unsafe { write_volatile((row as *mut u32).add(x), p & 0x00FF_FFFF) };
-            }
+    /// Copia pixels 0x00RRGGBB para a linha `y`, a partir da coluna `x` (o que passar da borda
+    /// direita é descartado). Em 32 bpp com a ordem B,G,R da tela, a palavra é copiada como está,
+    /// 16 bytes por instrução (a memória da tela é "normal sem cache": escritas largas juntam).
+    pub fn write_span_rgb32(&self, x: u32, y: u32, src: &[u32]) {
+        if x >= self.width || y >= self.height {
             return;
         }
-        for (x, &p) in src[..n].iter().enumerate() {
-            self.write_px(row, x as u32, self.color((p >> 16) as u8, (p >> 8) as u8, p as u8));
+        let n = src.len().min((self.width - x) as usize);
+        if self.depth == 32 && !self.rgb {
+            let dst = (self.row(y) as *mut u32).wrapping_add(x as usize);
+            unsafe { copy_words(dst, src.as_ptr(), n) };
+            return;
         }
+        let row = self.row(y);
+        for (i, &p) in src[..n].iter().enumerate() {
+            self.write_px(row, x + i as u32, self.color((p >> 16) as u8, (p >> 8) as u8, p as u8));
+        }
+    }
+
+    /// Pinta `n` pixels da linha `y`, a partir de `x`, com `color` (já no formato da tela, 32 bpp).
+    fn fill_span(&self, x: u32, y: u32, n: u32, color: u32) {
+        let dst = (self.row(y) as *mut u32).wrapping_add(x as usize);
+        unsafe { fill_words(dst, n as usize, color) };
     }
 
     #[inline]
@@ -197,7 +206,14 @@ impl Framebuffer {
     pub fn fill_rect(&self, x: u32, y: u32, w: u32, h: u32, color: u32) {
         let x_end = (x + w).min(self.width);
         let y_end = (y + h).min(self.height);
+        if x >= x_end {
+            return;
+        }
         for yy in y..y_end {
+            if self.depth == 32 {
+                self.fill_span(x, yy, x_end - x, color);
+                continue;
+            }
             let row = self.row(yy);
             for xx in x..x_end {
                 self.write_px(row, xx, color);
@@ -260,4 +276,83 @@ pub fn display_probe(n: u32) -> alloc::string::String {
     }
     s.push(')');
     s
+}
+
+/// Copia `n` palavras de 32 bits para a memória da tela. Alinha o destino a 16 bytes e escreve
+/// 8 palavras (32 bytes) por volta com `stp`; se a origem não estiver alinhada a 8 bytes, monta
+/// cada par a partir de leituras de 32 bits.
+unsafe fn copy_words(mut dst: *mut u32, mut src: *const u32, mut n: usize) {
+    use core::ptr::{read, write_volatile};
+    while n > 0 && (dst as usize) & 15 != 0 {
+        unsafe { write_volatile(dst, read(src)) };
+        dst = dst.wrapping_add(1);
+        src = src.wrapping_add(1);
+        n -= 1;
+    }
+    #[cfg(target_arch = "aarch64")]
+    while n >= 8 {
+        unsafe {
+            if (src as usize) & 7 == 0 {
+                core::arch::asm!(
+                    "ldp {a}, {b}, [{s}]",
+                    "ldp {c}, {d}, [{s}, #16]",
+                    "stp {a}, {b}, [{t}]",
+                    "stp {c}, {d}, [{t}, #16]",
+                    s = in(reg) src, t = in(reg) dst,
+                    a = out(reg) _, b = out(reg) _, c = out(reg) _, d = out(reg) _,
+                    options(nostack, preserves_flags)
+                );
+            } else {
+                let w = |i: usize| read(src.add(i)) as u64;
+                let (a, b) = (w(0) | w(1) << 32, w(2) | w(3) << 32);
+                let (c, d) = (w(4) | w(5) << 32, w(6) | w(7) << 32);
+                core::arch::asm!(
+                    "stp {a}, {b}, [{t}]",
+                    "stp {c}, {d}, [{t}, #16]",
+                    t = in(reg) dst, a = in(reg) a, b = in(reg) b, c = in(reg) c, d = in(reg) d,
+                    options(nostack, preserves_flags)
+                );
+            }
+        }
+        dst = dst.wrapping_add(8);
+        src = src.wrapping_add(8);
+        n -= 8;
+    }
+    while n > 0 {
+        unsafe { write_volatile(dst, read(src)) };
+        dst = dst.wrapping_add(1);
+        src = src.wrapping_add(1);
+        n -= 1;
+    }
+}
+
+/// Pinta `n` palavras de 32 bits com `color`, 32 bytes por volta (veja `copy_words`).
+unsafe fn fill_words(mut dst: *mut u32, mut n: usize, color: u32) {
+    use core::ptr::write_volatile;
+    while n > 0 && (dst as usize) & 15 != 0 {
+        unsafe { write_volatile(dst, color) };
+        dst = dst.wrapping_add(1);
+        n -= 1;
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        let v = (color as u64) << 32 | color as u64;
+        while n >= 8 {
+            unsafe {
+                core::arch::asm!(
+                    "stp {v}, {v}, [{t}]",
+                    "stp {v}, {v}, [{t}, #16]",
+                    t = in(reg) dst, v = in(reg) v,
+                    options(nostack, preserves_flags)
+                );
+            }
+            dst = dst.wrapping_add(8);
+            n -= 8;
+        }
+    }
+    while n > 0 {
+        unsafe { write_volatile(dst, color) };
+        dst = dst.wrapping_add(1);
+        n -= 1;
+    }
 }

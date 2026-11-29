@@ -33,7 +33,8 @@ $checks = @(
     @('estado: gravado no cartao',     'estado(s) gravados no cartao'),
     @('gfx: biblioteca carregada',     '[shlib] gfx: carregada'),
     @('gfx: mapeada no app',           '[shlib] gfx: mapeada no processo'),
-    @('gfx: app entrou no modo grafico', '[gfxdemo] modo grafico')
+    @('gfx: app entrou no modo grafico', '[gfxdemo] modo grafico'),
+    @('gfx: redesenho parcial (retangulos sujos)', 'redesenho parcial')
 )
 $bad = 0
 foreach ($c in $checks) {
@@ -48,6 +49,7 @@ $i = if ($m.Count -gt 0) { $m[$m.Count - 1].Index } else { -1 }
 if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains('Ver: /BIN/')) { Write-Host "  ok     estado: fc reabriu com o visualizador aberto" }
 else { Write-Host "  FALTA  estado: fc reabriu com o visualizador aberto"; $bad++ }
 # A tela final do primeiro boot e a do gfxdemo (modo grafico): confere pixels do desenho.
+Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root 'out\test-serial-apps.txt') -Force
 $screen1 = Join-Path $root 'out\test-screen-apps.png'
 Copy-Item (Join-Path $root 'out\test-screen.png') $screen1 -Force
 & python scripts/check-gfx-screen.py $screen1

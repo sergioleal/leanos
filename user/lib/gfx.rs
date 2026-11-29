@@ -1,47 +1,110 @@
 //! gfx: a biblioteca gráfica compartilhada do LeanOS (vira /LIB/GFX).
 //!
-//! Um ELF ligado na janela de bibliotecas (user/lib/gfx.ld). O kernel o carrega uma vez e mapeia
+//! Um ELF ligado na janela de bibliotecas (user/gfx.ld). O kernel o carrega uma vez e mapeia
 //! as páginas de código/constantes (as mesmas na RAM) em cada programa que o pede; .data/.bss
 //! (o back buffer, o estado) são privados de cada processo. O ponto de entrada devolve a tabela de
 //! funções (`GfxApi`, definida em `ulib::gfx`); os apps usam o cliente `ulib::gfx::Gfx`.
 //!
-//! Desenha num back buffer (0xRRGGBB, até 1920x1080) e `present` manda só as linhas alteradas
-//! para a tela pela syscall `gfx`. Só entra no kernel/cartão se um app escolhido tiver
-//! `//@ usa: gfx` (veja build.rs e scripts/sd-stage.ps1).
+//! Desenha num back buffer (0xRRGGBB, até 1920x1080) e anota o que mudou como uma lista pequena de
+//! RETÂNGULOS SUJOS (x e y). `present` manda só esses retângulos para a tela pela syscall `gfx`,
+//! que escreve a memória da tela 16 bytes por vez: um app que mexe numa parte pequena da tela
+//! paga só por ela. Só entra no kernel/cartão se um app escolhido tiver `//@ usa: gfx`.
 #![no_std]
 #![no_main]
 
 use core::cell::UnsafeCell;
 use font8x8::legacy::{BASIC_LEGACY, LATIN_LEGACY};
-use ulib::gfx::{sys_blit, sys_enter, sys_leave, GfxApi, API_VERSION};
+use ulib::gfx::{sys_blit_rect, sys_enter, sys_leave, GfxApi, API_VERSION};
 
 const MAX_W: usize = 1920;
 const MAX_H: usize = 1080;
+/// Quantos retângulos sujos distintos são lembrados antes de juntar.
+const MAX_DIRTY: usize = 8;
+/// Dois retângulos sujos que não se tocam só viram um se o retângulo que cobre os dois não for
+/// mais que 25% maior que a soma das áreas deles (senão custa mais mandar o "vazio" no meio).
+const MERGE_SLACK_NUM: i64 = 5;
+const MERGE_SLACK_DEN: i64 = 4;
+
+#[derive(Clone, Copy)]
+struct Rect {
+    x0: i32,
+    y0: i32,
+    x1: i32, // exclusivo
+    y1: i32,
+}
+
+impl Rect {
+    fn area(&self) -> i64 {
+        (self.x1 - self.x0) as i64 * (self.y1 - self.y0) as i64
+    }
+    fn overlaps(&self, o: &Rect) -> bool {
+        self.x0 < o.x1 && o.x0 < self.x1 && self.y0 < o.y1 && o.y0 < self.y1
+    }
+    fn union(&mut self, o: &Rect) {
+        self.x0 = self.x0.min(o.x0);
+        self.y0 = self.y0.min(o.y0);
+        self.x1 = self.x1.max(o.x1);
+        self.y1 = self.y1.max(o.y1);
+    }
+    fn joined(&self, o: &Rect) -> Rect {
+        let mut u = *self;
+        u.union(o);
+        u
+    }
+    /// Vale juntar com `o`? (se encosta/sobrepõe, ou se o retângulo que cobre os dois é enxuto)
+    fn worth_merging(&self, o: &Rect) -> bool {
+        self.overlaps(o) || self.joined(o).area() * MERGE_SLACK_DEN <= (self.area() + o.area()) * MERGE_SLACK_NUM
+    }
+}
 
 struct State {
     back: [u32; MAX_W * MAX_H],
     w: i32,
     h: i32,
     open: bool,
-    /// Faixa de linhas alteradas desde o último `present` (dirty_a..dirty_b).
-    dirty_a: i32,
-    dirty_b: i32,
+    dirty: [Rect; MAX_DIRTY],
+    nd: usize,
 }
 
 struct Global(UnsafeCell<State>);
 // Cada processo tem a sua cópia (o .bss é privado) e o programa tem uma thread só.
 unsafe impl Sync for Global {}
 
-static STATE: Global = Global(UnsafeCell::new(State { back: [0; MAX_W * MAX_H], w: 0, h: 0, open: false, dirty_a: 0, dirty_b: 0 }));
+const NO_RECT: Rect = Rect { x0: 0, y0: 0, x1: 0, y1: 0 };
+static STATE: Global =
+    Global(UnsafeCell::new(State { back: [0; MAX_W * MAX_H], w: 0, h: 0, open: false, dirty: [NO_RECT; MAX_DIRTY], nd: 0 }));
 
 fn st() -> &'static mut State {
     unsafe { &mut *STATE.0.get() }
 }
 
 impl State {
-    fn mark(&mut self, y0: i32, y1: i32) {
-        self.dirty_a = self.dirty_a.min(y0.max(0));
-        self.dirty_b = self.dirty_b.max(y1.min(self.h));
+    /// Anota que o retângulo [x0,x1) x [y0,y1) mudou (recortado à tela).
+    fn mark(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let mut r = Rect { x0: x0.max(0), y0: y0.max(0), x1: x1.min(self.w), y1: y1.min(self.h) };
+        if r.x0 >= r.x1 || r.y0 >= r.y1 {
+            return;
+        }
+        // Junta com os que valem a pena, repetindo até estabilizar (juntar pode aproximar de outros).
+        loop {
+            let Some(i) = self.dirty[..self.nd].iter().position(|d| d.worth_merging(&r)) else { break };
+            r.union(&self.dirty[i]);
+            self.nd -= 1;
+            self.dirty[i] = self.dirty[self.nd];
+        }
+        if self.nd < MAX_DIRTY {
+            self.dirty[self.nd] = r;
+            self.nd += 1;
+            return;
+        }
+        // Lista cheia: junta com o que cresce menos (perde precisão, nunca perde pixel).
+        let best = (0..self.nd).min_by_key(|&i| self.dirty[i].joined(&r).area() - self.dirty[i].area()).unwrap_or(0);
+        let merged = self.dirty[best].joined(&r);
+        self.dirty[best] = merged;
+    }
+    fn mark_all(&mut self) {
+        self.nd = 0;
+        self.mark(0, 0, self.w, self.h);
     }
     #[inline]
     fn put(&mut self, x: i32, y: i32, rgb: u32) {
@@ -70,8 +133,7 @@ extern "C" fn open() -> u64 {
     s.w = (w as usize).min(MAX_W) as i32;
     s.h = (h as usize).min(MAX_H) as i32;
     s.open = true;
-    s.dirty_a = 0;
-    s.dirty_b = s.h;
+    s.mark_all();
     (s.w as u64) | (s.h as u64) << 32
 }
 
@@ -87,13 +149,13 @@ extern "C" fn clear(rgb: u32) {
     let s = st();
     let n = (s.w * s.h) as usize;
     s.back[..n].fill(rgb & 0x00FF_FFFF);
-    s.mark(0, s.h);
+    s.mark_all();
 }
 
 extern "C" fn pixel(x: i32, y: i32, rgb: u32) {
     let s = st();
     s.put(x, y, rgb);
-    s.mark(y, y + 1);
+    s.mark(x, y, x + 1, y + 1);
 }
 
 extern "C" fn fill_rect(x: i32, y: i32, w: i32, h: i32, rgb: u32) {
@@ -101,7 +163,7 @@ extern "C" fn fill_rect(x: i32, y: i32, w: i32, h: i32, rgb: u32) {
     for yy in y.max(0)..(y.saturating_add(h)).min(s.h) {
         s.hspan(x, x.saturating_add(w) - 1, yy, rgb);
     }
-    s.mark(y, y.saturating_add(h));
+    s.mark(x, y, x.saturating_add(w), y.saturating_add(h));
 }
 
 extern "C" fn rect(x: i32, y: i32, w: i32, h: i32, rgb: u32) {
@@ -138,7 +200,7 @@ extern "C" fn line(x0: i32, y0: i32, x1: i32, y1: i32, rgb: u32) {
             y += sy;
         }
     }
-    s.mark(y0.min(y1), y0.max(y1) + 1);
+    s.mark(x0.min(x1), y0.min(y1), x0.max(x1) + 1, y0.max(y1) + 1);
 }
 
 extern "C" fn circle(cx: i32, cy: i32, r: i32, rgb: u32, filled: u32) {
@@ -166,7 +228,7 @@ extern "C" fn circle(cx: i32, cy: i32, r: i32, rgb: u32, filled: u32) {
             d += 2 * (y - x) + 1;
         }
     }
-    s.mark(cy - r, cy + r + 1);
+    s.mark(cx - r, cy - r, cx + r + 1, cy + r + 1);
 }
 
 fn glyph(ch: char) -> [u8; 8] {
@@ -185,7 +247,9 @@ extern "C" fn text(x: i32, y: i32, scale: u32, ptr: *const u8, len: usize, fg: u
     let Ok(text) = core::str::from_utf8(bytes) else { return };
     let (s, sc) = (st(), scale.clamp(1, 32) as i32);
     let transparent = bg & (1 << 24) != 0;
+    let mut count = 0;
     for (i, ch) in text.chars().enumerate() {
+        count = i as i32 + 1;
         let x0 = x + i as i32 * 8 * sc;
         if x0 >= s.w {
             break;
@@ -204,7 +268,7 @@ extern "C" fn text(x: i32, y: i32, scale: u32, ptr: *const u8, len: usize, fg: u
             }
         }
     }
-    s.mark(y, y + 8 * sc);
+    s.mark(x, y, x + count * 8 * sc, y + 8 * sc);
 }
 
 extern "C" fn blit(x: i32, y: i32, w: i32, h: i32, pixels: *const u32) {
@@ -225,7 +289,7 @@ extern "C" fn blit(x: i32, y: i32, w: i32, h: i32, pixels: *const u32) {
             }
         }
     }
-    s.mark(y, y + h);
+    s.mark(x, y, x + w, y + h);
 }
 
 extern "C" fn bmp(x: i32, y: i32, data: *const u8, len: usize) -> u32 {
@@ -256,21 +320,26 @@ extern "C" fn bmp(x: i32, y: i32, data: *const u8, len: usize) -> u32 {
             s.put(x + col as i32, y + row, (p[2] as u32) << 16 | (p[1] as u32) << 8 | p[0] as u32);
         }
     }
-    s.mark(y, y + h);
+    s.mark(x, y, x + w, y + h);
     1
 }
 
 extern "C" fn present() {
     let s = st();
-    if !s.open || s.dirty_a >= s.dirty_b {
+    if !s.open {
         return;
     }
-    let (a, b) = (s.dirty_a.max(0), s.dirty_b.min(s.h));
     let w = s.w as usize;
-    let (from, to) = (a as usize * w, b as usize * w);
-    sys_blit(a as u32, w as u32, &s.back[from..to]);
-    s.dirty_a = s.h;
-    s.dirty_b = 0;
+    for i in 0..s.nd {
+        let r = s.dirty[i];
+        let (x, y) = (r.x0 as usize, r.y0 as usize);
+        let (rw, rh) = ((r.x1 - r.x0) as usize, (r.y1 - r.y0) as usize);
+        // Da primeira linha do retângulo até o fim da última (o kernel valida esse trecho).
+        let from = y * w + x;
+        let to = (y + rh - 1) * w + x + rw;
+        sys_blit_rect(x as u32, y as u32, rw as u32, rh as u32, w as u32, &s.back[from..to]);
+    }
+    s.nd = 0;
 }
 
 // ------------------------------------------------------------------ ponto de entrada

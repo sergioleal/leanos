@@ -67,7 +67,9 @@ pub const SYS_LIB: u64 = 40;
 /// gfx(op, ...): modo gráfico da tela principal (veja gfx.rs). Argumentos em x0..x3:
 /// 0 entra (retorna largura | altura << 16); 1 sai; 2 desenha linhas (x1 = y | largura << 16,
 /// x2 = ptr de pixels 0x00RRGGBB, x3 = quantidade de pixels); 3 preenche retângulo (x1 = 0xRRGGBB,
-/// x2 = x | y << 16 | w << 32 | h << 48).
+/// x2 = x | y << 16 | w << 32 | h << 48); 4 desenha um retângulo de uma imagem maior (x1 = x | y << 16 |
+/// w << 32 | h << 48, x2 = ptr do canto superior esquerdo do retângulo na imagem, x3 = pixels por linha
+/// da imagem, x4 = quantos pixels há de x2 até o fim da última linha do retângulo).
 pub const SYS_GFX: u64 = 41;
 /// rt(on): marca a thread como "tempo real" (audio). Com ao menos uma thread rt, os cores 2 e 3 so
 /// rodam threads rt (e as demais ficam nos cores 0 e 1); a thread migra na hora. 0 desliga.
@@ -520,6 +522,20 @@ fn sys_gfx(f: &TrapFrame) -> u64 {
             }
             let px = unsafe { core::slice::from_raw_parts(ptr as *const u32, count) };
             crate::gfx::blit(y, width, px);
+            0
+        }
+        4 => {
+            let (rx, ry, rw, rh) = ((x[1] & 0xFFFF) as u32, ((x[1] >> 16) & 0xFFFF) as u32, ((x[1] >> 32) & 0xFFFF) as usize, ((x[1] >> 48) & 0xFFFF) as usize);
+            let (ptr, stride, count) = (x[2] as usize, x[3] as usize, x[4] as usize);
+            if !crate::gfx::is_owner(pid) || rw == 0 || rh == 0 || stride < rw || ptr % 4 != 0 {
+                return ERR;
+            }
+            let need = (rh - 1) * stride + rw;
+            if need > count || need > 1 << 24 || !user_ok(f, ptr, need * 4, false) {
+                return ERR;
+            }
+            let px = unsafe { core::slice::from_raw_parts(ptr as *const u32, need) };
+            crate::gfx::blit_rect(rx, ry, rw, rh, stride, px);
             0
         }
         3 => {
