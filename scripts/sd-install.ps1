@@ -101,6 +101,6 @@ foreach ($legacy in 'rustos.img') {
 $prefix = if ($DryRun) { '[dry-run] ' } else { '' }
 Write-Host ("{0}{1} copiado(s), {2} igual(is), {3} removido(s)." -f $prefix, $changed, $same, $removed)
 if (-not $DryRun) {
-    Write-Host "Pronto: LeanOS atualizado em $d. Ejete o cartao antes de tirar. Depois, Ejetar."
+    Write-Host "Pronto: LeanOS atualizado em $d. Use Ejetar antes de tirar o cartao."
 }
 } finally { $lock.ReleaseMutex() }
