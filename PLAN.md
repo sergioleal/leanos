@@ -688,6 +688,26 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       de IR (espectros + linha de atraso); 1,2 s ≈ 0,9 MB por instância, mais a pressão de cache já
       vista no NAM. IR estéreo hoje vira mono. Ainda sem arquivo `.nbi` no cartão (o `nambench`
       não lê `/CAB.NBI`): precisa de uma IR real da TONE3000 (licença T3K, não redistribuir).
+    - **RESULTADO no Pi 500 (2026-11-29; firmware 39–44 °C / 2400 MHz / sem estrangulamento; somas
+      `iguais`; FP íntegro; IRs sintéticas; bloco 64; orçamento 1333 µs):**
+
+      | IR | Partições | Memória | Mediana | Pior | % orçamento (med / pior) |
+      |---|---|---|---|---|---|
+      | 1152 taps (24 ms) | 18 | 19 KB | 3,8 µs | 3,9 | 0,3% / 0,3% |
+      | **2400 taps (50 ms, caixa)** | 38 | 40 KB | **5,0 µs** | 5,0 | **0,4% / 0,4%** |
+      | 9600 taps (200 ms) | 150 | 159 KB | 10,4 µs | 12,7 | 0,8% / 1,0% |
+      | 48.000 taps (1 s) | 750 | 796 KB | 48,8 µs | 51,9 | 3,7% / 3,9% |
+      | **96.000 taps (2 s, sala)** | 1500 | 1593 KB | **80,9 µs** | 84,6 | **6,1% / 6,3%** |
+
+      **Cadeias NAM Full + IR de caixa (2400 taps):** 1×1 = 78 µs (5,9%); 1×4 = 320 µs (24,0%);
+      **2×4 = 8 cadeias = 359 µs (26,9%)**; 4×2 = 1167 µs (87,5%). **A meta de 8 cadeias
+      (NAM Full + IR de caixa) em tempo real está cumprida** com 2 cores a ~27% cada (4 cores: 87%,
+      de novo pior; usar 2 cores). Conclusões: **a convolução uniforme de 64 já basta** — uma caixa
+      custa 0,4% e uma sala de **2 s custa só 6,1%** do orçamento, então a partição **não uniforme não é
+      necessária** por ora. Pendente: validar com IRs reais da TONE3000; medir a cadeia completa
+      (gate → NAM → IR → EQ/volume, mais uma sala em barramento) com a IR de 2 s dentro das
+      cadeias do 2×4 (cada convolver de 2 s ocupa 1,6 MB: a pressão de cache pode subir); e o
+      áudio de verdade depende do R2.3 (USB Audio da Quantum ES 2).
   - **R2.7c Cadeia de efeitos:** noise gate → NAM → IR → EQ/volume, com o MIDImix/D6 nos controles.
     Depende de R2.3 (áudio pela Quantum ES 2).
 

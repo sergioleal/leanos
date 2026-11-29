@@ -14,9 +14,11 @@
 
 extern crate alloc;
 
+pub mod conv;
 pub mod format;
 mod wavenet;
 
+pub use conv::{Convolver, Ir};
 pub use format::{Error, Model, SubSpec};
 pub use wavenet::WaveNet;
 

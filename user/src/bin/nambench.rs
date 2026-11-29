@@ -22,7 +22,7 @@ use core::arch::asm;
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
-use nam::Nam;
+use nam::{Convolver, Nam};
 use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
 
@@ -358,15 +358,116 @@ fn make_insts_ring(model: &Model, k: usize, ring: usize) -> Vec<Nam> {
     insts
 }
 
-fn run_worker(insts: &mut [Nam], runs: usize, f: u64, go_ms: u64) -> Stats {
+/// IR sintetica: ruido com decaimento exponencial (sem libm: produto acumulado).
+fn synth_ir(n: usize, seed: u64) -> Vec<f32> {
+    let mut r = Lcg(seed);
+    let decay = 1.0 - 6.0 / n.max(8) as f32;
+    let mut a = 1.0f32;
+    (0..n)
+        .map(|_| {
+            let v = r.next() * a * 0.3;
+            a *= decay;
+            v
+        })
+        .collect()
+}
+
+/// Custo da convolucao (FFT por particoes de 64) por tamanho de IR, bloco de 64 amostras.
+fn ir_bench(f: u64, runs: usize) {
+    println!("--- IR: convolucao por particoes de 64 (FFT); custo por bloco de 64 amostras");
+    println!("  taps     ms  particoes  mem(KB)  mediana(us)  pior(us)  % orcamento (mediana / pior)");
+    let input = test_input(64);
+    let mut out = vec![0.0f32; 64];
+    let mut dt = vec![0u32; runs];
+    let budget = 64.0 * 1e6 / 48000.0;
+    for taps in [1152usize, 2400, 9600, 48000, 96000] {
+        let mut c = Convolver::new(&synth_ir(taps, 5), 64);
+        for _ in 0..50 {
+            c.process_block(&input, &mut out);
+        }
+        for d in dt.iter_mut() {
+            let t0 = ticks();
+            c.process_block(&input, &mut out);
+            *d = (ticks() - t0) as u32;
+        }
+        dt.sort_unstable();
+        let us = |t: u32| t as f64 * 1e6 / f as f64;
+        let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
+        println!(
+            "  {taps:>6} {:>5.0}  {:>9}  {:>7}  {med:>11.1}  {worst:>8.1}  {:>6.1}% / {:>5.1}%",
+            taps as f64 / 48.0,
+            c.partitions(),
+            c.memory_bytes() / 1024,
+            100.0 * med / budget,
+            100.0 * worst / budget
+        );
+    }
+}
+
+/// Cadeias NAM Full + IR de caixa (2400 taps = 50 ms), em varios processos ao mesmo tempo.
+fn chain_sweep(path: &str, f: u64, runs: usize) {
+    const TAPS: usize = 2400;
+    let (m, _src) = load_or_synth(path);
+    let budget = 64.0 * 1e6 / m.sample_rate as f64;
+    println!("--- cadeias NAM Full + IR de caixa ({TAPS} taps = 50 ms), bloco 64; mediana do processo mais lento");
+    println!("  procs x cadeias = total  mediana(us)  % do orcamento  somas");
+    let mut insts = make_insts_ring(&m, 4, 2);
+    let mut convs: Vec<Convolver> = (0..4).map(|_| Convolver::new(&synth_ir(TAPS, 5), 64)).collect();
+    for (par, inst) in [(1usize, 1usize), (1, 4), (2, 4), (4, 2)] {
+        if fw_undervolt() {
+            fw_line("antes da config:");
+            println!("  *** SUBTENSAO agora: parei os testes para nao derrubar o Pi (troque a fonte/cabo) ***");
+            return;
+        }
+        let alone = run_worker(&mut insts[..inst], &mut convs[..inst], runs, f, 0);
+        let go = ulib::uptime_ms() + 1500;
+        let mut pids: Vec<u64> = Vec::new();
+        for i in 1..par {
+            let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} ring=2 chain={TAPS} go={go} ref={:08x} {path}", alone.sum);
+            if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+                pids.push(p);
+            }
+        }
+        let mine = run_worker(&mut insts[..inst], &mut convs[..inst], runs, f, go);
+        let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
+        for p in pids {
+            match ulib::wait(p) {
+                Some(c) if c >= 0 => {
+                    worst = worst.max((c % 1_000_000_000) as f64);
+                    bad |= c >= 1_000_000_000;
+                }
+                _ => lost += 1,
+            }
+        }
+        println!(
+            "  {par} x {inst:>2}    = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
+            par * inst,
+            worst,
+            100.0 * worst / budget,
+            if bad { "DIFERENTES" } else { "iguais" },
+            if lost > 0 { " (processo perdido)" } else { "" }
+        );
+    }
+    fw_line("firmware apos as cadeias:");
+}
+
+/// Roda `insts` em serie (e, se `convs` tiver o mesmo tamanho, cada NAM seguido da sua IR).
+fn run_worker(insts: &mut [Nam], convs: &mut [Convolver], runs: usize, f: u64, go_ms: u64) -> Stats {
     for n in insts.iter_mut() {
         n.reset(); // estado zerado: a sequencia (e a soma) so depende do modelo e da entrada
     }
+    for c in convs.iter_mut() {
+        c.reset();
+    }
     let input = test_input(64);
     let mut out = vec![0.0f32; 64];
+    let mut out2 = vec![0.0f32; 64];
     for _ in 0..30 {
-        for n in insts.iter_mut() {
+        for (i, n) in insts.iter_mut().enumerate() {
             n.process(&input, &mut out); // aquecimento (parte da sequencia deterministica)
+            if let Some(c) = convs.get_mut(i) {
+                c.process_block(&out, &mut out2);
+            }
         }
     }
     while ulib::uptime_ms() < go_ms {
@@ -377,9 +478,16 @@ fn run_worker(insts: &mut [Nam], runs: usize, f: u64, go_ms: u64) -> Stats {
     let mut sum = 0u32;
     for d in dt.iter_mut() {
         let t0 = ticks();
-        for n in insts.iter_mut() {
+        for (i, n) in insts.iter_mut().enumerate() {
             n.process(&input, &mut out);
-            sum = sum.wrapping_add(out[0].to_bits() ^ out[63].to_bits().rotate_left(7));
+            let res = match convs.get_mut(i) {
+                Some(c) => {
+                    c.process_block(&out, &mut out2);
+                    &out2
+                }
+                None => &out,
+            };
+            sum = sum.wrapping_add(res[0].to_bits() ^ res[63].to_bits().rotate_left(7));
         }
         *d = (ticks() - t0) as u32;
     }
@@ -471,10 +579,11 @@ fn par_fpcheck(par: usize) {
 }
 
 /// Processo filho do teste paralelo.
-fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize) {
+fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize, chain: usize) {
     let (m, src) = load_or_synth(path);
     let mut insts = make_insts_ring(&m, inst, ring);
-    let st = run_worker(&mut insts, runs, f, go);
+    let mut convs: Vec<Convolver> = (0..if chain > 0 { inst } else { 0 }).map(|_| Convolver::new(&synth_ir(chain, 5), 64)).collect();
+    let st = run_worker(&mut insts, &mut convs, runs, f, go);
     if quiet {
         // Devolve o resultado ao pai pelo codigo de saida: mediana em us (+1e9 se a soma diferir).
         let bad = refsum.is_some_and(|r| r != st.sum);
@@ -488,7 +597,7 @@ fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
     println!("--- paralelo: {par} processos x {inst} Full = {} NAM Full ao mesmo tempo (bloco 64)", par * inst);
     let (m, src) = load_or_synth(path);
     let mut insts = make_insts(&m, inst);
-    let alone = run_worker(&mut insts, runs, f, 0);
+    let alone = run_worker(&mut insts, &mut [], runs, f, 0);
     print_stats(&alloc::format!("sozinho [{src}]"), inst, &alone, m.sample_rate, None);
     let go = ulib::uptime_ms() + 2500;
     let mut pids: Vec<u64> = Vec::new();
@@ -499,7 +608,7 @@ fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
             None => println!("  nao consegui iniciar o processo {i}"),
         }
     }
-    let mine = run_worker(&mut insts, runs, f, go);
+    let mine = run_worker(&mut insts, &mut [], runs, f, go);
     print_stats("proc 0", inst, &mine, m.sample_rate, Some(alone.sum));
     for p in pids {
         ulib::wait(p);
@@ -540,7 +649,7 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
                 println!("  *** SUBTENSAO agora: parei a varredura para nao derrubar o Pi (troque a fonte/cabo) ***");
                 return;
             }
-            let alone = run_worker(&mut insts[..inst], runs, f, 0);
+            let alone = run_worker(&mut insts[..inst], &mut [], runs, f, 0);
             let go = ulib::uptime_ms() + 1500;
             let mut pids: Vec<u64> = Vec::new();
             for i in 1..par {
@@ -549,7 +658,7 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
                     pids.push(p);
                 }
             }
-            let mine = run_worker(&mut insts[..inst], runs, f, go);
+            let mine = run_worker(&mut insts[..inst], &mut [], runs, f, go);
             let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
             for p in pids {
                 match ulib::wait(p) {
@@ -584,6 +693,8 @@ fn main() {
     let mut only = false;
     let mut fpcheck = false;
     let mut quiet = false;
+    let mut chain = 0usize; // taps da IR de cada cadeia (so nos filhos do teste de cadeias)
+    let mut sweep = false; // varredura detalhada da janela do NAM (em vez de IR + cadeias)
     let mut ring = 2usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
     let mut fpn = 16_000_000u64;
@@ -597,6 +708,10 @@ fn main() {
             only = true; // so o teste paralelo (sem calibracao nem tabelas)
         } else if let Some(v) = num("ring=") {
             ring = (v as usize).clamp(1, 64);
+        } else if tok == "sweep" {
+            sweep = true;
+        } else if let Some(v) = num("chain=") {
+            chain = (v as usize).clamp(0, 1 << 20);
         } else if tok == "quiet" {
             quiet = true;
         } else if tok == "fpcheck" {
@@ -631,7 +746,7 @@ fn main() {
         if fpcheck {
             fp_worker(id, go, fpn);
         } else {
-            worker_main(names[0], f, runs, inst, id, go, refsum, quiet, ring);
+            worker_main(names[0], f, runs, inst, id, go, refsum, quiet, ring, chain);
         }
         return;
     }
@@ -682,8 +797,11 @@ fn main() {
     } else if par > 0 {
         if explicit {
             par_test(names[0], f, runs, par, inst);
-        } else {
+        } else if sweep {
             par_sweep(names[0], f, runs);
+        } else {
+            ir_bench(f, runs);
+            chain_sweep(names[0], f, runs);
         }
         par_fpcheck(par.max(2)); // os registradores NEON sobrevivem a preempcao e migracao?
     }
