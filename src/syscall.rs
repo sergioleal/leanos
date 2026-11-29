@@ -165,6 +165,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_DISPLAY => f.x[0] = sys_display(f),
         SYS_FS => f.x[0] = sys_fs(f),
         SYS_STATE => f.x[0] = sys_state(f),
+        SYS_NIC => f.x[0] = sys_nic(f),
         SYS_LIB => f.x[0] = sys_lib(f),
         SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
@@ -180,7 +181,6 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             f.x[0] = copy_out(f, text.as_bytes(), a[0], a[1]);
         }
-        SYS_NIC => f.x[0] = sys_nic(f),
         _ => f.x[0] = ERR,
     }
     frame
@@ -597,8 +597,8 @@ fn sys_nic(f: &TrapFrame) -> u64 {
             let frame = unsafe { core::slice::from_raw_parts(p as *const u8, l) };
             if net::send(pid, frame) { 0 } else { ERR }
         }
+        5 => net::rp1_read(x[1] as usize).map_or(ERR, |v| v as u64),
+        6 => if net::rp1_write(x[1] as usize, x[2] as u32) { 0 } else { ERR },
         _ => ERR,
     }
 }
-        5 => net::rp1_read(x[1] as usize).map_or(ERR, |v| v as u64),
-        6 => if net::rp1_write(x[1] as usize, x[2] as u32) { 0 } else { ERR },
