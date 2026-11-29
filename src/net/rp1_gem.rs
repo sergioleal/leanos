@@ -104,6 +104,9 @@ pub struct Rp1Gem {
     rx_frames: u32,
     tx_frames: u32,
     tx_full: u32,
+    /// Diagnóstico do reset do PHY (GPIO 32 do RP1) e das leituras cruas do MDIO.
+    gpio_note: String,
+    mdio_note: String,
 }
 
 /// Sempre existe no Pi 500 (não toca no hardware). O MAC vem do firmware (mailbox).
@@ -129,6 +132,8 @@ pub fn probe() -> Option<Rp1Gem> {
         rx_frames: 0,
         tx_frames: 0,
         tx_full: 0,
+        gpio_note: String::new(),
+        mdio_note: String::new(),
     })
 }
 
@@ -181,6 +186,48 @@ impl Rp1Gem {
         crate::println!("[rp1-eth] FALHOU: {why}");
         self.msg = why;
         self.state = State::Failed;
+    }
+
+    /// Procura o PHY (endereço 1 primeiro). `Err(())` = o MDIO não ficou ocioso. Guarda as leituras cruas
+    /// do registrador 2 (ID) dos endereços 1 e 0 para o diagnóstico.
+    fn scan_phy(&mut self) -> Result<Option<u32>, ()> {
+        self.mdio_note.clear();
+        for addr in [PHY_ADDR].into_iter().chain((0..32).filter(|&a| a != PHY_ADDR)) {
+            match self.mdio_read(addr, 2) {
+                Some(id) if id != 0 && id != 0xFFFF => {
+                    self.phy_id = (id as u32) << 16 | self.mdio_read(addr, 3).unwrap_or(0) as u32;
+                    return Ok(Some(addr));
+                }
+                None => return Err(()),
+                Some(raw) => {
+                    if addr <= PHY_ADDR {
+                        self.mdio_note.push_str(&format!("[{addr}]={raw:#06x} "));
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Pulsa ETH_RST_N, o reset do PHY: GPIO 32 do RP1 (banco 1, pino 4). Usa os "overrides" do controle do
+    /// pino (OUTOVER bits 13:12: 2 = nível baixo, 3 = nível alto; OEOVER bits 15:14: 3 = saída forçada), então
+    /// vale qualquer função selecionada. Endereços: io_bank1 em 0x400D4000 e pads em 0x400F4000 do RP1
+    /// (o mesmo desenho do GPIO 42 em `pcie_brcm::enable_usb_vbus`).
+    fn release_phy_reset(&mut self) {
+        const IO_BANK1: usize = 0x1F_000D_4000;
+        const PADS_BANK1: usize = 0x1F_000F_4000;
+        const J: usize = 32 - 28;
+        let ctrl = IO_BANK1 + 8 * J + 4;
+        let pad = PADS_BANK1 + 4 + 4 * J;
+        let (c0, p0) = (rd(ctrl), rd(pad));
+        wr(pad, p0 & !(1 << 7)); // pad com a saída habilitada
+        let base = c0 & !(0xF << 12);
+        wr(ctrl, base | (3 << 14) | (2 << 12)); // saída forçada, nível baixo = reset
+        timer::delay_us(10_000);
+        wr(ctrl, base | (3 << 14) | (3 << 12)); // nível alto = o PHY sai do reset
+        timer::delay_us(150_000); // o PHY precisa de um tempo para responder no MDIO
+        self.gpio_note = format!("antes ctrl {c0:#x} pad {p0:#x}; depois ctrl {:#x} status {:#x} pad {:#x}", rd(ctrl), rd(ctrl - 4), rd(pad));
+        crate::println!("[rp1-eth] GPIO 32: {}", self.gpio_note);
     }
 
     /// Liga o hardware: reset da GEM, filas, MDIO, PHY. Termina com o PHY negociando (`Linking`).
@@ -251,22 +298,23 @@ impl Rp1Gem {
         w(TBQPH, (tb >> 32) as u32);
         w(TBQP, tb as u32);
 
-        // MDIO + PHY.
+        // MDIO + PHY. O kernel reseta o RP1 no boot, e a linha de reset do PHY (ETH_RST_N, GPIO 32 do RP1)
+        // volta ao padrão: se o PHY não responder, solta o reset e procura de novo.
         w(NCR, NCR_MPE);
-        let mut found = None;
-        for addr in [PHY_ADDR].into_iter().chain((0..32).filter(|&a| a != PHY_ADDR)) {
-            match self.mdio_read(addr, 2) {
-                Some(id) if id != 0 && id != 0xFFFF => {
-                    found = Some(addr);
-                    self.phy_id = (id as u32) << 16 | self.mdio_read(addr, 3).unwrap_or(0) as u32;
-                    break;
-                }
-                None => return self.fail(String::from("MDIO nao ficou ocioso (relogio da GEM/MDC?)")),
-                _ => {}
-            }
+        let mut found = match self.scan_phy() {
+            Ok(f) => f,
+            Err(()) => return self.fail(String::from("MDIO nao ficou ocioso (relogio da GEM/MDC?)")),
+        };
+        if found.is_none() {
+            crate::println!("[rp1-eth] nenhum PHY respondeu; soltando o reset do PHY (GPIO 32 do RP1)...");
+            self.release_phy_reset();
+            found = match self.scan_phy() {
+                Ok(f) => f,
+                Err(()) => return self.fail(String::from("MDIO nao ficou ocioso depois do reset do PHY")),
+            };
         }
         let Some(phy) = found else {
-            return self.fail(String::from("nenhum PHY respondeu no MDIO (talvez em reset: GPIO de reset do PHY no RP1)"));
+            return self.fail(String::from("nenhum PHY respondeu no MDIO nem depois de soltar o reset (GPIO 32): veja eth.gpio32 e eth.mdio"));
         };
         self.phy = Some(phy);
         crate::println!("[rp1-eth] PHY {phy} id {:#x}", self.phy_id);
@@ -339,6 +387,14 @@ impl Nic for Rp1Gem {
         let mut s = format!("eth={state}: {}\n", self.msg);
         if self.state != State::Idle {
             s.push_str(&format!("eth.gem=MID {:#x} PHY {:?} id {:#x} BMSR {:#x} GBSR {:#x}\n", self.mid, self.phy, self.phy_id, self.bmsr, self.gbsr));
+        }
+        if !self.gpio_note.is_empty() {
+            s.push_str(&format!("eth.gpio32={}
+", self.gpio_note));
+        }
+        if !self.mdio_note.is_empty() {
+            s.push_str(&format!("eth.mdio={}(ID lido do PHY)
+", self.mdio_note));
         }
         if self.state == State::Up || self.state == State::Linking {
             s.push_str(&format!(
