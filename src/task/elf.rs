@@ -11,13 +11,13 @@ const PF_W: u32 = 2;
 const EM_AARCH64: u16 = 183;
 
 fn u16_at(b: &[u8], o: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?))
+    Some(u16::from_le_bytes(b.get(o..o.checked_add(2)?)?.try_into().ok()?))
 }
 fn u32_at(b: &[u8], o: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
+    Some(u32::from_le_bytes(b.get(o..o.checked_add(4)?)?.try_into().ok()?))
 }
 fn u64_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?) as usize)
+    Some(u64::from_le_bytes(b.get(o..o.checked_add(8)?)?.try_into().ok()?) as usize)
 }
 
 /// Carrega a imagem no espaço de endereçamento. Retorna o ponto de entrada.

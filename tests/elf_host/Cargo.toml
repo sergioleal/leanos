@@ -1,0 +1,8 @@
+# Teste de host do carregador ELF (src/task/elf.rs): roda no PC, sem QEMU.
+#   cargo test --manifest-path tests/elf_host/Cargo.toml
+[package]
+name = "elf_host"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
