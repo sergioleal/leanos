@@ -17,7 +17,7 @@
 - **Antes de rodar `sd-install.ps1` no cartão real, pergunte ao usuário** (e use `-DryRun` para
   mostrar o que mudaria). Ejetar (`scripts\sd-eject.ps1 -Drive D:`, que descarrega o cache e confirma que
   a unidade sumiu) também só depois do "sim". Build e QEMU seguem sem pedir.
-- O estúdio D6 (`C:	mp\d6`, página **Cartão SD** do perfil Sérgio, tecla Dev→14) dispara esses passos
+- O estúdio D6 (`C:\tmp\d6`, página **Cartão SD** do perfil Sérgio, tecla Dev→14) dispara esses passos
   por `scripts\sd-run.ps1 -Step stage|dryrun|install|eject|all` (acha o cartão removível sozinho; o
   `install` pede confirmação s/N no terminal). É o usuário apertando a tecla: não rode `sd-run` por conta própria.
 
