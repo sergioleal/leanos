@@ -20,7 +20,9 @@ param(
     [switch]$UsbHub,
     # Comandos do monitor do QEMU em tempos fixos (segundos depois do início), para
     # simular hotplug. Ex.: @{ 5 = 'device_add usb-kbd,bus=xhci.0,port=3,id=kb2'; 9 = 'device_del kb2' }
-    [hashtable]$Monitor = @{}
+    [hashtable]$Monitor = @{},
+    # Usa este cartao simulado em vez do recem-gerado (testa o que ficou gravado, ex.: /STATE)
+    [string]$SdImage = ''
 )
 
 # Converte texto em nomes de tecla do QEMU (layout US).
@@ -44,14 +46,18 @@ if ($Board -eq 'virt') {
     & (Join-Path $PSScriptRoot 'make-qemu-dtb.ps1') | Out-Null
 }
 
+if ($SdImage) { Copy-Item $SdImage (Join-Path $out 'sd.img') -Force }
+
 $qemu = (Get-Command qemu-system-aarch64 -ErrorAction SilentlyContinue).Source
 if (-not $qemu) { $qemu = 'C:\Program Files\qemu\qemu-system-aarch64.exe' }
+if (-not (Test-Path $qemu)) { throw "qemu-system-aarch64 nao encontrado ($qemu)" }
+$falhas = @()
 
 # O monitor do QEMU não lida bem com espaços no caminho: usa uma pasta temporária.
-$tmp = Join-Path ([IO.Path]::GetTempPath()) 'leanos-qemu'
+# Pasta exclusiva da execucao: duas execucoes simultaneas nao apagam os arquivos uma da outra.
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("lq{0}" -f (Get-Random -Minimum 100000 -Maximum 999999))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $tmpShort = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($tmp).ShortPath -replace '\\', '/'
-Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
 
 $port = Get-Random -Minimum 20000 -Maximum 40000
 $common = @('-serial', "file:$tmpShort/serial.txt", '-display', 'none', '-monitor', "tcp:127.0.0.1:$port,server,nowait")
@@ -78,7 +84,7 @@ foreach ($t in ($Monitor.Keys | Sort-Object { [int]$_ })) {
         $mc = New-Object Net.Sockets.TcpClient('127.0.0.1', $port)
         $mw = New-Object IO.StreamWriter($mc.GetStream()); $mw.AutoFlush = $true
         Start-Sleep -Milliseconds 300; $mw.WriteLine($Monitor[$t]); Start-Sleep -Milliseconds 300; $mc.Close()
-    } catch { Write-Warning "monitor ($($Monitor[$t])): $_" }
+    } catch { Write-Warning "monitor ($($Monitor[$t])): $_"; $falhas += "monitor ($($Monitor[$t])) indisponivel" }
 }
 Start-Sleep -Seconds ([math]::Max(0, $Seconds - $elapsed))
 
@@ -90,9 +96,9 @@ try {
     if ($Keys.Count -gt 0) { Start-Sleep -Seconds 2 }
     $w.WriteLine("screendump $tmpShort/screen.ppm"); Start-Sleep -Seconds 2
     $w.WriteLine('quit'); Start-Sleep -Milliseconds 500; $c.Close()
-} catch { Write-Warning "monitor do QEMU: $_" }
+} catch { Write-Warning "monitor do QEMU: $_"; $falhas += 'monitor do QEMU indisponivel' }
 # Espera o QEMU fechar (e gravar a serial) antes de copiar; mata se travar.
-if (-not $p.WaitForExit(10000)) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null }
+if (-not $p.WaitForExit(10000)) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null; $falhas += 'QEMU nao encerrou sozinho (morto a forca)' }
 Remove-Item "$out\test-serial.txt", "$out\test-screen.png" -ErrorAction SilentlyContinue
 
 Copy-Item "$tmp\serial.txt" "$out\test-serial.txt" -Force -ErrorAction SilentlyContinue
@@ -119,4 +125,10 @@ if (Test-Path "$tmp\screen.ppm") {
 
 Write-Host "--- UART ---"
 if (Test-Path "$out\test-serial.txt") { Get-Content "$out\test-serial.txt" -Raw } else { Write-Host "(sem saida)" }
+
+# Criterios minimos de aprovacao: boot com saida na serial e tela capturada.
+if (-not (Test-Path "$out\test-serial.txt") -or (Get-Item "$out\test-serial.txt").Length -eq 0) { $falhas += 'serial vazia ou ausente (o kernel nao subiu?)' }
+if (-not (Test-Path "$out\test-screen.png")) { $falhas += 'screenshot ausente' }
+Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+if ($falhas.Count -gt 0) { throw ("qemu-test FALHOU: " + ($falhas -join '; ')) }
 if (Test-Path "$out\test-screen.png") { Write-Host "--- tela: out\test-screen.png ---" }
