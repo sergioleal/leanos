@@ -14,8 +14,10 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FALHOU: registro de apps"; exit 1 }
 $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
 
 # (descricao, trecho que deve aparecer)
+# O menu padrao mostra um icone por app do registro (user/src/registry.rs) + Reiniciar + Desligar.
+$menuIcons = (Select-String -Path (Join-Path $root 'user\src\registry.rs') -Pattern '^\s+AppInfo \{').Count + 2
 $checks = @(
-    @('menu: 9 icones',                'STP: 9 imagens'),
+    @("menu: $menuIcons icones",         "STP: $menuIcons imagens"),
     @('calculadora: 15 teclas',        'STP: 15 imagens'),
     @('screenshot: Capturar + Menu',   'STP: 2 imagens'),
     @('monitor MIDI: Pausar/Limpar/Menu', 'STP: 3 imagens'),
@@ -67,7 +69,7 @@ else { Write-Host "  FALTA  estado: calc voltou do cartao depois do reboot"; $ba
 & python scripts/fat-check.py (Join-Path $root 'out\sd.img')
 if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  FAT32 do cartao simulado"; $bad++ }
 # Todo app que abre tem de voltar ao menu: depois do fc o menu reaparece (>= 6 telas de menu: inicial + volta de calc, shot, midimon, shell e fc).
-$menus = ([regex]::Matches($serial, 'STP: 9 imagens')).Count
+$menus = ([regex]::Matches($serial, "STP: $menuIcons imagens")).Count
 if ($menus -lt 6) { Write-Host "  FALTA  voltas ao menu: $menus (esperado >= 6)"; $bad++ } else { Write-Host "  ok     voltas ao menu: $menus" }
 # Teclado SEM D6 (placa virt, teclado USB): as F-teclas valem como as teclas do D6 de mesmo numero.
 # F6 = tecla 6 do menu (File Commander) e Shift+F3 = tecla 15 (Menu) volta ao menu.
