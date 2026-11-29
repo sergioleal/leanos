@@ -9,6 +9,9 @@ use alloc::vec::Vec;
 /// Limites de sanidade (o inferidor usa vetores de pilha de tamanho fixo).
 pub const MAX_WIDTH: usize = 64;
 pub const MAX_LAYERS: usize = 64;
+/// Orcamento de memoria de um submodelo: pesos + historico das camadas (em bytes).
+/// Os limites por campo sozinhos permitiriam dezenas de GiB (kernel 4096 x dilatacao 2^20).
+pub const MAX_MODEL_BYTES: usize = 24 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
@@ -167,11 +170,26 @@ impl Model {
             if n_weights != spec.expected_weights() {
                 return Err(Error::Invalid("numero de pesos"));
             }
+            // Historico de cada camada: (kernel-1)*dilatacao amostras de C canais, f32.
+            let mut bytes = n_weights.checked_mul(4).ok_or(Error::Invalid("orcamento de memoria"))?;
+            for l in &spec.layers {
+                bytes = (l.kernel - 1)
+                    .checked_mul(l.dilation)
+                    .and_then(|h| h.checked_mul(channels * 4))
+                    .and_then(|h| h.checked_add(bytes))
+                    .ok_or(Error::Invalid("orcamento de memoria"))?;
+            }
+            if bytes > MAX_MODEL_BYTES {
+                return Err(Error::Invalid("modelo grande demais (orcamento de memoria)"));
+            }
             let raw = r.take(n_weights.checked_mul(4).ok_or(Error::Truncated)?)?;
             spec.weights = raw
                 .chunks_exact(4)
                 .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
                 .collect();
+            if spec.weights.iter().any(|w| !w.is_finite()) {
+                return Err(Error::Invalid("peso nao finito"));
+            }
             if let Some(p) = subs.last() {
                 if max_value < p.max_value {
                     return Err(Error::Invalid("submodelos fora de ordem"));

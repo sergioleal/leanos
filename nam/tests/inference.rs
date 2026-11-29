@@ -258,6 +258,19 @@ fn parser_roundtrip_and_rejects_bad_files() {
     assert!(matches!(Model::parse(&wide), Err(Error::Invalid(_))));
 }
 
+#[test]
+fn parser_rejects_oversized_and_nonfinite_models() {
+    // kernel 4096 x dilatacao 2^20 x 4 canais: ~64 GiB de historico, deve falhar antes de alocar.
+    let huge = synthetic(4, 4, &[4096], &[1 << 20], 4, true, 3);
+    assert!(matches!(Model::parse(&encode(&model_of(vec![huge]))), Err(Error::Invalid(_))));
+    // Peso NaN/inf.
+    let mut m = model_of(vec![synthetic(3, 3, &[3, 3], &[1, 2], 4, true, 9)]);
+    m.subs[0].weights[5] = f32::NAN;
+    assert!(matches!(Model::parse(&encode(&m)), Err(Error::Invalid(_))));
+    m.subs[0].weights[5] = f32::INFINITY;
+    assert!(matches!(Model::parse(&encode(&m)), Err(Error::Invalid(_))));
+}
+
 fn read_f32(p: &Path) -> Option<Vec<f32>> {
     let b = std::fs::read(p).ok()?;
     Some(b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
@@ -266,13 +279,27 @@ fn read_f32(p: &Path) -> Option<Vec<f32>> {
 #[test]
 fn real_models_match_numpy_reference() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../models/nam");
+    // NAM_REQUIRE_REFS=1 (CI): referencia ausente ou incompleta falha em vez de ser pulada.
+    let strict = std::env::var("NAM_REQUIRE_REFS").is_ok_and(|v| v == "1");
     let mut checked = 0;
     for name in ["mesa", "jcm800"] {
-        let Ok(bytes) = std::fs::read(dir.join(format!("{name}.nbn"))) else { continue };
-        let Some(x) = read_f32(&dir.join(format!("ref/{name}.in.f32"))) else { continue };
+        let Ok(bytes) = std::fs::read(dir.join(format!("{name}.nbn"))) else {
+            assert!(!strict, "modelo {name}.nbn ausente com NAM_REQUIRE_REFS=1");
+            continue;
+        };
+        let Some(x) = read_f32(&dir.join(format!("ref/{name}.in.f32"))) else {
+            assert!(!strict, "entrada de referencia de {name} ausente com NAM_REQUIRE_REFS=1");
+            continue;
+        };
+        assert!(!x.is_empty() && x.iter().all(|v| v.is_finite()), "{name}: entrada vazia ou nao finita");
         let model = Model::parse(&bytes).expect("nbn valido");
         for i in 0..model.subs.len() {
-            let Some(want) = read_f32(&dir.join(format!("ref/{name}.sub{i}.out.f32"))) else { continue };
+            let Some(want) = read_f32(&dir.join(format!("ref/{name}.sub{i}.out.f32"))) else {
+                assert!(!strict, "saida de referencia {name} sub{i} ausente com NAM_REQUIRE_REFS=1");
+                continue;
+            };
+            assert_eq!(want.len(), x.len(), "{name} sub{i}: referencia com tamanho diferente da entrada");
+            assert!(want.iter().all(|v| v.is_finite()), "{name} sub{i}: referencia nao finita");
             let mut nam = Nam::new(&model, 128);
             nam.select(i);
             let mut got = vec![0.0f32; x.len()];
@@ -284,6 +311,7 @@ fn real_models_match_numpy_reference() {
             checked += 1;
         }
     }
+    assert!(!strict || checked > 0, "NAM_REQUIRE_REFS=1 mas nenhuma referencia foi comparada");
     if checked == 0 {
         println!("(modelos reais ausentes em models/nam: teste pulado)");
     }
