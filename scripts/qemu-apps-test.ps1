@@ -69,5 +69,14 @@ if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  FAT32 do cartao simulado"; $bad+
 # Todo app que abre tem de voltar ao menu: depois do fc o menu reaparece (>= 6 telas de menu: inicial + volta de calc, shot, midimon, shell e fc).
 $menus = ([regex]::Matches($serial, 'STP: 9 imagens')).Count
 if ($menus -lt 6) { Write-Host "  FALTA  voltas ao menu: $menus (esperado >= 6)"; $bad++ } else { Write-Host "  ok     voltas ao menu: $menus" }
+# Teclado SEM D6 (placa virt, teclado USB): as F-teclas valem como as teclas do D6 de mesmo numero.
+# F6 = tecla 6 do menu (File Commander) e Shift+F3 = tecla 15 (Menu) volta ao menu.
+& (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Seconds 24 -Monitor @{ 8 = 'sendkey f6'; 18 = 'sendkey shift-f3' } | Out-Null
+$serial3 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
+if ($serial3.Contains('LeanOS File Commander')) { Write-Host "  ok     teclado: F6 abriu o File Commander (tecla 6 do D6)" }
+else { Write-Host "  FALTA  teclado: F6 abriu o File Commander"; $bad++ }
+$m3 = ([regex]::Matches($serial3, 'LeanOS - menu inicial')).Count
+if ($m3 -ge 2) { Write-Host "  ok     teclado: Shift+F3 voltou ao menu (tecla 15 = Menu)" }
+else { Write-Host "  FALTA  teclado: Shift+F3 voltou ao menu ($m3 telas de menu)"; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }
 Write-Host "Todos os apps passaram."
