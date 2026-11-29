@@ -507,6 +507,24 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       pequenos (latência de 32/64 amostras); (2) buffers alinhados em 16 bytes (hoje a leitura
       chega a 22 GB/s no L1, longe dos ~76 teóricos); (3) salvar v0–v31 no contexto de tarefa antes
       de usar FP em mais de uma tarefa (R2.7c); (4) o aviso do `rustc` sobre `-strict-align`.
+    - **Salvar FP/NEON no contexto (2026-11-29) ✅ no QEMU, falta o Pi:** `src/arch/fp.s`
+      (`fp_save`/`fp_restore`: q0–q31 + FPCR + FPSR, 528 B por processo) e `Thread.fp` em
+      `src/task/mod.rs`; `Scheduler::switch` salva o FP de quem sai e restaura o de quem entra, sob a
+      trava do escalonador, com o estado pré-alocado no `spawn_user` (nunca aloca dentro da
+      interrupção). Confirmado no disassembly que o kernel softfloat não usa v0–v31 além dessas duas
+      rotinas. O assembler do alvo softfloat exige `.arch_extension fp` e `.arch_extension simd`, e
+      `stp x,x` aceita deslocamento só até 504 (usar `str`/`ldr` para FPCR/FPSR em +512/+520).
+      **Teste `nambench fpcheck`:** N processos (até 8, mais que os 4 cores, com migração entre cores)
+      fazem 16 milhões de somas exatas em 8 acumuladores NEON e conferem no fim. **Com** o salvamento:
+      8/8 ok. **Sem** ele (controle): 8/8 `REGISTRADOR CORROMPIDO` (valores 16777216 ou trocados entre
+      processos). Também roda no fim do `nambench` padrão (tecla 5).
+      **Pendência aberta (não é o FP):** no teste de 16 Full em paralelo (`par_test`) a soma de
+      verificação das saídas do modelo difere da referência em alguns processos, por poucos bits
+      (somas na mesma faixa, não lixo), mesmo com o FP íntegro; e dentro do mesmo processo às vezes
+      repete e às vezes não. Todos carregaram o modelo do arquivo (nada sintético). Causa desconhecida
+      (suspeitas: dependência de algo que varia com a carga; leitura fora dos limites; coerência de
+      memória entre cores). Próximo passo: modo que roda a mesma passagem duas vezes no mesmo
+      processo e mostra a primeira chamada/amostra que diverge e o tamanho da diferença.
     - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
       teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
       fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera

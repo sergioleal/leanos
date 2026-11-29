@@ -7,26 +7,16 @@
 #![no_std]
 #![no_main]
 
+use ulib::app::{self, Deck};
 use ulib::println;
 
 ulib::entry!(main);
 
-const ICON_CAPTURE: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/shot_capture.jpg"));
-const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
-
 const POS_CAPTURE: usize = 0;
 const POS_MENU: usize = 14;
-
-fn send_icons() {
-    ulib::deck_brightness(80);
-    ulib::deck_clear();
-    ulib::deck_image(POS_CAPTURE, ICON_CAPTURE);
-    ulib::deck_image(POS_MENU, ICON_MENU);
-    ulib::deck_commit();
-}
+const ICONS: [(usize, &[u8]); 2] = [(POS_CAPTURE, ulib::icon!("shot_capture")), (POS_MENU, app::ICON_MENU)];
 
 fn main() {
-    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
     let have = ulib::screen_size();
     if have.is_some() {
         ulib::screen_restore(); // mostra o que será capturado
@@ -37,40 +27,26 @@ fn main() {
         None => println!(" [screenshot] nenhuma tela guardada (volte ao menu e tente de novo)."),
     }
 
-    let mut deck_ready = false;
-    let mut last_check = 0u64;
+    let mut deck = Deck::new();
     loop {
-        let now = ulib::uptime_ms();
-        if now.saturating_sub(last_check) >= 1000 || last_check == 0 {
-            last_check = now.max(1);
-            let present = ulib::deck_present();
-            if present && !deck_ready {
-                send_icons();
-                deck_ready = true;
-            } else if !present {
-                deck_ready = false;
-            }
-        }
+        deck.tick(|| app::show_icons(&ICONS));
         let mut idle = true;
         if let Some(c) = ulib::try_getchar() {
             idle = false;
-            if !ulib::deck_present() {
-                // Plano B sem D6: Enter captura, q volta ao menu.
-                if c == b'\n' {
-                    capture();
-                } else if c == b'q' || c == b'Q' {
-                    break;
-                }
+            if Deck::is_quit(c) {
+                break;
+            }
+            // Plano B sem D6: Enter captura.
+            if c == b'\n' &&!ulib::deck_present() {
+                capture();
             }
         }
-        if let Some((pos, pressed)) = ulib::deck_event() {
+        if let Some(pos) = deck.press() {
             idle = false;
-            if pressed {
-                match pos {
-                    POS_CAPTURE => capture(),
-                    POS_MENU => break,
-                    _ => {}
-                }
+            match pos {
+                POS_CAPTURE => capture(),
+                POS_MENU => break,
+                _ => {}
             }
         }
         if idle {

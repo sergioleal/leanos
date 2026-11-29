@@ -8,6 +8,7 @@ use core::arch::{asm, global_asm};
 
 global_asm!(include_str!("boot.s"));
 global_asm!(include_str!("vectors.s"));
+global_asm!(include_str!("fp.s"));
 
 pub fn current_el() -> u64 {
     let el: u64;

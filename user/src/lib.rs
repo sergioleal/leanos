@@ -6,6 +6,8 @@ use core::arch::asm;
 use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
+pub mod app;
+
 pub mod sys {
     //! Números das syscalls (iguais aos de src/syscall.rs no kernel).
     pub const EXIT: u64 = 0;
@@ -30,6 +32,40 @@ pub mod sys {
     pub const DECK: u64 = 19;
     pub const DMESG: u64 = 20;
     pub const SCREEN: u64 = 21;
+    pub const DISPLAY: u64 = 22;
+}
+
+/// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
+pub fn display2_size() -> Option<(u32, u32)> {
+    let r = syscall6(sys::DISPLAY, 1, 0, 0, 0, 0, 0);
+    (r != ERR).then_some(((r & 0xFFFF) as u32, ((r >> 16) & 0xFFFF) as u32))
+}
+
+/// Preenche um retângulo do segundo monitor com a cor 0xRRGGBB.
+pub fn display2_fill(x: u32, y: u32, w: u32, h: u32, rgb: u32) -> bool {
+    let rect = x as u64 | (y as u64) << 16 | (w as u64) << 32 | (h as u64) << 48;
+    syscall6(sys::DISPLAY, 2, rgb as u64, rect, 0, 0, 0) != ERR
+}
+
+/// Desenha linhas de pixels BGRX (32 bits) a partir da linha `y`; `width` pixels por linha.
+pub fn display2_blit(y: u32, width: u32, pixels: &[u8]) -> bool {
+    syscall6(sys::DISPLAY, 3, y as u64 | (width as u64) << 16, pixels.as_ptr() as u64, pixels.len() as u64, 0, 0) != ERR
+}
+
+/// Escreve texto (fonte 8x8 ampliada `scale` vezes) no segundo monitor, em pixels.
+pub fn display2_text(x: u32, y: u32, scale: u32, text: &str, fg: u32, bg: u32) -> bool {
+    syscall6(sys::DISPLAY, 4, text.as_ptr() as u64, text.len() as u64,
+             x as u64 | (y as u64) << 16 | (scale as u64) << 32, fg as u64, bg as u64) != ERR
+}
+
+#[inline(always)]
+fn syscall6(n: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
+    let ret;
+    unsafe {
+        asm!("svc #0", inlateout("x0") a0 => ret, in("x1") a1, in("x2") a2, in("x3") a3,
+             in("x4") a4, in("x5") a5, in("x8") n, options(nostack));
+    }
+    ret
 }
 
 /// Guarda uma cópia da tela atual (o menu faz isso ao voltar de um aplicativo).

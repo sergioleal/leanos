@@ -15,9 +15,29 @@ use crate::arch::{self, mmu, timer, MAX_CORES};
 use crate::mm::vm::{AddressSpace, Perm, USER_END};
 use crate::mm::{frame, PAGE_SIZE};
 use crate::sync::SpinLock;
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+
+/// Estado de ponto flutuante/NEON de um processo de usuário: q0-q31 (64 u64) + FPCR + FPSR.
+/// Layout fixo, usado por `fp_save`/`fp_restore` (src/arch/fp.s). O kernel é softfloat e
+/// nunca usa esses registradores, então salvar/restaurar na troca de contexto basta.
+#[repr(C, align(16))]
+pub struct FpState {
+    regs: [u64; 64],
+    fpcr: u64,
+    fpsr: u64,
+}
+
+impl FpState {
+    const ZERO: FpState = FpState { regs: [0; 64], fpcr: 0, fpsr: 0 };
+}
+
+unsafe extern "C" {
+    fn fp_save(state: *mut FpState);
+    fn fp_restore(state: *const FpState);
+}
 
 const KSTACK_PAGES: usize = 4; // 16 KiB de pilha de kernel por thread
 const USER_STACK_PAGES: usize = 16; // 64 KiB de pilha de usuário
@@ -47,6 +67,9 @@ pub struct Thread {
     /// Pediram para matar esta thread enquanto ela rodava em outro core:
     /// ela morre no próximo tick daquele core.
     kill_pending: bool,
+    /// Estado de FP/NEON (só threads de usuário). Alocado na criação, nunca dentro da
+    /// interrupção: o `switch` só copia de/para ele.
+    fp: Option<Box<FpState>>,
 }
 
 // SAFETY: os ponteiros brutos só são usados com a trava do escalonador.
@@ -90,6 +113,7 @@ fn new_thread(id: u64, name: String, state: State) -> Thread {
         last_core: 0,
         cpu_ticks: 0,
         kill_pending: false,
+        fp: None,
     }
 }
 
@@ -124,6 +148,8 @@ fn free_kstack(base: usize) {
 }
 
 fn add_thread(name: &str, frame: *mut TrapFrame, kstack: usize, space: Option<AddressSpace>) -> u64 {
+    // Processos de usuario ganham estado de FP proprio (zerado), alocado antes da trava.
+    let fp = space.is_some().then(|| Box::new(FpState::ZERO));
     SCHED.lock(|s| {
         let id = s.next_id;
         s.next_id += 1;
@@ -131,6 +157,7 @@ fn add_thread(name: &str, frame: *mut TrapFrame, kstack: usize, space: Option<Ad
         t.frame = frame;
         t.kstack = kstack;
         t.space = space;
+        t.fp = fp;
         s.threads.push(t);
         id
     })
@@ -200,6 +227,13 @@ impl Scheduler {
         if self.threads[cur].state == State::Running {
             self.threads[cur].state = State::Ready;
         }
+        // FP/NEON: os registradores v0-v31 ainda sao os do processo que estava rodando (o
+        // kernel e softfloat e nao os toca). Guarda-os antes de passar o core adiante. Tudo
+        // isto acontece sob a trava do escalonador, entao outro core que pegue esta thread
+        // depois ja ve o estado salvo.
+        if let Some(fp) = self.threads[cur].fp.as_deref_mut() {
+            unsafe { fp_save(fp) };
+        }
 
         // Próxima thread pronta depois da atual (que não seja idle de ninguém);
         // se não houver, a idle deste core.
@@ -221,6 +255,9 @@ impl Scheduler {
             None => mmu::kernel_l1() as usize,
         };
         let frame = t.frame;
+        if let Some(fp) = t.fp.as_deref() {
+            unsafe { fp_restore(fp) }; // processo de usuario: devolve os v0-v31 dele
+        }
         if table != self.active_table[core] {
             mmu::switch_table(table);
             self.active_table[core] = table;

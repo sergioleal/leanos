@@ -99,6 +99,53 @@ pub fn init() -> Option<(u32, u32, u32)> {
     Some(size)
 }
 
+/// Segundo monitor: area livre para programas (o console nao escreve nele).
+static SCREEN2: SpinLock<Option<Framebuffer>> = SpinLock::new(None);
+
+/// Tenta obter o framebuffer do segundo monitor. Retorna (largura, altura, bpp).
+/// Chamar DEPOIS de `init` (o display 0 ja foi alocado) e antes de ligar a MMU.
+pub fn init_second() -> Option<(u32, u32, u32)> {
+    let depth = if cfg!(feature = "fb16") { 16 } else { 32 };
+    let fb = board::framebuffer2(depth)?;
+    // O firmware pode devolver o mesmo buffer do display 0: nesse caso nao ha segunda tela.
+    if CONSOLE.lock(|c| c.fb.as_ref().is_some_and(|f| f.region().0 == fb.region().0)) {
+        return None;
+    }
+    let size = (fb.width, fb.height, fb.depth);
+    let bg = fb.color(0x10, 0x18, 0x28);
+    fb.fill_rect(0, 0, fb.width, fb.height, bg);
+    draw_text(&fb, 16, 16, 3, "LeanOS - tela 2 (livre para programas)", fb.color(0x7C, 0xD9, 0x92), bg);
+    SCREEN2.lock(|s| *s = Some(fb));
+    Some(size)
+}
+
+/// Faixa de memoria do segundo framebuffer (a MMU a mapeia sem cache).
+pub fn framebuffer2_region() -> Option<(usize, usize)> {
+    SCREEN2.lock(|f| f.as_ref().map(|fb| fb.region()))
+}
+
+/// Executa `f` com o framebuffer do segundo monitor, se houver.
+pub fn with_framebuffer2<R>(f: impl FnOnce(&Framebuffer) -> R) -> Option<R> {
+    SCREEN2.lock(|s| s.as_ref().map(f))
+}
+
+/// Desenha `text` (fonte 8x8 ampliada `scale` vezes) em (x, y), em pixels.
+pub fn draw_text(fb: &Framebuffer, x: u32, y: u32, scale: u32, text: &str, fg: u32, bg: u32) {
+    let scale = scale.clamp(1, 16);
+    for (i, ch) in text.chars().enumerate() {
+        let (x0, y0) = (x + i as u32 * 8 * scale, y);
+        if x0 >= fb.width {
+            break;
+        }
+        for (gy, bits) in glyph_for(ch).iter().enumerate() {
+            for gx in 0..8u32 {
+                let color = if bits & (1 << gx) != 0 { fg } else { bg };
+                fb.fill_rect(x0 + gx * scale, y0 + gy as u32 * scale, scale, scale, color);
+            }
+        }
+    }
+}
+
 /// Executa `f` com o framebuffer (trava o console enquanto isso), se houver tela.
 pub fn with_framebuffer<R>(f: impl FnOnce(&Framebuffer) -> R) -> Option<R> {
     CONSOLE.lock(|c| c.fb.as_ref().map(f))

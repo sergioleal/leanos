@@ -17,6 +17,7 @@
 #![no_main]
 
 use core::fmt::{self, Write};
+use ulib::app::{self, Deck};
 use ulib::print;
 
 ulib::entry!(main);
@@ -714,7 +715,7 @@ impl Calc {
 // ----------------------------------------------------------------- D6
 
 fn send_icons() {
-    ulib::deck_brightness(80);
+    ulib::deck_brightness(app::BRIGHTNESS);
     ulib::deck_clear();
     for (pos, img) in ICONS.iter().enumerate() {
         ulib::deck_image(pos, img);
@@ -724,62 +725,37 @@ fn send_icons() {
 
 fn main() {
     let mut calc = Calc::new();
-    let mut deck_ready = false;
-    let mut last_check = 0u64;
-    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
-    print!("\x0c");
+    let mut deck = Deck::new();
+    print!("");
     calc.draw(false);
     loop {
         let mut redraw = false;
         // O D6 pode ser ligado ou desligado a qualquer momento.
-        let now = ulib::uptime_ms();
-        if now.saturating_sub(last_check) >= 1000 || last_check == 0 {
-            last_check = now.max(1);
-            let present = ulib::deck_present();
-            if present && !deck_ready {
-                send_icons();
-                deck_ready = true;
-                redraw = true;
-            } else if !present && deck_ready {
-                deck_ready = false;
-                redraw = true;
-            }
-        }
+        redraw |= deck.tick(send_icons).is_some();
         let mut idle = true;
         if let Some(c) = ulib::try_getchar() {
             idle = false;
             // A navegação entre aplicativos é pelo D6; o teclado só serve de
             // plano B quando o D6 não está ligado (senão ficaria preso aqui).
-            if (c == b'q' || c == b'Q') && !ulib::deck_present() {
+            if Deck::is_quit(c) {
                 break;
             }
             redraw |= calc.key(c);
         }
-        if let Some((pos, pressed)) = ulib::deck_event() {
+        if let Some(pos) = deck.press() {
             idle = false;
-            if pressed {
-                if pos == 10 {
-                    break; // tecla Menu
-                }
-                calc.deck_key(pos);
-                redraw = true;
+            if pos == 10 {
+                break; // tecla Menu
             }
+            calc.deck_key(pos);
+            redraw = true;
         }
         if redraw {
-            calc.draw(deck_ready);
+            calc.draw(deck.ready());
         } else if idle {
             ulib::sleep(10);
         }
     }
-    if deck_ready {
-        ulib::deck_clear();
-        ulib::deck_commit();
-        for _ in 0..100 {
-            if ulib::deck_pending() == 0 {
-                break;
-            }
-            ulib::sleep(20);
-        }
-    }
+    deck.finish();
     // A tela não é apagada: o menu guarda a última tela para o app de screenshot.
 }

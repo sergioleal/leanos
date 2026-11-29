@@ -88,6 +88,11 @@ mod imp {
     pub fn framebuffer(depth: u32) -> Option<Framebuffer> {
         Framebuffer::new(FB_WIDTH, FB_HEIGHT, depth)
     }
+
+    /// Segundo monitor (display 1 do firmware, tag "set display num").
+    pub fn framebuffer2(depth: u32) -> Option<Framebuffer> {
+        Framebuffer::new_on(Some(1), FB_WIDTH, FB_HEIGHT, depth)
+    }
 }
 
 #[cfg(feature = "board_qemu")]
@@ -147,6 +152,11 @@ mod imp {
     pub fn framebuffer(depth: u32) -> Option<Framebuffer> {
         Framebuffer::new(FB_WIDTH, FB_HEIGHT, depth)
     }
+
+    /// O QEMU raspi4b entrega so um framebuffer.
+    pub fn framebuffer2(_depth: u32) -> Option<Framebuffer> {
+        None
+    }
 }
 
 #[cfg(feature = "board_virt")]
@@ -188,6 +198,10 @@ mod imp {
 
     pub fn framebuffer(_depth: u32) -> Option<Framebuffer> {
         crate::drivers::ramfb::init(FB_WIDTH, FB_HEIGHT)
+    }
+
+    pub fn framebuffer2(_depth: u32) -> Option<Framebuffer> {
+        None
     }
 }
 

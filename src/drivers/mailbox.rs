@@ -23,7 +23,7 @@ pub const RESPONSE_OK: u32 = 0x8000_0000;
 pub const TAG_END: u32 = 0;
 
 #[repr(C, align(16))]
-pub struct Buffer(pub [u32; 36]);
+pub struct Buffer(pub [u32; 64]);
 
 fn reg(offset: usize) -> *mut u32 {
     (MAILBOX_BASE + offset) as *mut u32
@@ -38,7 +38,7 @@ const TAG_SET_CLOCK_RATE: u32 = 0x0003_8002;
 /// Uma tag de clock (get/get-max/set). `rate` so vale para a tag de set.
 /// Retorna a frequencia em Hz que o firmware devolveu.
 fn clock_tag(tag: u32, id: u32, rate: u32) -> Option<u32> {
-    let mut b = Buffer([0; 36]);
+    let mut b = Buffer([0; 64]);
     let m = &mut b.0;
     let set = tag == TAG_SET_CLOCK_RATE;
     m[1] = REQUEST;

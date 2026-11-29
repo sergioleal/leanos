@@ -5,27 +5,21 @@
 #![no_std]
 #![no_main]
 
+use ulib::app::{self, Deck};
 use ulib::{print, println, MidiEvent};
 
 ulib::entry!(main);
 
 const NOTES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
-const ICON_PAUSE: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/midi_pause.jpg"));
-const ICON_CLEAR: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/midi_clear.jpg"));
 const POS_MENU: usize = 0;
 const POS_PAUSE: usize = 1;
 const POS_CLEAR: usize = 2;
-
-fn send_icons() {
-    ulib::deck_brightness(80);
-    ulib::deck_clear();
-    ulib::deck_image(POS_MENU, ICON_MENU);
-    ulib::deck_image(POS_PAUSE, ICON_PAUSE);
-    ulib::deck_image(POS_CLEAR, ICON_CLEAR);
-    ulib::deck_commit();
-}
+const ICONS: [(usize, &[u8]); 3] = [
+    (POS_MENU, app::ICON_MENU),
+    (POS_PAUSE, ulib::icon!("midi_pause")),
+    (POS_CLEAR, ulib::icon!("midi_clear")),
+];
 
 fn main() {
     // Guarda os nomes (até 8 dispositivos, 24 letras cada) para mostrar nos eventos.
@@ -35,25 +29,18 @@ fn main() {
     println!("Monitor MIDI. Mexa nos knobs, faders e teclas dos controladores.");
     println!("D6: Menu volta ao menu | Pausar congela a lista | Limpar apaga a tela.");
 
-    while ulib::deck_event().is_some() {} // descarta toques que sobraram do menu
-    let mut deck_ready = false;
+    let mut deck = Deck::new();
     let mut paused = false;
     let mut events = [MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 64];
     let mut clock_ticks: u64 = 0;
     let mut last_clock_report = ulib::uptime_ms();
     let mut last_check = 0u64;
     loop {
+        deck.tick(|| app::show_icons(&ICONS));
         let now = ulib::uptime_ms();
         // A cada segundo: o D6 pode ser (des)ligado e controladores podem aparecer.
         if now.saturating_sub(last_check) >= 1000 || last_check == 0 {
             last_check = now.max(1);
-            let present = ulib::deck_present();
-            if present && !deck_ready {
-                send_icons();
-                deck_ready = true;
-            } else if !present {
-                deck_ready = false;
-            }
             let mut lbuf = [0u8; 512];
             let list = ulib::midi_list(&mut lbuf);
             if list.lines().count() > known {
@@ -74,11 +61,11 @@ fn main() {
             }
         }
         if let Some(c) = ulib::try_getchar() {
-            if (c == b'q' || c == b'Q') && !ulib::deck_present() {
+            if Deck::is_quit(c) {
                 return; // plano B sem D6
             }
         }
-        if let Some((pos, true)) = ulib::deck_event() {
+        if let Some(pos) = deck.press() {
             match pos {
                 POS_MENU => return,
                 POS_PAUSE => {

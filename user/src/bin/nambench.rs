@@ -23,13 +23,14 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
 use nam::Nam;
+use ulib::app::{self, Deck};
 use ulib::{args, print, println, read_file};
 
 ulib::entry!(main);
 
 // ---- alocador simples: um bloco fixo no .bss, sem liberar nada --------------------------
 
-const HEAP_SIZE: usize = 8 << 20;
+const HEAP_SIZE: usize = 24 << 20;
 
 #[repr(align(64))]
 struct Heap(UnsafeCell<[u8; HEAP_SIZE]>);
@@ -315,23 +316,215 @@ fn calib(f: u64) {
     println!("leitura (GB/s):{line}");
 }
 
+// ---- teste paralelo: varios processos, cada um com varias instancias do Full ---------------
+
+struct Stats {
+    med: f64,
+    p99: f64,
+    worst: f64,
+    /// Soma de verificacao das saidas: igual em todos os processos se nada foi corrompido.
+    sum: u32,
+    core0: u64,
+    core1: u64,
+}
+
+/// Modelo do arquivo, ou o sintetico se nao houver arquivo valido.
+fn load_or_synth(path: &str) -> (Model, &'static str) {
+    let mut buf = vec![0u8; 256 * 1024];
+    if let Some(n) = read_file(path, &mut buf) {
+        if let Ok(m) = Model::parse(&buf[..n]) {
+            return (m, "arquivo");
+        }
+    }
+    (synthetic_model(), "SINTETICO")
+}
+
+/// `k` instancias do Full em serie (bloco 64), `runs` chamadas medidas. Espera `go_ms`
+/// (uptime) antes de medir, para os processos largarem juntos.
+fn run_worker(model: &Model, k: usize, runs: usize, f: u64, go_ms: u64) -> Stats {
+    let last = model.subs.len() - 1;
+    let mut insts: Vec<Nam> = Vec::new();
+    for _ in 0..k {
+        let mut n = Nam::new(model, 64);
+        n.select(last);
+        insts.push(n);
+    }
+    let input = test_input(64);
+    let mut out = vec![0.0f32; 64];
+    for _ in 0..30 {
+        for n in insts.iter_mut() {
+            n.process(&input, &mut out); // aquecimento (parte da sequencia deterministica)
+        }
+    }
+    while ulib::uptime_ms() < go_ms {
+        ulib::sleep(1);
+    }
+    let core0 = ulib::cpu();
+    let mut dt = vec![0u32; runs];
+    let mut sum = 0u32;
+    for d in dt.iter_mut() {
+        let t0 = ticks();
+        for n in insts.iter_mut() {
+            n.process(&input, &mut out);
+            sum = sum.wrapping_add(out[0].to_bits() ^ out[63].to_bits().rotate_left(7));
+        }
+        *d = (ticks() - t0) as u32;
+    }
+    let core1 = ulib::cpu();
+    dt.sort_unstable();
+    let us = |t: u32| t as f64 * 1e6 / f as f64;
+    Stats { med: us(dt[runs / 2]), p99: us(dt[runs * 99 / 100]), worst: us(dt[runs - 1]), sum, core0, core1 }
+}
+
+fn print_stats(label: &str, k: usize, st: &Stats, rate: u32, refsum: Option<u32>) {
+    let budget = 64.0 * 1e6 / rate as f64;
+    let verdict = match refsum {
+        Some(r) if r == st.sum => "resultado igual ao de referencia",
+        Some(_) => "soma diferente da referencia (diferenca numerica; ver PLAN)",
+        None => "",
+    };
+    println!(
+        "  {label}: core {}->{} | {k} Full: mediana {:.1} us ({:.1}%) p99 {:.1} pior {:.1} us ({:.1}%) soma {:08x} {verdict}",
+        st.core0, st.core1, st.med, 100.0 * st.med / budget, st.p99, st.worst, 100.0 * st.worst / budget, st.sum
+    );
+}
+
+/// Integridade dos registradores NEON sob preempcao: 8 acumuladores somam 1.0 `n` vezes
+/// (exato em f32 para n <= 2^24). So registradores, sem memoria e sem modelo: se uma
+/// preempcao trocar ou perder um v0-v31, a soma final sai errada. Retorna (ok, 1o valor ruim).
+fn fp_check(n: u64) -> (bool, f32) {
+    let mut out = [[0.0f32; 4]; 8];
+    let nn = n;
+    unsafe {
+        asm!(
+            "movi v0.16b, #0", "movi v1.16b, #0", "movi v2.16b, #0", "movi v3.16b, #0",
+            "movi v4.16b, #0", "movi v5.16b, #0", "movi v6.16b, #0", "movi v7.16b, #0",
+            "fmov v8.4s, #1.0", "fmov v9.4s, #1.0",
+            "2:",
+            "fmla v0.4s, v8.4s, v9.4s", "fmla v1.4s, v8.4s, v9.4s", "fmla v2.4s, v8.4s, v9.4s", "fmla v3.4s, v8.4s, v9.4s",
+            "fmla v4.4s, v8.4s, v9.4s", "fmla v5.4s, v8.4s, v9.4s", "fmla v6.4s, v8.4s, v9.4s", "fmla v7.4s, v8.4s, v9.4s",
+            "subs {n}, {n}, #1",
+            "b.ne 2b",
+            "stp q0, q1, [{p}]", "stp q2, q3, [{p}, #32]", "stp q4, q5, [{p}, #64]", "stp q6, q7, [{p}, #96]",
+            n = inout(reg) nn => _, p = in(reg) out.as_mut_ptr(),
+            out("v0") _, out("v1") _, out("v2") _, out("v3") _, out("v4") _,
+            out("v5") _, out("v6") _, out("v7") _, out("v8") _, out("v9") _,
+            options(nostack)
+        );
+    }
+    let want = n as f32;
+    for row in &out {
+        for &x in row {
+            if x != want {
+                return (false, x);
+            }
+        }
+    }
+    (true, want)
+}
+
+fn fp_worker(id: usize, go: u64, n: u64) {
+    while ulib::uptime_ms() < go {
+        ulib::sleep(1);
+    }
+    let c0 = ulib::cpu();
+    let (ok, v) = fp_check(n);
+    let c1 = ulib::cpu();
+    if ok {
+        println!("  fp proc {id}: core {c0}->{c1}: registradores NEON ok ({n} somas exatas)");
+    } else {
+        println!("  fp proc {id}: core {c0}->{c1}: *** REGISTRADOR CORROMPIDO: valor {v}, esperado {} ***", n as f32);
+    }
+}
+
+/// `par` processos fazendo `fp_check` ao mesmo tempo (mais processos que cores forca preempcao).
+fn par_fpcheck(par: usize) {
+    let n: u64 = 16_000_000;
+    println!("--- integridade dos registradores NEON: {par} processos, {n} somas cada");
+    let go = ulib::uptime_ms() + 1500;
+    let mut pids: Vec<u64> = Vec::new();
+    for i in 1..par {
+        let a = alloc::format!("worker fpcheck id={i} n={n} go={go}");
+        match ulib::spawn("/BIN/NAMBENCH", &a) {
+            Some(p) => pids.push(p),
+            None => println!("  nao consegui iniciar o processo {i}"),
+        }
+    }
+    fp_worker(0, go, n);
+    for p in pids {
+        ulib::wait(p);
+    }
+    println!("  todos terminaram.");
+}
+
+/// Processo filho do teste paralelo.
+fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>) {
+    let (m, src) = load_or_synth(path);
+    let st = run_worker(&m, inst, runs, f, go);
+    print_stats(&alloc::format!("proc {id} [{src}]"), inst, &st, m.sample_rate, refsum);
+}
+
+/// `par` processos ao mesmo tempo, cada um com `inst` instancias do Full.
+fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
+    println!("--- paralelo: {par} processos x {inst} Full = {} NAM Full ao mesmo tempo (bloco 64)", par * inst);
+    let (m, src) = load_or_synth(path);
+    let alone = run_worker(&m, inst, runs, f, 0);
+    print_stats(&alloc::format!("sozinho [{src}]"), inst, &alone, m.sample_rate, None);
+    let go = ulib::uptime_ms() + 2500;
+    let mut pids: Vec<u64> = Vec::new();
+    for i in 1..par {
+        let a = alloc::format!("worker id={i} inst={inst} n={runs} go={go} ref={:08x} {path}", alone.sum);
+        match ulib::spawn("/BIN/NAMBENCH", &a) {
+            Some(p) => pids.push(p),
+            None => println!("  nao consegui iniciar o processo {i}"),
+        }
+    }
+    let mine = run_worker(&m, inst, runs, f, go);
+    print_stats("proc 0", inst, &mine, m.sample_rate, Some(alone.sum));
+    for p in pids {
+        ulib::wait(p);
+    }
+    println!("  todos terminaram.");
+}
+
 fn main() {
-    print!("\x0c"); // limpa a tela (o menu fica escrito la atras)
     let f = freq();
-    println!("nambench: contador a {} Hz (resolucao {:.1} ns), heap {} KiB", f, 1e9 / f as f64, HEAP_SIZE / 1024);
-    // Argumentos: arquivos .nbn e/ou `n=NUM` (chamadas medidas por configuracao; padrao 1000).
+    // Argumentos: arquivos .nbn e opcoes: n=NUM (chamadas medidas; padrao 1000), nowait,
+    // par=N (processos do teste paralelo; padrao 4, 0 desliga), inst=K (Full por processo; padrao 4).
+    // Internos do teste paralelo: worker id=I go=MS ref=HEX.
     let mut runs = RUNS_DEFAULT;
     let mut names: Vec<&str> = Vec::new();
     let mut wait = true;
+    let mut only = false;
+    let mut fpcheck = false;
+    let mut fpn = 16_000_000u64;
+    let (mut par, mut inst) = (4usize, 4usize);
+    let (mut worker, mut id, mut go, mut refsum) = (false, 0usize, 0u64, None::<u32>);
     for tok in args().split(' ').filter(|t| !t.is_empty()) {
+        let num = |p: &str| tok.strip_prefix(p).and_then(|v| v.parse::<u64>().ok());
         if tok == "nowait" {
             wait = false; // testes automaticos: nao espera a tecla Menu no fim
-            continue;
-        }
-        match tok.strip_prefix("n=").map(|v| v.parse::<usize>()) {
-            Some(Ok(v)) => runs = v.clamp(10, 20000),
-            Some(Err(_)) => println!("argumento invalido: {tok}"),
-            None => names.push(tok),
+        } else if tok == "only" {
+            only = true; // so o teste paralelo (sem calibracao nem tabelas)
+        } else if tok == "fpcheck" {
+            fpcheck = true; // teste de integridade dos registradores NEON (sem modelo)
+        } else if tok == "worker" {
+            worker = true;
+        } else if let Some(v) = tok.strip_prefix("ref=") {
+            refsum = u32::from_str_radix(v, 16).ok();
+        } else if let Some(v) = num("n=") {
+            runs = (v as usize).clamp(10, 20000);
+            fpn = v.clamp(1, 1 << 24);
+        } else if let Some(v) = num("par=") {
+            par = (v as usize).min(8);
+        } else if let Some(v) = num("inst=") {
+            inst = (v as usize).clamp(1, 8);
+        } else if let Some(v) = num("id=") {
+            id = v as usize;
+        } else if let Some(v) = num("go=") {
+            go = v;
+        } else {
+            names.push(tok);
         }
     }
     if names.is_empty() {
@@ -339,16 +532,37 @@ fn main() {
         // inteira cabe na tela. Outros modelos: `nambench /JCM800.NBN`.
         names = vec!["/MESA.NBN"];
     }
+    if worker {
+        if fpcheck {
+            fp_worker(id, go, fpn);
+        } else {
+            worker_main(names[0], f, runs, inst, id, go, refsum);
+        }
+        return;
+    }
+    if fpcheck {
+        print!("");
+        par_fpcheck(par.max(2));
+        println!("fim.");
+        if wait {
+            wait_menu();
+        }
+        return;
+    }
+    print!("\x0c"); // limpa a tela (o menu fica escrito la atras)
+    println!("nambench: contador a {} Hz (resolucao {:.1} ns), heap {} KiB", f, 1e9 / f as f64, HEAP_SIZE / 1024);
     // O clock do ARM esta no log de boot do kernel (linha "Clock ARM").
     let mut log = vec![0u8; 16 * 1024];
     if let Some(line) = ulib::dmesg(&mut log, 500).lines().find(|l| l.contains("Clock ARM")) {
         println!("{line}");
     }
-    calib(f);
+    if !only {
+        calib(f);
+    }
     println!("{runs} chamadas medidas por configuracao");
     let mut buf = vec![0u8; 256 * 1024];
-    let mut any = false;
-    for path in names {
+    let mut any = only; // `only` pula as tabelas
+    for &path in names.iter().filter(|_| !only) {
         let Some(n) = read_file(path, &mut buf) else {
             println!("{path}: nao encontrado");
             continue;
@@ -365,40 +579,27 @@ fn main() {
         println!("nenhum modelo .nbn achado: usando modelo SINTETICO (mesma forma e custo de um A2)");
         bench("sintetico", &synthetic_model(), f, runs);
     }
+    if par > 0 {
+        par_test(names[0], f, runs, par, inst);
+        par_fpcheck(par.max(2)); // os registradores NEON sobrevivem a preempcao e migracao?
+    }
     println!("fim.");
     if wait {
         wait_menu();
     }
 }
 
-const ICON_MENU: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui_assets/home.jpg"));
-
 /// Deixa o resultado na tela ate apertar Menu no D6 (ou `q` no teclado).
 fn wait_menu() {
     println!("Aperte Menu no D6 (ou q) para voltar.");
-    while ulib::deck_event().is_some() {} // descarta toques feitos durante a medicao
-    let mut deck_ready = false;
-    let mut last = 0u64;
+    let mut deck = Deck::new(); // descarta toques feitos durante a medicao
     loop {
-        let now = ulib::uptime_ms();
-        if now.saturating_sub(last) >= 1000 || last == 0 {
-            last = now.max(1);
-            let present = ulib::deck_present();
-            if present && !deck_ready {
-                ulib::deck_brightness(80);
-                ulib::deck_clear();
-                ulib::deck_image(0, ICON_MENU);
-                ulib::deck_commit();
-                deck_ready = true;
-            } else if !present {
-                deck_ready = false;
-            }
-        }
-        if let Some((0, true)) = ulib::deck_event() {
+        deck.tick(|| app::show_icons(&[(0, app::ICON_MENU)]));
+        if deck.press() == Some(0) {
             return;
         }
         if let Some(c) = ulib::try_getchar() {
-            if c == b'q' || c == b'Q' {
+            if Deck::is_quit(c) {
                 return;
             }
         }

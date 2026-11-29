@@ -25,58 +25,78 @@ const TAG_GET_PHYS_SIZE: u32 = 0x40003;
 const TAG_GET_DEPTH: u32 = 0x40005;
 const TAG_GET_PIXEL_ORDER: u32 = 0x40006;
 const TAG_GET_PITCH: u32 = 0x40008;
+const TAG_SET_DISPLAY_NUM: u32 = 0x48013;
+const TAG_GET_NUM_DISPLAYS: u32 = 0x40013;
+const TAG_GET_DISPLAY_ID: u32 = 0x40016;
+const TAG_GET_DISPLAY_SETTINGS: u32 = 0x40014;
 
 impl Framebuffer {
-    /// Pede ao firmware um framebuffer (`depth` = 32 ou 16 bits por pixel).
+    /// Pede ao firmware um framebuffer (`depth` = 32 ou 16 bits por pixel) no display padrao.
     pub fn new(width: u32, height: u32, depth: u32) -> Option<Self> {
-        let mut b = Buffer([0; 36]);
+        Self::new_on(None, width, height, depth)
+    }
+
+    /// Igual a `new`, mas para o display `display` do firmware (tag "set display num",
+    /// 0x48013, indice 0..numero de displays). `None` = nao seleciona (comportamento antigo).
+    pub fn new_on(display: Option<u32>, width: u32, height: u32, depth: u32) -> Option<Self> {
+        let mut b = Buffer([0; 64]);
         let m = &mut b.0;
-        m[0] = 35 * 4; // tamanho total em bytes
         m[1] = mailbox::REQUEST;
-
-        m[2] = 0x48003; m[3] = 8; m[4] = 0; m[5] = width; m[6] = height; // tamanho físico
-        m[7] = 0x48004; m[8] = 8; m[9] = 0; m[10] = width; m[11] = height; // tamanho virtual
-        m[12] = 0x48009; m[13] = 8; m[14] = 0; m[15] = 0; m[16] = 0; // offset virtual
-        m[17] = 0x48005; m[18] = 4; m[19] = 0; m[20] = depth; // bits por pixel
-        m[21] = 0x48006; m[22] = 4; m[23] = 0; m[24] = 1; // ordem: 1 = RGB
-        m[25] = 0x40001; m[26] = 8; m[27] = 0; m[28] = 4096; m[29] = 0; // aloca -> endereço, tamanho
-        m[30] = 0x40008; m[31] = 4; m[32] = 0; m[33] = 0; // pitch
-        m[34] = mailbox::TAG_END;
-
+        let mut i = 2;
+        if let Some(d) = display {
+            m[i] = TAG_SET_DISPLAY_NUM; m[i + 1] = 4; m[i + 2] = 0; m[i + 3] = d;
+            i += 4;
+        }
+        let first = i;
+        m[i] = 0x48003; m[i + 1] = 8; m[i + 2] = 0; m[i + 3] = width; m[i + 4] = height; // tamanho fisico
+        m[i + 5] = 0x48004; m[i + 6] = 8; m[i + 7] = 0; m[i + 8] = width; m[i + 9] = height; // tamanho virtual
+        m[i + 10] = 0x48009; m[i + 11] = 8; m[i + 12] = 0; m[i + 13] = 0; m[i + 14] = 0; // offset virtual
+        m[i + 15] = 0x48005; m[i + 16] = 4; m[i + 17] = 0; m[i + 18] = depth; // bits por pixel
+        m[i + 19] = 0x48006; m[i + 20] = 4; m[i + 21] = 0; m[i + 22] = 1; // ordem: 1 = RGB
+        m[i + 23] = 0x40001; m[i + 24] = 8; m[i + 25] = 0; m[i + 26] = 4096; m[i + 27] = 0; // aloca -> endereco, tamanho
+        m[i + 28] = 0x40008; m[i + 29] = 4; m[i + 30] = 0; m[i + 31] = 0; // pitch
+        m[i + 32] = mailbox::TAG_END;
+        m[0] = ((i + 33) * 4) as u32;
+        let alloc_word = first + 26;
         if !mailbox::call(&mut b, mailbox::CHANNEL_PROPERTY) {
             return None;
         }
-        let addr = unsafe { read_volatile(&b.0[28]) };
+        let addr = unsafe { read_volatile(&b.0[alloc_word]) };
         if addr == 0 {
             return None;
         }
 
         // Pergunta o estado REAL (o firmware pode ter ignorado nossos pedidos).
-        let mut q = Buffer([0; 36]);
+        let mut q = Buffer([0; 64]);
         let m = &mut q.0;
-        m[0] = 20 * 4;
         m[1] = mailbox::REQUEST;
-        m[2] = TAG_GET_PHYS_SIZE; m[3] = 8; m[4] = 0; m[5] = 0; m[6] = 0;
-        m[7] = TAG_GET_DEPTH; m[8] = 4; m[9] = 0; m[10] = 0;
-        m[11] = TAG_GET_PIXEL_ORDER; m[12] = 4; m[13] = 0; m[14] = 0;
-        m[15] = TAG_GET_PITCH; m[16] = 4; m[17] = 0; m[18] = 0;
-        m[19] = mailbox::TAG_END;
+        let mut j = 2;
+        if let Some(d) = display {
+            m[j] = TAG_SET_DISPLAY_NUM; m[j + 1] = 4; m[j + 2] = 0; m[j + 3] = d;
+            j += 4;
+        }
+        m[j] = TAG_GET_PHYS_SIZE; m[j + 1] = 8; m[j + 2] = 0;
+        m[j + 5] = TAG_GET_DEPTH; m[j + 6] = 4; m[j + 7] = 0;
+        m[j + 9] = TAG_GET_PIXEL_ORDER; m[j + 10] = 4; m[j + 11] = 0;
+        m[j + 13] = TAG_GET_PITCH; m[j + 14] = 4; m[j + 15] = 0;
+        m[j + 17] = mailbox::TAG_END;
+        m[0] = ((j + 18) * 4) as u32;
         if !mailbox::call(&mut q, mailbox::CHANNEL_PROPERTY) {
             return None;
         }
         let r = |i: usize| unsafe { read_volatile(&q.0[i]) };
-        let depth = r(10);
+        let (w, h, depth, order, pitch) = (r(j + 3), r(j + 4), r(j + 7 + 1), r(j + 11 + 1), r(j + 15 + 1));
         if depth != 32 && depth != 16 {
             return None;
         }
         Some(Self {
             // O firmware devolve um endereço de barramento; os 2 bits altos são o alias de cache.
             base: (addr & 0x3FFF_FFFF) as usize,
-            width: r(5),
-            height: r(6),
-            pitch: r(18),
+            width: w,
+            height: h,
+            pitch,
             depth,
-            rgb: r(14) == 1,
+            rgb: order == 1,
         })
     }
 
@@ -183,4 +203,45 @@ impl Framebuffer {
         let start = self.height.saturating_sub(lines);
         self.fill_rect(0, start, self.width, lines, bg);
     }
+}
+
+/// Quantos displays o firmware diz ter (tag 0x40013). `None` se ele nao conhece a tag.
+pub fn display_count() -> Option<u32> {
+    let mut b = Buffer([0; 64]);
+    let m = &mut b.0;
+    m[0] = 7 * 4;
+    m[1] = mailbox::REQUEST;
+    m[2] = TAG_GET_NUM_DISPLAYS; m[3] = 4; m[4] = 0; m[5] = 0;
+    m[6] = mailbox::TAG_END;
+    if !mailbox::call(&mut b, mailbox::CHANNEL_PROPERTY) || b.0[4] & 0x8000_0000 == 0 {
+        return None;
+    }
+    Some(b.0[5])
+}
+
+/// Diagnostico de um display: id (tag 0x40016) e as primeiras palavras das configuracoes
+/// (tag 0x40014, payload de 64 bytes), em texto cru. O layout nao e documentado, entao
+/// mostramos tudo para descobrir no hardware real.
+pub fn display_probe(n: u32) -> alloc::string::String {
+    use alloc::format;
+    let mut b = Buffer([0; 64]);
+    let m = &mut b.0;
+    m[1] = mailbox::REQUEST;
+    // 1) seleciona o display, 2) pergunta o id, 3) pergunta as configuracoes (64 bytes).
+    m[2] = TAG_SET_DISPLAY_NUM; m[3] = 4; m[4] = 0; m[5] = n;
+    m[6] = TAG_GET_DISPLAY_ID; m[7] = 4; m[8] = 0; m[9] = n;
+    m[10] = TAG_GET_DISPLAY_SETTINGS; m[11] = 64; m[12] = 0; m[13] = n;
+    m[29] = mailbox::TAG_END;
+    m[0] = 30 * 4;
+    if !mailbox::call(&mut b, mailbox::CHANNEL_PROPERTY) {
+        return format!("display {n}: firmware recusou");
+    }
+    let r = |i: usize| unsafe { read_volatile(&b.0[i]) };
+    let ok = |i: usize| r(i) & 0x8000_0000 != 0;
+    let mut s = format!("display {n}: set={} id={}({:#x}) cfg={}(", ok(4) as u8, ok(8) as u8, r(9), ok(12) as u8);
+    for i in 0..12 {
+        s.push_str(&format!("{}{}", if i > 0 { " " } else { "" }, r(13 + i)));
+    }
+    s.push(')');
+    s
 }

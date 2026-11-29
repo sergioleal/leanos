@@ -30,6 +30,9 @@ use drivers::gic;
 pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     // --- Fase 1: tela -------------------------------------------------
     let screen = console::init();
+    // Segundo monitor: o firmware aloca um framebuffer por display (tag set display num).
+    let displays = drivers::framebuffer::display_count();
+    let screen2 = if displays.is_some_and(|n| n > 1) { console::init_second() } else { None };
     arch::exception::init();
 
     title(&alloc_free_str("LeanOS v", env!("CARGO_PKG_VERSION")));
@@ -37,6 +40,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     match screen {
         Some((w, h, bpp)) => println!("Tela       : {w}x{h}, {bpp} bpp"),
         None => println!("Tela       : falhou ao obter framebuffer"),
+    }
+    match (displays, screen2) {
+        (_, Some((w, h, bpp))) => println!("Tela 2     : {w}x{h}, {bpp} bpp (livre para programas)"),
+        (Some(n), None) => println!("Tela 2     : firmware informa {n} display(s), sem segundo framebuffer"),
+        (None, None) => println!("Tela 2     : firmware nao conhece a tag de displays"),
     }
     println!("CPU        : {}, EL{} (entrou em EL{})", arch::cpu_name(), arch::current_el(), boot_el);
     println!("Timer      : {} Hz", timer::frequency());
@@ -53,7 +61,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 3: memória ---------------------------------------------
     let fb = console::framebuffer_region();
-    let map = mm::memmap::build(dtb, fb);
+    let fb2 = console::framebuffer2_region();
+    let mut map = mm::memmap::build(dtb, fb);
+    if let Some((base, size)) = fb2 {
+        map.reserved.push(mm::memmap::Region::new(base, size));
+    }
     match (map.from_dtb, map.model) {
         (true, Some(m)) => println!("Device tree: {dtb:#x} \"{m}\""),
         _ => println!("Device tree: nenhum, usando mapa fixo da placa"),
@@ -68,7 +80,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     let before = bench_memory();
     // Framebuffer e pool de DMA são lidos por hardware: ficam sem cache.
-    let nc =[fb.unwrap_or((0, 0)), drivers::dma::region()];
+    let nc = [fb.unwrap_or((0, 0)), drivers::dma::region(), fb2.unwrap_or((0, 0))];
     mmu::build_kernel_tables(&map, &nc);
     mmu::enable();
     sync::enable_atomics();
@@ -81,6 +93,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     println!("Heap       : {} MiB em {:#x}", heap_size >> 20, heap_base);
     println!("Paginas    : {} livres de {} ({} MiB livres)", free, total, (free * mm::PAGE_SIZE) >> 20);
     heap_selftest();
+    if let Some(n) = displays {
+        for d in 0..n.min(4) {
+            println!("  {}", drivers::framebuffer::display_probe(d));
+        }
+    }
 
     #[cfg(feature = "demo_fault")]
     {

@@ -38,6 +38,12 @@ pub const SYS_DMESG: u64 = 20;
 /// cartão (retorna o tamanho), 4 grava mais um pedaço (retorna a porcentagem),
 /// 5 conclui (retorna o número do arquivo), 6 texto do último erro.
 pub const SYS_SCREEN: u64 = 21;
+/// display(op, ...): segundo monitor. Argumentos em x0..x5 (x0 = op):
+/// 0 quantas telas livres para programas (0 ou 1); 1 tamanho (largura | altura << 16);
+/// 2 preenche (x1 = cor 0xRRGGBB, x2 = x | y << 16 | w << 32 | h << 48);
+/// 3 desenha linhas BGRX de 32 bits (x1 = y | largura << 16, x2 = ptr, x3 = bytes);
+/// 4 texto (x1 = ptr, x2 = len, x3 = x | y << 16 | escala << 32, x4 = cor, x5 = fundo).
+pub const SYS_DISPLAY: u64 = 22;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -110,6 +116,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         }
         SYS_DECK => f.x[0] = sys_deck(f, a),
         SYS_SCREEN => f.x[0] = sys_screen(f, a),
+        SYS_DISPLAY => f.x[0] = sys_display(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 500));
             // Se não couber, entrega o FIM do log (o mais recente).
@@ -237,6 +244,62 @@ fn sys_screen(f: &TrapFrame, a: [usize; 4]) -> u64 {
         },
         5 => shot::finish().map_or(ERR, |n| n as u64),
         6 => copy_out(f, shot::last_error().as_bytes(), a[1], a[2]),
+        _ => ERR,
+    }
+}
+
+/// Syscall `display`: o segundo monitor (veja SYS_DISPLAY).
+fn sys_display(f: &TrapFrame) -> u64 {
+    let x = f.x;
+    let rgb = |c: u64| (((c >> 16) & 0xFF) as u8, ((c >> 8) & 0xFF) as u8, (c & 0xFF) as u8);
+    match x[0] {
+        0 => console::with_framebuffer2(|_| 1).unwrap_or(0),
+        1 => console::with_framebuffer2(|fb| fb.width as u64 | (fb.height as u64) << 16).unwrap_or(ERR),
+        2 => console::with_framebuffer2(|fb| {
+            let (r, g, b) = rgb(x[1]);
+            let c = x[2];
+            fb.fill_rect((c & 0xFFFF) as u32, ((c >> 16) & 0xFFFF) as u32, ((c >> 32) & 0xFFFF) as u32, ((c >> 48) & 0xFFFF) as u32, fb.color(r, g, b));
+            0
+        })
+        .unwrap_or(ERR),
+        3 => {
+            let (y0, w) = ((x[1] & 0xFFFF) as u32, ((x[1] >> 16) & 0xFFFF) as usize);
+            let (ptr, len) = (x[2] as usize, (x[3] as usize).min(1 << 24));
+            if w == 0 || !user_ok(f, ptr, len, false) {
+                return ERR;
+            }
+            let src = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+            console::with_framebuffer2(|fb| {
+                for (i, row) in src.chunks_exact(w * 4).enumerate() {
+                    let y = y0 + i as u32;
+                    if y >= fb.height {
+                        break;
+                    }
+                    for px in 0..w.min(fb.width as usize) {
+                        let p = &row[px * 4..px * 4 + 4]; // B, G, R, X
+                        fb.put_pixel(px as u32, y, fb.color(p[2], p[1], p[0]));
+                    }
+                }
+                0
+            })
+            .unwrap_or(ERR)
+        }
+        4 => {
+            let (ptr, len) = (x[1] as usize, x[2] as usize);
+            if len > 512 || !user_ok(f, ptr, len, false) {
+                return ERR;
+            }
+            let bytes = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+            let Ok(text) = core::str::from_utf8(bytes) else { return ERR };
+            let (px, py, scale) = ((x[3] & 0xFFFF) as u32, ((x[3] >> 16) & 0xFFFF) as u32, ((x[3] >> 32) & 0xFFFF) as u32);
+            console::with_framebuffer2(|fb| {
+                let (fr, fg, fbl) = rgb(x[4]);
+                let (br, bg, bb) = rgb(x[5]);
+                console::draw_text(fb, px, py, scale.max(1), text, fb.color(fr, fg, fbl), fb.color(br, bg, bb));
+                0
+            })
+            .unwrap_or(ERR)
+        }
         _ => ERR,
     }
 }
