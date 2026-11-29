@@ -13,6 +13,9 @@
 //! - O rodapé mostra quadros por segundo, o tempo de DESENHO (CPU, no back buffer) e o do PRESENT
 //!   (escrita na tela). Espaço pausa, `+`/`-` mudam a velocidade, Menu (D6) ou `q` sai.
 //!
+//! SEM O D6 tudo funciona igual pelo teclado (as teclas aparecem na tela): F1 ou `m` modo, F2 ou `b`
+//! bench, espaço pausa, `+`/`-` velocidade, `q` sai (abra o app pelo menu com a tecla do D6 em hexa).
+//!
 //! A linha abaixo é o que leva a biblioteca ao kernel e ao cartão: sem nenhum app escolhido
 //! que a declare, o /LIB/GFX nem é gravado.
 //@ usa: gfx
@@ -34,7 +37,8 @@ const ICONS: [(usize, &[u8]); 2] =
     [(POS_MODE, ulib::icon!("gfxdemo_mode")), (POS_BENCH, ulib::icon!("gfxdemo_bench"))];
 const BG: u32 = 0x101828;
 const BOX_COLOR: u32 = 0x0A1020;
-const FRAME_MS: u64 = 33;
+/// ~60 quadros por segundo (o tick do kernel é de 10 ms: na prática uns 50).
+const FRAME_MS: u64 = 16;
 const BALL_R: i32 = 22;
 
 /// Seno e cosseno de um ângulo em "passos" de 1/64 de volta (tabela de 64 entradas, escala 1000).
@@ -102,6 +106,8 @@ impl Demo {
         g.text(24, 20, 4, "LeanOS - modo grafico", 0xFFFFFF, TRANSPARENT);
         g.text(24, 64, 2, "biblioteca compartilhada /LIB/GFX", 0x7CD992, TRANSPARENT);
         g.text(24, 92, 1, "texto 8x8 ampliado: ola, acentuacao: coracao, pao, voce!", 0xC0C8D8, TRANSPARENT);
+        // Tudo tem tecla no teclado: o app não depende do D6.
+        g.text(24, 104, 2, "F1/m modo | F2/b bench | espaco pausa | + - velocidade | q sai", 0xFFE0A0, TRANSPARENT);
         let cores = [0xE04040, 0xE0A040, 0xE0E040, 0x40C060, 0x40A0E0, 0x6060E0, 0xB060E0, 0xE0E0E0];
         let bw = (l.w - 48) / cores.len() as i32;
         for (i, c) in cores.iter().enumerate() {
@@ -177,7 +183,7 @@ impl Demo {
         let b = &mut self.ball;
         b.0 += b.2 * self.speed;
         b.1 += b.3 * self.speed;
-        let m = BALL_R + 6;
+        let m = BALL_R + 8; // a bolinha e a sombra ficam sempre dentro da borda da caixa
         if b.0 < bx0 + m || b.0 > bx1 - m {
             b.2 = -b.2;
             b.0 = b.0.clamp(bx0 + m, bx1 - m);
@@ -188,8 +194,10 @@ impl Demo {
         }
         let new = (b.0, b.1);
         if partial {
-            // Área da bolinha (com a sombra) na posição antiga: volta a cor da caixa.
-            g.fill_rect(old.0 - BALL_R - 1, old.1 - BALL_R - 1, 2 * BALL_R + 10, 2 * BALL_R + 12, BOX_COLOR);
+            // Área da bolinha (com a sombra) na posição antiga: volta a cor da caixa, sem pisar na borda.
+            let (ex0, ey0) = ((old.0 - BALL_R - 1).max(bx0 + 1), (old.1 - BALL_R - 1).max(by0 + 1));
+            let (ex1, ey1) = ((old.0 + BALL_R + 6).min(bx1 - 1), (old.1 + BALL_R + 8).min(by1 - 1));
+            g.fill_rect(ex0, ey0, ex1 - ex0, ey1 - ey0, BOX_COLOR);
         } else {
             g.fill_rect(bx0, by0, bx1 - bx0, by1 - by0, BOX_COLOR);
             g.rect(bx0, by0, bx1 - bx0, by1 - by0, 0x7CD992);
@@ -272,7 +280,7 @@ impl Demo {
         self.info.clear();
         let _ = write!(
             self.info,
-            "{} fps | desenho {}.{} ms | present {}.{} ms | {} (Modo/m)",
+            "{} fps | desenho {}.{} ms | present {}.{} ms | {} (m)",
             self.frames,
             self.draw_us / 1000,
             self.draw_us % 1000 / 100,
@@ -310,7 +318,7 @@ impl App for Demo {
             Ok(g) => {
                 println!("[gfxdemo] modo grafico {}x{}", g.width, g.height);
                 let l = Layout::new(g.width as i32, g.height as i32);
-                self.ball = ((l.box_.0 + l.box_.2) / 2, (l.box_.1 + l.box_.3) / 2, 5, 4);
+                self.ball = ((l.box_.0 + l.box_.2) / 2, (l.box_.1 + l.box_.3) / 2, 3, 2);
                 self.g = Some(g);
             }
             Err(e) => {
@@ -369,7 +377,7 @@ fn main() {
         t: 0,
         paused: false,
         speed: 2,
-        ball: (0, 0, 5, 4),
+        ball: (0, 0, 3, 2),
         last: 0,
         started: 0,
         partial: true,
