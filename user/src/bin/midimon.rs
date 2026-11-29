@@ -1,7 +1,7 @@
 //! midimon: mostra ao vivo tudo que os controladores MIDI mandam
 //! (teclas, knobs, faders, botões, pitch bend, clock).
 //! D6: Pausar/Retomar | Limpar tela | Menu (tecla 15). Só quando o D6 não está ligado
-//! a tecla q serve de plano B para voltar ao menu.
+//! a tecla q do teclado também volta ao menu.
 #![no_std]
 #![no_main]
 

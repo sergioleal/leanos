@@ -3,7 +3,7 @@
 //! - Números e operações pelo teclado do Pi: 0-9 . + - * / , Enter ou = (igual),
 //!   Backspace (apaga), Esc (zera tudo).
 //! - Voltar ao menu: tecla Menu do D6. A navegação entre aplicativos é toda pelo D6;
-//!   só quando o D6 NÃO está ligado a tecla q serve de plano B.
+//!   no teclado, a tecla q também volta ao menu.
 //! - Atalhos: n = +/-, r = raiz, s = x2, i = 1/x, p = pi.
 //! - O FIFINE D6 (se estiver ligado) vira o painel de funções: 15 teclas com
 //!   memória (MC MR M+ M-), C, raiz, quadrado, 1/x, sinal, %, pi, Ans, apagar, CE e =.

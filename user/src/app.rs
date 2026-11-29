@@ -3,7 +3,7 @@
 //! O app implementa o trait [`App`] (ícones, o que fazer com teclas e a cada volta) e chama
 //! [`run`]; o framework cuida do resto: descartar toques que sobraram do menu, conferir o D6
 //! a cada segundo (enviando os ícones quando liga), a tecla Menu (padrão: posição 14), o
-//! plano B `q` sem D6, o sleep quando ocioso e o fechamento das teclas ao sair.
+//! a tecla `q` do teclado (volta ao menu), o sleep quando ocioso e o fechamento das teclas ao sair.
 //!
 //! ```ignore
 //! struct Meu;
@@ -107,10 +107,9 @@ impl Deck {
         }
     }
 
-    /// Plano B: `q` volta ao menu, mas só quando não há D6 (senão o app ficaria sem saída
-    /// pelo teclado e pelo D6 ao mesmo tempo; a regra do sistema é navegar pelo D6).
+    /// No teclado, `q` volta ao menu (vale com ou sem D6).
     pub fn is_quit(c: u8) -> bool {
-        matches!(c, b'q' | b'Q') && !deck_present()
+        matches!(c, b'q' | b'Q')
     }
 
     /// Fecha a sessão: apaga as teclas e espera o kernel mandar tudo ao aparelho.
@@ -149,7 +148,7 @@ pub trait App {
     fn on_start(&mut self) {}
     /// O D6 foi ligado (`true`) ou desligado (`false`).
     fn on_deck(&mut self, _connected: bool) {}
-    /// Tecla do teclado (o `q` de volta ao menu, sem D6, já foi tratado pelo framework).
+    /// Tecla do teclado (o `q`, que volta ao menu, já foi tratado pelo framework).
     fn on_char(&mut self, _c: u8) {}
     /// Tecla do D6 apertada (a do Menu já foi tratada pelo framework).
     fn on_press(&mut self, _pos: usize) {}
@@ -173,7 +172,7 @@ fn send_app_icons(app: &impl App) {
     deck_commit();
 }
 
-/// Roda o app até apertarem Menu no D6 (ou `q` no teclado, sem D6).
+/// Roda o app até apertarem Menu no D6 (ou `q` no teclado).
 pub fn run(app: &mut impl App) {
     let mut deck = Deck::new();
     app.on_start();

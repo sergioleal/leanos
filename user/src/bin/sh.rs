@@ -212,12 +212,7 @@ impl Shell {
             "reboot" => ulib::reboot(),
             "poweroff" => ulib::poweroff(),
             "exit" => {
-                // A navegação entre aplicativos é pelo D6; sem ele o comando serve de plano B.
-                if ulib::deck_present() {
-                    println!("Use a tecla Menu do D6 para voltar ao menu.");
-                } else {
-                    ulib::exit(0)
-                }
+                ulib::exit(0)
             }
             _ => self.run(cmd, rest, background),
         }

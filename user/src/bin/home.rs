@@ -2,8 +2,8 @@
 //!
 //! O D6 mostra os aplicativos disponíveis; apertar uma tecla abre o aplicativo, que
 //! passa a mostrar no D6 os comandos dele, e toda tela tem uma tecla "Menu" que volta
-//! para cá. TODA a navegação entre aplicativos é pelo D6; só quando o D6 não está
-//! ligado o teclado serve de plano B (a tecla do D6 em hexadecimal: 1-5 abrem, E reinicia, F desliga).
+//! para cá. A navegação entre aplicativos é pelo D6 ou pelo teclado, sempre os dois
+//! (a tecla do D6 em hexadecimal: 1-5 abrem, E reinicia, F desliga).
 //!
 //! Antes de desenhar o menu, ele guarda uma cópia da última tela do aplicativo que
 //! acabou de fechar: é a imagem que o app de screenshot captura.
@@ -42,10 +42,11 @@ fn draw(deck: bool, msg: &str) {
     println!("   {:<22} tecla {:X}  (aperte duas vezes)", "Reiniciar", POS_REBOOT + 1);
     println!("   {:<22} tecla {:X}  (aperte duas vezes)", "Desligar", POS_OFF + 1);
     println!();
+    println!(" Teclado (tecla do D6 em hexa): 1-5 abre, E reinicia, F desliga.");
     if deck {
         println!(" D6: conectado");
     } else {
-        println!(" D6: ausente (ligue-o numa porta USB). Plano B pelo teclado (tecla em hexa): 1-5 abre, E reinicia, F desliga.");
+        println!(" D6: ausente (ligue-o numa porta USB).");
     }
     let mut buf = [0u8; 512];
     let midi = ulib::midi_list(&mut buf).lines().count();
@@ -83,17 +84,15 @@ fn main() {
             }
         }
 
-        // Toda ação vira (posição no D6); o teclado só vale sem o D6.
+        // Toda ação vira uma posição do D6; o teclado vale sempre, com ou sem o D6.
         let mut pressed_pos: Option<usize> = deck.press();
         if let Some(c) = ulib::try_getchar() {
-            if !ulib::deck_present() {
-                // Uma tecla por posição, em hexadecimal (1-9, A-F = teclas 1-15): assim
-                // "15" não precisa de dois toques e o "1" não dispara antes da hora.
-                pressed_pos = match (c as char).to_digit(16) {
-                    Some(d) if d >= 1 => Some(d as usize - 1),
-                    _ => pressed_pos,
-                };
-            }
+            // Uma tecla por posição, em hexadecimal (1-9, A-F = teclas 1-15): assim
+            // "15" não precisa de dois toques e o "1" não dispara antes da hora.
+            pressed_pos = match (c as char).to_digit(16) {
+                Some(d) if d >= 1 => Some(d as usize - 1),
+                _ => pressed_pos,
+            };
         }
 
         if let Some(pos) = pressed_pos {

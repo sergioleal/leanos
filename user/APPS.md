@@ -6,7 +6,7 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | Módulo | O que centraliza |
 |---|---|
 | `ulib` (`lib.rs`) | syscalls, `print!`, `entry!`, args |
-| `ulib::app` (`app.rs`) | trait `App` + `run`: laço, D6, tecla Menu, plano B `q`, sleep, saída |
+| `ulib::app` (`app.rs`) | trait `App` + `run`: laço, D6, tecla Menu, `q` do teclado, sleep, saída |
 | `ulib::registry` (`registry.rs`) | lista dos apps do menu (`APPS`), teclas de reiniciar/desligar |
 | `ulib::text` (`text.rs`) | `Text<N>`: texto de tamanho fixo (sem heap) |
 | `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
@@ -42,12 +42,12 @@ fn main() { app::run(&mut Meu); }
 
 O `run` cuida de: descartar toques que sobraram do menu, enviar os ícones quando o D6 liga (e
 reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posição 14 = tecla `F`),
-`q` como plano B só sem D6, dormir quando ocioso e apagar as teclas ao sair.
+`q` no teclado (volta ao menu, com ou sem D6), dormir quando ocioso e apagar as teclas ao sair.
 
 ## Regras do sistema
 
 - Navegação entre apps é pelo D6; toda tela tem uma tecla **Menu** que volta ao `home`.
-  O teclado só é plano B quando o D6 está ausente.
+  O teclado vale sempre, com ou sem D6 (`q` volta ao menu).
 - Teclas do D6 no teclado (plano B) e nas telas são sempre em **hexadecimal**, um caractere por
   tecla: posição+1 = 1-9, A-F (tecla 15 = F). Nunca exija dois dígitos.
 - Não apague a tela ao sair (o screenshot depende dela). `print!("\x0c")` limpa ao entrar.

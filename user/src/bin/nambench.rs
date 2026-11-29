@@ -141,8 +141,8 @@ fn time_blocks(nam: &mut Nam, input: &[f32], output: &mut [f32], block: usize, d
 fn bench(name: &str, model: &Model, f: u64, runs: usize) {
     println!("--- {name}: {} submodelos, {} Hz", model.subs.len(), model.sample_rate);
     let mut nam = Nam::new(model, 256);
-    let input = test_input(1500);
-    let mut output = vec![0.0f32; 1500];
+    let input = test_input(6000);
+    let mut output = vec![0.0f32; 6000];
 
     // 1) Verificacao: o caminho NEON tem de dar o mesmo resultado que o escalar.
     //    Blocos de 100 (nao multiplo de 4) exercitam o fim do bloco.
@@ -152,13 +152,13 @@ fn bench(name: &str, model: &Model, f: u64, runs: usize) {
         let neon = nam.uses_neon();
         nam.set_force_generic(true);
         nam.reset();
-        let mut a = vec![0.0f32; 1500];
+        let mut a = vec![0.0f32; 6000];
         for (ci, co) in input.chunks(100).zip(a.chunks_mut(100)) {
             nam.process(ci, co);
         }
         nam.set_force_generic(false);
         nam.reset();
-        let mut b = vec![0.0f32; 1500];
+        let mut b = vec![0.0f32; 6000];
         for (ci, co) in input.chunks(100).zip(b.chunks_mut(100)) {
             nam.process(ci, co);
         }
@@ -514,6 +514,13 @@ fn fw_line(label: &str) {
     }
 }
 
+/// O firmware esta avisando SUBTENSAO agora? (fonte/cabo fraco: a CPU cai para 1,0 GHz e
+/// cargas em varios cores derrubam o Pi.)
+fn fw_undervolt() -> bool {
+    let mut buf = [0u8; 1024];
+    ulib::sysinfo(&mut buf).lines().any(|l| l.starts_with("Firmware") && l.contains("SUBTENSAO agora"))
+}
+
 fn par_sweep(path: &str, f: u64, runs: usize) {
     let (m, _src) = load_or_synth(path);
     let budget = 64.0 * 1e6 / m.sample_rate as f64;
@@ -522,6 +529,10 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
     let mut insts = make_insts(&m, 4);
     for (par, inst) in [(1usize, 4usize), (2, 4), (4, 4), (4, 1), (4, 2)] {
         fw_line(&alloc::format!("antes de {par}x{inst}:"));
+        if fw_undervolt() {
+            println!("  *** SUBTENSAO agora: parei a varredura para nao derrubar o Pi (troque a fonte/cabo) ***");
+            return;
+        }
         let alone = run_worker(&mut insts[..inst], runs, f, 0);
         let go = ulib::uptime_ms() + 1500;
         let mut pids: Vec<u64> = Vec::new();
@@ -653,7 +664,10 @@ fn main() {
         println!("nenhum modelo .nbn achado: usando modelo SINTETICO (mesma forma e custo de um A2)");
         bench("sintetico", &synthetic_model(), f, runs);
     }
-    if par > 0 {
+    if par > 0 && fw_undervolt() {
+        println!("*** SUBTENSAO agora: a CPU esta limitada (ver 'firmware:') e as medidas acima valem para a CPU");
+        println!("    estrangulada, nao para 2,4 GHz. Pulei os testes com varios cores para nao derrubar o Pi.");
+    } else if par > 0 {
         if explicit {
             par_test(names[0], f, runs, par, inst);
         } else {
