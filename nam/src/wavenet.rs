@@ -29,7 +29,7 @@ const SLACK: usize = 4;
 /// Janela deslizante: cada buffer tem `hist + RING_BLOCKS * max_block` linhas e o bloco avanca
 /// por ela; o historico so e copiado para o inicio quando a janela acaba (a cada RING_BLOCKS
 /// blocos), em vez de a cada bloco (eram ~200 KB por instancia por bloco no Full).
-const RING_BLOCKS: usize = 4;
+const RING_BLOCKS: usize = 2;
 
 struct LayerRt {
     k: usize,

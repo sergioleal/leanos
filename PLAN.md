@@ -606,6 +606,31 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       ≈ 4,5% dos 4 cores). **Próxima medição montada (gravada no cartão, aguardando o Pi):** a
       varredura agora roda janelas {1, 2, 4} × {4×1, 2×4, 3×4, 1×8, 2×8}, para decidir se
       **16 Full em 2 cores (2×8)** cabem (estimativa linear ≈ 44%; não medido).
+    - **Resultado dessa medição (Pi 500, 2026-11-29, firmware limpo 39–46 °C / 2400 MHz, somas
+      `iguais`, FP íntegro; mediana do processo mais lento, % do orçamento de 1333 µs):**
+
+      | Config (processos × Full = total) | Janela 1 | Janela 2 | Janela 4 |
+      |---|---|---|---|
+      | 4 × 1 = 4 | 73,3 µs (5,5%) | 73,6 (5,5%) | 68,4 (5,1%) |
+      | 2 × 4 = 8 | **298 (22,4%)** | **299,6 (22,5%)** | 385 (28,9%) |
+      | 1 × 8 = 8 (em série, 1 core) | 628 (47,1%) | 741 (55,6%) | 640 (48,0%) |
+      | 3 × 4 = 12 | 1060 (79,5%) | 921 (69,1%) | 1105 (82,9%) |
+      | 2 × 8 = 16 | 2616 (196%) | 2042 (153%) | 1828 (137%) |
+
+      **16 Full NÃO cabem** com este motor (2×8 ≥ 137% em qualquer janela; a estimativa linear de
+      ~44% errou por 3–4×). **8 Full cabem com folga em 2 cores (2×4 = 22%)**; em 1 core ficam em
+      47–56% (no limite); 12 Full (3×4) em 69–83% (apertado demais). Nenhuma janela vence em tudo:
+      para o que cabe (até 2 cores × 4 Full) as janelas 1–2 são melhores (22% contra 29%); a janela 4
+      só ajuda nos casos que não cabem. **Padrão passou a `RING_BLOCKS = 2`.** O custo por Full
+      cresce com o conjunto de trabalho total (1×4 = 55 µs/Full, 1×8 = 79 µs/Full, 2×8 = 130+
+      µs/Full): o gargalo é o sistema de memória, não a CPU. **Para chegar a 16 Full:** reduzir o
+      conjunto de trabalho por instância (histórico em f16 corta o maior pedaço, ~200 KB dos
+      ~300 KB), compartilhar pesos entre instâncias do mesmo modelo, ou misturar com Lite (cerca
+      de 3× mais barato e menor).
+    - **DECISÃO (2026-11-29): a meta do R2.7 é 8 NAM Full em tempo real** (2 cores × 4 Full = 22% do
+      orçamento por core, com folga para IR, EQ e o resto da cadeia; sobram 2 cores). 16 Full ficam
+      fora do escopo por ora; histórico em f16 e compartilhamento de pesos ficam como ideias futuras
+      (ver acima). Janela padrão 2 blocos. Próximas fases do R2.7: IR (R2.7b) e cadeia (R2.7c).
     - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
       teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
       fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera

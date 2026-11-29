@@ -343,7 +343,7 @@ fn load_or_synth(path: &str) -> (Model, &'static str) {
 /// (uptime) antes de medir, para os processos largarem juntos.
 /// `k` instancias do submodelo maior (Full), bloco maximo 64.
 fn make_insts(model: &Model, k: usize) -> Vec<Nam> {
-    make_insts_ring(model, k, 4)
+    make_insts_ring(model, k, 2)
 }
 
 /// `k` instancias com a janela deslizante de `ring` blocos (1 = copia o historico a cada bloco).
@@ -584,7 +584,7 @@ fn main() {
     let mut only = false;
     let mut fpcheck = false;
     let mut quiet = false;
-    let mut ring = 4usize;
+    let mut ring = 2usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
     let mut fpn = 16_000_000u64;
     let (mut par, mut inst) = (4usize, 4usize);
