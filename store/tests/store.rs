@@ -527,3 +527,35 @@ fn registro_antigo_de_outra_epoca_nao_ressuscita() {
     assert_eq!(estado_do_log(&mut r), est);
     assert!(r.info.epoca >= 3);
 }
+
+#[test]
+fn mbr_acha_a_particao_0xda() {
+    let mut m = [0u8; 512];
+    assert_eq!(leanos_store::region::acha_particao(&m), None, "sem assinatura");
+    m[510] = 0x55;
+    m[511] = 0xAA;
+    assert_eq!(leanos_store::region::acha_particao(&m), None, "sem entrada 0xDA");
+    // Entrada 1: FAT32; entrada 2: 0xDA, início 4 194 304, 16 777 216 setores (8 GiB).
+    m[446 + 4] = 0x0C;
+    m[446 + 16 + 4] = 0x0C;
+    let e = 446 + 32;
+    m[e + 4] = 0xDA;
+    m[e + 8..e + 12].copy_from_slice(&4_194_304u32.to_le_bytes());
+    m[e + 12..e + 16].copy_from_slice(&16_777_216u32.to_le_bytes());
+    assert_eq!(leanos_store::region::acha_particao(&m), Some((4_194_304, 16_777_216)));
+}
+
+#[test]
+fn le_pacote_em_buffer_proprio() {
+    let mut dev = Mem::novo(5000);
+    let l = Layout::format(&mut dev, 0, 5000, 600, 64).unwrap();
+    let mut b = Builder::new();
+    b.add("x", 0, dados(3, 12_345)).unwrap();
+    let bytes = b.build();
+    l.grava_pacote(&mut dev, &bytes).unwrap();
+    let n = l.tamanho_pacote(&mut dev).unwrap() as usize;
+    assert_eq!(n, bytes.len());
+    let mut dest = vec![0xEEu8; n];
+    l.le_pacote(&mut dev, &mut dest).unwrap();
+    assert_eq!(dest, bytes);
+}

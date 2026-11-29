@@ -16,6 +16,7 @@ mod mm;
 mod screenshot;
 mod smp;
 mod state;
+mod storage;
 mod sync;
 mod syscall;
 mod task;
@@ -111,6 +112,8 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
         Ok(desc) => println!("Cartao SD  : {desc}"),
         Err(e) => println!("Cartao SD  : nao disponivel ({e})"),
     }
+    // Região crua (pacote + log): partição MBR 0xDA, se houver (docs/STORE.md).
+    println!("Armazen.   : {}", storage::init());
 
     // --- Fase 7: USB -------------------------------------------------
     drivers::usb::init();

@@ -1,6 +1,8 @@
 # LeanOS: armazenamento de dados (pacote + log)
 
-Estado: **especificação + protótipo** no crate [`store/`](../store) (ainda NÃO integrado ao kernel).
+Estado: **especificação + protótipo** no crate [`store/`](../store). Integração ao kernel em andamento:
+feitos o adaptador de bloco, a trava do barramento SD, a busca da partição 0xDA e a carga do pacote
+(`src/storage.rs`, chamado no boot depois do FAT32); faltam a thread dona, as syscalls e a gravação no PC (seção 8).
 Testes: `cd store; cargo test` (host; o crate também compila `no_std` para `aarch64-unknown-none-softfloat`).
 
 O LeanOS é monousuário e monoaplicação. Não há sistema de arquivos geral para os dados da pedaleira.
@@ -40,10 +42,13 @@ Padrões sugeridos: `P` = 4 GiB (8 388 608 setores; só o que o pacote ocupa é 
 (16 MiB por metade). Superbloco: `magic[4]="LSTR"`, `versão u32=1`, `regiao_setores u64`, `pkg_setores u64`,
 `log_half u64`, `crc u32` (CRC-32 dos primeiros 32 bytes).
 
-**Onde fica no cartão (a combinar):** uma partição MBR de tipo `0xDA` (dados não-FS) criada pelo
-`sd-wipe.ps1` depois da FAT32 LEANOS (hoje há ~13 GB sem partição). O kernel lê a tabela MBR no setor 0,
-acha a partição `0xDA` e usa o LBA inicial dela como `inicio` da região. Enquanto isso não existe, o
-`storepack region` gera uma imagem de região (arquivo) para teste em QEMU/host.
+**Onde fica no cartão:** uma partição MBR de tipo `0xDA` (dados não-FS), logo depois da FAT32. O
+`sd-wipe.ps1` agora cria as duas: FAT32 LEANOS de `-SizeGB` (padrão **2**) e a crua de `-DataGB`
+(padrão **8**, `0` = não criar), sem letra de unidade; ele confere no MBR se o tipo ficou 0xDA e avisa se
+o Windows não aceitou. O kernel lê o MBR (setor 0), acha a partição `0xDA` e usa o LBA inicial dela como
+`inicio` da região (`region::acha_particao`). A FAT32 continua obrigatória (o firmware do Pi só lê FAT).
+A partição nasce vazia: o superbloco/pacote/log entram na gravação (seção 8). Para teste em QEMU/host o
+`storepack region` gera uma imagem de região (arquivo).
 
 Nenhum desses passos grava no cartão por conta própria: `storepack` só produz arquivos; gravar é do
 `sd-install.ps1` (regra do CLAUDE.md).
@@ -182,15 +187,16 @@ não depende de nada.
 
 ## 8. Falta para integrar ao kernel
 
-1. **Adaptador de bloco**: `impl store::BlockDev for` um wrapper do `Sdhci` (offset da partição `0xDA`,
-   `flush` = esperar fim da gravação / CMD12), tratando `SdError` → `Error::Io`. Hoje o trait do kernel é `&self`;
-   o da store é `&mut self` (a thread dona é a única usuária).
+1. ~~**Adaptador de bloco**~~ FEITO: `storage::SdRaw` (LBA absoluto, `SD_BUS` como trava do barramento,
+   compartilhada com o FAT32; `Sdhci` ganhou `Clone`; o `flush` já é implícito, o driver só volta com o cartão livre).
 2. **Thread dona do cartão** + fila de pedidos (put/delete/compacta/flush) e syscalls: `store_get(chave)`,
    `store_put`, `store_delete`, `pkg_get(nome) -> (ptr, len)` (ponteiro somente leitura para o pacote em RAM).
-3. **Carregar o pacote no boot** num buffer alinhado a 4096 (leitura multi-bloco; verify em segundo plano) e
-   expor `Package` ao app; trocar o `store` para `no_std` + `alloc` do kernel (já compila para aarch64).
-4. **sd-wipe.ps1**: criar a partição MBR `0xDA` depois da FAT (e gravar o superbloco, ou deixar para a
-   ferramenta). **Ferramenta de gravação no PC**: `storepack` gerar o pacote e um `scripts\sd-store.ps1`
+3. **Pacote no boot**: FEITO o básico (`storage::init`: páginas físicas alinhadas a 4096, fora do heap de
+   32 MiB; `storage::pacote()` devolve `Package<'static>`; a mensagem de boot mostra o tempo de leitura).
+   Falta: leitura multi-bloco (hoje 1 setor por vez) e `verify` em segundo plano. Sem a partição 0xDA o boot
+   só imprime "Armazen.: sem particao 0xDA".
+4. ~~**sd-wipe.ps1**: partição `0xDA`~~ FEITO no script (não executado: precisa do seu clique/UAC; o tipo 0xDA
+   via `Set-Partition` não foi testado num cartão e é conferido no fim). **Ferramenta de gravação no PC**: `storepack` gerar o pacote e um `scripts\sd-store.ps1`
    (a combinar com o usuário, segue a regra do `sd-install`) gravar a região na partição `0xDA`
    (`region` já produz a imagem). Hoje nada disso grava no cartão.
 5. **Formato de preset do LeanOS** (valor do log) e o mapeamento plugin do VSTBoard (nome/class id) → cadeia

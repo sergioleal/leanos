@@ -26,6 +26,8 @@
   uma FAT32 só com o firmware do Pi (copiado antes para `sdcard\firmware`, fora do git; backup da partição em
   `out\sd-backup`). Exige digitar APAGAR no navegador e o UAC do Windows. **Nunca rode por conta própria.**
   `-DryRun` só valida o plano. Depois de zerar, é preciso Montar imagem + Gravar para instalar o LeanOS.
+  O sd-wipe agora cria também uma partição crua MBR 0xDA (`-DataGB`, padrão 8; FAT32 de `-SizeGB`, padrão 2) para o
+  armazenamento de dados (`docs/STORE.md`); ela fica vazia até haver a ferramenta de gravação da região.
 
 ## Outros
 - Hexadecimal nas teclas do D6, Menu = tecla F; comentários em português; veja `user/APPS.md`.

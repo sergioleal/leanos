@@ -20,8 +20,13 @@ version = "0.1.0"
 dependencies = [
  "fdt",
  "font8x8",
+ "leanos-store",
  "linked_list_allocator",
 ]
+
+[[package]]
+name = "leanos-store"
+version = "0.1.0"
 
 [[package]]
 name = "linked_list_allocator"

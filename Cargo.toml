@@ -20,6 +20,8 @@ font8x8 = { version = "0.3", default-features = false }
 fdt = "0.1"
 # Algoritmo de heap (lista encadeada de blocos livres); a trava é nossa.
 linked_list_allocator = { version = "0.10", default-features = false }
+# Armazenamento (pacote somente leitura + log append-only com CRC): veja docs/STORE.md.
+leanos-store = { path = "store", default-features = false, features = ["alloc"] }
 
 [profile.dev]
 panic = "abort"

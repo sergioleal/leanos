@@ -25,12 +25,20 @@ pub trait BlockDevice {
     fn write(&self, lba: u64, data: &[u8]) -> Result<(), SdError>;
 }
 
+/// Trava do barramento SD: a controladora faz polling e não aguenta dois acessos ao mesmo tempo.
+/// O FAT32 (via `BlockDevice for Sdhci`) e o armazenamento cru (`storage`) passam por ela.
+/// Ordem de travas: FS -> SD_BUS (nunca o contrário).
+pub static SD_BUS: SpinLock<()> = SpinLock::new(());
+
+/// Segunda cópia do identificador da controladora (para o `storage`; é só base/rca, sem estado).
+pub static SD_HANDLE: SpinLock<Option<Sdhci>> = SpinLock::new(None);
+
 impl BlockDevice for Sdhci {
     fn read(&self, lba: u64, buf: &mut [u8; 512]) -> Result<(), SdError> {
-        self.read_block(lba, buf)
+        SD_BUS.lock(|_| self.read_block(lba, buf))
     }
     fn write(&self, lba: u64, data: &[u8]) -> Result<(), SdError> {
-        self.write_blocks(lba, data)
+        SD_BUS.lock(|_| self.write_blocks(lba, data))
     }
 }
 
@@ -120,6 +128,7 @@ pub fn init() -> Result<String, String> {
                     base,
                     sd.version + 1
                 );
+                SD_HANDLE.lock(|h| *h = Some(sd.clone()));
                 let fs = Fat32::mount(sd).map_err(|e| format!("{info}: {e}"))?;
                 let desc = format!("{info}, FAT32 \"{}\"", fs.label);
                 FS.lock(|f| *f = Some(fs));

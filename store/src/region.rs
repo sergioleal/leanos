@@ -71,26 +71,37 @@ impl Layout {
         Self::calcula(inicio, r(8), r(16), r(24))
     }
 
-    /// Carrega o pacote inteiro para a RAM (o kernel deve alinhar o buffer a 4096; aqui é Vec).
-    pub fn carrega_pacote<D: BlockDev>(&self, dev: &mut D) -> Result<Vec<u8>, Error> {
-        let mut cab = alloc::vec![0u8; pkg::CAB_LEN];
+    /// Tamanho do pacote gravado na área (lê só o cabeçalho). `Err` = sem pacote válido.
+    pub fn tamanho_pacote<D: BlockDev>(&self, dev: &mut D) -> Result<u64, Error> {
+        let mut cab = [0u8; pkg::CAB_LEN];
         for i in 0..(pkg::CAB_LEN / SETOR) {
             let mut t = [0u8; SETOR];
             dev.read(self.pkg_lba + i as u64, &mut t)?;
             cab[i * SETOR..(i + 1) * SETOR].copy_from_slice(&t);
         }
         let total = pkg::total_len(&cab)?;
-        let ns = total.div_ceil(SETOR as u64);
-        if ns > self.pkg_setores {
+        if total.div_ceil(SETOR as u64) > self.pkg_setores {
             return Err(Error::Limites);
         }
-        let mut buf = alloc::vec![0u8; ns as usize * SETOR];
-        for i in 0..ns {
-            let mut t = [0u8; SETOR];
-            dev.read(self.pkg_lba + i, &mut t)?;
-            buf[i as usize * SETOR..(i as usize + 1) * SETOR].copy_from_slice(&t);
+        Ok(total)
+    }
+
+    /// Lê o pacote para `dest` (`dest.len()` = `tamanho_pacote`), sem alocar: o kernel passa um
+    /// buffer próprio (alinhado a 4096, em páginas físicas, fora do heap).
+    pub fn le_pacote<D: BlockDev>(&self, dev: &mut D, dest: &mut [u8]) -> Result<(), Error> {
+        let mut t = [0u8; SETOR];
+        for (i, parte) in dest.chunks_mut(SETOR).enumerate() {
+            dev.read(self.pkg_lba + i as u64, &mut t)?;
+            parte.copy_from_slice(&t[..parte.len()]);
         }
-        buf.truncate(total as usize);
+        Ok(())
+    }
+
+    /// Carrega o pacote inteiro para um `Vec` (ferramentas e testes).
+    pub fn carrega_pacote<D: BlockDev>(&self, dev: &mut D) -> Result<Vec<u8>, Error> {
+        let total = self.tamanho_pacote(dev)? as usize;
+        let mut buf = alloc::vec![0u8; total];
+        self.le_pacote(dev, &mut buf)?;
         Ok(buf)
     }
 
@@ -112,4 +123,16 @@ impl Layout {
         dev.write(self.pkg_lba, &v[..pkg::CAB_LEN])?;
         dev.flush()
     }
+}
+
+/// Procura no setor 0 (MBR) a primeira partição de tipo 0xDA (dados crus do LeanOS).
+/// Devolve (LBA inicial, setores). MBR guarda ambos em 32 bits: vale até 2 TiB.
+pub fn acha_particao(mbr: &[u8]) -> Option<(u64, u64)> {
+    if mbr.len() < SETOR || mbr[510] != 0x55 || mbr[511] != 0xAA {
+        return None;
+    }
+    (0..4).map(|i| 446 + i * 16).find(|&e| mbr[e + 4] == 0xDA).map(|e| {
+        let u = |o: usize| u32::from_le_bytes(mbr[e + o..e + o + 4].try_into().unwrap()) as u64;
+        (u(8), u(12))
+    })
 }

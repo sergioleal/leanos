@@ -64,6 +64,7 @@ pub enum SdError {
     NotSupported,
 }
 
+#[derive(Clone)]
 pub struct Sdhci {
     base: usize,
     rca: u32,
