@@ -1,4 +1,6 @@
 [toolchain]
+# Validado com rustc 1.100.1 (2026-11-25). Para reproduzir exatamente, troque "stable" por "1.100.1".
 channel = "stable"
-targets = ["aarch64-unknown-none-softfloat"]
+# softfloat = kernel e apps; aarch64-unknown-none = nambench (hardfloat/NEON).
+targets = ["aarch64-unknown-none-softfloat", "aarch64-unknown-none"]
 components = ["llvm-tools", "rust-src"]

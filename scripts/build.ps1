@@ -12,18 +12,18 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$cargoArgs = @('build', '--release')
+$cargoArgs = @('build', '--release', '--locked')
 if ($Board -eq 'qemu') { $Features = @('board_qemu') + $Features }
 if ($Board -eq 'virt') { $Features = @('board_virt') + $Features }
 if ($Features.Count -gt 0) { $cargoArgs += @('--features', ($Features -join ',')) }
 # O cargo escreve progresso no stderr; no PowerShell 5.1 isso viraria erro fatal.
 $ErrorActionPreference = 'Continue'
 # 1) Programas de usuário (o kernel os embute com include_bytes!).
-& cargo build --release --manifest-path user/Cargo.toml --target-dir target/user 2>&1 | ForEach-Object { "$_" }
+& cargo build --release --locked --manifest-path user/Cargo.toml --target-dir target/user 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { throw "build dos programas de usuario falhou" }
 # 1b) nambench: unico programa com ponto flutuante/NEON (hardfloat), compilado a parte e
 #     colocado junto dos outros para o kernel embutir e o sd-install copiar.
-& cargo build --release --manifest-path user/Cargo.toml --target-dir target/user-fp `
+& cargo build --release --locked --manifest-path user/Cargo.toml --target-dir target/user-fp `
     --target aarch64-unknown-none --features fp --bin nambench 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { throw "build do nambench falhou" }
 Copy-Item (Join-Path $root 'target\user-fp\aarch64-unknown-none\release\nambench') `
