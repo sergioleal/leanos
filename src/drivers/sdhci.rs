@@ -257,6 +257,46 @@ impl Sdhci {
         Ok(())
     }
 
+    /// Lê `buf.len() / 512` blocos seguidos (múltiplo de 512 bytes, até 65535 blocos) a partir de `lba`.
+    /// Um comando só (CMD18 + auto CMD12) em vez de um CMD17 por setor: o cartão manda os blocos
+    /// em sequência e o custo por setor cai muito (o pacote de 45 MiB levava 16,7 s com CMD17).
+    pub fn read_blocks(&self, lba: u64, buf: &mut [u8]) -> Result<(), SdError> {
+        let n = buf.len() / 512;
+        if n == 0 || buf.len() % 512 != 0 || n > 0xFFFF {
+            return Err(SdError::NotSupported);
+        }
+        if n == 1 {
+            let b: &mut [u8; 512] = (&mut buf[..]).try_into().unwrap();
+            return self.read_block(lba, b);
+        }
+        let addr = if self.block_addressing { lba } else { lba * 512 };
+        let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
+        self.w(BLKSIZECNT, ((n as u32) << 16) | 512);
+        self.cmd_data(18, RESP_48, addr, TM_READ | TM_MULTI | TM_BLKCNT | TM_AUTOCMD12, true)?; // READ_MULTIPLE_BLOCK
+        for block in buf.chunks_exact_mut(512) {
+            self.wait("dados", 500_000, || self.r(INTERRUPT) & (INT_READ_RDY | INT_ERROR) != 0)?;
+            if self.r(INTERRUPT) & INT_ERROR != 0 {
+                let e = self.r(INTERRUPT) >> 16;
+                self.w(INTERRUPT, 0xFFFF_FFFF);
+                self.reset_line(C1_SRST_DATA | C1_SRST_CMD);
+                return Err(SdError::Command(18, e));
+            }
+            self.w(INTERRUPT, INT_READ_RDY);
+            for word in block.chunks_exact_mut(4) {
+                word.copy_from_slice(&self.r(DATA).to_le_bytes());
+            }
+        }
+        self.wait("fim da transferencia", 500_000, || self.r(INTERRUPT) & (INT_DATA_DONE | INT_ERROR) != 0)?;
+        if self.r(INTERRUPT) & INT_ERROR != 0 {
+            let e = self.r(INTERRUPT) >> 16;
+            self.w(INTERRUPT, 0xFFFF_FFFF);
+            self.reset_line(C1_SRST_DATA | C1_SRST_CMD);
+            return Err(SdError::Command(18, e));
+        }
+        self.w(INTERRUPT, INT_DATA_DONE);
+        Ok(())
+    }
+
     /// Escreve `data` (múltiplo de 512 bytes, até 65535 blocos) a partir do bloco `lba`.
     /// Um bloco: CMD24. Vários: CMD25 com "auto CMD12" (a controladora manda o
     /// comando de parada sozinha), que é muito mais rápido que um comando por

@@ -193,7 +193,10 @@ não depende de nada.
    `store_put`, `store_delete`, `pkg_get(nome) -> (ptr, len)` (ponteiro somente leitura para o pacote em RAM).
 3. **Pacote no boot**: FEITO o básico (`storage::init`: páginas físicas alinhadas a 4096, fora do heap de
    32 MiB; `storage::pacote()` devolve `Package<'static>`; a mensagem de boot mostra o tempo de leitura).
-   Falta: leitura multi-bloco (hoje 1 setor por vez) e `verify` em segundo plano. Sem a partição 0xDA o boot
+   **Medido no Pi 500 (2026-11-29):** pacote de 45 985 KiB lido em **16 671 ms** (~2,7 MB/s) com CMD17, um setor por
+   vez: lento demais. Trocado por CMD18 + auto-CMD12 (`Sdhci::read_blocks`, `BlockDev::read_many`, pedaços de 64 KiB);
+   falta medir de novo. Se ainda for lento: clock de 50 MHz (CMD6 high speed), DMA/ADMA e ler só o que a primeira
+   tela precisa (o resto do pacote sob demanda). Falta também `verify` em segundo plano. Sem a partição 0xDA o boot
    só imprime "Armazen.: sem particao 0xDA".
 4. ~~**sd-wipe.ps1**: partição `0xDA`~~ FEITO no script (não executado: precisa do seu clique/UAC; o tipo 0xDA
    via `Set-Partition` não foi testado num cartão e é conferido no fim). **Ferramenta de gravação no PC**: `storepack` gerar o pacote e um `scripts\sd-store.ps1`

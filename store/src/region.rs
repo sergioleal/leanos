@@ -94,10 +94,19 @@ impl Layout {
     /// Lê o pacote para `dest` (`dest.len()` = `tamanho_pacote`), sem alocar: o kernel passa um
     /// buffer próprio (alinhado a 4096, em páginas físicas, fora do heap).
     pub fn le_pacote<D: BlockDev>(&self, dev: &mut D, dest: &mut [u8]) -> Result<(), Error> {
-        let mut t = [0u8; SETOR];
-        for (i, parte) in dest.chunks_mut(SETOR).enumerate() {
-            dev.read(self.pkg_lba + i as u64, &mut t)?;
-            parte.copy_from_slice(&t[..parte.len()]);
+        // Em pedaços de 128 setores (64 KiB) por `read_many`; a sobra (< 512 B) vai por um setor.
+        const PEDACO: usize = 128 * SETOR;
+        let inteiros = dest.len() / SETOR * SETOR;
+        let mut lba = self.pkg_lba;
+        for parte in dest[..inteiros].chunks_mut(PEDACO) {
+            dev.read_many(lba, parte)?;
+            lba += (parte.len() / SETOR) as u64;
+        }
+        if inteiros < dest.len() {
+            let mut t = [0u8; SETOR];
+            dev.read(lba, &mut t)?;
+            let resto = dest.len() - inteiros;
+            dest[inteiros..].copy_from_slice(&t[..resto]);
         }
         Ok(())
     }

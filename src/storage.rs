@@ -40,6 +40,17 @@ impl BlockDev for SdRaw {
         }
         SD_BUS.lock(|_| self.sd.read_block(lba, buf)).map_err(io)
     }
+    fn read_many(&mut self, lba: u64, dest: &mut [u8]) -> Result<(), Error> {
+        if lba + (dest.len() / SETOR) as u64 > self.sectors() {
+            return Err(Error::Io);
+        }
+        // CMD18 em pedaços de até 128 setores: a trava segura as IRQs só durante cada pedaço.
+        for (i, parte) in dest.chunks_mut(128 * SETOR).enumerate() {
+            let l = lba + (i * 128) as u64;
+            SD_BUS.lock(|_| self.sd.read_blocks(l, parte)).map_err(io)?;
+        }
+        Ok(())
+    }
     fn write(&mut self, lba: u64, dados: &[u8]) -> Result<(), Error> {
         // Gravar em partes de 64 KiB (o driver aceita até 65535 blocos, mas a trava segura as IRQs).
         for (i, parte) in dados.chunks(128 * SETOR).enumerate() {
