@@ -4,13 +4,17 @@
 #   .\scripts\sd-run.ps1 -Step stage      exporta o layout do estudio e monta a imagem local (compila antes)
 #   .\scripts\sd-run.ps1 -Step dryrun     mostra o que o install mudaria (nao grava)
 #   .\scripts\sd-run.ps1 -Step install    grava no cartao (pede confirmacao)
+#   .\scripts\sd-run.ps1 -Step storedry  mostra o plano da regiao crua 0xDA (pacote + log; nao grava)
+#   .\scripts\sd-run.ps1 -Step store     grava o pacote na regiao crua (pede confirmacao e o UAC); -Dados <pasta VSTBoard>
 #   .\scripts\sd-run.ps1 -Step eject      ejeta o cartao
 #   .\scripts\sd-run.ps1 -Step all        stage + dryrun + (confirma) install + eject
 #   .\scripts\sd-run.ps1 -Step wipe       ZERA o cartao inteiro (pede para digitar APAGAR e o UAC)
 #   -Drive D: forca a unidade (se houver mais de um removivel)
 param(
-    [Parameter(Mandatory)] [ValidateSet('status', 'stage', 'dryrun', 'install', 'eject', 'all', 'wipe')] [string]$Step,
+    [Parameter(Mandatory)] [ValidateSet('status', 'stage', 'dryrun', 'install', 'eject', 'all', 'wipe', 'storedry', 'store')] [string]$Step,
     [string]$Drive,
+    # Pasta de dados do VSTBoard de onde o pacote da regiao crua e importado (passos storedry/store).
+    [string]$Dados = 'C:\tmp\apps\vstboard\dados',
     # Pula a pergunta s/N: quem chama (a UI do estudio, que ja confirmou no navegador) responde por ela.
     [switch]$Yes
 )
@@ -68,6 +72,16 @@ try {
                 if ($a -cne 'APAGAR') { throw 'cancelado: nada foi apagado' }
             }
             if ($d) { & .\scripts\sd-wipe.ps1 -Drive $d } else { & .\scripts\sd-wipe.ps1 -DiskNumber $empty[0].Number }
+        }
+        'storedry' { & .\scripts\sd-store.ps1 -Drive (Find-Card) -Dados $Dados -DryRun }
+        'store'   {
+            $d = Find-Card
+            & .\scripts\sd-store.ps1 -Drive $d -Dados $Dados -DryRun
+            if (-not $Yes) {
+                $a = Read-Host "Gravar o pacote na regiao crua 0xDA do cartao $d? [s/N]"
+                if ($a -notmatch '^[sSyY]') { throw 'cancelado: nada foi gravado' }
+            }
+            & .\scripts\sd-store.ps1 -Drive $d -Dados $Dados
         }
         'eject'   { & .\scripts\sd-eject.ps1 -Drive (Find-Card) }
         'all' {

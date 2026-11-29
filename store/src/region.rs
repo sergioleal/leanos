@@ -41,6 +41,11 @@ impl Layout {
         Ok(Layout { inicio, regiao_setores: regiao, pkg_lba: inicio + 1, pkg_setores, log_lba: inicio + 1 + pkg_setores, log_half: half })
     }
 
+    /// Só calcula o layout, sem gravar (modo --dry da ferramenta).
+    pub fn format_plan(inicio: u64, regiao: u64, pkg_setores: u64, half: u64) -> Result<Layout, Error> {
+        Self::calcula(inicio, regiao, pkg_setores, half)
+    }
+
     /// Grava o superbloco (a ferramenta do PC/instalador chama isto uma vez).
     pub fn format<D: BlockDev>(dev: &mut D, inicio: u64, regiao: u64, pkg_setores: u64, half: u64) -> Result<Layout, Error> {
         let l = Self::calcula(inicio, regiao, pkg_setores, half)?;

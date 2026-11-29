@@ -17,3 +17,19 @@ pub trait BlockDev {
         Ok(())
     }
 }
+
+/// Permite emprestar o dispositivo (`Log::open(&mut dev, ...)`) sem entregá-lo.
+impl<T: BlockDev + ?Sized> BlockDev for &mut T {
+    fn read(&mut self, lba: u64, buf: &mut [u8; SETOR]) -> Result<(), crate::Error> {
+        (**self).read(lba, buf)
+    }
+    fn write(&mut self, lba: u64, dados: &[u8]) -> Result<(), crate::Error> {
+        (**self).write(lba, dados)
+    }
+    fn sectors(&self) -> u64 {
+        (**self).sectors()
+    }
+    fn flush(&mut self) -> Result<(), crate::Error> {
+        (**self).flush()
+    }
+}
