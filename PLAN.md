@@ -369,6 +369,8 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   `ulib::util`, `app::header`/`key_label` (rótulo hexa), `make-ui-icons.py` gera o ícone que falta e
   confere o registro (`--check`), e `scripts/qemu-apps-test.ps1` percorre todos os apps no QEMU
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
+  Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
+  confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
 
 - **R2.7 Tons de guitarra: NAM + IR (TONE3000)** (decidido 2026-11-28; **R2.7a ✅ medido no Pi 500**; próximos: R2.7b IR, R2.7c cadeia).
   *Decisão:* em vez de um host de plugins (VST/CLAP, que exigiria `dlopen`, libc e libstdc++, coisas
@@ -533,6 +535,44 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       (suspeitas: dependência de algo que varia com a carga; leitura fora dos limites; coerência de
       memória entre cores). Próximo passo: modo que roda a mesma passagem duas vezes no mesmo
       processo e mostra a primeira chamada/amostra que diverge e o tamanho da diferença.
+    - **SUBTENSÃO no Pi 500 (2026-11-29) — medidas a 1,0 GHz NÃO valem:** numa rodada o `nambench`
+      mediu `CPU efetiva 1.00 GHz`/`NEON 8.0 GMAC/s` (nas rodadas boas: 2,40 GHz/19,2) e o Pi
+      **desligou** ao começar a configuração com 2 processos da varredura. O kernel passou a ler do
+      firmware (mailbox: `GET_TEMPERATURE` 0x30006, `GET_CLOCK_RATE_MEASURED` 0x30047,
+      `GET_THROTTLED` 0x30046) e a mostrar na linha `Firmware` do `sysinfo` e nas linhas `firmware:`
+      do `nambench`. Resultado: **`0x50005` = subtensão agora + estrangulado agora + subtensão já
+      ocorreu + estrangulamento já ocorreu, ARM medido 1000 MHz, temperatura 37,8–38,9 °C**, já na
+      primeira linha, com o Pi ocioso. Logo: **não é térmico, é a alimentação** (fonte ou cabo que
+      não entrega 5 V/5 A, ou carga de USB demais: o kernel liga o VBUS das portas de trás). O
+      `config.txt` não tem opção de corrente/frequência/tensão. `nambench` agora detecta `SUBTENSAO
+      agora` e pula a varredura e o teste de registradores com vários cores, avisando. Ação: usar a fonte
+      oficial de 27 W com cabo de 5 A, desligar dispositivos USB para testar, e só então repetir; os
+      números válidos continuam sendo os de 2,40 GHz acima.
+    - **Escala em paralelo no Pi 500, com a fonte oficial (2026-11-29; firmware: 38–43 °C, ARM
+      medido 2400 MHz, sem estrangulamento; calibração 2,40 GHz / 19,2 GMAC/s; leitura
+      22,5/20,5/18,7/16,4 GB/s; Lite 27,7 µs = 2,1%, Full 73,2 µs = 5,5% no bloco 64; somas
+      `iguais` em todas as configurações; registradores NEON íntegros em 4 processos):**
+
+      | Processos × Full | Total | Mediana do processo mais lento | % do orçamento |
+      |---|---|---|---|
+      | 1 × 4 | 4 | 298 µs | 22,4% |
+      | 2 × 4 | 8 | 298 µs | 22,3% |
+      | 4 × 1 | 4 | 73 µs | 5,5% |
+      | 4 × 2 | 8 | 1449 µs | **108,7%** |
+      | 4 × 4 | 16 | 3893 µs | **292%** |
+
+      Leitura: escala **perfeitamente** com 2 cores × 4 Full e com 4 cores × 1 Full (cada processo
+      tão rápido quanto sozinho), mas **desaba** (10 a 13×) com 4 processos de ≥ 2 Full. Não é CPU
+      (pico NEON e clock ok) nem FP (íntegro). Hipótese (NÃO confirmada): contenção no sistema de
+      memória quando 4 cores têm ~600 KB–1,2 MB cada (L2 de 512 KB por core, L3 compartilhado):
+      cada instância relia ~660 KB de pesos por chamada (4 amostras por passada) e copiava ~200 KB
+      de histórico por bloco. **Mudança feita (2026-11-29, falta medir no Pi):** janela deslizante
+      (`RING_BLOCKS = 8` em `nam/src/wavenet.rs`): o histórico só é copiado a cada 8 blocos, não a
+      cada bloco (−94% do tráfego do `memmove`). 7 testes no PC (inclui `many_window_rebases_match_oracle`)
+      e NEON × escalar sobre 6000 amostras no QEMU (cruza o fim da janela). Próximos passos se ainda
+      colapsar: bloquear 8 amostras por passada de pesos (metade do tráfego de pesos), compartilhar
+      os pesos entre instâncias do mesmo modelo, e mapear o precipício com mais configurações
+      (3×2, 2×3, 3×3...).
     - **Tecla 5 do menu (2026-11-28):** o `nambench` virou o app "NAM bench" (tecla 5 do D6, `5` no
       teclado); ícone gerado por `scripts/make-ui-icons.py`; sem argumentos mede só o Mesa; no
       fim mantém o resultado na tela até apertar Menu no D6 (ou `q`); `nowait` desliga a espera
