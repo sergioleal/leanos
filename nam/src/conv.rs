@@ -301,6 +301,242 @@ fn mac(acc_re: &mut [f32], acc_im: &mut [f32], xr: &[f32], xi: &[f32], hr: &[f32
     }
 }
 
+// ---------------------------------------------------------------------------------------
+// Convolucao NAO uniforme (para IRs longas: reverbs de sala)
+// ---------------------------------------------------------------------------------------
+
+/// Uma etapa da convolucao nao uniforme: particoes de `m` amostras (FFT de `2m` pontos) que
+/// cobrem as amostras da IR a partir de `q * m`, calculadas **uma vez a cada `m` amostras de
+/// entrada** (e nao a cada bloco), com o acumulo espalhado pelas chamadas do periodo anterior.
+///
+/// Causalidade: o bloco de saida `k` usa os quadros de entrada `G_{k-q-p}`, onde
+/// `G_j = FFT(x[(j-1)m, (j+1)m))`. Com `q >= 2`, todos ja existem um periodo antes, entao o
+/// acumulo de `Y_{k+1}` roda durante o periodo `k` e na fronteira so sobra a FFT inversa.
+struct Stage {
+    m: usize,
+    q: usize,
+    parts: usize,
+    bins: usize,
+    stride: usize,
+    /// Tamanho do anel de quadros (`parts + q + 1`).
+    ring: usize,
+    rfft: RealFft,
+    h_re: Vec<f32>,
+    h_im: Vec<f32>,
+    f_re: Vec<f32>,
+    f_im: Vec<f32>,
+    acc_re: Vec<f32>,
+    acc_im: Vec<f32>,
+    next_p: usize,
+    per_call: usize,
+    yblk: Vec<f32>,
+    frame: Vec<f32>,
+    y: Vec<f32>,
+    /// Chamadas (blocos base) por periodo: `m / b`.
+    pm: usize,
+}
+
+impl Stage {
+    /// `seg`: as amostras da IR cobertas por esta etapa (comecam em `q * m`).
+    fn new(seg: &[f32], b: usize, m: usize, q: usize) -> Stage {
+        assert!(q >= 2 && m % b == 0);
+        let bins = m + 1;
+        let stride = (bins + 3) & !3;
+        let parts = seg.len().div_ceil(m).max(1);
+        let ring = parts + q + 1;
+        let pm = m / b;
+        let mut rfft = RealFft::new(m);
+        let mut h_re = vec![0.0f32; parts * stride];
+        let mut h_im = vec![0.0f32; parts * stride];
+        let mut frame = vec![0.0f32; 2 * m];
+        for p in 0..parts {
+            frame.fill(0.0);
+            let s = &seg[(p * m).min(seg.len())..((p + 1) * m).min(seg.len())];
+            frame[..s.len()].copy_from_slice(s);
+            rfft.forward(&frame, &mut h_re[p * stride..][..bins], &mut h_im[p * stride..][..bins]);
+        }
+        Stage {
+            m,
+            q,
+            parts,
+            bins,
+            stride,
+            ring,
+            rfft,
+            h_re,
+            h_im,
+            f_re: vec![0.0; ring * stride],
+            f_im: vec![0.0; ring * stride],
+            acc_re: vec![0.0; stride],
+            acc_im: vec![0.0; stride],
+            next_p: parts, // nada a acumular antes da primeira fronteira
+            per_call: parts.div_ceil(pm),
+            yblk: vec![0.0; m],
+            frame,
+            y: vec![0.0; 2 * m],
+            pm,
+        }
+    }
+
+    fn memory_bytes(&self) -> usize {
+        4 * (self.h_re.len() + self.h_im.len() + self.f_re.len() + self.f_im.len())
+    }
+
+    fn reset(&mut self) {
+        self.f_re.fill(0.0);
+        self.f_im.fill(0.0);
+        self.acc_re.fill(0.0);
+        self.acc_im.fill(0.0);
+        self.yblk.fill(0.0);
+        self.next_p = self.parts;
+    }
+
+    /// Acumula as particoes `[from, to)` de `Y_target`.
+    fn accumulate(&mut self, from: usize, to: usize, target: i64) {
+        let (stride, ring) = (self.stride, self.ring as i64);
+        for p in from..to {
+            let j = target - self.q as i64 - p as i64;
+            let slot = j.rem_euclid(ring) as usize;
+            mac(
+                &mut self.acc_re,
+                &mut self.acc_im,
+                &self.f_re[slot * stride..][..stride],
+                &self.f_im[slot * stride..][..stride],
+                &self.h_re[p * stride..][..stride],
+                &self.h_im[p * stride..][..stride],
+            );
+        }
+    }
+
+    /// Chamada `c` (indice do bloco base). `hist`/`wpos`: entrada recebida ate agora (ANTES
+    /// do bloco desta chamada). Soma a contribuicao desta etapa em `out`.
+    fn step(&mut self, c: usize, b: usize, hist: &[f32], wpos: usize, out: &mut [f32]) {
+        let mask = hist.len() - 1;
+        let k = (c / self.pm) as i64;
+        if c % self.pm == 0 {
+            // (i) termina Y_k e transforma de volta: o bloco de saida do periodo k.
+            self.accumulate(self.next_p, self.parts, k);
+            let (bins, m) = (self.bins, self.m);
+            self.rfft.inverse(&self.acc_re[..bins], &self.acc_im[..bins], &mut self.y);
+            self.yblk.copy_from_slice(&self.y[m..]);
+            // (ii) quadro G_{k-1} = FFT das ultimas 2m amostras de entrada.
+            let start = wpos.wrapping_sub(2 * m);
+            for (i, f) in self.frame.iter_mut().enumerate() {
+                *f = hist[start.wrapping_add(i) & mask];
+            }
+            let slot = ((k - 1).rem_euclid(self.ring as i64)) as usize;
+            let stride = self.stride;
+            self.rfft.forward(&self.frame, &mut self.f_re[slot * stride..][..bins], &mut self.f_im[slot * stride..][..bins]);
+            // (iii) recomeca o acumulo (agora de Y_{k+1}).
+            self.acc_re.fill(0.0);
+            self.acc_im.fill(0.0);
+            self.next_p = 0;
+        }
+        let r = c % self.pm;
+        for (o, y) in out.iter_mut().zip(&self.yblk[r * b..(r + 1) * b]) {
+            *o += *y;
+        }
+        // Fatia do acumulo de Y_{k+1}, espalhada pelas chamadas deste periodo.
+        let to = (self.next_p + self.per_call).min(self.parts);
+        self.accumulate(self.next_p, to, k + 1);
+        self.next_p = to;
+    }
+}
+
+/// Convolucao nao uniforme de latencia zero para IRs longas: uma cabeca uniforme (as primeiras
+/// `16 b` amostras, particoes de `b`) e etapas de particoes de `4 b` e `16 b` para o resto.
+/// Cada etapa maior so processa seus dados a cada `m` amostras, entao o trafego de memoria por
+/// bloco cai ~10x em relacao a particoes uniformes (e o espectro longo deixa de varrer o cache
+/// a cada bloco). Em troca, ha um pequeno pico (uma FFT direta e uma inversa) na fronteira de
+/// cada periodo.
+pub struct LongConvolver {
+    b: usize,
+    head: Convolver,
+    stages: Vec<Stage>,
+    hist: Vec<f32>,
+    wpos: usize,
+    call: usize,
+    taps: usize,
+}
+
+impl LongConvolver {
+    pub fn new(ir: &[f32], b: usize) -> LongConvolver {
+        assert!(b.is_power_of_two() && b >= 4 && !ir.is_empty());
+        let head_taps = (16 * b).min(ir.len());
+        let head = Convolver::new(&ir[..head_taps], b);
+        let mut stages = Vec::new();
+        let mut off = 16 * b;
+        // (multiplo do bloco, maximo de particoes): 16b..48b com blocos de 4b; depois blocos de 16b.
+        for (mult, max_parts) in [(4usize, 8usize), (16, usize::MAX)] {
+            if off >= ir.len() {
+                break;
+            }
+            let m = mult * b;
+            debug_assert!(off % m == 0);
+            let parts = (ir.len() - off).div_ceil(m).min(max_parts);
+            let end = (off + parts * m).min(ir.len());
+            stages.push(Stage::new(&ir[off..end], b, m, off / m));
+            off += parts * m;
+        }
+        let max_m = stages.iter().map(|s| s.m).max().unwrap_or(b);
+        let cap = (2 * max_m + b).next_power_of_two();
+        LongConvolver { b, head, stages, hist: vec![0.0; cap], wpos: 0, call: 0, taps: ir.len() }
+    }
+
+    pub fn block_size(&self) -> usize {
+        self.b
+    }
+
+    pub fn taps(&self) -> usize {
+        self.taps
+    }
+
+    /// Particoes da cabeca + de cada etapa.
+    pub fn partitions(&self) -> usize {
+        self.head.partitions() + self.stages.iter().map(|s| s.parts).sum::<usize>()
+    }
+
+    pub fn memory_bytes(&self) -> usize {
+        self.head.memory_bytes() + self.stages.iter().map(|s| s.memory_bytes()).sum::<usize>() + 4 * self.hist.len()
+    }
+
+    pub fn reset(&mut self) {
+        self.head.reset();
+        for s in &mut self.stages {
+            s.reset();
+        }
+        self.hist.fill(0.0);
+        self.wpos = 0;
+        self.call = 0;
+    }
+
+    /// Processa exatamente um bloco de `b` amostras.
+    pub fn process_block(&mut self, input: &[f32], output: &mut [f32]) {
+        let b = self.b;
+        assert!(input.len() == b && output.len() == b);
+        self.head.process_block(input, output);
+        let (c, wpos) = (self.call, self.wpos);
+        for s in &mut self.stages {
+            s.step(c, b, &self.hist, wpos, output);
+        }
+        let mask = self.hist.len() - 1;
+        for (i, &x) in input.iter().enumerate() {
+            self.hist[(wpos + i) & mask] = x;
+        }
+        self.wpos = wpos + b;
+        self.call = c + 1;
+    }
+
+    /// Processa `input` (tamanho multiplo de `b`) em blocos.
+    pub fn process(&mut self, input: &[f32], output: &mut [f32]) {
+        let b = self.b;
+        assert!(input.len() == output.len() && input.len() % b == 0);
+        for (i, o) in input.chunks_exact(b).zip(output.chunks_exact_mut(b)) {
+            self.process_block(i, o);
+        }
+    }
+}
+
 /// Uma IR convertida por `scripts/ir2nbi.py`: mono, f32, na taxa `sample_rate`.
 ///
 /// Formato `.nbi` (little-endian): `"NAMI"`, `u32` versao (1), `u32` taxa, `u32` n, `f32[n]`.

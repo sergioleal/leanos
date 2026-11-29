@@ -3,7 +3,7 @@
 //!
 //! O oraculo e a convolucao direta em f64 sobre o sinal inteiro.
 
-use nam::{Convolver, Error, Ir};
+use nam::{Convolver, Error, Ir, LongConvolver};
 
 struct Lcg(u64);
 impl Lcg {
@@ -191,4 +191,88 @@ fn converted_wav_irs_match_numpy_reference() {
     if checked == 0 {
         println!("(IRs reais ausentes em models/ir: teste pulado)");
     }
+}
+
+// ---- convolucao nao uniforme (LongConvolver) ---------------------------------------------
+
+fn run_long(ir: &[f32], x: &[f32], b: usize) -> Vec<f32> {
+    let mut c = LongConvolver::new(ir, b);
+    let mut y = vec![0.0f32; x.len()];
+    c.process(x, &mut y);
+    y
+}
+
+#[test]
+fn long_delta_ir_delays_the_input_across_every_stage_boundary() {
+    // 1024 = fim da cabeca; 3072 = fim da etapa de 256; os vizinhos pegam os limites das particoes.
+    let x = noise(8192 + 4096, 21);
+    for d in [0usize, 1, 63, 64, 65, 255, 256, 1023, 1024, 1025, 1279, 1280, 3071, 3072, 3073, 4095, 4096, 5000, 8000] {
+        let mut ir = vec![0.0f32; d + 1];
+        ir[d] = 1.0;
+        let y = run_long(&ir, &x, 64);
+        for t in 0..x.len() {
+            let want = if t >= d { x[t - d] } else { 0.0 };
+            assert!((y[t] - want).abs() < 2e-5, "d={d} t={t}: {} contra {want}", y[t]);
+        }
+    }
+}
+
+#[test]
+fn long_matches_direct_convolution_for_many_ir_lengths() {
+    let x = noise(12288, 22);
+    for len in [1usize, 100, 1024, 1025, 1500, 3071, 3072, 3073, 5000, 9000, 20000] {
+        let ir = decaying_ir(len, 100 + len as u64);
+        check(&run_long(&ir, &x, 64), &direct(&ir, &x), &format!("IR de {len} amostras"));
+    }
+}
+
+#[test]
+fn long_matches_the_uniform_convolver_on_a_two_second_room() {
+    let x = noise(24576, 23);
+    let ir = decaying_ir(96000, 24);
+    let uniform = run(&ir, &x, 64);
+    let long = run_long(&ir, &x, 64);
+    let peak = uniform.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1.0);
+    let worst = uniform.iter().zip(&long).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+    assert!(worst < 2e-4 * peak, "erro maximo {worst:e} (pico {peak})");
+}
+
+#[test]
+fn long_works_with_other_block_sizes() {
+    let x = noise(16384, 25);
+    let ir = decaying_ir(20000, 26);
+    let want = direct(&ir, &x);
+    for b in [32usize, 128] {
+        check(&run_long(&ir, &x, b), &want, &format!("bloco {b}"));
+    }
+}
+
+#[test]
+fn long_process_in_one_call_or_block_by_block_gives_the_same() {
+    let x = noise(8192, 27);
+    let ir = decaying_ir(7000, 28);
+    let whole = run_long(&ir, &x, 64);
+    let mut c = LongConvolver::new(&ir, 64);
+    let mut y = vec![0.0f32; x.len()];
+    for (i, o) in x.chunks(64).zip(y.chunks_mut(64)) {
+        c.process_block(i, o);
+    }
+    assert_eq!(whole, y);
+}
+
+#[test]
+fn long_reset_clears_the_history_and_reports_sizes() {
+    let x = noise(4096, 29);
+    let ir = decaying_ir(9000, 30);
+    let mut c = LongConvolver::new(&ir, 64);
+    let mut a = vec![0.0f32; 4096];
+    c.process(&x, &mut a);
+    c.reset();
+    let mut b = vec![0.0f32; 4096];
+    c.process(&x, &mut b);
+    assert_eq!(a, b, "depois do reset o resultado tem de repetir");
+    assert_eq!(c.taps(), 9000);
+    assert_eq!(c.block_size(), 64);
+    assert!(c.partitions() < 9000_usize.div_ceil(64), "menos particoes que a convolucao uniforme");
+    assert!(c.memory_bytes() > 0);
 }

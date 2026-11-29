@@ -2,7 +2,7 @@
 //! (reverb de sala em paralelo) -> volume. Mono, em blocos de `BLOCK` amostras, sem latencia
 //! alem do bloco.
 
-use crate::conv::Convolver;
+use crate::conv::{Convolver, LongConvolver};
 use crate::fx::{Eq, Gain, Gate};
 use crate::Nam;
 use alloc::vec;
@@ -18,7 +18,7 @@ pub struct Chain {
     nam: Nam,
     cab: Option<Convolver>,
     eq: Eq,
-    room: Option<Convolver>,
+    room: Option<LongConvolver>,
     room_mix: f32,
     out_gain: Gain,
     a: Vec<f32>,
@@ -66,7 +66,7 @@ impl Chain {
             let e: f64 = h.iter().map(|&v| v as f64 * v as f64).sum();
             let s = if e > 0.0 { (1.0 / crate::fx::sqrt(e)) as f32 } else { 1.0 };
             let scaled: Vec<f32> = h.iter().map(|&v| v * s).collect();
-            Convolver::new(&scaled, BLOCK)
+            LongConvolver::new(&scaled, BLOCK)
         });
         self.room_mix = crate::fx::db_to_lin(mix_db);
     }

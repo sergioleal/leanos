@@ -762,6 +762,53 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       no início e blocos grandes na cauda, o que reduz ~10× o tráfego por bloco), espectros em f16,
       sala mais curta (≤ 0,5 s) ou reverb a meia taxa (24 kHz); e medir a combinação com a caixa longa.
       O ganho de entrada, o gate e o volume não pesam (todos juntos < 3 µs por cadeia).
+    - **Sala não uniforme: `LongConvolver` (2026-11-29; implementada, 16 testes de convolução ok no PC;
+      falta medir no Pi):** cabeça uniforme (as primeiras 16 partições de 64 = 1024 taps) + etapa de
+      partições de 256 (8 partições, taps 1024–3072) + etapa de partições de 1024 (o resto). Cada etapa
+      maior calcula **uma vez a cada `m` amostras** (a de 1024: a cada 16 blocos), com o acúmulo
+      `Y_{k+1} = Σ H_p · G_{k+1−q−p}` espalhado pelas chamadas do período anterior (as partições da
+      etapa começam em `q·m` com `q ≥ 2`, então todos os quadros de entrada já existem um período
+      antes): na fronteira só sobram **uma FFT direta e uma inversa** (pico previsto ~25–40 µs a cada
+      16 blocos). Latência zero, igual ao uniforme. Para 96.000 taps são ~125 partições em vez de 1500
+      (≈ 13× menos multiplicações complexas por bloco, e o espectro de 1,6 MB passa a ser tocado a cada
+      16 blocos, não a cada bloco). Testes: IR em delta em todos os atrasos de fronteira (0, 63–65, 255,
+      256, 1023–1025, 1279, 1280, 3071–3073, 4095, 4096, 5000, 8000), convolução direta em f64 de 1 a
+      20.000 amostras, igual ao convolver uniforme numa sala de 2 s (erro < 2e-4 do pico), blocos de 32 e
+      128, bloco a bloco = tudo de uma vez, reset. `Chain::set_room`, o modo B/C do `nambench` e a tabela de IR
+      (agora **uniforme × não uniforme, com pior caso**) usam o novo convolver. Itens a medir no Pi: custo
+      da sala de 2 s, o **pior caso** (picos nas fronteiras) e as cadeias B/C em 2×4.
+    - **RESULTADO da sala não uniforme no Pi 500 (2026-11-29; firmware 38–50 °C / 2400 MHz / sem
+      estrangulamento; somas `iguais`; FP íntegro; IRs reais; orçamento 1333 µs; mediana / pior em µs):**
+
+      | IR por bloco de 64 | Uniforme | **Não uniforme** |
+      |---|---|---|
+      | 2400 taps (50 ms) | 4,7 / 4,8 (0,4%) | 4,3 / 20,1 (0,3%) |
+      | 9600 taps (200 ms) | 11,9 / 13,6 (0,9%) | 5,1 / 86,3 (0,4%) |
+      | 48.000 taps (1 s) | 48,7 / 51,9 (3,7%) | 7,0 / 87,4 (0,5%) |
+      | **96.000 taps (2 s)** | 94,9 / 98,6 (7,1%) | **9,4 / 88,2 (0,7% / 6,6%)** |
+
+      **A mediana cai 10×** (sala de 2 s: 95 → 9,4 µs); o **pior caso é ~88 µs**, o pico da fronteira da
+      etapa de 1024 (uma FFT direta e uma inversa a cada 16 blocos), igual ao custo médio do uniforme mas
+      só de vez em quando (6,6% do orçamento).
+
+      | Cadeia completa (caixa 3960 taps + sala 2 s) | 1×1 | **2×4 = 8 cadeias** | 4×2 |
+      |---|---|---|---|
+      | A: gate + NAM + caixa + EQ + volume | 82,0 / 83,0 (6,2%) | 452 / 1071 (33,9% / 80,4%) | 1315 / 2067 (98,6% / 155%) |
+      | B: A + sala própria por cadeia | 92,3 / 171,9 (6,9% / 12,9%) | 1034 / 2102 (77,6% / 157,7%) | 1832 / 3110 (137% / 233%) |
+      | **C: A + uma sala por processo** | 92,4 / 172,5 (6,9% / 12,9%) | **609,6 / 1065,6 (45,7% / 79,9%)** | 1632 / 2500 (122% / 188%) |
+
+      **O modo C cabe:** 8 NAM Full, cada um com a sua IR de caixa real, mais uma sala de 2 s por processo
+      (alimentada pela soma das cadeias), a **45,7% da mediana** em 2 cores (antes, com sala uniforme,
+      119%): a convolução não uniforme resolveu a sala. O modo B (sala própria em cada cadeia) continua
+      não cabendo (pior 157,7%); em 4 cores é sempre pior (usar 2 cores).
+      **Achado novo (pior caso):** com 2 processos o pior caso é **2–2,4× a mediana mesmo sem sala** (A 2×4:
+      452 → 1071 µs; C 2×4: 610 → 1066 µs), enquanto 1×1 quase não tem jitter (82 / 83). As medições
+      anteriores do NAM mostravam só a mediana, então esse jitter nunca tinha aparecido. A hipótese (não
+      confirmada) é a interferência de threads periódicas do kernel/UI (barra de status a 1 Hz, varredura
+      USB, ticks) que o escalonador round-robin, sem afinidade nem prioridade, deixa rodar nos cores de
+      áudio. **O critério antigo (pior caso < 50%) NÃO é atendido em 2×4** (pior ≈ 80%): para áudio
+      sem estouro é preciso **reservar cores para o áudio** (afinidade/prioridade no escalonador,
+      item "tempo real suave" dos pré-requisitos do R2) e medir de novo; o resto do R2.7 está cumprido.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

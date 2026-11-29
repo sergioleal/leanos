@@ -23,7 +23,7 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
 use nam::fx::{Band, BandKind, Eq, Gate};
-use nam::{Chain, Convolver, Ir, Nam};
+use nam::{Chain, Convolver, Ir, LongConvolver, Nam};
 use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
 
@@ -373,34 +373,43 @@ fn synth_ir(n: usize, seed: u64) -> Vec<f32> {
         .collect()
 }
 
-/// Custo da convolucao (FFT por particoes de 64) por tamanho de IR, bloco de 64 amostras.
-fn ir_bench(f: u64, runs: usize) {
-    println!("--- IR: convolucao por particoes de 64 (FFT); custo por bloco de 64 amostras");
-    println!("  taps     ms  particoes  mem(KB)  mediana(us)  pior(us)  % orcamento (mediana / pior)");
+/// Mede `runs` chamadas de um bloco de 64 amostras: (mediana, pior) em us.
+fn time_conv(mut proc_block: impl FnMut(&[f32], &mut [f32]), f: u64, runs: usize) -> (f64, f64) {
     let input = test_input(64);
     let mut out = vec![0.0f32; 64];
     let mut dt = vec![0u32; runs];
+    for _ in 0..80 {
+        proc_block(&input, &mut out);
+    }
+    for d in dt.iter_mut() {
+        let t0 = ticks();
+        proc_block(&input, &mut out);
+        *d = (ticks() - t0) as u32;
+    }
+    dt.sort_unstable();
+    let us = |t: u32| t as f64 * 1e6 / f as f64;
+    (us(dt[runs / 2]), us(dt[runs - 1]))
+}
+
+/// Custo da convolucao por tamanho de IR: particoes uniformes de 64 contra a convolucao nao
+/// uniforme (cabeca de 64 + etapas de 256 e 1024), por bloco de 64 amostras.
+fn ir_bench(f: u64, runs: usize) {
+    println!("--- IR por bloco de 64: UNIFORME (particoes de 64) x NAO UNIFORME (cabeca 64 + etapas 256/1024)");
+    println!("  taps     ms | uniforme: mem(KB) med/pior(us)  % | nao uniforme: mem(KB) med/pior(us)  %");
     let budget = 64.0 * 1e6 / 48000.0;
-    for taps in [1152usize, 2400, 9600, 48000, 96000] {
-        let mut c = Convolver::new(&synth_ir(taps, 5), 64);
-        for _ in 0..50 {
-            c.process_block(&input, &mut out);
-        }
-        for d in dt.iter_mut() {
-            let t0 = ticks();
-            c.process_block(&input, &mut out);
-            *d = (ticks() - t0) as u32;
-        }
-        dt.sort_unstable();
-        let us = |t: u32| t as f64 * 1e6 / f as f64;
-        let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
+    for taps in [2400usize, 9600, 48000, 96000] {
+        let ir = synth_ir(taps, 5);
+        let mut u = Convolver::new(&ir, 64);
+        let (um, uw) = time_conv(|i, o| u.process_block(i, o), f, runs);
+        let mut l = LongConvolver::new(&ir, 64);
+        let (lm, lw) = time_conv(|i, o| l.process_block(i, o), f, runs);
         println!(
-            "  {taps:>6} {:>5.0}  {:>9}  {:>7}  {med:>11.1}  {worst:>8.1}  {:>6.1}% / {:>5.1}%",
+            "  {taps:>6} {:>5.0} | {:>7} {um:>6.1}/{uw:>6.1} {:>5.1}% | {:>7} {lm:>6.1}/{lw:>6.1} {:>5.1}%",
             taps as f64 / 48.0,
-            c.partitions(),
-            c.memory_bytes() / 1024,
-            100.0 * med / budget,
-            100.0 * worst / budget
+            u.memory_bytes() / 1024,
+            100.0 * um / budget,
+            l.memory_bytes() / 1024,
+            100.0 * lm / budget
         );
     }
 }
@@ -466,7 +475,7 @@ fn load_ir(path: &str) -> Option<Vec<f32>> {
 /// compartilhada por processo (alimentada pela soma das cadeias).
 struct Rig {
     chains: Vec<Chain>,
-    shared: Option<Convolver>,
+    shared: Option<LongConvolver>,
 }
 
 fn make_rig(model: &Model, k: usize, mode: usize, cab: &[f32], room: &[f32]) -> Rig {
@@ -494,7 +503,7 @@ fn make_rig(model: &Model, k: usize, mode: usize, cab: &[f32], room: &[f32]) -> 
         let e: f32 = room.iter().map(|v| v * v).sum();
         let s = (1.0 / nam::fx::sqrt(e.max(1e-12) as f64)) as f32 * 0.25; // norma L2 = 1, misturada a ~ -12 dB
         let scaled: Vec<f32> = room.iter().map(|v| v * s).collect();
-        Convolver::new(&scaled, 64)
+        LongConvolver::new(&scaled, 64)
     });
     Rig { chains, shared }
 }
@@ -560,7 +569,7 @@ fn real_chain_sweep(path: &str, f: u64, runs: usize) {
         cab.len() as f64 / 48.0
     );
     println!("    sala: {} taps = {:.1} s. modo: A = so caixa; B = sala propria por cadeia; C = uma sala por processo", room.len(), room.len() as f64 / 48000.0);
-    println!("  modo  procs x cadeias = total  mediana(us)  % do orcamento  somas");
+    println!("  modo  procs x cadeias = total  mediana/pior(us)       % do orcamento (med / pior)  somas");
     for (mode, tag) in [(0usize, 'A'), (1, 'B'), (2, 'C')] {
         let mut rig = make_rig(&m, 4, mode, &cab, &room);
         for (par, inst) in [(1usize, 1usize), (2, 4), (4, 2)] {
@@ -579,20 +588,21 @@ fn real_chain_sweep(path: &str, f: u64, runs: usize) {
                 }
             }
             let mine = run_rig(&mut rig, inst, runs, f, go);
-            let (mut worst, mut bad, mut lost) = (mine.med, mine.sum != alone.sum, 0);
+            let (mut med, mut worst, mut bad, mut lost) = (mine.med, mine.worst, mine.sum != alone.sum, 0);
             for p in pids {
                 match ulib::wait(p) {
                     Some(c) if c >= 0 => {
-                        worst = worst.max((c % 1_000_000_000) as f64);
-                        bad |= c >= 1_000_000_000;
+                        med = med.max((c % 100_000) as f64);
+                        worst = worst.max(((c / 100_000) % 10_000) as f64);
+                        bad |= c >= 1_000_000_000_000;
                     }
                     _ => lost += 1,
                 }
             }
             println!(
-                "   {tag}     {par} x {inst:>2}    = {:>2}   {:>11.1}   {:>12.1}%    {}{}",
+                "   {tag}     {par} x {inst:>2}    = {:>2}   {med:>8.1} / {worst:>7.1}   {:>6.1}% / {:>6.1}%   {}{}",
                 par * inst,
-                worst,
+                100.0 * med / budget,
                 100.0 * worst / budget,
                 if bad { "DIFERENTES" } else { "iguais" },
                 if lost > 0 { " (processo perdido)" } else { "" }
@@ -738,7 +748,8 @@ fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64,
         let mut r = make_rig(&m, inst, mode, &cab, &room);
         let st = run_rig(&mut r, inst, runs, f, go);
         let bad = refsum.is_some_and(|x| x != st.sum);
-        ulib::exit(st.med as i64 + if bad { 1_000_000_000 } else { 0 });
+        // mediana (us, ate 99.999) + 100.000 * pior caso (us, ate 9.999) + 1e12 se a soma diferir
+        ulib::exit((st.med as i64).min(99_999) + 100_000 * (st.worst as i64).min(9_999) + if bad { 1_000_000_000_000 } else { 0 });
     }
     let (m, src) = load_or_synth(path);
     let mut insts = make_insts_ring(&m, inst, ring);

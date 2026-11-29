@@ -21,7 +21,7 @@ pub mod fx;
 mod wavenet;
 
 pub use chain::Chain;
-pub use conv::{Convolver, Ir};
+pub use conv::{Convolver, Ir, LongConvolver};
 pub use format::{Error, Model, SubSpec};
 pub use wavenet::WaveNet;
 
