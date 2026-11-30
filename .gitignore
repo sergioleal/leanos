@@ -13,3 +13,4 @@ scripts/__pycache__/
 /sdcard/firmware/
 /plugins/*/target
 /rigpkg/target
+/sdcard/files/pb/
