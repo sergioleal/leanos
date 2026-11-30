@@ -132,6 +132,8 @@ fn scene() -> &'static mut Scene {
 static FRAME: AtomicU32 = AtomicU32::new(0);
 static ACTIVE: AtomicUsize = AtomicUsize::new(1);
 static DONE: AtomicU32 = AtomicU32::new(0);
+/// Próxima linha ainda não pega por nenhuma thread (fila dinâmica: quem acaba primeiro pega mais linhas).
+static NEXT_ROW: AtomicUsize = AtomicUsize::new(0);
 static QUIT: AtomicU32 = AtomicU32::new(0);
 static OUT_PTR: AtomicUsize = AtomicUsize::new(0);
 static STACKS: [Stack<65536>; WORKERS] = [const { Stack::new() }; WORKERS];
@@ -233,14 +235,17 @@ fn trace(sc: &Scene, mut o: V, mut d: V) -> u32 {
 }
 
 /// Renderiza as linhas `y` (em blocos de `scale`) com `y % n == id`, direto no buffer da biblioteca gráfica.
-fn render_rows(id: usize, n: usize) {
+fn render_rows() {
     let sc = scene();
     let out = OUT_PTR.load(Relaxed) as *mut u32;
     let (w, h, s) = (sc.w, sc.h, sc.scale);
     let (cw, ch) = (w.div_ceil(s), h.div_ceil(s));
     let half = 14746i64; // 0,9 * Q: campo de visão
-    let mut y = id;
-    while y < ch {
+    loop {
+        let y = NEXT_ROW.fetch_add(1, Relaxed);
+        if y >= ch {
+            break;
+        }
         let sy = -((2 * y as i64 + 1 - ch as i64) * half) / ch as i64;
         let ydir = add(sc.f, scale(sc.u, sy));
         for x in 0..cw {
@@ -260,7 +265,6 @@ fn render_rows(id: usize, n: usize) {
                 }
             }
         }
-        y += n;
     }
 }
 
@@ -270,16 +274,24 @@ fn worker(id: usize) {
     loop {
         let f = FRAME.load(Acquire);
         if f == seen {
-            ulib::yield_now();
+            // Gira um pouco antes de ceder o núcleo (o próximo quadro costuma vir em poucos µs).
+            for _ in 0..300 {
+                if FRAME.load(Relaxed) != seen {
+                    break;
+                }
+                core::hint::spin_loop();
+            }
+            if FRAME.load(Acquire) == seen {
+                ulib::yield_now();
+            }
             continue;
         }
         seen = f;
         if QUIT.load(Relaxed) != 0 {
             break;
         }
-        let n = ACTIVE.load(Relaxed);
-        if id < n {
-            render_rows(id, n);
+        if id < ACTIVE.load(Relaxed) {
+            render_rows();
         }
         DONE.fetch_add(1, Release);
     }
@@ -363,11 +375,18 @@ impl Ray {
         let n = self.threads;
         ACTIVE.store(n, Relaxed);
         DONE.store(0, Relaxed);
+        NEXT_ROW.store(0, Relaxed);
         FRAME.fetch_add(1, Release); // acorda as auxiliares
-        render_rows(0, n);
+        render_rows();
         // Espera as auxiliares (todas contam, participem ou não).
+        let mut spins = 0u32;
         while (DONE.load(Acquire) as usize) < self.spawned {
-            ulib::yield_now();
+            spins += 1;
+            if spins > 300 {
+                ulib::yield_now();
+            } else {
+                core::hint::spin_loop();
+            }
         }
         let _ = sc;
     }
