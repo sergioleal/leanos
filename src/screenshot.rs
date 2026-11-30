@@ -8,7 +8,7 @@
 //!     (não a tela ao vivo: o texto de status do app não entra no arquivo);
 //!   - a gravação é feita em etapas (`begin`, `step`..., `finish`) para não prender
 //!     as interrupções por segundos: cada etapa grava até 64 KiB.
-//! O arquivo é "SCRnnnnn.BMP" na raiz do cartão.
+//! O arquivo é "scrnnnnn.bmp" na raiz do cartão.
 
 use crate::sync::SpinLock;
 use crate::{console, fs};
@@ -142,7 +142,7 @@ fn bmp_fill(offset: usize, buf: &mut [u8]) {
 pub fn begin() -> Result<usize, &'static str> {
     let (w, h) = size().ok_or("nao ha tela guardada")?;
     let total = bmp_size(w, h);
-    fs::create_begin(crate::task::current_id(), "SCR", "BMP", total).map_err(|e| {
+    fs::create_begin(crate::task::current_id(), "scr", "bmp", total).map_err(|e| {
         set_error(e);
         e
     })?;
@@ -157,7 +157,7 @@ pub fn step() -> Result<(usize, usize), &'static str> {
     })
 }
 
-/// Etapa 3: conclui. Retorna o número do arquivo (SCR00007.BMP -> 7).
+/// Etapa 3: conclui. Retorna o número do arquivo (scr00007.bmp -> 7).
 pub fn finish() -> Result<u32, &'static str> {
     fs::create_finish(crate::task::current_id()).map_err(|e| {
         set_error(e);

@@ -60,7 +60,7 @@ fn capture() {
         last = pct;
     });
     match result {
-        Ok(n) => println!(" [screenshot] salvo: SCR{n:05}.BMP (na raiz do cartao)"),
+        Ok(n) => println!(" [screenshot] salvo: scr{n:05}.bmp (na raiz do cartao)"),
         Err(e) => {
             let mut buf = [0u8; 128];
             let detail = ulib::screen_error(&mut buf);

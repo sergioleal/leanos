@@ -8,7 +8,7 @@
 //! Linguagem: variáveis (`NOME=valor`, `$NOME`, `${NOME}`, `$?`, `$#`, `$0..$9`, `$PWD`), aspas
 //! (`'literal'`, `"com $variaveis"`, `\` escapa), comandos separados por `;`, `&&` e `||`,
 //! `test`, `for V in a b c do comando` (numa linha) e scripts (`source ARQ args` ou `ARQ.SH`).
-//! Na primeira abertura depois do boot roda o /INIT.SH, se existir.
+//! Na primeira abertura depois do boot roda o /init.sh, se existir.
 //! Teclas: Tab completa (comandos, arquivos, variáveis; Tab de novo lista), Backspace apaga,
 //! setas cima/baixo navegam no histórico, Ctrl+C cancela a linha (e interrompe um script),
 //! Ctrl+L limpa a tela.
@@ -18,7 +18,6 @@
 use ulib::app::{self, Deck};
 use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
-use ulib::util::starts_with_ci;
 use ulib::{print, println};
 
 ulib::entry!(main);
@@ -33,9 +32,10 @@ const SCRIPT_MAX: usize = 4096;
 const STATE_VERSION: u32 = 2;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 27] = [
+const BUILTINS: [&str; 33] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
+    "mkdir", "rm", "mv", "cp", "touch", "write",
 ];
 
 #[derive(Clone, Copy)]
@@ -109,9 +109,9 @@ fn main() {
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (S-F3, ou o comando exit).");
-    // Primeira abertura depois do boot: roda o /INIT.SH (se existir) para montar o ambiente.
-    if !restored && ulib::fs::stat("/INIT.SH").is_some() {
-        sh.run_script("/INIT.SH", "");
+    // Primeira abertura depois do boot: roda o /init.sh (se existir) para montar o ambiente.
+    if !restored && ulib::fs::stat("/init.sh").is_some() {
+        sh.run_script("/init.sh", "");
     }
     loop {
         let line = sh.edit_line(true, "");
@@ -122,6 +122,16 @@ fn main() {
     }
 }
 
+/// "dir" + "/" + "nome" (sem repetir a barra).
+fn alloc_join(dir: &str, name: &str) -> Text<256> {
+    let mut t = Text::<256>::from_str(dir);
+    if !dir.ends_with('/') {
+        t.push_str("/");
+    }
+    t.push_str(name);
+    t
+}
+
 fn valid_name(n: &str) -> bool {
     let mut it = n.bytes();
     matches!(it.next(), Some(c) if c.is_ascii_alphabetic() || c == b'_')
@@ -129,14 +139,6 @@ fn valid_name(n: &str) -> bool {
         && it.all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
-fn lower(s: &str) -> Text<16> {
-    let mut t = Text::<16>::new();
-    for c in s.chars() {
-        let mut b = [0u8; 4];
-        t.push_str(c.to_ascii_lowercase().encode_utf8(&mut b));
-    }
-    t
-}
 
 /// Pega o próximo comando simples (até `;`, `&&` ou `||` fora de aspas). Retorna (comando, o que o
 /// liga ao seguinte, resto). Um `for` leva a linha inteira (o corpo dele pode ter `;`).
@@ -184,7 +186,7 @@ impl Shell {
             depth: 0,
         };
         sh.cwd.push_str("/");
-        sh.set_var("PATH", "/BIN");
+        sh.set_var("PATH", "/bin");
         sh.set_var("HOME", "/");
         sh
     }
@@ -427,14 +429,13 @@ impl Shell {
                 for b in BUILTINS {
                     f(b);
                 }
-                let path = self.get_var("PATH").unwrap_or("/BIN");
+                let path = self.get_var("PATH").unwrap_or("/bin");
                 for dir in path.split(':').filter(|d| !d.is_empty()) {
                     let mut buf = [0u8; 2048];
                     let Some(list) = ulib::readdir(dir, &mut buf) else { continue };
                     for name in list.lines() {
-                        let l = lower(name);
-                        if !BUILTINS.contains(&l.as_str()) && !l.as_str().ends_with('/') {
-                            f(l.as_str());
+                        if !BUILTINS.contains(&name) && !name.ends_with('/') {
+                            f(name);
                         }
                     }
                 }
@@ -469,9 +470,9 @@ impl Shell {
         let dir_part = Text::<128>::from_str(if kind == Kind::Path { &text[ws..from] } else { "" });
         let prefix = Text::<LINE>::from_str(&text[from..]);
 
-        let (mut count, mut first, mut common) = (0usize, Text::<24>::new(), Text::<24>::new());
+        let (mut count, mut first, mut common) = (0usize, Text::<256>::new(), Text::<256>::new());
         self.each_candidate(kind, dir_part.as_str(), &mut |name| {
-            if !starts_with_ci(name, prefix.as_str()) {
+            if !name.starts_with(prefix.as_str()) {
                 return;
             }
             if count == 0 {
@@ -503,7 +504,7 @@ impl Shell {
             println!();
             let mut col = 0;
             self.each_candidate(kind, dir_part.as_str(), &mut |name| {
-                if starts_with_ci(name, prefix.as_str()) {
+                if name.starts_with(prefix.as_str()) {
                     print!("{name:<16}");
                     col += 1;
                     if col == 5 {
@@ -722,6 +723,7 @@ impl Shell {
             "reboot" => ulib::reboot(),
             "poweroff" => ulib::poweroff(),
             "exit" => return Flow::Exit(rest.parse().unwrap_or(self.status)),
+            "mkdir" | "touch" | "rm" | "mv" | "cp" | "write" => self.cmd_files(cmd, rest),
             "set" | "env" => self.cmd_set(rest),
             "unset" => {
                 for name in rest.split_whitespace() {
@@ -765,6 +767,86 @@ impl Shell {
         };
         self.status = if ok { 0 } else { 1 };
         Flow::Next
+    }
+
+    /// Comandos de arquivo: mkdir, touch, rm [-r], mv, cp, write ARQ texto.
+    fn cmd_files(&self, cmd: &str, rest: &str) -> bool {
+        let fail = |what: &str| {
+            let mut buf = [0u8; 96];
+            println!("{cmd}: {what}: {}", ulib::fs::error(&mut buf));
+            false
+        };
+        let (a, b) = rest.split_once(' ').map(|(x, y)| (x, y.trim())).unwrap_or((rest, ""));
+        match cmd {
+            "write" => {
+                // write ARQ texto...: cria o arquivo (ou troca o conteúdo) com o texto e uma quebra de linha.
+                if a.is_empty() {
+                    println!("uso: write ARQUIVO [texto]");
+                    return false;
+                }
+                let mut data = Text::<256>::from_str(b);
+                data.push_str("\n");
+                ulib::fs::write(self.resolve(a).as_str(), data.as_bytes()) || fail(a)
+            }
+            "touch" => {
+                let path = self.resolve(a);
+                a.is_empty() && { println!("uso: touch ARQUIVO"); true }
+                    || ulib::fs::stat(path.as_str()).is_some()
+                    || ulib::fs::write(path.as_str(), b"") || fail(a)
+            }
+            "mkdir" => {
+                if a.is_empty() {
+                    println!("uso: mkdir PASTA");
+                    return false;
+                }
+                ulib::fs::mkdir(self.resolve(a).as_str()) || fail(a)
+            }
+            "rm" => {
+                // rm ARQ  |  rm -r PASTA (apaga a pasta e tudo dentro)
+                let (recursive, target) = if a == "-r" { (true, b) } else { (false, rest) };
+                if target.is_empty() {
+                    println!("uso: rm [-r] ARQUIVO");
+                    return false;
+                }
+                let path = self.resolve(target);
+                if recursive { self.rm_tree(path.as_str(), 0) } else { ulib::fs::remove(path.as_str()) || fail(target) }
+            }
+            "mv" | "cp" => {
+                if a.is_empty() || b.is_empty() {
+                    println!("uso: {cmd} ORIGEM DESTINO");
+                    return false;
+                }
+                let (src, mut dst) = (self.resolve(a), self.resolve(b));
+                // Destino é uma pasta: coloca dentro dela, com o mesmo nome.
+                if let Some((_, true)) = ulib::fs::stat(dst.as_str()) {
+                    let name = src.as_str().rsplit('/').next().unwrap_or("");
+                    dst = self.resolve(alloc_join(dst.as_str(), name).as_str());
+                }
+                let ok = if cmd == "mv" { ulib::fs::rename(src.as_str(), dst.as_str()) } else { ulib::fs::copy(src.as_str(), dst.as_str()) };
+                ok || fail(a)
+            }
+            _ => false,
+        }
+    }
+
+    /// Apaga uma pasta e tudo dentro dela.
+    fn rm_tree(&self, path: &str, depth: usize) -> bool {
+        if depth > DEPTH_MAX {
+            println!("rm: pastas aninhadas demais");
+            return false;
+        }
+        if let Some((_, true)) = ulib::fs::stat(path) {
+            let mut buf = [0u8; 2048];
+            let Some(list) = ulib::fs::list(path, &mut buf) else { return false };
+            for line in list.lines() {
+                let Some((name, _)) = line.split_once('\t') else { continue };
+                let child = alloc_join(path, name.trim_end_matches('/'));
+                if !self.rm_tree(child.as_str(), depth + 1) {
+                    return false;
+                }
+            }
+        }
+        ulib::fs::remove(path)
     }
 
     /// `set` sem argumentos lista as variáveis; `set NOME=valor` cria uma.
@@ -912,7 +994,7 @@ impl Shell {
 
     /// Roda um programa ou script: procura em cada pasta de $PATH (ou no caminho dado).
     fn run_program(&mut self, cmd: &str, args: &str, background: bool) -> Flow {
-        let is_script = |name: &str| name.len() > 3 && name[name.len() - 3..].eq_ignore_ascii_case(".sh");
+        let is_script = |name: &str| name.ends_with(".sh");
         if cmd.contains('/') {
             let path = self.resolve(cmd);
             if is_script(cmd) {
@@ -924,7 +1006,7 @@ impl Shell {
             let path = self.resolve(cmd);
             return self.finish_script(path.as_str(), args);
         }
-        let paths = Text::<64>::from_str(self.get_var("PATH").unwrap_or("/BIN"));
+        let paths = Text::<64>::from_str(self.get_var("PATH").unwrap_or("/bin"));
         for dir in paths.as_str().split(':').filter(|d| !d.is_empty()) {
             let mut p = Text::<128>::from_str(dir);
             if !dir.ends_with('/') {
@@ -934,8 +1016,8 @@ impl Shell {
             if let Some(pid) = ulib::spawn(p.as_str(), args) {
                 return self.after_spawn(cmd, pid, background);
             }
-            // NOME.SH em PATH: um script como se fosse um comando.
-            p.push_str(".SH");
+            // nome.sh em PATH: um script como se fosse um comando.
+            p.push_str(".sh");
             if ulib::fs::stat(p.as_str()).is_some() {
                 return self.finish_script(p.as_str(), args);
             }
@@ -989,16 +1071,18 @@ fn help() {
     println!("  reboot        reinicia                  poweroff     desliga");
     println!("  lsusb         lista os dispositivos USB dmesg [N]    mensagens do kernel (boot, USB)");
     println!("  audio [S] [HZ] toca uma senoide pela saida USB (S segundos, HZ Hz); audio info = estado");
+    println!("  mkdir DIR   touch ARQ   rm [-r] ARQ   mv ORIG DEST   cp ORIG DEST   write ARQ texto");
     println!("  exit [N]      volta ao menu (ou termina um script com codigo N)");
+    println!("Nomes de arquivo: caixa conta (Leia.txt e leia.txt sao diferentes), ate 255 caracteres.");
     println!("Variaveis e scripts:");
     println!("  NOME=valor    cria variavel; use $NOME ou ${{NOME}}; $? = ultimo codigo, $# e $0..$9 em scripts");
     println!("  set | unset N lista/remove variaveis     read NOME [txt]  le uma linha para a variavel");
     println!("  cmd1 ; cmd2   em sequencia   cmd1 && cmd2  so se deu certo   cmd1 || cmd2  so se falhou");
     println!("  test ...      -e -f -d ARQ, -n -z TEXTO, A = B, A != B, A -eq|-ne|-lt|-gt|-le|-ge B");
     println!("  for V in a b c do cmd   repete cmd (uma linha)   sleep S   espera   true / false");
-    println!("  source ARQ [args]  (ou  . ARQ)  roda um script;  nome.sh roda direto;  /INIT.SH roda ao abrir");
+    println!("  source ARQ [args]  (ou  . ARQ)  roda um script;  nome.sh roda direto;  /init.sh roda ao abrir");
     println!("  Aspas: 'literal'  \"com $variaveis\"  e \\ escapa. # comeca um comentario (no inicio da linha).");
-    println!("Programas ($PATH, padrao /BIN): midimon, deck, fc, hello, spin, eco, ls, cat...");
+    println!("Programas ($PATH, padrao /bin): midimon, deck, fc, hello, spin, eco, ls, cat...");
     println!("Teclas: Tab completa (Tab de novo lista), setas = historico, Ctrl+C = cancela, Ctrl+L = limpa.");
 }
 

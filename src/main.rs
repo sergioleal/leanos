@@ -191,11 +191,11 @@ impl Front {
     fn program(self) -> (&'static str, &'static str) {
         match self {
             // demo_nambench: o benchmark NAM toma o lugar do menu (testa no QEMU).
-            Front::Menu if cfg!(feature = "demo_nambench") => ("/BIN/NAMBENCH", "nambench"),
+            Front::Menu if cfg!(feature = "demo_nambench") => ("/bin/nambench", "nambench"),
             // demo_net: o app de rede roda sozinho no lugar do menu (testa a pilha no QEMU virt).
-            Front::Menu if cfg!(feature = "demo_net") => ("/BIN/NETDEMO", "netdemo"),
-            Front::Menu => ("/BIN/HOME", "home"),
-            Front::Shell => ("/BIN/SH", "sh"),
+            Front::Menu if cfg!(feature = "demo_net") => ("/bin/netdemo", "netdemo"),
+            Front::Menu => ("/bin/home", "home"),
+            Front::Shell => ("/bin/sh", "sh"),
         }
     }
 }

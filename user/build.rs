@@ -30,7 +30,7 @@ fn lit(s: &str) -> String {
 /// Sem a variável (ou sem LAYOUT.TXT) `HAS_LAYOUT` é false e o `home` usa o menu de registry.rs.
 ///
 /// Formato (uma linha por item, sem acentos): `PAGE|nome` e `KEY|pos|tipo|valor|rotulo|ARQUIVO.JPG`.
-/// Tipos usados: `leanos` (valor = /BIN/NOME, `reboot`, `off` ou `planejado`) e `page`.
+/// Tipos usados: `leanos` (valor = /bin/nome, `reboot`, `off` ou `planejado`) e `page`.
 fn gen_layout(manifest: &str) {
     println!("cargo:rerun-if-env-changed=LEANOS_DECK_DIR");
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("deck_layout.rs");
@@ -62,8 +62,9 @@ fn gen_layout(manifest: &str) {
                 let (pos, kind, value, label, file) = (f[1], f[2], f[3], f[4], f[5]);
                 let action = match kind {
                     "page" => format!("Action::Page(\"{}\")", lit(value)),
-                    "leanos" if value.to_ascii_uppercase().starts_with("/BIN/") => {
-                        format!("Action::App(\"{}\")", lit(&value.to_ascii_uppercase()))
+                    "leanos" if value.to_ascii_lowercase().starts_with("/bin/") => {
+                        // O estudio pode mandar /BIN/CALC: o sistema de arquivos distingue a caixa, entao vira /bin/calc.
+                        format!("Action::App(\"{}\")", lit(&value.to_ascii_lowercase()))
                     }
                     "leanos" if value.eq_ignore_ascii_case("reboot") => "Action::Reboot".into(),
                     "leanos" if value.eq_ignore_ascii_case("off") => "Action::Off".into(),

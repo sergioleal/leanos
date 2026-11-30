@@ -17,17 +17,17 @@ pub struct AppInfo {
 }
 
 pub const APPS: [AppInfo; 11] = [
-    AppInfo { name: "Calculadora", path: "/BIN/CALC", pos: 0, icon: crate::icon!("launch_calc"), keeps_screen: false },
-    AppInfo { name: "Screenshot", path: "/BIN/SHOT", pos: 1, icon: crate::icon!("launch_shot"), keeps_screen: true },
-    AppInfo { name: "Monitor MIDI", path: "/BIN/MIDIMON", pos: 2, icon: crate::icon!("launch_midi"), keeps_screen: false },
-    AppInfo { name: "Shell (manutencao)", path: "/BIN/SH", pos: 3, icon: crate::icon!("launch_shell"), keeps_screen: false },
-    AppInfo { name: "NAM bench", path: "/BIN/NAMBENCH", pos: 4, icon: crate::icon!("launch_nambench"), keeps_screen: false },
-    AppInfo { name: "File Commander", path: "/BIN/FC", pos: 5, icon: crate::icon!("launch_fc"), keeps_screen: false },
-    AppInfo { name: "Graficos (demo)", path: "/BIN/GFXDEMO", pos: 6, icon: crate::icon!("launch_gfxdemo"), keeps_screen: false },
-    AppInfo { name: "Showcase grafico", path: "/BIN/SHOWCASE", pos: 7, icon: crate::icon!("launch_showcase"), keeps_screen: false },
-    AppInfo { name: "Painel do sistema", path: "/BIN/SYSMON", pos: 8, icon: crate::icon!("launch_sysmon"), keeps_screen: false },
-    AppInfo { name: "Analisador de audio", path: "/BIN/ESPECTRO", pos: 9, icon: crate::icon!("launch_espectro"), keeps_screen: false },
-    AppInfo { name: "Ray tracer (threads)", path: "/BIN/RAYTRACE", pos: 10, icon: crate::icon!("launch_raytrace"), keeps_screen: false },
+    AppInfo { name: "Calculadora", path: "/bin/calc", pos: 0, icon: crate::icon!("launch_calc"), keeps_screen: false },
+    AppInfo { name: "Screenshot", path: "/bin/shot", pos: 1, icon: crate::icon!("launch_shot"), keeps_screen: true },
+    AppInfo { name: "Monitor MIDI", path: "/bin/midimon", pos: 2, icon: crate::icon!("launch_midi"), keeps_screen: false },
+    AppInfo { name: "Shell (manutencao)", path: "/bin/sh", pos: 3, icon: crate::icon!("launch_shell"), keeps_screen: false },
+    AppInfo { name: "NAM bench", path: "/bin/nambench", pos: 4, icon: crate::icon!("launch_nambench"), keeps_screen: false },
+    AppInfo { name: "File Commander", path: "/bin/fc", pos: 5, icon: crate::icon!("launch_fc"), keeps_screen: false },
+    AppInfo { name: "Graficos (demo)", path: "/bin/gfxdemo", pos: 6, icon: crate::icon!("launch_gfxdemo"), keeps_screen: false },
+    AppInfo { name: "Showcase grafico", path: "/bin/showcase", pos: 7, icon: crate::icon!("launch_showcase"), keeps_screen: false },
+    AppInfo { name: "Painel do sistema", path: "/bin/sysmon", pos: 8, icon: crate::icon!("launch_sysmon"), keeps_screen: false },
+    AppInfo { name: "Analisador de audio", path: "/bin/espectro", pos: 9, icon: crate::icon!("launch_espectro"), keeps_screen: false },
+    AppInfo { name: "Ray tracer (threads)", path: "/bin/raytrace", pos: 10, icon: crate::icon!("launch_raytrace"), keeps_screen: false },
 ];
 
 /// Teclas do menu para reiniciar e desligar (pedem confirmação).

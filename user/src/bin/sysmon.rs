@@ -104,7 +104,7 @@ impl Mon {
 
     fn add_burner(&mut self) {
         if self.nburn < MAX_BURN {
-            if let Some(pid) = ulib::spawn("/BIN/SYSMON", "burn") {
+            if let Some(pid) = ulib::spawn("/bin/sysmon", "burn") {
                 self.burners[self.nburn] = pid;
                 self.nburn += 1;
             }

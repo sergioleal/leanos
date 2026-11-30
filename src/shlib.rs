@@ -36,7 +36,7 @@ struct Lib {
 static LIBS: SpinLock<Vec<Lib>> = SpinLock::new(Vec::new());
 
 fn build(name: &str) -> Result<Lib, &'static str> {
-    let image = crate::fs::read_file(&format!("/LIB/{}", name.to_ascii_uppercase()))
+    let image = crate::fs::read_file(&format!("/lib/{name}"))
         .map_err(|_| "biblioteca nao encontrada em /LIB")?;
     let template = AddressSpace::new().ok_or("sem memoria")?;
     let entry = elf::load(&image, &template)?;
@@ -64,10 +64,10 @@ fn build(name: &str) -> Result<Lib, &'static str> {
 /// Se já estiver mapeada, só devolve a entrada.
 pub fn attach(space: &AddressSpace, name: &str) -> Result<usize, &'static str> {
     LIBS.lock(|libs| {
-        if !libs.iter().any(|l| l.name.eq_ignore_ascii_case(name)) {
+        if !libs.iter().any(|l| l.name == name) {
             libs.push(build(name)?);
         }
-        let lib = libs.iter().find(|l| l.name.eq_ignore_ascii_case(name)).unwrap();
+        let lib = libs.iter().find(|l| l.name == name).unwrap();
         if space.translate(lib.start).is_some() {
             return Ok(lib.entry);
         }

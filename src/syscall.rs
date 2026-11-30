@@ -48,7 +48,8 @@ pub const SYS_DISPLAY: u64 = 22;
 /// 0 mkdir(x1,x2); 1 apaga arquivo/diretório vazio (x1,x2); 2 move/renomeia (x1,x2 -> x3,x4);
 /// 3 copia arquivo (x1,x2 -> x3,x4); 4 espaço livre em KiB; 5 espaço total em KiB;
 /// 6 lista com tamanhos (path x1,x2; buf x3,x4): linhas "NOME[/]\tBYTES"; 7 texto do último erro
-/// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório).
+/// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório); 9 grava o arquivo
+/// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo.
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
@@ -491,6 +492,16 @@ fn sys_fs(f: &TrapFrame) -> u64 {
         7 => {
             let msg = FS_ERROR.lock(|m| *m);
             copy_out(f, msg.as_bytes(), x[1] as usize, x[2] as usize)
+        }
+        9 => {
+            let (ptr, len) = (x[3] as usize, x[4] as usize);
+            match p1 {
+                Some(p) if len <= 60 * 1024 && user_ok(f, ptr, len, false) => {
+                    let data = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+                    done(fs::write_file(&p, data))
+                }
+                _ => fail("caminho ou dados invalidos"),
+            }
         }
         8 => match p1 {
             Some(p) => match fs::stat(&p) {

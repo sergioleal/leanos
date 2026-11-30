@@ -1,5 +1,8 @@
-//! FAT32: leitura e criação de arquivos novos na raiz (ainda sem apagar nem
-//! sobrescrever arquivos existentes).
+//! FAT32 com nomes longos (VFAT) e nomes SENSÍVEIS À CAIXA, como no Unix: "Leia.txt" e "leia.txt"
+//! são arquivos diferentes e a busca compara os nomes iguais. O nome de um arquivo é o nome longo
+//! (se tiver) ou o nome curto 8.3 com a caixa dos flags NT (o jeito do Windows/Linux gravar "calc"
+//! em minúsculas sem nome longo). Escrevemos assim: nomes que cabem em 8.3 numa caixa só ficam
+//! como entrada curta + flags NT; os outros ganham entradas VFAT e um apelido "BASE~1.EXT" único.
 //!
 //! Estrutura de um volume FAT32:
 //!   [setor de boot/BPB][setores reservados][FAT 1][FAT 2][área de dados...]
@@ -16,7 +19,7 @@
 //! Se algo falhar antes do passo 3, os clusters continuam livres e nada se perde.
 
 use super::BlockDevice;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 const SECTOR: usize = 512;
@@ -53,7 +56,7 @@ pub struct Fat32<D: BlockDevice> {
 /// Um arquivo novo em construção (veja o comentário do módulo).
 pub struct NewFile {
     chain: Vec<u32>,
-    name83: [u8; 11],
+    name: String,
     /// Tamanho do arquivo em bytes.
     pub size: usize,
     /// Quantos bytes já foram gravados nos clusters.
@@ -199,34 +202,12 @@ impl<D: BlockDevice> Fat32<D> {
         Ok(out)
     }
 
+    /// Entradas do diretório (sem "." e ".."), com o nome verdadeiro de cada uma.
     pub fn read_dir(&mut self, cluster: u32) -> Result<Vec<DirEntry>, &'static str> {
-        let raw = self.read_chain(cluster, 1 << 20)?;
-        let mut entries = Vec::new();
-        for e in raw.chunks_exact(32) {
-            match e[0] {
-                0x00 => break,       // fim do diretório
-                0xE5 => continue,    // apagado
-                _ => {}
-            }
-            let attr = e[11];
-            if attr == ATTR_LFN || attr & ATTR_VOLUME != 0 {
-                continue; // nome longo (VFAT) ou rótulo do volume
-            }
-            let name = short_name(e);
-            if name == "." || name == ".." {
-                continue;
-            }
-            entries.push(DirEntry {
-                name,
-                is_dir: attr & ATTR_DIR != 0,
-                cluster: ((u16_at(e, 20) as u32) << 16) | u16_at(e, 26) as u32,
-                size: u32_at(e, 28),
-            });
-        }
-        Ok(entries)
+        Ok(self.scan(cluster)?.into_iter().map(|r| r.entry).collect())
     }
 
-    /// Encontra um caminho como "/BIN/HELLO" (nomes 8.3, sem diferenciar maiúsculas).
+    /// Encontra um caminho como "/bin/hello". Os nomes são comparados IGUAIS: a caixa conta.
     pub fn lookup(&mut self, path: &str) -> Result<DirEntry, &'static str> {
         let mut cur = DirEntry { name: "/".into(), is_dir: true, cluster: self.root_cluster, size: 0 };
         for part in path.split('/').filter(|p| !p.is_empty()) {
@@ -234,12 +215,57 @@ impl<D: BlockDevice> Fat32<D> {
                 return Err("nao e um diretorio");
             }
             let entries = self.read_dir(cur.cluster)?;
-            cur = entries
-                .into_iter()
-                .find(|e| e.name.eq_ignore_ascii_case(part))
-                .ok_or("arquivo nao encontrado")?;
+            cur = entries.into_iter().find(|e| e.name == part).ok_or("arquivo nao encontrado")?;
         }
         Ok(cur)
+    }
+
+    /// Lê o diretório inteiro: monta o nome longo de cada entrada (e confere o checksum), aplica os
+    /// flags de caixa NT aos nomes curtos e guarda onde cada uma está (para apagar/renomear).
+    fn scan(&mut self, dir: u32) -> Result<Vec<Raw>, &'static str> {
+        let raw = self.read_chain(dir, 1 << 20)?;
+        let mut out = Vec::new();
+        let mut acc = LfnAcc::new();
+        for (i, e) in raw.chunks_exact(32).enumerate() {
+            match e[0] {
+                0x00 => break, // fim do diretório
+                0xE5 => {
+                    acc = LfnAcc::new();
+                    continue;
+                }
+                _ => {}
+            }
+            let attr = e[11];
+            if attr & 0x3F == ATTR_LFN {
+                acc.push(i, e);
+                continue;
+            }
+            let lfn = core::mem::replace(&mut acc, LfnAcc::new());
+            if attr & ATTR_VOLUME != 0 {
+                continue; // rótulo do volume
+            }
+            let mut short = [0u8; 11];
+            short.copy_from_slice(&e[..11]);
+            let name = lfn.name_for(&short).unwrap_or_else(|| short_name(e));
+            if name == "." || name == ".." {
+                continue;
+            }
+            let mut r = [0u8; 32];
+            r.copy_from_slice(e);
+            out.push(Raw {
+                entry: DirEntry {
+                    name,
+                    is_dir: attr & ATTR_DIR != 0,
+                    cluster: ((u16_at(e, 20) as u32) << 16) | u16_at(e, 26) as u32,
+                    size: u32_at(e, 28),
+                },
+                raw: r,
+                short,
+                first_idx: lfn.first.unwrap_or(i),
+                idx: i,
+            });
+        }
+        Ok(out)
     }
 
     pub fn read_file(&mut self, entry: &DirEntry) -> Result<Vec<u8>, &'static str> {
@@ -371,47 +397,128 @@ impl<D: BlockDevice> Fat32<D> {
         Ok(())
     }
 
-    /// Põe uma entrada de 32 bytes no diretório `dir`, numa posição livre; se o
-    /// diretório estiver cheio, acrescenta um cluster a ele.
-    fn add_dir_entry(&mut self, dir: u32, entry: &[u8; 32]) -> Result<(), &'static str> {
-        let mut cluster = dir;
-        let mut hops = 0u32;
-        loop {
-            self.check_cluster(cluster)?;
-            hops += 1;
-            if hops > self.total_clusters {
-                return Err("diretorio circular");
-            }
-            let lba0 = self.cluster_lba(cluster);
-            for s in 0..self.sectors_per_cluster as u64 {
-                let mut buf = [0u8; SECTOR];
-                self.read_sector(lba0 + s, &mut buf)?;
-                // 0x00 = livre e fim do diretório; 0xE5 = apagada (pode reaproveitar).
-                if let Some(i) = (0..SECTOR / 32).find(|&i| matches!(buf[i * 32], 0x00 | 0xE5)) {
-                    buf[i * 32..i * 32 + 32].copy_from_slice(entry);
-                    return self.write_sectors(lba0 + s, &buf);
+    /// Grava `entries` (um nome longo + a entrada curta) em posições seguidas do diretório `dir`:
+    /// reaproveita entradas apagadas e, se não couber, acrescenta clusters ao diretório. As
+    /// entradas VFAT vão primeiro e a curta por último: um corte de energia no meio deixa só
+    /// entradas VFAT soltas, que são ignoradas.
+    fn put_entries(&mut self, dir: u32, entries: &[[u8; 32]]) -> Result<(), &'static str> {
+        let n = entries.len();
+        let raw = self.read_chain(dir, 1 << 20)?;
+        let slots = raw.len() / 32;
+        // Primeira sequência de `n` posições livres (apagadas, ou depois do fim do diretório).
+        let (mut run_start, mut run) = (0usize, 0usize);
+        let mut start = None;
+        let mut tail = slots; // onde começam as posições livres que vão até o fim do diretório
+        for i in 0..slots {
+            match raw[i * 32] {
+                0x00 => {
+                    tail = if run > 0 { run_start } else { i };
+                    if slots - tail >= n {
+                        start = Some(tail);
+                    }
+                    break;
                 }
+                0xE5 => {
+                    if run == 0 {
+                        run_start = i;
+                    }
+                    run += 1;
+                    if run == n {
+                        start = Some(run_start);
+                        break;
+                    }
+                }
+                _ => run = 0,
             }
-            match self.next_cluster(cluster)? {
-                Some(next) => cluster = next,
-                None => break,
+            if i + 1 == slots {
+                tail = if run > 0 { run_start } else { slots };
             }
         }
-        // Diretório cheio: um cluster novo, zerado, com a entrada no começo.
-        let new = self.find_free(1)?[0];
-        let mut data = alloc::vec![0u8; self.cluster_bytes()];
-        data[..32].copy_from_slice(entry);
-        self.write_sectors(self.cluster_lba(new), &data)?;
-        self.write_fat_entries(&[(cluster, new), (new, EOC)])?;
-        self.update_fsinfo(-1, new + 1)
+        let start = match start {
+            Some(s) => s,
+            None => {
+                // Diretório cheio: acrescenta clusters zerados até caber.
+                let per = self.cluster_bytes() / 32;
+                let need = tail + n;
+                let mut have = slots;
+                let mut chain = self.dir_clusters(dir)?;
+                while have < need {
+                    let new = self.find_free(1)?[0];
+                    let zero = alloc::vec![0u8; self.cluster_bytes()];
+                    self.write_sectors(self.cluster_lba(new), &zero)?;
+                    let last = *chain.last().unwrap();
+                    self.write_fat_entries(&[(last, new), (new, EOC)])?;
+                    self.update_fsinfo(-1, new + 1)?;
+                    chain.push(new);
+                    have += per;
+                }
+                tail
+            }
+        };
+        for (i, e) in entries.iter().enumerate() {
+            self.patch_dir(dir, (start + i) * 32, e)?;
+        }
+        Ok(())
     }
 
-    /// Próximo número livre para nomes "<prefixo>NNNNN.<ext>" na raiz.
+    /// Monta as entradas de um nome novo em `dir`: [VFAT n .. VFAT 1,] curta. Confere se o nome é
+    /// válido e se já não existe (igual, com a caixa) e escolhe um apelido 8.3 único.
+    fn new_entries(
+        &mut self,
+        dir: u32,
+        name: &str,
+        attr: u8,
+        cluster: u32,
+        size: u32,
+        template: Option<&[u8; 32]>,
+    ) -> Result<Vec<[u8; 32]>, &'static str> {
+        check_name(name)?;
+        let existing = self.scan(dir)?;
+        if existing.iter().any(|r| r.entry.name == name) {
+            return Err("ja existe");
+        }
+        let taken = |a: &[u8; 11]| existing.iter().any(|r| &r.short == a);
+        let mut out = Vec::new();
+        let (short, nt) = match pure_short(name) {
+            Some((s, nt)) if !taken(&s) => (s, nt),
+            _ => {
+                let alias = make_alias(name, &taken).ok_or("sem apelido 8.3 livre para o nome")?;
+                let units: Vec<u16> = name.encode_utf16().collect();
+                let chk = lfn_checksum(&alias);
+                let total = units.len().div_ceil(13);
+                for ord in (1..=total).rev() {
+                    let mut e = [0u8; 32];
+                    e[0] = ord as u8 | if ord == total { 0x40 } else { 0 };
+                    e[11] = ATTR_LFN;
+                    e[13] = chk;
+                    for k in 0..13 {
+                        let idx = (ord - 1) * 13 + k;
+                        let u = match idx.cmp(&units.len()) {
+                            core::cmp::Ordering::Less => units[idx],
+                            core::cmp::Ordering::Equal => 0x0000,
+                            core::cmp::Ordering::Greater => 0xFFFF,
+                        };
+                        e[LFN_OFFSETS[k]..LFN_OFFSETS[k] + 2].copy_from_slice(&u.to_le_bytes());
+                    }
+                    out.push(e);
+                }
+                (alias, 0)
+            }
+        };
+        let mut e = Self::make_entry(&short, attr, cluster, size);
+        e[12] = nt;
+        if let Some(t) = template {
+            e[13..32].copy_from_slice(&t[13..32]); // horas e datas do original (e o mesmo cluster/tamanho)
+        }
+        out.push(e);
+        Ok(out)
+    }
+
+    /// Próximo número livre para nomes "<prefixo>NNNNN.<ext>" na raiz (a caixa conta).
     fn next_number(&mut self, prefix: &str, ext: &str) -> Result<u32, &'static str> {
         let mut max = 0u32;
         for e in self.read_dir(self.root_cluster)? {
-            let name = e.name.to_ascii_uppercase();
-            let Some(rest) = name.strip_prefix(prefix) else { continue };
+            let Some(rest) = e.name.strip_prefix(prefix) else { continue };
             let Some(digits) = rest.strip_suffix(&alloc::format!(".{ext}")) else { continue };
             if let Ok(n) = digits.parse::<u32>() {
                 max = max.max(n);
@@ -420,21 +527,14 @@ impl<D: BlockDevice> Fat32<D> {
         Ok(max + 1)
     }
 
-    /// Passo 1: escolhe o nome ("SCR00007.BMP") e reserva os clusters (só na
+    /// Passo 1: escolhe o nome ("scr00007.bmp") e reserva os clusters (só na
     /// memória; nada foi gravado ainda).
     pub fn begin_file(&mut self, prefix: &str, ext: &str, size: usize) -> Result<NewFile, &'static str> {
         let number = self.next_number(prefix, ext)?;
-        let mut name83 = [b' '; 11];
-        let base = alloc::format!("{prefix}{number:05}");
-        for (i, b) in base.bytes().take(8).enumerate() {
-            name83[i] = b.to_ascii_uppercase();
-        }
-        for (i, b) in ext.bytes().take(3).enumerate() {
-            name83[8 + i] = b.to_ascii_uppercase();
-        }
+        let name = alloc::format!("{prefix}{number:05}.{ext}");
         let clusters = size.div_ceil(self.cluster_bytes()).max(1);
         let chain = self.find_free(clusters)?;
-        Ok(NewFile { chain, name83, size, written: 0, number })
+        Ok(NewFile { chain, name, size, written: 0, number })
     }
 
     /// Passo 2 (repetir): grava o próximo pedaço (até 64 KiB, em clusters
@@ -477,66 +577,32 @@ impl<D: BlockDevice> Fat32<D> {
             self.write_fat_entries(&entries)?;
         }
         let first = f.chain.first().copied().unwrap_or(0);
-        self.add_dir_entry(dir, &Self::make_entry(&f.name83, 0x20, first, f.size as u32))?;
+        let entries = self.new_entries(dir, &f.name, 0x20, first, f.size as u32, None)?;
+        self.put_entries(dir, &entries)?;
         if n > 0 {
             self.update_fsinfo(-(n as i64), f.chain[n - 1] + 1)?;
         }
         Ok(())
     }
 
-    /// Nome do arquivo novo, como aparece no cartão ("SCR00007.BMP").
+    /// Nome do arquivo novo, como aparece no cartão ("scr00007.bmp").
     pub fn file_name(f: &NewFile) -> String {
-        let base = String::from_utf8_lossy(&f.name83[..8]).trim_end().to_string();
-        let ext = String::from_utf8_lossy(&f.name83[8..]).trim_end().to_string();
-        alloc::format!("{base}.{ext}")
+        f.name.clone()
     }
 
     // ------------------------------------------- operações de arquivo (gerenciador)
     //
-    // Só nomes 8.3 (maiúsculas): o LeanOS ainda não escreve nomes longos (VFAT). Ao apagar ou
-    // mover um arquivo que TEM nome longo, as entradas VFAT dele são apagadas junto.
+    // Nomes longos (VFAT) e caixa preservada. Ao apagar ou mover um arquivo, as entradas VFAT dele
+    // são apagadas junto.
 
-    /// Procura `name` (sem diferenciar maiúsculas) no diretório `dir`.
+    /// Procura `name` (igual, a caixa conta) no diretório `dir`.
     pub fn find_entry(&mut self, dir: u32, name: &str) -> Result<Option<Found>, &'static str> {
-        let raw = self.read_chain(dir, 1 << 20)?;
-        let mut lfn_start: Option<usize> = None;
-        for (i, e) in raw.chunks_exact(32).enumerate() {
-            match e[0] {
-                0x00 => break,
-                0xE5 => {
-                    lfn_start = None;
-                    continue;
-                }
-                _ => {}
-            }
-            let attr = e[11];
-            if attr == ATTR_LFN {
-                lfn_start.get_or_insert(i);
-                continue;
-            }
-            let first = lfn_start.take().unwrap_or(i);
-            if attr & ATTR_VOLUME != 0 {
-                continue;
-            }
-            let short = short_name(e);
-            if short == "." || short == ".." || !short.eq_ignore_ascii_case(name) {
-                continue;
-            }
-            let mut r = [0u8; 32];
-            r.copy_from_slice(e);
-            return Ok(Some(Found {
-                entry: DirEntry {
-                    name: short,
-                    is_dir: attr & ATTR_DIR != 0,
-                    cluster: ((u16_at(e, 20) as u32) << 16) | u16_at(e, 26) as u32,
-                    size: u32_at(e, 28),
-                },
-                raw: r,
-                first_idx: first,
-                idx: i,
-            }));
-        }
-        Ok(None)
+        Ok(self.scan(dir)?.into_iter().find(|r| r.entry.name == name).map(|r| Found {
+            entry: r.entry,
+            raw: r.raw,
+            first_idx: r.first_idx,
+            idx: r.idx,
+        }))
     }
 
     /// Clusters de um diretório, em ordem.
@@ -608,13 +674,13 @@ impl<D: BlockDevice> Fat32<D> {
 
     /// Cria o arquivo `name` com o conteúdo `data` no diretório `dir`.
     pub fn create_file(&mut self, dir: u32, name: &str, data: &[u8]) -> Result<(), &'static str> {
-        let name83 = name83(name).ok_or("nome invalido (use NOME.EXT, 8.3)")?;
+        check_name(name)?;
         if self.find_entry(dir, name)?.is_some() {
             return Err("ja existe");
         }
         let size = data.len();
         let chain = if size == 0 { Vec::new() } else { self.find_free(size.div_ceil(self.cluster_bytes()))? };
-        let mut f = NewFile { chain, name83, size, written: 0, number: 0 };
+        let mut f = NewFile { chain, name: String::from(name), size, written: 0, number: 0 };
         while f.written < size {
             self.write_chunk(&mut f, &mut |off, buf| {
                 let n = data.len().saturating_sub(off).min(buf.len());
@@ -626,11 +692,12 @@ impl<D: BlockDevice> Fat32<D> {
 
     /// Cria o diretório `name` dentro de `parent`.
     pub fn mkdir(&mut self, parent: u32, name: &str) -> Result<(), &'static str> {
-        let name83 = name83(name).ok_or("nome invalido (use NOME ou NOME.EXT, 8.3)")?;
+        check_name(name)?;
         if self.find_entry(parent, name)?.is_some() {
             return Err("ja existe");
         }
         let c = self.find_free(1)?[0];
+        let entries = self.new_entries(parent, name, ATTR_DIR, c, 0, None)?;
         let mut data = alloc::vec![0u8; self.cluster_bytes()];
         let dot = Self::make_entry(b".          ", ATTR_DIR, c, 0);
         // O ".." de um filho da raiz aponta para o cluster 0.
@@ -640,7 +707,7 @@ impl<D: BlockDevice> Fat32<D> {
         data[32..64].copy_from_slice(&dotdot);
         self.write_sectors(self.cluster_lba(c), &data)?;
         self.write_fat_entries(&[(c, EOC)])?;
-        self.add_dir_entry(parent, &Self::make_entry(&name83, ATTR_DIR, c, 0))?;
+        self.put_entries(parent, &entries)?;
         self.update_fsinfo(-1, c + 1)
     }
 
@@ -658,13 +725,10 @@ impl<D: BlockDevice> Fat32<D> {
     /// Move/renomeia sem copiar dados: cria a entrada nova apontando para a mesma corrente
     /// e só então apaga a antiga.
     pub fn rename(&mut self, src_dir: u32, f: &Found, dst_dir: u32, dst_name: &str) -> Result<(), &'static str> {
-        let n83 = name83(dst_name).ok_or("nome invalido (use NOME.EXT, 8.3)")?;
-        if self.find_entry(dst_dir, dst_name)?.is_some() {
-            return Err("ja existe");
-        }
-        let mut e = f.raw;
-        e[..11].copy_from_slice(&n83);
-        self.add_dir_entry(dst_dir, &e)?;
+        let e = &f.raw;
+        let cluster = ((u16_at(e, 20) as u32) << 16) | u16_at(e, 26) as u32;
+        let entries = self.new_entries(dst_dir, dst_name, e[11], cluster, u32_at(e, 28), Some(&f.raw))?;
+        self.put_entries(dst_dir, &entries)?;
         self.mark_deleted(src_dir, f)?;
         if f.entry.is_dir && src_dir != dst_dir {
             // O ".." (segunda entrada do próprio diretório) passa a apontar para o pai novo.
@@ -716,13 +780,109 @@ pub struct Found {
     idx: usize,
 }
 
-/// "NOME.EXT" -> 11 bytes "NOME    EXT" em maiúsculas (None se não for um nome 8.3 válido).
-pub fn name83(name: &str) -> Option<[u8; 11]> {
-    let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
-    let ok = |s: &str| s.bytes().all(|c| c.is_ascii_alphanumeric() || b"!#$%&'()-@^_`{}~".contains(&c));
-    if base.is_empty() || base.len() > 8 || ext.len() > 3 || !ok(base) || !ok(ext) {
+/// Uma entrada lida por `scan`.
+struct Raw {
+    entry: DirEntry,
+    raw: [u8; 32],
+    /// Os 11 bytes do nome curto (o apelido 8.3).
+    short: [u8; 11],
+    first_idx: usize,
+    idx: usize,
+}
+
+/// Onde ficam os 13 caracteres UTF-16 dentro de uma entrada VFAT.
+const LFN_OFFSETS: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
+const NT_LOWER_BASE: u8 = 0x08;
+const NT_LOWER_EXT: u8 = 0x10;
+
+/// Checksum que liga as entradas VFAT à entrada curta.
+fn lfn_checksum(short: &[u8; 11]) -> u8 {
+    short.iter().fold(0u8, |sum, &b| sum.rotate_right(1).wrapping_add(b))
+}
+
+/// Junta as entradas VFAT que vêm antes da entrada curta (em ordem inversa, do fim do nome ao começo).
+struct LfnAcc {
+    units: [u16; 260],
+    /// Bit n = apareceu a entrada de ordem n.
+    mask: u32,
+    max: usize,
+    chk: u8,
+    ok: bool,
+    first: Option<usize>,
+}
+
+impl LfnAcc {
+    fn new() -> Self {
+        Self { units: [0; 260], mask: 0, max: 0, chk: 0, ok: true, first: None }
+    }
+
+    fn push(&mut self, idx: usize, e: &[u8]) {
+        let ord = (e[0] & 0x1F) as usize;
+        if e[0] & 0x40 != 0 {
+            *self = Self::new();
+            self.max = ord;
+            self.chk = e[13];
+            self.first = Some(idx);
+        } else if self.first.is_none() {
+            self.first = Some(idx);
+            self.ok = false; // começou no meio: grupo incompleto
+        }
+        if ord == 0 || ord > 20 || ord > self.max || e[13] != self.chk {
+            self.ok = false;
+            return;
+        }
+        for (k, &off) in LFN_OFFSETS.iter().enumerate() {
+            self.units[(ord - 1) * 13 + k] = u16_at(e, off);
+        }
+        self.mask |= 1 << ord;
+    }
+
+    /// O nome longo, se o grupo está completo e bate com o checksum do nome curto.
+    fn name_for(&self, short: &[u8; 11]) -> Option<String> {
+        if !self.ok || self.max == 0 || self.mask != ((1u32 << (self.max + 1)) - 2) || self.chk != lfn_checksum(short) {
+            return None;
+        }
+        let units = &self.units[..self.max * 13];
+        let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
+        let name: String = char::decode_utf16(units[..end].iter().copied()).map(|r| r.unwrap_or('?')).collect();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
+/// O nome é aceito? (até 255 caracteres, sem `/ \ : * ? " < > |` nem controles, sem terminar em
+/// espaço ou ponto, e não é "." nem "..").
+fn check_name(name: &str) -> Result<(), &'static str> {
+    let bad = name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.encode_utf16().count() > 255
+        || name.ends_with([' ', '.'])
+        || name.chars().any(|c| (c as u32) < 0x20 || "/\\:*?\"<>|".contains(c));
+    if bad { Err("nome invalido") } else { Ok(()) }
+}
+
+fn short_char_ok(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || b"!#$%&'()-@^_`{}~".contains(&c)
+}
+
+/// Nome que cabe em 8.3 numa caixa só (base e extensão, cada uma toda minúscula ou toda
+/// maiúscula): os 11 bytes (maiúsculos) e os flags NT que devolvem a caixa.
+fn pure_short(name: &str) -> Option<([u8; 11], u8)> {
+    let (base, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i + 1..]),
+        _ => (name, ""),
+    };
+    if base.is_empty() || base.len() > 8 || ext.len() > 3 || name.ends_with('.') {
         return None;
     }
+    let part = |s: &str| -> Option<bool> {
+        if !s.bytes().all(short_char_ok) {
+            return None;
+        }
+        let (lo, up) = (s.bytes().any(|c| c.is_ascii_lowercase()), s.bytes().any(|c| c.is_ascii_uppercase()));
+        if lo && up { None } else { Some(lo) }
+    };
+    let (lo_base, lo_ext) = (part(base)?, part(ext)?);
     let mut out = [b' '; 11];
     for (i, b) in base.bytes().enumerate() {
         out[i] = b.to_ascii_uppercase();
@@ -730,17 +890,48 @@ pub fn name83(name: &str) -> Option<[u8; 11]> {
     for (i, b) in ext.bytes().enumerate() {
         out[8 + i] = b.to_ascii_uppercase();
     }
-    Some(out)
+    let nt = if lo_base { NT_LOWER_BASE } else { 0 } | if lo_ext { NT_LOWER_EXT } else { 0 };
+    Some((out, nt))
 }
 
-/// Nome curto de uma entrada de diretório ("NOME.EXT").
+/// Apelido 8.3 único para um nome longo: "BASE~N.EXT" (BASE = até 6 letras/números do nome).
+fn make_alias(name: &str, taken: &dyn Fn(&[u8; 11]) -> bool) -> Option<[u8; 11]> {
+    let (base, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i + 1..]),
+        _ => (name, ""),
+    };
+    let clean = |s: &str, max: usize| -> Vec<u8> {
+        s.bytes().filter(|&c| c.is_ascii() && short_char_ok(c)).map(|c| c.to_ascii_uppercase()).take(max).collect()
+    };
+    let ext = clean(ext, 3);
+    let mut base = clean(base, 6);
+    if base.is_empty() {
+        base.push(b'_');
+    }
+    for n in 1..=9999u32 {
+        let tail = alloc::format!("~{n}");
+        let keep = base.len().min(8 - tail.len());
+        let mut a = [b' '; 11];
+        a[..keep].copy_from_slice(&base[..keep]);
+        a[keep..keep + tail.len()].copy_from_slice(tail.as_bytes());
+        a[8..8 + ext.len()].copy_from_slice(&ext);
+        if !taken(&a) {
+            return Some(a);
+        }
+    }
+    None
+}
+
+/// Nome curto de uma entrada de diretório, com a caixa dos flags NT ("calc", "Readme" não: só
+/// minúsculas inteiras por parte).
 fn short_name(e: &[u8]) -> String {
     let base = core::str::from_utf8(&e[0..8]).unwrap_or("?").trim_end();
     let ext = core::str::from_utf8(&e[8..11]).unwrap_or("").trim_end();
-    let mut name = String::from(base);
+    let mut name = String::new();
+    name.push_str(&if e[12] & NT_LOWER_BASE != 0 { base.to_ascii_lowercase() } else { String::from(base) });
     if !ext.is_empty() {
         name.push('.');
-        name.push_str(ext);
+        name.push_str(&if e[12] & NT_LOWER_EXT != 0 { ext.to_ascii_lowercase() } else { String::from(ext) });
     }
     name
 }

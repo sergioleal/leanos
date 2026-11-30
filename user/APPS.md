@@ -1,6 +1,6 @@
 # Como criar um aplicativo do LeanOS
 
-Um aplicativo é um arquivo em `user/src/bin/<nome>.rs`; o Cargo o transforma em `/BIN/<NOME>`
+Um aplicativo é um arquivo em `user/src/bin/<nome>.rs`; o Cargo o transforma em `/bin/<nome>`
 no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na biblioteca `ulib`:
 
 | Módulo | O que centraliza |
@@ -92,7 +92,7 @@ fn load_state(&mut self, r: &mut StateReader) { self.cursor = r.get_u32(); self.
 
 - O bloco (até 4 KiB, versionado e com CRC) fica na RAM do kernel, chaveado pelo nome do programa, e
   sobrevive às trocas de app. Estado de outra versão, truncado ou corrompido é ignorado (começa do zero).
-- Ao reiniciar ou desligar, o menu chama `ulib::state::persist_all()`, que grava `/STATE/<NOME>.BIN`
+- Ao reiniciar ou desligar, o menu chama `ulib::state::persist_all()`, que grava `/state/<nome>.bin`
   no cartão; no primeiro uso depois do boot o kernel lê de lá.
 - `load_state`: leia na mesma ordem de `save_state`, valide o que ler e só aplique se `!r.failed()`.
 - Não guarde ponteiros nem `&'static str`; guarde índices e textos. Estado transitório (diálogos, o que
@@ -147,7 +147,7 @@ e do present (a escrita na tela). Teste sem D6 e com 3 capturas: `scripts/qemu-s
 **Painel do sistema (`sysmon`)**: monitor ao vivo em modo gráfico (carga dos 4 núcleos agora e nos últimos 30 s,
 temperatura, clock medido, estrangulamento, RAM e heap). Usa a syscall `stats` (42) pelo módulo `ulib::stats`
 (contadores de ociosidade por núcleo + números do firmware, guardados por 0,5 s no kernel). **F1** liga um
-"queimador" de carga (outra cópia do app, `/BIN/SYSMON burn`) até 4, **F2** para, **F3** pausa; é um bom jeito de
+"queimador" de carga (outra cópia do app, `/bin/sysmon burn`) até 4, **F2** para, **F3** pausa; é um bom jeito de
 ver a temperatura subir e o clock cair. Teste sem D6: `scripts/qemu-sysmon-test.ps1`.
 
 Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern "C"` com
@@ -213,12 +213,12 @@ renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pel
 (tecla n do D6 = Fn): as oito primeiras são as do Norton (F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
 F6 Move, F7 Pasta, F8 Apaga) e as outras seis são a navegação (F9 Cima, F10 Baixo, F11 Enter, F12 Tab,
 S-F1 Voltar, S-F2 Pág, S-F3 Menu).
-Só nomes 8.3 (o kernel ainda não escreve nomes longos). Serve de exemplo de app grande:
+Nomes longos e com a caixa preservada (até 255 caracteres; o fc opera nomes de até 95). Serve de exemplo de app grande:
 usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `fs` e as
 teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartão simulado com
 `python scripts/fat-check.py out/sd.img` (o `qemu-apps-test.ps1` já faz isso).
 
-A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho no `/BIN` embutido
+A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho no `/bin` embutido
 (`build.rs`), na imagem do cartão simulado e no `sd-install.ps1` (`scripts/programs.ps1`).
 
 ## Fora do framework (de propósito)
@@ -234,8 +234,8 @@ Montar imagem exporta para `sdcard/files/DECK/` (fora do git): `LAYOUT.TXT` (pá
 `APPS.TXT` (os programas que estão em alguma tecla) e os ícones. `scripts/sd-stage.ps1 -Build`
 chama `build.ps1 -Deck sdcard/files/DECK`, que define `LEANOS_DECK_DIR` e então:
 
-- o `build.rs` do kernel embute no `/BIN` só os programas de `APPS.TXT` (mais o `home`), e o
-  `sd-stage` copia só esses para `out/sdroot/BIN`: **app fora de tecla não é gravado em lugar nenhum**;
+- o `build.rs` do kernel embute no `/bin` só os programas de `APPS.TXT` (mais o `home`), e o
+  `sd-stage` copia só esses para `out/sdroot/bin`: **app fora de tecla não é gravado em lugar nenhum**;
 - o `user/build.rs` gera `ulib::layout::PAGES` (layout + ícones dentro do `leanos.img`) e o `home`
   monta o menu daí, com várias páginas (tecla `page`), `reboot`/`off` com confirmação e `planejado`
   só avisando. Nada de `DECK` no cartão.

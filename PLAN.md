@@ -399,6 +399,17 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
+- **R2.10 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
+  lê e grava **nomes longos (VFAT)** (até 255 caracteres, caixa preservada; nomes 8.3 de uma caixa só usam os flags NT
+  como o Windows) e compara os nomes **iguais**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Tudo do SO ficou
+  minúsculo: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`, `/init.sh`, `/dados`, `scr00001.bmp`, e o initramfs, o
+  registro, o estado, as bibliotecas e os scripts de cartão (`sd-stage`, `make-sd-image` com VFAT) seguem a regra. O
+  `sd-install` renomeia no cartão o que ainda estiver em maiúsculas (o Windows não distingue a caixa) e apaga o `STATE`
+  antigo. O shell ganhou `mkdir`, `touch`, `rm [-r]`, `mv`, `cp` e `write`; o fc mostra e opera nomes longos. Verificação:
+  16 testes de host do FAT32 (9 de VFAT), `scripts/fat-check.py` agora valida VFAT (ordem, checksum, apelidos e nomes
+  únicos) e o `qemu-apps-test.ps1` confere caixa, nomes longos, `mv`/`cp`/`rm`/`rm -r`. Pendente: gravar no cartão real
+  (a migração das maiúsculas acontece no `sd-install`) e adaptar quem ainda usa maiúsculas (plugins `/PLUGINS`, exFAT
+  `/dados` e seu up-case).
 - **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
   `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
   guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`

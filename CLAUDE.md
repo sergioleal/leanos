@@ -2,15 +2,15 @@
 
 ## Cartão SD: imagem local + um único script
 
-- A **imagem local** do cartão é `out\sdroot\` (config.txt, leanos.img, `BIN\`, modelos `.NBN`,
-  `LEIAME.TXT` e `MANIFEST.txt` com tamanhos, hashes e o commit de origem). Ela é uma cópia exata do
+- A **imagem local** do cartão é `out\sdroot\` (config.txt, leanos.img, `bin\`, modelos `.nbn`,
+  `leiame.txt` e `MANIFEST.txt` com tamanhos, hashes e o commit de origem). Ela é uma cópia exata do
   que vai para a partição FAT do cartão.
 - **Toda sessão altera só essa imagem local**, nunca o cartão: mude o código/dados, depois
   `.\scripts\sd-stage.ps1 -Build` (compila e remonta `out\sdroot`). Não edite `out\sdroot` à mão: ela
   é recriada do zero. Arquivo extra que precise estar no cartão (dados de teste etc.) vai em
   `sdcard\files\` (copiado para a raiz da imagem).
 - **O único código que grava no cartão é `scripts\sd-install.ps1`**, que sincroniza `out\sdroot` com
-  o cartão (copia só o que mudou, remove de `BIN\` o que saiu, preserva o Linux). Nada de
+  o cartão (copia só o que mudou, remove de `bin\` o que saiu, preserva o Linux). Nada de
   `Copy-Item`/`robocopy`/observador gravando direto em `D:`.
 - `sd-stage.ps1` e `sd-install.ps1` usam um mutex (`Global\LeanOSSdroot`): duas sessões não montam a
   imagem nem gravam ao mesmo tempo.
@@ -31,5 +31,10 @@
   `-DataGB` limita), que o kernel monta como `/DADOS` (`docs/STORE.md`). O `sd-install` só mexe na FAT.
 
 ## Outros
+- **Nomes de arquivo: minúsculas e case sensitive, como no Unix.** O FAT32 do kernel lê e grava nomes longos
+  (VFAT, até 255 caracteres, caixa preservada) e compara os nomes IGUAIS: `Leia.txt` e `leia.txt` são arquivos
+  diferentes. Os caminhos do sistema são sempre minúsculos: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`,
+  `/init.sh`, `/dados`. Nunca escreva um caminho do SO em maiúsculas (nem compare com `eq_ignore_ascii_case`).
+  O Windows não distingue a caixa: o `sd-install.ps1` renomeia no cartão o que ainda estiver em maiúsculas.
 - Hexadecimal nas teclas do D6, Menu = tecla F; comentários em português; veja `user/APPS.md`.
 - `user/deck_assets/` é gerada a partir do estúdio D6 (`C:\tmp\d6`), não mover.

@@ -59,7 +59,7 @@ fn main() {
     libs.sort();
     let mut lib_table = String::from("/// Bibliotecas compartilhadas embutidas (só as usadas pelos programas escolhidos).\npub const LIBS: &[(&str, &[u8])] = &[\n");
     for l in &libs {
-        lib_table.push_str(&format!("    (\"{}\", include_bytes!(concat!(env!(\"USER_BIN_DIR\"), \"/{l}\"))),\n", l.to_uppercase()));
+        lib_table.push_str(&format!("    (\"{}\", include_bytes!(concat!(env!(\"USER_BIN_DIR\"), \"/{l}\"))),\n", l.to_lowercase()));
         println!("cargo:rerun-if-changed={user}/{l}");
     }
     lib_table.push_str("];\n");
@@ -68,7 +68,7 @@ pub const FILES: &[(&str, &[u8])] = &[
 ");
     for p in &progs {
         table.push_str(&format!("    (\"{}\", include_bytes!(concat!(env!(\"USER_BIN_DIR\"), \"/{p}\"))),
-", p.to_uppercase()));
+", p.to_lowercase()));
         println!("cargo:rerun-if-changed={user}/{p}");
     }
     table.push_str("];

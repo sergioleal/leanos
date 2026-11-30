@@ -8,7 +8,8 @@
 //! O teclado ainda tem as setas, PgUp/PgDn/Home/End, Tab, Enter, Backspace, Del (apagar), `?` (ajuda),
 //! `r` (atualizar) e `q` (sai).
 //!
-//! Só nomes 8.3 (NOME.EXT) no cartão: o kernel ainda não escreve nomes longos (VFAT).
+//! Nomes longos (até 255 caracteres) e com a caixa preservada; "Leia.txt" e "leia.txt" são arquivos
+//! diferentes (como no Unix). O fc mostra e opera nomes de até 95 caracteres; maiores aparecem marcados.
 #![no_std]
 #![no_main]
 
@@ -30,10 +31,12 @@ const PW: usize = 39;
 const ROWS: usize = 20;
 /// Total de linhas desenhadas (todas as telas têm o mesmo tamanho, para não deixar sobras).
 const SCREEN_ROWS: usize = ROWS + 6;
-const MAXE: usize = 160;
-const DEPTH_MAX: usize = 5;
+const MAXE: usize = 100;
+const DEPTH_MAX: usize = 4;
+/// Maior nome que o fc guarda por entrada (os maiores aparecem com `*` e não podem ser operados).
+const NAME_MAX: usize = 96;
 /// Buffer de listagem de pasta (um por nível da recursão).
-const LIST_BUF: usize = 6144;
+const LIST_BUF: usize = 4096;
 
 // Ícones do D6 (ui_assets/fc/): 0 Cima, 1 Baixo, 2 Enter, 3 Tab, 4 Voltar, 5 Ver, 6 Hex,
 // 7 Copia, 8 Move, 9 Pasta, 10 Apaga, 11 Renom, 12 PgUp, 13 PgDn, 14 Menu.
@@ -64,6 +67,7 @@ unsafe impl<T> Sync for Big<T> {}
 const VIEW_MAX: usize = 64 * 1024;
 const LINES_MAX: usize = 8192;
 static VIEW_BUF: Big<[u8; VIEW_MAX]> = Big(UnsafeCell::new([0; VIEW_MAX]));
+static PANELS: Big<[Panel; 2]> = Big(UnsafeCell::new([Panel::new(), Panel::new()]));
 static VIEW_LINES: Big<[u32; LINES_MAX]> = Big(UnsafeCell::new([0; LINES_MAX]));
 
 fn view_buf() -> &'static mut [u8; VIEW_MAX] {
@@ -75,7 +79,7 @@ fn view_lines() -> &'static mut [u32; LINES_MAX] {
 
 // ------------------------------------------------------------------ caminhos
 
-type Path = Text<128>;
+type Path = Text<256>;
 
 fn join(dir: &str, name: &str) -> Path {
     let mut t = Path::new();
@@ -99,24 +103,11 @@ fn base(path: &str) -> &str {
 }
 
 fn starts_with_ci(s: &str, prefix: &str) -> bool {
-    ulib::util::starts_with_ci(s, prefix)
+    s.starts_with(prefix) // a caixa conta (nome do contrário de starts_with_ci: mantido para clareza)
 }
 
 fn cmp_ci(a: &str, b: &str) -> Ordering {
-    let (mut x, mut y) = (a.bytes(), b.bytes());
-    loop {
-        match (x.next(), y.next()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(p), Some(q)) => {
-                let o = p.to_ascii_uppercase().cmp(&q.to_ascii_uppercase());
-                if o != Ordering::Equal {
-                    return o;
-                }
-            }
-        }
-    }
+    a.cmp(b) // por bytes, como o `ls` com LC_ALL=C: a caixa conta
 }
 
 fn fmt_size(size: u32) -> Text<12> {
@@ -135,13 +126,15 @@ fn fmt_size(size: u32) -> Text<12> {
 
 #[derive(Clone, Copy)]
 struct Entry {
-    name: Text<13>,
+    name: Text<NAME_MAX>,
+    /// O nome verdadeiro é maior que NAME_MAX: não dá para operar.
+    long: bool,
     dir: bool,
     up: bool,
     size: u32,
 }
 
-const EMPTY_ENTRY: Entry = Entry { name: Text::new(), dir: false, up: false, size: 0 };
+const EMPTY_ENTRY: Entry = Entry { name: Text::new(), long: false, dir: false, up: false, size: 0 };
 
 struct Panel {
     path: Path,
@@ -171,9 +164,9 @@ impl Panel {
         let text = if cut { text.rsplit_once('\n').map_or("", |(head, _)| head) } else { text };
         self.truncated = cut;
         if !self.at_root() {
-            let mut name = Text::<13>::new();
+            let mut name = Text::<NAME_MAX>::new();
             name.push_str("..");
-            self.entries[0] = Entry { name, dir: true, up: true, size: 0 };
+            self.entries[0] = Entry { name, long: false, dir: true, up: true, size: 0 };
             self.n = 1;
         }
         let first = self.n;
@@ -184,9 +177,10 @@ impl Panel {
                 break;
             }
             let dir = name.ends_with('/');
-            let mut t = Text::<13>::new();
-            t.push_str(name.trim_end_matches('/'));
-            self.entries[self.n] = Entry { name: t, dir, up: false, size: size.parse().unwrap_or(0) };
+            let full = name.trim_end_matches('/');
+            let mut t = Text::<NAME_MAX>::new();
+            t.push_str(full);
+            self.entries[self.n] = Entry { name: t, long: full.len() > NAME_MAX, dir, up: false, size: size.parse().unwrap_or(0) };
             self.n += 1;
         }
         // Pastas primeiro, depois por nome (insertion sort: poucos itens).
@@ -233,7 +227,7 @@ impl Panel {
     }
 
     fn select_name(&mut self, name: &str) {
-        if let Some(i) = self.entries[..self.n].iter().position(|e| e.name.as_str().eq_ignore_ascii_case(name)) {
+        if let Some(i) = self.entries[..self.n].iter().position(|e| e.name.as_str() == name) {
             self.sel = i;
             self.top = i.saturating_sub(ROWS / 2);
             self.clamp();
@@ -335,13 +329,14 @@ struct View {
 }
 
 struct Fc {
-    panels: [Panel; 2],
+    /// Os dois painéis ficam fora da pilha (são grandes: 100 nomes de até 96 caracteres cada).
+    panels: &'static mut [Panel; 2],
     active: usize,
     mode: Mode,
     op: Op,
     src: Path,
     dst: Path,
-    input: Text<120>,
+    input: Text<256>,
     label: &'static str,
     overwrite: bool,
     asking_overwrite: bool,
@@ -354,8 +349,8 @@ struct Fc {
 
 impl Fc {
     fn new() -> Self {
-        let mut s = Self {
-            panels: [Panel::new(), Panel::new()],
+        let s = Self {
+            panels: unsafe { &mut *PANELS.0.get() },
             active: 0,
             mode: Mode::Normal,
             op: Op::None,
@@ -371,7 +366,7 @@ impl Fc {
             reopen: None,
         };
         s.panels[0].path.push_str("/");
-        s.panels[1].path.push_str("/BIN");
+        s.panels[1].path.push_str("/bin");
         s
     }
 
@@ -472,7 +467,7 @@ impl Fc {
         if self.panels[a].at_root() {
             return;
         }
-        let from = Text::<13>::from_str(base(self.panels[a].path.as_str()));
+        let from = Text::<NAME_MAX>::from_str(base(self.panels[a].path.as_str()));
         self.panels[a].path = Path::from_str(parent(self.panels[a].path.as_str()));
         self.panels[a].sel = 0;
         self.panels[a].top = 0;
@@ -496,7 +491,7 @@ impl Fc {
             }
             return;
         }
-        if starts_with_ci(path.as_str(), "/BIN/") || !e.name.as_str().contains('.') {
+        if path.as_str().starts_with("/bin/") || !e.name.as_str().contains('.') {
             self.run_program(path);
         } else {
             self.open_view(false);
@@ -531,13 +526,18 @@ impl Fc {
         if op == Op::Mkdir {
             self.label = "Nova pasta";
             self.input.clear();
-            self.input.push_str("NOVA");
+            self.input.push_str("nova");
             self.mode = Mode::Prompt;
             return;
         }
         if e.up {
             self.op = Op::None;
             self.say("Escolha um arquivo ou pasta (nao o '..').");
+            return;
+        }
+        if e.long {
+            self.op = Op::None;
+            self.say("Nome grande demais para o fc (mais de 95 caracteres).");
             return;
         }
         self.src = self.cur_path(e.name.as_str());
@@ -611,11 +611,11 @@ impl Fc {
         if ok {
             self.say(done);
         }
-        let name = Text::<13>::from_str(base(self.dst.as_str()));
+        let name = Text::<NAME_MAX>::from_str(base(self.dst.as_str()));
         self.reload_all();
         // Mostra o resultado no painel que o contém.
         for i in 0..2 {
-            if ok && self.panels[i].path.as_str().eq_ignore_ascii_case(parent(self.dst.as_str())) {
+            if ok && self.panels[i].path.as_str() == parent(self.dst.as_str()) {
                 self.panels[i].select_name(name.as_str());
             }
         }
@@ -674,7 +674,7 @@ impl Fc {
     }
 
     fn do_move(&mut self) {
-        if self.src.as_str().eq_ignore_ascii_case(self.dst.as_str()) {
+        if self.src.as_str() == self.dst.as_str() {
             let ok = self.err("origem e destino sao iguais");
             return self.finish(ok, "");
         }
@@ -947,7 +947,19 @@ impl Fc {
             } else {
                 fmt_size(e.size)
             };
-            let _ = write!(inner, " {:<14}{:>12}", e.name.as_str(), size.as_str());
+            let shown = e.name.as_str();
+            let mut cut = Text::<40>::new();
+            if shown.chars().count() > 23 || e.long {
+                // Corta no 22o caractere e marca com ".." (ou "*" se o nome nem coube no fc).
+                for c in shown.chars().take(22) {
+                    let mut b = [0u8; 4];
+                    cut.push_str(c.encode_utf8(&mut b));
+                }
+                cut.push_str(if e.long { "*" } else { ".." });
+            } else {
+                cut.push_str(shown);
+            }
+            let _ = write!(inner, " {:<24}{:>11}", cut.as_str(), size.as_str());
         }
         pad(&mut inner, PW - 2);
         if idx == p.sel && idx < p.n {
@@ -1041,10 +1053,10 @@ impl Fc {
             " So no teclado: setas, PgUp, PgDn, Home, End, Tab, Enter, Backspace (sobe), Del (apaga),",
             "   ? (esta ajuda), r (atualiza), q (sai).",
             "",
-            " Enter abre pasta, roda programa (em /BIN) ou mostra o arquivo.",
+            " Enter abre pasta, roda programa (em /bin) ou mostra o arquivo.",
             " Copiar e mover vao para o outro painel (o campo de nome pode ser editado).",
             " Nos campos de nome: Enter (F11) confirma, Esc (S-F1) cancela.",
-            " Apenas nomes 8.3 (NOME.EXT). Aperte qualquer tecla para voltar.",
+            " Nomes longos e a caixa conta (Leia.txt e leia.txt sao diferentes). Qualquer tecla volta.",
             "",
             "",
             "",
@@ -1107,7 +1119,7 @@ impl App for Fc {
     /// Painéis (pasta, seleção e rolagem) e qual está ativo: reabre exatamente onde estava.
     fn save_state(&self, w: &mut StateWriter) {
         w.put_u8(self.active as u8);
-        for p in &self.panels {
+        for p in self.panels.iter() {
             w.put_str(p.path.as_str());
             w.put_u16(p.sel as u16);
             w.put_u16(p.top as u16);

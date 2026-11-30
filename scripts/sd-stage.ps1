@@ -46,38 +46,38 @@ if ($useDeck -and (Test-Path (Join-Path $deckDir 'APPS.TXT'))) {
     $missing = @($want | Where-Object { $_ -ne 'HOME' -and ($apps | ForEach-Object { $_.ToUpper() }) -notcontains $_ })
     if ($missing.Count -gt 0) { throw "APPS.TXT lista programas que nao existem em user/src/bin: $($missing -join ', ')" }
     $apps = @($apps | Where-Object { $_ -eq 'home' -or $want -contains $_.ToUpper() })
-    Write-Host ("Apps no cartao (so os das teclas do estudio): " + (($apps | ForEach-Object { $_.ToUpper() }) -join ', '))
+    Write-Host ("Apps no cartao (so os das teclas do estudio): " + (($apps | ForEach-Object { $_.ToLower() }) -join ', '))
 }
 foreach ($p in $apps) {
     $src = Join-Path $userDir $p
     if (-not (Test-Path $src)) { throw "programa nao compilado: $src (rode com -Build)" }
-    Copy-Item $src (Join-Path $stage ('BIN\' + $p.ToUpper()))
+    Copy-Item $src (Join-Path $stage ('bin\' + $p))
 }
 # Bibliotecas compartilhadas: so vao ao cartao (LIB\) se algum app escolhido declara "//@ usa: <nome>".
 $libs = @(Get-ProgramLibs $apps)
 if ($libs.Count -gt 0) {
-    New-Item -ItemType Directory -Force (Join-Path $stage 'LIB') | Out-Null
+    New-Item -ItemType Directory -Force (Join-Path $stage 'lib') | Out-Null
     foreach ($l in $libs) {
         $src = Join-Path $userDir $l
         if (-not (Test-Path $src)) { throw "biblioteca nao compilada: $src (rode com -Build)" }
-        Copy-Item $src (Join-Path $stage ('LIB\' + $l.ToUpper()))
+        Copy-Item $src (Join-Path $stage ('lib\' + $l))
     }
-    Write-Host ("Bibliotecas no cartao (usadas pelos apps escolhidos): " + (($libs | ForEach-Object { $_.ToUpper() }) -join ', '))
+    Write-Host ("Bibliotecas no cartao (usadas pelos apps escolhidos): " + (($libs | ForEach-Object { $_.ToLower() }) -join ', '))
 }
-# Modelos NAM convertidos (models\nam\*.nbn, fora do git): viram /MESA.NBN etc.
+# Modelos NAM convertidos (models\nam\*.nbn, fora do git): viram /mesa.nbn etc.
 foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue) {
-    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
+    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToLower())
 }
-# IRs convertidas (models\ir\*.nbi, fora do git, licenca T3K): viram /CAB.NBI, /ROOM.NBI etc.
+# IRs convertidas (models\ir\*.nbi, fora do git, licenca T3K): viram /cab.nbi, /room.nbi etc.
 foreach ($m in Get-ChildItem (Join-Path $root 'models\ir') -Filter '*.nbi' -ErrorAction SilentlyContinue) {
-    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToUpper())
+    Copy-Item $m.FullName (Join-Path $stage $m.Name.ToLower())
 }
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
 # O layout do estudio (DECK) ja esta dentro do leanos.img: nao vai ao cartao.
 Remove-Item (Join-Path $stage 'DECK') -Recurse -Force -ErrorAction SilentlyContinue
-Set-Content (Join-Path $stage 'LEIAME.TXT') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
+Set-Content (Join-Path $stage 'leiame.txt') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
 
 # Manifesto: o que esta na imagem local e de que commit saiu.
 $commit = (& git -C $root rev-parse --short HEAD 2>$null)

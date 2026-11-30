@@ -7,7 +7,7 @@
 /// O que uma tecla faz no menu.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Action {
-    /// Abre o programa (caminho em /BIN, maiúsculas).
+    /// Abre o programa (caminho em /bin, minúsculas).
     App(&'static str),
     /// Troca de página: nome da página, "prox", "ant" ou o número dela.
     Page(&'static str),

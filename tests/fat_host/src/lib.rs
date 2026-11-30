@@ -219,3 +219,225 @@ mod tests {
         assert_eq!(d.oob.get(), 0);
     }
 }
+
+/// Nomes longos (VFAT), caixa preservada e comparacao igual (como no Unix).
+#[cfg(test)]
+mod vfat {
+    use super::fs::{fat32::Fat32, MemDisk};
+
+    const RESERVED: usize = 32;
+    const FAT_SECTORS: usize = 8;
+    const CLUSTERS: usize = 1000;
+    const TOTAL: usize = RESERVED + 2 * FAT_SECTORS + CLUSTERS;
+    const DATA: usize = (RESERVED + 2 * FAT_SECTORS) * 512;
+
+    fn blank() -> MemDisk {
+        let d = MemDisk::new(TOTAL);
+        {
+            let mut b = d.bytes.borrow_mut();
+            b[11..13].copy_from_slice(&512u16.to_le_bytes());
+            b[13] = 1;
+            b[14..16].copy_from_slice(&(RESERVED as u16).to_le_bytes());
+            b[16] = 2;
+            b[32..36].copy_from_slice(&(TOTAL as u32).to_le_bytes());
+            b[36..40].copy_from_slice(&(FAT_SECTORS as u32).to_le_bytes());
+            b[44..48].copy_from_slice(&2u32.to_le_bytes());
+            b[82..87].copy_from_slice(b"FAT32");
+            b[510] = 0x55;
+            b[511] = 0xAA;
+            for f in 0..2 {
+                let base = (RESERVED + f * FAT_SECTORS) * 512;
+                b[base..base + 4].copy_from_slice(&0x0FFF_FFF8u32.to_le_bytes());
+                b[base + 4..base + 8].copy_from_slice(&0x0FFF_FFFFu32.to_le_bytes());
+                b[base + 8..base + 12].copy_from_slice(&0x0FFF_FFFFu32.to_le_bytes());
+            }
+        }
+        d
+    }
+
+    fn names(fs: &mut Fat32<MemDisk>) -> Vec<String> {
+        let root = fs.root();
+        let mut v: Vec<String> = fs.read_dir(root).unwrap().into_iter().map(|e| e.name).collect();
+        v.sort();
+        v
+    }
+
+    fn read(fs: &mut Fat32<MemDisk>, path: &str) -> Vec<u8> {
+        let e = fs.lookup(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        fs.read_file(&e).unwrap()
+    }
+
+    /// As entradas de 32 bytes da raiz (cluster 2) enquanto nao for 0x00.
+    fn root_entries(d: &MemDisk) -> Vec<[u8; 32]> {
+        let b = d.bytes.borrow();
+        let mut v = Vec::new();
+        for i in 0..16 {
+            let e: [u8; 32] = b[DATA + i * 32..DATA + i * 32 + 32].try_into().unwrap();
+            if e[0] == 0 {
+                break;
+            }
+            v.push(e);
+        }
+        v
+    }
+
+    #[test]
+    fn names_are_case_sensitive() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        fs.create_file(root, "Leia.txt", b"A").unwrap();
+        fs.create_file(root, "leia.txt", b"B").unwrap();
+        fs.create_file(root, "LEIA.TXT", b"C").unwrap();
+        assert_eq!(names(&mut fs), ["LEIA.TXT", "Leia.txt", "leia.txt"]);
+        assert_eq!(read(&mut fs, "/Leia.txt"), b"A");
+        assert_eq!(read(&mut fs, "/leia.txt"), b"B");
+        assert_eq!(read(&mut fs, "/LEIA.TXT"), b"C");
+        assert!(fs.lookup("/LEIA.txt").is_err(), "caixa diferente nao pode achar");
+        assert!(fs.create_file(root, "leia.txt", b"x").is_err(), "nome igual ja existe");
+        assert_eq!(d.oob.get(), 0);
+    }
+
+    #[test]
+    fn lowercase_8_3_uses_nt_flags_without_long_entries() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        fs.create_file(root, "calc", b"1").unwrap();
+        fs.create_file(root, "readme.md", b"2").unwrap();
+        let e = root_entries(&d);
+        assert_eq!(e.len(), 2, "so entradas curtas, sem VFAT");
+        assert_eq!(&e[0][..11], b"CALC       ");
+        assert_eq!(e[0][12], 0x08, "base minuscula");
+        assert_eq!(&e[1][..11], b"README  MD ");
+        assert_eq!(e[1][12], 0x18, "base e extensao minusculas");
+        assert_eq!(names(&mut fs), ["calc", "readme.md"]);
+    }
+
+    #[test]
+    fn long_and_mixed_case_names_roundtrip() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        let all = ["um-nome-bem-longo-de-arquivo.tar.gz", "Readme", "acai-ção.txt", "arquivo com espaco.txt"];
+        for (i, n) in all.iter().enumerate() {
+            fs.create_file(root, n, &[i as u8; 700]).unwrap();
+        }
+        for (i, n) in all.iter().enumerate() {
+            assert_eq!(read(&mut fs, &format!("/{n}")), vec![i as u8; 700], "{n}");
+        }
+        // Cada nome longo tem entradas VFAT (attr 0x0F) e um apelido unico; o checksum bate.
+        let e = root_entries(&d);
+        let shorts: Vec<&[u8]> = e.iter().filter(|x| x[11] & 0x3F != 0x0F).map(|x| &x[..11]).collect();
+        let mut uniq = shorts.clone();
+        uniq.sort();
+        uniq.dedup();
+        assert_eq!(uniq.len(), shorts.len(), "apelidos repetidos: {shorts:?}");
+        for (k, x) in e.iter().enumerate() {
+            if x[11] & 0x3F == 0x0F && x[0] & 0x40 != 0 {
+                // o grupo termina na proxima entrada que nao e VFAT
+                let end = (k..e.len()).find(|&j| e[j][11] & 0x3F != 0x0F).unwrap();
+                let sum = e[end][..11].iter().fold(0u8, |s, &b| s.rotate_right(1).wrapping_add(b));
+                assert_eq!(x[13], sum, "checksum do grupo em {k}");
+            }
+        }
+        assert_eq!(d.oob.get(), 0);
+    }
+
+    #[test]
+    fn alias_collisions_get_tilde_numbers() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        fs.create_file(root, "foo", b"1").unwrap();
+        fs.create_file(root, "FOO", b"2").unwrap();
+        fs.create_file(root, "Foo", b"3").unwrap();
+        assert_eq!(names(&mut fs), ["FOO", "Foo", "foo"]);
+        assert_eq!(read(&mut fs, "/foo"), b"1");
+        assert_eq!(read(&mut fs, "/FOO"), b"2");
+        assert_eq!(read(&mut fs, "/Foo"), b"3");
+    }
+
+    #[test]
+    fn remove_frees_long_entries_and_slots_are_reused() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        let name = "arquivo-com-nome-comprido-demais-para-8.3.txt";
+        fs.create_file(root, name, b"x").unwrap();
+        let used = root_entries(&d).len();
+        let found = fs.find_entry(root, name).unwrap().unwrap();
+        fs.remove(root, &found).unwrap();
+        assert!(fs.lookup(&format!("/{name}")).is_err());
+        assert!(names(&mut fs).is_empty());
+        // Outro nome longo parecido em tamanho reaproveita as mesmas posicoes.
+        fs.create_file(root, "outro-nome-comprido-demais-para-8.3-aqui.txt", b"y").unwrap();
+        assert_eq!(root_entries(&d).len(), used, "nao reaproveitou as entradas apagadas");
+    }
+
+    #[test]
+    fn rename_to_other_case_and_long_name() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        fs.create_file(root, "Foo", b"a").unwrap();
+        let f = fs.find_entry(root, "Foo").unwrap().unwrap();
+        fs.rename(root, &f, root, "foo").unwrap();
+        assert_eq!(names(&mut fs), ["foo"]);
+        let f = fs.find_entry(root, "foo").unwrap().unwrap();
+        fs.rename(root, &f, root, "um-nome-novo-bem-comprido.dat").unwrap();
+        assert_eq!(names(&mut fs), ["um-nome-novo-bem-comprido.dat"]);
+        assert_eq!(read(&mut fs, "/um-nome-novo-bem-comprido.dat"), b"a");
+        let f = fs.find_entry(root, "um-nome-novo-bem-comprido.dat").unwrap().unwrap();
+        fs.rename(root, &f, root, "x").unwrap();
+        assert_eq!(names(&mut fs), ["x"]);
+    }
+
+    #[test]
+    fn directory_grows_with_many_long_names() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        for i in 0..60 {
+            fs.create_file(root, &format!("arquivo-numero-{i:03}-com-nome-longo.dat"), &[i as u8; 10]).unwrap();
+        }
+        assert_eq!(names(&mut fs).len(), 60);
+        for i in 0..60 {
+            assert_eq!(read(&mut fs, &format!("/arquivo-numero-{i:03}-com-nome-longo.dat")), vec![i as u8; 10]);
+        }
+        // Subpasta com nome longo e arquivo dentro.
+        fs.mkdir(root, "Pasta Com Espaco").unwrap();
+        let sub = fs.lookup("/Pasta Com Espaco").unwrap();
+        assert!(sub.is_dir);
+        fs.create_file(sub.cluster, "dentro.txt", b"z").unwrap();
+        assert_eq!(read(&mut fs, "/Pasta Com Espaco/dentro.txt"), b"z");
+        assert_eq!(d.oob.get(), 0);
+    }
+
+    #[test]
+    fn bad_vfat_checksum_falls_back_to_the_short_name() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        fs.create_file(root, "um-nome-longo-qualquer.txt", b"a").unwrap();
+        // Estraga o checksum da primeira entrada VFAT.
+        d.bytes.borrow_mut()[DATA + 13] ^= 0xFF;
+        let n = names(&mut fs);
+        assert_eq!(n.len(), 1);
+        assert!(n[0].contains('~'), "deveria cair no apelido curto, veio {n:?}");
+    }
+
+    #[test]
+    fn invalid_names_are_rejected() {
+        let d = blank();
+        let mut fs = Fat32::mount(d.clone()).unwrap();
+        let root = fs.root();
+        for bad in ["", ".", "..", "a/b", "a\\b", "a:b", "a*b", "a?b", "a\"b", "a<b", "a>b", "a|b", "fim.", "fim ", "tab\there"] {
+            assert!(fs.create_file(root, bad, b"x").is_err(), "{bad:?} aceito");
+        }
+        let longo = "x".repeat(256);
+        assert!(fs.create_file(root, &longo, b"x").is_err());
+        assert!(fs.create_file(root, &"y".repeat(255), b"x").is_ok());
+        assert_eq!(d.oob.get(), 0);
+    }
+}

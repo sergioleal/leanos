@@ -437,7 +437,7 @@ fn chain_sweep(path: &str, f: u64, runs: usize) {
         let mut pids: Vec<u64> = Vec::new();
         for i in 1..par {
             let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} ring=2 chain={TAPS} go={go} ref={:08x} {path}", alone.sum);
-            if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+            if let Some(p) = ulib::spawn("/bin/nambench", &a) {
                 pids.push(p);
             }
         }
@@ -576,7 +576,7 @@ fn rig_config(rig: &mut Rig, path: &str, mode: usize, par: usize, inst: usize, r
     let mut pids: Vec<u64> = Vec::new();
     for i in 1..par {
         let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} rig={mode} rt={} go={go} ref={:08x} {path}", rt_on as u8, alone.sum);
-        if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+        if let Some(p) = ulib::spawn("/bin/nambench", &a) {
             pids.push(p);
         }
     }
@@ -771,7 +771,7 @@ fn par_fpcheck(par: usize) {
     let mut pids: Vec<u64> = Vec::new();
     for i in 1..par {
         let a = alloc::format!("worker fpcheck id={i} n={n} go={go}");
-        match ulib::spawn("/BIN/NAMBENCH", &a) {
+        match ulib::spawn("/bin/nambench", &a) {
             Some(p) => pids.push(p),
             None => println!("  nao consegui iniciar o processo {i}"),
         }
@@ -821,7 +821,7 @@ fn par_test(path: &str, f: u64, runs: usize, par: usize, inst: usize) {
     let mut pids: Vec<u64> = Vec::new();
     for i in 1..par {
         let a = alloc::format!("worker id={i} inst={inst} n={runs} go={go} ref={:08x} {path}", alone.sum);
-        match ulib::spawn("/BIN/NAMBENCH", &a) {
+        match ulib::spawn("/bin/nambench", &a) {
             Some(p) => pids.push(p),
             None => println!("  nao consegui iniciar o processo {i}"),
         }
@@ -872,7 +872,7 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
             let mut pids: Vec<u64> = Vec::new();
             for i in 1..par {
                 let a = alloc::format!("worker quiet id={i} inst={inst} n={runs} ring={ring} go={go} ref={:08x} {path}", alone.sum);
-                if let Some(p) = ulib::spawn("/BIN/NAMBENCH", &a) {
+                if let Some(p) = ulib::spawn("/bin/nambench", &a) {
                     pids.push(p);
                 }
             }

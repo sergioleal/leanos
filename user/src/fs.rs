@@ -33,6 +33,11 @@ pub fn copy(src: &str, dst: &str) -> bool {
     fs5(3, src, dst) != ERR
 }
 
+/// Grava `data` em `path` (cria o arquivo ou troca o conteúdo). Até 60 KiB por chamada.
+pub fn write(path: &str, data: &[u8]) -> bool {
+    syscall6(sys::FS, 9, path.as_ptr() as u64, path.len() as u64, data.as_ptr() as u64, data.len() as u64, 0) != ERR
+}
+
 /// Espaço livre do cartão, em KiB.
 pub fn free_kib() -> Option<u64> {
     let r = syscall6(sys::FS, 4, 0, 0, 0, 0, 0);

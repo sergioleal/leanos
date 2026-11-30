@@ -1,6 +1,6 @@
 # Gera uma imagem de cartão SD com MBR + uma partição FAT32 para testar no QEMU:
-#   /LEIAME.TXT
-#   /BIN/<programas de usuário>
+#   /leiame.txt
+#   /bin/<programas de usuário>   (nomes em minúsculas e a caixa conta: VFAT/flags NT, como o kernel grava)
 # Formato FAT32: "Microsoft FAT Specification" (fatgen103) e OSDev Wiki "FAT".
 param(
     [string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) 'out\sd.img'),
@@ -74,6 +74,67 @@ function New-Entry([string]$name, [string]$ext, [int]$attr, [long]$cluster, [lon
     for ($i = 0; $i -lt 4; $i++) { $e[28 + $i] = ($size -shr (8 * $i)) -band 0xFF }
     , $e
 }
+
+# Nomes como o kernel e o Windows gravam: 8.3 numa caixa só = entrada curta + flags NT (0x08 base
+# minuscula, 0x10 extensao minuscula); o resto = entradas VFAT (nome longo UTF-16) + apelido "BASE~N.EXT".
+$script:shortChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()-@^_{}~' + "'" + '`'
+function Test-ShortPart([string]$part) { foreach ($c in $part.ToCharArray()) { if ($script:shortChars.IndexOf($c) -lt 0) { return $false } }; $true }
+function Get-LfnChecksum([byte[]]$short) { $sum = 0; foreach ($b in $short) { $sum = ((($sum -band 1) -shl 7) + ($sum -shr 1) + $b) -band 0xFF }; $sum }
+function New-Entries([string]$name, [int]$attr, [long]$cluster, [long]$size, $taken) {
+    $dot = $name.LastIndexOf('.')
+    if ($dot -gt 0) { $base = $name.Substring(0, $dot); $ext = $name.Substring($dot + 1) } else { $base = $name; $ext = '' }
+    $mixed = { param($t) ($t -cmatch '[a-z]') -and ($t -cmatch '[A-Z]') }
+    $pure = $base.Length -ge 1 -and $base.Length -le 8 -and $ext.Length -le 3 -and (Test-ShortPart $base) -and (Test-ShortPart $ext) -and -not $name.EndsWith('.') -and -not (& $mixed $base) -and -not (& $mixed $ext)
+    $nt = 0
+    if ($pure) {
+        $short = $base.ToUpper().PadRight(8) + $ext.ToUpper().PadRight(3)
+        if ($taken.Contains($short)) { $pure = $false }
+        else {
+            if ($base -cmatch '[a-z]') { $nt = $nt -bor 0x08 }
+            if ($ext -cmatch '[a-z]') { $nt = $nt -bor 0x10 }
+        }
+    }
+    $lfn = @()
+    if (-not $pure) {
+        $clean = (-join ($base.ToUpper().ToCharArray() | Where-Object { $script:shortChars.IndexOf($_) -ge 0 }))
+        if ($clean.Length -gt 6) { $clean = $clean.Substring(0, 6) }
+        if ($clean.Length -eq 0) { $clean = '_' }
+        $e3 = (-join ($ext.ToUpper().ToCharArray() | Where-Object { $script:shortChars.IndexOf($_) -ge 0 }))
+        if ($e3.Length -gt 3) { $e3 = $e3.Substring(0, 3) }
+        for ($n = 1; $n -le 9999; $n++) {
+            $tail = "~$n"; $keep = [math]::Min($clean.Length, 8 - $tail.Length)
+            $short = ($clean.Substring(0, $keep) + $tail).PadRight(8) + $e3.PadRight(3)
+            if (-not $taken.Contains($short)) { break }
+        }
+        $chk = Get-LfnChecksum (Ascii $short)
+        $units = [Text.Encoding]::Unicode.GetBytes($name)
+        $count = [math]::Ceiling($units.Length / 26)
+        $offs = 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30
+        for ($ord = $count; $ord -ge 1; $ord--) {
+            $e = New-Object byte[] 32
+            $e[0] = $ord -bor $(if ($ord -eq $count) { 0x40 } else { 0 }); $e[11] = 0x0F; $e[13] = $chk
+            for ($k = 0; $k -lt 13; $k++) {
+                $idx = ($ord - 1) * 13 + $k
+                if ($idx * 2 + 1 -lt $units.Length) { $lo = $units[$idx * 2]; $hi = $units[$idx * 2 + 1] }
+                elseif ($idx * 2 -eq $units.Length) { $lo = 0; $hi = 0 }
+                else { $lo = 0xFF; $hi = 0xFF }
+                $e[$offs[$k]] = $lo; $e[$offs[$k] + 1] = $hi
+            }
+            $lfn += , $e
+        }
+    }
+    [void]$taken.Add($short)
+    $se = New-Object byte[] 32
+    [Array]::Copy((Ascii $short), $se, 11)
+    $se[11] = $attr; $se[12] = $nt
+    foreach ($o in 14, 22) { $se[$o] = $fatTime -band 0xFF; $se[$o + 1] = $fatTime -shr 8 }
+    foreach ($o in 16, 18, 24) { $se[$o] = $fatDate -band 0xFF; $se[$o + 1] = $fatDate -shr 8 }
+    $se[20] = ($cluster -shr 16) -band 0xFF; $se[21] = ($cluster -shr 24) -band 0xFF
+    $se[26] = $cluster -band 0xFF; $se[27] = ($cluster -shr 8) -band 0xFF
+    for ($i = 0; $i -lt 4; $i++) { $se[28 + $i] = ($size -shr (8 * $i)) -band 0xFF }
+    return , ($lfn + , $se)
+}
+function Add-Entries([long]$offset, $entries) { foreach ($e in $entries) { Set-Bytes $offset $e; $offset += 32 }; $offset }
 function Write-File([byte[]]$data) {
     $c = New-Chain $data.Length
     Set-Bytes (Get-ClusterOffset $c) $data
@@ -81,42 +142,44 @@ function Write-File([byte[]]$data) {
 }
 
 # --- Conteúdo -------------------------------------------------------------------
-$root = New-Chain 512           # cluster 2 (RootClus no BPB)
-$bin = New-Chain 1024           # /BIN (2 clusters = até 32 entradas)
+$root = New-Chain 2048          # cluster 2 (RootClus no BPB): raiz com folga para nomes longos
+$bin = New-Chain 4096           # /bin
 
 $leiame = (Ascii "Ola! Este arquivo veio do cartao SD, lido pelo driver SDHCI`ne pelo sistema de arquivos FAT32 do LeanOS.`n")
 $leiameC = Write-File $leiame
 
 $binEntries = New-Object System.Collections.Generic.List[byte[]]
 $binEntries.Add((New-Entry '.' '' 0x10 $bin 0)); $binEntries.Add((New-Entry '..' '' 0x10 0 0))
+$binTaken = New-Object 'System.Collections.Generic.HashSet[string]'
+$rootTaken = New-Object 'System.Collections.Generic.HashSet[string]'
 . (Join-Path $PSScriptRoot 'programs.ps1')
 foreach ($prog in Get-ProgramNames) {
     $path = Join-Path $UserDir $prog
     if (-not (Test-Path $path)) { throw "programa nao encontrado: $path (rode scripts\build.ps1 antes)" }
     $data = [IO.File]::ReadAllBytes($path)
     $c = Write-File $data
-    $binEntries.Add((New-Entry $prog '' 0x20 $c $data.Length))
+    foreach ($e in (New-Entries $prog 0x20 $c $data.Length $binTaken)) { $binEntries.Add($e) }
 }
 $o = Get-ClusterOffset $bin
 foreach ($e in $binEntries) { Set-Bytes $o $e; $o += 32 }
 
 $o = Get-ClusterOffset $root
 Set-Bytes $o (New-Entry 'LEANOS' '' 0x08 0 0); $o += 32        # rótulo do volume
-Set-Bytes $o (New-Entry 'LEIAME' 'TXT' 0x20 $leiameC $leiame.Length); $o += 32
-Set-Bytes $o (New-Entry 'BIN' '' 0x10 $bin 0); $o += 32
+$o = Add-Entries $o (New-Entries 'leiame.txt' 0x20 $leiameC $leiame.Length $rootTaken)
+$o = Add-Entries $o (New-Entries 'bin' 0x10 $bin 0 $rootTaken)
 # Modelos NAM convertidos (models\nam\*.nbn, fora do git), para testar o nambench no QEMU.
 $models = Join-Path (Split-Path -Parent $PSScriptRoot) 'models\nam'
 foreach ($m in Get-ChildItem $models -Filter '*.nbn' -ErrorAction SilentlyContinue) {
     $data = [IO.File]::ReadAllBytes($m.FullName)
     $c = Write-File $data
-    Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBN' 0x20 $c $data.Length); $o += 32
+    $o = Add-Entries $o (New-Entries ($m.Name.ToLower()) 0x20 $c $data.Length $rootTaken)
 }
 # IRs convertidas (models\ir\*.nbi, fora do git), para testar as cadeias com IR no QEMU.
 $irs = Join-Path (Split-Path -Parent $PSScriptRoot) 'models\ir'
 foreach ($m in Get-ChildItem $irs -Filter '*.nbi' -ErrorAction SilentlyContinue) {
     $data = [IO.File]::ReadAllBytes($m.FullName)
     $c = Write-File $data
-    Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBI' 0x20 $c $data.Length); $o += 32
+    $o = Add-Entries $o (New-Entries ($m.Name.ToLower()) 0x20 $c $data.Length $rootTaken)
 }
 
 # Arquivos extras na raiz (so para testes, ex.: scripts do shell): LEANOS_SD_EXTRA=<pasta>.
@@ -124,7 +187,7 @@ if ($env:LEANOS_SD_EXTRA -and (Test-Path $env:LEANOS_SD_EXTRA)) {
     foreach ($m in Get-ChildItem $env:LEANOS_SD_EXTRA -File) {
         $data = [IO.File]::ReadAllBytes($m.FullName)
         $c = Write-File $data
-        Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) ([IO.Path]::GetExtension($m.Name).TrimStart('.').ToUpper()) 0x20 $c $data.Length); $o += 32
+        $o = Add-Entries $o (New-Entries $m.Name 0x20 $c $data.Length $rootTaken)   # o nome exato do arquivo (a caixa conta)
     }
 }
 

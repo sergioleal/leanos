@@ -55,13 +55,13 @@ static FS: SpinLock<Option<Fat32<Sdhci>>> = SpinLock::new(None);
 // o Windows a vê com letra de unidade e os apps usam caminhos normais ("/DADOS/amps/X.NBN").
 // Trava: nunca segurar FS e DADOS ao mesmo tempo; as duas pedem SD_BUS por último.
 static DADOS: SpinLock<Option<ExFat<SdRaw>>> = SpinLock::new(None);
-const NOME_DADOS: &str = "DADOS";
+const NOME_DADOS: &str = "dados";
 
 /// Se `path` está dentro de /DADOS (e o volume está montado), devolve o resto ("" = a própria pasta).
 fn em_dados(path: &str) -> Option<String> {
     let p = path.trim_start_matches('/');
     let (head, resto) = p.split_once('/').unwrap_or((p, ""));
-    if head.eq_ignore_ascii_case(NOME_DADOS) && DADOS.lock(|d| d.is_some()) {
+    if head == NOME_DADOS && DADOS.lock(|d| d.is_some()) {
         Some(resto.to_string())
     } else {
         None
@@ -333,7 +333,7 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
     // A raiz ganha a pasta DADOS (volume exFAT), se montado.
     if path.trim_matches('/').is_empty() && DADOS.lock(|d| d.is_some()) {
         let mut l = list_dir_fat(path)?;
-        if !l.iter().any(|e| e.name.eq_ignore_ascii_case(NOME_DADOS)) {
+        if !l.iter().any(|e| e.name == NOME_DADOS) {
             l.push(DirEntry { name: NOME_DADOS.to_string(), is_dir: true, cluster: 0, size: 0 });
         }
         return Ok(l);
@@ -351,8 +351,8 @@ fn list_dir_fat(path: &str) -> Result<Vec<DirEntry>, &'static str> {
             size: size as u32,
         };
         return match path.trim_matches('/') {
-            "" => Ok(alloc::vec![entry("BIN", true, 0)]),
-            p if p.eq_ignore_ascii_case("BIN") => {
+            "" => Ok(alloc::vec![entry("bin", true, 0)]),
+            "bin" => {
                 Ok(initramfs::FILES.iter().map(|(n, d)| entry(n, false, d.len())).collect())
             }
             _ => Err("diretorio nao encontrado"),
@@ -375,7 +375,7 @@ fn list_dir_fat(path: &str) -> Result<Vec<DirEntry>, &'static str> {
 
 // ------------------------------------------------------------------ gerenciador de arquivos
 //
-// Operações por caminho ("/BIN/HELLO"), usadas pelo app `fc` (syscall `fs`). Só no cartão SD
+// Operações por caminho ("/bin/hello"), usadas pelo app `fc` (syscall `fs`). Só no cartão SD
 // e só com nomes 8.3 (veja fat32.rs). Cada uma segura a trava do sistema de arquivos até o fim.
 
 /// Separa "/A/B/C" em ("/A/B", "C").
@@ -447,7 +447,7 @@ pub fn rename(src: &str, dst: &str) -> Result<(), &'static str> {
     }
     let (sp, sn) = split_path(src)?;
     let (dp, dn) = split_path(dst)?;
-    let norm = |s: &str| s.trim_matches('/').to_ascii_uppercase();
+    let norm = |s: &str| s.trim_matches('/').to_string();
     let (s_full, d_full) = (norm(src), norm(dst));
     if s_full == d_full {
         return Err("origem e destino sao iguais");

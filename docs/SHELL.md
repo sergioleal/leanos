@@ -23,8 +23,8 @@ read NOME [prompt]    lê uma linha do teclado para a variável
 ```
 
 Especiais: `$?` (código do último comando), `$#` (nº de argumentos do script), `$0..$9` (o script e os
-argumentos), `$PWD`. Já existem `PATH=/BIN` (pastas separadas por `:`, onde o shell procura programas e
-`NOME.SH`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 24 variáveis;
+argumentos), `$PWD`. Já existem `PATH=/bin` (pastas separadas por `:`, onde o shell procura programas e
+`nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 24 variáveis;
 valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sair do shell e a reiniciar.
 
 ## Aspas
@@ -48,26 +48,32 @@ for V in a b c do cmd $V    repete cmd (tudo numa linha; o corpo pode ter ; && |
 
 ## Scripts
 
-Um script é um arquivo de texto com um comando por linha (até 4 KiB), por exemplo `SETUP.SH`:
+Um script é um arquivo de texto com um comando por linha (até 4 KiB), por exemplo `setup.sh`:
 
 ```
 # monta o ambiente de áudio
 echo preparando $1
-test -d /BIN && echo BIN ok || exit 1
+test -d /bin && echo bin ok || exit 1
 for f in audio midimon do echo achei $f
 ```
 
-- `source ARQ args` (ou `. ARQ args`) roda o script; `ARQ.SH` ou apenas `ARQ` (se achar `ARQ.SH` em
+- `source ARQ args` (ou `. ARQ args`) roda o script; `arq.sh` ou apenas `arq` (se achar `arq.sh` em
   `$PATH`) também. `exit [N]` termina só o script e deixa `N` em `$?`.
 - Scripts podem chamar scripts (até 4 níveis).
 - Na **primeira abertura do shell depois do boot** (quando ainda não há estado guardado) o shell roda
-  `/INIT.SH`, se existir. Para rodar de novo: `source /INIT.SH`.
+  `/init.sh`, se existir. Para rodar de novo: `source /init.sh`.
 
-Nomes de arquivo no cartão são 8.3 (`NOME.EXT`).
+### Arquivos
+
+`mkdir PASTA`, `touch ARQ`, `rm ARQ`, `rm -r PASTA`, `mv ORIG DEST`, `cp ORIG DEST` e `write ARQ texto`
+(cria o arquivo ou troca o conteúdo). `mv`/`cp` para uma pasta existente colocam o arquivo dentro dela.
+
+**A caixa conta, como no Unix**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Os nomes podem ter
+até 255 caracteres (VFAT) e espaços. Os comandos, os caminhos do sistema e o Tab também comparam iguais.
 
 ## Testes
 
-`scripts/qemu-apps-test.ps1` põe `tests/sd/INIT.SH` e `tests/sd/TESTE.SH` no cartão **simulado** do QEMU
+`scripts/qemu-apps-test.ps1` põe `tests/sd/init.sh` e `tests/sd/teste.sh` no cartão **simulado** do QEMU
 (variável `LEANOS_SD_EXTRA`, lida pelo `make-sd-image.ps1`; o cartão real nunca recebe esses arquivos) e
-confere variáveis, aspas, `test`, `&&`, `||`, `for`, `source` com argumentos e `exit` em script. Na placa
+confere variáveis, aspas, `test`, `&&`, `||`, `for`, `source` com argumentos, `exit` em script, a caixa (`Caixa.txt` x `caixa.txt`), nome longo, `mv`, `cp`, `rm` e `rm -r`. Na placa
 `virt` (teclado USB, sem D6) confere o Tab: completar comando, listar opções e completar caminho.

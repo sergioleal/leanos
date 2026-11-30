@@ -247,7 +247,7 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (11, 14), // shell: Menu
     // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN". Teclas do fc (= F1..F15): 0 Ajuda, 1 Renom, 2 Ver, 3 Hex, 4 Copia, 5 Move, 6 Pasta, 7 Apaga, 8 Cima, 9 Baixo, 10 Enter, 11 Tab, 12 Voltar, 13 Pag, 14 Menu.
     (12, 5),  // menu: abre o File Commander
-    (13, 9),  // baixo: LEIAME.TXT
+    (13, 13), // Pag: vai ao fim da lista (o ultimo item da raiz e sempre um arquivo, p.ex. um nome longo)
     (13, 2),  // Ver
     (13, 12),  // Voltar: fecha o visualizador
     (13, 4),  // Copia (para /BIN/LEIAME.TXT)
@@ -261,7 +261,7 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (13, 7), // Apaga (NOVA)
     (13, 10),  // Enter: sim
     (13, 11),  // Tab: painel esquerdo ("/")
-    (13, 6),  // Pasta (NOVA em /)
+    (13, 6),  // Pasta (nova em /)
     (13, 10),  // Enter
     (13, 10),  // Enter: entra em /NOVA
     (13, 11),  // Tab: painel direito (/BIN)

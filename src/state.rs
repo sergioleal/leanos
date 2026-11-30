@@ -2,7 +2,7 @@
 //! formato, da versão e do checksum) para continuar de onde parou quando é aberto de novo.
 //!
 //! O bloco fica na RAM enquanto o sistema roda (trocar de app não perde nada) e pode ser
-//! gravado no cartão, em /STATE/<NOME>.BIN, ao reiniciar ou desligar. No primeiro `get` depois
+//! gravado no cartão, em /state/<nome>.bin, ao reiniciar ou desligar. No primeiro `get` depois
 //! do boot, se não houver nada na RAM, o kernel procura o arquivo no cartão. A chave é o nome
 //! do processo (o programa que chamou), então um app só enxerga o próprio estado.
 
@@ -20,7 +20,7 @@ const MAX_APPS: usize = 24;
 static STORE: SpinLock<Vec<(String, Vec<u8>)>> = SpinLock::new(Vec::new());
 
 fn path_of(name: &str) -> String {
-    format!("/STATE/{}.BIN", name.to_ascii_uppercase())
+    format!("/state/{name}.bin")
 }
 
 /// Guarda o estado de `name` na RAM.
@@ -45,7 +45,7 @@ pub fn put(name: &str, data: &[u8]) -> bool {
     ok
 }
 
-/// Estado de `name`: da RAM ou, se não houver, do cartão (/STATE/<NOME>.BIN).
+/// Estado de `name`: da RAM ou, se não houver, do cartão (/state/<nome>.bin).
 pub fn get(name: &str) -> Option<Vec<u8>> {
     if let Some(v) = STORE.lock(|s| s.iter().find(|e| e.0 == name).map(|e| e.1.clone())) {
         uart::write_str(&format!("[state] {name}: {} bytes restaurados da RAM\n", v.len()));
@@ -73,7 +73,7 @@ pub fn persist() -> Result<usize, &'static str> {
     if all.is_empty() {
         return Ok(0);
     }
-    match fs::mkdir("/STATE") {
+    match fs::mkdir("/state") {
         Ok(()) | Err("ja existe") => {}
         Err(e) => return Err(e),
     }

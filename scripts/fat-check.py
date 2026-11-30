@@ -6,6 +6,9 @@
 Confere: BPB, cópias da FAT iguais, todas as correntes terminam e ficam dentro do volume,
 nenhum cluster em dois arquivos, tamanhos coerentes com as correntes, '.' e '..' das pastas,
 nenhum cluster alocado "perdido" (sem dono) e contagem de livres igual ao FSInfo.
+Nomes: entradas VFAT completas e com checksum certo, apelidos 8.3 unicos por pasta e nomes unicos
+(IGUAIS: a caixa conta, como no LeanOS). O nome de um arquivo e o nome longo ou o curto com a caixa
+dos flags NT.
 Sai com código 1 se achar problema.
 """
 import struct
@@ -14,6 +17,43 @@ import sys
 
 def u16(b, o): return struct.unpack_from("<H", b, o)[0]
 def u32(b, o): return struct.unpack_from("<I", b, o)[0]
+
+
+def lfn_checksum(short):
+    s = 0
+    for b in short:
+        s = (((s & 1) << 7) + (s >> 1) + b) & 0xFF
+    return s
+
+
+def entry_name(e, lfn, problems, where):
+    """Nome do arquivo: o longo (se o grupo VFAT esta completo e bate o checksum) ou o curto com flags NT."""
+    short = bytes(e[:11])
+    base = e[0:8].decode("latin1").rstrip()
+    ext = e[8:11].decode("latin1").rstrip()
+    if e[12] & 0x08:
+        base = base.lower()
+    if e[12] & 0x10:
+        ext = ext.lower()
+    short_name = base + ("." + ext if ext else "")
+    if not lfn:
+        return short_name
+    # lfn: lista de entradas VFAT na ordem fisica (a de ordem mais alta primeiro)
+    ords = [x[0] & 0x1F for x in lfn]
+    count = len(lfn)
+    if not (lfn[0][0] & 0x40) or ords != list(range(count, 0, -1)):
+        problems.append(f"{where}: grupo VFAT fora de ordem ({ords})")
+        return short_name
+    if any(x[13] != lfn_checksum(short) for x in lfn):
+        problems.append(f"{where}: checksum VFAT nao bate com o apelido {short_name}")
+        return short_name
+    units = []
+    for x in reversed(lfn):
+        for off in (1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30):
+            units.append(u16(x, off))
+    if 0 in units:
+        units = units[:units.index(0)]
+    return b"".join(struct.pack("<H", u) for u in units).decode("utf-16-le", errors="replace")
 
 
 def main(path):
@@ -82,13 +122,27 @@ def main(path):
         nonlocal files, dirs
         raw = b"".join(cluster_data(c) for c in chain(dir_cluster, path))
         seen = set()
+        aliases = set()
+        lfn = []
         for i in range(0, len(raw), 32):
             e = raw[i:i + 32]
             if e[0] == 0x00:
                 break
-            if e[0] == 0xE5 or e[11] == 0x0F or e[11] & 0x08:
+            if e[0] == 0xE5:
+                lfn = []
                 continue
-            name = (e[0:8].decode("latin1").rstrip() + ("." + e[8:11].decode("latin1").rstrip() if e[8:11].strip() else ""))
+            if e[11] & 0x3F == 0x0F:
+                lfn.append(e)
+                continue
+            group, lfn = lfn, []
+            if e[11] & 0x08:
+                continue
+            raw_short = e[0:8].decode("latin1").rstrip() + ("." + e[8:11].decode("latin1").rstrip() if e[8:11].strip() else "")
+            name = entry_name(e, group, problems, f"{path}/{raw_short}")
+            alias = bytes(e[:11])
+            if alias in aliases and raw_short not in (".", ".."):
+                problems.append(f"{path}: apelido 8.3 repetido {raw_short}")
+            aliases.add(alias)
             first = (u16(e, 20) << 16) | u16(e, 26)
             size = u32(e, 28)
             full = path.rstrip("/") + "/" + name
@@ -97,9 +151,9 @@ def main(path):
                 if first != want:
                     problems.append(f"{path}: '{name}' aponta para {first}, esperado {want}")
                 continue
-            if name.upper() in seen:
+            if name in seen:
                 problems.append(f"{path}: nome repetido {name}")
-            seen.add(name.upper())
+            seen.add(name)
             if e[11] & 0x10:
                 dirs += 1
                 if first < 2:

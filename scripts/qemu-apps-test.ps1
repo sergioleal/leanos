@@ -25,7 +25,7 @@ $checks = @(
     @('monitor MIDI: Pausar/Limpar/Menu', 'STP: 3 imagens'),
     @('shell: so o Menu',              'STP: 1 imagens'),
     @('monitor MIDI pausou',           '-- pausado --'),
-    @('screenshot gravou',             'SCR0'),
+    @('screenshot gravou',             'scr0'),
     @('fc: ver arquivo',               'Ver: /'),
     @('fc: copiou',                    'Copiado.'),
     @('fc: moveu (sobrescrevendo)',    'Movido.'),
@@ -39,9 +39,19 @@ $checks = @(
     @('shell: &&',                       'T-E-OK'),
     @('shell: for (a)',                  'T-FOR a'),
     @('shell: for (c)',                  'T-FOR c'),
-    @('shell: source com argumentos',    'T-SCRIPT /TESTE.SH n=2 a=um b=dois'),
+    @('shell: source com argumentos',    'T-SCRIPT /teste.sh n=2 a=um b=dois'),
     @('shell: exit em script ($?)',      'T-DEPOIS-SOURCE 7'),
-    @('shell: PATH e $#',                'T-PATH /BIN 0'),
+    @('shell: PATH e $#',                'T-PATH /bin 0'),
+    @('caixa: test -e /LEIAME.TXT falha', 'T-CAIXA-OK-1'),
+    @('caixa: Caixa.txt',                'T-MAIUSC'),
+    @('caixa: caixa.txt',                'T-minusc'),
+    @('caixa: CAIXA.TXT nao existe',     'T-CAIXA-OK-2'),
+    @('nome longo (VFAT)',               'T-LONGO'),
+    @('mv dentro da pasta',              'T-MV-OK'),
+    @('mv: conteudo no novo nome',       'T-DENTRO'),
+    @('cp',                              'T-minusc'),
+    @('rm',                              'T-RM-OK'),
+    @('rm -r',                           'T-RMR-OK'),
     @('fc: apagou',                    'Apagado.'),
     @('estado: calc guardou',          '[state] calc:'),
     @('estado: calc restaurou da RAM', 'restaurados da RAM'),
@@ -59,13 +69,14 @@ foreach ($c in $checks) {
     if ($serial.Contains($c[1])) { Write-Host ("  ok     " + $c[0]) }
     else { Write-Host ("  FALTA  " + $c[0] + "  (esperado: " + $c[1] + ")"); $bad++ }
 }
+foreach ($errado in 'T-CAIXA-ERRADA-1', 'T-CAIXA-ERRADA-2', 'T-MV-ERRADO', 'T-RM-ERRADO', 'T-RMR-ERRADO', 'T-TEST-FALHOU') { if ($serial.Contains($errado)) { Write-Host "  FALHA  $errado"; $bad++ } }
 if ($serial.Contains('T-NUNCA-DEVE-APARECER')) { Write-Host "  FALHA  exit nao parou o script"; $bad++ }
 if ($serial -match 'ERRO:') { Write-Host "  FALHA  mensagem de erro do File Commander"; $bad++ }
 if ($serial -match 'panic') { Write-Host "  FALHA  panic na saida"; $bad++ }
 # O File Commander reaberto volta onde estava: com o visualizador aberto no mesmo arquivo.
 $m = [regex]::Matches($serial, '\[state\] fc: \d+ bytes restaurados')
 $i = if ($m.Count -gt 0) { $m[$m.Count - 1].Index } else { -1 }
-if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains('Ver: /BIN/')) { Write-Host "  ok     estado: fc reabriu com o visualizador aberto" }
+if ($i -ge 0 -and $serial.Substring($i, [Math]::Min(4000, $serial.Length - $i)).Contains('Ver: /bin/')) { Write-Host "  ok     estado: fc reabriu com o visualizador aberto" }
 else { Write-Host "  FALTA  estado: fc reabriu com o visualizador aberto"; $bad++ }
 # A tela final do primeiro boot e a do gfxdemo (modo grafico): confere pixels do desenho.
 Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root 'out\test-serial-apps.txt') -Force
@@ -102,9 +113,9 @@ $bs = [string][char]8
 $serial4 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
 if ($serial4.Contains(($bs * 3) + 'midimon ')) { Write-Host "  ok     shell: Tab completa o comando (mid -> midimon)" }
 else { Write-Host "  FALTA  shell: Tab completa o comando"; $bad++ }
-if ($serial4.Contains('clear           calc')) { Write-Host "  ok     shell: Tab Tab lista as opcoes" }
+if ($serial4.Contains('cat             clear')) { Write-Host "  ok     shell: Tab Tab lista as opcoes" }
 else { Write-Host "  FALTA  shell: Tab Tab lista as opcoes"; $bad++ }
-if ($serial4.Contains($bs + 'BIN/')) { Write-Host "  ok     shell: Tab completa caminho (/b -> /BIN/)" }
+if ($serial4.Contains($bs + 'bin/')) { Write-Host "  ok     shell: Tab completa caminho (/b -> /bin/)" }
 else { Write-Host "  FALTA  shell: Tab completa caminho"; $bad++ }
 Remove-Item Env:\LEANOS_SD_EXTRA -ErrorAction SilentlyContinue
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }

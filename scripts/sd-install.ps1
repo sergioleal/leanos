@@ -44,7 +44,7 @@ if (-not (Test-Path (Join-Path $src 'MANIFEST.txt'))) { throw 'imagem local nao 
 Write-Host (Get-Content (Join-Path $src 'MANIFEST.txt') -TotalCount 1)
 
 # Valida a imagem local ANTES de mexer no cartao: sem isso o boot poderia apontar para um arquivo ausente.
-foreach ($req in 'config.txt', 'leanos.img', 'BIN\HOME') {
+foreach ($req in 'config.txt', 'leanos.img', 'bin\home') {
     if (-not (Test-Path (Join-Path $src $req))) { throw "imagem local incompleta: falta $req (rode sd-stage.ps1 -Build)" }
 }
 if ((Get-Item (Join-Path $src 'leanos.img')).Length -eq 0) { throw 'leanos.img da imagem local esta vazio' }
@@ -57,6 +57,30 @@ if ((Test-Path $cfg) -and -not (Test-Path $cfgLinux)) {
     if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos.img') {
         if ($DryRun) { Write-Host '[dry-run] config.txt do Linux -> config-linux.txt' } else { Move-Item $cfg $cfgLinux }
     }
+}
+
+# O sistema de arquivos do LeanOS distingue a caixa (bin != BIN), mas o Windows nao: copiar "bin\calc"
+# por cima de um "BIN\CALC" antigo MANTERIA o nome em maiusculas. Antes de copiar, renomeia no cartao
+# os nomes que so diferem na caixa (e os screenshots antigos SCRnnnnn.BMP, para nao colidirem com os novos).
+$script:renamed = 0
+function Fix-Case([string]$srcDir, [string]$dstDir) {
+    if (-not (Test-Path $dstDir)) { return }
+    foreach ($s in Get-ChildItem $srcDir -Force) {
+        if ($s.Name -eq 'MANIFEST.txt') { continue }
+        $dst = Get-ChildItem $dstDir -Force | Where-Object { $_.Name -ieq $s.Name -and $_.Name -cne $s.Name } | Select-Object -First 1
+        if ($dst) {
+            Write-Host ("  caixa    {0} -> {1}" -f $dst.Name, $s.Name)
+            $script:renamed++
+            if (-not $DryRun) { $tmp = $dst.Name + '.tmp-case'; Rename-Item $dst.FullName $tmp; Rename-Item (Join-Path $dstDir $tmp) $s.Name }
+        }
+        if ($s.PSIsContainer) { Fix-Case $s.FullName (Join-Path $dstDir $s.Name) }
+    }
+}
+Fix-Case $src $d
+foreach ($shot in Get-ChildItem $d -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -cmatch '^SCR\d{5}\.BMP$' }) {
+    Write-Host ("  caixa    {0} -> {1}" -f $shot.Name, $shot.Name.ToLower())
+    $script:renamed++
+    if (-not $DryRun) { $tmp = $shot.Name + '.tmp-case'; Rename-Item $shot.FullName $tmp; Rename-Item (Join-Path $d $tmp) $shot.Name.ToLower() }
 }
 
 # Sincroniza: copia so o que e novo ou mudou (tamanho, depois SHA-256). MANIFEST.txt fica so no PC.
@@ -85,28 +109,29 @@ foreach ($f in $files) {
 
 # Remove do cartao o que o LeanOS nao tem mais: programas antigos em /BIN e a imagem do nome antigo.
 $removed = 0
-$binSrc = Join-Path $src 'BIN'
-foreach ($old in Get-ChildItem (Join-Path $d 'BIN') -File -ErrorAction SilentlyContinue) {
+$binSrc = Join-Path $src 'bin'
+foreach ($old in Get-ChildItem (Join-Path $d 'bin') -File -ErrorAction SilentlyContinue) {
     if (-not (Test-Path (Join-Path $binSrc $old.Name))) {
         $removed++
-        Write-Host ("  remove   BIN\{0}" -f $old.Name)
+        Write-Host ("  remove   bin\{0}" -f $old.Name)
         if (-not $DryRun) { Remove-Item $old.FullName -Force }
     }
 }
-$libSrc = Join-Path $src 'LIB'
-foreach ($old in Get-ChildItem (Join-Path $d 'LIB') -File -ErrorAction SilentlyContinue) {
+$libSrc = Join-Path $src 'lib'
+foreach ($old in Get-ChildItem (Join-Path $d 'lib') -File -ErrorAction SilentlyContinue) {
     if (-not (Test-Path (Join-Path $libSrc $old.Name))) {
         $removed++
-        Write-Host ("  remove   LIB\{0}" -f $old.Name)
+        Write-Host ("  remove   lib\{0}" -f $old.Name)
         if (-not $DryRun) { Remove-Item $old.FullName -Force }
     }
 }
-if (-not $DryRun -and (Test-Path (Join-Path $d 'LIB')) -and -not (Get-ChildItem (Join-Path $d 'LIB') -ErrorAction SilentlyContinue)) {
-    Remove-Item (Join-Path $d 'LIB') -Force   # nenhuma biblioteca em uso: some a pasta
+if (-not $DryRun -and (Test-Path (Join-Path $d 'lib')) -and -not (Get-ChildItem (Join-Path $d 'lib') -ErrorAction SilentlyContinue)) {
+    Remove-Item (Join-Path $d 'lib') -Force   # nenhuma biblioteca em uso: some a pasta
 }
-foreach ($legacy in 'rustos.img', 'DECK') {
+# STATE (maiusculas) e o estado antigo, de antes de o sistema distinguir a caixa: o kernel agora usa /state.
+foreach ($legacy in 'rustos.img', 'DECK', 'STATE') {
     $p = Join-Path $d $legacy
-    if (Test-Path $p) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Recurse -Force } }
+    if ((Get-ChildItem $d -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ceq $legacy }) -and (Test-Path $p)) { $removed++; Write-Host "  remove   $legacy"; if (-not $DryRun) { Remove-Item $p -Recurse -Force } }
 }
 
 $prefix = if ($DryRun) { '[dry-run] ' } else { '' }
