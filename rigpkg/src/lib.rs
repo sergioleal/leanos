@@ -33,6 +33,8 @@ pub const COST_LIMIT_US: f32 = BLOCK_BUDGET_US * 0.5;
 pub struct Package {
     pub name: String,
     pub sample_rate: u32,
+    /// Tamanho do bloco de audio em amostras (16, 32, 64 ou 128; padrao 64). Blocos menores dao menos latencia.
+    pub block: u32,
     /// Canal de entrada da interface (1 a 6).
     pub input: u8,
     pub modules: Vec<Module>,
@@ -41,7 +43,7 @@ pub struct Package {
 
 impl Default for Package {
     fn default() -> Self {
-        Package { name: String::new(), sample_rate: 48000, input: 1, modules: Vec::new(), boards: Vec::new() }
+        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new() }
     }
 }
 
@@ -193,6 +195,22 @@ pub const KNOWN: &[KnownPlugin] = &[
 
 pub fn known(id: &str) -> Option<&'static KnownPlugin> {
     KNOWN.iter().find(|k| k.id == id)
+}
+
+/// Quanto mais caro fica o processamento por amostra com blocos menores (convolucoes e passes do NAM
+/// ficam menos eficientes). Valores PROVISORIOS: calibrar com `rig sim` no Pi.
+pub fn block_overhead(block: u32) -> f32 {
+    match block {
+        0..=16 => 1.35,
+        17..=32 => 1.15,
+        _ => 1.0,
+    }
+}
+
+/// Custo estimado de um board com o bloco do pacote, em microssegundos por 64 amostras (o equivalente,
+/// para comparar com o mesmo limite qualquer que seja o bloco).
+pub fn board_cost_us_at(b: &Board, block: u32) -> f32 {
+    board_cost_us(b) * block_overhead(block)
 }
 
 /// Custo estimado de um board (microssegundos por bloco de 64 amostras).
@@ -372,6 +390,9 @@ pub fn parse(text: &str) -> Parsed {
                 ("sample_rate", None) => {
                     pkg.sample_rate = args.first().and_then(|a| a.parse().ok()).ok_or("sample_rate espera um inteiro")?;
                 }
+                ("block", None) => {
+                    pkg.block = args.first().and_then(|a| a.parse().ok()).ok_or("block espera um inteiro (16, 32, 64 ou 128)")?;
+                }
                 ("input", None) => {
                     pkg.input = args.first().and_then(|a| a.parse().ok()).ok_or("input espera um inteiro (1 a 6)")?;
                 }
@@ -381,7 +402,7 @@ pub fn parse(text: &str) -> Parsed {
                     }
                     pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
                 }
-                ("name" | "sample_rate" | "input" | "module", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
+                ("name" | "sample_rate" | "block" | "input" | "module", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
                 ("in_gain" | "volume" | "gate" | "eq" | "plugin", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
                 _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
             }
@@ -422,6 +443,9 @@ impl Package {
         let mut s = String::from("losp-rig 1\n");
         s.push_str(&format!("name {}\n", q(&self.name)));
         s.push_str(&format!("sample_rate {}\n", self.sample_rate));
+        if self.block != 64 {
+            s.push_str(&format!("block {}\n", self.block));
+        }
         s.push_str(&format!("input {}\n", self.input));
         for m in &self.modules {
             s.push_str(&format!("module {} {}\n", q(&m.id), q(&m.path)));
@@ -481,6 +505,9 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
 
     if pkg.sample_rate != 48000 {
         push(Error, None, 0, format!("taxa {} Hz: o LeanOS toca so a 48000 Hz", pkg.sample_rate));
+    }
+    if !matches!(pkg.block, 16 | 32 | 64 | 128) {
+        push(Error, None, 0, format!("block {}: use 16, 32, 64 ou 128", pkg.block));
     }
     if !(1..=6).contains(&pkg.input) {
         push(Error, None, 0, format!("canal de entrada {}: use de 1 a 6", pkg.input));
@@ -556,7 +583,7 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
                 }
             }
         }
-        let cost = board_cost_us(b);
+        let cost = board_cost_us_at(b, pkg.block);
         if cost > COST_LIMIT_US {
             push(Error, bi, b.line, format!("board \"{}\": custo estimado {cost:.0} us por bloco passa do limite de {COST_LIMIT_US:.0} us (metade do orcamento)", b.name));
         } else if cost > COST_LIMIT_US * 0.7 {

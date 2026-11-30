@@ -1,7 +1,9 @@
 //! rig: o player de boards do LeanOS. Toca o pacote que o PluginBoard (modo LeanOS) gera (docs/RIG.md).
 //!
 //! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
-//!   `lat=` e o adiantamento da saida em ms (padrao 3; 0 = modo normal de 58 ms, sem baixa latencia).
+//!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms (padrao 3; 0 = modo normal de 58 ms, sem baixa latencia).
+//!   `rig jitter [segundos]`: mede o jitter do sistema (maior intervalo entre voltas de um laco num core
+//!   reservado, com e sem a reserva, com carga nos outros cores): decide se o kernel geral basta.
 //!   - ao vivo: entrada da Quantum (canal 1 = L, 2 = R) -> cadeia do board atual -> saida (L = R);
 //!     teclas 1/2 (ou p/n, setas): board anterior/seguinte, 3 (ou m): mudo; Menu volta ao menu.
 //!   - `sim`: sem interface de audio; processa um sinal sintetico em cada board e mostra o custo.
@@ -80,10 +82,19 @@ unsafe extern "C" fn h_uptime() -> u64 {
 }
 static HOST: losp::HostApi = losp::HostApi { abi: losp::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
 
-const BLOCK: usize = 64;
+/// Tamanho do bloco do pacote (16, 32, 64 ou 128); fixado ao ler o rig.txt, antes de montar os boards.
+static BLK: AtomicUsize = AtomicUsize::new(64);
+/// `block=N` na linha de comando: troca o bloco do pacote (para testar tamanhos diferentes sem editar o rig.txt).
+static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+
+fn blk() -> usize {
+    BLK.load(Ordering::Relaxed)
+}
 const RATE: f32 = 48000.0;
-/// Fade na troca de board: 15 blocos de 64 = 960 amostras = 20 ms.
-const FADE_BLOCKS: usize = 15;
+/// Fade na troca de board: ~960 amostras = 20 ms, em blocos do tamanho do pacote.
+fn fade_blocks() -> usize {
+    (960 / blk()).max(1)
+}
 
 // ---- pacote em memoria -------------------------------------------------------------------
 
@@ -196,7 +207,7 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
             Stage::Plugin(p) => {
                 let mi = mods.get(pkg, dir, &p.id).map_err(|e| format!("linha {}: {e}", p.line))?;
                 let m = &mods.list[mi].1;
-                let mut inst = m.instance(&HOST, RATE, BLOCK as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia ({e:?})", p.line, p.id))?;
+                let mut inst = m.instance(&HOST, RATE, blk() as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia ({e:?})", p.line, p.id))?;
                 // parametros primeiro, assets depois
                 for (k, v) in &p.args {
                     if let Some(i) = m.desc.params.iter().position(|d| &d.name == k) {
@@ -224,8 +235,8 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
         gate,
         stages,
         volume: Gain::new(RATE, def.volume, 10.0),
-        a: vec![0.0; BLOCK],
-        b: vec![0.0; BLOCK],
+        a: vec![0.0; blk()],
+        b: vec![0.0; blk()],
     };
     b.reset();
     Ok(b)
@@ -244,7 +255,14 @@ fn load_package(dir: &str) -> Result<Loaded, String> {
     let text = core::str::from_utf8(&text[..n]).map_err(|_| "rig.txt nao e UTF-8".to_string())?;
     let parsed = rigpkg::parse(text);
     let mut problems: Vec<String> = parsed.errors.iter().map(|e| format!("rig.txt linha {}: {}", e.line, e.msg)).collect();
-    let pkg = parsed.package.ok_or_else(|| problems.join("; "))?;
+    let mut pkg = parsed.package.ok_or_else(|| problems.join("; "))?;
+    let ov = BLK_OVERRIDE.load(Ordering::Relaxed);
+    if ov != 0 {
+        pkg.block = ov as u32;
+    }
+    if matches!(pkg.block, 16 | 32 | 64 | 128) {
+        BLK.store(pkg.block as usize, Ordering::Relaxed);
+    }
     let issues = rigpkg::check(&pkg);
     let mut bad_board = vec![false; pkg.boards.len()];
     for i in &issues {
@@ -320,8 +338,8 @@ fn sim(dir: &str, runs: usize) {
         println!("  {p}");
     }
     let f = tick_freq();
-    let sig = test_signal(BLOCK * 64);
-    let mut out = vec![0.0f32; BLOCK];
+    let sig = test_signal(blk() * 64);
+    let mut out = vec![0.0f32; blk()];
     println!("  board                        custo medio/pior (us)   % do bloco (med/pior)   estimado (us)");
     for (i, b) in l.boards.into_iter().enumerate() {
         let Some(mut b) = b else {
@@ -329,18 +347,18 @@ fn sim(dir: &str, runs: usize) {
             continue;
         };
         for k in 0..30 {
-            b.process(&sig[(k % 64) * BLOCK..(k % 64) * BLOCK + BLOCK], &mut out);
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
         }
         let mut dt = vec![0u32; runs];
         for (k, d) in dt.iter_mut().enumerate() {
             let t0 = ticks();
-            b.process(&sig[(k % 64) * BLOCK..(k % 64) * BLOCK + BLOCK], &mut out);
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
             *d = (ticks() - t0) as u32;
         }
         dt.sort_unstable();
         let us = |t: u32| t as f64 * 1e6 / f as f64;
         let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
-        let budget = 64.0 * 1e6 / 48000.0;
+        let budget = blk() as f64 * 1e6 / 48000.0;
         println!(
             "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
             b.name,
@@ -348,7 +366,7 @@ fn sim(dir: &str, runs: usize) {
             worst,
             100.0 * med / budget,
             100.0 * worst / budget,
-            rigpkg::board_cost_us(&l.pkg.boards[i])
+            rigpkg::board_cost_us_at(&l.pkg.boards[i], l.pkg.block) * blk() as f32 / 64.0
         );
     }
 }
@@ -405,11 +423,11 @@ impl Rig {
             prev: None,
             fade_left: 0,
             mute: false,
-            inq: Vec::with_capacity(BLOCK * 8),
+            inq: Vec::with_capacity(blk() * 8),
             rd: vec![0; 2 * 512],
-            wr: vec![0; 2 * BLOCK],
-            o_new: vec![0.0; BLOCK],
-            o_old: vec![0.0; BLOCK],
+            wr: vec![0; 2 * blk()],
+            o_new: vec![0.0; blk()],
+            o_old: vec![0.0; blk()],
             f: tick_freq(),
             work: 0,
             worst: 0,
@@ -424,7 +442,7 @@ impl Rig {
             lat_ms,
             demo_last: 0,
             demo_pos: 0,
-            demo: test_signal(BLOCK * 109),
+            demo: test_signal(blk() * 109),
         }
     }
 
@@ -443,7 +461,7 @@ impl Rig {
                         b.reset();
                     }
                     self.prev = Some(self.cur);
-                    self.fade_left = FADE_BLOCKS;
+                    self.fade_left = fade_blocks();
                     self.cur = i as usize;
                 }
                 return;
@@ -461,9 +479,9 @@ impl Rig {
         if let (Some(p), true) = (self.prev, self.fade_left > 0) {
             if let Some(ob) = self.boards[p].as_mut() {
                 ob.process(x, &mut self.o_old);
-                let done = FADE_BLOCKS - self.fade_left;
-                for k in 0..BLOCK {
-                    let t = (done * BLOCK + k) as f32 / (FADE_BLOCKS * BLOCK) as f32;
+                let done = fade_blocks() - self.fade_left;
+                for k in 0..blk() {
+                    let t = (done * blk() + k) as f32 / (fade_blocks() * blk()) as f32;
                     self.o_new[k] = self.o_old[k] * (1.0 - t) + self.o_new[k] * t;
                 }
             }
@@ -486,7 +504,7 @@ impl Rig {
         self.last_draw_ms = now;
         if self.blocks > 0 {
             let us = |t: f64| t * 1e6 / self.f as f64;
-            let budget = 64.0 * 1e6 / 48000.0;
+            let budget = blk() as f64 * 1e6 / 48000.0;
             let avg = us(self.work as f64 / self.blocks as f64);
             self.shown = (100.0 * avg / budget, 100.0 * us(self.worst as f64) / budget, self.peak_in, self.peak_out);
             self.work = 0;
@@ -501,7 +519,7 @@ impl Rig {
         println!("board {}/{}: {}", self.cur + 1, self.boards.len(), name);
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
-        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de 64 = 1333 us)", self.shown.0, self.shown.1);
+        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / 48000.0);
         println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_ms == 0 { "58 ms (normal)".to_string() } else { format!("{} ms", self.lat_ms) });
         println!();
         for (i, b) in self.boards.iter().enumerate() {
@@ -590,11 +608,11 @@ impl Rig {
             return;
         }
         self.demo_last = self.demo_last.wrapping_add(n as u64 * self.f / 48_000);
-        for _ in 0..n.min(BLOCK * 4) {
+        for _ in 0..n.min(blk() * 4) {
             let v = self.demo[self.demo_pos];
             self.demo_pos = (self.demo_pos + 1) % self.demo.len();
             self.peak_in = self.peak_in.max(v.abs());
-            if self.inq.len() < BLOCK * 64 {
+            if self.inq.len() < blk() * 64 {
                 self.inq.push(v);
             }
         }
@@ -612,7 +630,7 @@ impl Rig {
                     for k in 0..n {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
                         self.peak_in = self.peak_in.max(v.abs());
-                        if self.inq.len() < BLOCK * 64 {
+                        if self.inq.len() < blk() * 64 {
                             self.inq.push(v);
                         } else {
                             self.lost_in += 1;
@@ -632,20 +650,20 @@ impl Rig {
             }
         }
         // Blocos completos: cadeia -> saida.
-        while self.inq.len() >= BLOCK {
-            let x: Vec<f32> = self.inq.drain(..BLOCK).collect();
+        while self.inq.len() >= blk() {
+            let x: Vec<f32> = self.inq.drain(..blk()).collect();
             self.process_block(&x);
             if self.mute {
                 self.o_new.fill(0.0);
             }
-            for k in 0..BLOCK {
+            for k in 0..blk() {
                 let v = to_i24(self.o_new[k]);
                 self.peak_out = self.peak_out.max(self.o_new[k].abs());
                 self.wr[2 * k] = v;
                 self.wr[2 * k + 1] = v;
             }
             // Sem interface de audio nao ha para onde escrever: so mostra o custo e os medidores.
-            if self.has_input && ulib::audio_write(&self.wr) < BLOCK {
+            if self.has_input && ulib::audio_write(&self.wr) < blk() {
                 self.lost_out += 1;
             }
             did = true;
@@ -654,21 +672,113 @@ impl Rig {
     }
 }
 
+// ---- teste de jitter do sistema -----------------------------------------------------------
+
+/// Intervalos acima destes limites (us) sao contados.
+const JIT_LIMITS: [u32; 7] = [5, 10, 20, 50, 100, 500, 2000];
+
+/// Gira por `secs` segundos medindo o intervalo entre voltas. `reserved`: com a marca rt (cores 2 e 3 so
+/// para rt) ou nos cores comuns. Devolve (contagens por limite, maior intervalo us, voltas).
+fn jitter_phase(secs: u64, reserved: bool) -> ([u32; 7], u32, u64) {
+    ulib::rt(reserved);
+    let f = tick_freq();
+    let end = ticks() + secs * f;
+    let mut last = ticks();
+    let mut counts = [0u32; 7];
+    let mut max = 0u32;
+    let mut loops = 0u64;
+    let mut now = last;
+    while now < end {
+        now = ticks();
+        let gap = (now.wrapping_sub(last) * 1_000_000 / f) as u32;
+        last = now;
+        loops += 1;
+        if gap > JIT_LIMITS[0] {
+            for (i, l) in JIT_LIMITS.iter().enumerate() {
+                if gap > *l {
+                    counts[i] += 1;
+                }
+            }
+            max = max.max(gap);
+        }
+    }
+    ulib::rt(false);
+    (counts, max, loops)
+}
+
+fn jitter(secs: u64) {
+    println!("rig jitter: {secs} s por fase, com 2 processos ocupando a CPU (rig spin) durante o teste");
+    println!("  (mede o piso de jitter do escalonador, do tick e das interrupcoes; o ideal e tudo baixo de 50 us)");
+    for reserved in [true, false] {
+        // carga: dois processos que giram sem parar (em cores comuns quando ha reserva)
+        let mut pids = [0u64; 2];
+        for p in pids.iter_mut() {
+            *p = ulib::spawn("/bin/rig", &format!("spin {}", secs + 1)).unwrap_or(0);
+        }
+        ulib::sleep(300);
+        let (c, max, loops) = jitter_phase(secs, reserved);
+        println!("  {} :", if reserved { "COM reserva de core (rt)" } else { "SEM reserva (core comum)   " });
+        println!(
+            "    voltas {loops}, maior intervalo {max} us; acima de: {}",
+            JIT_LIMITS.iter().zip(c.iter()).map(|(l, n)| format!("{l} us={n}")).collect::<Vec<_>>().join("  ")
+        );
+        for p in pids {
+            if p != 0 {
+                ulib::wait(p);
+            }
+        }
+    }
+    println!("fim.");
+}
+
+/// Processo de carga do teste de jitter: gira ate `secs` segundos.
+fn spin(secs: u64) {
+    let end = ulib::uptime_ms() + secs * 1000;
+    let mut v = 0u64;
+    while ulib::uptime_ms() < end {
+        for _ in 0..1000 {
+            v = core::hint::black_box(v + 1);
+        }
+    }
+}
+
 fn main() {
     let mut sim_mode = false;
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
     let mut lat_ms = 3u32;
+    let mut jit: Option<u64> = None;
+    let mut spin_secs: Option<u64> = None;
+    let mut prev = "";
     for t in args().split(' ').filter(|t| !t.is_empty()) {
-        if t == "sim" {
+        if t == "jitter" {
+            jit = Some(5);
+        } else if prev == "jitter" && t.parse::<u64>().is_ok() {
+            jit = t.parse().ok();
+        } else if t == "spin" {
+            spin_secs = Some(5);
+        } else if prev == "spin" && t.parse::<u64>().is_ok() {
+            spin_secs = t.parse().ok();
+        } else if t == "sim" {
             sim_mode = true;
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
+        } else if let Some(v) = t.strip_prefix("block=") {
+            BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {
             lat_ms = v.parse().unwrap_or(3).min(58);
         } else {
             dir = Some(t.to_string());
         }
+        prev = t;
+    }
+    if let Some(s) = spin_secs {
+        spin(s);
+        return;
+    }
+    if let Some(s) = jit {
+        jitter(s.clamp(1, 60));
+        return;
     }
     let dir = dir.unwrap_or_else(find_package);
     if sim_mode {

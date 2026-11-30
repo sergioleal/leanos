@@ -3,7 +3,9 @@
 //!
 //! - asset 0 `model` (`.nbn`, convertido por `scripts/nam2nbn.py`);
 //! - parametro 0 `size`: 0..1, escolhe o submodelo (1 = Full, valores menores = Lite);
-//! - bloco fixo de 64 amostras; sem modelo carregado a saida e silencio.
+//! - bloco escolhido na criacao (16, 32, 64 ou 128 amostras; `FLAG_BLOCK_IS_ARG`): blocos menores dao menos
+//!   latencia, e o motor guarda uma janela de historico maior (a mesma ~128 amostras entre os recortes);
+//!   a saida e identica qualquer que seja o bloco. Sem modelo carregado a saida e silencio.
 #![no_std]
 
 extern crate alloc;
@@ -12,14 +14,17 @@ use alloc::vec;
 use losp::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
 use nam::{Model, Nam};
 
-const BLOCK: u32 = 64;
+/// Quantas amostras de folga a janela de historico tem entre dois recortes (o motor recorta o historico a
+/// cada `ring_blocks` blocos): mantida em ~128 para qualquer tamanho de bloco (blocos de 64: 2 blocos, o padrao).
+const RING_SAMPLES: usize = 128;
 
 static PARAMS: [ParamDesc; 1] = [ParamDesc::new(c"size", c"", 0.0, 1.0, 1.0)];
 static ASSETS: [AssetDesc; 1] = [AssetDesc::new(c"model", c"nbn")];
-static DESC: PluginDesc = PluginDesc::new(c"com.leanos.nam", c"Neural Amp Modeler", c"LeanOS", c"MIT", 1, &PARAMS, &ASSETS, BLOCK, 0);
+static DESC: PluginDesc = PluginDesc::new(c"com.leanos.nam", c"Neural Amp Modeler", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0).block_from_create();
 
 pub struct NamPlugin {
     sample_rate: u32,
+    block: usize,
     size: f32,
     nam: Option<Nam>,
 }
@@ -27,8 +32,12 @@ pub struct NamPlugin {
 impl Plugin for NamPlugin {
     const DESC: &'static PluginDesc = &DESC;
 
-    fn new(sample_rate: f32, _max_block: u32) -> Self {
-        NamPlugin { sample_rate: sample_rate as u32, size: 1.0, nam: None }
+    fn new(sample_rate: f32, max_block: u32) -> Self {
+        NamPlugin { sample_rate: sample_rate as u32, block: max_block as usize, size: 1.0, nam: None }
+    }
+
+    fn supports_block(block: u32) -> bool {
+        block.is_power_of_two() && (16..=128).contains(&block)
     }
 
     fn set_param(&mut self, index: u32, value: f32) {
@@ -52,7 +61,8 @@ impl Plugin for NamPlugin {
         if model.sample_rate != self.sample_rate {
             return Err(AssetError::BadData);
         }
-        let mut n = Nam::new(&model, BLOCK as usize);
+        let ring = (RING_SAMPLES / self.block).max(2);
+        let mut n = Nam::new_with_ring(&model, self.block, ring);
         n.set_size(self.size);
         self.nam = Some(n);
         Ok(())

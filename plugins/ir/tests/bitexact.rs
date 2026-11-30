@@ -52,7 +52,8 @@ fn descriptor_and_errors() {
     assert_eq!(m.desc.id, "com.leanos.ir");
     assert_eq!((m.desc.params[0].name.as_str(), m.desc.params[0].stepped), ("mode", true));
     assert_eq!(m.desc.params[1].name, "level");
-    assert!(matches!(m.instance(&HOST, 48000.0, 32), Err(Error::BadBlock)));
+    assert!(m.instance(&HOST, 48000.0, 32).is_ok(), "bloco escolhido na criacao");
+    assert!(matches!(m.instance(&HOST, 48000.0, 100), Err(Error::CreateFailed)));
     let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
     assert_eq!(p.load_asset(0, b"lixo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
     let (bytes44, _) = nbi(100, 44100);
@@ -229,4 +230,45 @@ fn real_files_chain_matches_native_chain() {
         }
     }
     assert!(bad.is_empty(), "{} blocos diferentes, o primeiro: {:?}", bad.len(), bad.first());
+}
+
+/// Convolucao direta em f64 (o oraculo).
+fn direct(h: &[f32], x: &[f32]) -> Vec<f64> {
+    (0..x.len()).map(|t| (0..=t.min(h.len() - 1)).map(|k| h[k] as f64 * x[t - k] as f64).sum()).collect()
+}
+
+/// Caixa e sala em blocos de 16, 32 e 128 batem com a convolucao direta (erro de arredondamento).
+#[test]
+fn small_blocks_match_direct_convolution() {
+    let (bytes, h) = nbi(6000, 48000);
+    let x = guitar(64 * 100);
+    let want = direct(&h, &x);
+    let peak = want.iter().fold(1.0f64, |m, v| m.max(v.abs()));
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    for block in [16usize, 32, 64, 128] {
+        let mut p = m.instance(&HOST, 48000.0, block as u32).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(block).zip(out.chunks_exact_mut(block)) {
+            p.process(i, o).unwrap();
+        }
+        let worst = out.iter().zip(&want).fold(0.0f64, |m, (g, w)| m.max((*g as f64 - w).abs()));
+        assert!(worst < 1e-4 * peak, "caixa, bloco {block}: erro {worst:e} (pico {peak})");
+    }
+    // sala (normalizada, somada ao seco), nivel 0 dB: seco + sala
+    let e: f64 = h.iter().map(|&v| v as f64 * v as f64).sum();
+    let s = (1.0 / nam::fx::sqrt(e)) as f32;
+    let scaled: Vec<f32> = h.iter().map(|&v| v * s).collect();
+    let wet = direct(&scaled, &x);
+    for block in [16usize, 32, 128] {
+        let mut p = m.instance(&HOST, 48000.0, block as u32).unwrap();
+        p.set_param(0, 1.0).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(block).zip(out.chunks_exact_mut(block)) {
+            p.process(i, o).unwrap();
+        }
+        let worst = out.iter().zip(x.iter().zip(&wet)).fold(0.0f64, |m, (g, (xi, w))| m.max((*g as f64 - (*xi as f64 + w)).abs()));
+        assert!(worst < 1e-4 * peak, "sala, bloco {block}: erro {worst:e}");
+    }
 }

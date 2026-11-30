@@ -32,6 +32,7 @@ aspas duplas. Linhas em branco são ignoradas. Primeira instrução útil: `losp
 losp-rig 1
 name "Show de sexta"
 sample_rate 48000            # so 48000 na v0
+block 64                     # opcional: 16, 32, 64 (padrao) ou 128 amostras; blocos menores = menos latencia
 input 1                      # canal de entrada da interface (1 a 6); padrao 1
 
 module com.leanos.nam  plugins/nam.plg     # opcional: de onde vem cada modulo
@@ -151,6 +152,10 @@ kernel geral (sem criar um kernel separado; essa decisão fica para depois da me
 - **Fila de saída curta:** `lead_us` (padrão do `rig`: 3 ms) em vez de 58 ms; mais 1 bloco de silêncio de folga
   inicial (1,3 ms) para absorver o jitter entre o laço do `rig` e a thread de áudio.
 - **Laço do `rig`** gira sem dormir por ~0,5 ms por volta (dormir custaria um tick de 10 ms).
+
+**Blocos menores (feito, 2026-11-30):** o formato LOSP ganhou o bit `BLOCK_IS_ARG`; o **NAM e a IR (v2)** aceitam blocos de 16, 32, 64 e 128 (no NAM a saída é **idêntica** em qualquer bloco; na IR com bloco ≠ 64 caixa e sala usam a convolução não uniforme, erro de arredondamento ~1e-7 contra a convolução direta) e o pacote ganhou a instrução `block N` (`rigpkg` verifica; `rig sim block=16` testa sem editar o pacote). A estimativa de custo para blocos menores é provisória (`block_overhead`), a calibrar no Pi.
+
+**Jitter do sistema:** `rig jitter [segundos]` roda um laço num core reservado, com 2 processos ocupando a CPU, e conta os intervalos acima de 5 µs a 2 ms, com e sem a reserva de core. É o piso de jitter do escalonador/tick/interrupções, sem precisar da Quantum: se ficar abaixo de ~50 µs o kernel geral basta para uma meta de 1 a 3 ms.
 
 **Estimativa** do caminho todo (a confirmar no Pi): coleta de um bloco de 64 (1,3 ms) + DSP (0,1 ms) + folga (1,3 ms)
 + adiantamento (3 ms) + USB e conversores da Quantum (2 a 4 ms) = **cerca de 8 a 10 ms**.

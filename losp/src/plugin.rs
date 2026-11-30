@@ -26,6 +26,11 @@ pub trait Plugin: Sized {
     /// Cria o estado. Pode alocar (aqui e em `load_asset`, nunca em `process`).
     fn new(sample_rate: f32, max_block: u32) -> Self;
 
+    /// Este plugin aceita criar uma instancia com esse tamanho de bloco? (`create` devolve nulo se nao.)
+    fn supports_block(_block: u32) -> bool {
+        true
+    }
+
     /// `value` ja limitado a `min..=max` pelo host.
     fn set_param(&mut self, index: u32, value: f32);
 
@@ -52,6 +57,9 @@ unsafe extern "C" fn create<P: Plugin>(host: *const HostApi, sample_rate: f32, m
     #[cfg(feature = "global-alloc")]
     crate::set_host(host);
     let _ = host;
+    if !P::supports_block(max_block) {
+        return core::ptr::null_mut();
+    }
     Box::into_raw(Box::new(P::new(sample_rate, max_block))) as *mut c_void
 }
 

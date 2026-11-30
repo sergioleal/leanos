@@ -53,7 +53,8 @@ devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocament
 | `name`, `vendor`, `license` | Para a interface; a **licença** é obrigatória (ex.: `MIT`, `GPL-3.0`) |
 | `params[n_params]` | Parâmetros (seção 4), até 256 |
 | `assets[n_assets]` | Arquivos de dados que o plugin recebe (`name`, `ext` sem ponto), até 256 |
-| `block` | Bloco exigido em amostras (0 = qualquer até 256). NAM e IR exigem 64 |
+| `block` | Bloco exigido em amostras (0 = qualquer até 256) |
+| `flags` | Bit 0 `BLOCK_IS_ARG`: o bloco é o `max_block` entregue a `create`; o plugin aceita só os tamanhos que declara em `supports_block` (senão `create` devolve `NULL`) e `process` é **sempre** chamado com `n == max_block`. NAM e IR (v2) usam isto e aceitam 16, 32, 64 e 128 |
 | `latency` | Atraso introduzido, em amostras (0 se nenhum) |
 
 Todas as strings são UTF-8 terminadas em NUL e estáticas (vivem tanto quanto o módulo). O host **valida**

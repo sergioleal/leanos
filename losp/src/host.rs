@@ -56,6 +56,8 @@ pub struct Descriptor {
     pub assets: Vec<Asset>,
     /// Bloco exigido (0 = qualquer ate `MAX_BLOCK`).
     pub block: u32,
+    /// O bloco e o `max_block` da criacao (`FLAG_BLOCK_IS_ARG`): `process` so aceita `n == max_block`.
+    pub block_is_arg: bool,
     pub latency: u32,
 }
 
@@ -126,6 +128,7 @@ impl Module {
             params,
             assets,
             block: d.block,
+            block_is_arg: d.flags & crate::FLAG_BLOCK_IS_ARG != 0,
             latency: d.latency,
         };
         if desc.id.is_empty() {
@@ -150,7 +153,13 @@ impl Module {
             inst,
             ranges: self.desc.params.iter().map(|p| (p.min, p.max, p.default)).collect(),
             n_assets: self.desc.assets.len() as u32,
-            block: self.desc.block,
+            block: if self.desc.block != 0 {
+                self.desc.block
+            } else if self.desc.block_is_arg {
+                max_block
+            } else {
+                0
+            },
             max_block,
         };
         for k in 0..i.ranges.len() as u32 {

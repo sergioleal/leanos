@@ -47,6 +47,12 @@ pub const MAX_BLOCK: u32 = 256;
 /// Bit de `ParamDesc::flags`: o parametro so assume valores inteiros (liga/desliga, escolha em lista).
 pub const PARAM_STEPPED: u32 = 1;
 
+/// Bit de `PluginDesc::flags`: o tamanho do bloco e o `max_block` entregue a `create` (o plugin aceita os
+/// tamanhos para os quais `Plugin::supports_block` devolve verdadeiro; `create` devolve nulo nos outros) e
+/// `process` e SEMPRE chamado com `n == max_block`. Com `block == 0` e sem este bit, qualquer `n` ate
+/// `max_block` vale.
+pub const FLAG_BLOCK_IS_ARG: u32 = 1;
+
 /// Funcoes que o host oferece ao plugin (o plugin nao chama o kernel diretamente).
 #[repr(C)]
 pub struct HostApi {
@@ -149,6 +155,12 @@ impl PluginDesc {
             latency,
             flags: 0,
         }
+    }
+
+    /// Marca o plugin como de "bloco escolhido na criacao" (veja `FLAG_BLOCK_IS_ARG`).
+    pub const fn block_from_create(mut self) -> PluginDesc {
+        self.flags |= FLAG_BLOCK_IS_ARG;
+        self
     }
 }
 

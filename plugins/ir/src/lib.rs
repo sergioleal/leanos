@@ -6,7 +6,10 @@
 //!   norma L2 = 1; convolver nao uniforme);
 //! - parametro 1 `level` (dB): no modo 0 e o ganho da saida (0 dB = sem multiplicar); no modo 1 e
 //!   "quanto de sala sobre o som seco";
-//! - bloco fixo de 64 amostras; sem IR a saida e o proprio sinal.
+//! - bloco escolhido na criacao (16, 32, 64 ou 128 amostras; `FLAG_BLOCK_IS_ARG`). Com 64 a caixa usa o convolver
+//!   uniforme (resultado identico ao do codigo antigo); com os outros tamanhos, caixa e sala usam o nao uniforme
+//!   (cabeca de 16 blocos, etapas de 4 e 16 blocos), que tem latencia zero em qualquer bloco. Sem IR a saida e o
+//!   proprio sinal.
 #![no_std]
 
 extern crate alloc;
@@ -15,23 +18,24 @@ use alloc::vec::Vec;
 use losp::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
 use nam::{Convolver, Ir, LongConvolver};
 
-const BLOCK: usize = 64;
-
 static PARAMS: [ParamDesc; 2] = [
     ParamDesc::new(c"mode", c"", 0.0, 1.0, 0.0).stepped(),
     ParamDesc::new(c"level", c"dB", -60.0, 24.0, 0.0),
 ];
 static ASSETS: [AssetDesc; 1] = [AssetDesc::new(c"ir", c"nbi")];
-static DESC: PluginDesc = PluginDesc::new(c"com.leanos.ir", c"Convolucao de IR", c"LeanOS", c"MIT", 1, &PARAMS, &ASSETS, BLOCK as u32, 0);
+static DESC: PluginDesc = PluginDesc::new(c"com.leanos.ir", c"Convolucao de IR", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0).block_from_create();
 
 enum Conv {
     None,
     Cab(Convolver),
+    /// Caixa em bloco diferente de 64: convolucao nao uniforme, sem normalizar.
+    CabLong(LongConvolver),
     Room(LongConvolver),
 }
 
 pub struct IrPlugin {
     sample_rate: u32,
+    block: usize,
     mode: f32,
     level_db: f32,
     level: f32,
@@ -52,9 +56,13 @@ impl IrPlugin {
             let e: f64 = self.ir.iter().map(|&v| v as f64 * v as f64).sum();
             let s = if e > 0.0 { (1.0 / nam::fx::sqrt(e)) as f32 } else { 1.0 };
             let scaled: Vec<f32> = self.ir.iter().map(|&v| v * s).collect();
-            Conv::Room(LongConvolver::new(&scaled, BLOCK))
+            Conv::Room(LongConvolver::new(&scaled, self.block))
+        } else if self.block == 64 {
+            Conv::Cab(Convolver::new(&self.ir, 64))
         } else {
-            Conv::Cab(Convolver::new(&self.ir, BLOCK))
+            // Blocos pequenos: o convolver uniforme custaria muito (particoes de 16 ou 32); a convolucao
+            // nao uniforme tem o mesmo resultado com muito menos trabalho.
+            Conv::CabLong(LongConvolver::new(&self.ir, self.block))
         };
     }
 }
@@ -62,16 +70,21 @@ impl IrPlugin {
 impl Plugin for IrPlugin {
     const DESC: &'static PluginDesc = &DESC;
 
-    fn new(sample_rate: f32, _max_block: u32) -> Self {
+    fn new(sample_rate: f32, max_block: u32) -> Self {
         IrPlugin {
             sample_rate: sample_rate as u32,
+            block: max_block as usize,
             mode: 0.0,
             level_db: 0.0,
             level: 1.0,
             ir: Vec::new(),
             conv: Conv::None,
-            wet: alloc::vec![0.0; BLOCK],
+            wet: alloc::vec![0.0; max_block as usize],
         }
+    }
+
+    fn supports_block(block: u32) -> bool {
+        block.is_power_of_two() && (16..=128).contains(&block)
     }
 
     fn set_param(&mut self, index: u32, value: f32) {
@@ -111,7 +124,7 @@ impl Plugin for IrPlugin {
     fn reset(&mut self) {
         match &mut self.conv {
             Conv::Cab(c) => c.reset(),
-            Conv::Room(r) => r.reset(),
+            Conv::CabLong(c) | Conv::Room(c) => c.reset(),
             Conv::None => {}
         }
     }
@@ -119,8 +132,12 @@ impl Plugin for IrPlugin {
     fn process(&mut self, input: &[f32], output: &mut [f32]) {
         match &mut self.conv {
             Conv::None => output.copy_from_slice(input),
-            Conv::Cab(c) => {
-                c.process_block(input, output);
+            Conv::Cab(_) | Conv::CabLong(_) => {
+                match &mut self.conv {
+                    Conv::Cab(c) => c.process_block(input, output),
+                    Conv::CabLong(c) => c.process_block(input, output),
+                    _ => unreachable!(),
+                }
                 if self.level_db != 0.0 {
                     let g = self.level;
                     output.iter_mut().for_each(|v| *v *= g);
@@ -141,7 +158,7 @@ impl Plugin for IrPlugin {
             + self.ir.capacity() * 4
             + match &self.conv {
                 Conv::Cab(c) => c.memory_bytes(),
-                Conv::Room(r) => r.memory_bytes(),
+                Conv::CabLong(c) | Conv::Room(c) => c.memory_bytes(),
                 Conv::None => 0,
             }
     }

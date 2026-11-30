@@ -294,3 +294,52 @@ fn abi_layout_is_what_docs_say() {
     assert_eq!((offset_of!(PluginTable, desc), offset_of!(PluginTable, create), offset_of!(PluginTable, process), offset_of!(PluginTable, memory)), (8, 16, 64, 72));
     assert_eq!(size_of::<HostApi>(), 40);
 }
+
+// ---- plugin de "bloco escolhido na criacao" ---------------------------------------------------
+
+static ARG_DESC: PluginDesc = PluginDesc::new(c"com.leanos.test.arg", c"Bloco na criacao", c"LeanOS", c"MIT", 1, &[], &[], 0, 0).block_from_create();
+
+struct ArgBlock {
+    block: usize,
+}
+
+impl Plugin for ArgBlock {
+    const DESC: &'static PluginDesc = &ARG_DESC;
+    fn new(_fs: f32, max_block: u32) -> Self {
+        ArgBlock { block: max_block as usize }
+    }
+    fn supports_block(b: u32) -> bool {
+        b.is_power_of_two() && (16..=128).contains(&b)
+    }
+    fn set_param(&mut self, _i: u32, _v: f32) {}
+    fn param(&self, _i: u32) -> f32 {
+        0.0
+    }
+    fn reset(&mut self) {}
+    fn process(&mut self, input: &[f32], output: &mut [f32]) {
+        assert_eq!(input.len(), self.block, "o host so chama com n == max_block");
+        output.copy_from_slice(input);
+    }
+}
+
+static ARG_TABLE: PluginTable = losp::table::<ArgBlock>();
+
+#[test]
+fn block_from_create_plugins_get_exactly_the_chosen_block() {
+    let m = unsafe { Module::from_table(&ARG_TABLE) }.unwrap();
+    assert!(m.desc.block_is_arg && m.desc.block == 0);
+    for b in [16u32, 32, 64, 128] {
+        let mut p = m.instance(&HOST, 48000.0, b).unwrap();
+        let x = vec![0.5f32; b as usize];
+        let mut y = vec![0.0f32; b as usize];
+        p.process(&x, &mut y).unwrap();
+        assert_eq!(x, y);
+        // qualquer outro tamanho e recusado pelo host (inclusive menor que o escolhido)
+        let half = b as usize / 2;
+        assert_eq!(p.process(&x[..half], &mut y[..half]), Err(Error::BadBlock));
+    }
+    // tamanhos que o plugin nao suporta: create devolve nulo
+    for b in [8u32, 100, 256] {
+        assert!(matches!(m.instance(&HOST, 48000.0, b), Err(Error::CreateFailed)), "bloco {b}");
+    }
+}

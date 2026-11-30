@@ -238,3 +238,30 @@ fn known_table_matches_the_real_plugin_descriptors() {
     }
     assert_eq!(KNOWN.len(), 2, "plugin novo: acrescente o teste de descritor aqui");
 }
+
+#[test]
+fn block_instruction_round_trips_and_is_checked() {
+    let t = "losp-rig 1\nname x\nblock 32\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n";
+    let p = parse(t).strict().unwrap();
+    assert_eq!(p.block, 32);
+    assert!(!has_errors(&check(&p)));
+    assert!(p.to_text().contains("block 32\n"));
+    assert_eq!(parse(&p.to_text()).strict().unwrap().block, 32);
+    // padrao 64: nao e escrito
+    let q = parse("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n").strict().unwrap();
+    assert_eq!(q.block, 64);
+    assert!(!q.to_text().contains("block"));
+    // valores invalidos
+    for bad in ["8", "20", "256", "abc"] {
+        let t = format!("losp-rig 1\nblock {bad}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n");
+        let r = parse(&t);
+        let rejected = match r.package {
+            Some(p) => msgs(&p).iter().any(|m| m.contains("block")),
+            None => true,
+        } || !r.errors.is_empty();
+        assert!(rejected, "block {bad}");
+    }
+    // blocos menores custam mais por amostra (estimativa)
+    let b = &pkg().boards[0];
+    assert!(board_cost_us_at(b, 16) > board_cost_us_at(b, 32) && board_cost_us_at(b, 32) > board_cost_us_at(b, 64));
+}

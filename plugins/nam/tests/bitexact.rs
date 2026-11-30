@@ -37,10 +37,15 @@ fn guitar(n: usize) -> Vec<f32> {
 fn descriptor_and_asset_errors() {
     let m = unsafe { Module::from_table(&TABLE) }.unwrap();
     assert_eq!(m.desc.id, "com.leanos.nam");
-    assert_eq!((m.desc.block, m.desc.latency), (64, 0));
+    assert_eq!((m.desc.block, m.desc.block_is_arg, m.desc.latency), (0, true, 0), "bloco escolhido na criacao");
     assert_eq!(m.desc.params[0].name, "size");
     assert_eq!((m.desc.assets[0].name.as_str(), m.desc.assets[0].ext.as_str()), ("model", "nbn"));
-    assert!(matches!(m.instance(&HOST, 48000.0, 128), Err(Error::BadBlock)), "bloco fixo de 64");
+    for ok in [16u32, 32, 64, 128] {
+        assert!(m.instance(&HOST, 48000.0, ok).is_ok(), "bloco {ok}");
+    }
+    for bad in [8u32, 24, 100, 256] {
+        assert!(matches!(m.instance(&HOST, 48000.0, bad), Err(Error::CreateFailed)), "bloco {bad}");
+    }
     let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
     assert_eq!(p.load_asset(0, b"isto nao e um modelo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
     // sem modelo: silencio
@@ -81,4 +86,31 @@ fn plugin_output_is_bit_identical_to_the_engine_called_directly() {
     }
     // o plugin tem que dar um som (nao silencio) com o modelo carregado
     assert!(b.iter().any(|v| *v != 0.0));
+}
+
+/// Qualquer tamanho de bloco da a MESMA saida (e o motor e streaming): 16, 32 e 128 contra 64.
+#[test]
+fn output_is_identical_for_every_block_size() {
+    let Some(bytes) = model_bytes() else {
+        eprintln!("(sem models/nam/*.nbn: teste pulado)");
+        return;
+    };
+    let model = Model::parse(&bytes).unwrap();
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let x = guitar(64 * 300);
+    let run = |block: usize| -> Vec<f32> {
+        let mut p = m.instance(&HOST, model.sample_rate as f32, block as u32).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(block).zip(out.chunks_exact_mut(block)) {
+            p.process(i, o).unwrap();
+        }
+        out
+    };
+    let ref64 = run(64);
+    for block in [16usize, 32, 128] {
+        let got = run(block);
+        let bad = got.iter().zip(&ref64).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        assert_eq!(bad, 0, "bloco {block}: {bad} amostras diferentes do bloco 64");
+    }
 }
