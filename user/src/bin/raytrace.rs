@@ -408,12 +408,14 @@ impl Ray {
         self.render_ticks += render;
         self.frames += 1;
 
-        // Resolução automática: mira uns 40 ms por quadro.
+        // Resolução automática, sem meta fixa de fps: usa a imagem mais nítida que ainda anima (até ~70 ms por
+        // quadro, uns 14 fps). Só afina se a previsão do custo na escala menor (cresce com (s/(s-1))²) ainda couber.
         if self.auto_scale && self.frames > 1 {
             let ms = render * 1000 / tick_freq().max(1);
-            if ms > 55 && self.scale < 16 {
+            let s = self.scale as u64;
+            if ms > 70 && self.scale < 16 {
                 self.scale += 1;
-            } else if ms < 22 && self.scale > 1 {
+            } else if self.scale > 1 && ms * s * s / ((s - 1) * (s - 1)) < 60 {
                 self.scale -= 1;
             }
         }
@@ -451,14 +453,14 @@ impl Ray {
         g.text(4, h - 20, 1, "F1-F4 threads | F5 pausa | F6 resolucao automatica | h painel | q sai", 0xC0C8D8, TRANSPARENT);
         // Diagnóstico: em que núcleo cada thread rodou e quantas linhas pegou no último quadro.
         if self.hud.visible() {
-            let (x, y) = (w - 190, 28 + 88 + 6);
-            g.fill_rect(x, y, 184, 12 * self.threads as i32 + 6, 0x0A0F1C);
+            let (x, y) = (w - 210, 28 + 88 + 6);
+            g.fill_rect(x, y, 204, 12 * self.threads as i32 + 6, 0x0A0F1C);
             for t in 0..self.threads.min(MAX_THREADS) {
                 let mut l = Text::<40>::new();
                 let _ = write!(l, "T{} nucleo {} linhas {}", t, CORE_OF[t].load(Relaxed), ROWS_OF[t].load(Relaxed));
                 g.text(x + 4, y + 4 + 12 * t as i32, 1, l.as_str(), 0xC0C8D8, TRANSPARENT);
             }
-            g.mark_rect(x, y, 184, 12 * self.threads as i32 + 6);
+            g.mark_rect(x, y, 204, 12 * self.threads as i32 + 6);
         }
         self.hud.draw(g);
         g.present();

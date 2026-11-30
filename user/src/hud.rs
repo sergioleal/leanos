@@ -16,7 +16,7 @@ use core::fmt::Write;
 /// Versao deste build (commit + hora), mostrada no painel para saber qual imagem esta no cartao.
 pub const VERSION: &str = env!("LEANOS_VERSION");
 
-const W: i32 = 184;
+const W: i32 = 204;
 const H: i32 = 88;
 const BG: u32 = 0x0A0F1C;
 const LINE: u32 = 0x3A4A6A;
@@ -129,7 +129,9 @@ impl Hud {
             }
         }
         g.text(x + 6, y + H - 24, 1, l.as_str(), 0xFFE0A0, TRANSPARENT);
-        g.text(x + 6, y + H - 12, 1, VERSION, 0x8090B0, TRANSPARENT);
+        let mut v = Line::new();
+        let _ = write!(v, "{} {}x{}", VERSION, g.width, g.height);
+        g.text(x + 6, y + H - 12, 1, v.as_str(), 0x8090B0, TRANSPARENT);
         g.mark_rect(x, y, W, H);
     }
 
@@ -167,7 +169,9 @@ impl Hud {
             }
         }
         g.text(x + 184, y + 5, 1, l.as_str(), 0xFFE0A0, TRANSPARENT);
-        g.text(x + 5, y + 18, 1, VERSION, 0x8090B0, TRANSPARENT);
+        let mut v = Line::new();
+        let _ = write!(v, "{} tela {}x{}", VERSION, g.width, g.height);
+        g.text(x + 5, y + 18, 1, v.as_str(), 0x8090B0, TRANSPARENT);
         g.mark_rect(x, y, SW, SH);
     }
 }
