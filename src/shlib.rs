@@ -38,8 +38,8 @@ static LIBS: SpinLock<Vec<Lib>> = SpinLock::new(Vec::new());
 fn build(name: &str) -> Result<Lib, &'static str> {
     let image = crate::fs::read_file(&format!("/LIB/{}", name.to_ascii_uppercase()))
         .map_err(|_| "biblioteca nao encontrada em /LIB")?;
-    let mut template = AddressSpace::new().ok_or("sem memoria")?;
-    let entry = elf::load(&image, &mut template)?;
+    let template = AddressSpace::new().ok_or("sem memoria")?;
+    let entry = elf::load(&image, &template)?;
     if !(WINDOW_START..WINDOW_END).contains(&entry) {
         return Err("a biblioteca precisa estar ligada na janela de bibliotecas");
     }
@@ -62,7 +62,7 @@ fn build(name: &str) -> Result<Lib, &'static str> {
 
 /// Mapeia a biblioteca `name` no processo `space`. Retorna o ponto de entrada.
 /// Se já estiver mapeada, só devolve a entrada.
-pub fn attach(space: &mut AddressSpace, name: &str) -> Result<usize, &'static str> {
+pub fn attach(space: &AddressSpace, name: &str) -> Result<usize, &'static str> {
     LIBS.lock(|libs| {
         if !libs.iter().any(|l| l.name.eq_ignore_ascii_case(name)) {
             libs.push(build(name)?);

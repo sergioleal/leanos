@@ -147,7 +147,43 @@ def espectro_icons():
     return [i.rotate(180) for i in out]
 
 
+def raytrace_icons():
+    """Teclas do raytrace (ui_assets/raytrace/k0..k5): 1 a 4 threads, pausa, resolucao automatica."""
+    out = []
+    f = font(20)
+    colors = [(60, 90, 140), (50, 110, 120), (40, 120, 90), (30, 130, 60)]
+    for n in range(1, 5):
+        im = Image.new("RGB", (100, 100), colors[n - 1])
+        d = ImageDraw.Draw(im)
+        d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+        for i in range(n):  # um quadradinho por thread
+            d.rectangle([14 + i * 20, 20, 28 + i * 20, 34], fill=(255, 220, 120))
+        big = font(40)
+        d.text(((100 - d.textlength(str(n), font=big)) / 2, 36), str(n), font=big, fill=(255, 255, 255))
+        d.text(((100 - d.textlength("thread" + ("s" if n > 1 else ""), font=f)) / 2, 76), "thread" + ("s" if n > 1 else ""), font=f, fill=(255, 255, 255))
+        out.append(im)
+    im = Image.new("RGB", (100, 100), (30, 60, 110))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.rectangle([30, 26, 43, 74], fill=(255, 255, 255))
+    d.rectangle([57, 26, 70, 74], fill=(255, 255, 255))
+    out.append(im)
+    im = Image.new("RGB", (100, 100), (100, 60, 120))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    for i in range(3):
+        for j in range(3):
+            d.rectangle([22 + i * 18, 22 + j * 18, 36 + i * 18, 36 + j * 18], fill=(255, 255, 255) if (i + j) % 2 == 0 else (150, 150, 200))
+    d.text(((100 - d.textlength("Auto", font=f)) / 2, 76), "Auto", font=f, fill=(255, 255, 255))
+    out.append(im)
+    return [i.rotate(180) for i in out]
+
+
 if __name__ == "__main__":
+    (OUT / "raytrace").mkdir(exist_ok=True)
+    for i, icon in enumerate(raytrace_icons()):
+        icon.save(OUT / "raytrace" / f"k{i}.jpg", quality=90)
+        print("gerado", OUT / "raytrace" / f"k{i}.jpg")
     (OUT / "espectro").mkdir(exist_ok=True)
     for i, icon in enumerate(espectro_icons()):
         icon.save(OUT / "espectro" / f"k{i}.jpg", quality=90)

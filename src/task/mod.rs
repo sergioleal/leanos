@@ -12,10 +12,11 @@ pub mod elf;
 
 use crate::arch::exception::{TrapFrame, FRAME_SIZE, SPSR_EL0T, SPSR_EL1H};
 use crate::arch::{self, mmu, timer, MAX_CORES};
-use crate::mm::vm::{AddressSpace, Perm, USER_END};
+use crate::mm::vm::{AddressSpace, Perm, USER_END, USER_START};
 use crate::mm::{frame, PAGE_SIZE};
 use crate::sync::SpinLock;
 use alloc::boxed::Box;
+use alloc::sync::Arc;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -64,7 +65,10 @@ pub struct Thread {
     frame: *mut TrapFrame,
     /// Pilha de kernel (endereço físico das páginas; 0 = pilha de boot).
     kstack: usize,
-    space: Option<AddressSpace>,
+    /// Espaço de endereçamento; as threads do mesmo processo compartilham o mesmo (`Arc`).
+    space: Option<Arc<AddressSpace>>,
+    /// Processo a que a thread pertence: o id da thread principal (igual ao `id` nela).
+    group: u64,
     /// Se for a thread idle de um core, qual.
     idle_core: Option<usize>,
     pub last_core: usize,
@@ -87,6 +91,10 @@ struct Scheduler {
     /// Id da thread rodando em cada core (u64::MAX = core ainda não entrou).
     current: [u64; MAX_CORES],
     active_table: [usize; MAX_CORES],
+    /// Thread que o core acabou de largar na última troca: ele ainda executa o fim do tratador de exceção
+    /// na pilha de kernel dela, então nenhum outro core pode retomá-la (nem a pilha ser liberada) até o
+    /// core voltar ao escalonador (u64::MAX = nenhuma).
+    leaving: [u64; MAX_CORES],
     next_id: u64,
     /// (id, código de saída) das threads já recolhidas, para o `wait` achar
     /// mesmo depois que a memória da thread foi liberada. Guarda as últimas 64.
@@ -97,6 +105,7 @@ static SCHED: SpinLock<Scheduler> = SpinLock::new(Scheduler {
     threads: Vec::new(),
     current: [u64::MAX; MAX_CORES],
     active_table: [0; MAX_CORES],
+    leaving: [u64::MAX; MAX_CORES],
     next_id: 0,
     exited: Vec::new(),
 });
@@ -116,6 +125,7 @@ fn new_thread(id: u64, name: String, state: State) -> Thread {
         frame: core::ptr::null_mut(),
         kstack: 0,
         space: None,
+        group: id,
         idle_core: None,
         last_core: 0,
         cpu_ticks: 0,
@@ -155,7 +165,7 @@ fn free_kstack(base: usize) {
     }
 }
 
-fn add_thread(name: &str, frame: *mut TrapFrame, kstack: usize, space: Option<AddressSpace>) -> u64 {
+fn add_thread(name: &str, frame: *mut TrapFrame, kstack: usize, space: Option<Arc<AddressSpace>>, group: Option<u64>) -> u64 {
     // Processos de usuario ganham estado de FP proprio (zerado), alocado antes da trava.
     let fp = space.is_some().then(|| Box::new(FpState::ZERO));
     SCHED.lock(|s| {
@@ -166,6 +176,9 @@ fn add_thread(name: &str, frame: *mut TrapFrame, kstack: usize, space: Option<Ad
         t.kstack = kstack;
         t.space = space;
         t.fp = fp;
+        if let Some(g) = group {
+            t.group = g;
+        }
         s.threads.push(t);
         id
     })
@@ -180,15 +193,15 @@ pub fn spawn_kernel(name: &str, entry: extern "C" fn(usize), arg: usize) -> Opti
         (*f).x[0] = arg as u64;
         (*f).x[30] = kthread_return as *const () as u64; // se `entry` retornar, cai aqui
     }
-    Some(add_thread(name, f, kstack, None))
+    Some(add_thread(name, f, kstack, None, None))
 }
 
 /// Cria um processo de usuário a partir de um executável ELF.
 /// `args` (texto, até 255 bytes) é copiado para o topo da pilha do processo;
 /// o programa recebe o endereço em x0 e o tamanho em x1 (veja ulib::args).
 pub fn spawn_user(name: &str, image: &[u8], args: &[u8]) -> Result<u64, &'static str> {
-    let mut space = AddressSpace::new().ok_or("sem memoria")?;
-    let entry = elf::load(image, &mut space)?;
+    let space = AddressSpace::new().ok_or("sem memoria")?;
+    let entry = elf::load(image, &space)?;
     let rw = Perm { write: true, exec: false };
     for i in 1..=USER_STACK_PAGES {
         space.alloc_page(USER_STACK_TOP - i * PAGE_SIZE, rw).ok_or("sem memoria")?;
@@ -209,7 +222,7 @@ pub fn spawn_user(name: &str, image: &[u8], args: &[u8]) -> Result<u64, &'static
         (*f).x[0] = args_va as u64;
         (*f).x[1] = args.len() as u64;
     }
-    Ok(add_thread(name, f, kstack, Some(space)))
+    Ok(add_thread(name, f, kstack, Some(Arc::new(space)), None))
 }
 
 extern "C" fn kthread_return() -> ! {
@@ -231,6 +244,7 @@ impl Scheduler {
 
     fn switch(&mut self, core: usize, frame: *mut TrapFrame) -> *mut TrapFrame {
         let cur = self.current_index(core);
+        self.leaving[core] = u64::MAX; // já estamos numa pilha nova: a thread largada antes não é mais usada
         self.threads[cur].frame = frame;
         if self.threads[cur].state == State::Running {
             self.threads[cur].state = State::Ready;
@@ -249,16 +263,23 @@ impl Scheduler {
         // Reserva de cores: ativa enquanto houver uma thread rt viva e 4 cores no sistema.
         let reserve = crate::smp::online() > RT_FIRST_CORE
             && self.threads.iter().any(|t| t.rt && !matches!(t.state, State::Dead { .. }));
+        let leaving = self.leaving;
         let next = (1..=n)
             .map(|k| (cur + k) % n)
             .find(|&i| {
                 let t = &self.threads[i];
-                t.state == State::Ready && t.idle_core.is_none() && (!reserve || t.rt == (core >= RT_FIRST_CORE))
+                t.state == State::Ready
+                    && t.idle_core.is_none()
+                    && !leaving.contains(&t.id)
+                    && (!reserve || t.rt == (core >= RT_FIRST_CORE))
             })
             .unwrap_or_else(|| {
                 self.threads.iter().position(|t| t.idle_core == Some(core)).expect("core sem idle")
             });
 
+        if next != cur {
+            self.leaving[core] = self.threads[cur].id;
+        }
         let t = &mut self.threads[next];
         t.state = State::Running;
         t.last_core = core;
@@ -283,10 +304,11 @@ impl Scheduler {
     /// que acabou de morrer ainda está usando a própria pilha de kernel).
     fn reap(&mut self) {
         let running = self.current;
+        let leaving = self.leaving;
         let mut i = 0;
         while i < self.threads.len() {
             let t = &self.threads[i];
-            if matches!(t.state, State::Dead { .. }) && !running.contains(&t.id) {
+            if matches!(t.state, State::Dead { .. }) && !running.contains(&t.id) && !leaving.contains(&t.id) {
                 let t = self.threads.remove(i);
                 if let State::Dead { code } = t.state {
                     if self.exited.len() >= 64 {
@@ -367,11 +389,89 @@ pub fn exit_current(frame: *mut TrapFrame, code: i64) -> *mut TrapFrame {
     SCHED.lock(|s| {
         let cur = s.current_index(core);
         if s.threads[cur].idle_core.is_none() {
+            // Encerra o processo inteiro: as outras threads do grupo morrem junto.
+            let (me, group) = (s.threads[cur].id, s.threads[cur].group);
+            kill_group_locked(s, group, Some(me));
             s.threads[cur].state = State::Dead { code };
-            crate::gfx::owner_gone(s.threads[cur].id);
+            crate::gfx::owner_gone(group);
         }
         s.switch(core, frame)
     })
+}
+
+/// Marca como mortas (ou prestes a morrer, se estão rodando em outro core) todas as threads do grupo,
+/// menos `except`.
+fn kill_group_locked(s: &mut Scheduler, group: u64, except: Option<u64>) {
+    let running = s.current;
+    for t in s.threads.iter_mut() {
+        if t.group != group || Some(t.id) == except || matches!(t.state, State::Dead { .. }) {
+            continue;
+        }
+        if running.contains(&t.id) {
+            t.kill_pending = true; // morre no próximo tick do core onde está
+        } else {
+            t.state = State::Dead { code: -9 };
+        }
+    }
+}
+
+/// Termina SÓ a thread atual (as outras do processo continuam). Se for a principal (a que criou o
+/// processo), é o fim do processo todo.
+pub fn thread_exit(frame: *mut TrapFrame) -> *mut TrapFrame {
+    let core = arch::core_id();
+    let leader = SCHED.lock(|s| {
+        let cur = s.current_index(core);
+        s.threads[cur].id == s.threads[cur].group
+    });
+    if leader {
+        return exit_current(frame, 0);
+    }
+    SCHED.lock(|s| {
+        let cur = s.current_index(core);
+        if s.threads[cur].idle_core.is_none() {
+            s.threads[cur].state = State::Dead { code: 0 };
+        }
+        s.switch(core, frame)
+    })
+}
+
+/// Máximo de threads vivas por processo (cada uma tem 16 KiB de pilha de kernel).
+const MAX_PROC_THREADS: usize = 8;
+
+/// Cria uma thread NO MESMO processo (mesmo espaço de endereçamento) que executa `entry(arg)` em
+/// modo usuário com a pilha que termina em `sp` (memória do próprio programa). Retorna o id dela.
+/// `entry` nunca deve retornar: termina com a syscall `thread_exit`.
+pub fn spawn_thread(entry: usize, arg: usize, sp: usize) -> Option<u64> {
+    let core = arch::core_id();
+    let (name, space, group) = SCHED.lock(|s| {
+        let t = &s.threads[s.current_index(core)];
+        (t.name.clone(), t.space.clone(), t.group)
+    });
+    let space = space?; // só processos de usuário
+    let alive = SCHED.lock(|s| s.threads.iter().filter(|t| t.group == group && !matches!(t.state, State::Dead { .. })).count());
+    let sp = sp & !15;
+    if alive >= MAX_PROC_THREADS
+        || !(USER_START..USER_END).contains(&entry)
+        || space.translate(entry).is_none()
+        || sp < USER_START + 16
+        || !space.check_range(sp - 16, 16, true)
+    {
+        return None;
+    }
+    let (kstack, f) = new_kstack()?;
+    unsafe {
+        (*f).elr = entry as u64;
+        (*f).spsr = SPSR_EL0T;
+        (*f).sp_el0 = sp as u64;
+        (*f).x[0] = arg as u64;
+    }
+    Some(add_thread(&name, f, kstack, Some(space), Some(group)))
+}
+
+/// Id do processo (da thread principal) a que a thread atual pertence.
+pub fn current_group() -> u64 {
+    let core = arch::core_id();
+    SCHED.lock(|s| s.threads[s.current_index(core)].group)
 }
 
 /// Situação de um processo (para a syscall `wait`).
@@ -393,16 +493,16 @@ pub fn wait_status(id: u64) -> WaitStatus {
 /// Mata um processo de usuário (threads de kernel e idle são protegidas).
 pub fn kill(id: u64) -> bool {
     SCHED.lock(|s| {
-        let running = s.current.contains(&id);
-        let Some(t) = s.threads.iter_mut().find(|t| t.id == id) else { return false };
+        let Some(t) = s.threads.iter().find(|t| t.id == id) else { return false };
         if t.space.is_none() || matches!(t.state, State::Dead { .. }) {
             return false;
         }
-        if running {
-            t.kill_pending = true; // morre no próximo tick do core onde está
-        } else {
-            t.state = State::Dead { code: -9 };
-            crate::gfx::owner_gone(t.id);
+        let group = t.group;
+        let running = s.current;
+        let leader_idle = !running.contains(&group);
+        kill_group_locked(s, group, None);
+        if leader_idle {
+            crate::gfx::owner_gone(group); // a principal não estava rodando: já morreu aqui
         }
         true
     })
@@ -445,16 +545,7 @@ pub fn with_current_space<R>(f: impl FnOnce(Option<&AddressSpace>) -> R) -> R {
     let core = arch::core_id();
     SCHED.lock(|s| {
         let cur = s.current_index(core);
-        f(s.threads[cur].space.as_ref())
-    })
-}
-
-/// Como `with_current_space`, com acesso para alterar (o carregador de bibliotecas mapeia páginas).
-pub fn with_current_space_mut<R>(f: impl FnOnce(Option<&mut AddressSpace>) -> R) -> R {
-    let core = arch::core_id();
-    SCHED.lock(|s| {
-        let cur = s.current_index(core);
-        f(s.threads[cur].space.as_mut())
+        f(s.threads[cur].space.as_deref())
     })
 }
 

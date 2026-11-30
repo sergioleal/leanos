@@ -1,0 +1,554 @@
+//! raytrace: ray tracer em tempo real (3 esferas espelhadas, chão xadrez, sombras e reflexos) renderizado em
+//! software, em inteiros (ponto fixo Q14), com THREADS: **F1..F4 escolhem 1 a 4 threads** (a principal mais até 3
+//! no mesmo processo, uma por núcleo) para ver o desempenho crescer com os núcleos. O rodapé mostra os milhões de
+//! pixels por segundo de cada contagem de threads que você já experimentou e o ganho sobre 1 thread.
+//!
+//! F5 pausa o movimento, F6 liga/desliga a resolução automática (1:N: a imagem é calculada em blocos N x N para
+//! manter a fluidez; o desempenho em Mpix/s não depende disso). `q` ou Menu sai.
+//!
+//! A linha abaixo é o que leva a biblioteca ao kernel e ao cartão.
+//@ usa: gfx
+#![no_std]
+#![no_main]
+
+use core::cell::UnsafeCell;
+use core::fmt::Write;
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
+use ulib::app::{self, App};
+use ulib::gfx::{Gfx, TRANSPARENT};
+use ulib::println;
+use ulib::text::Text;
+use ulib::thread::{self, Stack};
+use ulib::util::{tick_freq, ticks};
+
+ulib::entry!(main);
+
+const ICONS: [(usize, &[u8]); 6] = [
+    (0, ulib::icon!("raytrace/k0")),
+    (1, ulib::icon!("raytrace/k1")),
+    (2, ulib::icon!("raytrace/k2")),
+    (3, ulib::icon!("raytrace/k3")),
+    (4, ulib::icon!("raytrace/k4")),
+    (5, ulib::icon!("raytrace/k5")),
+];
+
+const Q: i64 = 1 << 14; // ponto fixo Q14: 1,0 = 16384
+const MAX_THREADS: usize = 4;
+const WORKERS: usize = MAX_THREADS - 1;
+
+// ------------------------------------------------------------------ vetores em ponto fixo
+
+#[derive(Clone, Copy, Default)]
+struct V {
+    x: i64,
+    y: i64,
+    z: i64,
+}
+
+fn v(x: i64, y: i64, z: i64) -> V {
+    V { x, y, z }
+}
+fn add(a: V, b: V) -> V {
+    v(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+fn sub(a: V, b: V) -> V {
+    v(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+fn scale(a: V, k: i64) -> V {
+    v(a.x * k >> 14, a.y * k >> 14, a.z * k >> 14)
+}
+fn dot(a: V, b: V) -> i64 {
+    (a.x * b.x + a.y * b.y + a.z * b.z) >> 14
+}
+fn cross(a: V, b: V) -> V {
+    v((a.y * b.z - a.z * b.y) >> 14, (a.z * b.x - a.x * b.z) >> 14, (a.x * b.y - a.y * b.x) >> 14)
+}
+
+/// Raiz quadrada inteira (Newton a partir de uma estimativa por cima).
+fn isqrt(n: i64) -> i64 {
+    if n <= 0 {
+        return 0;
+    }
+    let mut x = 1i64 << ((64 - n.leading_zeros() + 1) / 2);
+    loop {
+        let y = (x + n / x) >> 1;
+        if y >= x {
+            return x;
+        }
+        x = y;
+    }
+}
+fn len(a: V) -> i64 {
+    isqrt(dot(a, a) << 14)
+}
+fn norm(a: V) -> V {
+    let l = len(a).max(1);
+    v(a.x * Q / l, a.y * Q / l, a.z * Q / l)
+}
+
+// ------------------------------------------------------------------ cena
+
+#[derive(Clone, Copy, Default)]
+struct Sphere {
+    c: V,
+    r: i64,
+    r2: i64,
+    color: [i64; 3],
+    refl: i64, // Q14
+}
+
+struct Scene {
+    w: usize,
+    h: usize,
+    scale: usize,
+    cam: V,
+    f: V,
+    r: V,
+    u: V,
+    spheres: [Sphere; 3],
+    light: V,
+}
+
+struct Big<T>(UnsafeCell<T>);
+// Escrito só pela thread principal entre quadros; lido pelas outras depois do `Acquire` do número do quadro.
+unsafe impl<T> Sync for Big<T> {}
+
+static SCENE: Big<Scene> = Big(UnsafeCell::new(Scene {
+    w: 0,
+    h: 0,
+    scale: 4,
+    cam: V { x: 0, y: 0, z: 0 },
+    f: V { x: 0, y: 0, z: 0 },
+    r: V { x: 0, y: 0, z: 0 },
+    u: V { x: 0, y: 0, z: 0 },
+    spheres: [Sphere { c: V { x: 0, y: 0, z: 0 }, r: 0, r2: 0, color: [0; 3], refl: 0 }; 3],
+    light: V { x: 0, y: 0, z: 0 },
+}));
+fn scene() -> &'static mut Scene {
+    unsafe { &mut *SCENE.0.get() }
+}
+
+// Sincronização entre as threads: número do quadro, quantas participam, quantas terminaram, buffer de saída.
+static FRAME: AtomicU32 = AtomicU32::new(0);
+static ACTIVE: AtomicUsize = AtomicUsize::new(1);
+static DONE: AtomicU32 = AtomicU32::new(0);
+static QUIT: AtomicU32 = AtomicU32::new(0);
+static OUT_PTR: AtomicUsize = AtomicUsize::new(0);
+static STACKS: [Stack<65536>; WORKERS] = [const { Stack::new() }; WORKERS];
+
+fn sky(d: V) -> [i64; 3] {
+    let l = ((d.x.abs() + d.y.abs() + d.z.abs()) * 10 / 17).max(1);
+    let t = (d.y * Q / l).clamp(0, Q); // 0 no horizonte, 1 em cima
+    let mix = |a: i64, b: i64| (a * (Q - t) + b * t) >> 14;
+    [mix(190, 60), mix(215, 110), mix(255, 200)]
+}
+
+/// Interseção de um raio (origem `o`, direção `d`, não normalizada) com uma esfera: t em Q14 ou None.
+fn hit_sphere(o: V, d: V, s: &Sphere) -> Option<i64> {
+    let oc = sub(o, s.c);
+    let a = dot(d, d).max(1);
+    let b = dot(d, oc);
+    let c = dot(oc, oc) - s.r2;
+    let disc = b * b - a * c;
+    if disc <= 0 {
+        return None;
+    }
+    let t = ((-b - isqrt(disc)) << 14) / a;
+    (t > 200).then_some(t)
+}
+
+enum Obj {
+    Sphere(usize),
+    Floor,
+}
+
+fn nearest(sc: &Scene, o: V, d: V) -> Option<(i64, Obj)> {
+    let mut best: Option<(i64, Obj)> = None;
+    for (i, s) in sc.spheres.iter().enumerate() {
+        if let Some(t) = hit_sphere(o, d, s) {
+            if best.as_ref().is_none_or(|b| t < b.0) {
+                best = Some((t, Obj::Sphere(i)));
+            }
+        }
+    }
+    if d.y < 0 {
+        let t = (o.y << 14) / -d.y;
+        if t > 200 && best.as_ref().is_none_or(|b| t < b.0) {
+            best = Some((t, Obj::Floor));
+        }
+    }
+    best
+}
+
+/// Cor (0xRRGGBB) do raio `(o, d)`: luz difusa, sombra e até 2 reflexos.
+fn trace(sc: &Scene, mut o: V, mut d: V) -> u32 {
+    let mut acc = [0i64; 3]; // 0..255 * Q
+    let mut weight = Q;
+    for depth in 0..3 {
+        let Some((t, obj)) = nearest(sc, o, d) else {
+            let s = sky(d);
+            for k in 0..3 {
+                acc[k] += weight * s[k];
+            }
+            break;
+        };
+        let p = add(o, scale(d, t));
+        let (n, base, refl) = match obj {
+            Obj::Sphere(i) => {
+                let s = &sc.spheres[i];
+                (v((p.x - s.c.x) * Q / s.r, (p.y - s.c.y) * Q / s.r, (p.z - s.c.z) * Q / s.r), s.color, s.refl)
+            }
+            Obj::Floor => {
+                let check = ((p.x >> 14) + (p.z >> 14)) & 1;
+                (v(0, Q, 0), if check == 0 { [210, 210, 220] } else { [50, 60, 90] }, Q / 5)
+            }
+        };
+        // Luz: difusa com sombra.
+        let ldir = sub(sc.light, p);
+        let po = add(p, scale(n, 120)); // um pouco para fora, contra auto-sombra
+        let shadow = sc.spheres.iter().any(|s| hit_sphere(po, ldir, s).is_some_and(|t| t < Q));
+        let diff = dot(n, norm(ldir)).max(0);
+        let lit = Q * 28 / 100 + if shadow { 0 } else { diff * 72 / 100 };
+        for k in 0..3 {
+            acc[k] += weight * (Q - refl) / Q * (base[k] * lit >> 14);
+        }
+        if refl == 0 || depth == 2 {
+            // o resto da luz refletida é só o céu (ou nada, no último nível)
+            if depth == 2 {
+                let s = sky(d);
+                for k in 0..3 {
+                    acc[k] += weight * refl / Q * s[k];
+                }
+            }
+            break;
+        }
+        // Reflexo: continua o raio refletido com o peso que sobrou.
+        weight = weight * refl / Q;
+        let dn = dot(d, n);
+        d = sub(d, scale(n, 2 * dn));
+        o = po;
+    }
+    let c = |k: usize| ((acc[k] >> 14).clamp(0, 255)) as u32;
+    c(0) << 16 | c(1) << 8 | c(2)
+}
+
+/// Renderiza as linhas `y` (em blocos de `scale`) com `y % n == id`, direto no buffer da biblioteca gráfica.
+fn render_rows(id: usize, n: usize) {
+    let sc = scene();
+    let out = OUT_PTR.load(Relaxed) as *mut u32;
+    let (w, h, s) = (sc.w, sc.h, sc.scale);
+    let (cw, ch) = (w.div_ceil(s), h.div_ceil(s));
+    let half = 14746i64; // 0,9 * Q: campo de visão
+    let mut y = id;
+    while y < ch {
+        let sy = -((2 * y as i64 + 1 - ch as i64) * half) / ch as i64;
+        let ydir = add(sc.f, scale(sc.u, sy));
+        for x in 0..cw {
+            let sx = ((2 * x as i64 + 1 - cw as i64) * half) / ch as i64;
+            let d = add(ydir, scale(sc.r, sx));
+            let color = trace(sc, sc.cam, d);
+            for dy in 0..s {
+                let py = y * s + dy;
+                if py >= h {
+                    break;
+                }
+                for dx in 0..s {
+                    let px = x * s + dx;
+                    if px < w {
+                        unsafe { out.add(py * w + px).write(color) };
+                    }
+                }
+            }
+        }
+        y += n;
+    }
+}
+
+/// Corpo das threads auxiliares: esperam o próximo quadro, renderizam a parte delas e avisam.
+fn worker(id: usize) {
+    let mut seen = 0u32;
+    loop {
+        let f = FRAME.load(Acquire);
+        if f == seen {
+            ulib::yield_now();
+            continue;
+        }
+        seen = f;
+        if QUIT.load(Relaxed) != 0 {
+            break;
+        }
+        let n = ACTIVE.load(Relaxed);
+        if id < n {
+            render_rows(id, n);
+        }
+        DONE.fetch_add(1, Release);
+    }
+}
+
+// ------------------------------------------------------------------ o app
+
+fn sin_cos(a: i64) -> (i64, i64) {
+    const S: [i64; 64] = [
+        0, 98, 195, 290, 383, 471, 556, 634, 707, 773, 831, 882, 924, 957, 981, 995, 1000, 995, 981, 957, 924, 882, 831,
+        773, 707, 634, 556, 471, 383, 290, 195, 98, 0, -98, -195, -290, -383, -471, -556, -634, -707, -773, -831, -882,
+        -924, -957, -981, -995, -1000, -995, -981, -957, -924, -882, -831, -773, -707, -634, -556, -471, -383, -290,
+        -195, -98,
+    ];
+    // a em 1/1024 de volta; interpola a tabela de 64 passos
+    let i = (a.rem_euclid(1024) * 4) as usize; // 0..4096 em 1/4096
+    let (k, f) = (i >> 6, (i & 63) as i64);
+    let s = |k: usize| S[k & 63];
+    let sin = s(k) + (s(k + 1) - s(k)) * f / 64;
+    let kc = k + 16;
+    let cos = s(kc) + (s(kc + 1) - s(kc)) * f / 64;
+    (sin * Q / 1000, cos * Q / 1000)
+}
+
+struct Ray {
+    g: Option<Gfx>,
+    error: Option<&'static str>,
+    spawned: usize,
+    threads: usize,
+    paused: bool,
+    auto_scale: bool,
+    scale: usize,
+    t_ms: u64,
+    frames: u32,
+    px_total: u64,
+    render_ticks: u64,
+    report_at: u64,
+    /// Milhões de pixels por segundo medidos com 1, 2, 3 e 4 threads (décimos), 0 = ainda não medido.
+    rate: [u32; MAX_THREADS],
+    fps: u32,
+    render_us: u64,
+}
+
+impl Ray {
+    fn setup_scene(&mut self) {
+        let sc = scene();
+        let g = self.g.as_ref().unwrap();
+        sc.w = g.width as usize;
+        sc.h = g.height as usize;
+        sc.scale = self.scale;
+        let a = (self.t_ms / 20) as i64; // câmera dá uma volta a cada ~20 s
+        let (s, c) = sin_cos(a);
+        let r = 8 * Q;
+        sc.cam = v(s * 8, 2 * Q + Q / 3 * s / Q, -c * 8);
+        let target = v(0, Q, 0);
+        sc.f = norm(sub(target, sc.cam));
+        sc.r = norm(cross(v(0, Q, 0), sc.f));
+        sc.u = cross(sc.f, sc.r);
+        let _ = r;
+        let t = (self.t_ms / 8) as i64;
+        let orb = |ph: i64, rad: i64, y: i64, speed: i64| {
+            let (s, c) = sin_cos(t * speed / 8 + ph);
+            v(s * rad / Q, y, c * rad / Q)
+        };
+        let mk = |c: V, rad: i64, color: [i64; 3], refl: i64| Sphere { c, r: rad, r2: rad * rad >> 14, color, refl };
+        sc.spheres = [
+            mk(v(0, Q + Q / 8, 0), Q + Q / 8, [235, 60, 60], Q * 55 / 100),
+            mk(orb(0, 3 * Q, Q * 7 / 10, 7), Q * 7 / 10, [60, 200, 90], Q * 35 / 100),
+            mk(orb(340, 4 * Q + Q / 2, Q / 2, -5), Q / 2, [70, 120, 245], Q * 35 / 100),
+        ];
+        sc.light = v(6 * Q, 9 * Q, -5 * Q);
+    }
+
+    fn render_frame(&mut self) {
+        self.setup_scene();
+        let sc = scene();
+        if let Some(g) = self.g.as_mut() {
+            OUT_PTR.store(g.buffer().as_mut_ptr() as usize, Relaxed);
+        }
+        let n = self.threads;
+        ACTIVE.store(n, Relaxed);
+        DONE.store(0, Relaxed);
+        FRAME.fetch_add(1, Release); // acorda as auxiliares
+        render_rows(0, n);
+        // Espera as auxiliares (todas contam, participem ou não).
+        while (DONE.load(Acquire) as usize) < self.spawned {
+            ulib::yield_now();
+        }
+        let _ = sc;
+    }
+
+    fn frame(&mut self) {
+        let t0 = ticks();
+        self.render_frame();
+        let render = ticks().saturating_sub(t0);
+        let (w, h) = self.g.as_ref().map_or((0, 0), |g| (g.width as usize, g.height as usize));
+        let (cw, ch) = (w.div_ceil(self.scale), h.div_ceil(self.scale));
+        self.px_total += (cw * ch) as u64;
+        self.render_ticks += render;
+        self.frames += 1;
+
+        // Resolução automática: mira uns 40 ms por quadro.
+        if self.auto_scale && self.frames > 1 {
+            let ms = render * 1000 / tick_freq().max(1);
+            if ms > 55 && self.scale < 16 {
+                self.scale += 1;
+            } else if ms < 22 && self.scale > 1 {
+                self.scale -= 1;
+            }
+        }
+
+        let Some(g) = self.g.as_mut() else { return };
+        g.mark_all();
+        let (w, h) = (w as i32, h as i32);
+        let mut head = Text::<128>::new();
+        let _ = write!(
+            head,
+            " RAY TRACER | {} thread{} | {} fps | render {}.{} ms | resolucao 1:{} ({}x{}) ",
+            self.threads,
+            if self.threads > 1 { "s" } else { "" },
+            self.fps,
+            self.render_us / 1000,
+            self.render_us % 1000 / 100,
+            self.scale,
+            cw,
+            ch
+        );
+        g.fill_rect(0, 0, w, 24, 0x101828);
+        g.text(4, 4, 2, head.as_str(), 0x7CD992, TRANSPARENT);
+        let mut foot = Text::<160>::new();
+        let _ = write!(foot, " Mpix/s: ");
+        for k in 0..MAX_THREADS {
+            if self.rate[k] > 0 {
+                let gain = if self.rate[0] > 0 { self.rate[k] * 100 / self.rate[0] } else { 0 };
+                let _ = write!(foot, "{}thr {}.{} (x{}.{:02})  ", k + 1, self.rate[k] / 10, self.rate[k] % 10, gain / 100, gain % 100);
+            } else {
+                let _ = write!(foot, "{}thr --  ", k + 1);
+            }
+        }
+        g.fill_rect(0, h - 44, w, 44, 0x101828);
+        g.text(4, h - 40, 2, foot.as_str(), 0xFFE0A0, TRANSPARENT);
+        g.text(4, h - 20, 1, "F1-F4 threads | F5 pausa | F6 resolucao automatica | q sai", 0xC0C8D8, TRANSPARENT);
+        g.present();
+
+        if !self.paused {
+            self.t_ms = ulib::uptime_ms();
+        }
+    }
+
+    fn update_stats(&mut self, now: u64) {
+        if now.saturating_sub(self.report_at) < 1000 {
+            return;
+        }
+        self.report_at = now;
+        if self.frames > 0 {
+            self.fps = self.frames;
+            self.render_us = self.render_ticks * 1_000_000 / tick_freq().max(1) / self.frames as u64;
+            let secs_us = self.render_ticks * 1_000_000 / tick_freq().max(1);
+            if secs_us > 0 {
+                // pixels por microssegundo = Mpix/s; em décimos
+                self.rate[self.threads - 1] = (self.px_total * 10 / secs_us.max(1)) as u32;
+            }
+        }
+        println!(
+            "[raytrace] threads {} | {} quadros/s | render {} us | resolucao 1:{} | {} Mpix/s*10",
+            self.threads, self.fps, self.render_us, self.scale, self.rate[self.threads - 1]
+        );
+        self.frames = 0;
+        self.px_total = 0;
+        self.render_ticks = 0;
+    }
+}
+
+impl App for Ray {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &ICONS
+    }
+    fn idle_ms(&self) -> u64 {
+        5
+    }
+    fn on_start(&mut self) {
+        match Gfx::open() {
+            Ok(g) => {
+                println!("[raytrace] modo grafico {}x{}", g.width, g.height);
+                self.g = Some(g);
+            }
+            Err(e) => {
+                println!("[raytrace] ERRO: {e}");
+                self.error = Some(e);
+                return;
+            }
+        }
+        for i in 0..WORKERS {
+            if thread::spawn(&STACKS[i], worker, i + 1).is_some() {
+                self.spawned += 1;
+            }
+        }
+        println!("[raytrace] {} threads auxiliares", self.spawned);
+        self.threads = 1;
+        self.t_ms = ulib::uptime_ms();
+        self.report_at = self.t_ms;
+    }
+    fn wants_exit(&self) -> bool {
+        self.error.is_some()
+    }
+    fn on_press(&mut self, pos: usize) {
+        match pos {
+            0..=3 => {
+                // Só até o número de threads que existem (a principal + as auxiliares criadas).
+                self.threads = (pos + 1).min(self.spawned + 1);
+                self.frames = 0;
+                self.px_total = 0;
+                self.render_ticks = 0;
+                self.report_at = ulib::uptime_ms();
+            }
+            4 => self.paused = !self.paused,
+            5 => self.auto_scale = !self.auto_scale,
+            _ => {}
+        }
+    }
+    fn on_char(&mut self, c: u8) {
+        match c {
+            b'1'..=b'4' => self.on_press((c - b'1') as usize),
+            b' ' => self.on_press(4),
+            b'+' | b'=' => {
+                self.auto_scale = false;
+                self.scale = (self.scale.saturating_sub(1)).max(1);
+            }
+            b'-' => {
+                self.auto_scale = false;
+                self.scale = (self.scale + 1).min(16);
+            }
+            _ => {}
+        }
+    }
+    fn on_tick(&mut self) -> bool {
+        if self.g.is_none() {
+            return false;
+        }
+        let now = ulib::uptime_ms();
+        self.frame();
+        self.update_stats(now);
+        true
+    }
+    fn on_exit(&mut self) {
+        // Pede para as auxiliares saírem (o processo todo termina de qualquer jeito ao sair).
+        QUIT.store(1, Relaxed);
+        FRAME.fetch_add(1, Release);
+        println!("[raytrace] fim");
+        self.g = None;
+    }
+}
+
+fn main() {
+    app::run(&mut Ray {
+        g: None,
+        error: None,
+        spawned: 0,
+        threads: 1,
+        paused: false,
+        auto_scale: true,
+        scale: 4,
+        t_ms: 0,
+        frames: 0,
+        px_total: 0,
+        render_ticks: 0,
+        report_at: 0,
+        rate: [0; MAX_THREADS],
+        fps: 0,
+        render_us: 0,
+    });
+}

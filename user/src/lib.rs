@@ -17,6 +17,7 @@ pub mod capture;
 pub mod state;
 pub mod stats;
 pub mod text;
+pub mod thread;
 pub mod util;
 
 pub mod sys {
@@ -47,6 +48,8 @@ pub mod sys {
     pub const FS: u64 = 23;
     pub const STATE: u64 = 24;
     pub const LIB: u64 = 40;
+    pub const THREAD_SPAWN: u64 = 44;
+    pub const THREAD_EXIT: u64 = 45;
     pub const AUDIO_READ: u64 = 43;
     pub const GFX: u64 = 41;
     pub const STATS: u64 = 42;

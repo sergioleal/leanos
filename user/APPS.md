@@ -154,6 +154,17 @@ Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern
 `#[link_section = ".text.<nome>_entry"]` que devolve a tabela), `user/<nome>.ld` com outra base dentro da
 janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o cliente em `ulib`.
 
+## Threads no mesmo processo (`ulib::thread`) e captura de áudio (`ulib::capture`)
+
+- `ulib::thread::spawn(&STACK, f, arg)` cria uma thread que roda `f(arg)` **no mesmo espaço de endereçamento** (variáveis
+  globais compartilhadas: use átomos), em qualquer um dos 4 núcleos. `STACK` é um `static ulib::thread::Stack<N>` (a pilha é
+  do programa). Até 8 threads por processo; a thread termina quando `f` retorna; o processo acaba quando a principal sai.
+  Exemplo: `user/src/bin/raytrace.rs` (linhas da imagem intercaladas entre 1..4 threads; F1–F4 escolhem quantas).
+- `ulib::capture::read(&mut [i32])` lê as amostras mais recentes da entrada de áudio da Quantum ES 2 (esquerdo/direito
+  intercalados, 24 bits); `None` se não há interface de captura. Exemplo: `user/src/bin/espectro.rs` (osciloscópio + espectro
+  FFT 4096 pontos + afinador de guitarra; sem captura ele gera cordas de violão de demonstração).
+- Testes sem D6/sem placa: `scripts/qemu-raytrace-test.ps1` e `scripts/qemu-espectro-test.ps1`.
+
 ## Rede TCP/IP (`//@ usa: net`)
 
 A pilha de rede é a biblioteca compartilhada **/LIB/NET** (`user/lib/net.rs`, smoltcp sem heap): ARP,

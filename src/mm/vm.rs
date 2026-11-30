@@ -7,6 +7,7 @@
 
 use super::{frame, PAGE_SIZE};
 use crate::arch::mmu::{self, Table, AF, AP_EL0, AP_RO, PXN, SH_INNER, TABLE, UXN, VALID};
+use crate::sync::SpinLock;
 use alloc::vec::Vec;
 
 pub const USER_START: usize = mmu::USER_BASE;
@@ -22,7 +23,7 @@ pub struct Perm {
 pub struct AddressSpace {
     l1: usize,
     /// Todas as páginas físicas deste processo (dados e tabelas), para liberar no fim.
-    frames: Vec<usize>,
+    frames: SpinLock<Vec<usize>>,
 }
 
 const ADDR_MASK: u64 = 0x0000_FFFF_FFFF_F000;
@@ -36,7 +37,7 @@ impl AddressSpace {
             t.0.copy_from_slice(&k.0);
             t.0[mmu::USER_L1_INDEX] = 0;
         }
-        Some(Self { l1, frames: alloc::vec![l1] })
+        Some(Self { l1, frames: SpinLock::new(alloc::vec![l1]) })
     }
 
     /// Endereço físico da tabela de nível 1 (para o TTBR0).
@@ -45,18 +46,18 @@ impl AddressSpace {
     }
 
     /// Devolve a tabela apontada por `entry`, criando-a se não existir.
-    fn next_table(&mut self, entry: *mut u64) -> Option<*mut Table> {
+    fn next_table(&self, entry: *mut u64) -> Option<*mut Table> {
         unsafe {
             if *entry & VALID == 0 {
                 let t = frame::alloc_zeroed()?;
-                self.frames.push(t);
+                self.frames.lock(|f| f.push(t));
                 *entry = t as u64 | TABLE | VALID;
             }
             Some((*entry & ADDR_MASK) as *mut Table)
         }
     }
 
-    pub fn map_page(&mut self, va: usize, pa: usize, perm: Perm) -> Option<()> {
+    pub fn map_page(&self, va: usize, pa: usize, perm: Perm) -> Option<()> {
         debug_assert!((USER_START..USER_END).contains(&va));
         let mut flags = pa as u64 | mmu::NORMAL | AF | SH_INNER | AP_EL0 | PXN | TABLE | VALID;
         if !perm.write {
@@ -75,16 +76,16 @@ impl AddressSpace {
     }
 
     /// Aloca uma página zerada e a mapeia em `va`. Retorna o endereço físico.
-    pub fn alloc_page(&mut self, va: usize, perm: Perm) -> Option<usize> {
+    pub fn alloc_page(&self, va: usize, perm: Perm) -> Option<usize> {
         let pa = frame::alloc_zeroed()?;
-        self.frames.push(pa);
+        self.frames.lock(|f| f.push(pa));
         self.map_page(va, pa, perm)?;
         Some(pa)
     }
 
     /// Amplia as permissões de uma página já mapeada (ex.: quando dois segmentos
     /// do ELF dividem a mesma página, um só leitura e outro gravável).
-    pub fn add_perm(&mut self, va: usize, perm: Perm) {
+    pub fn add_perm(&self, va: usize, perm: Perm) {
         unsafe {
             let mut table = self.l1 as *mut Table;
             for shift in [30, 21] {
@@ -165,13 +166,13 @@ impl AddressSpace {
 
     /// Quantas páginas físicas este processo usa (dados + tabelas).
     pub fn pages(&self) -> usize {
-        self.frames.len()
+        self.frames.lock(|f| f.len())
     }
 }
 
 impl Drop for AddressSpace {
     fn drop(&mut self) {
-        for &f in &self.frames {
+        for &f in self.frames.lock(|f| f.clone()).iter() {
             frame::free(f);
         }
     }

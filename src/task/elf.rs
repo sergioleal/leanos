@@ -21,7 +21,7 @@ fn u64_at(b: &[u8], o: usize) -> Option<usize> {
 }
 
 /// Carrega a imagem no espaço de endereçamento. Retorna o ponto de entrada.
-pub fn load(img: &[u8], space: &mut AddressSpace) -> Result<usize, &'static str> {
+pub fn load(img: &[u8], space: &AddressSpace) -> Result<usize, &'static str> {
     if img.get(0..4) != Some(b"ELF") {
         return Err("nao e um ELF");
     }

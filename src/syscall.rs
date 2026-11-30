@@ -64,6 +64,12 @@ pub const SYS_NIC: u64 = 30;
 /// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
 /// devolve a tabela de funções dela). (Números 40 e 41: longe dos usados por outras frentes.)
 pub const SYS_LIB: u64 = 40;
+/// thread_spawn(entrada, arg, sp): cria uma thread NO MESMO processo (compartilha a memória): executa
+/// `entrada(arg)` em modo usuário com a pilha que termina em `sp` (memória do próprio programa, até 8 threads
+/// por processo). Retorna o id da thread ou ERR. A thread termina com `thread_exit`.
+pub const SYS_THREAD_SPAWN: u64 = 44;
+/// thread_exit(): termina só a thread atual (a thread principal encerra o processo todo).
+pub const SYS_THREAD_EXIT: u64 = 45;
 /// audio_read(ptr, quadros): tira quadros da captura de áudio USB (entrada da Quantum ES 2) para
 /// `ptr` (L, R intercalados, i32 de 24 bits com sinal). Retorna quantos copiou (0 = nada novo ainda) ou
 /// ERR se não há entrada de áudio ligada. Não bloqueia. Máximo de 4096 quadros por chamada.
@@ -187,6 +193,8 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_STATE => f.x[0] = sys_state(f),
         SYS_NIC => f.x[0] = sys_nic(f),
         SYS_LIB => f.x[0] = sys_lib(f),
+        SYS_THREAD_SPAWN => f.x[0] = task::spawn_thread(a[0], a[1], a[2]).unwrap_or(ERR),
+        SYS_THREAD_EXIT => return task::thread_exit(frame),
         SYS_STATS => f.x[0] = sys_stats(f),
         SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
@@ -527,7 +535,7 @@ fn sys_lib(f: &TrapFrame) -> u64 {
     if op != 0 || name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric()) {
         return ERR;
     }
-    let r = task::with_current_space_mut(|space| match space {
+    let r = task::with_current_space(|space| match space {
         Some(space) => crate::shlib::attach(space, &name),
         None => Err("so programas de usuario"),
     });
@@ -543,7 +551,7 @@ fn sys_lib(f: &TrapFrame) -> u64 {
 /// Syscall `gfx` (veja SYS_GFX).
 fn sys_gfx(f: &TrapFrame) -> u64 {
     let x = f.x;
-    let pid = task::current_id();
+    let pid = task::current_group();
     match x[0] {
         0 => crate::gfx::enter(pid).map_or(ERR, |(w, h)| w as u64 | (h as u64) << 16),
         1 => {
