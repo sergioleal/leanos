@@ -10,6 +10,8 @@ Set-Location $root
 & python scripts/make-ui-icons.py --check
 if ($LASTEXITCODE -ne 0) { Write-Host "FALHOU: registro de apps"; exit 1 }
 
+# O cartao simulado leva tests\sd\ (INIT.SH e TESTE.SH do shell); o cartao real nunca recebe isso.
+$env:LEANOS_SD_EXTRA = Join-Path $root 'tests\sd'
 & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $Seconds -Features demo_deck | Out-Null
 $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
 
@@ -28,6 +30,18 @@ $checks = @(
     @('fc: copiou',                    'Copiado.'),
     @('fc: moveu (sobrescrevendo)',    'Movido.'),
     @('fc: criou pasta',               'Pasta criada.'),
+    @('shell: INIT.SH rodou',            'T-INIT-OK'),
+    @('shell: variavel',                 'T-VAR x=42'),
+    @('shell: aspas (dupla expande)',    'T-ASPAS dupla=42 simples=$X'),
+    @('shell: test e ||',                'T-TEST-OK'),
+    @('shell: test -e arquivo',          'T-EXISTE'),
+    @('shell: ||',                       'T-OU-OK'),
+    @('shell: &&',                       'T-E-OK'),
+    @('shell: for (a)',                  'T-FOR a'),
+    @('shell: for (c)',                  'T-FOR c'),
+    @('shell: source com argumentos',    'T-SCRIPT /TESTE.SH n=2 a=um b=dois'),
+    @('shell: exit em script ($?)',      'T-DEPOIS-SOURCE 7'),
+    @('shell: PATH e $#',                'T-PATH /BIN 0'),
     @('fc: apagou',                    'Apagado.'),
     @('estado: calc guardou',          '[state] calc:'),
     @('estado: calc restaurou da RAM', 'restaurados da RAM'),
@@ -45,6 +59,7 @@ foreach ($c in $checks) {
     if ($serial.Contains($c[1])) { Write-Host ("  ok     " + $c[0]) }
     else { Write-Host ("  FALTA  " + $c[0] + "  (esperado: " + $c[1] + ")"); $bad++ }
 }
+if ($serial.Contains('T-NUNCA-DEVE-APARECER')) { Write-Host "  FALHA  exit nao parou o script"; $bad++ }
 if ($serial -match 'ERRO:') { Write-Host "  FALHA  mensagem de erro do File Commander"; $bad++ }
 if ($serial -match 'panic') { Write-Host "  FALHA  panic na saida"; $bad++ }
 # O File Commander reaberto volta onde estava: com o visualizador aberto no mesmo arquivo.
@@ -80,5 +95,17 @@ else { Write-Host "  FALTA  teclado: F6 abriu o File Commander"; $bad++ }
 $m3 = ([regex]::Matches($serial3, 'LeanOS - menu inicial')).Count
 if ($m3 -ge 2) { Write-Host "  ok     teclado: Shift+F3 voltou ao menu (tecla 15 = Menu)" }
 else { Write-Host "  FALTA  teclado: Shift+F3 voltou ao menu ($m3 telas de menu)"; $bad++ }
+# Tab completa no shell (placa virt, teclado USB): '4' abre o shell (tecla 4 do menu).
+#   mid<Tab> -> midimon;  c<Tab><Tab> -> lista;  ls /b<Tab> -> ls /BIN/
+$bs = [string][char]8
+& (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Seconds 24 -Keys '4','m','i','d','tab','ctrl-c','c','tab','tab','ctrl-c','l','s','spc','slash','b','tab' | Out-Null
+$serial4 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
+if ($serial4.Contains(($bs * 3) + 'midimon ')) { Write-Host "  ok     shell: Tab completa o comando (mid -> midimon)" }
+else { Write-Host "  FALTA  shell: Tab completa o comando"; $bad++ }
+if ($serial4.Contains('clear           calc')) { Write-Host "  ok     shell: Tab Tab lista as opcoes" }
+else { Write-Host "  FALTA  shell: Tab Tab lista as opcoes"; $bad++ }
+if ($serial4.Contains($bs + 'BIN/')) { Write-Host "  ok     shell: Tab completa caminho (/b -> /BIN/)" }
+else { Write-Host "  FALTA  shell: Tab completa caminho"; $bad++ }
+Remove-Item Env:\LEANOS_SD_EXTRA -ErrorAction SilentlyContinue
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }
 Write-Host "Todos os apps passaram."

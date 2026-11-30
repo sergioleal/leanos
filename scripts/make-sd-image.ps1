@@ -119,6 +119,15 @@ foreach ($m in Get-ChildItem $irs -Filter '*.nbi' -ErrorAction SilentlyContinue)
     Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) 'NBI' 0x20 $c $data.Length); $o += 32
 }
 
+# Arquivos extras na raiz (so para testes, ex.: scripts do shell): LEANOS_SD_EXTRA=<pasta>.
+if ($env:LEANOS_SD_EXTRA -and (Test-Path $env:LEANOS_SD_EXTRA)) {
+    foreach ($m in Get-ChildItem $env:LEANOS_SD_EXTRA -File) {
+        $data = [IO.File]::ReadAllBytes($m.FullName)
+        $c = Write-File $data
+        Set-Bytes $o (New-Entry ([IO.Path]::GetFileNameWithoutExtension($m.Name).ToUpper()) ([IO.Path]::GetExtension($m.Name).TrimStart('.').ToUpper()) 0x20 $c $data.Length); $o += 32
+    }
+}
+
 # --- FSInfo -------------------------------------------------------------------------
 $fsi = $vol + 512
 Set-U32 $fsi 0x41615252; Set-U32 ($fsi + 484) 0x61417272
