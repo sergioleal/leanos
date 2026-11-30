@@ -3,7 +3,8 @@
 //! exFAT em qualquer tamanho, até 2 TB, e a partição aparece com letra de unidade).
 //!
 //! O que cobre (exFAT revisão 1.0, setor de 512 B, uma FAT):
-//! * nomes longos (UTF-16, comparação sem diferenciar maiúsculas pela tabela Up-case do volume);
+//! * nomes longos (UTF-16); comparação de nomes EXATA (case sensitive, regra do LeanOS: `Leia.txt` e `leia.txt`
+//!   são arquivos diferentes). A tabela up-case do volume só entra no hash do nome, que o formato exige;
 //! * arquivos contíguos (NoFatChain) e fragmentados (cadeia na FAT);
 //! * bitmap de alocação lido/gravado por setor (nada de carregar 64 MB na RAM);
 //! * escrita na ordem segura: dados, depois FAT/bitmap, e por último as entradas do diretório
@@ -538,13 +539,9 @@ impl<D: BlockDev> ExFat<D> {
     }
 
     fn acha_em(&mut self, d: &Dir, nome: &str) -> Result<Option<Entrada>, Error> {
-        let alvo = self.up_str(nome);
-        for e in self.ler_dir(d)? {
-            if self.up_str(&e.nome) == alvo {
-                return Ok(Some(e));
-            }
-        }
-        Ok(None)
+        // Comparação exata (case sensitive). Atenção: o Windows trata nomes que só diferem na caixa como o
+        // MESMO nome; no Pi use sempre minúsculas para o cartão ficar coerente nos dois lados.
+        Ok(self.ler_dir(d)?.into_iter().find(|e| e.nome == nome))
     }
 
     /// Resolve um caminho ("/A/B/arquivo"). `None` = não existe; o caminho vazio é a raiz.
@@ -876,9 +873,8 @@ impl<D: BlockDev> ExFat<D> {
 
     /// Acha a entrada de `nome` que NÃO é a recém-criada (a de `primeiro` diferente).
     fn acha_antigo(&mut self, d: &Dir, nome: &str, novo_primeiro: u32) -> Result<Option<Entrada>, Error> {
-        let alvo = self.up_str(nome);
         for e in self.ler_dir(d)? {
-            if self.up_str(&e.nome) == alvo && e.primeiro != novo_primeiro {
+            if e.nome == nome && e.primeiro != novo_primeiro {
                 return Ok(Some(e));
             }
         }
@@ -934,8 +930,8 @@ impl<D: BlockDev> ExFat<D> {
             return Err(Error::Argumento);
         }
         // Não dá para mover uma pasta para dentro dela mesma.
-        let o = origem.trim_matches('/').to_ascii_uppercase();
-        let d = destino.trim_matches('/').to_ascii_uppercase();
+        let o = origem.trim_matches('/');
+        let d = destino.trim_matches('/');
         if e.dir && d.starts_with(&alloc::format!("{o}/")) {
             return Err(Error::Argumento);
         }

@@ -5,7 +5,7 @@
 | Partição | Tipo MBR | Tamanho | Conteúdo | No Windows | No Pi |
 |---|---|---|---|---|---|
 | 1 | 0x0C FAT32 `LEANOS` | 1 GB (`-SizeGB`) | firmware do Pi, `config.txt`, `leanos.img`, `BIN\`, modelos | letra (ex. `D:`) | `/` |
-| 2 | 0x07 exFAT `DADOS` | **todo o resto do cartão**, até 2 TB (`-DataGB` limita) | amps, IRs, presets, backing, MIDI... | outra letra (ex. `E:`) | `/DADOS` |
+| 2 | 0x07 exFAT `DADOS` (rótulo) | **todo o resto do cartão**, até 2 TB (`-DataGB` limita) | amps, IRs, presets, backing, MIDI... | outra letra (ex. `E:`) | `/DADOS` |
 
 * A FAT32 é obrigatória: o firmware do Pi só lê FAT. O `sd-install.ps1` (e o painel do estúdio D6) só mexem nela.
 * O exFAT é o que o Windows formata e monta em qualquer tamanho (FAT32 só até 32 GB). Você arrasta os arquivos
@@ -21,7 +21,7 @@
 * `fs::init_dados()` (chamado no boot depois do FAT32) acha a primeira partição de tipo 0x07, monta como exFAT e
   imprime `Dados      : /DADOS exFAT "DADOS", N GiB (M GiB livres), clusters de K KiB`.
 * As funções de arquivo de `src/fs/mod.rs` (`read_file`, `list_dir`, `stat`, `mkdir`, `remove`, `rename`,
-  `copy_file`, `write_file`) desviam pelo prefixo `/DADOS` (sem diferenciar maiúsculas); a raiz `/` ganha a pasta
+  `copy_file`, `write_file`) desviam pelo prefixo `/dados` (minúsculo, comparação exata); a raiz `/` ganha a pasta
   `DADOS` na listagem. Os apps não mudam (`fc` já vê a pasta). Mover entre `/` e `/DADOS` pede copiar e apagar.
 * Não está em `/DADOS` (continua só na FAT): gravação em etapas (`create_begin/step/finish`, usada pelos
   screenshots) e `usage_kib`.
@@ -33,7 +33,9 @@
 
 * Monta (VBR, FAT, bitmap de alocação, tabela up-case), lista, lê (inteiro ou por faixa), cria/substitui arquivo,
   cria pasta, apaga (arquivo ou pasta vazia), renomeia/move, espaço livre.
-* Nomes longos UTF-16, comparação sem diferenciar maiúsculas pela up-case do volume; arquivos contíguos
+* Nomes longos UTF-16; comparação **exata, case sensitive** (regra do LeanOS: `Leia.txt` e `leia.txt` são arquivos
+  diferentes; a up-case do volume só entra no hash do nome). O Windows trata nomes que só diferem na caixa como o
+  mesmo nome: no cartão use minúsculas para os dois lados concordarem; arquivos contíguos
   (`NoFatChain`) e fragmentados (cadeia na FAT); pastas crescem (e passam a usar a FAT se precisar).
 * Bitmap lido e gravado por setor (nada de carregar o bitmap de 64 MB de um cartão de 2 TB com cluster pequeno).
 * **Queda de energia:** escreve dados e FAT/bitmap primeiro e as entradas do diretório por último; todo conjunto de

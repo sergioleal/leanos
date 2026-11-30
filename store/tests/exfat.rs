@@ -199,7 +199,7 @@ fn recusa_volume_invalido() {
 }
 
 #[test]
-fn cria_le_lista_e_acha_sem_diferenciar_maiusculas() {
+fn cria_le_lista_e_busca_exata_case_sensitive() {
     let mut v = novo(16384, 3);
     let tams = [0usize, 1, 511, 512, 4095, 4096, 4097, 100_000];
     for (i, &n) in tams.iter().enumerate() {
@@ -208,13 +208,16 @@ fn cria_le_lista_e_acha_sem_diferenciar_maiusculas() {
     let l = v.listar("").unwrap();
     assert_eq!(l.len(), tams.len());
     for (i, &n) in tams.iter().enumerate() {
-        let e = v.buscar(&format!("/ARQ{i}.BIN")).unwrap().unwrap(); // maiúsculas
+        let e = v.buscar(&format!("/Arq{i}.bin")).unwrap().unwrap();
         assert_eq!(e.nome, format!("Arq{i}.bin"));
+        // Case sensitive: outra caixa é outro nome.
+        assert!(v.buscar(&format!("/arq{i}.bin")).unwrap().is_none());
+        assert!(v.buscar(&format!("/ARQ{i}.BIN")).unwrap().is_none());
         assert_eq!(e.tam, n as u64);
         assert_eq!(v.ler_arquivo(&e).unwrap(), dados(i as u8, n));
     }
     // Leitura parcial.
-    let e = v.buscar("arq7.bin").unwrap().unwrap();
+    let e = v.buscar("Arq7.bin").unwrap().unwrap();
     let mut b = vec![0u8; 5000];
     let n = v.ler_em(&e, 4090, &mut b).unwrap();
     assert_eq!(n, 5000);
@@ -234,13 +237,14 @@ fn pastas_aninhadas_e_nomes_unicode_longos() {
     v.criar_arquivo(&format!("/amps/marshall/{longo}"), &dados(3, 9000)).unwrap();
     v.criar_arquivo("/amps/x.txt", b"oi").unwrap();
     assert_eq!(v.listar("/amps").unwrap().len(), 2); // marshall e x.txt
-    let e = v.buscar(&format!("/AMPS/Marshall/{}", longo.to_uppercase())).unwrap();
-    assert!(e.is_none() || e.is_some()); // maiúsculas de acentos dependem da tabela (a de teste só tem ASCII)
+    assert!(v.buscar(&format!("/AMPS/marshall/{longo}")).unwrap().is_none(), "case sensitive");
     let e = v.buscar(&format!("/amps/marshall/{longo}")).unwrap().unwrap();
     assert_eq!(v.ler_arquivo(&e).unwrap(), dados(3, 9000));
     // Não cria dentro de arquivo, nem pasta repetida, nem nome inválido.
     assert!(v.criar_arquivo("/amps/x.txt/y", b"").is_err());
-    assert!(v.criar_pasta("/AMPS").is_err());
+    assert!(v.criar_pasta("/amps").is_err(), "mesmo nome");
+    v.criar_pasta("/AMPS").unwrap(); // outra caixa = outra pasta
+    assert_eq!(v.listar("").unwrap().len(), 2);
     assert!(v.criar_arquivo("/a:b", b"").is_err());
     assert!(v.criar_arquivo("/", b"").is_err());
     fsck(&mut v, false);
@@ -287,7 +291,7 @@ fn renomeia_e_move() {
     assert!(v.buscar("/c/g.bin").unwrap().is_some());
     assert!(v.renomear("/c", "/c/dentro").is_err());
     v.criar_arquivo("/x", b"1").unwrap();
-    assert!(v.renomear("/x", "/C/g.bin").is_err(), "destino existe");
+    assert!(v.renomear("/x", "/c/g.bin").is_err(), "destino existe");
     fsck(&mut v, false);
 }
 
@@ -427,4 +431,29 @@ fn queda_de_energia_em_cada_setor() {
         cortes += 1;
     }
     assert!(cortes > 100);
+}
+
+#[test]
+fn nomes_que_so_diferem_na_caixa_sao_arquivos_diferentes() {
+    let mut v = novo(8192, 3);
+    v.criar_arquivo("/Leia.txt", b"maiuscula").unwrap();
+    v.criar_arquivo("/leia.txt", b"minuscula").unwrap();
+    assert_eq!(v.listar("").unwrap().len(), 2);
+    let a = v.buscar("/Leia.txt").unwrap().unwrap();
+    let b = v.buscar("/leia.txt").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&a).unwrap(), b"maiuscula");
+    assert_eq!(v.ler_arquivo(&b).unwrap(), b"minuscula");
+    // Substituir um não mexe no outro; apagar também não.
+    v.criar_arquivo("/leia.txt", b"novo").unwrap();
+    let a = v.buscar("/Leia.txt").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&a).unwrap(), b"maiuscula");
+    v.apagar("/Leia.txt").unwrap();
+    assert!(v.buscar("/Leia.txt").unwrap().is_none());
+    let b = v.buscar("/leia.txt").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&b).unwrap(), b"novo");
+    // Renomear para o mesmo nome com outra caixa é uma renomeação de verdade.
+    v.renomear("/leia.txt", "/LEIA.TXT").unwrap();
+    assert!(v.buscar("/leia.txt").unwrap().is_none());
+    assert!(v.buscar("/LEIA.TXT").unwrap().is_some());
+    fsck(&mut v, false);
 }
