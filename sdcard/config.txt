@@ -11,6 +11,16 @@ disable_overscan=1
 # Framebuffer de 32 bits por pixel. Sem isto o firmware usa 16 (RGB565)
 # e ignora o pedido do kernel. O kernel suporta os dois, mas 32 tem cores melhores.
 framebuffer_depth=32
+# Monitor ligado DEPOIS do boot nao pegava sinal: o firmware so liga a saida HDMI se
+# houver monitor (EDID) na hora do boot. Forcar o "hotplug" nas duas portas faz o firmware
+# gerar o sinal sempre (1080p60 se nao houver EDID), entao o monitor sincroniza ao ser ligado.
+# Se houver monitor no boot, o EDID dele continua valendo.
+hdmi_force_hotplug:0=1
+hdmi_force_hotplug:1=1
+hdmi_group:0=1
+hdmi_mode:0=16
+hdmi_group:1=1
+hdmi_mode:1=16
 
 # O kernel reseta e configura sozinho o PCIe e o RP1 (USB, Ethernet, GPIO):
 # NÃO use pciex4_reset=0. Com ele, o RP1 ficava num estado em que o USB
