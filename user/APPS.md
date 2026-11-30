@@ -243,3 +243,9 @@ chama `build.ps1 -Deck sdcard/files/DECK`, que define `LEANOS_DECK_DIR` e então
 Sem `-Deck` (desenvolvimento e `scripts/qemu-apps-test.ps1`) vale tudo como antes: todos os apps e o
 menu de `registry.rs`. `scripts/qemu-deck-test.ps1` testa o caminho com layout, usando
 `scripts/testdata/deck`. App novo que deva aparecer no estúdio só precisa de um `user/src/bin/<nome>.rs`.
+
+## Todo app tem ícone
+
+Ao criar `user/src/bin/<nome>.rs`, acrescente já a linha `nome|emoji|rótulo|cor` em `user/app_icons.txt`. É de lá que o
+estúdio D6 tira o ícone da tecla (e o menu do Pi, ao montar a imagem). O `scripts/build.ps1` recusa compilar enquanto
+houver app sem linha, e o estúdio mostra o app como "sem ícone" e não o deixa numa tecla. O `home` (o menu) é do sistema.

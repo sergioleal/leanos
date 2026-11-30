@@ -16,6 +16,13 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# Nenhum app pode existir sem icone (user/app_icons.txt): o menu e o estudio D6 dependem dele.
+. (Join-Path $PSScriptRoot 'programs.ps1')
+$noIcon = Get-AppsWithoutIcon
+if ($noIcon.Count -gt 0) {
+    throw ("app(s) sem icone: " + ($noIcon -join ', ') + ". Acrescente uma linha 'nome|emoji|rotulo|cor' em user/app_icons.txt para cada um.")
+}
+
 # O build.rs do kernel e o do user/ leem LEANOS_DECK_DIR; nunca herde um valor antigo do ambiente.
 $deckApps = $null
 if ($Deck) {

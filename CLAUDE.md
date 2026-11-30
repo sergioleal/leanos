@@ -31,6 +31,9 @@
   `-DataGB` limita), que o kernel monta como `/DADOS` (`docs/STORE.md`). O `sd-install` só mexe na FAT.
 
 ## Outros
+- **Nenhum app existe sem ícone.** Todo `user/src/bin/<nome>.rs` precisa de uma linha em `user/app_icons.txt`
+  (`nome|emoji|rótulo|cor`; o `home` é do sistema e fica de fora). Sem ela o `scripts/build.ps1` falha, o estúdio D6
+  mostra o app como "sem ícone" e não deixa pô-lo numa tecla. Ao criar um app, acrescente a linha na mesma hora.
 - **Nomes de arquivo: minúsculas e case sensitive, como no Unix.** O FAT32 do kernel lê e grava nomes longos
   (VFAT, até 255 caracteres, caixa preservada) e compara os nomes IGUAIS: `Leia.txt` e `leia.txt` são arquivos
   diferentes. Os caminhos do sistema são sempre minúsculos: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`,

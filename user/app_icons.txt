@@ -1,0 +1,29 @@
+# Icone de cada app do LeanOS: o que aparece na tecla do D6 (menu) e no painel de apps do estudio.
+# REGRA: todo app em user/src/bin/<nome>.rs precisa de uma linha aqui. Sem ela o build falha
+# (scripts/build.ps1) e o estudio nao deixa pôr o app numa tecla. Nao existe app sem icone.
+#
+# nome | emoji | rotulo (ate 14 letras) | cor de fundo
+# O `home` (o menu) e do sistema e nao entra aqui.
+audiotest|🎧|Teste audio|#f76b15
+calc|🧮|Calc|#0090ff
+cat|📄|cat|#2b2f38
+crash|💥|crash|#e5484d
+deck|🎛️|Deck|#3e63dd
+eco|🔁|eco|#2b2f38
+espectro|📈|Espectro|#12a594
+fc|📁|Files|#12a594
+gfxdemo|🎨|Graficos|#e5484d
+hello|👋|hello|#2b2f38
+ls|📂|ls|#2b2f38
+midimon|🎹|MIDI|#30a46c
+nambench|🎸|NAM|#f76b15
+netdemo|🌐|Rede|#0090ff
+raytrace|🔮|Raytrace|#d6409f
+rig|🎚️|Rig|#30a46c
+rp1dbg|🛠️|RP1 debug|#2b2f38
+sh|⌨️|Shell|#2b2f38
+shot|📸|Screenshot|#8e4ec6
+showcase|✨|Showcase|#8e4ec6
+spin|🌀|spin|#2b2f38
+sysmon|📊|Sysmon|#3e63dd
+tela2|🖥️|tela2|#2b2f38

@@ -156,7 +156,8 @@ pub extern "C" fn poll_thread(_: usize) {
 pub extern "C" fn audio_thread(_: usize) {
     let mut rt_on = false;
     loop {
-        let low = super::usb_audio::low_latency();
+        // So gira se ha um fluxo de audio ativo: sem Quantum nao ha o que servir e o core fica livre.
+        let low = super::usb_audio::low_latency() && super::usb_audio::ACTIVE.load(core::sync::atomic::Ordering::Relaxed) != 0;
         if low != rt_on {
             task::krt(low);
             rt_on = low;

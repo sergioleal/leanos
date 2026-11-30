@@ -22,3 +22,21 @@ function Get-ProgramLibs([string[]]$Programs) {
     }
     $libs | Sort-Object
 }
+
+# Todo app precisa de icone: uma linha "nome|emoji|rotulo|cor" em user/app_icons.txt (o `home`, que e o
+# menu, fica de fora). Devolve os apps de user/src/bin que ainda nao tem; o build.ps1 falha se houver.
+function Get-AppsWithoutIcon([string]$BinDir = '', [string]$IconsFile = '') {
+    $userDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'user'
+    if (-not $BinDir) { $BinDir = Join-Path $userDir 'src\bin' }
+    if (-not $IconsFile) { $IconsFile = Join-Path $userDir 'app_icons.txt' }
+    $have = @()
+    if (Test-Path $IconsFile) {
+        foreach ($line in Get-Content $IconsFile -Encoding UTF8) {
+            $f = $line.Split('|')
+            if ($line.Trim().StartsWith('#') -or $f.Count -lt 4) { continue }
+            if ($f[0].Trim() -and $f[1].Trim() -and $f[2].Trim()) { $have += $f[0].Trim().ToLower() }
+        }
+    }
+    @(Get-ChildItem $BinDir -Filter '*.rs' | ForEach-Object { $_.BaseName } |
+        Where-Object { $_ -ne 'home' -and $have -notcontains $_.ToLower() } | Sort-Object)
+}

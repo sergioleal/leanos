@@ -94,7 +94,7 @@ Estas são as regras de **validação** do modo LeanOS, também verificadas pelo
 5. **Orçamento de CPU**: soma dos custos estimados da cadeia abaixo do limite (o `rig` toca até 4 cadeias de
    NAM Full + caixa + sala a 54,6% de pior caso em um core; para um board só, o alvo é ficar abaixo de 50% do
    orçamento de 1333 µs por bloco). Custos de partida (Pi 500, 2,4 GHz, bloco de 64, medidos no `nambench`):
-   NAM Full ≈ 75 µs, IR de caixa de 4 mil taps ≈ 10 µs, IR de sala de 2 s ≈ 9 µs, estágios internos ≈ 1 µs cada.
+   NAM Full ≈ 68 µs, NAM Lite ≈ 24 µs, IR de caixa de 4 mil taps ≈ 10 µs, IR de sala de 2 s ≈ 9 µs, estágios internos ≈ 1 µs cada (conferido com o `rig sim` no Pi: boards de 92, 80 e 36 µs).
    São estimativas: ajustar com medidas.
 6. Limites da seção 2 (boards, estágios, nomes).
 

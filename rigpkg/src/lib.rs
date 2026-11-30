@@ -181,13 +181,13 @@ pub struct KnownPlugin {
     pub assets: &'static [(&'static str, &'static str)],
     /// Parametros: (nome, minimo, maximo, padrao).
     pub params: &'static [(&'static str, f32, f32, f32)],
-    /// Custo estimado por bloco de 64 amostras no Pi 500 (microssegundos), a 2,4 GHz.
+    /// Custo estimado por bloco de 64 amostras no Pi 500 (microssegundos), a 2,4 GHz (medido com o `rig sim`).
     pub cost_us: f32,
 }
 
 /// Os plugins LOSP que existem hoje (o PluginBoard em modo LeanOS so oferece estes).
 pub const KNOWN: &[KnownPlugin] = &[
-    KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 75.0 },
+    KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 68.0 },
     KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
 ];
 
@@ -207,6 +207,8 @@ pub fn board_cost_us(b: &Board) -> f32 {
             Stage::Plugin(p) => match known(&p.id) {
                 // IR em modo sala (mode=1): convolucao nao uniforme de 2 s, custo proprio.
                 Some(k) if p.id == "com.leanos.ir" && p.get("mode") == Some("1") => k.cost_us * 0.9,
+                // NAM Lite (size < 0,5): o submodelo pequeno custa cerca de um terco do Full (medido no Pi).
+                Some(_) if p.id == "com.leanos.nam" && p.get("size").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v < 0.5) => 24.0,
                 Some(k) => k.cost_us,
                 None => 0.0,
             },

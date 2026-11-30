@@ -192,12 +192,15 @@ fn check_enforces_the_leanos_mode_rules() {
 
 #[test]
 fn cpu_estimate_flags_chains_that_do_not_fit() {
-    // 1 NAM + cab + sala = 75 + 10 + 9 + ganhos ~ 96 us: cabe com folga
+    // 1 NAM + cab + sala + gate + 2 eq + ganhos ~ 92 us (medido no Pi: 91,9): cabe com folga
     let ok = &pkg().boards[0];
     let c = board_cost_us(ok);
-    assert!((90.0..110.0).contains(&c), "{c}");
-    // 9 NAM em serie estouram a metade do orcamento (666 us)
-    let p = board_with((0..9).map(|_| nam("m/a.nbn")).collect());
+    assert!((88.0..100.0).contains(&c), "{c}");
+    // NAM Lite custa bem menos que o Full (Pi: board Lite 36 us contra 80 us)
+    let lite = board_with(vec![Stage::Plugin(PluginStage::new("com.leanos.nam").with("model", "m/a.nbn").with("size", "0"))]);
+    assert!(board_cost_us(&lite.boards[0]) < 30.0);
+    // 10 NAM em serie estouram a metade do orcamento (666 us)
+    let p = board_with((0..10).map(|_| nam("m/a.nbn")).collect());
     assert!(msgs(&p).iter().any(|m| m.contains("custo estimado")), "{:?}", msgs(&p));
     // 7 NAM ficam perto do limite: aviso, nao erro
     let p = board_with((0..7).map(|_| nam("m/a.nbn")).collect());
