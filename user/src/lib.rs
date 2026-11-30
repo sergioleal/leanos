@@ -14,6 +14,7 @@ pub mod net;
 pub mod layout;
 pub mod registry;
 pub mod state;
+pub mod stats;
 pub mod text;
 pub mod util;
 
@@ -46,6 +47,7 @@ pub mod sys {
     pub const STATE: u64 = 24;
     pub const LIB: u64 = 40;
     pub const GFX: u64 = 41;
+    pub const STATS: u64 = 42;
     pub const NIC: u64 = 30;
     pub const RT: u64 = 25;
     pub const AUDIO_WRITE: u64 = 26;

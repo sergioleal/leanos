@@ -95,7 +95,36 @@ def showcase_icons():
     return [i.rotate(180) for i in out]
 
 
+def sysmon_icons():
+    """Teclas do sysmon (ui_assets/sysmon/k0..k2): mais carga, parar a carga, pausa."""
+    out = []
+    im = Image.new("RGB", (100, 100), (140, 70, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.polygon([(50, 14), (26, 46), (42, 46), (42, 62), (58, 62), (58, 46), (74, 46)], fill=(255, 200, 80))
+    f = font(20)
+    d.text(((100 - d.textlength("Carga +", font=f)) / 2, 70), "Carga +", font=f, fill=(255, 255, 255))
+    out.append(im)
+    im = Image.new("RGB", (100, 100), (130, 30, 30))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.rectangle([30, 16, 70, 56], fill=(255, 255, 255))
+    d.text(((100 - d.textlength("Parar", font=f)) / 2, 70), "Parar", font=f, fill=(255, 255, 255))
+    out.append(im)
+    im = Image.new("RGB", (100, 100), (30, 60, 110))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.rectangle([30, 26, 43, 74], fill=(255, 255, 255))
+    d.rectangle([57, 26, 70, 74], fill=(255, 255, 255))
+    out.append(im)
+    return [i.rotate(180) for i in out]
+
+
 if __name__ == "__main__":
+    (OUT / "sysmon").mkdir(exist_ok=True)
+    for i, icon in enumerate(sysmon_icons()):
+        icon.save(OUT / "sysmon" / f"k{i}.jpg", quality=90)
+        print("gerado", OUT / "sysmon" / f"k{i}.jpg")
     (OUT / "showcase").mkdir(exist_ok=True)
     for i, icon in enumerate(showcase_icons()):
         icon.save(OUT / "showcase" / f"k{i}.jpg", quality=90)

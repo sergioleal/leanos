@@ -144,6 +144,12 @@ extra de `blit`, escreva direto no back buffer da biblioteca: `let px = g.buffer
 atraídas por 3 corpos, com rastro); F4/F5 mais/menos, F6 pausa. O topo mostra fps, o custo do render (a conta)
 e do present (a escrita na tela). Teste sem D6 e com 3 capturas: `scripts/qemu-showcase-test.ps1`.
 
+**Painel do sistema (`sysmon`)**: monitor ao vivo em modo gráfico (carga dos 4 núcleos agora e nos últimos 30 s,
+temperatura, clock medido, estrangulamento, RAM e heap). Usa a syscall `stats` (42) pelo módulo `ulib::stats`
+(contadores de ociosidade por núcleo + números do firmware, guardados por 0,5 s no kernel). **F1** liga um
+"queimador" de carga (outra cópia do app, `/BIN/SYSMON burn`) até 4, **F2** para, **F3** pausa; é um bom jeito de
+ver a temperatura subir e o clock cair. Teste sem D6: `scripts/qemu-sysmon-test.ps1`.
+
 Para criar outra biblioteca: `user/lib/<nome>.rs` (`gfx_entry`-style: um `extern "C"` com
 `#[link_section = ".text.<nome>_entry"]` que devolve a tabela), `user/<nome>.ld` com outra base dentro da
 janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o cliente em `ulib`.

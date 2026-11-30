@@ -16,7 +16,7 @@ pub struct AppInfo {
     pub keeps_screen: bool,
 }
 
-pub const APPS: [AppInfo; 8] = [
+pub const APPS: [AppInfo; 9] = [
     AppInfo { name: "Calculadora", path: "/BIN/CALC", pos: 0, icon: crate::icon!("launch_calc"), keeps_screen: false },
     AppInfo { name: "Screenshot", path: "/BIN/SHOT", pos: 1, icon: crate::icon!("launch_shot"), keeps_screen: true },
     AppInfo { name: "Monitor MIDI", path: "/BIN/MIDIMON", pos: 2, icon: crate::icon!("launch_midi"), keeps_screen: false },
@@ -25,6 +25,7 @@ pub const APPS: [AppInfo; 8] = [
     AppInfo { name: "File Commander", path: "/BIN/FC", pos: 5, icon: crate::icon!("launch_fc"), keeps_screen: false },
     AppInfo { name: "Graficos (demo)", path: "/BIN/GFXDEMO", pos: 6, icon: crate::icon!("launch_gfxdemo"), keeps_screen: false },
     AppInfo { name: "Showcase grafico", path: "/BIN/SHOWCASE", pos: 7, icon: crate::icon!("launch_showcase"), keeps_screen: false },
+    AppInfo { name: "Painel do sistema", path: "/BIN/SYSMON", pos: 8, icon: crate::icon!("launch_sysmon"), keeps_screen: false },
 ];
 
 /// Teclas do menu para reiniciar e desligar (pedem confirmação).

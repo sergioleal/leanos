@@ -64,6 +64,11 @@ pub const SYS_NIC: u64 = 30;
 /// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
 /// devolve a tabela de funções dela). (Números 40 e 41: longe dos usados por outras frentes.)
 pub const SYS_LIB: u64 = 40;
+/// stats(ptr, len): preenche um vetor de 16 u64 (little-endian) com os números do sistema (veja
+/// `ulib::stats`): 0 uptime ms, 1..4 ticks ociosos de cada núcleo, 5 núcleos ativos, 6 temperatura (m°C),
+/// 7 clock do ARM medido (Hz), 8 flags de estrangulamento (6, 7 e 8 = u64::MAX sem firmware), 9 RAM livre
+/// KiB, 10 RAM total KiB, 11 heap usado KiB, 12 heap livre KiB, 13 threads, 14 ticks por segundo.
+pub const SYS_STATS: u64 = 42;
 /// gfx(op, ...): modo gráfico da tela principal (veja gfx.rs). Argumentos em x0..x3:
 /// 0 entra (retorna largura | altura << 16); 1 sai; 2 desenha linhas (x1 = y | largura << 16,
 /// x2 = ptr de pixels 0x00RRGGBB, x3 = quantidade de pixels); 3 preenche retângulo (x1 = 0xRRGGBB,
@@ -167,6 +172,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_STATE => f.x[0] = sys_state(f),
         SYS_NIC => f.x[0] = sys_nic(f),
         SYS_LIB => f.x[0] = sys_lib(f),
+        SYS_STATS => f.x[0] = sys_stats(f),
         SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 500));
@@ -601,4 +607,49 @@ fn sys_nic(f: &TrapFrame) -> u64 {
         6 => if net::rp1_write(x[1] as usize, x[2] as u32) { 0 } else { ERR },
         _ => ERR,
     }
+}
+
+/// Leituras do firmware guardadas por 500 ms (cada leitura é uma conversa com o mailbox).
+static FW_CACHE: crate::sync::SpinLock<(u64, [u64; 3])> = crate::sync::SpinLock::new((0, [u64::MAX; 3]));
+
+fn firmware_numbers() -> [u64; 3] {
+    use crate::drivers::mailbox as mb;
+    let now = timer::uptime_us() / 1000;
+    FW_CACHE.lock(|c| {
+        if c.0 == 0 || now.saturating_sub(c.0) > 500 {
+            let v = |o: Option<u32>| o.map_or(u64::MAX, |x| x as u64);
+            *c = (now.max(1), [v(mb::temperature_millic()), v(mb::arm_clock_measured()), v(mb::throttled())]);
+        }
+        c.1
+    })
+}
+
+/// Syscall `stats` (veja SYS_STATS).
+fn sys_stats(f: &TrapFrame) -> u64 {
+    let (ptr, len) = (f.x[0] as usize, f.x[1] as usize);
+    let idle = task::idle_ticks();
+    let (free, total) = crate::mm::frame::stats();
+    let (heap_used, heap_free) = crate::mm::heap::stats();
+    let fw = firmware_numbers();
+    let kib = |pages: usize| (pages * crate::mm::PAGE_SIZE >> 10) as u64;
+    let v: [u64; 16] = [
+        timer::uptime_us() / 1000,
+        idle[0],
+        idle[1],
+        idle[2],
+        idle[3],
+        crate::smp::online() as u64,
+        fw[0],
+        fw[1],
+        fw[2],
+        kib(free),
+        kib(total),
+        (heap_used >> 10) as u64,
+        (heap_free >> 10) as u64,
+        task::count() as u64,
+        timer::TICK_HZ,
+        0,
+    ];
+    let bytes = unsafe { core::slice::from_raw_parts(v.as_ptr() as *const u8, core::mem::size_of_val(&v)) };
+    copy_out(f, bytes, ptr, len)
 }
