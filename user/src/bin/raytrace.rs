@@ -480,7 +480,7 @@ impl App for Ray {
             }
         }
         println!("[raytrace] {} threads auxiliares", self.spawned);
-        self.threads = 1;
+        self.threads = self.spawned + 1; // comeca usando todos os nucleos (F1 volta a 1)
         self.t_ms = ulib::uptime_ms();
         self.report_at = self.t_ms;
     }
@@ -545,7 +545,7 @@ fn main() {
         threads: 1,
         paused: false,
         auto_scale: true,
-        scale: 4,
+        scale: 2,
         t_ms: 0,
         frames: 0,
         px_total: 0,
