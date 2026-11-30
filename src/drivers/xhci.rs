@@ -470,6 +470,13 @@ impl AudioStream {
                 let v = unsafe { read_volatile((base + k * 4) as *const i32) } >> 8;
                 usb_audio::PEAK_IN[k % c.channels.min(8)].fetch_max(v.unsigned_abs(), Relaxed);
             }
+            // Amostras dos dois primeiros canais para os programas (osciloscópio/espectro/afinador).
+            let ch = c.channels.max(1);
+            for f in 0..(got / 4 / ch).min(c.mps / 4 / ch) {
+                let at = |k: usize| unsafe { read_volatile((base + (f * ch + k) * 4) as *const i32) } >> 8;
+                let l = at(0);
+                usb_audio::cap_push(l, if ch > 1 { at(1) } else { l });
+            }
         }
         for _ in 0..CAP_IOC_EVERY {
             c.queue();

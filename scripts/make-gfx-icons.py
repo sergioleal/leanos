@@ -120,7 +120,38 @@ def sysmon_icons():
     return [i.rotate(180) for i in out]
 
 
+def espectro_icons():
+    """Teclas do analisador de audio (ui_assets/espectro/k0..k2): congela, faixa dB, zera picos."""
+    out = []
+    f = font(18)
+    im = Image.new("RGB", (100, 100), (30, 60, 110))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.rectangle([30, 22, 43, 62], fill=(255, 255, 255))
+    d.rectangle([57, 22, 70, 62], fill=(255, 255, 255))
+    d.text(((100 - d.textlength("Congela", font=f)) / 2, 70), "Congela", font=f, fill=(255, 255, 255))
+    out.append(im)
+    im = Image.new("RGB", (100, 100), (20, 90, 90))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    for i, h in enumerate((18, 34, 26, 44, 30)):
+        d.rectangle([16 + i * 14, 62 - h, 26 + i * 14, 62], fill=(255, 200, 80))
+    d.text(((100 - d.textlength("Faixa dB", font=f)) / 2, 70), "Faixa dB", font=f, fill=(255, 255, 255))
+    out.append(im)
+    im = Image.new("RGB", (100, 100), (110, 50, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
+    d.polygon([(50, 16), (30, 56), (70, 56)], outline=(255, 255, 255), width=3)
+    d.text(((100 - d.textlength("Zera picos", font=f)) / 2, 70), "Zera picos", font=f, fill=(255, 255, 255))
+    out.append(im)
+    return [i.rotate(180) for i in out]
+
+
 if __name__ == "__main__":
+    (OUT / "espectro").mkdir(exist_ok=True)
+    for i, icon in enumerate(espectro_icons()):
+        icon.save(OUT / "espectro" / f"k{i}.jpg", quality=90)
+        print("gerado", OUT / "espectro" / f"k{i}.jpg")
     (OUT / "sysmon").mkdir(exist_ok=True)
     for i, icon in enumerate(sysmon_icons()):
         icon.save(OUT / "sysmon" / f"k{i}.jpg", quality=90)

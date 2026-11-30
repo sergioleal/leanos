@@ -431,3 +431,50 @@ pub fn capture_status() -> String {
     s.push('\n');
     s
 }
+
+// ---------------------------------------------------------------------------------------------
+// Amostras da captura para os programas (osciloscópio, analisador de espectro, afinador).
+// ---------------------------------------------------------------------------------------------
+
+use core::sync::atomic::{AtomicI32, Ordering::{Acquire, Release}};
+
+/// Quadros (L, R) guardados: ~340 ms a 48 kHz. Quem lê devagar perde as amostras mais antigas.
+pub const CAP_FRAMES: usize = 16384;
+static CAP_RING: [AtomicI32; CAP_FRAMES * 2] = [const { AtomicI32::new(0) }; CAP_FRAMES * 2];
+/// Quadros escritos / lidos desde o boot (módulo 2^32). Um escritor (a interrupção do xHCI) e um leitor.
+static CAP_WR: AtomicU32 = AtomicU32::new(0);
+static CAP_RD: AtomicU32 = AtomicU32::new(0);
+
+/// A interrupção da captura entrega um quadro (valores de 24 bits com sinal; `r` = `l` se mono).
+pub fn cap_push(l: i32, r: i32) {
+    let w = CAP_WR.load(Relaxed);
+    let i = (w as usize % CAP_FRAMES) * 2;
+    CAP_RING[i].store(l, Relaxed);
+    CAP_RING[i + 1].store(r, Relaxed);
+    CAP_WR.store(w.wrapping_add(1), Release);
+}
+
+/// A captura está ligada (há uma entrada de áudio USB em funcionamento)?
+pub fn cap_active() -> bool {
+    CAP_ACTIVE.load(Relaxed) != 0
+}
+
+/// Tira quadros do anel para `dst` (L, R intercalados). Retorna quantos quadros copiou.
+pub fn cap_read(dst: &mut [i32]) -> usize {
+    let w = CAP_WR.load(Acquire);
+    let mut r = CAP_RD.load(Relaxed);
+    let mut avail = w.wrapping_sub(r) as usize;
+    if avail > CAP_FRAMES {
+        // O leitor ficou para trás: pula para as amostras mais novas.
+        r = w.wrapping_sub(CAP_FRAMES as u32);
+        avail = CAP_FRAMES;
+    }
+    let n = avail.min(dst.len() / 2);
+    for k in 0..n {
+        let i = (r.wrapping_add(k as u32) as usize % CAP_FRAMES) * 2;
+        dst[2 * k] = CAP_RING[i].load(Relaxed);
+        dst[2 * k + 1] = CAP_RING[i + 1].load(Relaxed);
+    }
+    CAP_RD.store(r.wrapping_add(n as u32), Relaxed);
+    n
+}

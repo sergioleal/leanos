@@ -64,6 +64,10 @@ pub const SYS_NIC: u64 = 30;
 /// biblioteca cujo nome está em ptr/len no processo e retorna o ponto de entrada (a função que
 /// devolve a tabela de funções dela). (Números 40 e 41: longe dos usados por outras frentes.)
 pub const SYS_LIB: u64 = 40;
+/// audio_read(ptr, quadros): tira quadros da captura de áudio USB (entrada da Quantum ES 2) para
+/// `ptr` (L, R intercalados, i32 de 24 bits com sinal). Retorna quantos copiou (0 = nada novo ainda) ou
+/// ERR se não há entrada de áudio ligada. Não bloqueia. Máximo de 4096 quadros por chamada.
+pub const SYS_AUDIO_READ: u64 = 43;
 /// stats(ptr, len): preenche um vetor de 16 u64 (little-endian) com os números do sistema (veja
 /// `ulib::stats`): 0 uptime ms, 1..4 ticks ociosos de cada núcleo, 5 núcleos ativos, 6 temperatura (m°C),
 /// 7 clock do ARM medido (Hz), 8 flags de estrangulamento (6, 7 e 8 = u64::MAX sem firmware), 9 RAM livre
@@ -127,6 +131,17 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             let src = unsafe { core::slice::from_raw_parts(a[0] as *const i32, frames * 2) };
             f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
+        }
+        SYS_AUDIO_READ => {
+            let frames = a[1].min(4096);
+            if !crate::drivers::usb_audio::cap_active() || a[0] % 4 != 0 || !user_ok(f, a[0], frames * 8, true) {
+                f.x[0] = ERR;
+                return frame;
+            }
+            let mut tmp = alloc::vec![0i32; frames * 2];
+            let n = crate::drivers::usb_audio::cap_read(&mut tmp);
+            unsafe { core::ptr::copy_nonoverlapping(tmp.as_ptr(), a[0] as *mut i32, n * 2) };
+            f.x[0] = n as u64;
         }
         SYS_AUDIO_INFO => f.x[0] = copy_out(f, crate::drivers::usb_audio::status().as_bytes(), a[0], a[1]),
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
