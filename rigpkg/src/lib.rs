@@ -20,6 +20,7 @@ pub const VERSION: u32 = 1;
 pub const MAX_BOARDS: usize = 64;
 pub const MAX_STAGES: usize = 16;
 pub const MAX_NAME: usize = 31;
+pub const MAX_MIDI: usize = 64;
 /// Orcamento de um bloco de 64 amostras a 48 kHz, em microssegundos.
 pub const BLOCK_BUDGET_US: f32 = 1333.0;
 /// Meta de custo estimado de uma cadeia: metade do orcamento de um core.
@@ -39,11 +40,45 @@ pub struct Package {
     pub input: u8,
     pub modules: Vec<Module>,
     pub boards: Vec<Board>,
+    /// Mapa de controles MIDI (instrucoes `midi ...`): troca de board, mudo e niveis.
+    pub midi: Vec<MidiMap>,
+}
+
+/// O que dispara a acao: um CC, uma nota ou o Program Change (qualquer canal; qualquer aparelho).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MidiTrigger {
+    Cc(u8),
+    Note(u8),
+    /// Program Change: o numero do programa escolhe o board (programa 0 = board 1).
+    Program,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MidiAction {
+    /// Board seguinte / anterior (CC: so na subida, valor >= 64; nota: so no note-on).
+    Next,
+    Prev,
+    /// Liga/desliga o mudo.
+    Mute,
+    /// Vai para o board `n` (1 = o primeiro).
+    Board(u16),
+    /// So com CC: o valor 0 a 127 vira dB entre `min` e `max` no volume de saida do rig.
+    Volume { min_db: f32, max_db: f32 },
+    /// So com CC: idem, no ganho de entrada.
+    InGain { min_db: f32, max_db: f32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MidiMap {
+    pub trigger: MidiTrigger,
+    pub action: MidiAction,
+    /// Linha no arquivo (0 se nao veio de arquivo).
+    pub line: usize,
 }
 
 impl Default for Package {
     fn default() -> Self {
-        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new() }
+        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new(), midi: Vec::new() }
     }
 }
 
@@ -391,6 +426,9 @@ pub fn parse(text: &str) -> Parsed {
                 ("sample_rate", None) => {
                     pkg.sample_rate = args.first().and_then(|a| a.parse().ok()).ok_or("sample_rate espera um inteiro")?;
                 }
+                ("midi", None) => {
+                    pkg.midi.push(parse_midi(args, line)?);
+                }
                 ("block", None) => {
                     pkg.block = args.first().and_then(|a| a.parse().ok()).ok_or("block espera um inteiro (16, 32, 64 ou 128)")?;
                 }
@@ -403,7 +441,7 @@ pub fn parse(text: &str) -> Parsed {
                     }
                     pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
                 }
-                ("name" | "sample_rate" | "block" | "input" | "module", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
+                ("name" | "sample_rate" | "block" | "input" | "module" | "midi", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
                 ("in_gain" | "volume" | "gate" | "eq" | "plugin", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
                 _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
             }
@@ -424,6 +462,47 @@ pub fn parse(text: &str) -> Parsed {
         return Parsed { package: None, errors };
     }
     Parsed { package: Some(pkg), errors }
+}
+
+/// `midi cc <n> <acao>`, `midi note <n> <acao>` ou `midi pc board`.
+fn parse_midi(args: &[String], line: usize) -> Result<MidiMap, String> {
+    let kind = args.first().map(|s| s.as_str()).ok_or("midi espera cc, note ou pc")?;
+    let int = |t: Option<&String>, what: &str| -> Result<u16, String> {
+        t.and_then(|s| s.parse::<u16>().ok()).ok_or_else(|| format!("midi: {what} espera um inteiro"))
+    };
+    if kind == "pc" {
+        if args.len() != 2 || args[1] != "board" {
+            return Err("midi pc espera exatamente: midi pc board".to_string());
+        }
+        return Ok(MidiMap { trigger: MidiTrigger::Program, action: MidiAction::Board(0), line });
+    }
+    let num = int(args.get(1), "o numero")?;
+    if num > 127 {
+        return Err(format!("midi: numero {num} fora de 0 a 127"));
+    }
+    let trigger = match kind {
+        "cc" => MidiTrigger::Cc(num as u8),
+        "note" => MidiTrigger::Note(num as u8),
+        _ => return Err(format!("midi: \"{kind}\" desconhecido (cc, note ou pc)")),
+    };
+    let act = args.get(2).map(|s| s.as_str()).ok_or("midi: falta a acao (next prev mute board volume in_gain)")?;
+    let rest = &args[3..];
+    let action = match (act, rest.len()) {
+        ("next", 0) => MidiAction::Next,
+        ("prev", 0) => MidiAction::Prev,
+        ("mute", 0) => MidiAction::Mute,
+        ("board", 1) => MidiAction::Board(int(rest.first(), "board")?),
+        ("volume", 2) | ("in_gain", 2) => {
+            let (lo, hi) = (num_arg(&rest[0])?, num_arg(&rest[1])?);
+            if act == "volume" { MidiAction::Volume { min_db: lo, max_db: hi } } else { MidiAction::InGain { min_db: lo, max_db: hi } }
+        }
+        (a, n) => return Err(format!("midi: acao \"{a}\" com {n} argumento(s) invalida")),
+    };
+    Ok(MidiMap { trigger, action, line })
+}
+
+fn num_arg(t: &str) -> Result<f32, String> {
+    num(t, "midi")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -450,6 +529,23 @@ impl Package {
         s.push_str(&format!("input {}\n", self.input));
         for m in &self.modules {
             s.push_str(&format!("module {} {}\n", q(&m.id), q(&m.path)));
+        }
+        for m in &self.midi {
+            let trig = match m.trigger {
+                MidiTrigger::Cc(n) => format!("cc {n}"),
+                MidiTrigger::Note(n) => format!("note {n}"),
+                MidiTrigger::Program => String::from("pc"),
+            };
+            let act = match m.action {
+                MidiAction::Next => String::from("next"),
+                MidiAction::Prev => String::from("prev"),
+                MidiAction::Mute => String::from("mute"),
+                MidiAction::Board(0) => String::from("board"),
+                MidiAction::Board(n) => format!("board {n}"),
+                MidiAction::Volume { min_db, max_db } => format!("volume {min_db} {max_db}"),
+                MidiAction::InGain { min_db, max_db } => format!("in_gain {min_db} {max_db}"),
+            };
+            s.push_str(&format!("midi {trig} {act}\n"));
         }
         for b in &self.boards {
             s.push_str(&format!("\nboard {}\n", q(&b.name)));
@@ -531,6 +627,29 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
         }
     }
 
+    if pkg.midi.len() > MAX_MIDI {
+        push(Error, None, 0, format!("{} mapeamentos MIDI: o maximo e {MAX_MIDI}", pkg.midi.len()));
+    }
+    for (i, m) in pkg.midi.iter().enumerate() {
+        if pkg.midi[..i].iter().any(|o| o.trigger == m.trigger) {
+            push(Error, None, m.line, format!("midi: {:?} mapeado duas vezes", m.trigger));
+        }
+        match (m.trigger, m.action) {
+            (MidiTrigger::Program, _) => {}
+            (_, MidiAction::Board(n)) if n == 0 || n as usize > pkg.boards.len() => {
+                push(Error, None, m.line, format!("midi: board {n} nao existe (o pacote tem {})", pkg.boards.len()));
+            }
+            (MidiTrigger::Note(_), MidiAction::Volume { .. } | MidiAction::InGain { .. }) => {
+                push(Error, None, m.line, "midi: volume e in_gain so valem com CC".to_string());
+            }
+            (_, MidiAction::Volume { min_db, max_db } | MidiAction::InGain { min_db, max_db }) => {
+                if !(min_db < max_db && min_db >= -60.0 && max_db <= 24.0) {
+                    push(Error, None, m.line, format!("midi: faixa {min_db} a {max_db} dB invalida (min < max, de -60 a 24)"));
+                }
+            }
+            _ => {}
+        }
+    }
     for (bi, b) in pkg.boards.iter().enumerate() {
         let bi = Some(bi);
         if b.name.is_empty() || b.name.chars().count() > MAX_NAME {

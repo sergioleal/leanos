@@ -38,6 +38,14 @@ input 1                      # canal de entrada da interface (1 a 6); padrao 1
 module com.leanos.nam  plugins/nam.plg     # opcional: de onde vem cada modulo
 module com.leanos.ir   plugins/ir.plg
 
+midi cc 20 next              # controles MIDI (qualquer canal e aparelho): CC, nota ou Program Change
+midi cc 21 prev
+midi note 36 mute
+midi note 37 board 2
+midi pc board                # Program Change N escolhe o board N+1
+midi cc 7 volume -60 6       # CC 0..127 vira dB no volume de saida do rig
+midi cc 8 in_gain -12 12     # idem, no ganho de entrada
+
 board "Limpo Marshall"
   in_gain  -3                # dB, antes de tudo (padrao 0)
   gate     -60 6 1 50 100 -80    # abre_dB histerese_dB ataque_ms hold_ms soltura_ms piso_dB (opcional)
@@ -63,6 +71,10 @@ Regras:
   intervalo do descritor). Chave desconhecida é erro. Ex.: NAM: `model`, `size`; IR: `ir`, `mode`, `level`.
 - `module <id> <caminho>`: se faltar, o `rig` procura `/plugins/<último trecho do id>.plg` (ex.: `nam.plg`).
 - A **setlist** da v0 é a ordem dos `board` no arquivo; o `rig` mostra e troca de um em um.
+- **Controle MIDI** (`midi ...`, só dados de controle; não toca notas): `cc <n> next|prev|mute|board <b>` age na subida
+  (valor ≥ 64 depois de < 64), `note <n> next|prev|mute|board <b>` no note-on, `pc board` usa o Program Change como
+  número do board, `cc <n> volume <min> <max>` e `cc <n> in_gain <min> <max>` movem o nível de 0 a 127 entre `min` e
+  `max` dB. Até 64 mapeamentos, sem repetir o mesmo disparador; o `rigpkg` verifica faixas e boards inexistentes.
 - Limites: até 64 boards, 16 estágios por board, nomes até 31 caracteres. Excedeu: o pacote é recusado.
 
 Erros (arquivo desconhecido, plugin ausente ou recusado, asset inválido ou de taxa diferente, board vazio...) vão

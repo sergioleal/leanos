@@ -1,6 +1,8 @@
 //! rig: o player de boards do LeanOS. Toca o pacote que o PluginBoard (modo LeanOS) gera (docs/RIG.md).
 //!
 //! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
+//!   Controles MIDI (instrucoes `midi ...` do rig.txt): CC/nota/Program Change trocam de board, ligam o mudo
+//!   e movem o volume de saida e o ganho de entrada (docs/RIG.md).
 //!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms (padrao 3; 0 = modo normal de 58 ms, sem baixa latencia).
 //!   `rig jitter [segundos]`: mede o jitter do sistema (maior intervalo entre voltas de um laco num core
 //!   reservado, com e sem a reserva, com carga nos outros cores): decide se o kernel geral basta.
@@ -27,7 +29,7 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use losp::host::{Instance, Module};
 use nam::fx::{Band, BandKind, Eq, Gain, Gate};
-use rigpkg::{EqKind, Package, Stage};
+use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage};
 use ulib::app::{self, App};
 use ulib::util::{tick_freq, ticks};
 use ulib::{args, print, println, read_file};
@@ -383,6 +385,13 @@ struct Rig {
     prev: Option<usize>,
     fade_left: usize,
     mute: bool,
+    /// Mapa MIDI do pacote, estado de cada CC (para pegar so a subida) e os ganhos controlaveis.
+    midi: Vec<MidiMap>,
+    cc_on: [bool; 128],
+    in_gain: Gain,
+    master: Gain,
+    mbuf: [ulib::MidiEvent; 32],
+    last_midi: String,
     inq: Vec<f32>,
     rd: Vec<i32>,
     wr: Vec<i32>,
@@ -414,6 +423,7 @@ const PRIME_BLOCKS: usize = 1;
 impl Rig {
     fn new(dir: &str, l: Loaded, lat_ms: u32) -> Rig {
         let first = l.boards.iter().position(|b| b.is_some()).unwrap_or(0);
+        let midi = l.pkg.midi.clone();
         Rig {
             dir: dir.to_string(),
             pkg: l.pkg,
@@ -423,6 +433,12 @@ impl Rig {
             prev: None,
             fade_left: 0,
             mute: false,
+            midi,
+            cc_on: [false; 128],
+            in_gain: Gain::new(RATE, 0.0, 10.0),
+            master: Gain::new(RATE, 0.0, 10.0),
+            mbuf: [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 32],
+            last_midi: String::new(),
             inq: Vec::with_capacity(blk() * 8),
             rd: vec![0; 2 * 512],
             wr: vec![0; 2 * blk()],
@@ -443,6 +459,71 @@ impl Rig {
             demo_last: 0,
             demo_pos: 0,
             demo: test_signal(blk() * 109),
+        }
+    }
+
+    /// Vai direto ao board `idx` (0 = o primeiro), se existir e estiver pronto.
+    fn goto(&mut self, idx: usize) {
+        if idx < self.boards.len() && self.boards[idx].is_some() && idx != self.cur {
+            if let Some(b) = self.boards[idx].as_mut() {
+                b.reset();
+            }
+            self.prev = Some(self.cur);
+            self.fade_left = fade_blocks();
+            self.cur = idx;
+        }
+    }
+
+    fn fire(&mut self, a: MidiAction) {
+        match a {
+            MidiAction::Next => self.step(1),
+            MidiAction::Prev => self.step(-1),
+            MidiAction::Mute => self.mute = !self.mute,
+            MidiAction::Board(n) => self.goto((n as usize).saturating_sub(1)),
+            MidiAction::Volume { .. } | MidiAction::InGain { .. } => {}
+        }
+    }
+
+    /// Le os eventos MIDI pendentes e aplica o mapa do pacote.
+    fn midi_poll(&mut self) {
+        if self.midi.is_empty() {
+            return;
+        }
+        let n = ulib::midi_read(&mut self.mbuf);
+        for k in 0..n {
+            let e = self.mbuf[k];
+            let (kind, d1, d2) = (e.status & 0xF0, e.data1, e.data2);
+            let maps: Vec<MidiMap> = self.midi.clone();
+            for m in maps {
+                match (kind, m.trigger) {
+                    (0x90, MidiTrigger::Note(x)) if x == d1 && d2 > 0 => {
+                        self.last_midi = format!("nota {d1}");
+                        self.fire(m.action);
+                    }
+                    (0xB0, MidiTrigger::Cc(x)) if x == d1 => {
+                        self.last_midi = format!("CC {d1} = {d2}");
+                        let level = |lo: f32, hi: f32| lo + (hi - lo) * d2 as f32 / 127.0;
+                        match m.action {
+                            MidiAction::Volume { min_db, max_db } => self.master.set_db(level(min_db, max_db)),
+                            MidiAction::InGain { min_db, max_db } => self.in_gain.set_db(level(min_db, max_db)),
+                            a => {
+                                // so a subida (valor >= 64 depois de < 64): soltar o botao nao dispara de novo
+                                let on = d2 >= 64;
+                                let was = self.cc_on[d1 as usize];
+                                self.cc_on[d1 as usize] = on;
+                                if on && !was {
+                                    self.fire(a);
+                                }
+                            }
+                        }
+                    }
+                    (0xC0, MidiTrigger::Program) => {
+                        self.last_midi = format!("PC {d1}");
+                        self.goto(d1 as usize);
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 
@@ -529,6 +610,9 @@ impl Rig {
             println!("! {p}");
         }
         println!();
+        if !self.midi.is_empty() {
+            println!("MIDI: {} mapeamentos   ultimo: {}", self.midi.len(), if self.last_midi.is_empty() { "-" } else { self.last_midi.as_str() });
+        }
         println!("1/p anterior   2/n seguinte   3/m mudo   Menu volta");
     }
 }
@@ -590,6 +674,7 @@ impl App for Rig {
                 break;
             }
         }
+        self.midi_poll();
         self.draw();
         true
     }
@@ -651,8 +736,10 @@ impl Rig {
         }
         // Blocos completos: cadeia -> saida.
         while self.inq.len() >= blk() {
-            let x: Vec<f32> = self.inq.drain(..blk()).collect();
+            let mut x: Vec<f32> = self.inq.drain(..blk()).collect();
+            self.in_gain.process(&mut x);
             self.process_block(&x);
+            self.master.process(&mut self.o_new);
             if self.mute {
                 self.o_new.fill(0.0);
             }

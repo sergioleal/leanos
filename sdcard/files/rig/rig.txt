@@ -5,6 +5,13 @@ name "Demo LeanOS"
 sample_rate 48000
 input 1
 
+# Controles MIDI (ajuste os numeros ao seu controlador; qualquer canal): troca de board, mudo e volume.
+midi pc board
+midi note 36 next
+midi note 37 prev
+midi note 38 mute
+midi cc 17 volume -40 6
+
 board "Limpo Mesa"
   in_gain  -3
   gate     -60 6 1 50 100 -80

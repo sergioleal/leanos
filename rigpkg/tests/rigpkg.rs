@@ -265,3 +265,62 @@ fn block_instruction_round_trips_and_is_checked() {
     let b = &pkg().boards[0];
     assert!(board_cost_us_at(b, 32) < board_cost_us_at(b, 64) && board_cost_us_at(b, 16) <= board_cost_us_at(b, 64));
 }
+
+const MIDI_PKG: &str = "losp-rig 1
+name x
+midi cc 20 next
+midi cc 21 prev
+midi note 36 mute
+midi note 37 board 2
+midi pc board
+midi cc 7 volume -60 6
+midi cc 8 in_gain -12 12
+board \"a\"
+  plugin com.leanos.nam model=m/a.nbn
+end
+board \"b\"
+  plugin com.leanos.nam model=m/b.nbn
+end
+";
+
+#[test]
+fn midi_map_parses_writes_and_checks() {
+    let p = parse(MIDI_PKG).strict().expect("o mapa MIDI de exemplo le sem erro");
+    assert_eq!(p.midi.len(), 7);
+    assert_eq!(p.midi[0], MidiMap { trigger: MidiTrigger::Cc(20), action: MidiAction::Next, line: 3 });
+    assert_eq!(p.midi[3].action, MidiAction::Board(2));
+    assert_eq!(p.midi[4].trigger, MidiTrigger::Program);
+    assert_eq!(p.midi[5].action, MidiAction::Volume { min_db: -60.0, max_db: 6.0 });
+    assert!(!has_errors(&check(&p)), "{:?}", check(&p));
+    // ida e volta
+    let back = parse(&p.to_text()).strict().unwrap();
+    let strip = |m: &[MidiMap]| m.iter().map(|x| (x.trigger, x.action)).collect::<Vec<_>>();
+    assert_eq!(strip(&p.midi), strip(&back.midi));
+}
+
+#[test]
+fn midi_errors_are_reported_with_lines() {
+    let cases: &[(&str, &str)] = &[
+        ("midi", "espera cc, note ou pc"),
+        ("midi cc 200 next", "fora de 0 a 127"),
+        ("midi cc 1", "falta a acao"),
+        ("midi cc 1 volta", "acao"),
+        ("midi cc 1 board", "invalida"),
+        ("midi pc next", "midi pc espera"),
+        ("midi sysex 1 next", "desconhecido"),
+        ("midi cc 1 volume -60", "invalida"),
+    ];
+    for (line, frag) in cases {
+        let t = format!("losp-rig 1\n{line}\n");
+        let r = parse(&t);
+        assert!(r.errors.iter().any(|e| e.line == 2 && e.msg.contains(frag)), "{line:?}: {:?}", r.errors);
+    }
+    // regras do verificador
+    let mk = |extra: &str| parse(&format!("losp-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
+    assert!(msgs(&mk("midi cc 1 board 5")).iter().any(|m| m.contains("nao existe")));
+    assert!(msgs(&mk("midi cc 1 next\nmidi cc 1 prev")).iter().any(|m| m.contains("duas vezes")));
+    assert!(msgs(&mk("midi note 1 volume -10 0")).iter().any(|m| m.contains("so valem com CC")));
+    assert!(msgs(&mk("midi cc 1 volume 6 -60")).iter().any(|m| m.contains("faixa")));
+    assert!(msgs(&mk("midi cc 1 volume -70 0")).iter().any(|m| m.contains("faixa")));
+    assert!(!has_errors(&check(&mk("midi cc 1 mute\nmidi note 1 mute"))));
+}
