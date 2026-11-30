@@ -58,6 +58,7 @@ pub mod sys {
     pub const RT: u64 = 25;
     pub const AUDIO_WRITE: u64 = 26;
     pub const AUDIO_INFO: u64 = 27;
+    pub const PLUGIN: u64 = 45;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -374,6 +375,20 @@ pub fn audio_write(samples: &[i32]) -> usize {
     let frames = samples.len() / 2;
     let r = syscall(sys::AUDIO_WRITE, samples.as_ptr() as u64, frames as u64);
     if r == ERR { 0 } else { r as usize }
+}
+
+/// Primeira base e tamanho de cada "fatia" da janela de modulos de plugin (veja o kernel, elf.rs).
+const PLUGIN_BASE: usize = 0x40_3000_0000;
+const PLUGIN_SLOT: usize = 8 << 20;
+static PLUGIN_NEXT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(PLUGIN_BASE);
+
+/// Carrega `/plugins/<nome>.plg` (modulo LOSP, ELF PIE) numa fatia livre da janela de modulos deste
+/// processo. Devolve o endereco do ponto de entrada (`losp_entry`), ou `None` se falhou (o motivo vai
+/// para o log do kernel).
+pub fn plugin_load(path: &str) -> Option<usize> {
+    let base = PLUGIN_NEXT.fetch_add(PLUGIN_SLOT, core::sync::atomic::Ordering::Relaxed);
+    let r = syscall4(sys::PLUGIN, path.as_ptr() as u64, path.len() as u64, base as u64, 0);
+    if r == ERR { None } else { Some(r as usize) }
 }
 
 /// Estado da saida de audio USB (texto).

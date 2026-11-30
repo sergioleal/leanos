@@ -16,10 +16,12 @@ path = "src/lib.rs"
 #   cargo build --release --manifest-path user/Cargo.toml --target aarch64-unknown-none \
 #         --features fp --bin nambench   (o scripts/build.ps1 faz isso)
 [features]
-fp = ["dep:nam"]
+fp = ["dep:nam", "dep:losp"]
 
 [dependencies]
 nam = { path = "../nam", optional = true }
+# Formato de plugins LOSP (docs/LOSP.md): o nambench e o host dos modulos de /PLUGINS.
+losp = { path = "../losp", optional = true }
 # Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
 font8x8 = { version = "0.3", default-features = false }
 

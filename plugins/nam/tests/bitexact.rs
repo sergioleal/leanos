@@ -1,0 +1,84 @@
+//! O plugin NAM tem de dar EXATAMENTE a saida do motor chamado direto (PC):
+//!   cargo test --release --target x86_64-pc-windows-msvc
+//! Usa um modelo real de `models/nam/` (fora do git: o teste e pulado se nao existir).
+use losp::host::{Error, Module};
+use losp::{HostApi, ABI_VERSION};
+use nam::{Model, Nam};
+use plg_nam::NamPlugin;
+
+unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
+    unsafe { std::alloc::alloc(std::alloc::Layout::from_size_align(size, align).unwrap()) }
+}
+unsafe extern "C" fn h_free(p: *mut u8, size: usize, align: usize) {
+    unsafe { std::alloc::dealloc(p, std::alloc::Layout::from_size_align(size, align).unwrap()) }
+}
+unsafe extern "C" fn h_log(_m: *const u8, _l: usize) {}
+unsafe extern "C" fn h_up() -> u64 {
+    0
+}
+static HOST: HostApi = HostApi { abi: ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_up };
+static TABLE: losp::PluginTable = losp::table::<NamPlugin>();
+
+fn model_bytes() -> Option<Vec<u8>> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/nam");
+    for name in ["jcm800.nbn", "mesa-drec.nbn"] {
+        if let Ok(b) = std::fs::read(dir.join(name)) {
+            return Some(b);
+        }
+    }
+    None
+}
+
+fn guitar(n: usize) -> Vec<f32> {
+    (0..n).map(|i| 0.4 * (i as f32 * 0.05).sin() + 0.1 * (i as f32 * 0.37).sin()).collect()
+}
+
+#[test]
+fn descriptor_and_asset_errors() {
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    assert_eq!(m.desc.id, "com.leanos.nam");
+    assert_eq!((m.desc.block, m.desc.latency), (64, 0));
+    assert_eq!(m.desc.params[0].name, "size");
+    assert_eq!((m.desc.assets[0].name.as_str(), m.desc.assets[0].ext.as_str()), ("model", "nbn"));
+    assert!(matches!(m.instance(&HOST, 48000.0, 128), Err(Error::BadBlock)), "bloco fixo de 64");
+    let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
+    assert_eq!(p.load_asset(0, b"isto nao e um modelo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
+    // sem modelo: silencio
+    let x = guitar(64);
+    let mut y = vec![1.0f32; 64];
+    p.process(&x, &mut y).unwrap();
+    assert!(y.iter().all(|v| *v == 0.0));
+}
+
+#[test]
+fn plugin_output_is_bit_identical_to_the_engine_called_directly() {
+    let Some(bytes) = model_bytes() else {
+        eprintln!("(sem models/nam/*.nbn: teste pulado)");
+        return;
+    };
+    let model = Model::parse(&bytes).unwrap();
+    let mut direct = Nam::new(&model, 64);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut p = m.instance(&HOST, model.sample_rate as f32, 64).unwrap();
+    p.load_asset(0, &bytes).unwrap();
+
+    let x = guitar(64 * 400);
+    let (mut a, mut b) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    for (blk, chunk) in x.chunks_exact(64).enumerate() {
+        direct.process(chunk, &mut a);
+        p.process(chunk, &mut b).unwrap();
+        assert_eq!(a.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), b.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), "bloco {blk}");
+    }
+    // Lite (size 0): tambem identico ao motor com set_size(0)
+    direct.set_size(0.0);
+    direct.reset();
+    p.set_param(0, 0.0).unwrap();
+    p.reset();
+    for chunk in x.chunks_exact(64).take(100) {
+        direct.process(chunk, &mut a);
+        p.process(chunk, &mut b).unwrap();
+        assert_eq!(a, b);
+    }
+    // o plugin tem que dar um som (nao silencio) com o modelo carregado
+    assert!(b.iter().any(|v| *v != 0.0));
+}

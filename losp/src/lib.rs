@@ -1,7 +1,7 @@
 //! LOSP: LeanOS Sound Plugins (formato de plugins de som do LeanOS), versao 1 da ABI.
 //!
 //! Dois lados usam este crate:
-//! - **o plugin** (um modulo ELF em `/PLUGINS`): implementa [`Plugin`] e chama [`export_plugin!`],
+//! - **o plugin** (um modulo ELF em `/plugins`): implementa [`Plugin`] e chama [`export_plugin!`],
 //!   que gera a tabela de funcoes `extern "C"` ([`PluginTable`]) e o ponto de entrada;
 //! - **o host** (o processo de audio): usa [`host::Module`] e [`host::Instance`] para ler o descritor,
 //!   criar instancias e processar blocos, sem tocar em ponteiros crus.

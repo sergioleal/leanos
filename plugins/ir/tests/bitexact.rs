@@ -1,0 +1,232 @@
+//! O plugin IR tem de dar EXATAMENTE a saida do convolver chamado direto, como a `Chain` fazia (PC):
+//!   cargo test --release --target x86_64-pc-windows-msvc
+use losp::host::{Error, Module};
+use losp::{HostApi, ABI_VERSION};
+use nam::{Chain, Convolver, Ir, LongConvolver, Model, Nam};
+use plg_ir::IrPlugin;
+
+unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
+    unsafe { std::alloc::alloc(std::alloc::Layout::from_size_align(size, align).unwrap()) }
+}
+unsafe extern "C" fn h_free(p: *mut u8, size: usize, align: usize) {
+    unsafe { std::alloc::dealloc(p, std::alloc::Layout::from_size_align(size, align).unwrap()) }
+}
+unsafe extern "C" fn h_log(_m: *const u8, _l: usize) {}
+unsafe extern "C" fn h_up() -> u64 {
+    0
+}
+static HOST: HostApi = HostApi { abi: ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_up };
+static TABLE: losp::PluginTable = losp::table::<IrPlugin>();
+
+/// Uma IR sintetica (decaimento exponencial com ruido) no formato `.nbi`.
+fn nbi(n: usize, rate: u32) -> (Vec<u8>, Vec<f32>) {
+    let mut s = 12345u64;
+    let h: Vec<f32> = (0..n)
+        .map(|i| {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let r = ((s >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0;
+            r * (-(i as f32) / (n as f32 / 6.0)).exp()
+        })
+        .collect();
+    let mut b = b"NAMI".to_vec();
+    for v in [1u32, rate, n as u32] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in &h {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    (b, h)
+}
+
+fn guitar(n: usize) -> Vec<f32> {
+    (0..n).map(|i| 0.4 * (i as f32 * 0.05).sin() + 0.1 * (i as f32 * 0.37).sin()).collect()
+}
+
+fn bits(v: &[f32]) -> Vec<u32> {
+    v.iter().map(|x| x.to_bits()).collect()
+}
+
+#[test]
+fn descriptor_and_errors() {
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    assert_eq!(m.desc.id, "com.leanos.ir");
+    assert_eq!((m.desc.params[0].name.as_str(), m.desc.params[0].stepped), ("mode", true));
+    assert_eq!(m.desc.params[1].name, "level");
+    assert!(matches!(m.instance(&HOST, 48000.0, 32), Err(Error::BadBlock)));
+    let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
+    assert_eq!(p.load_asset(0, b"lixo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
+    let (bytes44, _) = nbi(100, 44100);
+    assert_eq!(p.load_asset(0, &bytes44), Err(Error::Asset(losp::AssetError::BadData as i32)), "taxa diferente da do host");
+    // sem IR: passa o sinal
+    let x = guitar(64);
+    let mut y = vec![0.0f32; 64];
+    p.process(&x, &mut y).unwrap();
+    assert_eq!(x, y);
+}
+
+#[test]
+fn cab_mode_is_bit_identical_to_the_uniform_convolver() {
+    let (bytes, h) = nbi(3960, 48000);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
+    p.load_asset(0, &bytes).unwrap();
+    let mut direct = Convolver::new(&h, 64);
+    let x = guitar(64 * 300);
+    let (mut a, mut b) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    for chunk in x.chunks_exact(64) {
+        direct.process_block(chunk, &mut a);
+        p.process(chunk, &mut b).unwrap();
+        assert_eq!(bits(&a), bits(&b));
+    }
+    // level != 0 dB multiplica a saida
+    p.reset();
+    direct.reset();
+    p.set_param(1, 6.0).unwrap();
+    let g = nam::fx::db_to_lin(6.0);
+    for chunk in x.chunks_exact(64).take(50) {
+        direct.process_block(chunk, &mut a);
+        p.process(chunk, &mut b).unwrap();
+        let want: Vec<f32> = a.iter().map(|v| v * g).collect();
+        assert_eq!(bits(&want), bits(&b));
+    }
+}
+
+#[test]
+fn room_mode_is_bit_identical_to_the_long_convolver_with_normalization() {
+    let (bytes, h) = nbi(48000, 48000);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
+    p.set_param(0, 1.0).unwrap();
+    p.set_param(1, -9.0).unwrap();
+    p.load_asset(0, &bytes).unwrap();
+    // referencia: o que `Chain::set_room` fazia
+    let e: f64 = h.iter().map(|&v| v as f64 * v as f64).sum();
+    let s = (1.0 / nam::fx::sqrt(e)) as f32;
+    let scaled: Vec<f32> = h.iter().map(|&v| v * s).collect();
+    let mut direct = LongConvolver::new(&scaled, 64);
+    let mix = nam::fx::db_to_lin(-9.0);
+    let x = guitar(64 * 400);
+    let (mut wet, mut b) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    for chunk in x.chunks_exact(64) {
+        direct.process_block(chunk, &mut wet);
+        p.process(chunk, &mut b).unwrap();
+        let want: Vec<f32> = chunk.iter().zip(&wet).map(|(x, w)| *x + mix * w).collect();
+        assert_eq!(bits(&want), bits(&b));
+    }
+}
+
+#[test]
+fn changing_mode_after_loading_rebuilds_the_convolver() {
+    let (bytes, h) = nbi(2000, 48000);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
+    p.load_asset(0, &bytes).unwrap();
+    p.set_param(0, 1.0).unwrap(); // vira sala
+    p.set_param(0, 0.0).unwrap(); // volta a caixa
+    let mut direct = Convolver::new(&h, 64);
+    let x = guitar(64 * 20);
+    let (mut a, mut b) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    for chunk in x.chunks_exact(64) {
+        direct.process_block(chunk, &mut a);
+        p.process(chunk, &mut b).unwrap();
+        assert_eq!(bits(&a), bits(&b));
+    }
+}
+
+/// A cadeia inteira com os dois plugins (NAM sintetico direto + cab + sala) bate com a `Chain`.
+#[test]
+fn cab_then_room_plugins_match_the_native_chain() {
+    // modelo sintetico minimo do crate de testes da cadeia
+    use nam::format::{Layer, SubSpec};
+    let ks = [3usize, 3, 3, 2];
+    let ds = [1usize, 2, 5, 11];
+    let mut sp = SubSpec {
+        max_value: 1.0,
+        channels: 4,
+        bottleneck: 4,
+        layers: ks.iter().zip(&ds).map(|(&kernel, &dilation)| Layer { kernel, dilation }).collect(),
+        head_kernel: 5,
+        head_bias: true,
+        negative_slope: 0.01,
+        weights: Vec::new(),
+    };
+    let mut st = 99u64;
+    sp.weights = (0..sp.expected_weights())
+        .map(|_| {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            0.3 * (((st >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0)
+        })
+        .collect();
+    *sp.weights.last_mut().unwrap() = 0.8;
+    let model = Model { sample_rate: 48000, loudness: f32::NAN, input_level_dbu: f32::NAN, output_level_dbu: f32::NAN, subs: vec![sp] };
+
+    let (cab_b, cab) = nbi(3960, 48000);
+    let (room_b, room) = nbi(48000, 48000);
+    let mut chain = Chain::new(48000, Nam::new(&model, 64));
+    chain.set_cab(Some(&cab));
+    chain.set_room(Some(&room), 0.0);
+    chain.reset();
+
+    let mut amp = Nam::new(&model, 64);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut pcab = m.instance(&HOST, 48000.0, 64).unwrap();
+    pcab.load_asset(0, &cab_b).unwrap();
+    let mut proom = m.instance(&HOST, 48000.0, 64).unwrap();
+    proom.set_param(0, 1.0).unwrap();
+    proom.load_asset(0, &room_b).unwrap();
+
+    let x = guitar(64 * 300);
+    let (mut want, mut t1, mut t2, mut got) = (vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64]);
+    for chunk in x.chunks_exact(64) {
+        chain.process_block(chunk, &mut want);
+        amp.process(chunk, &mut t1);
+        pcab.process(&t1, &mut t2).unwrap();
+        proom.process(&t2, &mut got).unwrap();
+        assert_eq!(bits(&want), bits(&got));
+    }
+    let _ = Ir::parse(&cab_b).unwrap();
+}
+
+/// Com os arquivos reais (fora do git; pulado se faltar): modelo + caixa + sala de 2 s.
+#[test]
+fn real_files_chain_matches_native_chain() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models");
+    let (Ok(mb), Ok(cb), Ok(rb)) = (std::fs::read(dir.join("nam/mesa.nbn")), std::fs::read(dir.join("ir/cab.nbi")), std::fs::read(dir.join("ir/room.nbi"))) else {
+        eprintln!("(sem models/: teste pulado)");
+        return;
+    };
+    let model = Model::parse(&mb).unwrap();
+    let (cab, room) = (Ir::parse(&cb).unwrap(), Ir::parse(&rb).unwrap());
+    let mut chain = Chain::new(48000, Nam::new(&model, 64));
+    chain.set_cab(Some(&cab.samples));
+    chain.set_room(Some(&room.samples), 0.0);
+    chain.reset();
+    let mut amp = Nam::new(&model, 64);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let mut pcab = m.instance(&HOST, 48000.0, 64).unwrap();
+    pcab.load_asset(0, &cb).unwrap();
+    let mut proom = m.instance(&HOST, 48000.0, 64).unwrap();
+    proom.set_param(0, 1.0).unwrap();
+    proom.set_param(1, 0.0).unwrap();
+    proom.load_asset(0, &rb).unwrap();
+    // o mesmo sinal do teste no Pi
+    let mut s = 12345u32;
+    let x: Vec<f32> = (0..64 * 600)
+        .map(|i| {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            ((i % 109) as f32 / 54.5 - 1.0) * 0.3 + ((s >> 8) as f32 / 8_388_608.0 - 1.0) * 0.1
+        })
+        .collect();
+    let (mut want, mut t1, mut t2, mut got) = (vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut bad = Vec::new();
+    for (k, chunk) in x.chunks_exact(64).enumerate() {
+        chain.process_block(chunk, &mut want);
+        amp.process(chunk, &mut t1);
+        pcab.process(&t1, &mut t2).unwrap();
+        proom.process(&t2, &mut got).unwrap();
+        if bits(&want) != bits(&got) {
+            bad.push(k);
+        }
+    }
+    assert!(bad.is_empty(), "{} blocos diferentes, o primeiro: {:?}", bad.len(), bad.first());
+}

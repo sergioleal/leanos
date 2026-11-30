@@ -144,6 +144,7 @@ function Write-File([byte[]]$data) {
 # --- Conteúdo -------------------------------------------------------------------
 $root = New-Chain 2048          # cluster 2 (RootClus no BPB): raiz com folga para nomes longos
 $bin = New-Chain 4096           # /bin
+$plg = New-Chain 1024           # /plugins (plugins LOSP, out\plugins\*.plg)
 
 $leiame = (Ascii "Ola! Este arquivo veio do cartao SD, lido pelo driver SDHCI`ne pelo sistema de arquivos FAT32 do LeanOS.`n")
 $leiameC = Write-File $leiame
@@ -163,10 +164,24 @@ foreach ($prog in Get-ProgramNames) {
 $o = Get-ClusterOffset $bin
 foreach ($e in $binEntries) { Set-Bytes $o $e; $o += 32 }
 
+# /plugins: modulos de plugin LOSP gerados por scripts\build-plugins.ps1 (se existirem).
+$plgEntries = New-Object System.Collections.Generic.List[byte[]]
+$plgEntries.Add((New-Entry '.' '' 0x10 $plg 0)); $plgEntries.Add((New-Entry '..' '' 0x10 0 0))
+$plgSrc = Join-Path (Split-Path -Parent $PSScriptRoot) 'out\plugins'
+$plgTaken = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($m in Get-ChildItem $plgSrc -Filter '*.plg' -ErrorAction SilentlyContinue) {
+    $data = [IO.File]::ReadAllBytes($m.FullName)
+    $c = Write-File $data
+    foreach ($e in (New-Entries ($m.Name.ToLower()) 0x20 $c $data.Length $plgTaken)) { $plgEntries.Add($e) }
+}
+$o = Get-ClusterOffset $plg
+foreach ($e in $plgEntries) { Set-Bytes $o $e; $o += 32 }
+
 $o = Get-ClusterOffset $root
 Set-Bytes $o (New-Entry 'LEANOS' '' 0x08 0 0); $o += 32        # rótulo do volume
 $o = Add-Entries $o (New-Entries 'leiame.txt' 0x20 $leiameC $leiame.Length $rootTaken)
 $o = Add-Entries $o (New-Entries 'bin' 0x10 $bin 0 $rootTaken)
+$o = Add-Entries $o (New-Entries 'plugins' 0x10 $plg 0 $rootTaken)
 # Modelos NAM convertidos (models\nam\*.nbn, fora do git), para testar o nambench no QEMU.
 $models = Join-Path (Split-Path -Parent $PSScriptRoot) 'models\nam'
 foreach ($m in Get-ChildItem $models -Filter '*.nbn' -ErrorAction SilentlyContinue) {

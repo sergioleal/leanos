@@ -1,0 +1,29 @@
+[package]
+name = "plg-ir"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOSP: convolucao de resposta ao impulso (caixa e sala)"
+
+[workspace]
+
+[lib]
+name = "plg_ir"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-ir"
+path = "src/main.rs"
+
+[dependencies]
+losp = { path = "../../losp", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false

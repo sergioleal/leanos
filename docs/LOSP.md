@@ -7,12 +7,27 @@ devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocament
 ## 1. O módulo
 
 - Um plugin é um **módulo ELF aarch64** (hardfloat; NEON e ponto flutuante liberados) guardado em
-  `/PLUGINS/<NOME>.PLG` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `losp_entry`) é uma
+  `/plugins/<nome>.plg` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `losp_entry`) é uma
   função `const LospPlugin *losp_entry(void)` que devolve a tabela de funções do plugin. Isso segue o
   padrão das bibliotecas `/LIB` do LeanOS.
 - O módulo não depende de libc, nem de syscalls: tudo que precisa do mundo vem de `LospHost`.
 - Um módulo exporta **um** plugin. Várias **instâncias** do mesmo módulo convivem (8 NAM = 8 instâncias).
 - O endereço de carga é decidido pelo host (módulo independente de posição, ver `docs/PLUGINS.md` §2.3).
+
+### 1.1 Carregamento (o que o kernel faz)
+
+- Syscall `plugin(path, len, base)` (45; `ulib::plugin_load`): lê `/plugins/<nome>.plg`, mapeia os segmentos
+  `PT_LOAD` com **páginas próprias do processo** a partir de `base`, aplica as relocações e devolve o
+  endereço do ponto de entrada (`base + e_entry`). Só aceita caminhos em `/plugins/`.
+- Janela de módulos: `0x4030000000` até 1 MiB antes do fim do espaço de usuário. `ulib::plugin_load`
+  entrega fatias de 8 MiB, uma por módulo carregado no processo. A faixa pedida tem que estar livre.
+- O ELF precisa ser `ET_DYN` (PIE) para AArch64. A única relocação aceita é `R_AARCH64_RELATIVE`
+  (tabela `DT_RELA`); qualquer outra recusa o módulo. O kernel escreve as relocações direto nas páginas
+  físicas, então o linker pode deixar relocações em segmentos somente leitura (`-z notext`).
+- Compilação (veja `plugins/.cargo/config.toml` e `scripts/build-plugins.ps1`): alvo `aarch64-unknown-none`
+  (hardfloat), `-C relocation-model=pic`, `-pie`, `--entry=losp_entry`, segmentos alinhados a 4 KiB
+  (`-z max-page-size=4096 -z separate-code`). O crate do plugin define `#[global_allocator] losp::HostAlloc`
+  e um `#[panic_handler]` que gera uma exceção (derruba o processo de áudio, nunca o kernel).
 
 ## 2. A tabela de funções (`LospPlugin`, 80 bytes)
 

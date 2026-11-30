@@ -1,0 +1,19 @@
+# Plugins LOSP: modulos ELF independentes de posicao (PIE), hardfloat/NEON, carregados em /plugins.
+# Compilar: .\scripts\build-plugins.ps1   (copia para out\plugins\<nome>.plg)
+# Testes no PC (em cada plugin):  cargo test --release --target x86_64-pc-windows-msvc
+[build]
+target = "aarch64-unknown-none"
+
+[target.aarch64-unknown-none]
+rustflags = [
+    "-C", "target-feature=-strict-align",
+    "-C", "relocation-model=pic",
+    "-C", "link-arg=-pie",
+    "-C", "link-arg=--no-dynamic-linker",
+    "-C", "link-arg=-zmax-page-size=4096",
+    "-C", "link-arg=-zseparate-code",
+    "-C", "link-arg=-znorelro",
+    "-C", "link-arg=-znotext",
+    "-C", "link-arg=--entry=losp_entry",
+    "-C", "link-arg=--gc-sections",
+]

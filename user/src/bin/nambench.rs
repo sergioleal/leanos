@@ -1,6 +1,6 @@
 //! nambench: mede o custo de CPU dos modelos NAM A2 neste hardware (R2.7a).
 //!
-//! Uso: `nambench [modelo.nbn ...]`   (padrao: /MESA.NBN e /JCM800.NBN do cartao)
+//! Uso: `nambench [modelo.nbn ...]`   (padrao: /mesa.nbn e /jcm800.nbn do cartao)
 //! Se nenhum arquivo for achado, usa um modelo SINTETICO com a mesma forma de um A2
 //! (23 camadas, Lite 3 canais e Full 8 canais, pesos pseudo-aleatorios): o custo de CPU
 //! e o mesmo, so o som nao existe. Serve para testar no QEMU.
@@ -23,6 +23,7 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
 use nam::fx::{Band, BandKind, Eq, Gate};
+use losp::host::{Instance, Module};
 use nam::{Chain, Convolver, Ir, LongConvolver, Nam};
 use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
@@ -603,7 +604,7 @@ fn rig_config(rig: &mut Rig, path: &str, mode: usize, par: usize, inst: usize, r
 
 /// 8 NAM Full, cada um com a sua IR real: processos x cadeias, em tres modos.
 fn real_chain_sweep(path: &str, f: u64, runs: usize) {
-    let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else {
+    let (Some(cab), Some(room)) = (load_ir("/cab.nbi"), load_ir("/room.nbi")) else {
         println!("--- cadeias com IR real: /CAB.NBI e /ROOM.NBI nao encontrados no cartao; pulei");
         return;
     };
@@ -787,7 +788,7 @@ fn par_fpcheck(par: usize) {
 fn worker_main(path: &str, f: u64, runs: usize, inst: usize, id: usize, go: u64, refsum: Option<u32>, quiet: bool, ring: usize, chain: usize, rig: Option<usize>) {
     if let Some(mode) = rig {
         // Cadeia completa com IR real (filho da varredura `real_chain_sweep`).
-        let (Some(cab), Some(room)) = (load_ir("/CAB.NBI"), load_ir("/ROOM.NBI")) else { ulib::exit(-1) };
+        let (Some(cab), Some(room)) = (load_ir("/cab.nbi"), load_ir("/room.nbi")) else { ulib::exit(-1) };
         let (m, _src) = load_or_synth(path);
         let mut r = make_rig(&m, inst, mode, &cab, &room);
         if RT.load(core::sync::atomic::Ordering::Relaxed) {
@@ -900,6 +901,295 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
     fw_line("firmware apos a varredura:");
 }
 
+// ---- plugins LOSP (docs/LOSP.md): modulos de /plugins carregados pelo kernel ----------------------
+
+unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
+    unsafe { alloc::alloc::alloc(Layout::from_size_align_unchecked(size, align)) }
+}
+unsafe extern "C" fn h_free(p: *mut u8, size: usize, align: usize) {
+    unsafe { alloc::alloc::dealloc(p, Layout::from_size_align_unchecked(size, align)) }
+}
+unsafe extern "C" fn h_log(msg: *const u8, len: usize) {
+    let s = unsafe { core::slice::from_raw_parts(msg, len) };
+    println!("[plugin] {}", core::str::from_utf8(s).unwrap_or("?"));
+}
+unsafe extern "C" fn h_uptime() -> u64 {
+    ulib::uptime_ms() * 1000
+}
+static HOST: losp::HostApi = losp::HostApi { abi: losp::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
+
+/// Pede ao kernel para carregar o modulo (ELF PIE) e valida o descritor.
+fn load_plugin(path: &str) -> Option<Module> {
+    let Some(entry) = ulib::plugin_load(path) else {
+        println!("  {path}: nao carregou (veja o log do kernel: dmesg)");
+        return None;
+    };
+    let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+    match unsafe { Module::from_table(f()) } {
+        Ok(m) => {
+            println!("  {path}: carregado (entrada {entry:#x})");
+            Some(m)
+        }
+        Err(e) => {
+            println!("  {path}: modulo recusado ({e:?})");
+            None
+        }
+    }
+}
+
+fn show_module(m: &Module) {
+    let d = &m.desc;
+    println!("    {} \"{}\" v{} por {}, licenca {}, bloco {}, latencia {}", d.id, d.name, d.version, d.vendor, d.license, d.block, d.latency);
+    for p in &d.params {
+        println!("      parametro {} [{} a {}] {} padrao {}{}", p.name, p.min, p.max, p.unit, p.default, if p.stepped { " (inteiro)" } else { "" });
+    }
+    for a in &d.assets {
+        println!("      asset {} (.{})", a.name, a.ext);
+    }
+}
+
+/// Sinal de teste deterministico (serra + ruido), sem libm.
+fn plug_signal(n: usize) -> Vec<f32> {
+    let mut s = 12345u32;
+    (0..n)
+        .map(|i| {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            let noise = ((s >> 8) as f32 / 8_388_608.0 - 1.0) * 0.1;
+            ((i % 109) as f32 / 54.5 - 1.0) * 0.3 + noise
+        })
+        .collect()
+}
+
+/// Cadeia por plugins: NAM -> IR de caixa (modo 0) -> IR de sala (modo 1, em paralelo, 0 dB).
+struct PChain {
+    nam: Instance,
+    cab: Instance,
+    room: Instance,
+    a: Vec<f32>,
+    b: Vec<f32>,
+}
+
+impl PChain {
+    fn new(nam_m: &Module, ir_m: &Module, model: &[u8], cab: &[u8], room: &[u8]) -> Option<PChain> {
+        let mut nam = nam_m.instance(&HOST, 48000.0, 64).ok()?;
+        nam.load_asset(0, model).ok()?;
+        let mut c = ir_m.instance(&HOST, 48000.0, 64).ok()?;
+        c.load_asset(0, cab).ok()?;
+        let mut r = ir_m.instance(&HOST, 48000.0, 64).ok()?;
+        r.set_param(0, 1.0).ok()?;
+        r.set_param(1, 0.0).ok()?;
+        r.load_asset(0, room).ok()?;
+        Some(PChain { nam, cab: c, room: r, a: vec![0.0; 64], b: vec![0.0; 64] })
+    }
+
+    fn block(&mut self, x: &[f32], y: &mut [f32]) {
+        self.nam.process(x, &mut self.a).unwrap();
+        self.cab.process(&self.a, &mut self.b).unwrap();
+        self.room.process(&self.b, y).unwrap();
+    }
+}
+
+fn native_chain(model: &Model, cab: &[f32], room: &[f32]) -> Chain {
+    let mut c = Chain::new(model.sample_rate, Nam::new(model, 64));
+    c.set_cab(Some(cab));
+    c.set_room(Some(room), 0.0);
+    c.reset();
+    c
+}
+
+/// Mediana e pior caso (us) de `runs` chamadas de `f`.
+fn time_calls(f: u64, runs: usize, mut call: impl FnMut(usize)) -> (f64, f64) {
+    for i in 0..30 {
+        call(i);
+    }
+    let mut dt = vec![0u32; runs];
+    for (i, d) in dt.iter_mut().enumerate() {
+        let t0 = ticks();
+        call(i);
+        *d = (ticks() - t0) as u32;
+    }
+    dt.sort_unstable();
+    let us = |t: u32| t as f64 * 1e6 / f as f64;
+    (us(dt[runs / 2]), us(dt[runs - 1]))
+}
+
+/// Le um arquivo tentando o caminho como esta e depois em minusculas (a imagem de QEMU guarda nomes
+/// em minusculas; o cartao real, em maiusculas).
+fn read_ci(path: &str, buf: &mut [u8]) -> Option<usize> {
+    read_file(path, buf).or_else(|| read_file(&path.to_ascii_lowercase(), buf))
+}
+
+/// P3 do LOSP: o NAM e a IR rodando como plugins carregados de /plugins. Confere se a saida e igual
+/// a da cadeia nativa (bit a bit) e mede o sobrecusto da ABI.
+fn plugin_test(model_path: &str, f: u64, runs: usize) {
+    println!("--- plugins LOSP: modulos ELF PIE de /plugins carregados pelo kernel (docs/LOSP.md)");
+    if let Some(g) = load_plugin("/plugins/gain.plg") {
+        show_module(&g);
+        if let Ok(mut p) = g.instance(&HOST, 48000.0, 64) {
+            let x = plug_signal(64);
+            let mut y = vec![0.0f32; 64];
+            let _ = p.set_param(0, 6.0206);
+            p.process(&x, &mut y).unwrap();
+            let ok = x.iter().zip(&y).all(|(a, b)| (b - 2.0 * a).abs() < 1e-3);
+            println!("    teste do ganho +6 dB: {}", if ok { "ok" } else { "ERRADO" });
+        }
+    }
+    let (Some(nam_m), Some(ir_m)) = (load_plugin("/plugins/nam.plg"), load_plugin("/plugins/ir.plg")) else {
+        println!("  faltam nam.plg/ir.plg em /plugins: pulei a comparacao");
+        return;
+    };
+    show_module(&nam_m);
+    show_module(&ir_m);
+    let mut mbuf = vec![0u8; 256 * 1024];
+    let (mut cbuf, mut rbuf) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+    let (m_n, c_n, r_n) = (read_ci(model_path, &mut mbuf), read_ci("/cab.nbi", &mut cbuf), read_ci("/room.nbi", &mut rbuf));
+    let (Some(mn), Some(cn), Some(rn)) = (m_n, c_n, r_n) else {
+        println!("  leitura: {model_path} {m_n:?}, /CAB.NBI {c_n:?}, /ROOM.NBI {r_n:?}: pulei a comparacao");
+        let mut dir = vec![0u8; 2048];
+        println!("  raiz: {:?}", ulib::readdir("/", &mut dir).map(|s| s.replace('\n', " ")));
+        let mut small = vec![0u8; 100000];
+        println!("  /mesa.nbn em buffer de 100 KB: {:?}", read_file("/mesa.nbn", &mut small));
+        return;
+    };
+    let (mb, cb, rb) = (&mbuf[..mn], &cbuf[..cn], &rbuf[..rn]);
+    let (Ok(model), Ok(cab), Ok(room)) = (Model::parse(mb), Ir::parse(cb), Ir::parse(rb)) else {
+        println!("  arquivos de modelo/IR invalidos");
+        return;
+    };
+    let budget = 64.0 * 1e6 / model.sample_rate as f64;
+
+    // 1) Igualdade bit a bit com a cadeia nativa.
+    let blocks = 600usize;
+    let x = plug_signal(64 * blocks);
+    let (Some(mut pc), mut nc) = (PChain::new(&nam_m, &ir_m, mb, cb, rb), native_chain(&model, &cab.samples, &room.samples)) else {
+        println!("  nao consegui criar as instancias dos plugins");
+        return;
+    };
+    let (mut a, mut b) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut bad = 0;
+    for chunk in x.chunks_exact(64) {
+        nc.process_block(chunk, &mut a);
+        pc.block(chunk, &mut b);
+        if a.iter().zip(&b).any(|(p, q)| p.to_bits() != q.to_bits()) {
+            bad += 1;
+        }
+    }
+    println!(
+        "  {} blocos, NAM + caixa + sala por plugins x cadeia nativa: {}",
+        blocks,
+        if bad == 0 { "iguais (bit a bit)".into() } else { alloc::format!("DIFERENTES em {bad} blocos") }
+    );
+
+    if bad > 0 {
+        // Diagnostico: compara estagio por estagio, alimentando os dois lados com a MESMA entrada.
+        let mut n_nam = Nam::new(&model, 64);
+        let mut n_cab = Convolver::new(&cab.samples, 64);
+        let e: f64 = room.samples.iter().map(|&v| v as f64 * v as f64).sum();
+        let s = (1.0 / nam::fx::sqrt(e)) as f32;
+        let scaled: Vec<f32> = room.samples.iter().map(|&v| v * s).collect();
+        let mut n_room = LongConvolver::new(&scaled, 64);
+        let (Ok(mut p_nam), Ok(mut p_cab), Ok(mut p_room)) = (nam_m.instance(&HOST, 48000.0, 64), ir_m.instance(&HOST, 48000.0, 64), ir_m.instance(&HOST, 48000.0, 64)) else {
+            println!("  diagnostico: sem memoria");
+            return;
+        };
+        let _ = (p_nam.load_asset(0, mb), p_cab.load_asset(0, cb), p_room.set_param(0, 1.0), p_room.load_asset(0, rb));
+        let mut n_nam2 = Nam::new(&model, 64);
+        let mut n_gen = Nam::new(&model, 64);
+        n_gen.set_force_generic(true);
+        println!("    nativo usa NEON: {}", n_nam.uses_neon());
+        let (mut y1b, mut y1g) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        let mut cnt_nn = 0usize;
+        let mut cnt_ng = 0usize;
+        let mut cnt_pg = 0usize;
+        let mut first = [usize::MAX; 3];
+        let mut count = [0usize; 3];
+        let mut maxd = [0.0f32; 3];
+        let (mut y1, mut z1, mut y2, mut z2, mut w3, mut z3) = (vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64], vec![0.0f32; 64]);
+        for (k, chunk) in x.chunks_exact(64).enumerate() {
+            n_nam.process(chunk, &mut y1);
+            p_nam.process(chunk, &mut z1).unwrap();
+            n_nam2.process(chunk, &mut y1b);
+            n_gen.process(chunk, &mut y1g);
+            if y1.iter().zip(&y1b).any(|(p, q)| p.to_bits() != q.to_bits()) {
+                cnt_nn += 1;
+            }
+            if y1.iter().zip(&y1g).any(|(p, q)| p.to_bits() != q.to_bits()) {
+                cnt_ng += 1;
+            }
+            if z1.iter().zip(&y1g).any(|(p, q)| p.to_bits() != q.to_bits()) {
+                cnt_pg += 1;
+            }
+            n_cab.process_block(&y1, &mut y2);
+            p_cab.process(&y1, &mut z2).unwrap();
+            n_room.process_block(&y2, &mut w3);
+            p_room.process(&y2, &mut z3).unwrap();
+            let want3: Vec<f32> = y2.iter().zip(&w3).map(|(x, w)| *x + 1.0 * w).collect();
+            for (st, (u, v)) in [(&y1, &z1), (&y2, &z2), (&want3, &z3)].into_iter().enumerate() {
+                let mut d = false;
+                for (p, q) in u.iter().zip(v.iter()) {
+                    if p.to_bits() != q.to_bits() {
+                        d = true;
+                        let diff = if p > q { p - q } else { q - p };
+                        if diff > maxd[st] {
+                            maxd[st] = diff;
+                        }
+                    }
+                }
+                if d {
+                    count[st] += 1;
+                    if first[st] == usize::MAX {
+                        first[st] = k;
+                    }
+                }
+            }
+        }
+        println!("    blocos diferentes: nativo x nativo {cnt_nn}; nativo NEON x nativo escalar {cnt_ng}; plugin x nativo escalar {cnt_pg}");
+        for (st, name) in ["NAM", "caixa", "sala"].iter().enumerate() {
+            if count[st] == 0 {
+                println!("    estagio {name}: igual");
+            } else {
+                println!("    estagio {name}: {} blocos diferentes, o primeiro e o {}, maior diferenca {:e}", count[st], first[st], maxd[st]);
+            }
+        }
+    }
+    // 2) Custo: 1 e 4 cadeias em serie por bloco (4 = uma metade do alvo de 8 NAM Full).
+    println!("  cadeias | nativo med/pior (us)   | plugins med/pior (us)  | sobrecusto med / pior | % do orcamento (plugins, med/pior)");
+    let mut nat: Vec<Chain> = (0..4).map(|_| native_chain(&model, &cab.samples, &room.samples)).collect();
+    let mut plg: Vec<PChain> = Vec::new();
+    for _ in 0..4 {
+        match PChain::new(&nam_m, &ir_m, mb, cb, rb) {
+            Some(p) => plg.push(p),
+            None => {
+                println!("  sem memoria para 4 cadeias de plugins");
+                return;
+            }
+        }
+    }
+    let xs = plug_signal(64 * 64);
+    for k in [1usize, 4] {
+        let mut o = vec![0.0f32; 64];
+        let (nm, nw) = time_calls(f, runs, |i| {
+            let chunk = &xs[(i % 64) * 64..(i % 64) * 64 + 64];
+            for c in nat.iter_mut().take(k) {
+                c.process_block(chunk, &mut o);
+            }
+        });
+        let (pm, pw) = time_calls(f, runs, |i| {
+            let chunk = &xs[(i % 64) * 64..(i % 64) * 64 + 64];
+            for c in plg.iter_mut().take(k) {
+                c.block(chunk, &mut o);
+            }
+        });
+        println!(
+            "     {k}    | {nm:>8.1} / {nw:>8.1}   | {pm:>8.1} / {pw:>8.1}   | {:>+6.1}% / {:>+6.1}%   | {:>5.1}% / {:>5.1}%",
+            100.0 * (pm / nm - 1.0),
+            100.0 * (pw / nw - 1.0),
+            100.0 * pm / budget,
+            100.0 * pw / budget
+        );
+    }
+}
+
 fn main() {
     let f = freq();
     // Argumentos: arquivos .nbn e opcoes: n=NUM (chamadas medidas; padrao 1000), nowait,
@@ -915,6 +1205,8 @@ fn main() {
     let mut rig: Option<usize> = None; // modo da cadeia completa com IR real (so nos filhos)
     let mut full = false; // tambem as tabelas do NAM e as cadeias sinteticas (padrao: so IR e cadeias reais)
     let mut sweep = false; // varredura detalhada da janela do NAM (em vez de IR + cadeias)
+    let mut plug = false; // so o teste dos plugins LOSP
+    let mut old = false; // as tabelas antigas (IR + cadeias nativas) em vez do teste dos plugins
     let mut ring = 2usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura
     let mut fpn = 16_000_000u64;
@@ -934,6 +1226,10 @@ fn main() {
             rig = Some(v as usize);
         } else if tok == "sweep" {
             sweep = true;
+        } else if tok == "plug" {
+            plug = true;
+        } else if tok == "old" {
+            old = true;
         } else if let Some(v) = num("chain=") {
             chain = (v as usize).clamp(0, 1 << 20);
         } else if tok == "quiet" {
@@ -966,7 +1262,7 @@ fn main() {
     if names.is_empty() {
         // So o Mesa por padrao (o JCM800 tem a mesma forma e da o mesmo resultado): a saida
         // inteira cabe na tela. Outros modelos: `nambench /JCM800.NBN`.
-        names = vec!["/MESA.NBN"];
+        names = vec!["/mesa.nbn"];
     }
     if worker {
         if fpcheck {
@@ -1021,10 +1317,14 @@ fn main() {
         println!("*** SUBTENSAO agora: a CPU esta limitada (ver 'firmware:') e as medidas acima valem para a CPU");
         println!("    estrangulada, nao para 2,4 GHz. Pulei os testes com varios cores para nao derrubar o Pi.");
     } else if par > 0 {
-        if explicit {
+        if plug {
+            plugin_test(names[0], f, runs);
+        } else if explicit {
             par_test(names[0], f, runs, par, inst);
         } else if sweep {
             par_sweep(names[0], f, runs);
+        } else if !old {
+            plugin_test(names[0], f, runs);
         } else {
             ir_bench(f, runs);
             if full {

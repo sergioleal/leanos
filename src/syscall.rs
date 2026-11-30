@@ -95,6 +95,9 @@ pub const SYS_RT: u64 = 25;
 pub const SYS_AUDIO_WRITE: u64 = 26;
 /// audio_info(buf, buflen): texto com o estado da saida de audio.
 pub const SYS_AUDIO_INFO: u64 = 27;
+/// plugin(path, len, base): carrega o modulo de plugin LOSP `/plugins/<nome>.plg` (ELF PIE) no
+/// processo, com a base `base` dentro da janela de modulos; devolve o endereco do ponto de entrada.
+pub const SYS_PLUGIN: u64 = 45;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -139,6 +142,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             let src = unsafe { core::slice::from_raw_parts(a[0] as *const i32, frames * 2) };
             f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
         }
+        SYS_PLUGIN => f.x[0] = sys_plugin(f),
         SYS_AUDIO_READ => {
             let frames = a[1].min(4096);
             if !crate::drivers::usb_audio::cap_active() || a[0] % 4 != 0 || !user_ok(f, a[0], frames * 8, true) {
@@ -536,6 +540,35 @@ fn sys_state(f: &TrapFrame) -> u64 {
         }
         3 => crate::state::persist().map_or(ERR, |n| n as u64),
         _ => ERR,
+    }
+}
+
+/// Syscall `plugin` (veja SYS_PLUGIN).
+fn sys_plugin(f: &TrapFrame) -> u64 {
+    let (ptr, len, base) = (f.x[0] as usize, f.x[1] as usize, f.x[2] as usize);
+    let Some(path) = user_str(f, ptr, len) else { return ERR };
+    // Nomes em minusculas e com caixa exata, como o resto do sistema de arquivos.
+    if !path.starts_with("/plugins/") || path.contains("..") {
+        crate::println!("[plugin] {path}: so /plugins/<nome>.plg");
+        return ERR;
+    }
+    let image = match crate::fs::read_file(&path) {
+        Ok(i) => i,
+        Err(_) => {
+            crate::println!("[plugin] {path}: nao encontrado");
+            return ERR;
+        }
+    };
+    let r = task::with_current_space(|space| match space {
+        Some(space) => crate::task::elf::load_module(&image, space, base),
+        None => Err("so programas de usuario"),
+    });
+    match r {
+        Ok(entry) => entry as u64,
+        Err(e) => {
+            crate::println!("[plugin] {path}: {e}");
+            ERR
+        }
     }
 }
 

@@ -904,17 +904,33 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
 
 - **R2.11 Plugins de som (LOSP, LeanOS Sound Plugins)** (2026-11-30; **só plano e arquitetura**, sem código):
   em vez de um host VST3 (que exigiria um Linux inteiro por baixo), um formato próprio: **plugins são
-  módulos ELF externos ao SO** (`/PLUGINS/*.PLG`, qualquer licença), ABI C versionada com descritor,
+  módulos ELF externos ao SO** (`/plugins/*.plg`, qualquer licença), ABI C versionada com descritor,
   parâmetros em unidades reais, assets (modelo NAM, IR) e `process` mono em bloco, carregados por um loader
   de módulos (PIE com relocações) num host de áudio. **O NAM e a IR são os primeiros plugins** (migração com
   critérios: bit-exata e custo +2% no máximo, 8 NAM Full com caixa e sala em 75% de pior caso ou menos);
   depois portes de efeitos (Airwindows, Faust/Guitarix) com teste de referência no PC. Decisões: crate
   `losp` separado, mono na v1, licença livre por serem externos; módulo independente de posição, fontes em
-  `plugins/`, extensão `.PLG` (confirmados). Fases P0–P6 em `docs/PLUGINS.md`.
+  `plugins/`, extensão `.plg` (confirmados). Fases P0–P6 em `docs/PLUGINS.md`.
   **P1 pronta (2026-11-30):** `docs/LOSP.md` (ABI v1), `losp/include/losp.h` e o crate `losp/` (`no_std`:
   tipos `repr(C)` com layout conferido por teste, trait `Plugin`, `export_plugin!`, `HostAlloc`, wrapper
   `losp::host` que valida o descritor e confere índices, bloco e intervalo dos parâmetros); 10 testes no PC.
-  Próximo: P2 (loader de módulos PIE no kernel + plugin "passa-tudo" carregado de `/PLUGINS` no QEMU).
+  **P2 e P3 feitas e medidas no Pi 500 (2026-11-30):** loader de módulos PIE no kernel (`elf::load_module`,
+  syscall `plugin` 45, relocações `R_AARCH64_RELATIVE`); `plugins/{gain,nam,ir}` (módulos `.plg` via
+  `scripts/build-plugins.ps1`, levados ao cartão em `/plugins` pelo `sd-stage.ps1`); o `nambench` (tecla 5)
+  virou o host: carrega os módulos, confere a saída contra a cadeia nativa (bit a bit) e mede o
+  sobrecusto de 1 e 4 cadeias (critérios: bit-exata e +2% no máximo). PC: testes bit a bit passam com os
+  arquivos reais. QEMU: módulos carregam, descritores e ganho ok; a comparação do NAM lá não vale (o NAM
+  NEON nativo difere de si mesmo entre instâncias no QEMU). As tabelas antigas ficam em `nambench old`. **Resultado no Pi 500 (1 core, sem reserva RT):** saída dos plugins
+  **igual bit a bit** à da cadeia nativa em 600 blocos; 1 cadeia 91,2 µs nativa contra 92,0 µs por plugins
+  (+0,9% na mediana), 4 cadeias 455,3 contra 455,5 µs (+0,0%, 34,2% do orçamento na mediana e 54,6% no pior
+  caso). Critérios da migração atendidos (bit-exata, sobrecusto até 2%); falta repetir o 8 NAM Full em 2 processos
+  com a reserva de cores (P4).
+  **P4 planejada (2026-11-30, `docs/PLUGINS.md` §7):** o app de rig é o player do VSTBoard (agora PluginBoard,
+  `C:\tmp\apps\vstboard`) adequado ao LeanOS: o PluginBoard ganha um **modo LeanOS** (só plugins LOSP, só
+    nós que o Pi toca, 48 kHz, orçamento de CPU, assets convertidos), um verificador e **Gerar pacote LeanOS**
+  (pasta em `/dados` com manifesto, boards, setlist, `.plg`, modelos e IRs); o `rig` toca o pacote. Os plugins
+  LOSP também compilam para x86_64 e rodam dentro do PluginBoard como um formato a mais (mesma DSP nos dois
+  lados). Subfases P4a a P4e e decisões em aberto no documento.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

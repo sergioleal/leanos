@@ -24,7 +24,7 @@ na v1.
 ## 2. Arquitetura
 
 ```
-                       /PLUGINS/NAM.PLG   /PLUGINS/IR.PLG    /PLUGINS/<outros>.PLG   (no cartão, fora da imagem do SO)
+                       /plugins/nam.plg   /plugins/ir.plg    /plugins/<outros>.plg   (no cartão, fora da imagem do SO)
                               │                 │                     │
   Pi: kernel ── loader de módulos ──▶  processo de áudio ("rig": o host)  ──▶  entrada USB / saída USB
                                          │
@@ -37,7 +37,7 @@ na v1.
   fino para autores de plugin. É a única coisa que o SO e os plugins compartilham.
 - **Host** (o processo de áudio, hoje o `nambench`/futuro app de rig): lê o preset, carrega os módulos,
   cria as instâncias, liga os parâmetros ao MIDI/D6 e chama `process` a cada bloco.
-- **Plugin**: um módulo ELF em `/PLUGINS/<NOME>.PLG` (nomes 8.3 enquanto o FAT do LeanOS só tratar 8.3).
+- **Plugin**: um módulo ELF em `/plugins/<nome>.plg` (nomes 8.3 enquanto o FAT do LeanOS só tratar 8.3).
   Fica fora da imagem do SO e do `MANIFEST` do kernel; só vai ao cartão o que o preset usa.
 - **Gate, EQ e ganho** continuam como estágios internos do host por enquanto (são pequenos e fixos); podem
   virar plugins depois sem mudar a ABI.
@@ -128,7 +128,7 @@ Como os plugins são externos ao SO, **a licença do original não é problema**
 
 Origens: **Airwindows** e **MDA** (reescrita, um por um); **Faust → Rust** (`faust -lang rust`) com um
 wrapper pequeno, que abre os amps do **Guitarix**; **x42** e **LSP** caso a caso. Cada plugin é um módulo
-`.PLG` que carrega a licença no descritor.
+`.plg` que carrega a licença no descritor.
 
 ## 4. Plano em fases
 
@@ -136,9 +136,9 @@ wrapper pequeno, que abre os amps do **Guitarix**; **x42** e **LSP** caso a caso
 |---|---|---|
 | **P0** | Este plano e as decisões (feito) | |
 | **P1** ✅ | Especificação LOSP (`docs/LOSP.md`, ABI v1), cabeçalho C (`losp/include/losp.h`) e crate `losp` (tipos, trait `Plugin`, macro `export_plugin!`, alocador do host, wrapper `losp::host`); 10 testes no PC com plugins de teste (ganho, bloco fixo com asset) | P0 |
-| **P2** | Loader de módulos no kernel (opção B: PIE + relocações, janela de plugins); host de teste no QEMU carregando o plugin "passa-tudo" de `/PLUGINS` | P1 |
-| **P3** | **NAM e IR migrados para plugins** (seção 2.4): módulos `NAM.PLG` e `IR.PLG`, a `Chain` passa a hospedá-los; testes de bit-exatidão no PC e `nambench` no Pi com os critérios de aceitação | P2 |
-| **P4** | Preset, mapa de controle MIDI/D6 e o app de rig (escolhe e ordena plugins) | P3, R2.4 |
+| **P2** ✅ | Loader de módulos no kernel (opção B: PIE + relocações `R_AARCH64_RELATIVE`, janela de plugins, syscall `plugin` 45); módulo `gain.plg` carregado de `/plugins` e testado no QEMU | P1 |
+| **P3** ✅ (medida no Pi 500) | **NAM e IR migrados para plugins** (seção 2.4): módulos `nam.plg` e `ir.plg` em `plugins/`; o `nambench` (tecla 5) é o host: carrega os módulos, confere a saída contra a cadeia nativa e mede o sobrecusto. Testes bit a bit no PC passam (inclusive com o modelo, a caixa e a sala reais). No Pi (2026-11-30): saída **igual bit a bit** em 600 blocos e sobrecusto de cerca de +0,9% (1 cadeia) e 0,0% (4 cadeias) na mediana, dentro do critério de 2% (no QEMU a comparação não vale: o NAM NEON nativo já difere de si mesmo entre instâncias) | P2 |
+| **P4** | **PluginBoard em modo LeanOS e o player `rig`** (seção 7): o PluginBoard (Windows) edita boards e setlists só com o que roda no Pi e gera o pacote; o `rig` (LeanOS) toca o pacote. Subfases P4a a P4e | P3, R2.3 |
 | **P5** | Portes de efeitos (lote 1: Airwindows; depois Faust/Guitarix), cada um com teste de referência e custo medido | P3 |
 | **P6** | Estéreo e grafo configurável; gate/EQ como plugins | P4 |
 
@@ -150,7 +150,7 @@ O uso ao vivo depende do R2.3 (entrada e saída de áudio com latência baixa); 
   medida na P3 e é o critério de parada.
 - **Loader com relocações:** é código novo no kernel; por isso a P2 só tem um plugin trivial e testes no
   QEMU antes de mexer no NAM.
-- **Nomes 8.3:** `NAM.PLG` cabe, mas ids longos não; o id real vem do descritor, o nome do arquivo é só o
+- **Nomes 8.3:** `nam.plg` cabe, mas ids longos não; o id real vem do descritor, o nome do arquivo é só o
   endereço. Conferir se o kernel lê nomes longos (VFAT) antes de depender deles.
 - **Sem isolamento:** plugin defeituoso derruba o processo de áudio (não o kernel). Aceitável na v1.
 - **Escopo:** portar sob demanda, só o que o usuário usa no rig.
@@ -164,4 +164,105 @@ Todos confirmados pelo usuário, nas versões recomendadas:
 2. **Módulo independente de posição (opção B)** em vez de faixas fixas por plugin (opção A). Recomendo B.
 3. **Onde ficam as fontes dos plugins:** numa pasta `plugins/` do mesmo repositório (fora do build do
    kernel e fora da imagem) ou já num repositório separado. Recomendo a pasta agora e separar depois.
-4. **Extensão do arquivo:** `.PLG` em `/PLUGINS` (cabe em 8.3).
+4. **Extensão do arquivo:** `.plg` em `/plugins` (cabe em 8.3).
+
+## 7. PluginBoard em modo LeanOS e o player `rig` (P4)
+
+Pedido do usuário (2026-11-30): o app de rig deve ser **o mesmo player do VSTBoard (agora PluginBoard,
+`C:\tmp\apps\vstboard`) adequado ao LeanOS**: edita-se no Windows e gera-se um pacote para executar no Pi.
+O PluginBoard ganha um **"modo LeanOS"** que limita a configuração ao que roda aqui (por exemplo, sem VST).
+Esta seção é só plano; nenhum código do PluginBoard foi alterado (é outro repositório).
+
+### 7.1 O que já existe e se aproveita
+
+- **PluginBoard** (Rust, workspace): `engine` (grafo, áudio, MIDI, delay, octave, gm, player, backing...),
+  `app` (interface eframe, boards, setlists, D6, MIDI maps) e `plugin-api` (abstração independente de
+  formato com `PluginFormat { Vst3, Vst2, Clap }`, `PluginInstance` na thread principal e `RtProcessor` na
+  thread de áudio). Essa abstração é o lugar natural de um quarto formato: **LOSP**.
+- **`leanos-store`** (`store/`): modelo `show` (Board, Setlist, nós `Plugin`, `Mixer`, `Delay`, `Octave`,
+  `Gm`, `Mute`), formatos compactos `LBRD`/`LSET`, pacote `LPKG` e o importador `vstboard` (lê os `.toml` do
+  VSTBoard). Hoje só importa e nada disso é usado no boot.
+- **`/DADOS` exFAT** no cartão (`docs/STORE.md`): onde o pacote mora, legível no Windows como uma letra.
+
+### 7.2 Ideia central: um só DSP, dois hosts
+
+Os plugins LOSP são código Rust `no_std` (o trait `losp::Plugin`). Isso permite **compilá-los também para
+x86_64 e ligá-los dentro do PluginBoard**, como um formato a mais ao lado de VST3/CLAP:
+
+```
+                 ┌── PluginBoard (Windows) ── formato LOSP: o mesmo código dos plugins, compilado p/ x86_64
+ plugin LOSP ────┤        (edita, ouve, valida, gera o pacote)
+ (crate Rust)    └── LeanOS (Pi 500) ──────── módulo .plg (ELF aarch64) carregado pelo kernel, tocado pelo `rig`
+```
+
+Assim o que se ouve ao editar no Windows é o mesmo algoritmo que roda no Pi (no PC cai no caminho escalar do
+NAM e a saída difere do NEON por algo da ordem de 1e-7: igual ao ouvido, não bit a bit). Os nós internos do
+PluginBoard que o LeanOS usa hoje (Delay, Octave, Gm/SoundFont, Mixer) precisam existir dos dois lados:
+viram plugins LOSP (ou nós do `rig` com a mesma implementação compartilhada).
+
+### 7.3 O "modo LeanOS" do PluginBoard
+
+Uma chave de configuração (`modo = "leanos"`) que muda o programa de "tocar no Windows com tudo" para "montar
+algo que o Pi toca":
+
+| Aspecto | Modo normal | Modo LeanOS |
+|---|---|---|
+| Formatos de plugin | VST3, VST2, CLAP | **só LOSP** (varredura e carga de VST desligadas) |
+| Catálogo | plugins instalados | plugins LOSP conhecidos (descritor: id, parâmetros, assets, custo) |
+| Nós do grafo | todos | só os que o `rig` implementa (Plugin LOSP, Mixer, Mute, e os nós internos portados) |
+| Áudio | dispositivos do Windows, taxas livres | 48 kHz, bloco de 64, mono na v1; dispositivo de ouvir é só o do PC |
+| Assets | `.nam`, `.wav`, SoundFonts em qualquer lugar | convertidos (`.nbn`, `.nbi`) e dentro do pacote; arquivos fora do formato são recusados |
+| MIDI/D6 | qualquer mapa | só controles que o LeanOS lê (D6, EC4, MIDImix, KeyStep) |
+| Orçamento | ilimitado | **custo estimado** (µs por bloco de 64, do `fxbench`) somado por cadeia: avisa e bloqueia acima do limite |
+| Interface de plugin | GUI nativa do VST | só os parâmetros do descritor (sliders do próprio PluginBoard) |
+
+O **verificador LeanOS** roda o tempo todo e mostra os problemas na tela (nó não suportado, plugin LOSP
+desconhecido, asset ausente ou fora de 48 kHz, orçamento estourado), e **Gerar pacote LeanOS** só habilita com
+zero erros.
+
+### 7.4 O pacote
+
+Uma pasta (copiada para `/DADOS` pelo Windows, como arrastar arquivos) com tudo que o `rig` precisa:
+
+- `manifest.toml`: versão do formato, data, hash de cada arquivo, ids e versões dos plugins usados, custo
+  estimado por board;
+- `boards/*` e `setlist` (formatos `LBRD`/`LSET` do `leanos-store`, ou um TOML simples; decidir na P4a);
+- `plugins/*.plg`: os módulos exatamente nas versões usadas (ficam também em `/plugins` da FAT? ver 7.6);
+- `models/*.nbn` e `ir/*.nbi` (convertidos), `media/` (MIDI, backing) e `soundfonts/`;
+- presets e estado dos parâmetros por nó.
+
+O `rig` recusa pacote cujo hash ou formato não confere, sem derrubar o sistema.
+
+### 7.5 O player `rig` (LeanOS)
+
+App do LeanOS (tecla do D6) que: abre o pacote em `/dados/<pacote>`, carrega os módulos `.plg` de que a
+setlist precisa (pré-carga da música seguinte, para a troca ser instantânea), monta a cadeia de cada board com
+o `losp::host`, liga os parâmetros ao MIDI/D6, e roda a cadeia na thread de áudio nos cores reservados (`rt`)
+com entrada e saída da Quantum (R2.3). Troca de música = trocar de board sem estalo (fade curto). Os nós
+internos (mixer, mute) são nativos do `rig`.
+
+### 7.6 Subfases
+
+| Subfase | Entrega | Onde |
+|---|---|---|
+| **P4a** | Contrato: perfil LeanOS (lista de nós e limites), formato do pacote e do manifesto, descritor serializável dos plugins (para o PluginBoard conhecer o catálogo sem carregar o `.plg`) | `docs/` do LeanOS |
+| **P4b** | Formato **LOSP** no `plugin-api` do PluginBoard: hospeda plugins LOSP compilados para x86_64 (NAM, IR, ...), com parâmetros, assets e presets; conversores `.nam`→`.nbn` e `.wav`→`.nbi` em Rust (hoje são scripts Python) | PluginBoard |
+| **P4c** | Modo LeanOS: chave, filtros de UI, verificador e estimativa de custo | PluginBoard |
+| **P4d** | **Gerar pacote LeanOS**: exporta a pasta da seção 7.4 (reaproveita o `leanos-store`) | PluginBoard + `store/` |
+| **P4e** | O `rig`: carrega o pacote, monta e toca as cadeias, controles MIDI/D6, troca de música | LeanOS (depende do R2.3) |
+
+P4a e P4b andam já. P4e depende do áudio USB com latência baixa (R2.3) e do `rig` reutilizar a reserva de
+cores medida no R2.7.
+
+### 7.7 Decisões em aberto
+
+1. **Ouvir no Windows:** ligar os crates dos plugins LOSP dentro do PluginBoard (recomendado: mesma DSP nos
+   dois lados) ou só validar e exportar sem ouvir.
+2. **Conversores de assets em Rust** (substituem `nam2nbn.py` e `ir2nbi.py`, num crate reutilizável pelo
+   PluginBoard e pelo `store`): confirmar.
+3. **Formato do pacote:** pasta de arquivos com manifesto (recomendado: simples de arrastar e de conferir) ou
+   um arquivo único `LPKG` (atômico, mas exige a ferramenta para abrir).
+4. **Nós internos** do PluginBoard que você usa de verdade (Delay, Octave, Gm/SoundFont, Mixer, Mute...): só
+   os usados viram plugins LOSP agora; o resto fica fora do modo LeanOS por enquanto.
+5. **Onde ficam os `.plg`:** em `/plugins` na FAT (instalados com o SO, como hoje) ou dentro do pacote em
+   `/dados` (a versão certa viaja com a música). Recomendo dentro do pacote, com `/plugins` só para os de teste.
