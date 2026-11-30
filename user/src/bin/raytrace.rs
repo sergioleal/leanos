@@ -404,6 +404,7 @@ impl Ray {
         let render = ticks().saturating_sub(t0);
         let (w, h) = self.g.as_ref().map_or((0, 0), |g| (g.width as usize, g.height as usize));
         let (cw, ch) = (w.div_ceil(self.scale), h.div_ceil(self.scale));
+        let shown_scale = self.scale; // a escala deste quadro (a automática pode mudar a do próximo)
         self.px_total += (cw * ch) as u64;
         self.render_ticks += render;
         self.frames += 1;
@@ -432,7 +433,7 @@ impl Ray {
             self.fps,
             self.render_us / 1000,
             self.render_us % 1000 / 100,
-            self.scale,
+            shown_scale,
             cw,
             ch
         );
