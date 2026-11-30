@@ -412,7 +412,7 @@ fn sysinfo_text() -> String {
         heap_free >> 10,
         task::count(),
         drivers::usb::keyboard_count(),
-        if fs::is_mounted() { "cartao SD (FAT32)" } else { "so os programas embutidos" },
+        fs::resumo(),
         firmware_health(),
     )
 }

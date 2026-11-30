@@ -151,6 +151,9 @@ fn fsck(v: &mut ExFat<Mem>, permite_vazamento: bool) -> BTreeMap<String, Vec<u8>
     for &c in &usados {
         assert!(!v.cluster_livre(c).unwrap(), "cluster {c} em uso mas livre no bitmap");
     }
+    // O cache de clusters livres tem de bater com o bitmap no disco.
+    let em_cache = v.uso().unwrap().0;
+    assert_eq!(v.recontar_livres().unwrap(), em_cache, "cache de clusters livres desatualizado");
     if !permite_vazamento {
         let (livres, total) = v.uso().unwrap();
         // Marcados = usados pelas entradas + sistema (bitmap, up-case) + clusters de diretório (contados em `usados`).

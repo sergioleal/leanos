@@ -121,6 +121,29 @@ pub fn init_dados() -> String {
     String::from("sem particao exFAT (/DADOS indisponivel)")
 }
 
+/// "12 GiB" ou "800 MiB" (para o comando `info`).
+fn tamanho_curto(kib: u64) -> String {
+    if kib >= 1 << 20 { format!("{} GiB", kib >> 20) } else { format!("{} MiB", kib >> 10) }
+}
+
+/// Resumo dos volumes para o `info`: a FAT de boot e o /DADOS (exFAT) com o espaço livre.
+pub fn resumo() -> String {
+    let fat = if is_mounted() { "cartao SD (FAT32)" } else { "so os programas embutidos" };
+    // `uso()` usa o cache de clusters livres: não lê o cartão.
+    let dados = DADOS.lock(|d| {
+        d.as_mut().and_then(|v| {
+            let kib = v.bytes_por_cluster() / 1024;
+            v.uso().ok().map(|(livres, total)| (livres * kib, total * kib))
+        })
+    });
+    match dados {
+        Some((livre, total)) => {
+            format!("{fat}; /{NOME_DADOS} exFAT: {} livres de {}", tamanho_curto(livre), tamanho_curto(total))
+        }
+        None => String::from(fat),
+    }
+}
+
 /// Arquivo novo sendo gravado em etapas (veja `Fat32::begin_file`), com o processo dono.
 static JOB: SpinLock<Option<(u64, fat32::NewFile)>> = SpinLock::new(None);
 

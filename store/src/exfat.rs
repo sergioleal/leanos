@@ -84,6 +84,8 @@ pub struct ExFat<D: BlockDev> {
     bitmap: Vec<u32>,
     upcase: Vec<u16>,
     dica: u32,
+    /// Clusters livres (mantido em cache: `uso()` não varre o bitmap, que num cartão de 2 TB são 2 MB).
+    livres: u64,
 }
 
 fn tem_nome_hash(nome_up: &[u16]) -> u16 {
@@ -143,6 +145,7 @@ impl<D: BlockDev> ExFat<D> {
             bitmap: Vec::new(),
             upcase: Vec::new(),
             dica: 2,
+            livres: 0,
         };
         // Procura no diretório raiz o bitmap (0x81), a tabela up-case (0x82) e o rótulo (0x83).
         let raiz = v.dir_raiz();
@@ -175,6 +178,7 @@ impl<D: BlockDev> ExFat<D> {
                 c = if contiguo { c + 1 } else { v.proximo(c, false)?.ok_or(Error::Formato)? };
             }
         }
+        v.livres = v.recontar_livres()?;
         // Tabela up-case: a comprimida tem 0xFFFF seguido de uma contagem de iguais.
         if uc.0 >= 2 && uc.1 > 0 {
             let raw = v.le_cadeia(uc.0, false, uc.1)?;
@@ -346,10 +350,17 @@ impl<D: BlockDev> ExFat<D> {
                 atual = Some((lba, s));
             }
             let s = &mut atual.as_mut().unwrap().1;
+            let antes = s[o] & (1 << (bit % 8)) != 0;
             if valor {
                 s[o] |= 1 << (bit % 8);
+                if !antes {
+                    self.livres -= 1;
+                }
             } else {
                 s[o] &= !(1 << (bit % 8));
+                if antes {
+                    self.livres += 1;
+                }
             }
         }
         if let Some((l, s)) = atual {
@@ -398,29 +409,36 @@ impl<D: BlockDev> ExFat<D> {
         Ok(None)
     }
 
-    /// (clusters livres, clusters totais).
+    /// (clusters livres, clusters totais). Usa o cache: não lê o cartão.
     pub fn uso(&mut self) -> Result<(u64, u64), Error> {
-        let mut usados = 0u64;
-        let mut c = 2u32;
-        let mut s = [0u8; SETOR];
-        let mut lba_atual = u64::MAX;
-        while c < self.clusters + 2 {
-            let bit = (c - 2) as u64;
-            let (lba, o) = self.bitmap_lba(bit / 8);
-            if lba != lba_atual {
-                self.dev.read(lba, &mut s)?;
-                lba_atual = lba;
+        Ok((self.livres, self.clusters as u64))
+    }
+
+    /// Conta os clusters livres lendo o bitmap (por cluster do bitmap, em leituras grandes) e atualiza o cache.
+    pub fn recontar_livres(&mut self) -> Result<u64, Error> {
+        let cb = self.bytes_por_cluster() as usize;
+        let mut restantes = self.clusters as u64; // bits válidos
+        let mut livres = 0u64;
+        let mut buf = alloc::vec![0u8; cb];
+        for k in 0..self.bitmap.len() {
+            if restantes == 0 {
+                break;
             }
-            // Vai de byte em byte quando dá.
-            if bit % 8 == 0 && c + 8 <= self.clusters + 2 {
-                usados += s[o].count_ones() as u64;
-                c += 8;
-            } else {
-                usados += ((s[o] >> (bit % 8)) & 1) as u64;
-                c += 1;
+            self.dev.read_many(self.lba_cluster(self.bitmap[k]), &mut buf)?;
+            let bits_aqui = restantes.min(cb as u64 * 8);
+            let inteiros = (bits_aqui / 8) as usize;
+            for &b in &buf[..inteiros] {
+                livres += b.count_zeros() as u64;
             }
+            for bit in 0..(bits_aqui % 8) {
+                if buf[inteiros] & (1 << bit) == 0 {
+                    livres += 1;
+                }
+            }
+            restantes -= bits_aqui;
         }
-        Ok((self.clusters as u64 - usados, self.clusters as u64))
+        self.livres = livres;
+        Ok(livres)
     }
 
     /// Clusters de uma entrada, em ordem (para fsck e ferramentas).
