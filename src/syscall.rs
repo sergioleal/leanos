@@ -69,7 +69,7 @@ pub const SYS_LIB: u64 = 40;
 /// por processo). Retorna o id da thread ou ERR. A thread termina com `thread_exit`.
 pub const SYS_THREAD_SPAWN: u64 = 44;
 /// thread_exit(): termina só a thread atual (a thread principal encerra o processo todo).
-pub const SYS_THREAD_EXIT: u64 = 45;
+pub const SYS_THREAD_EXIT: u64 = 46;
 /// audio_read(ptr, quadros): tira quadros da captura de áudio USB (entrada da Quantum ES 2) para
 /// `ptr` (L, R intercalados, i32 de 24 bits com sinal). Retorna quantos copiou (0 = nada novo ainda) ou
 /// ERR se não há entrada de áudio ligada. Não bloqueia. Máximo de 4096 quadros por chamada.

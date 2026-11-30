@@ -49,7 +49,7 @@ pub mod sys {
     pub const STATE: u64 = 24;
     pub const LIB: u64 = 40;
     pub const THREAD_SPAWN: u64 = 44;
-    pub const THREAD_EXIT: u64 = 45;
+    pub const THREAD_EXIT: u64 = 46;
     pub const AUDIO_READ: u64 = 43;
     pub const GFX: u64 = 41;
     pub const STATS: u64 = 42;
