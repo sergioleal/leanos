@@ -107,3 +107,32 @@ relê o pacote gerado e confere as regras acima; só então o PluginBoard avisa 
 `losp-rig 1` é a v0 deste documento. Instruções desconhecidas em `rig.txt` são **erro** (não ignoradas): é
 melhor recusar do que tocar algo diferente do que se editou. Uma versão nova (`losp-rig 2`) pode acrescentar
 instruções; o `rig` recusa versão que não conhece.
+
+## 6. Estado da implementação (2026-11-30)
+
+**Feito:** `rigpkg` (leitor, escritor, verificador; 10 testes) e o app `user/src/bin/rig.rs`:
+- abre `/dados/rig` (se tiver `rig.txt`) ou `/rig`, ou a pasta dada: `rig [sim] [pasta] [n=<blocos>]`;
+- valida com `rigpkg::check`, monta **todos** os boards antes de tocar (plugins pelo `losp::host`, EQ e gate
+  de `nam::fx`); board com erro (arquivo ausente, plugin recusado, regra do modo LeanOS) é **pulado** com a
+  mensagem e o número da linha, os outros tocam;
+- `rig sim`: mede o custo de cada board com um sinal sintético e mostra ao lado do custo estimado do `rigpkg`
+  (confere a tabela de custos);
+- ao vivo: entrada da Quantum (`ulib::capture`, canal 1 = L, 2 = R), cadeia do board atual, saída (`audio_write`,
+  mesmo sinal nos dois lados); troca de board com fade de 20 ms; mudo; tela com CPU (média e pior caso por
+  bloco), picos e perdas; usa `rt(true)` (cores 2 e 3 do áudio);
+- kernel: a captura USB agora gera evento em **todo** pacote (antes, 1 em 8) e o anel de eventos do xHCI foi
+  de 128 para 1024 entradas, para o `rig` receber as amostras sem buracos (o `espectro` ganha o mesmo).
+
+**Pacote de demonstração:** `sdcard/files/rig/rig.txt` (3 boards: NAM + caixa + sala, "seco" e Lite). O
+`sd-stage.ps1` copia para `rig/models` e `rig/ir` os arquivos de `models\` que ele cita.
+
+**Para o app entrar no cartão:** o `rig` precisa estar numa tecla do estúdio D6 (painel "Apps do LeanOS"); só
+os apps de teclas são compilados e gravados.
+
+**Limites conhecidos da v0:**
+- **Latência:** a captura e a saída passam pela thread USB (volta a cada 5 a 10 ms) e a fila de saída é
+  adiantada em ~58 ms: o caminho todo fica na casa de **70 ms**, bom para testar, ruim para tocar. O próximo
+  passo é uma thread de áudio própria no kernel (cores reservados), com adiantamento de poucos ms.
+- Entrada só dos canais 1 e 2 da interface (o kernel entrega L e R).
+- Setlist = ordem dos boards; sem mapa MIDI, sem presets de parâmetros ao vivo.
+- Teclas do D6: 1 anterior, 2 seguinte, 3 mudo; ainda sem ícones próprios.

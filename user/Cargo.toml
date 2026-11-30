@@ -16,12 +16,14 @@ path = "src/lib.rs"
 #   cargo build --release --manifest-path user/Cargo.toml --target aarch64-unknown-none \
 #         --features fp --bin nambench   (o scripts/build.ps1 faz isso)
 [features]
-fp = ["dep:nam", "dep:losp"]
+fp = ["dep:nam", "dep:losp", "dep:rigpkg"]
 
 [dependencies]
 nam = { path = "../nam", optional = true }
 # Formato de plugins LOSP (docs/LOSP.md): o nambench e o host dos modulos de /PLUGINS.
 losp = { path = "../losp", optional = true }
+# Pacote do PluginBoard (rig.txt v0): o player `rig` le e valida com o mesmo codigo do PluginBoard.
+rigpkg = { path = "../rigpkg", optional = true }
 # Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
 font8x8 = { version = "0.3", default-features = false }
 
@@ -43,6 +45,12 @@ path = "lib/net.rs"
 [[bin]]
 name = "nambench"
 path = "src/bin/nambench.rs"
+required-features = ["fp"]
+
+# Player de boards (docs/RIG.md): hardfloat/NEON como o nambench, host dos plugins LOSP.
+[[bin]]
+name = "rig"
+path = "src/bin/rig.rs"
 required-features = ["fp"]
 
 # O perfil release dos programas e opt-level "s"; o motor de inferencia precisa de 3.

@@ -1,0 +1,28 @@
+# Pacote de demonstracao do rig (docs/RIG.md). O PluginBoard (modo LeanOS) gera arquivos como este.
+# O sd-stage.ps1 acrescenta models/mesa.nbn, ir/cab.nbi e ir/room.nbi a partir de models\ (fora do git).
+losp-rig 1
+name "Demo LeanOS"
+sample_rate 48000
+input 1
+
+board "Limpo Mesa"
+  in_gain  -3
+  gate     -60 6 1 50 100 -80
+  plugin com.leanos.nam  model=models/mesa.nbn  size=1.0
+  eq     hp   80   0    0.707
+  eq     peak 800  3    1.0
+  plugin com.leanos.ir   ir=ir/cab.nbi   mode=0  level=0
+  plugin com.leanos.ir   ir=ir/room.nbi  mode=1  level=-12
+  volume -3
+end
+
+board "Mesa seca"
+  plugin com.leanos.nam  model=models/mesa.nbn
+  plugin com.leanos.ir   ir=ir/cab.nbi
+end
+
+board "Mesa Lite"
+  plugin com.leanos.nam  model=models/mesa.nbn  size=0.0
+  plugin com.leanos.ir   ir=ir/cab.nbi
+  volume 2
+end

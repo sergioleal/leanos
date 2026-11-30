@@ -931,6 +931,11 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (pasta em `/dados` com manifesto, boards, setlist, `.plg`, modelos e IRs); o `rig` toca o pacote. Os plugins
   LOSP também compilam para x86_64 e rodam dentro do PluginBoard como um formato a mais (mesma DSP nos dois
   lados). Subfases P4a a P4e e decisões em aberto no documento.
+  **P4a e P4e (v0) feitas (2026-11-30):** contrato `docs/RIG.md` + crate `rigpkg` (leitor/escritor/verificador do
+  `rig.txt`, 10 testes) e o app `rig` (carrega o pacote, monta todos os boards com NAM e IR por plugins LOSP,
+  `rig sim` mede o custo, ao vivo toca entrada→cadeia→saída com troca por fade, mudo e CPU na tela). QEMU: o
+  `rig sim` lê o pacote, monta, pula o board com arquivo ausente e mede. **Falta testar no Pi** e baixar a latência
+  (hoje ~70 ms) com uma thread de áudio no kernel. O PluginBoard (modo LeanOS, P4b-d) está com outra sessão.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

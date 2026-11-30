@@ -1,0 +1,633 @@
+//! rig: o player de boards do LeanOS. Toca o pacote que o PluginBoard (modo LeanOS) gera (docs/RIG.md).
+//!
+//! Uso: `rig [sim] [pasta-do-pacote]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
+//!   - ao vivo: entrada da Quantum (canal 1 = L, 2 = R) -> cadeia do board atual -> saida (L = R);
+//!     teclas 1/2 (ou p/n, setas): board anterior/seguinte, 3 (ou m): mudo; Menu volta ao menu.
+//!   - `sim`: sem interface de audio; processa um sinal sintetico em cada board e mostra o custo.
+//!
+//! Cada board e uma cadeia mono: ganho -> gate -> estagios (plugins LOSP e EQ) -> volume. Os plugins sao
+//! modulos `.plg` carregados do cartao pelo kernel (docs/LOSP.md). Todos os boards sao montados antes de
+//! tocar (nada de ler o cartao ao trocar), e a troca usa um fade de ~20 ms.
+//!
+//! Compilado hardfloat (aarch64-unknown-none). Veja user/Cargo.toml.
+#![no_std]
+#![no_main]
+
+extern crate alloc;
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec;
+use alloc::vec::Vec;
+use core::alloc::{GlobalAlloc, Layout};
+use core::cell::UnsafeCell;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use losp::host::{Instance, Module};
+use nam::fx::{Band, BandKind, Eq, Gain, Gate};
+use rigpkg::{EqKind, Package, Stage};
+use ulib::app::{self, App};
+use ulib::util::{tick_freq, ticks};
+use ulib::{args, print, println, read_file};
+
+ulib::entry!(main);
+
+// ---- alocador simples: um bloco fixo no .bss, sem liberar nada --------------------------
+
+const HEAP_SIZE: usize = 56 << 20;
+
+#[repr(align(64))]
+struct Heap(UnsafeCell<[u8; HEAP_SIZE]>);
+unsafe impl Sync for Heap {}
+static HEAP: Heap = Heap(UnsafeCell::new([0; HEAP_SIZE]));
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+struct Bump;
+unsafe impl GlobalAlloc for Bump {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        let mut cur = NEXT.load(Ordering::Relaxed);
+        loop {
+            let start = (cur + l.align() - 1) & !(l.align() - 1);
+            let end = start + l.size();
+            if end > HEAP_SIZE {
+                return core::ptr::null_mut();
+            }
+            match NEXT.compare_exchange(cur, end, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return unsafe { (HEAP.0.get() as *mut u8).add(start) },
+                Err(c) => cur = c,
+            }
+        }
+    }
+    unsafe fn dealloc(&self, _: *mut u8, _: Layout) {}
+}
+#[global_allocator]
+static ALLOC: Bump = Bump;
+
+// ---- host dos plugins LOSP ---------------------------------------------------------------
+
+unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
+    unsafe { alloc::alloc::alloc(Layout::from_size_align_unchecked(size, align)) }
+}
+unsafe extern "C" fn h_free(p: *mut u8, size: usize, align: usize) {
+    unsafe { alloc::alloc::dealloc(p, Layout::from_size_align_unchecked(size, align)) }
+}
+unsafe extern "C" fn h_log(msg: *const u8, len: usize) {
+    let s = unsafe { core::slice::from_raw_parts(msg, len) };
+    println!("[plugin] {}", core::str::from_utf8(s).unwrap_or("?"));
+}
+unsafe extern "C" fn h_uptime() -> u64 {
+    ulib::uptime_ms() * 1000
+}
+static HOST: losp::HostApi = losp::HostApi { abi: losp::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
+
+const BLOCK: usize = 64;
+const RATE: f32 = 48000.0;
+/// Fade na troca de board: 15 blocos de 64 = 960 amostras = 20 ms.
+const FADE_BLOCKS: usize = 15;
+
+// ---- pacote em memoria -------------------------------------------------------------------
+
+/// Junta a pasta do pacote com um caminho relativo.
+fn join(dir: &str, rel: &str) -> String {
+    format!("{}/{}", dir.trim_end_matches('/'), rel)
+}
+
+/// Le um arquivo inteiro (ate `limit` bytes) num Vec.
+fn read_all(path: &str, buf: &mut Vec<u8>) -> Result<usize, String> {
+    let n = read_file(path, buf).ok_or_else(|| format!("{path}: nao achei o arquivo"))?;
+    if n == buf.len() {
+        return Err(format!("{path}: grande demais (limite {} KiB)", buf.len() / 1024));
+    }
+    Ok(n)
+}
+
+/// Um modulo `.plg` ja carregado (cada um e carregado uma vez por processo).
+struct Mods {
+    list: Vec<(String, Module)>,
+}
+
+impl Mods {
+    fn get(&mut self, pkg: &Package, dir: &str, id: &str) -> Result<usize, String> {
+        if let Some(i) = self.list.iter().position(|(k, _)| k == id) {
+            return Ok(i);
+        }
+        let path = match pkg.modules.iter().find(|m| m.id == id) {
+            Some(m) => join(dir, &m.path),
+            None => format!("/plugins/{}.plg", id.rsplit('.').next().unwrap_or(id)),
+        };
+        let entry = ulib::plugin_load(&path).ok_or_else(|| format!("{path}: o kernel nao carregou o modulo (veja dmesg)"))?;
+        let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+        let m = unsafe { Module::from_table(f()) }.map_err(|e| format!("{path}: modulo recusado ({e:?})"))?;
+        if m.desc.id != id {
+            return Err(format!("{path}: e o plugin {}, nao {id}", m.desc.id));
+        }
+        self.list.push((id.to_string(), m));
+        Ok(self.list.len() - 1)
+    }
+}
+
+enum Rt {
+    Plug(Instance),
+    Eq(Eq),
+}
+
+/// A cadeia montada de um board.
+struct BoardRt {
+    name: String,
+    in_gain: Gain,
+    gate: Option<Gate>,
+    stages: Vec<Rt>,
+    volume: Gain,
+    a: Vec<f32>,
+    b: Vec<f32>,
+}
+
+impl BoardRt {
+    fn process(&mut self, input: &[f32], out: &mut [f32]) {
+        self.a.copy_from_slice(input);
+        self.in_gain.process(&mut self.a);
+        if let Some(g) = &mut self.gate {
+            g.process(&mut self.a);
+        }
+        for s in &mut self.stages {
+            match s {
+                Rt::Plug(p) => {
+                    p.process(&self.a, &mut self.b).unwrap();
+                    core::mem::swap(&mut self.a, &mut self.b);
+                }
+                Rt::Eq(e) => e.process(&mut self.a),
+            }
+        }
+        self.volume.process(&mut self.a);
+        out.copy_from_slice(&self.a);
+    }
+
+    fn reset(&mut self) {
+        self.in_gain.snap();
+        self.volume.snap();
+        if let Some(g) = &mut self.gate {
+            g.reset();
+        }
+        for s in &mut self.stages {
+            match s {
+                Rt::Plug(p) => p.reset(),
+                Rt::Eq(e) => e.reset(),
+            }
+        }
+    }
+}
+
+fn band_kind(k: EqKind) -> BandKind {
+    match k {
+        EqKind::HighPass => BandKind::HighPass,
+        EqKind::LowPass => BandKind::LowPass,
+        EqKind::LowShelf => BandKind::LowShelf,
+        EqKind::HighShelf => BandKind::HighShelf,
+        EqKind::Peak => BandKind::Peak,
+    }
+}
+
+/// Monta um board: cria os plugins, aplica parametros e entrega os arquivos (assets).
+fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, fbuf: &mut Vec<u8>) -> Result<BoardRt, String> {
+    let mut stages = Vec::new();
+    for st in &def.stages {
+        match st {
+            Stage::Eq(e) => stages.push(Rt::Eq(Eq::new(RATE, &[Band { kind: band_kind(e.kind), freq: e.freq, gain_db: e.gain_db, q: e.q }]))),
+            Stage::Plugin(p) => {
+                let mi = mods.get(pkg, dir, &p.id).map_err(|e| format!("linha {}: {e}", p.line))?;
+                let m = &mods.list[mi].1;
+                let mut inst = m.instance(&HOST, RATE, BLOCK as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia ({e:?})", p.line, p.id))?;
+                // parametros primeiro, assets depois
+                for (k, v) in &p.args {
+                    if let Some(i) = m.desc.params.iter().position(|d| &d.name == k) {
+                        let val: f32 = v.parse().map_err(|_| format!("linha {}: {k}={v} nao e um numero", p.line))?;
+                        inst.set_param(i as u32, val).map_err(|e| format!("linha {}: {k}: {e:?}", p.line))?;
+                    } else if !m.desc.assets.iter().any(|a| &a.name == k) {
+                        return Err(format!("linha {}: {}: chave desconhecida \"{k}\"", p.line, p.id));
+                    }
+                }
+                for (k, v) in &p.args {
+                    if let Some(i) = m.desc.assets.iter().position(|a| &a.name == k) {
+                        let path = join(dir, v);
+                        let n = read_all(&path, fbuf).map_err(|e| format!("linha {}: {e}", p.line))?;
+                        inst.load_asset(i as u32, &fbuf[..n]).map_err(|e| format!("linha {}: {path}: o plugin recusou o arquivo ({e:?})", p.line))?;
+                    }
+                }
+                stages.push(Rt::Plug(inst));
+            }
+        }
+    }
+    let gate = def.gate.map(|g| Gate::new(RATE, g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db));
+    let mut b = BoardRt {
+        name: def.name.clone(),
+        in_gain: Gain::new(RATE, def.in_gain, 10.0),
+        gate,
+        stages,
+        volume: Gain::new(RATE, def.volume, 10.0),
+        a: vec![0.0; BLOCK],
+        b: vec![0.0; BLOCK],
+    };
+    b.reset();
+    Ok(b)
+}
+
+/// Carrega o pacote de `dir`: le e valida o rig.txt, monta os boards. Boards com erro ficam `None`.
+struct Loaded {
+    pkg: Package,
+    boards: Vec<Option<BoardRt>>,
+    problems: Vec<String>,
+}
+
+fn load_package(dir: &str) -> Result<Loaded, String> {
+    let mut text = vec![0u8; 256 * 1024];
+    let n = read_all(&join(dir, "rig.txt"), &mut text)?;
+    let text = core::str::from_utf8(&text[..n]).map_err(|_| "rig.txt nao e UTF-8".to_string())?;
+    let parsed = rigpkg::parse(text);
+    let mut problems: Vec<String> = parsed.errors.iter().map(|e| format!("rig.txt linha {}: {}", e.line, e.msg)).collect();
+    let pkg = parsed.package.ok_or_else(|| problems.join("; "))?;
+    let issues = rigpkg::check(&pkg);
+    let mut bad_board = vec![false; pkg.boards.len()];
+    for i in &issues {
+        let tag = if i.severity == rigpkg::Severity::Error { "erro" } else { "aviso" };
+        problems.push(format!("{tag}: {}", i.msg));
+        if i.severity == rigpkg::Severity::Error {
+            match i.board {
+                Some(b) => bad_board[b] = true,
+                None => return Err(format!("pacote recusado: {}", i.msg)),
+            }
+        }
+    }
+    let mut mods = Mods { list: Vec::new() };
+    let mut fbuf = vec![0u8; 4 << 20];
+    let mut boards = Vec::new();
+    for (i, def) in pkg.boards.iter().enumerate() {
+        if bad_board[i] {
+            boards.push(None);
+            continue;
+        }
+        match build_board(def, &pkg, dir, &mut mods, &mut fbuf) {
+            Ok(b) => boards.push(Some(b)),
+            Err(e) => {
+                problems.push(format!("board \"{}\": {e}", def.name));
+                boards.push(None);
+            }
+        }
+    }
+    Ok(Loaded { pkg, boards, problems })
+}
+
+fn find_package() -> String {
+    for d in ["/dados/rig", "/rig"] {
+        let mut b = vec![0u8; 16];
+        if read_file(&join(d, "rig.txt"), &mut b).is_some() {
+            return d.to_string();
+        }
+    }
+    "/rig".to_string()
+}
+
+// ---- sinais e conversoes -----------------------------------------------------------------
+
+/// Sinal de teste deterministico (serra + ruido), sem libm.
+fn test_signal(n: usize) -> Vec<f32> {
+    let mut s = 12345u32;
+    (0..n)
+        .map(|i| {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            let noise = ((s >> 8) as f32 / 8_388_608.0 - 1.0) * 0.05;
+            ((i % 109) as f32 / 54.5 - 1.0) * 0.3 + noise
+        })
+        .collect()
+}
+
+fn to_i24(x: f32) -> i32 {
+    (x.clamp(-1.0, 1.0) * 8_388_607.0) as i32
+}
+
+// ---- modo sim ----------------------------------------------------------------------------
+
+fn sim(dir: &str, runs: usize) {
+    println!("rig sim: pacote em {dir}");
+    let l = match load_package(dir) {
+        Ok(l) => l,
+        Err(e) => {
+            println!("  ERRO: {e}");
+            return;
+        }
+    };
+    println!("  \"{}\": {} boards", l.pkg.name, l.boards.len());
+    for p in &l.problems {
+        println!("  {p}");
+    }
+    let f = tick_freq();
+    let sig = test_signal(BLOCK * 64);
+    let mut out = vec![0.0f32; BLOCK];
+    println!("  board                        custo medio/pior (us)   % do bloco (med/pior)   estimado (us)");
+    for (i, b) in l.boards.into_iter().enumerate() {
+        let Some(mut b) = b else {
+            println!("  {:<28} pulado (erro)", l.pkg.boards[i].name);
+            continue;
+        };
+        for k in 0..30 {
+            b.process(&sig[(k % 64) * BLOCK..(k % 64) * BLOCK + BLOCK], &mut out);
+        }
+        let mut dt = vec![0u32; runs];
+        for (k, d) in dt.iter_mut().enumerate() {
+            let t0 = ticks();
+            b.process(&sig[(k % 64) * BLOCK..(k % 64) * BLOCK + BLOCK], &mut out);
+            *d = (ticks() - t0) as u32;
+        }
+        dt.sort_unstable();
+        let us = |t: u32| t as f64 * 1e6 / f as f64;
+        let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
+        let budget = 64.0 * 1e6 / 48000.0;
+        println!(
+            "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
+            b.name,
+            med,
+            worst,
+            100.0 * med / budget,
+            100.0 * worst / budget,
+            rigpkg::board_cost_us(&l.pkg.boards[i])
+        );
+    }
+}
+
+// ---- modo ao vivo (app do D6) --------------------------------------------------------------
+
+struct Rig {
+    dir: String,
+    pkg: Package,
+    boards: Vec<Option<BoardRt>>,
+    problems: Vec<String>,
+    cur: usize,
+    /// Board que esta saindo durante o fade e quantos blocos de fade faltam.
+    prev: Option<usize>,
+    fade_left: usize,
+    mute: bool,
+    inq: Vec<f32>,
+    rd: Vec<i32>,
+    wr: Vec<i32>,
+    o_new: Vec<f32>,
+    o_old: Vec<f32>,
+    // estatisticas (janela de ~1 s)
+    f: u64,
+    work: u64,
+    worst: u64,
+    blocks: u32,
+    lost_in: u32,
+    lost_out: u32,
+    peak_in: f32,
+    peak_out: f32,
+    has_input: bool,
+    last_draw_ms: u64,
+    shown: (f64, f64, f32, f32),
+}
+
+impl Rig {
+    fn new(dir: &str, l: Loaded) -> Rig {
+        let first = l.boards.iter().position(|b| b.is_some()).unwrap_or(0);
+        Rig {
+            dir: dir.to_string(),
+            pkg: l.pkg,
+            boards: l.boards,
+            problems: l.problems,
+            cur: first,
+            prev: None,
+            fade_left: 0,
+            mute: false,
+            inq: Vec::with_capacity(BLOCK * 8),
+            rd: vec![0; 2 * 512],
+            wr: vec![0; 2 * BLOCK],
+            o_new: vec![0.0; BLOCK],
+            o_old: vec![0.0; BLOCK],
+            f: tick_freq(),
+            work: 0,
+            worst: 0,
+            blocks: 0,
+            lost_in: 0,
+            lost_out: 0,
+            peak_in: 0.0,
+            peak_out: 0.0,
+            has_input: true,
+            last_draw_ms: 0,
+            shown: (0.0, 0.0, 0.0, 0.0),
+        }
+    }
+
+    /// Vai para o board seguinte (`dir` = 1) ou anterior (-1) que esteja pronto; fade de ~20 ms.
+    fn step(&mut self, dir: isize) {
+        let n = self.boards.len() as isize;
+        if n == 0 {
+            return;
+        }
+        let mut i = self.cur as isize;
+        for _ in 0..n {
+            i = (i + dir).rem_euclid(n);
+            if self.boards[i as usize].is_some() {
+                if i as usize != self.cur {
+                    if let Some(b) = self.boards[i as usize].as_mut() {
+                        b.reset();
+                    }
+                    self.prev = Some(self.cur);
+                    self.fade_left = FADE_BLOCKS;
+                    self.cur = i as usize;
+                }
+                return;
+            }
+        }
+    }
+
+    fn process_block(&mut self, x: &[f32]) {
+        let t0 = ticks();
+        let Some(b) = self.boards.get_mut(self.cur).and_then(|b| b.as_mut()) else {
+            self.o_new.fill(0.0);
+            return;
+        };
+        b.process(x, &mut self.o_new);
+        if let (Some(p), true) = (self.prev, self.fade_left > 0) {
+            if let Some(ob) = self.boards[p].as_mut() {
+                ob.process(x, &mut self.o_old);
+                let done = FADE_BLOCKS - self.fade_left;
+                for k in 0..BLOCK {
+                    let t = (done * BLOCK + k) as f32 / (FADE_BLOCKS * BLOCK) as f32;
+                    self.o_new[k] = self.o_old[k] * (1.0 - t) + self.o_new[k] * t;
+                }
+            }
+            self.fade_left -= 1;
+            if self.fade_left == 0 {
+                self.prev = None;
+            }
+        }
+        let dt = ticks() - t0;
+        self.work += dt;
+        self.worst = self.worst.max(dt);
+        self.blocks += 1;
+    }
+
+    fn draw(&mut self) {
+        let now = ulib::uptime_ms();
+        if now.saturating_sub(self.last_draw_ms) < 500 {
+            return;
+        }
+        self.last_draw_ms = now;
+        if self.blocks > 0 {
+            let us = |t: f64| t * 1e6 / self.f as f64;
+            let budget = 64.0 * 1e6 / 48000.0;
+            let avg = us(self.work as f64 / self.blocks as f64);
+            self.shown = (100.0 * avg / budget, 100.0 * us(self.worst as f64) / budget, self.peak_in, self.peak_out);
+            self.work = 0;
+            self.worst = 0;
+            self.blocks = 0;
+            self.peak_in = 0.0;
+            self.peak_out = 0.0;
+        }
+        print!("\x0c");
+        println!("rig: \"{}\"  ({})   {}", self.pkg.name, self.dir, if self.mute { "[MUDO]" } else { "" });
+        let name = self.boards.get(self.cur).and_then(|b| b.as_ref()).map_or("(nenhum board pronto)", |b| b.name.as_str());
+        println!("board {}/{}: {}", self.cur + 1, self.boards.len(), name);
+        println!();
+        println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA (Quantum?) " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
+        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de 64 = 1333 us)", self.shown.0, self.shown.1);
+        println!("perdas: entrada {}  saida {}", self.lost_in, self.lost_out);
+        println!();
+        for (i, b) in self.boards.iter().enumerate() {
+            println!("  {} {:>2}. {}{}", if i == self.cur { ">" } else { " " }, i + 1, self.pkg.boards[i].name, if b.is_none() { "   (PULADO: erro)" } else { "" });
+        }
+        for p in self.problems.iter().take(4) {
+            println!("! {p}");
+        }
+        println!();
+        println!("1/p anterior   2/n seguinte   3/m mudo   Menu volta");
+    }
+}
+
+impl App for Rig {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &[]
+    }
+
+    fn idle_ms(&self) -> u64 {
+        1
+    }
+
+    fn on_start(&mut self) {
+        ulib::rt(true); // cores 2 e 3 reservados ao audio
+        print!("\x0c");
+        println!("rig: pronto, {} boards", self.boards.len());
+    }
+
+    fn on_press(&mut self, pos: usize) {
+        match pos {
+            0 => self.step(-1),
+            1 => self.step(1),
+            2 => self.mute = !self.mute,
+            _ => {}
+        }
+    }
+
+    fn on_char(&mut self, c: u8) {
+        match c {
+            b'p' | b'P' => self.step(-1),
+            b'n' | b'N' => self.step(1),
+            b'm' | b'M' => self.mute = !self.mute,
+            _ => {}
+        }
+    }
+
+    fn on_exit(&mut self) {
+        ulib::rt(false);
+    }
+
+    fn on_tick(&mut self) -> bool {
+        let mut did = false;
+        // Entrada: quadros (L, R) -> o canal escolhido do pacote.
+        let use_right = self.pkg.input == 2;
+        loop {
+            match ulib::capture::read(&mut self.rd) {
+                Some(n) if n > 0 => {
+                    self.has_input = true;
+                    for k in 0..n {
+                        let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
+                        self.peak_in = self.peak_in.max(v.abs());
+                        if self.inq.len() < BLOCK * 64 {
+                            self.inq.push(v);
+                        } else {
+                            self.lost_in += 1;
+                        }
+                    }
+                    did = true;
+                    if n < 512 {
+                        break;
+                    }
+                }
+                Some(_) => break,
+                None => {
+                    self.has_input = false;
+                    break;
+                }
+            }
+        }
+        // Blocos completos: cadeia -> saida.
+        while self.inq.len() >= BLOCK {
+            let x: Vec<f32> = self.inq.drain(..BLOCK).collect();
+            self.process_block(&x);
+            if self.mute {
+                self.o_new.fill(0.0);
+            }
+            for k in 0..BLOCK {
+                let v = to_i24(self.o_new[k]);
+                self.peak_out = self.peak_out.max(self.o_new[k].abs());
+                self.wr[2 * k] = v;
+                self.wr[2 * k + 1] = v;
+            }
+            if ulib::audio_write(&self.wr) < BLOCK {
+                self.lost_out += 1;
+            }
+            did = true;
+        }
+        self.draw();
+        did
+    }
+}
+
+fn main() {
+    let mut sim_mode = false;
+    let mut dir: Option<String> = None;
+    let mut runs = 400usize;
+    for t in args().split(' ').filter(|t| !t.is_empty()) {
+        if t == "sim" {
+            sim_mode = true;
+        } else if let Some(v) = t.strip_prefix("n=") {
+            runs = v.parse().unwrap_or(400).clamp(10, 20000);
+        } else {
+            dir = Some(t.to_string());
+        }
+    }
+    let dir = dir.unwrap_or_else(find_package);
+    if sim_mode {
+        sim(&dir, runs);
+        println!("fim.");
+        return;
+    }
+    print!("\x0c");
+    println!("rig: montando o pacote de {dir} ...");
+    match load_package(&dir) {
+        Ok(l) => {
+            if l.boards.iter().all(|b| b.is_none()) {
+                println!("nenhum board pronto:");
+                for p in &l.problems {
+                    println!("  {p}");
+                }
+                ulib::sleep(4000);
+                return;
+            }
+            let mut rig = Rig::new(&dir, l);
+            app::run(&mut rig);
+        }
+        Err(e) => {
+            println!("ERRO: {e}");
+            println!("(o pacote fica em {dir}/rig.txt; veja docs/RIG.md)");
+            ulib::sleep(5000);
+        }
+    }
+}

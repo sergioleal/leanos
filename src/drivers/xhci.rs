@@ -268,7 +268,7 @@ const OUT_IOC_EVERY: u64 = 32; // evento a cada N pacotes de saida
 const FB_IOC_EVERY: u64 = 8; // evento a cada N leituras de feedback
 const AUDIO_CAP_RING: usize = 256; // anel da captura (255 pacotes = 32 ms)
 const CAP_FILL: u64 = 240; // pacotes pre-enfileirados na captura
-const CAP_IOC_EVERY: u64 = 8; // evento a cada N pacotes da captura
+const CAP_IOC_EVERY: u64 = 1; // evento em TODO pacote da captura: o rig precisa de todas as amostras (sem buracos)
 
 /// Entrada de audio isocrona (aparelho -> host): anel de pacotes IN lidos continuamente.
 struct CapStream {
@@ -592,7 +592,7 @@ impl Xhci {
         w64(op + CRCR, cmd.base as u64 + dma_off | 1);
 
         // Event ring: um segmento, descrito numa tabela (ERST) de 1 entrada.
-        let evt = EventRing { base: dma::alloc(128 * 16, 64), size: 128, dequeue: 0, cycle: 1 };
+        let evt = EventRing { base: dma::alloc(1024 * 16, 64), size: 1024, dequeue: 0, cycle: 1 };
         let erst = dma::alloc(16, 64);
         unsafe {
             write_volatile(erst as *mut u64, evt.base as u64 + dma_off);

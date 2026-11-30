@@ -84,6 +84,18 @@ if ($plgs.Count -gt 0) {
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
+# Pacote de demonstracao do rig (sdcard\files\rig\rig.txt, ja copiado acima): recebe os modelos e IRs
+# convertidos que ele cita (models\ nao vai ao git).
+$rigDir = Join-Path $stage 'rig'
+if (Test-Path (Join-Path $rigDir 'rig.txt')) {
+    foreach ($pair in @(@('models\nam\mesa.nbn', 'models'), @('models\ir\cab.nbi', 'ir'), @('models\ir\room.nbi', 'ir'))) {
+        $src = Join-Path $root $pair[0]
+        if (Test-Path $src) {
+            New-Item -ItemType Directory -Force (Join-Path $rigDir $pair[1]) | Out-Null
+            Copy-Item $src (Join-Path $rigDir (Join-Path $pair[1] (Split-Path $src -Leaf).ToLower()))
+        }
+    }
+}
 # O layout do estudio (DECK) ja esta dentro do leanos.img: nao vai ao cartao.
 Remove-Item (Join-Path $stage 'DECK') -Recurse -Force -ErrorAction SilentlyContinue
 Set-Content (Join-Path $stage 'leiame.txt') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
