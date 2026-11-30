@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verificador independente de FAT32 (para conferir o que o File Commander gravou).
 
-    python scripts/fat-check.py out/sd.img
+    python scripts/fat-check.py out/sd.img [--dates]   (--dates mostra a data de cada arquivo)
 
 Confere: BPB, cópias da FAT iguais, todas as correntes terminam e ficam dentro do volume,
 nenhum cluster em dois arquivos, tamanhos coerentes com as correntes, '.' e '..' das pastas,
@@ -13,6 +13,9 @@ Sai com código 1 se achar problema.
 """
 import struct
 import sys
+
+
+SHOW_DATES = "--dates" in sys.argv
 
 
 def u16(b, o): return struct.unpack_from("<H", b, o)[0]
@@ -146,6 +149,9 @@ def main(path):
             first = (u16(e, 20) << 16) | u16(e, 26)
             size = u32(e, 28)
             full = path.rstrip("/") + "/" + name
+            if SHOW_DATES:
+                d, t = u16(e, 24), u16(e, 22)
+                print(f"DATA {full} {1980 + (d >> 9):04d}-{(d >> 5) & 15:02d}-{d & 31:02d} {t >> 11:02d}:{(t >> 5) & 63:02d}")
             if name in (".", ".."):
                 want = dir_cluster if name == "." else (0 if parent_cluster == root else parent_cluster)
                 if first != want:
@@ -197,4 +203,5 @@ def main(path):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "out/sd.img"))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    sys.exit(main(args[0] if args else "out/sd.img"))

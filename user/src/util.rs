@@ -21,6 +21,15 @@ pub fn fmt_u32(buf: &mut [u8; 24], mut n: u32) -> &str {
     core::str::from_utf8(&buf[i..]).unwrap_or("")
 }
 
+/// Espera NÃO bloqueante: `None` = o processo ainda roda; `Some(codigo)` = terminou (ou não existe: 0).
+pub fn try_wait(pid: u64) -> Option<i64> {
+    match crate::syscall(crate::sys::WAIT, pid, 0) {
+        r if r == u64::MAX - 1 => None,
+        u64::MAX => Some(0),
+        code => Some(code as i64),
+    }
+}
+
 /// Contador de tempo de alta resolução (ticks do timer do ARM, EL0 pode ler).
 pub fn ticks() -> u64 {
     let t: u64;

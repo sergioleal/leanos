@@ -66,6 +66,21 @@ pub struct NewFile {
 }
 
 const EOC: u32 = 0x0FFF_FFFF;
+
+/// Quem diz a data/hora (formato FAT) das entradas novas. Sem relógio (testes de host) vale uma
+/// data fixa. O kernel registra `clock::fat_now` com `set_time_source`.
+static TIME_SOURCE: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+pub fn set_time_source(f: fn() -> (u16, u16)) {
+    TIME_SOURCE.store(f as usize, core::sync::atomic::Ordering::Relaxed);
+}
+
+fn fat_time() -> (u16, u16) {
+    match TIME_SOURCE.load(core::sync::atomic::Ordering::Relaxed) {
+        0 => (((2026 - 1980) << 9) | (11 << 5) | 28, 12 << 11), // 2026-11-28 12:00
+        f => (unsafe { core::mem::transmute::<usize, fn() -> (u16, u16)>(f) })(),
+    }
+}
 /// Quantos setores gravar por comando ao cartão (64 KiB).
 const CHUNK_SECTORS: u64 = 128;
 
@@ -657,9 +672,7 @@ impl<D: BlockDevice> Fat32<D> {
         let mut e = [0u8; 32];
         e[..11].copy_from_slice(name83);
         e[11] = attr;
-        // Data/hora fixas (o LeanOS ainda não tem relógio): 2026-11-28 12:00.
-        let date: u16 = ((2026 - 1980) << 9) | (11 << 5) | 28;
-        let time: u16 = 12 << 11;
+        let (date, time) = fat_time();
         for off in [14, 22] {
             e[off..off + 2].copy_from_slice(&time.to_le_bytes());
         }

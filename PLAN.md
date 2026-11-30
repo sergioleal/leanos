@@ -399,6 +399,13 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
+- **R2.11 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
+  edita no meio da linha (cursor sem apagar no console: SO/SI + `\x10`/`\x11`), tem `>`/`>>` para comandos internos
+  (`ulib::redirect`), `jobs`/`wait`/`fg` (`ulib::util::try_wait`) e `date`; relógio por software (`src/clock.rs`,
+  syscall `state` ops 4/5, hora guardada em `/state/clock.bin`) e as entradas novas do FAT levam a data/hora.
+  O fc marca vários arquivos (Insert/Espaço, `*`) com cópia/mover/apagar em lote e barra de progresso. Convenção
+  de teclas dos apps no `user/APPS.md`. `qemu-apps-test.ps1 -Only demo|reboot|virt` roda só uma fase.
+  Pendente: RTC de verdade, pipe (`|`) e redirecionar programas de `/bin`.
 - **R2.10 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
   lê e grava **nomes longos (VFAT)** (até 255 caracteres, caixa preservada; nomes 8.3 de uma caixa só usam os flags NT
   como o Windows) e compara os nomes **iguais**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Tudo do SO ficou
@@ -941,10 +948,6 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   reservado, fila de saída de poucos ms); o `rig` usa `lat=3` por padrão. `audio lat [ms]` no shell mede a latência
   escrita→leitura com um cabo saída L → entrada 1. Estimativa 8 a 10 ms; **falta medir no Pi** antes de decidir pelo
   kernel "appliance".
-  **Blocos menores e jitter (2026-11-30):** LOSP ganhou `BLOCK_IS_ARG`; NAM e IR (v2) aceitam blocos de 16 a 128
-  (NAM idêntico em qualquer bloco, testes no PC), `rig.txt` ganhou `block N` (`rigpkg` 11 testes) e o `rig` ganhou
-  `block=` e `jitter` (laço num core reservado com carga: piso de jitter do sistema). Meta de referência: 3 ms
-  de ponta a ponta (pedaleiras 1 a 3 ms), `docs/RIG.md` §7.1. **Falta medir no Pi:** `rig jitter`, `rig sim block=16`/`32`.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

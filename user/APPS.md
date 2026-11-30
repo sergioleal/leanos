@@ -79,6 +79,21 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
    (`src/drivers/deck_d6.rs`; o comentário lista a ordem das telas) e uma marca em `$checks`.
 4. Depois, no Pi 500.
 
+## Convenção de teclas (D6 = F-teclas)
+
+Todo app deve funcionar com e sem o D6, e a tecla n do D6 é a tecla Fn (veja acima). Para o usuário não ter
+de reaprender a cada app, siga a convenção:
+
+| Tecla do D6 / F | Função padrão |
+|---|---|
+| 15 (S-F3) | **Menu** (sai do app): o framework já trata |
+| 13 (S-F1) | **Voltar / cancelar** (fecha diálogo, sobe uma pasta); no teclado também Esc e Backspace |
+| 1 (F1) | **Ajuda**, quando o app tem |
+| Enter / "confirmar" | Enter no teclado; no D6, a tecla que o app rotula como Enter/OK |
+
+Teclas de ação (Copia, Ver...) ficam nas posições 1-12 como o app preferir, mas a **tecla de ajuda e as de
+Voltar/Menu não mudam de lugar**. Todo diálogo precisa de Voltar (cancela) e de uma tecla de confirmar.
+
 ## Estado do app (trocar de app sem perder nada)
 
 O framework guarda e restaura o estado sozinho: ao sair (Menu) chama `save_state`, ao abrir chama
@@ -212,7 +227,8 @@ Gerenciador de arquivos no estilo Norton Commander: dois painéis, ver (texto/he
 renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pelo teclado, com o mesmo mapa
 (tecla n do D6 = Fn): as oito primeiras são as do Norton (F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
 F6 Move, F7 Pasta, F8 Apaga) e as outras seis são a navegação (F9 Cima, F10 Baixo, F11 Enter, F12 Tab,
-S-F1 Voltar, S-F2 Pág, S-F3 Menu).
+S-F1 Voltar, S-F2 Pág, S-F3 Menu). **Marcar vários** (só no teclado): Insert ou Espaço marca/desmarca,
+`*` marca todos os arquivos; copiar, mover e apagar valem para todos os marcados, com contador e barra de progresso.
 Nomes longos e com a caixa preservada (até 255 caracteres; o fc opera nomes de até 95). Serve de exemplo de app grande:
 usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `fs` e as
 teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartão simulado com

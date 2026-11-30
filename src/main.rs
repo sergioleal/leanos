@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod arch;
 mod board;
+mod clock;
 mod console;
 mod drivers;
 mod fs;
@@ -117,6 +118,10 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     }
     // Segunda partição (exFAT) vira a pasta /DADOS (docs/STORE.md).
     println!("Dados      : {}", fs::init_dados());
+    fs::fat32::set_time_source(clock::fat_now); // as entradas novas do FAT levam a hora do relogio
+    clock::init(); // hora aproximada: compilacao ou a ultima guardada em /state/clock.bin
+    let (y, mo, d, h, mi, _) = clock::civil(clock::now());
+    println!("Relogio    : {y:04}-{mo:02}-{d:02} {h:02}:{mi:02} (use `date` no shell para acertar)");
 
     // --- Fase 7: USB -------------------------------------------------
     drivers::usb::init();

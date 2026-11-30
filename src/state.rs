@@ -69,6 +69,7 @@ pub fn clear(name: &str) {
 
 /// Grava no cartão o estado de todos os apps. Retorna quantos foram gravados.
 pub fn persist() -> Result<usize, &'static str> {
+    crate::clock::save(); // a hora vai junto (/state/clock.bin)
     let all: Vec<(String, Vec<u8>)> = STORE.lock(|s| s.clone());
     if all.is_empty() {
         return Ok(0);

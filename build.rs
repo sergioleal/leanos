@@ -15,6 +15,9 @@ fn main() {
     // Programas de usuário embutidos no kernel (compilados antes pelo scripts/build.ps1).
     let user = format!("{dir}/target/user/aarch64-unknown-none-softfloat/release");
     println!("cargo:rustc-env=USER_BIN_DIR={user}");
+    // Hora da compilacao: o relogio (src/clock.rs) comeca nela e so anda para frente.
+    let built = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    println!("cargo:rustc-env=LEANOS_BUILD_TIME={built}");
     // A lista vem dos arquivos de user/src/bin/*.rs: um programa novo entra sozinho no
     // /BIN embutido (e nos scripts, que leem a mesma pasta).
     let mut progs: Vec<String> = std::fs::read_dir(format!("{dir}/user/src/bin"))

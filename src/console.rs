@@ -223,6 +223,9 @@ impl Console {
         match ch {
             '\n' => self.newline(),
             '\r' => self.col = 0,
+            // Cursor para a esquerda / direita SEM apagar (edição de linha do shell).
+            '\u{10}' => self.col = self.col.saturating_sub(1),
+            '\u{11}' => self.col = (self.col + 1).min(self.cols.saturating_sub(1)),
             '\u{e}' => self.reverse = true,
             '\u{f}' => self.reverse = false,
             '\u{b}' => {

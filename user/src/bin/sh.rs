@@ -9,9 +9,10 @@
 //! (`'literal'`, `"com $variaveis"`, `\` escapa), comandos separados por `;`, `&&` e `||`,
 //! `test`, `for V in a b c do comando` (numa linha) e scripts (`source ARQ args` ou `ARQ.SH`).
 //! Na primeira abertura depois do boot roda o /init.sh, se existir.
+//! Redirecionamento: `comando > arq` e `>> arq` (só para comandos internos). Jobs: `cmd &`, `jobs`, `wait`, `fg`.
 //! Teclas: Tab completa (comandos, arquivos, variáveis; Tab de novo lista), Backspace apaga,
 //! setas cima/baixo navegam no histórico, Ctrl+C cancela a linha (e interrompe um script),
-//! Ctrl+L limpa a tela.
+//! Ctrl+L limpa a tela. Edição no meio da linha: setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del.
 #![no_std]
 #![no_main]
 
@@ -30,12 +31,16 @@ const DEPTH_MAX: usize = 4;
 /// Tamanho máximo de um script.
 const SCRIPT_MAX: usize = 4096;
 const STATE_VERSION: u32 = 2;
+/// Saída capturada de um comando com `>`/`>>` (até esse tamanho) e arquivo lido para o `>>`.
+const CAP_MAX: usize = 8 * 1024;
+const APPEND_MAX: usize = 24 * 1024;
+const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 33] = [
+const BUILTINS: [&str; 37] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
-    "mkdir", "rm", "mv", "cp", "touch", "write",
+    "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg",
 ];
 
 #[derive(Clone, Copy)]
@@ -81,6 +86,9 @@ struct Shell {
     /// Código de saída do último comando ($?).
     status: i32,
     depth: usize,
+    /// Programas em segundo plano (pid, nome).
+    jobs: [(u64, Text<16>); MAX_JOBS],
+    njobs: usize,
 }
 
 /// Próxima tecla do teclado. A tecla Menu do D6 (padrão do framework) vira o código 0xFE.
@@ -130,6 +138,75 @@ fn alloc_join(dir: &str, name: &str) -> Text<256> {
     }
     t.push_str(name);
     t
+}
+
+/// Anda o cursor `n` colunas para a direita (`right`) ou para a esquerda, SEM apagar (\x11 / \x10).
+fn cursor(right: bool, n: usize) {
+    for _ in 0..n {
+        print!("{}", if right { "\x11" } else { "\x10" });
+    }
+}
+
+/// Insere o caractere `c` na posição `pos` da linha.
+fn insert_at(line: &mut Text<LINE>, pos: usize, c: u8) {
+    let s = line.as_str();
+    let mut t = Text::<LINE>::new();
+    t.push_str(&s[..pos]);
+    t.push_str(core::str::from_utf8(&[c]).unwrap_or("?"));
+    t.push_str(&s[pos..]);
+    *line = t;
+}
+
+/// Tira o caractere da posição `pos`.
+fn remove_at(line: &mut Text<LINE>, pos: usize) {
+    let s = line.as_str();
+    let mut t = Text::<LINE>::new();
+    t.push_str(&s[..pos]);
+    t.push_str(&s[pos + 1..]);
+    *line = t;
+}
+
+/// Reescreve o resto da linha a partir do cursor (mais `extra` espaços para apagar o que sobrou) e
+/// volta o cursor para onde estava.
+fn redraw_tail(line: &Text<LINE>, pos: usize, extra: usize) {
+    let tail = &line.as_str()[pos..];
+    print!("{tail}");
+    for _ in 0..extra {
+        print!(" ");
+    }
+    cursor(false, tail.len() + extra);
+}
+
+/// Separa `comando > arquivo` / `comando >> arquivo` (fora de aspas). Retorna (comando, Some((append, arquivo))).
+fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
+    if seg.trim_start().starts_with("for ") {
+        return (seg, None);
+    }
+    let b = seg.as_bytes();
+    let (mut quote, mut i) = (0u8, 0usize);
+    while i < b.len() {
+        let c = b[i];
+        if quote != 0 {
+            if c == quote {
+                quote = 0;
+            } else if c == b'\\' && quote == b'"' {
+                i += 1;
+            }
+        } else {
+            match c {
+                b'\'' | b'"' => quote = c,
+                b'\\' => i += 1,
+                b'>' => {
+                    let append = b.get(i + 1) == Some(&b'>');
+                    let target = &seg[i + if append { 2 } else { 1 }..];
+                    return (seg[..i].trim_end(), Some((append, target.trim())));
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    (seg, None)
 }
 
 fn valid_name(n: &str) -> bool {
@@ -184,6 +261,8 @@ impl Shell {
             nargs: 0,
             status: 0,
             depth: 0,
+            jobs: [(0, Text::new()); MAX_JOBS],
+            njobs: 0,
         };
         sh.cwd.push_str("/");
         sh.set_var("PATH", "/bin");
@@ -345,12 +424,15 @@ impl Shell {
     }
 
     /// Lê uma linha. `main` = a linha de comando do shell (prompt, histórico e Tab); senão é um
-    /// `read` de script (mostra `prompt` e não tem histórico nem Tab).
+    /// `read` de script (mostra `prompt` e não tem histórico nem Tab). A linha pode ser editada no meio:
+    /// o cursor anda com as setas/Home/End e as letras entram onde ele está.
     fn edit_line(&mut self, main: bool, prompt: &str) -> Text<LINE> {
         let mut line = Text::<LINE>::new();
+        let mut pos = 0usize; // onde está o cursor dentro da linha
         let mut hist_pos = self.hist_count; // "depois do último" = linha nova
         let mut tabs = 0u32; // Tabs seguidos (o segundo lista as opções)
         if main {
+            self.report_jobs();
             self.prompt();
         } else {
             print!("{prompt}");
@@ -371,13 +453,45 @@ impl Shell {
                     return line;
                 }
                 b'\t' if main => {
+                    // O Tab completa no fim da linha: leva o cursor até lá.
+                    cursor(true, line.len() - pos);
                     self.complete(&mut line, tabs);
                     tabs += 1;
+                    pos = line.len();
                 }
                 0x08 | 0x7F => {
-                    if line.pop() {
-                        print!("\x08");
+                    if pos > 0 {
+                        remove_at(&mut line, pos - 1);
+                        pos -= 1;
+                        cursor(false, 1);
+                        redraw_tail(&line, pos, 1);
                     }
+                }
+                ulib::KEY_DEL => {
+                    if pos < line.len() {
+                        remove_at(&mut line, pos);
+                        redraw_tail(&line, pos, 1);
+                    }
+                }
+                ulib::KEY_LEFT => {
+                    if pos > 0 {
+                        pos -= 1;
+                        cursor(false, 1);
+                    }
+                }
+                ulib::KEY_RIGHT => {
+                    if pos < line.len() {
+                        pos += 1;
+                        cursor(true, 1);
+                    }
+                }
+                ulib::KEY_HOME | 1 => {
+                    cursor(false, pos);
+                    pos = 0;
+                }
+                ulib::KEY_END | 5 => {
+                    cursor(true, line.len() - pos);
+                    pos = line.len();
                 }
                 3 => {
                     // Ctrl+C: desiste da linha.
@@ -390,6 +504,7 @@ impl Shell {
                     print!("\x0c");
                     self.prompt();
                     print!("{}", line.as_str());
+                    pos = line.len();
                 }
                 key @ (ulib::KEY_UP | ulib::KEY_DOWN) if main && self.hist_count > 0 => {
                     let oldest = self.hist_count.saturating_sub(HIST);
@@ -398,16 +513,20 @@ impl Shell {
                     } else {
                         (hist_pos + 1).min(self.hist_count)
                     };
-                    // Apaga o que está na tela e mostra a linha do histórico.
+                    // Apaga o que está na tela (do fim para o começo) e mostra a linha do histórico.
+                    cursor(true, line.len() - pos);
                     for _ in 0..line.len() {
                         print!("\x08");
                     }
                     line = if hist_pos < self.hist_count { self.history[hist_pos % HIST] } else { Text::new() };
                     print!("{}", line.as_str());
+                    pos = line.len();
                 }
                 c if (b' '..0x7F).contains(&c) && line.len() < LINE => {
-                    line.push_str(core::str::from_utf8(&[c]).unwrap_or("?"));
+                    insert_at(&mut line, pos, c);
+                    pos += 1;
                     print!("{}", c as char);
+                    redraw_tail(&line, pos, 0);
                 }
                 _ => {}
             }
@@ -585,7 +704,12 @@ impl Shell {
                 _ => true,
             };
             if run && !seg.trim().is_empty() {
-                if let Flow::Exit(c) = self.run_simple(seg.trim(), background && op == Op::End) {
+                let (cmd, redir) = split_redirect(seg.trim());
+                let flow = match redir {
+                    Some((append, target)) => self.run_redirected(cmd, target, append),
+                    None => self.run_simple(cmd, background && op == Op::End),
+                };
+                if let Flow::Exit(c) = flow {
                     return Flow::Exit(c);
                 }
             }
@@ -595,6 +719,104 @@ impl Shell {
             prev = op;
             rest = remainder;
         }
+    }
+
+    /// `comando > arq` / `comando >> arq`: roda o comando INTERNO guardando o que ele imprime e grava no
+    /// arquivo. (Programas de /bin escrevem direto na tela e não podem ser redirecionados.)
+    fn run_redirected(&mut self, cmd: &str, target: &str, append: bool) -> Flow {
+        static mut CAP: [u8; CAP_MAX] = [0; CAP_MAX];
+        static mut OLD: [u8; APPEND_MAX] = [0; APPEND_MAX];
+        let target = self.expand(target);
+        let target = target.as_str().trim();
+        let first = self.expand(cmd);
+        let word = first.as_str().split_whitespace().next().unwrap_or("");
+        if target.is_empty() || word.is_empty() {
+            println!("uso: comando > arquivo   (ou >> para acrescentar)");
+            self.status = 1;
+            return Flow::Next;
+        }
+        if !BUILTINS.contains(&word) && !word.contains('=') {
+            println!("{word}: o redirecionamento so vale para comandos internos (ls, cat, echo, ps, set...)");
+            self.status = 1;
+            return Flow::Next;
+        }
+        let path = self.resolve(target);
+        ulib::redirect::start(unsafe { &mut *(&raw mut CAP) });
+        let flow = self.run_simple(cmd, false);
+        let n = ulib::redirect::stop();
+        let cap = unsafe { &*(&raw const CAP) };
+        let ok = if append {
+            let old = unsafe { &mut *(&raw mut OLD) };
+            let have = if ulib::fs::stat(path.as_str()).is_some() { ulib::read_file(path.as_str(), old).unwrap_or(0) } else { 0 };
+            if have + n > APPEND_MAX {
+                println!(">>: arquivo grande demais ({APPEND_MAX} bytes no maximo)");
+                false
+            } else {
+                old[have..have + n].copy_from_slice(&cap[..n]);
+                ulib::fs::write(path.as_str(), &old[..have + n])
+            }
+        } else {
+            ulib::fs::write(path.as_str(), &cap[..n])
+        };
+        if !ok {
+            let mut e = [0u8; 96];
+            println!("{}: {}", target, ulib::fs::error(&mut e));
+            self.status = 1;
+        }
+        flow
+    }
+
+    /// Avisa dos programas em segundo plano que terminaram (sem esperar os que ainda rodam).
+    fn report_jobs(&mut self) {
+        let mut i = 0;
+        while i < self.njobs {
+            let (pid, name) = self.jobs[i];
+            match ulib::util::try_wait(pid) {
+                Some(code) => {
+                    println!("[{pid}] {} terminou (codigo {code})", name.as_str());
+                    self.jobs.copy_within(i + 1..self.njobs, i);
+                    self.njobs -= 1;
+                }
+                None => i += 1,
+            }
+        }
+    }
+
+    /// jobs: lista os programas em segundo plano. wait [PID] / fg [PID]: espera terminar.
+    fn cmd_jobs(&mut self, cmd: &str, rest: &str) -> bool {
+        if cmd == "jobs" {
+            self.report_jobs();
+            for (pid, name) in &self.jobs[..self.njobs] {
+                println!("[{pid}] {} rodando", name.as_str());
+            }
+            return true;
+        }
+        let only: Option<u64> = rest.trim().parse().ok();
+        if !rest.trim().is_empty() && only.is_none() {
+            println!("uso: {cmd} [PID]");
+            return false;
+        }
+        let mut last = 0i64;
+        while self.njobs > 0 {
+            let (pid, name) = self.jobs[0];
+            if only.is_some_and(|p| p != pid) {
+                // Só esse: se não é o primeiro, procura.
+                let Some(i) = self.jobs[..self.njobs].iter().position(|j| Some(j.0) == only) else {
+                    println!("{cmd}: nao ha job {}", only.unwrap_or(0));
+                    return false;
+                };
+                self.jobs.swap(0, i);
+                continue;
+            }
+            last = ulib::wait(pid).unwrap_or(0);
+            println!("[{pid}] {} terminou (codigo {last})", name.as_str());
+            self.jobs.copy_within(1..self.njobs, 0);
+            self.njobs -= 1;
+            if only.is_some() {
+                break;
+            }
+        }
+        last == 0
     }
 
     /// Um comando simples: atribuição, `for`, comando interno ou programa.
@@ -729,6 +951,8 @@ impl Shell {
             "poweroff" => ulib::poweroff(),
             "exit" => return Flow::Exit(rest.parse().unwrap_or(self.status)),
             "mkdir" | "touch" | "rm" | "mv" | "cp" | "write" => self.cmd_files(cmd, rest),
+            "date" => cmd_date(rest),
+            "jobs" | "wait" | "fg" => self.cmd_jobs(cmd, rest),
             "set" | "env" => self.cmd_set(rest),
             "unset" => {
                 for name in rest.split_whitespace() {
@@ -1046,6 +1270,10 @@ impl Shell {
     fn after_spawn(&mut self, cmd: &str, pid: u64, background: bool) -> Flow {
         if background {
             println!("[{pid}] {cmd} em segundo plano");
+            if self.njobs < MAX_JOBS {
+                self.jobs[self.njobs] = (pid, Text::from_str(cmd));
+                self.njobs += 1;
+            }
             self.status = 0;
             return Flow::Next;
         }
@@ -1066,6 +1294,38 @@ impl Shell {
     }
 }
 
+/// date: mostra a hora; `date AAAA-MM-DD HH:MM[:SS]` acerta o relógio (a hora vale só aproximadamente).
+fn cmd_date(rest: &str) -> bool {
+    let show = |t: u64| {
+        let (y, mo, d, h, mi, s) = ulib::clock::civil(t);
+        println!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}");
+    };
+    if rest.is_empty() {
+        show(ulib::clock::now());
+        return true;
+    }
+    // AAAA-MM-DD HH:MM[:SS]
+    let parse = |s: &str| -> Option<u64> {
+        let (date, time) = s.split_once(' ')?;
+        let mut d = date.split('-').map(|x| x.parse::<u32>().ok());
+        let mut t = time.trim().split(':').map(|x| x.parse::<u32>().ok());
+        let (y, mo, da) = (d.next()??, d.next()??, d.next()??);
+        let (h, mi) = (t.next()??, t.next()??);
+        let sec = t.next().flatten().unwrap_or(0);
+        ulib::clock::from_civil(y, mo, da, h, mi, sec)
+    };
+    match parse(rest.trim()) {
+        Some(t) if ulib::clock::set(t) => {
+            show(ulib::clock::now());
+            true
+        }
+        _ => {
+            println!("uso: date  |  date AAAA-MM-DD HH:MM[:SS]");
+            false
+        }
+    }
+}
+
 fn help() {
     println!("Comandos:");
     println!("  ls [DIR]      lista um diretorio        cd [DIR]     muda de diretorio (sem DIR: $HOME)");
@@ -1078,6 +1338,8 @@ fn help() {
     println!("  audio [S] [HZ] toca uma senoide pela saida USB (S segundos, HZ Hz); audio info = estado");
     println!("  audio lat [MS] mede a latencia escrita->leitura (cabo saida L -> entrada 1); MS = adiantamento (0 = normal)");
     println!("  mkdir DIR   touch ARQ   rm [-r] ARQ   mv ORIG DEST   cp ORIG DEST   write ARQ texto");
+    println!("  cmd > arq   cmd >> arq   grava/acrescenta a saida de um comando INTERNO     jobs   wait [PID]   fg [PID]");
+    println!("  date [AAAA-MM-DD HH:MM[:SS]]   mostra ou acerta a hora (guardada ao reiniciar; vale so aproximadamente)");
     println!("  exit [N]      volta ao menu (ou termina um script com codigo N)");
     println!("Nomes de arquivo: caixa conta (Leia.txt e leia.txt sao diferentes), ate 255 caracteres.");
     println!("Variaveis e scripts:");

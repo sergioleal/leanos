@@ -53,7 +53,7 @@ pub const SYS_DISPLAY: u64 = 22;
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
-/// no cartão (retorna quantos).
+/// no cartão (retorna quantos); 4 lê o relógio (segundos unix); 5 acerta o relógio (x1 = segundos unix).
 pub const SYS_STATE: u64 = 24;
 /// nic(op, ...): placa de rede crua para a biblioteca /LIB/NET (veja src/net). Um processo por vez.
 /// 0 abre (exclusivo); 1 fecha; 2 info (buf x1, len x2): texto com a placa e o MAC; 3 recv (buf x1,
@@ -546,6 +546,11 @@ fn sys_state(f: &TrapFrame) -> u64 {
             0
         }
         3 => crate::state::persist().map_or(ERR, |n| n as u64),
+        4 => crate::clock::now(),
+        5 => {
+            crate::clock::set(f.x[1] as u64);
+            0
+        }
         _ => ERR,
     }
 }

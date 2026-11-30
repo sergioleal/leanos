@@ -279,7 +279,33 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     // Estado dos apps: abrir de novo restaura (STP 14 apagar, 15 menu, 16 fc, 17 apagar, 18 menu,
     // 19 calculadora).
     (15, 5),  // menu: abre o File Commander de novo (o visualizador volta aberto)
-    (16, 14), // fc: Menu
+    // File Commander, 2a sessao (o visualizador voltou aberto): fecha e testa MARCAR VARIOS. Valores
+    // >= 0x20 nao sao teclas do D6: o roteiro injeta esse caractere no teclado (0x84 = Home, 0x20 =
+    // Espaco = marca, 0x2A = '*'). A raiz do cartao de teste tem /0lote (a.txt b.txt c.txt) e
+    // /1destino (vazia), as duas primeiras pastas da lista.
+    (16, 12),  // Voltar: fecha o visualizador
+    (16, 11),  // Tab: painel esquerdo (o direito era o ativo quando o fc fechou)
+    (16, 0x84), // Home: painel esquerdo no topo (0lote)
+    (16, 10),  // Enter: entra em /0lote
+    (16, 9),   // baixo: a.txt
+    (16, 0x20), // marca a.txt (e desce)
+    (16, 0x20), // marca b.txt (e desce)
+    (16, 11),  // Tab: painel direito
+    (16, 12),  // Voltar: o direito sobe para "/"
+    (16, 0x84), // Home: 0lote
+    (16, 9),   // baixo: 1destino
+    (16, 10),  // Enter: o direito entra em /1destino
+    (16, 11),  // Tab: painel esquerdo (/0lote)
+    (16, 4),   // Copia os marcados (para /1destino)
+    (16, 10),  // Enter
+    (16, 0x20), // marca c.txt
+    (16, 5),   // Move o marcado (c.txt) para /1destino
+    (16, 10),  // Enter
+    (16, 11),  // Tab: painel direito (/1destino: a, b, c)
+    (16, 0x2A), // '*': marca todos os arquivos
+    (16, 7),   // Apaga os marcados
+    (16, 10),  // Enter: sim
+    (16, 14),  // Menu: sai
     (18, 0),  // menu: abre a Calculadora de novo
     (19, 10), // calculadora: Menu
     // Modo gráfico: abre o app de exemplo (biblioteca /LIB/GFX) e o deixa rodando; a tela final
@@ -298,9 +324,13 @@ pub extern "C" fn demo_thread(_: usize) {
             crate::task::ksleep(100);
         }
         crate::task::ksleep(1200);
-        push_event(pos, true);
-        crate::task::ksleep(80);
-        push_event(pos, false);
+        if pos >= 0x20 {
+            crate::input::push(pos); // caractere do teclado (veja o roteiro acima)
+        } else {
+            push_event(pos, true);
+            crate::task::ksleep(80);
+            push_event(pos, false);
+        }
     }
     // Fim do roteiro: grava o estado dos apps no cartao (o menu faz isso ao reiniciar).
     crate::task::ksleep(1500);

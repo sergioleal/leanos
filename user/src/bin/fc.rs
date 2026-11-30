@@ -5,6 +5,8 @@
 //! e as oito primeiras são as do Norton Commander: F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
 //! F6 Move, F7 Pasta, F8 Apaga. As outras seis são a navegação: F9 Cima, F10 Baixo, F11 Enter, F12 Tab
 //! (troca de painel), S-F1 Voltar (sobe), S-F2 Pág (desce uma página; no fim volta ao topo), S-F3 Menu.
+//! Marcar vários: Insert ou Espaço marca/desmarca (e desce), `*` marca/desmarca todos os arquivos; copiar,
+//! mover e apagar valem para TODOS os marcados (o D6 não tem tecla de marcar: use o teclado).
 //! O teclado ainda tem as setas, PgUp/PgDn/Home/End, Tab, Enter, Backspace, Del (apagar), `?` (ajuda),
 //! `r` (atualizar) e `q` (sai).
 //!
@@ -20,7 +22,7 @@ use ulib::app::{self, App};
 use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
 use ulib::{print, println};
-use ulib::{KEY_DEL, KEY_DOWN, KEY_END, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
+use ulib::{KEY_DEL, KEY_DOWN, KEY_END, KEY_HOME, KEY_INS, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
 
 ulib::entry!(main);
 
@@ -132,9 +134,11 @@ struct Entry {
     dir: bool,
     up: bool,
     size: u32,
+    /// Marcado (Insert/Espaço) para copiar, mover ou apagar em lote.
+    tag: bool,
 }
 
-const EMPTY_ENTRY: Entry = Entry { name: Text::new(), long: false, dir: false, up: false, size: 0 };
+const EMPTY_ENTRY: Entry = Entry { name: Text::new(), long: false, dir: false, up: false, size: 0, tag: false };
 
 struct Panel {
     path: Path,
@@ -166,7 +170,7 @@ impl Panel {
         if !self.at_root() {
             let mut name = Text::<NAME_MAX>::new();
             name.push_str("..");
-            self.entries[0] = Entry { name, long: false, dir: true, up: true, size: 0 };
+            self.entries[0] = Entry { name, long: false, dir: true, up: true, size: 0, tag: false };
             self.n = 1;
         }
         let first = self.n;
@@ -180,7 +184,7 @@ impl Panel {
             let full = name.trim_end_matches('/');
             let mut t = Text::<NAME_MAX>::new();
             t.push_str(full);
-            self.entries[self.n] = Entry { name: t, long: full.len() > NAME_MAX, dir, up: false, size: size.parse().unwrap_or(0) };
+            self.entries[self.n] = Entry { name: t, long: full.len() > NAME_MAX, dir, up: false, size: size.parse().unwrap_or(0), tag: false };
             self.n += 1;
         }
         // Pastas primeiro, depois por nome (insertion sort: poucos itens).
@@ -220,6 +224,30 @@ impl Panel {
     fn move_sel(&mut self, delta: isize) {
         self.sel = (self.sel as isize + delta).clamp(0, self.n.max(1) as isize - 1) as usize;
         self.clamp();
+    }
+
+    /// Quantas entradas estão marcadas.
+    fn tagged(&self) -> usize {
+        self.entries[..self.n].iter().filter(|e| e.tag).count()
+    }
+
+    /// Marca/desmarca a entrada atual (não o ".." nem nomes grandes demais) e desce.
+    fn toggle_tag(&mut self) {
+        let i = self.sel;
+        if i < self.n && !self.entries[i].up && !self.entries[i].long {
+            self.entries[i].tag = !self.entries[i].tag;
+        }
+        self.move_sel(1);
+    }
+
+    /// `*`: se todos os arquivos já estão marcados, desmarca tudo; senão marca todos os arquivos.
+    fn toggle_all(&mut self) {
+        let files = self.entries[..self.n].iter().filter(|e| !e.up && !e.dir && !e.long).count();
+        let marked = self.entries[..self.n].iter().filter(|e| e.tag && !e.dir).count();
+        let on = marked < files;
+        for e in self.entries[..self.n].iter_mut() {
+            e.tag = on && !e.up && !e.dir && !e.long;
+        }
     }
 
     fn current(&self) -> Option<&Entry> {
@@ -276,6 +304,7 @@ enum K {
     Rename,
     Mkdir,
     Delete,
+    Tag,
     Help,
     /// Desce uma página; no fim da lista volta ao topo (a única tecla de página do D6).
     Page,
@@ -292,6 +321,7 @@ fn map_char(c: u8) -> K {
         KEY_END => K::End,
         KEY_LEFT | KEY_RIGHT | b'\t' => K::Tab,
         KEY_DEL => K::Delete,
+        KEY_INS => K::Tag,
         b'\n' | b'\r' => K::Enter,
         0x08 | 0x7F => K::Backspace,
         0x1B => K::Esc,
@@ -340,6 +370,10 @@ struct Fc {
     label: &'static str,
     overwrite: bool,
     asking_overwrite: bool,
+    /// Operação em lote (itens marcados): quantos e qual está sendo feito.
+    batch: bool,
+    batch_n: usize,
+    batch_i: usize,
     msg: Text<W>,
     free: Option<(u64, u64)>,
     view: View,
@@ -360,6 +394,9 @@ impl Fc {
             label: "",
             overwrite: false,
             asking_overwrite: false,
+            batch: false,
+            batch_n: 0,
+            batch_i: 0,
             msg: Text::new(),
             free: None,
             view: View { path: Path::new(), len: 0, hex: false, top: 0, nlines: 0, truncated: false },
@@ -450,6 +487,8 @@ impl Fc {
                     p.move_sel(ROWS as isize - 1);
                 }
             }
+            K::Tag | K::Char(b' ') => self.panels[a].toggle_tag(),
+            K::Char(b'*') => self.panels[a].toggle_all(),
             K::Char(b'r' | b'R') => {
                 self.reload_all();
                 self.say("Atualizado.");
@@ -523,6 +562,26 @@ impl Fc {
         self.overwrite = false;
         self.asking_overwrite = false;
         self.msg.clear();
+        self.batch = false;
+        let tagged = self.panels[a].tagged();
+        if tagged > 0 && matches!(op, Op::Copy | Op::Move | Op::Delete) {
+            // Lote: vale para todos os marcados (o destino é uma PASTA: a do outro painel por padrão).
+            self.batch = true;
+            self.batch_n = tagged;
+            match op {
+                Op::Delete => {
+                    let _ = write!(self.msg, "Apagar {tagged} itens marcados?");
+                    self.mode = Mode::Confirm;
+                }
+                _ => {
+                    self.label = if op == Op::Copy { "Copiar marcados para (pasta)" } else { "Mover marcados para (pasta)" };
+                    self.input.clear();
+                    self.input.push_str(self.panels[a ^ 1].path.as_str());
+                    self.mode = Mode::Prompt;
+                }
+            }
+            return;
+        }
         if op == Op::Mkdir {
             self.label = "Nova pasta";
             self.input.clear();
@@ -623,6 +682,9 @@ impl Fc {
 
     fn run_op(&mut self) {
         let a = self.active;
+        if self.batch {
+            return self.run_batch();
+        }
         match self.op {
             Op::Mkdir => {
                 let path = join(self.panels[a].path.as_str(), self.input.as_str());
@@ -650,6 +712,97 @@ impl Fc {
             }
             Op::None => {}
         }
+    }
+
+    /// Copia, move ou apaga TODOS os itens marcados do painel ativo.
+    fn run_batch(&mut self) {
+        let a = self.active;
+        let op = self.op;
+        let dir = Path::from_str(self.input.as_str());
+        let n = self.panels[a].n;
+        if op != Op::Delete {
+            // O destino tem de ser uma pasta que existe.
+            if !matches!(ulib::fs::stat(dir.as_str()), Some((_, true))) {
+                self.err("o destino precisa ser uma pasta que existe");
+                return self.end_batch(false, "");
+            }
+            // Algum item já existe lá? Pergunta uma vez se pode sobrescrever tudo.
+            if !self.overwrite {
+                let mut clash = 0;
+                for i in 0..n {
+                    let e = self.panels[a].entries[i];
+                    if e.tag && ulib::fs::stat(join(dir.as_str(), e.name.as_str()).as_str()).is_some() {
+                        clash += 1;
+                    }
+                }
+                if clash > 0 {
+                    self.msg.clear();
+                    let _ = write!(self.msg, "{clash} item(ns) ja existe(m) em {}. Sobrescrever?", dir.as_str());
+                    self.asking_overwrite = true;
+                    self.mode = Mode::Confirm;
+                    return;
+                }
+            }
+        }
+        self.mode = Mode::Normal;
+        let (mut done, mut ok) = (0usize, true);
+        for i in 0..n {
+            let e = self.panels[a].entries[i];
+            if !e.tag {
+                continue;
+            }
+            self.batch_i = done + 1;
+            let src = join(self.panels[a].path.as_str(), e.name.as_str());
+            let dst = join(dir.as_str(), e.name.as_str());
+            ok = match op {
+                Op::Copy => self.copy_tree(&src, &dst, 0),
+                Op::Move => {
+                    let mut ok = true;
+                    if src.as_str() == dst.as_str() {
+                        ok = self.err("origem e destino sao iguais");
+                    } else if self.overwrite {
+                        match ulib::fs::stat(dst.as_str()) {
+                            Some((_, true)) => ok = self.err("o destino e uma pasta"),
+                            Some(_) => ok = ulib::fs::remove(dst.as_str()) || self.fail(),
+                            None => {}
+                        }
+                    }
+                    self.progress("Movendo", &src);
+                    ok && (ulib::fs::rename(src.as_str(), dst.as_str()) || self.fail())
+                }
+                _ => self.remove_tree(&src, 0),
+            };
+            if !ok {
+                break;
+            }
+            done += 1;
+        }
+        self.dst = dir;
+        let (what, one) = match op {
+            Op::Copy => ("Copiados", "Copiado"),
+            Op::Move => ("Movidos", "Movido"),
+            _ => ("Apagados", "Apagado"),
+        };
+        let mut m = Text::<64>::new();
+        let _ = if done == 1 { write!(m, "{one} 1 item.") } else { write!(m, "{what} {done} itens.") };
+        self.end_batch(ok, m.as_str());
+    }
+
+    /// Fim de um lote: limpa as marcas, relê os painéis e mostra o resultado.
+    fn end_batch(&mut self, ok: bool, done: &str) {
+        for p in self.panels.iter_mut() {
+            for e in p.entries[..p.n].iter_mut() {
+                e.tag = false;
+            }
+        }
+        self.batch = false;
+        self.batch_n = 0;
+        self.mode = Mode::Normal;
+        self.op = Op::None;
+        if ok {
+            self.say(done);
+        }
+        self.reload_all();
     }
 
     /// Se o destino já existe e ainda não foi autorizado, pergunta. Retorna true se deve parar.
@@ -698,7 +851,18 @@ impl Fc {
 
     fn progress(&mut self, verb: &str, path: &Path) {
         self.msg.clear();
-        let _ = write!(self.msg, "{verb} {}...", base(path.as_str()));
+        if self.batch_n > 0 {
+            // Lote: "[3/10] Copiando nome  [#####-----]".
+            let (i, n) = (self.batch_i, self.batch_n);
+            let filled = (i.saturating_sub(1) * 10) / n.max(1);
+            let _ = write!(self.msg, "[{i}/{n}] {verb} {}  [", base(path.as_str()));
+            for k in 0..10 {
+                let _ = self.msg.write_str(if k < filled { "#" } else { "-" });
+            }
+            let _ = self.msg.write_str("]");
+        } else {
+            let _ = write!(self.msg, "{verb} {}...", base(path.as_str()));
+        }
         self.draw();
     }
 
@@ -880,6 +1044,9 @@ impl Fc {
         if p.truncated {
             let _ = write!(t, "  (lista cortada em {MAXE})");
         }
+        if p.tagged() > 0 {
+            let _ = write!(t, "  [{} marcados]", p.tagged());
+        }
         pad(&mut t, 44);
         match self.free {
             Some((f, tot)) => {
@@ -959,7 +1126,7 @@ impl Fc {
             } else {
                 cut.push_str(shown);
             }
-            let _ = write!(inner, " {:<24}{:>11}", cut.as_str(), size.as_str());
+            let _ = write!(inner, "{}{:<24}{:>11}", if e.tag { "*" } else { " " }, cut.as_str(), size.as_str());
         }
         pad(&mut inner, PW - 2);
         if idx == p.sel && idx < p.n {
@@ -1041,7 +1208,7 @@ impl Fc {
     }
 
     fn draw_help(&self) {
-        const HELP: [&str; 20] = [
+        const HELP: [&str; 21] = [
             " File Commander - ajuda",
             "",
             " As teclas do D6 e as F-teclas sao as mesmas (tecla n do D6 = Fn). Como no Norton Commander:",
@@ -1051,7 +1218,8 @@ impl Fc {
             "   S-F2 Pag (desce uma pagina; no fim volta ao topo)   S-F3 Menu (sai)",
             "",
             " So no teclado: setas, PgUp, PgDn, Home, End, Tab, Enter, Backspace (sobe), Del (apaga),",
-            "   ? (esta ajuda), r (atualiza), q (sai).",
+            "   ? (esta ajuda), r (atualiza), q (sai). Insert ou Espaco marca/desmarca; * marca todos os arquivos:",
+            "   copiar, mover e apagar valem para todos os marcados (so no teclado; o D6 nao tem tecla de marcar).",
             "",
             " Enter abre pasta, roda programa (em /bin) ou mostra o arquivo.",
             " Copiar e mover vao para o outro painel (o campo de nome pode ser editado).",

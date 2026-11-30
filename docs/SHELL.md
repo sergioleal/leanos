@@ -9,6 +9,7 @@ D6 só tem a tecla Menu (15 = Shift+F3).
 |---|---|
 | Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** |
 | Setas cima/baixo | histórico (8 linhas, guardado no estado do app) |
+| Setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
 | Backspace | apaga |
 | Ctrl+C | cancela a linha (ou interrompe um script) |
 | Ctrl+L | limpa a tela |
@@ -26,6 +27,25 @@ Especiais: `$?` (código do último comando), `$#` (nº de argumentos do script)
 argumentos), `$PWD`. Já existem `PATH=/bin` (pastas separadas por `:`, onde o shell procura programas e
 `nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 24 variáveis;
 valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sair do shell e a reiniciar.
+
+## Redirecionamento e jobs
+
+```
+ls > lista.txt        grava a saída do comando (só comandos INTERNOS: ls, cat, echo, ps, set, date...)
+echo mais >> lista.txt   acrescenta (até 24 KiB no arquivo)
+hello &               roda em segundo plano
+jobs                  lista os que ainda rodam (e avisa os que terminaram)
+wait [PID]  fg [PID]  espera um (ou todos) terminar
+```
+
+Os programas de `/bin` escrevem direto na tela: `programa > arq` é recusado com um aviso. Ao voltar ao prompt,
+o shell avisa dos jobs que terminaram (`[pid] nome terminou (codigo N)`). Pipe (`|`) ainda não existe.
+
+## Hora e data
+
+`date` mostra a hora; `date AAAA-MM-DD HH:MM[:SS]` a acerta. É um relógio por software: começa na hora em que
+o kernel foi compilado, avança com o uptime e é guardado em `/state/clock.bin` ao reiniciar/desligar pelo menu
+(sem ficar para trás). Os arquivos criados levam essa data. O Pi 500 tem RTC, mas ainda não o usamos.
 
 ## Aspas
 

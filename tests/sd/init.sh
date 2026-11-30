@@ -32,4 +32,21 @@ rm /copia.txt
 test -e /copia.txt && echo T-RM-ERRADO || echo T-RM-OK
 rm -r /Pasta
 test -e /Pasta && echo T-RMR-ERRADO || echo T-RMR-OK
+# O relogio: acerta a hora e confere que o arquivo novo leva essa data no FAT (fat-check --dates).
+date 2030-05-06 07:08:09
+write /datado.txt T-DATADO
+# Redirecionamento e jobs.
+echo T-REDIR > /redir.txt
+echo T-APPEND >> /redir.txt
+cat /redir.txt
+hello &
+wait
+jobs
+echo T-JOBS-FIM
+# Pastas do teste de MARCAR VARIOS no fc (0lote e 1destino ficam no topo da lista: digitos vem antes das letras).
+mkdir /0lote
+write /0lote/a.txt T-LOTE-A
+write /0lote/b.txt T-LOTE-B
+write /0lote/c.txt T-LOTE-C
+mkdir /1destino
 ls /

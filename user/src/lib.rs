@@ -7,6 +7,7 @@ use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod app;
+pub mod clock;
 pub mod audio;
 pub mod fs;
 pub mod hud;
@@ -15,6 +16,7 @@ pub mod net;
 pub mod layout;
 pub mod registry;
 pub mod capture;
+pub mod redirect;
 pub mod state;
 pub mod stats;
 pub mod text;
@@ -437,7 +439,10 @@ impl LineWriter {
     }
     pub fn flush(&mut self) {
         if self.len > 0 {
-            write(unsafe { core::str::from_utf8_unchecked(&self.buf[..self.len]) });
+            // Com o redirecionamento ligado (o `>` do shell) a saída vai para o buffer, não para a tela.
+            if !redirect::push(&self.buf[..self.len]) {
+                write(unsafe { core::str::from_utf8_unchecked(&self.buf[..self.len]) });
+            }
             self.len = 0;
         }
     }
