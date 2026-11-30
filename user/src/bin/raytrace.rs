@@ -134,6 +134,9 @@ static ACTIVE: AtomicUsize = AtomicUsize::new(1);
 static DONE: AtomicU32 = AtomicU32::new(0);
 /// Próxima linha ainda não pega por nenhuma thread (fila dinâmica: quem acaba primeiro pega mais linhas).
 static NEXT_ROW: AtomicUsize = AtomicUsize::new(0);
+/// Diagnóstico por thread (0 = principal): núcleo em que rodou no último quadro e quantas linhas pegou.
+static CORE_OF: [AtomicU32; MAX_THREADS] = [const { AtomicU32::new(0) }; MAX_THREADS];
+static ROWS_OF: [AtomicU32; MAX_THREADS] = [const { AtomicU32::new(0) }; MAX_THREADS];
 static QUIT: AtomicU32 = AtomicU32::new(0);
 static OUT_PTR: AtomicUsize = AtomicUsize::new(0);
 static STACKS: [Stack<65536>; WORKERS] = [const { Stack::new() }; WORKERS];
@@ -235,7 +238,8 @@ fn trace(sc: &Scene, mut o: V, mut d: V) -> u32 {
 }
 
 /// Renderiza as linhas `y` (em blocos de `scale`) com `y % n == id`, direto no buffer da biblioteca gráfica.
-fn render_rows() {
+fn render_rows(id: usize) {
+    let mut rows = 0u32;
     let sc = scene();
     let out = OUT_PTR.load(Relaxed) as *mut u32;
     let (w, h, s) = (sc.w, sc.h, sc.scale);
@@ -246,6 +250,7 @@ fn render_rows() {
         if y >= ch {
             break;
         }
+        rows += 1;
         let sy = -((2 * y as i64 + 1 - ch as i64) * half) / ch as i64;
         let ydir = add(sc.f, scale(sc.u, sy));
         for x in 0..cw {
@@ -266,6 +271,8 @@ fn render_rows() {
             }
         }
     }
+    ROWS_OF[id].store(rows, Relaxed);
+    CORE_OF[id].store(ulib::cpu() as u32, Relaxed);
 }
 
 /// Corpo das threads auxiliares: esperam o próximo quadro, renderizam a parte delas e avisam.
@@ -291,7 +298,7 @@ fn worker(id: usize) {
             break;
         }
         if id < ACTIVE.load(Relaxed) {
-            render_rows();
+            render_rows(id);
         }
         DONE.fetch_add(1, Release);
     }
@@ -377,7 +384,7 @@ impl Ray {
         DONE.store(0, Relaxed);
         NEXT_ROW.store(0, Relaxed);
         FRAME.fetch_add(1, Release); // acorda as auxiliares
-        render_rows();
+        render_rows(0);
         // Espera as auxiliares (todas contam, participem ou não).
         let mut spins = 0u32;
         while (DONE.load(Acquire) as usize) < self.spawned {
@@ -442,6 +449,17 @@ impl Ray {
         g.fill_rect(0, h - 44, w, 44, 0x101828);
         g.text(4, h - 40, 2, foot.as_str(), 0xFFE0A0, TRANSPARENT);
         g.text(4, h - 20, 1, "F1-F4 threads | F5 pausa | F6 resolucao automatica | h painel | q sai", 0xC0C8D8, TRANSPARENT);
+        // Diagnóstico: em que núcleo cada thread rodou e quantas linhas pegou no último quadro.
+        if self.hud.visible() {
+            let (x, y) = (w - 190, 28 + 88 + 6);
+            g.fill_rect(x, y, 184, 12 * self.threads as i32 + 6, 0x0A0F1C);
+            for t in 0..self.threads.min(MAX_THREADS) {
+                let mut l = Text::<40>::new();
+                let _ = write!(l, "T{} nucleo {} linhas {}", t, CORE_OF[t].load(Relaxed), ROWS_OF[t].load(Relaxed));
+                g.text(x + 4, y + 4 + 12 * t as i32, 1, l.as_str(), 0xC0C8D8, TRANSPARENT);
+            }
+            g.mark_rect(x, y, 184, 12 * self.threads as i32 + 6);
+        }
         self.hud.draw(g);
         g.present();
 
