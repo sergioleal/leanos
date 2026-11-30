@@ -1,6 +1,7 @@
 //! rig: o player de boards do LeanOS. Toca o pacote que o PluginBoard (modo LeanOS) gera (docs/RIG.md).
 //!
-//! Uso: `rig [sim] [pasta-do-pacote]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
+//! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
+//!   `lat=` e o adiantamento da saida em ms (padrao 3; 0 = modo normal de 58 ms, sem baixa latencia).
 //!   - ao vivo: entrada da Quantum (canal 1 = L, 2 = R) -> cadeia do board atual -> saida (L = R);
 //!     teclas 1/2 (ou p/n, setas): board anterior/seguinte, 3 (ou m): mudo; Menu volta ao menu.
 //!   - `sim`: sem interface de audio; processa um sinal sintetico em cada board e mostra o custo.
@@ -381,10 +382,15 @@ struct Rig {
     has_input: bool,
     last_draw_ms: u64,
     shown: (f64, f64, f32, f32),
+    lat_ms: u32,
 }
 
+/// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
+/// thread de audio do kernel (1 bloco = 1,3 ms de latencia a mais, mas sem estalos).
+const PRIME_BLOCKS: usize = 1;
+
 impl Rig {
-    fn new(dir: &str, l: Loaded) -> Rig {
+    fn new(dir: &str, l: Loaded, lat_ms: u32) -> Rig {
         let first = l.boards.iter().position(|b| b.is_some()).unwrap_or(0);
         Rig {
             dir: dir.to_string(),
@@ -411,6 +417,7 @@ impl Rig {
             has_input: true,
             last_draw_ms: 0,
             shown: (0.0, 0.0, 0.0, 0.0),
+            lat_ms,
         }
     }
 
@@ -488,7 +495,7 @@ impl Rig {
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA (Quantum?) " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
         println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de 64 = 1333 us)", self.shown.0, self.shown.1);
-        println!("perdas: entrada {}  saida {}", self.lost_in, self.lost_out);
+        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_ms == 0 { "58 ms (normal)".to_string() } else { format!("{} ms", self.lat_ms) });
         println!();
         for (i, b) in self.boards.iter().enumerate() {
             println!("  {} {:>2}. {}{}", if i == self.cur { ">" } else { " " }, i + 1, self.pkg.boards[i].name, if b.is_none() { "   (PULADO: erro)" } else { "" });
@@ -512,6 +519,12 @@ impl App for Rig {
 
     fn on_start(&mut self) {
         ulib::rt(true); // cores 2 e 3 reservados ao audio
+        ulib::audio_latency(self.lat_ms * 1000); // baixa latencia: a thread de audio do kernel roda sem dormir
+        // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
+        self.wr.fill(0);
+        for _ in 0..PRIME_BLOCKS {
+            ulib::audio_write(&self.wr);
+        }
         print!("\x0c");
         println!("rig: pronto, {} boards", self.boards.len());
     }
@@ -535,10 +548,31 @@ impl App for Rig {
     }
 
     fn on_exit(&mut self) {
+        ulib::audio_latency(0);
         ulib::rt(false);
     }
 
+    /// Laco quente: gira (sem dormir) por ~0,5 ms processando o que chegar, e volta ao framework (D6,
+    /// teclado, tela). Dormir aqui custaria um tick de 10 ms de latencia.
     fn on_tick(&mut self) -> bool {
+        let t0 = ticks();
+        let spin = self.f / 2000;
+        loop {
+            if !self.pump() {
+                ulib::yield_now();
+            }
+            if ticks().wrapping_sub(t0) > spin {
+                break;
+            }
+        }
+        self.draw();
+        true
+    }
+}
+
+impl Rig {
+    /// Uma passada: le a captura, processa os blocos completos e escreve a saida. `true` se fez algo.
+    fn pump(&mut self) -> bool {
         let mut did = false;
         // Entrada: quadros (L, R) -> o canal escolhido do pacote.
         let use_right = self.pkg.input == 2;
@@ -585,7 +619,6 @@ impl App for Rig {
             }
             did = true;
         }
-        self.draw();
         did
     }
 }
@@ -594,11 +627,14 @@ fn main() {
     let mut sim_mode = false;
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
+    let mut lat_ms = 3u32;
     for t in args().split(' ').filter(|t| !t.is_empty()) {
         if t == "sim" {
             sim_mode = true;
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
+        } else if let Some(v) = t.strip_prefix("lat=") {
+            lat_ms = v.parse().unwrap_or(3).min(58);
         } else {
             dir = Some(t.to_string());
         }
@@ -621,7 +657,7 @@ fn main() {
                 ulib::sleep(4000);
                 return;
             }
-            let mut rig = Rig::new(&dir, l);
+            let mut rig = Rig::new(&dir, l, lat_ms);
             app::run(&mut rig);
         }
         Err(e) => {

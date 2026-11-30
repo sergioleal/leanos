@@ -129,11 +129,11 @@ pub fn has_input_devices() -> bool {
 
 /// Thread de kernel: olha os teclados a cada 5 ms e põe as teclas na fila.
 pub extern "C" fn poll_thread(_: usize) {
+    task::spawn_kernel("audio", audio_thread, 0);
     loop {
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 x.poll(&mut |ch| input::push(ch));
-                x.audio_service();
                 // Dispositivos conectados ou removidos depois do boot.
                 x.scan_tick(crate::arch::timer::uptime_us());
                 // Imagens e comandos do D6: poucos pacotes por vez, para não
@@ -147,5 +147,27 @@ pub extern "C" fn poll_thread(_: usize) {
         // Repetição automática das teclas seguradas (o teclado só avisa quando aperta/solta).
         super::usb_hid::repeat_tick(crate::arch::timer::uptime_us(), &mut |ch| input::push(ch));
         task::ksleep(5);
+    }
+}
+
+/// Thread de audio: serve o anel de eventos do audio e alimenta a saida. No modo normal acorda a cada
+/// ~10 ms; no modo de baixa latencia (`usb_audio::set_latency`) roda sem dormir num core reservado
+/// (cores 2 e 3 so rodam threads "rt"), cedendo a vez a cada volta ociosa.
+pub extern "C" fn audio_thread(_: usize) {
+    let mut rt_on = false;
+    loop {
+        let low = super::usb_audio::low_latency();
+        if low != rt_on {
+            task::krt(low);
+            rt_on = low;
+        }
+        let did = super::xhci::audio_service();
+        if low {
+            if !did {
+                task::kyield();
+            }
+        } else {
+            task::ksleep(5);
+        }
     }
 }

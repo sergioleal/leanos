@@ -936,6 +936,11 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   `rig sim` mede o custo, ao vivo toca entrada→cadeia→saída com troca por fade, mudo e CPU na tela). QEMU: o
   `rig sim` lê o pacote, monta, pula o board com arquivo ausente e mede. **Falta testar no Pi** e baixar a latência
   (hoje ~70 ms) com uma thread de áudio no kernel. O PluginBoard (modo LeanOS, P4b-d) está com outra sessão.
+  **Latência (2026-11-30, `docs/RIG.md` §7):** a thread de áudio do kernel passou a ter interrupter 1 próprio do xHCI
+  (sem a trava dos controladores) e um modo de baixa latência (`audio_latency`, syscall 47: roda sem dormir num core
+  reservado, fila de saída de poucos ms); o `rig` usa `lat=3` por padrão. `audio lat [ms]` no shell mede a latência
+  escrita→leitura com um cabo saída L → entrada 1. Estimativa 8 a 10 ms; **falta medir no Pi** antes de decidir pelo
+  kernel "appliance".
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

@@ -698,6 +698,11 @@ impl Shell {
                 let mut it = rest.split(' ').filter(|t| !t.is_empty());
                 match it.next() {
                     Some("info") => ulib::audio::info(),
+                    // audio lat [ms]: mede a latencia escrita->leitura com um cabo saida L -> entrada 1
+                    Some("lat") => {
+                        let ms = it.next().and_then(|t| t.parse::<u32>().ok()).unwrap_or(3);
+                        ulib::audio::loopback(ms * 1000, 20);
+                    }
                     first => {
                         let secs = first.and_then(|t| t.parse::<u64>().ok()).unwrap_or(5);
                         let hz = it.next().and_then(|t| t.parse::<u64>().ok()).unwrap_or(440);
@@ -1071,6 +1076,7 @@ fn help() {
     println!("  reboot        reinicia                  poweroff     desliga");
     println!("  lsusb         lista os dispositivos USB dmesg [N]    mensagens do kernel (boot, USB)");
     println!("  audio [S] [HZ] toca uma senoide pela saida USB (S segundos, HZ Hz); audio info = estado");
+    println!("  audio lat [MS] mede a latencia escrita->leitura (cabo saida L -> entrada 1); MS = adiantamento (0 = normal)");
     println!("  mkdir DIR   touch ARQ   rm [-r] ARQ   mv ORIG DEST   cp ORIG DEST   write ARQ texto");
     println!("  exit [N]      volta ao menu (ou termina um script com codigo N)");
     println!("Nomes de arquivo: caixa conta (Leia.txt e leia.txt sao diferentes), ate 255 caracteres.");

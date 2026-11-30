@@ -589,6 +589,16 @@ pub fn idle_ticks() -> [u64; MAX_CORES] {
 // API para threads de kernel (usam `svc` também, como os programas)
 // ---------------------------------------------------------------------
 
+/// Cede a vez (para threads de kernel que ficam em laço): o escalonador escolhe outra se houver.
+pub fn kyield() {
+    unsafe { core::arch::asm!("svc #0", inout("x0") 0u64 => _, in("x8") crate::syscall::SYS_YIELD) };
+}
+
+/// Liga/desliga a marca "tempo real" desta thread de kernel (cores 2 e 3 reservados; veja `set_rt`).
+pub fn krt(on: bool) {
+    unsafe { core::arch::asm!("svc #0", inout("x0") on as u64 => _, in("x8") crate::syscall::SYS_RT) };
+}
+
 pub fn ksleep(ms: u64) {
     unsafe { core::arch::asm!("svc #0", inout("x0") ms => _, in("x8") crate::syscall::SYS_SLEEP) };
 }

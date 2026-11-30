@@ -130,9 +130,36 @@ instruções; o `rig` recusa versão que não conhece.
 os apps de teclas são compilados e gravados.
 
 **Limites conhecidos da v0:**
-- **Latência:** a captura e a saída passam pela thread USB (volta a cada 5 a 10 ms) e a fila de saída é
-  adiantada em ~58 ms: o caminho todo fica na casa de **70 ms**, bom para testar, ruim para tocar. O próximo
-  passo é uma thread de áudio própria no kernel (cores reservados), com adiantamento de poucos ms.
+- **Latência** (veja a seção 7): corrigida no kernel geral (thread de áudio própria e fila curta); falta medir no Pi.
 - Entrada só dos canais 1 e 2 da interface (o kernel entrega L e R).
 - Setlist = ordem dos boards; sem mapa MIDI, sem presets de parâmetros ao vivo.
 - Teclas do D6: 1 anterior, 2 seguinte, 3 mudo; ainda sem ícones próprios.
+
+## 7. Latência: o que foi feito e como medir
+
+Antes (v0 inicial), o caminho todo era de **~70 ms**: fila de saída adiantada em 58 ms (configuração de teste) e a
+thread USB acordando a cada 10 ms (o tick do escalonador é de 100 Hz, então `ksleep(5)` dormia 10 ms). Mudanças no
+kernel geral (sem criar um kernel separado; essa decisão fica para depois da medida):
+
+- **Interrupter 1 do xHCI só para o áudio:** os TDs de áudio (saída, feedback e captura) apontam para um anel de
+  eventos próprio. A **thread de áudio** lê só esse anel, sem a trava dos controladores e sem disputar eventos com
+  teclado, D6 e MIDI (o `deck_flush` do D6 segurava a trava por ms).
+- **Thread de áudio** (`audio_thread` em `src/drivers/usb.rs`): no modo normal acorda a cada ~10 ms (como antes);
+  no **modo de baixa latência** (`ulib::audio_latency(us)`, syscall 47) roda **sem dormir** num core reservado
+  (cores 2 e 3 só rodam threads "rt"), cedendo a vez a cada volta ociosa. Com 4 cores o resto do sistema fica nos
+  cores 0 e 1.
+- **Fila de saída curta:** `lead_us` (padrão do `rig`: 3 ms) em vez de 58 ms; mais 1 bloco de silêncio de folga
+  inicial (1,3 ms) para absorver o jitter entre o laço do `rig` e a thread de áudio.
+- **Laço do `rig`** gira sem dormir por ~0,5 ms por volta (dormir custaria um tick de 10 ms).
+
+**Estimativa** do caminho todo (a confirmar no Pi): coleta de um bloco de 64 (1,3 ms) + DSP (0,1 ms) + folga (1,3 ms)
++ adiantamento (3 ms) + USB e conversores da Quantum (2 a 4 ms) = **cerca de 8 a 10 ms**.
+
+**Como medir:** ligue a saída principal L na entrada 1 da Quantum (com volume baixo) e rode, no shell, `audio lat 3`
+(adiantamento de 3 ms; `audio lat 0` mede o modo normal). Ele toca um clique, mede o tempo até voltar pela captura
+(20 vezes) e mostra mínimo, mediana e máximo. A latência de um `rig` é essa medida + ~1,5 ms (bloco e DSP).
+`audio info` mostra o modo, o maior intervalo da thread de áudio e as perdas.
+
+**Quando cortar mais (kernel "appliance"):** se o mínimo medido ficar bom mas o **máximo** (jitter) estourar com o
+sistema ocupado, ou se o piso for maior que o desejado, o próximo passo é um perfil do kernel só para o `rig`
+(app ligado ao kernel, sem processos nem escalonador nos cores de áudio, mesmo código com feature do Cargo).

@@ -59,6 +59,7 @@ pub mod sys {
     pub const AUDIO_WRITE: u64 = 26;
     pub const AUDIO_INFO: u64 = 27;
     pub const PLUGIN: u64 = 45;
+    pub const AUDIO_LAT: u64 = 47;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -389,6 +390,12 @@ pub fn plugin_load(path: &str) -> Option<usize> {
     let base = PLUGIN_NEXT.fetch_add(PLUGIN_SLOT, core::sync::atomic::Ordering::Relaxed);
     let r = syscall4(sys::PLUGIN, path.as_ptr() as u64, path.len() as u64, base as u64, 0);
     if r == ERR { None } else { Some(r as usize) }
+}
+
+/// Modo de baixa latencia do audio USB: `lead_us` > 0 liga (a thread de audio do kernel roda sem dormir num
+/// core reservado e a saida fica adiantada so `lead_us` us; de 1000 a 5000 e razoavel); 0 desliga.
+pub fn audio_latency(lead_us: u32) {
+    syscall(sys::AUDIO_LAT, lead_us as u64, 0);
 }
 
 /// Estado da saida de audio USB (texto).

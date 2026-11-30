@@ -98,6 +98,9 @@ pub const SYS_AUDIO_INFO: u64 = 27;
 /// plugin(path, len, base): carrega o modulo de plugin LOSP `/plugins/<nome>.plg` (ELF PIE) no
 /// processo, com a base `base` dentro da janela de modulos; devolve o endereco do ponto de entrada.
 pub const SYS_PLUGIN: u64 = 45;
+/// audio_lat(lead_us): modo de baixa latencia do audio USB. `lead_us` > 0 liga (a thread de audio passa
+/// a rodar sem dormir num core reservado e a saida fica adiantada so `lead_us` microssegundos); 0 desliga.
+pub const SYS_AUDIO_LAT: u64 = 47;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -143,6 +146,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
         }
         SYS_PLUGIN => f.x[0] = sys_plugin(f),
+        SYS_AUDIO_LAT => {
+            crate::drivers::usb_audio::set_latency(a[0] as u32);
+            f.x[0] = 0;
+        }
         SYS_AUDIO_READ => {
             let frames = a[1].min(4096);
             if !crate::drivers::usb_audio::cap_active() || a[0] % 4 != 0 || !user_ok(f, a[0], frames * 8, true) {

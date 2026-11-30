@@ -269,6 +269,30 @@ pub static SILENT: AtomicU32 = AtomicU32::new(0);
 pub static ACTIVE: AtomicU32 = AtomicU32::new(0);
 pub static RATE: AtomicU32 = AtomicU32::new(0);
 pub static LEAD: AtomicU32 = AtomicU32::new(0);
+/// Adiantamento da saida, em pacotes de 125 us (464 = 58 ms, o modo normal), e se o modo de baixa
+/// latencia esta ligado (a thread de audio roda sem dormir num core reservado).
+static LEAD_PACKETS: AtomicU32 = AtomicU32::new(464);
+static LOW_LAT: AtomicU32 = AtomicU32::new(0);
+
+pub fn lead_packets() -> u32 {
+    LEAD_PACKETS.load(Relaxed)
+}
+
+pub fn low_latency() -> bool {
+    LOW_LAT.load(Relaxed) != 0
+}
+
+/// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
+/// de baixa latencia.
+pub fn set_latency(lead_us: u32) {
+    if lead_us == 0 {
+        LEAD_PACKETS.store(464, Relaxed);
+        LOW_LAT.store(0, Relaxed);
+    } else {
+        LEAD_PACKETS.store((lead_us / 125).clamp(8, 464), Relaxed);
+        LOW_LAT.store(1, Relaxed);
+    }
+}
 pub static MAX_GAP_US: AtomicU32 = AtomicU32::new(0);
 pub static BIG_GAPS: AtomicU32 = AtomicU32::new(0);
 
@@ -319,8 +343,9 @@ pub fn status() -> String {
     }
     let fb = FB_VALUE.load(Relaxed);
     let mut s = format!(
-        "audio: saida ativa a {} Hz\n  quadros tocados {}, de silencio {} (fila vazia)\n  fila: {} quadros livres\n  feedback: {} leituras, ultimo {}.{:03} amostras/microquadro ({} Hz)\n  eventos {}, erros {} (ultimo codigo {}), underruns {}, adiantamento {} pacotes\n  thread USB: maior intervalo entre voltas {} us, voltas acima de 20 ms: {}\n",
+        "audio: saida ativa a {} Hz, {}\n  quadros tocados {}, de silencio {} (fila vazia)\n  fila: {} quadros livres\n  feedback: {} leituras, ultimo {}.{:03} amostras/microquadro ({} Hz)\n  eventos {}, erros {} (ultimo codigo {}), underruns {}, adiantamento {} pacotes\n  thread USB: maior intervalo entre voltas {} us, voltas acima de 20 ms: {}\n",
         RATE.load(Relaxed),
+        if low_latency() { format!("BAIXA LATENCIA (adiantamento {} us)", lead_packets() * 125) } else { String::from("modo normal (58 ms)") },
         PLAYED.load(Relaxed),
         SILENT.load(Relaxed),
         pcm_free(),
