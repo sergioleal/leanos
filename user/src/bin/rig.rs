@@ -383,6 +383,10 @@ struct Rig {
     last_draw_ms: u64,
     shown: (f64, f64, f32, f32),
     lat_ms: u32,
+    /// Sem entrada de audio: sinal de demonstracao gerado em tempo real (ultimo instante e posicao).
+    demo_last: u64,
+    demo_pos: usize,
+    demo: Vec<f32>,
 }
 
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
@@ -418,6 +422,9 @@ impl Rig {
             last_draw_ms: 0,
             shown: (0.0, 0.0, 0.0, 0.0),
             lat_ms,
+            demo_last: 0,
+            demo_pos: 0,
+            demo: test_signal(BLOCK * 109),
         }
     }
 
@@ -493,7 +500,7 @@ impl Rig {
         let name = self.boards.get(self.cur).and_then(|b| b.as_ref()).map_or("(nenhum board pronto)", |b| b.name.as_str());
         println!("board {}/{}: {}", self.cur + 1, self.boards.len(), name);
         println!();
-        println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA (Quantum?) " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
+        println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
         println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de 64 = 1333 us)", self.shown.0, self.shown.1);
         println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_ms == 0 { "58 ms (normal)".to_string() } else { format!("{} ms", self.lat_ms) });
         println!();
@@ -571,6 +578,28 @@ impl App for Rig {
 }
 
 impl Rig {
+    /// Sem entrada USB: gera o sinal de demonstracao no ritmo de 48 kHz (para testar o rig sem a Quantum).
+    fn demo_feed(&mut self) {
+        let now = ticks();
+        if self.demo_last == 0 {
+            self.demo_last = now;
+            return;
+        }
+        let n = (now.wrapping_sub(self.demo_last) * 48_000 / self.f) as usize;
+        if n == 0 {
+            return;
+        }
+        self.demo_last = self.demo_last.wrapping_add(n as u64 * self.f / 48_000);
+        for _ in 0..n.min(BLOCK * 4) {
+            let v = self.demo[self.demo_pos];
+            self.demo_pos = (self.demo_pos + 1) % self.demo.len();
+            self.peak_in = self.peak_in.max(v.abs());
+            if self.inq.len() < BLOCK * 64 {
+                self.inq.push(v);
+            }
+        }
+    }
+
     /// Uma passada: le a captura, processa os blocos completos e escreve a saida. `true` se fez algo.
     fn pump(&mut self) -> bool {
         let mut did = false;
@@ -597,6 +626,7 @@ impl Rig {
                 Some(_) => break,
                 None => {
                     self.has_input = false;
+                    self.demo_feed();
                     break;
                 }
             }
@@ -614,7 +644,8 @@ impl Rig {
                 self.wr[2 * k] = v;
                 self.wr[2 * k + 1] = v;
             }
-            if ulib::audio_write(&self.wr) < BLOCK {
+            // Sem interface de audio nao ha para onde escrever: so mostra o custo e os medidores.
+            if self.has_input && ulib::audio_write(&self.wr) < BLOCK {
                 self.lost_out += 1;
             }
             did = true;
