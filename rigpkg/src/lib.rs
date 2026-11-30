@@ -197,12 +197,13 @@ pub fn known(id: &str) -> Option<&'static KnownPlugin> {
     KNOWN.iter().find(|k| k.id == id)
 }
 
-/// Quanto mais caro fica o processamento por amostra com blocos menores (convolucoes e passes do NAM
-/// ficam menos eficientes). Valores PROVISORIOS: calibrar com `rig sim` no Pi.
+/// Custo por amostra em relacao ao bloco 64. Medido no Pi (`rig sim block=32`): blocos menores saem MAIS
+/// BARATOS por amostra (historico e espectros cabem melhor no cache e a caixa usa a convolucao nao uniforme):
+/// boards de 92/80/36 us por 64 amostras ficaram em ~80/59/23. O bloco 16 ainda nao foi medido (valor conservador).
 pub fn block_overhead(block: u32) -> f32 {
     match block {
-        0..=16 => 1.35,
-        17..=32 => 1.15,
+        0..=16 => 0.9,
+        17..=32 => 0.85,
         _ => 1.0,
     }
 }

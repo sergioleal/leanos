@@ -261,7 +261,7 @@ fn block_instruction_round_trips_and_is_checked() {
         } || !r.errors.is_empty();
         assert!(rejected, "block {bad}");
     }
-    // blocos menores custam mais por amostra (estimativa)
+    // blocos menores custam menos por amostra (medido no Pi com bloco 32)
     let b = &pkg().boards[0];
-    assert!(board_cost_us_at(b, 16) > board_cost_us_at(b, 32) && board_cost_us_at(b, 32) > board_cost_us_at(b, 64));
+    assert!(board_cost_us_at(b, 32) < board_cost_us_at(b, 64) && board_cost_us_at(b, 16) <= board_cost_us_at(b, 64));
 }
