@@ -1,0 +1,24 @@
+[package]
+name = "rigpkg"
+version = "0.1.0"
+edition = "2024"
+description = "Pacote LeanOS do PluginBoard (rig.txt v0): modelo, leitor, escritor e verificador (no_std + alloc)"
+
+# Compartilhado pelo player `rig` (LeanOS) e pelo PluginBoard (modo LeanOS, Windows): o MESMO codigo le e
+# valida o pacote nos dois lados. Contrato em docs/RIG.md. Testa no PC com:
+#   cargo test --release --target x86_64-pc-windows-msvc
+# (o .cargo/config.toml da raiz fixa o alvo em aarch64-unknown-none-softfloat)
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[dev-dependencies]
+# Confere a tabela de plugins conhecidos contra os descritores reais.
+losp = { path = "../losp" }
+plg-nam = { path = "../plugins/nam" }
+plg-ir = { path = "../plugins/ir" }
+
+[profile.release]
+opt-level = 3
+debug = false

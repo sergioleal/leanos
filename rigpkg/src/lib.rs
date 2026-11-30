@@ -1,0 +1,573 @@
+//! `rig.txt` v0: o pacote LeanOS do PluginBoard (contrato em `docs/RIG.md`).
+//!
+//! - [`parse`] le o texto (todos os erros, com numero de linha; um board com erro fica marcado);
+//! - [`Package::to_text`] escreve o texto (o PluginBoard usa para gerar o pacote);
+//! - [`check`] aplica as regras do modo LeanOS (plugins conhecidos, limites, caminhos, faixas dos
+//!   parametros, orcamento de CPU estimado).
+//!
+//! `no_std` + `alloc`: o mesmo codigo roda no player do LeanOS e no PluginBoard (Windows).
+
+#![no_std]
+
+extern crate alloc;
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+/// Versao do formato descrita aqui (`losp-rig 1`).
+pub const VERSION: u32 = 1;
+pub const MAX_BOARDS: usize = 64;
+pub const MAX_STAGES: usize = 16;
+pub const MAX_NAME: usize = 31;
+/// Orcamento de um bloco de 64 amostras a 48 kHz, em microssegundos.
+pub const BLOCK_BUDGET_US: f32 = 1333.0;
+/// Meta de custo estimado de uma cadeia: metade do orcamento de um core.
+pub const COST_LIMIT_US: f32 = BLOCK_BUDGET_US * 0.5;
+
+// ---------------------------------------------------------------------------------------------
+// Modelo
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Package {
+    pub name: String,
+    pub sample_rate: u32,
+    /// Canal de entrada da interface (1 a 6).
+    pub input: u8,
+    pub modules: Vec<Module>,
+    pub boards: Vec<Board>,
+}
+
+impl Default for Package {
+    fn default() -> Self {
+        Package { name: String::new(), sample_rate: 48000, input: 1, modules: Vec::new(), boards: Vec::new() }
+    }
+}
+
+/// `module <id> <caminho>`: de onde vem o modulo `.plg` de um plugin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Module {
+    pub id: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Board {
+    pub name: String,
+    /// Linha do `board` no arquivo (0 se o board nao veio de um arquivo).
+    pub line: usize,
+    pub in_gain: f32,
+    pub gate: Option<Gate>,
+    pub stages: Vec<Stage>,
+    pub volume: f32,
+}
+
+impl Board {
+    pub fn new(name: &str) -> Board {
+        Board { name: name.to_string(), line: 0, in_gain: 0.0, gate: None, stages: Vec::new(), volume: 0.0 }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gate {
+    pub open_db: f32,
+    pub hyst_db: f32,
+    pub attack_ms: f32,
+    pub hold_ms: f32,
+    pub release_ms: f32,
+    pub floor_db: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stage {
+    Plugin(PluginStage),
+    Eq(EqBand),
+}
+
+/// `plugin <id> chave=valor ...`: a chave e um asset ou um parametro do descritor do plugin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginStage {
+    pub id: String,
+    pub line: usize,
+    pub args: Vec<(String, String)>,
+}
+
+impl PluginStage {
+    pub fn new(id: &str) -> PluginStage {
+        PluginStage { id: id.to_string(), line: 0, args: Vec::new() }
+    }
+
+    pub fn with(mut self, key: &str, value: &str) -> PluginStage {
+        self.args.push((key.to_string(), value.to_string()));
+        self
+    }
+
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.args.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EqKind {
+    HighPass,
+    LowPass,
+    LowShelf,
+    HighShelf,
+    Peak,
+}
+
+impl EqKind {
+    fn name(self) -> &'static str {
+        match self {
+            EqKind::HighPass => "hp",
+            EqKind::LowPass => "lp",
+            EqKind::LowShelf => "lowshelf",
+            EqKind::HighShelf => "highshelf",
+            EqKind::Peak => "peak",
+        }
+    }
+
+    fn from_name(s: &str) -> Option<EqKind> {
+        Some(match s {
+            "hp" => EqKind::HighPass,
+            "lp" => EqKind::LowPass,
+            "lowshelf" => EqKind::LowShelf,
+            "highshelf" => EqKind::HighShelf,
+            "peak" => EqKind::Peak,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EqBand {
+    pub kind: EqKind,
+    pub freq: f32,
+    pub gain_db: f32,
+    pub q: f32,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Erros e verificacao
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParseError {
+    /// Linha (1 = primeira); 0 = o arquivo todo.
+    pub line: usize,
+    pub msg: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Issue {
+    pub severity: Severity,
+    /// Indice do board (`None` = o pacote).
+    pub board: Option<usize>,
+    pub line: usize,
+    pub msg: String,
+}
+
+/// Um plugin que o modo LeanOS conhece (espelha o descritor LOSP; um teste confere).
+pub struct KnownPlugin {
+    pub id: &'static str,
+    /// Nomes dos assets (chave que recebe um caminho de arquivo) e a extensao esperada.
+    pub assets: &'static [(&'static str, &'static str)],
+    /// Parametros: (nome, minimo, maximo, padrao).
+    pub params: &'static [(&'static str, f32, f32, f32)],
+    /// Custo estimado por bloco de 64 amostras no Pi 500 (microssegundos), a 2,4 GHz.
+    pub cost_us: f32,
+}
+
+/// Os plugins LOSP que existem hoje (o PluginBoard em modo LeanOS so oferece estes).
+pub const KNOWN: &[KnownPlugin] = &[
+    KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 75.0 },
+    KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
+];
+
+pub fn known(id: &str) -> Option<&'static KnownPlugin> {
+    KNOWN.iter().find(|k| k.id == id)
+}
+
+/// Custo estimado de um board (microssegundos por bloco de 64 amostras).
+pub fn board_cost_us(b: &Board) -> f32 {
+    let mut us = 2.0; // ganhos
+    if b.gate.is_some() {
+        us += 1.0;
+    }
+    for s in &b.stages {
+        us += match s {
+            Stage::Eq(_) => 1.0,
+            Stage::Plugin(p) => match known(&p.id) {
+                // IR em modo sala (mode=1): convolucao nao uniforme de 2 s, custo proprio.
+                Some(k) if p.id == "com.leanos.ir" && p.get("mode") == Some("1") => k.cost_us * 0.9,
+                Some(k) => k.cost_us,
+                None => 0.0,
+            },
+        };
+    }
+    us
+}
+
+// ---------------------------------------------------------------------------------------------
+// Leitura
+// ---------------------------------------------------------------------------------------------
+
+/// Divide a linha em campos (espacos separam, `"..."` agrupa, `#` fora de aspas comeca comentario).
+fn tokens(line: &str) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let (mut in_q, mut has) = (false, false);
+    for c in line.chars() {
+        if in_q {
+            if c == '"' {
+                in_q = false;
+            } else {
+                cur.push(c);
+            }
+        } else if c == '"' {
+            in_q = true;
+            has = true;
+        } else if c == '#' {
+            break;
+        } else if c.is_whitespace() {
+            if has || !cur.is_empty() {
+                out.push(core::mem::take(&mut cur));
+                has = false;
+            }
+        } else {
+            cur.push(c);
+        }
+    }
+    if in_q {
+        return Err("aspas sem fechar".to_string());
+    }
+    if has || !cur.is_empty() {
+        out.push(cur);
+    }
+    Ok(out)
+}
+
+fn num(t: &str, what: &str) -> Result<f32, String> {
+    let v: f32 = t.parse().map_err(|_| format!("{what}: \"{t}\" nao e um numero"))?;
+    if v.is_finite() { Ok(v) } else { Err(format!("{what}: valor nao finito")) }
+}
+
+fn nums(args: &[String], n: usize, what: &str) -> Result<Vec<f32>, String> {
+    if args.len() != n {
+        return Err(format!("{what} espera {n} valores, vieram {}", args.len()));
+    }
+    args.iter().map(|a| num(a, what)).collect()
+}
+
+/// Resultado de [`parse`]: o pacote com os boards que leram sem erro e a lista de erros. Um erro dentro de
+/// um board descarta so aquele board (o player toca os outros); um erro fora de board ou no cabecalho
+/// (versao) invalida o pacote (`package` = `None`).
+#[derive(Debug)]
+pub struct Parsed {
+    pub package: Option<Package>,
+    pub errors: Vec<ParseError>,
+}
+
+impl Parsed {
+    /// Modo estrito (PluginBoard): so o pacote, e so se nao houve nenhum erro.
+    pub fn strict(self) -> Result<Package, Vec<ParseError>> {
+        match (self.package, self.errors.is_empty()) {
+            (Some(p), true) => Ok(p),
+            (_, _) => Err(self.errors),
+        }
+    }
+}
+
+/// Le o texto (todos os erros, com numero de linha).
+pub fn parse(text: &str) -> Parsed {
+    let mut errors: Vec<ParseError> = Vec::new();
+    let mut pkg = Package::default();
+    let mut seen_header = false;
+    let mut cur: Option<(Board, bool)> = None; // (board, tem erro)
+    let err = |errors: &mut Vec<ParseError>, line: usize, msg: String| errors.push(ParseError { line, msg });
+
+    for (n, raw) in text.lines().enumerate() {
+        let line = n + 1;
+        let raw = if line == 1 { raw.strip_prefix('\u{feff}').unwrap_or(raw) } else { raw };
+        let t = match tokens(raw) {
+            Ok(t) => t,
+            Err(m) => {
+                err(&mut errors, line, m);
+                continue;
+            }
+        };
+        let Some(cmd) = t.first().map(|s| s.as_str()) else { continue };
+        let args = &t[1..];
+
+        if !seen_header {
+            if cmd == "losp-rig" && args.len() == 1 && args[0].parse::<u32>() == Ok(VERSION) {
+                seen_header = true;
+            } else if cmd == "losp-rig" {
+                err(&mut errors, line, format!("versao do pacote nao suportada: \"{}\" (este leitor entende losp-rig {VERSION})", args.first().map_or("", |s| s.as_str())));
+                return Parsed { package: None, errors };
+            } else {
+                err(&mut errors, line, "o arquivo precisa comecar com \"losp-rig 1\"".to_string());
+                return Parsed { package: None, errors };
+            }
+            continue;
+        }
+
+        let r: Result<(), String> = (|| {
+            match (cmd, cur.as_mut()) {
+                ("board", None) => {
+                    if args.len() != 1 {
+                        return Err("board espera um nome entre aspas".to_string());
+                    }
+                    let mut b = Board::new(&args[0]);
+                    b.line = line;
+                    cur = Some((b, false));
+                }
+                ("board", Some(_)) => return Err("board dentro de board (falta o \"end\")".to_string()),
+                ("end", Some(_)) => {
+                    let (b, bad) = cur.take().unwrap();
+                    if !bad {
+                        pkg.boards.push(b);
+                    }
+                }
+                ("end", None) => return Err("\"end\" sem board".to_string()),
+                ("in_gain", Some((b, _))) => b.in_gain = nums(args, 1, "in_gain")?[0],
+                ("volume", Some((b, _))) => b.volume = nums(args, 1, "volume")?[0],
+                ("gate", Some((b, _))) => {
+                    let v = nums(args, 6, "gate")?;
+                    b.gate = Some(Gate { open_db: v[0], hyst_db: v[1], attack_ms: v[2], hold_ms: v[3], release_ms: v[4], floor_db: v[5] });
+                }
+                ("eq", Some((b, _))) => {
+                    if args.len() != 4 {
+                        return Err(format!("eq espera tipo freq ganho q, vieram {} campos", args.len()));
+                    }
+                    let kind = EqKind::from_name(&args[0]).ok_or_else(|| format!("tipo de eq desconhecido: \"{}\" (hp lp lowshelf highshelf peak)", args[0]))?;
+                    let v = nums(&args[1..], 3, "eq")?;
+                    b.stages.push(Stage::Eq(EqBand { kind, freq: v[0], gain_db: v[1], q: v[2] }));
+                }
+                ("plugin", Some((b, _))) => {
+                    let id = args.first().ok_or("plugin espera o id")?;
+                    let mut p = PluginStage { id: id.clone(), line, args: Vec::new() };
+                    for a in &args[1..] {
+                        let (k, v) = a.split_once('=').ok_or_else(|| format!("argumento \"{a}\" sem \"=\" (chave=valor)"))?;
+                        if k.is_empty() {
+                            return Err(format!("argumento \"{a}\" sem chave"));
+                        }
+                        if p.get(k).is_some() {
+                            return Err(format!("chave \"{k}\" repetida"));
+                        }
+                        p.args.push((k.to_string(), v.to_string()));
+                    }
+                    b.stages.push(Stage::Plugin(p));
+                }
+                ("name", None) => pkg.name = args.first().cloned().ok_or("name espera um texto")?,
+                ("sample_rate", None) => {
+                    pkg.sample_rate = args.first().and_then(|a| a.parse().ok()).ok_or("sample_rate espera um inteiro")?;
+                }
+                ("input", None) => {
+                    pkg.input = args.first().and_then(|a| a.parse().ok()).ok_or("input espera um inteiro (1 a 6)")?;
+                }
+                ("module", None) => {
+                    if args.len() != 2 {
+                        return Err("module espera <id> <caminho>".to_string());
+                    }
+                    pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
+                }
+                ("name" | "sample_rate" | "input" | "module", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
+                ("in_gain" | "volume" | "gate" | "eq" | "plugin", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
+                _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
+            }
+            Ok(())
+        })();
+        if let Err(m) = r {
+            err(&mut errors, line, m);
+            if let Some((_, bad)) = cur.as_mut() {
+                *bad = true;
+            }
+        }
+    }
+    if let Some((b, _)) = cur {
+        err(&mut errors, b.line, format!("board \"{}\" sem o \"end\"", b.name));
+    }
+    if !seen_header {
+        err(&mut errors, 0, "arquivo vazio: faltou \"losp-rig 1\"".to_string());
+        return Parsed { package: None, errors };
+    }
+    Parsed { package: Some(pkg), errors }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Escrita
+// ---------------------------------------------------------------------------------------------
+
+fn q(s: &str) -> String {
+    if s.is_empty() || s.chars().any(|c| c.is_whitespace() || c == '"' || c == '#') {
+        format!("\"{}\"", s.replace('"', "'"))
+    } else {
+        s.to_string()
+    }
+}
+
+impl Package {
+    /// O texto do `rig.txt` (deterministico; `parse` do resultado devolve um pacote igual).
+    pub fn to_text(&self) -> String {
+        let mut s = String::from("losp-rig 1\n");
+        s.push_str(&format!("name {}\n", q(&self.name)));
+        s.push_str(&format!("sample_rate {}\n", self.sample_rate));
+        s.push_str(&format!("input {}\n", self.input));
+        for m in &self.modules {
+            s.push_str(&format!("module {} {}\n", q(&m.id), q(&m.path)));
+        }
+        for b in &self.boards {
+            s.push_str(&format!("\nboard {}\n", q(&b.name)));
+            if b.in_gain != 0.0 {
+                s.push_str(&format!("  in_gain {}\n", b.in_gain));
+            }
+            if let Some(g) = &b.gate {
+                s.push_str(&format!("  gate {} {} {} {} {} {}\n", g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db));
+            }
+            for st in &b.stages {
+                match st {
+                    Stage::Eq(e) => s.push_str(&format!("  eq {} {} {} {}\n", e.kind.name(), e.freq, e.gain_db, e.q)),
+                    Stage::Plugin(p) => {
+                        s.push_str(&format!("  plugin {}", q(&p.id)));
+                        for (k, v) in &p.args {
+                            s.push_str(&format!(" {}={}", k, q(v)));
+                        }
+                        s.push('\n');
+                    }
+                }
+            }
+            if b.volume != 0.0 {
+                s.push_str(&format!("  volume {}\n", b.volume));
+            }
+            s.push_str("end\n");
+        }
+        s
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Verificador (regras do modo LeanOS, docs/RIG.md §4)
+// ---------------------------------------------------------------------------------------------
+
+/// Caminho valido do pacote: relativo, com `/`, sem `..`, sem barra no inicio, em minusculas.
+pub fn path_ok(p: &str) -> bool {
+    !p.is_empty()
+        && !p.starts_with('/')
+        && !p.contains('\\')
+        && !p.contains(':')
+        && p.split('/').all(|c| !c.is_empty() && c != "." && c != "..")
+        && !p.chars().any(|c| c.is_uppercase() || c.is_control())
+}
+
+fn ext(p: &str) -> &str {
+    p.rsplit_once('.').map_or("", |(_, e)| e)
+}
+
+/// Aplica as regras do modo LeanOS. Erros impedem de gerar/tocar o pacote; avisos so informam.
+pub fn check(pkg: &Package) -> Vec<Issue> {
+    let mut out: Vec<Issue> = Vec::new();
+    let mut push = |sev: Severity, board: Option<usize>, line: usize, msg: String| out.push(Issue { severity: sev, board, line, msg });
+    use Severity::{Error, Warning};
+
+    if pkg.sample_rate != 48000 {
+        push(Error, None, 0, format!("taxa {} Hz: o LeanOS toca so a 48000 Hz", pkg.sample_rate));
+    }
+    if !(1..=6).contains(&pkg.input) {
+        push(Error, None, 0, format!("canal de entrada {}: use de 1 a 6", pkg.input));
+    }
+    if pkg.name.chars().count() > MAX_NAME {
+        push(Error, None, 0, format!("nome do pacote passa de {MAX_NAME} caracteres"));
+    }
+    if pkg.boards.is_empty() {
+        push(Error, None, 0, "o pacote nao tem nenhum board".to_string());
+    }
+    if pkg.boards.len() > MAX_BOARDS {
+        push(Error, None, 0, format!("{} boards: o maximo e {MAX_BOARDS}", pkg.boards.len()));
+    }
+    for m in &pkg.modules {
+        if known(&m.id).is_none() {
+            push(Error, None, 0, format!("modulo \"{}\": plugin desconhecido no modo LeanOS", m.id));
+        }
+        if !path_ok(&m.path) || ext(&m.path) != "plg" {
+            push(Error, None, 0, format!("modulo \"{}\": caminho \"{}\" invalido (relativo, minusculas, .plg)", m.id, m.path));
+        }
+    }
+
+    for (bi, b) in pkg.boards.iter().enumerate() {
+        let bi = Some(bi);
+        if b.name.is_empty() || b.name.chars().count() > MAX_NAME {
+            push(Error, bi, b.line, format!("nome do board \"{}\": de 1 a {MAX_NAME} caracteres", b.name));
+        }
+        if b.stages.is_empty() {
+            push(Error, bi, b.line, format!("board \"{}\" sem nenhum estagio", b.name));
+        }
+        if b.stages.len() > MAX_STAGES {
+            push(Error, bi, b.line, format!("board \"{}\": {} estagios (maximo {MAX_STAGES})", b.name, b.stages.len()));
+        }
+        for st in &b.stages {
+            match st {
+                Stage::Eq(e) => {
+                    if !(10.0..=20000.0).contains(&e.freq) || !(0.1..=20.0).contains(&e.q) || !(-24.0..=24.0).contains(&e.gain_db) {
+                        push(Error, bi, b.line, format!("eq {}: freq {} (10 a 20000), ganho {} (-24 a 24), Q {} (0,1 a 20)", e.kind.name(), e.freq, e.gain_db, e.q));
+                    }
+                }
+                Stage::Plugin(p) => {
+                    let Some(k) = known(&p.id) else {
+                        push(Error, bi, p.line, format!("plugin \"{}\" desconhecido no modo LeanOS (so LOSP: com.leanos.nam, com.leanos.ir)", p.id));
+                        continue;
+                    };
+                    for (key, val) in &p.args {
+                        if let Some((_, want)) = k.assets.iter().find(|(n, _)| n == key) {
+                            if !path_ok(val) || ext(val) != *want {
+                                push(Error, bi, p.line, format!("{}: {key}=\"{val}\" invalido (caminho relativo do pacote, minusculas, .{want})", p.id));
+                            }
+                        } else if let Some(&(_, lo, hi, _)) = k.params.iter().find(|(n, _, _, _)| n == key) {
+                            match val.parse::<f32>() {
+                                Ok(v) if v.is_finite() && v >= lo && v <= hi => {}
+                                Ok(v) => push(Error, bi, p.line, format!("{}: {key}={v} fora de {lo} a {hi}", p.id)),
+                                Err(_) => push(Error, bi, p.line, format!("{}: {key}=\"{val}\" nao e um numero", p.id)),
+                            }
+                        } else {
+                            push(Error, bi, p.line, format!("{}: chave desconhecida \"{key}\"", p.id));
+                        }
+                    }
+                    for (asset, _) in k.assets {
+                        if p.get(asset).is_none() {
+                            push(Error, bi, p.line, format!("{}: falta {asset}=<arquivo>", p.id));
+                        }
+                    }
+                    if p.id == "com.leanos.ir" {
+                        if let Some(m) = p.get("mode") {
+                            if m != "0" && m != "1" {
+                                push(Error, bi, p.line, format!("{}: mode deve ser 0 (caixa) ou 1 (sala)", p.id));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let cost = board_cost_us(b);
+        if cost > COST_LIMIT_US {
+            push(Error, bi, b.line, format!("board \"{}\": custo estimado {cost:.0} us por bloco passa do limite de {COST_LIMIT_US:.0} us (metade do orcamento)", b.name));
+        } else if cost > COST_LIMIT_US * 0.7 {
+            push(Warning, bi, b.line, format!("board \"{}\": custo estimado {cost:.0} us, perto do limite de {COST_LIMIT_US:.0} us", b.name));
+        }
+        if b.in_gain.abs() > 60.0 || b.volume.abs() > 60.0 {
+            push(Error, bi, b.line, "in_gain/volume fora de -60 a 60 dB".to_string());
+        }
+    }
+    out
+}
+
+/// Atalho: o pacote tem algum erro (nao so avisos)?
+pub fn has_errors(issues: &[Issue]) -> bool {
+    issues.iter().any(|i| i.severity == Severity::Error)
+}

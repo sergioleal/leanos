@@ -1,0 +1,237 @@
+//! Testes do `rigpkg` (PC): cargo test --release --target x86_64-pc-windows-msvc
+use rigpkg::*;
+
+const EXEMPLO: &str = r#"
+# pacote de exemplo (docs/RIG.md)
+losp-rig 1
+name "Show de sexta"
+sample_rate 48000
+input 1
+
+module com.leanos.nam  plugins/nam.plg
+module com.leanos.ir   plugins/ir.plg
+
+board "Limpo Marshall"
+  in_gain  -3
+  gate     -60 6 1 50 100 -80   # abre histerese ataque hold soltura piso
+  plugin com.leanos.nam  model=models/mesa.nbn  size=1.0
+  eq     hp   80   0    0.707
+  eq     peak 800  3    1.0
+  plugin com.leanos.ir   ir=ir/cab.nbi   mode=0  level=0
+  plugin com.leanos.ir   ir=ir/sala.nbi  mode=1  level=-12
+  volume -3
+end
+
+board "Solo"
+  plugin com.leanos.nam  model=models/jcm800.nbn
+  plugin com.leanos.ir   ir=ir/cab.nbi
+end
+"#;
+
+fn pkg() -> Package {
+    parse(EXEMPLO).strict().expect("o exemplo do docs/RIG.md tem de ler sem erro")
+}
+
+#[test]
+fn parses_the_example_from_the_doc() {
+    let p = pkg();
+    assert_eq!((p.name.as_str(), p.sample_rate, p.input), ("Show de sexta", 48000, 1));
+    assert_eq!(p.modules.len(), 2);
+    assert_eq!(p.modules[0], Module { id: "com.leanos.nam".into(), path: "plugins/nam.plg".into() });
+    assert_eq!(p.boards.len(), 2);
+    let b = &p.boards[0];
+    assert_eq!(b.name, "Limpo Marshall");
+    assert_eq!((b.in_gain, b.volume), (-3.0, -3.0));
+    assert_eq!(b.gate, Some(Gate { open_db: -60.0, hyst_db: 6.0, attack_ms: 1.0, hold_ms: 50.0, release_ms: 100.0, floor_db: -80.0 }));
+    assert_eq!(b.stages.len(), 5);
+    let Stage::Plugin(nam) = &b.stages[0] else { panic!() };
+    assert_eq!((nam.id.as_str(), nam.get("model"), nam.get("size")), ("com.leanos.nam", Some("models/mesa.nbn"), Some("1.0")));
+    assert!(matches!(b.stages[1], Stage::Eq(EqBand { kind: EqKind::HighPass, freq, .. }) if freq == 80.0));
+    let Stage::Plugin(room) = &b.stages[4] else { panic!() };
+    assert_eq!((room.get("mode"), room.get("level")), (Some("1"), Some("-12")));
+    assert_eq!(room.line, 18);
+    // a ordem dos estagios e a do arquivo; o segundo board usa os padroes
+    assert_eq!((p.boards[1].in_gain, p.boards[1].volume, p.boards[1].gate), (0.0, 0.0, None));
+}
+
+#[test]
+fn example_has_no_errors_and_writing_then_reading_gives_the_same_package() {
+    let p = pkg();
+    let issues = check(&p);
+    assert!(!has_errors(&issues), "{issues:?}");
+    let again = parse(&p.to_text()).strict().expect("o que o escritor gera tem de ler");
+    // as linhas mudam (o texto e reescrito); o resto tem de ser igual
+    let strip = |mut p: Package| {
+        for b in &mut p.boards {
+            b.line = 0;
+            for s in &mut b.stages {
+                if let Stage::Plugin(ps) = s {
+                    ps.line = 0;
+                }
+            }
+        }
+        p
+    };
+    assert_eq!(strip(p.clone()), strip(again));
+    // escrever duas vezes da o mesmo texto (deterministico)
+    assert_eq!(p.to_text(), parse(&p.to_text()).strict().unwrap().to_text());
+}
+
+#[test]
+fn names_with_spaces_and_quotes_survive_a_round_trip() {
+    let mut p = Package { name: "Show \"da\" noite #1".into(), ..Default::default() };
+    let mut b = Board::new("Meu board # 2");
+    b.stages.push(Stage::Plugin(PluginStage::new("com.leanos.nam").with("model", "models/a b.nbn")));
+    p.boards.push(b);
+    let back = parse(&p.to_text()).strict().unwrap();
+    assert_eq!(back.name, "Show 'da' noite #1".replace("'", "'"), "aspas internas viram apostrofo");
+    assert_eq!(back.boards[0].name, "Meu board # 2");
+    assert_eq!(back.boards[0].stages.len(), 1);
+}
+
+#[test]
+fn header_errors_invalidate_the_package() {
+    let r = parse("board \"x\"\nend\n");
+    assert!(r.package.is_none());
+    assert_eq!((r.errors[0].line, r.errors[0].msg.contains("losp-rig 1")), (1, true));
+    let r = parse("losp-rig 2\n");
+    assert!(r.package.is_none());
+    assert!(r.errors[0].msg.contains("nao suportada"));
+    let r = parse("");
+    assert!(r.package.is_none());
+}
+
+#[test]
+fn a_bad_board_is_dropped_but_the_others_are_kept() {
+    let t = "losp-rig 1\nboard \"bom\"\n  plugin com.leanos.nam model=models/a.nbn\nend\nboard \"ruim\"\n  eq hp abc 0 1\n  plugin com.leanos.nam model=models/b.nbn\nend\nboard \"outro\"\n  volume -1\nend\n";
+    let r = parse(t);
+    let p = r.package.expect("o pacote existe");
+    assert_eq!(p.boards.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["bom", "outro"]);
+    assert_eq!(r.errors.len(), 1);
+    assert_eq!(r.errors[0].line, 6);
+    assert!(r.errors[0].msg.contains("nao e um numero"), "{}", r.errors[0].msg);
+}
+
+#[test]
+fn syntax_errors_carry_line_numbers() {
+    let cases: &[(&str, usize, &str)] = &[
+        ("losp-rig 1\nfoo bar\n", 2, "instrucao desconhecida"),
+        ("losp-rig 1\nboard \"a\"\nboard \"b\"\nend\n", 3, "dentro de board"),
+        ("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model\nend\n", 3, "sem \"=\""),
+        ("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=a.nbn model=b.nbn\nend\n", 3, "repetida"),
+        ("losp-rig 1\nboard \"a\"\n  gate 1 2 3\nend\n", 3, "espera 6"),
+        ("losp-rig 1\nboard \"a\"\n  eq banda 1 2 3\nend\n", 3, "tipo de eq"),
+        ("losp-rig 1\nboard \"a\"\n", 2, "sem o \"end\""),
+        ("losp-rig 1\nend\n", 2, "sem board"),
+        ("losp-rig 1\nname \"sem fechar\n", 2, "aspas"),
+        ("losp-rig 1\nvolume 3\n", 2, "so vale dentro de um board"),
+        ("losp-rig 1\nboard \"a\"\n  name \"x\"\nend\n", 3, "nao vale dentro de um board"),
+    ];
+    for (text, line, frag) in cases {
+        let r = parse(text);
+        assert!(r.errors.iter().any(|e| e.line == *line && e.msg.contains(frag)), "{text:?}: {:?}", r.errors);
+    }
+}
+
+fn board_with(stages: Vec<Stage>) -> Package {
+    let mut b = Board::new("t");
+    b.stages = stages;
+    Package { name: "p".into(), boards: vec![b], ..Default::default() }
+}
+
+fn nam(model: &str) -> Stage {
+    Stage::Plugin(PluginStage::new("com.leanos.nam").with("model", model))
+}
+
+fn msgs(p: &Package) -> Vec<String> {
+    check(p).into_iter().filter(|i| i.severity == Severity::Error).map(|i| i.msg).collect()
+}
+
+#[test]
+fn check_enforces_the_leanos_mode_rules() {
+    // formatos que nao rodam aqui
+    let vst = board_with(vec![Stage::Plugin(PluginStage::new("vst3:ABCDEF").with("preset", "x"))]);
+    assert!(msgs(&vst).iter().any(|m| m.contains("desconhecido no modo LeanOS")));
+    // asset ausente, extensao errada, caminho perigoso, maiuscula
+    assert!(msgs(&board_with(vec![Stage::Plugin(PluginStage::new("com.leanos.nam"))])).iter().any(|m| m.contains("falta model=")));
+    assert!(msgs(&board_with(vec![nam("models/a.nam")])).iter().any(|m| m.contains("invalido")));
+    assert!(msgs(&board_with(vec![nam("../x.nbn")])).iter().any(|m| m.contains("invalido")));
+    assert!(msgs(&board_with(vec![nam("/abs/x.nbn")])).iter().any(|m| m.contains("invalido")));
+    assert!(msgs(&board_with(vec![nam("models/A.nbn")])).iter().any(|m| m.contains("invalido")));
+    assert!(msgs(&board_with(vec![nam("models\\a.nbn")])).iter().any(|m| m.contains("invalido")));
+    // parametro fora da faixa, nao numerico, chave desconhecida, modo invalido
+    let mut s = PluginStage::new("com.leanos.nam").with("model", "m/a.nbn").with("size", "2");
+    assert!(msgs(&board_with(vec![Stage::Plugin(s.clone())])).iter().any(|m| m.contains("fora de")));
+    s.args[1].1 = "abc".into();
+    assert!(msgs(&board_with(vec![Stage::Plugin(s)])).iter().any(|m| m.contains("nao e um numero")));
+    let s = PluginStage::new("com.leanos.nam").with("model", "m/a.nbn").with("xyz", "1");
+    assert!(msgs(&board_with(vec![Stage::Plugin(s)])).iter().any(|m| m.contains("chave desconhecida")));
+    let s = PluginStage::new("com.leanos.ir").with("ir", "ir/a.nbi").with("mode", "2");
+    assert!(msgs(&board_with(vec![Stage::Plugin(s)])).iter().any(|m| m.contains("fora de") || m.contains("mode deve ser")));
+    // taxa, entrada, boards, estagios, nomes
+    let mut p = board_with(vec![nam("m/a.nbn")]);
+    p.sample_rate = 44100;
+    p.input = 9;
+    assert!(msgs(&p).iter().any(|m| m.contains("48000")));
+    assert!(msgs(&p).iter().any(|m| m.contains("canal de entrada")));
+    let empty = Package::default();
+    assert!(msgs(&empty).iter().any(|m| m.contains("nenhum board")));
+    assert!(msgs(&board_with(vec![])).iter().any(|m| m.contains("nenhum estagio")));
+    let many = board_with((0..=MAX_STAGES).map(|_| Stage::Eq(EqBand { kind: EqKind::Peak, freq: 1000.0, gain_db: 0.0, q: 1.0 })).collect());
+    assert!(msgs(&many).iter().any(|m| m.contains("estagios (maximo")));
+    let mut p = board_with(vec![nam("m/a.nbn")]);
+    p.boards[0].name = "x".repeat(MAX_NAME + 1);
+    assert!(msgs(&p).iter().any(|m| m.contains("nome do board")));
+    // modulo desconhecido ou com caminho invalido
+    let mut p = board_with(vec![nam("m/a.nbn")]);
+    p.modules.push(Module { id: "com.x.y".into(), path: "plugins/y.plg".into() });
+    p.modules.push(Module { id: "com.leanos.nam".into(), path: "plugins/nam.so".into() });
+    let m = msgs(&p);
+    assert!(m.iter().any(|m| m.contains("plugin desconhecido")) && m.iter().any(|m| m.contains("caminho")));
+}
+
+#[test]
+fn cpu_estimate_flags_chains_that_do_not_fit() {
+    // 1 NAM + cab + sala = 75 + 10 + 9 + ganhos ~ 96 us: cabe com folga
+    let ok = &pkg().boards[0];
+    let c = board_cost_us(ok);
+    assert!((90.0..110.0).contains(&c), "{c}");
+    // 9 NAM em serie estouram a metade do orcamento (666 us)
+    let p = board_with((0..9).map(|_| nam("m/a.nbn")).collect());
+    assert!(msgs(&p).iter().any(|m| m.contains("custo estimado")), "{:?}", msgs(&p));
+    // 7 NAM ficam perto do limite: aviso, nao erro
+    let p = board_with((0..7).map(|_| nam("m/a.nbn")).collect());
+    let issues = check(&p);
+    assert!(!has_errors(&issues));
+    assert!(issues.iter().any(|i| i.severity == Severity::Warning));
+}
+
+#[test]
+fn path_ok_rules() {
+    for ok in ["a.nbn", "models/mesa.nbn", "ir/sala-2s.nbi", "plugins/nam.plg"] {
+        assert!(path_ok(ok), "{ok}");
+    }
+    for bad in ["", "/a", "a/", "a//b", "./a", "a/../b", "..", "a\\b", "c:/a", "Models/a.nbn", "a b\n.nbn"] {
+        assert!(!path_ok(bad), "{bad:?}");
+    }
+}
+
+/// A tabela `KNOWN` tem de bater com os descritores LOSP reais dos plugins.
+#[test]
+fn known_table_matches_the_real_plugin_descriptors() {
+    use losp::host::Module as LModule;
+    let nam = unsafe { LModule::from_table(&losp::table::<plg_nam::NamPlugin>()) }.unwrap();
+    let ir = unsafe { LModule::from_table(&losp::table::<plg_ir::IrPlugin>()) }.unwrap();
+    for m in [&nam, &ir] {
+        let k = known(&m.desc.id).unwrap_or_else(|| panic!("{} falta em KNOWN", m.desc.id));
+        assert_eq!(k.assets.len(), m.desc.assets.len(), "{}", k.id);
+        for (a, (name, ext)) in m.desc.assets.iter().zip(k.assets) {
+            assert_eq!((a.name.as_str(), a.ext.as_str()), (*name, *ext), "{}", k.id);
+        }
+        assert_eq!(k.params.len(), m.desc.params.len(), "{}", k.id);
+        for (p, (name, lo, hi, def)) in m.desc.params.iter().zip(k.params) {
+            assert_eq!((p.name.as_str(), p.min, p.max, p.default), (*name, *lo, *hi, *def), "{}", k.id);
+        }
+    }
+    assert_eq!(KNOWN.len(), 2, "plugin novo: acrescente o teste de descritor aqui");
+}

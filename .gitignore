@@ -12,3 +12,4 @@ scripts/__pycache__/
 /sdcard/files/DECK/
 /sdcard/firmware/
 /plugins/*/target
+/rigpkg/target
