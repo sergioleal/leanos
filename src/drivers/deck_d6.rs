@@ -245,36 +245,36 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (8, 14),  // monitor MIDI: Menu
     (10, 3),  // menu: abre o Shell
     (11, 14), // shell: Menu
-    // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN".
+    // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN". Teclas do fc (= F1..F15): 0 Ajuda, 1 Renom, 2 Ver, 3 Hex, 4 Copia, 5 Move, 6 Pasta, 7 Apaga, 8 Cima, 9 Baixo, 10 Enter, 11 Tab, 12 Voltar, 13 Pag, 14 Menu.
     (12, 5),  // menu: abre o File Commander
-    (13, 1),  // baixo: LEIAME.TXT
-    (13, 5),  // Ver
-    (13, 4),  // Voltar: fecha o visualizador
-    (13, 7),  // Copia (para /BIN/LEIAME.TXT)
-    (13, 2),  // Enter: confirma o nome
-    (13, 3),  // Tab: painel direito (/BIN, com a copia selecionada)
-    (13, 8),  // Move (para /LEIAME.TXT, que ja existe)
-    (13, 2),  // Enter: confirma o nome
-    (13, 2),  // Enter: sim, sobrescrever
-    (13, 9),  // Pasta (NOVA em /BIN)
-    (13, 2),  // Enter
-    (13, 10), // Apaga (NOVA)
-    (13, 2),  // Enter: sim
-    (13, 3),  // Tab: painel esquerdo ("/")
-    (13, 9),  // Pasta (NOVA em /)
-    (13, 2),  // Enter
-    (13, 2),  // Enter: entra em /NOVA
-    (13, 3),  // Tab: painel direito (/BIN)
-    (13, 4),  // Voltar: direito sobe para "/"
-    (13, 7),  // Copia a pasta BIN para /NOVA/BIN (recursivo)
-    (13, 2),  // Enter
-    (13, 1),  // baixo: NOVA
-    (13, 10), // Apaga a pasta NOVA e tudo dentro (recursivo)
-    (13, 2),  // Enter: sim
-    (13, 0),  // cima: BIN
-    (13, 2),  // Enter: o painel direito entra em /BIN
-    (13, 1),  // baixo: primeiro arquivo
-    (13, 5),  // Ver: abre o visualizador
+    (13, 9),  // baixo: LEIAME.TXT
+    (13, 2),  // Ver
+    (13, 12),  // Voltar: fecha o visualizador
+    (13, 4),  // Copia (para /BIN/LEIAME.TXT)
+    (13, 10),  // Enter: confirma o nome
+    (13, 11),  // Tab: painel direito (/BIN, com a copia selecionada)
+    (13, 5),  // Move (para /LEIAME.TXT, que ja existe)
+    (13, 10),  // Enter: confirma o nome
+    (13, 10),  // Enter: sim, sobrescrever
+    (13, 6),  // Pasta (NOVA em /BIN)
+    (13, 10),  // Enter
+    (13, 7), // Apaga (NOVA)
+    (13, 10),  // Enter: sim
+    (13, 11),  // Tab: painel esquerdo ("/")
+    (13, 6),  // Pasta (NOVA em /)
+    (13, 10),  // Enter
+    (13, 10),  // Enter: entra em /NOVA
+    (13, 11),  // Tab: painel direito (/BIN)
+    (13, 12),  // Voltar: direito sobe para "/"
+    (13, 4),  // Copia a pasta BIN para /NOVA/BIN (recursivo)
+    (13, 10),  // Enter
+    (13, 9),  // baixo: NOVA
+    (13, 7), // Apaga a pasta NOVA e tudo dentro (recursivo)
+    (13, 10),  // Enter: sim
+    (13, 8),  // cima: BIN
+    (13, 10),  // Enter: o painel direito entra em /BIN
+    (13, 9),  // baixo: primeiro arquivo
+    (13, 2),  // Ver: abre o visualizador
     (13, 14), // Menu: sai com o visualizador aberto (o estado é guardado)
     // Estado dos apps: abrir de novo restaura (STP 14 apagar, 15 menu, 16 fc, 17 apagar, 18 menu,
     // 19 calculadora).

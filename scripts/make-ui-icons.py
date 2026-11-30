@@ -123,12 +123,11 @@ def draw_default(name):
 
 # ---- teclas do File Commander (ui_assets/fc/k0..k13; a 14 e o Menu, ja existente) --------------
 
-FC_KEYS = [  # (linhas de texto ou seta, cor de fundo)
-    ("^", (0, 0, 150)), ("v", (0, 0, 150)), ("Enter", (0, 110, 110)), ("Tab|painel", (0, 110, 110)),
-    ("Voltar", (90, 90, 90)),
-    ("Ver|F3", (0, 100, 60)), ("Hex|F4", (0, 100, 60)), ("Copia|F5", (150, 100, 0)), ("Move|F6", (150, 100, 0)),
-    ("Pasta|F7", (60, 60, 160)),
-    ("Apaga|F8", (160, 30, 30)), ("Renom|F2", (150, 100, 0)), ("PgUp", (0, 0, 150)), ("PgDn", (0, 0, 150)),
+FC_KEYS = [  # (linhas de texto ou seta, cor de fundo): posicao n = tecla Fn (Norton nas 8 primeiras)
+    ("Ajuda|F1", (90, 90, 90)), ("Renom|F2", (150, 100, 0)), ("Ver|F3", (0, 100, 60)), ("Hex|F4", (0, 100, 60)),
+    ("Copia|F5", (150, 100, 0)), ("Move|F6", (150, 100, 0)), ("Pasta|F7", (60, 60, 160)), ("Apaga|F8", (160, 30, 30)),
+    ("^|F9", (0, 0, 150)), ("v|F10", (0, 0, 150)), ("Enter|F11", (0, 110, 110)), ("Tab|F12", (0, 110, 110)),
+    ("Volta|S-F1", (90, 90, 90)), ("Pag|S-F2", (0, 0, 150)),
 ]
 
 
@@ -137,10 +136,12 @@ def draw_fc_key(label, bg):
     im = Image.new("RGB", (100, 100), bg)
     d = ImageDraw.Draw(im)
     d.rectangle([3, 3, 96, 96], outline=(255, 255, 255), width=2)
-    if label == "^":
-        d.polygon([(50, 22), (22, 70), (78, 70)], fill=(255, 255, 255))
-    elif label == "v":
-        d.polygon([(50, 78), (22, 30), (78, 30)], fill=(255, 255, 255))
+    if label.startswith("^|") or label.startswith("v|"):
+        up = label[0] == "^"
+        d.polygon([(50, 14), (22, 56), (78, 56)] if up else [(50, 62), (22, 20), (78, 20)], fill=(255, 255, 255))
+        f = font(20)
+        t = label[2:]
+        d.text(((100 - d.textlength(t, font=f)) / 2, 68), t, font=f, fill=(255, 255, 255))
     else:
         lines = label.split("|")
         f = font(24 if len(lines) == 1 else 20)

@@ -185,7 +185,10 @@ let tcp = net.tcp_connect([93, 184, 216, 34], 80).unwrap();
 ## File Commander (`fc`)
 
 Gerenciador de arquivos no estilo Norton Commander: dois painéis, ver (texto/hex), copiar, mover,
-renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pelo teclado (F1-F10).
+renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pelo teclado, com o mesmo mapa
+(tecla n do D6 = Fn): as oito primeiras são as do Norton (F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
+F6 Move, F7 Pasta, F8 Apaga) e as outras seis são a navegação (F9 Cima, F10 Baixo, F11 Enter, F12 Tab,
+S-F1 Voltar, S-F2 Pág, S-F3 Menu).
 Só nomes 8.3 (o kernel ainda não escreve nomes longos). Serve de exemplo de app grande:
 usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `fs` e as
 teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartão simulado com

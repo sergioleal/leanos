@@ -1,10 +1,12 @@
 //! fc: File Commander, no estilo do Norton Commander do DOS. Dois painéis, navegação, ver
 //! (texto/hex), copiar, mover, renomear, criar pasta e apagar (pastas inteiras, recursivo).
 //!
-//! As teclas do D6 e as F-teclas são as MESMAS (a tecla n do D6 = Fn; as teclas 13-15 = Shift+F1..F3):
-//! F1 Cima, F2 Baixo, F3 Enter, F4 Tab, F5 Voltar, F6 Ver, F7 Hex, F8 Copia, F9 Move, F10 Pasta,
-//! F11 Apaga, F12 Renomear, S-F1 PgUp, S-F2 PgDn, S-F3 Menu (sai). O teclado ainda tem as setas,
-//! PgUp/PgDn/Home/End, Tab, Enter, Backspace, Del (apagar), `?` (ajuda), `r` (atualizar) e `q` (sai).
+//! As teclas do D6 e as F-teclas são as MESMAS (a tecla n do D6 = Fn; as teclas 13-15 = Shift+F1..F3),
+//! e as oito primeiras são as do Norton Commander: F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
+//! F6 Move, F7 Pasta, F8 Apaga. As outras seis são a navegação: F9 Cima, F10 Baixo, F11 Enter, F12 Tab
+//! (troca de painel), S-F1 Voltar (sobe), S-F2 Pág (desce uma página; no fim volta ao topo), S-F3 Menu.
+//! O teclado ainda tem as setas, PgUp/PgDn/Home/End, Tab, Enter, Backspace, Del (apagar), `?` (ajuda),
+//! `r` (atualizar) e `q` (sai).
 //!
 //! Só nomes 8.3 (NOME.EXT) no cartão: o kernel ainda não escreve nomes longos (VFAT).
 #![no_std]
@@ -280,6 +282,9 @@ enum K {
     Rename,
     Mkdir,
     Delete,
+    Help,
+    /// Desce uma página; no fim da lista volta ao topo (a única tecla de página do D6).
+    Page,
     Char(u8),
 }
 
@@ -302,20 +307,20 @@ fn map_char(c: u8) -> K {
 
 fn map_pos(pos: usize) -> Option<K> {
     Some(match pos {
-        0 => K::Up,
-        1 => K::Down,
-        2 => K::Enter,
-        3 => K::Tab,
-        4 => K::Back,
-        5 => K::View,
-        6 => K::Hex,
-        7 => K::Copy,
-        8 => K::Move,
-        9 => K::Mkdir,
-        10 => K::Delete,
-        11 => K::Rename,
-        12 => K::PgUp,
-        13 => K::PgDn,
+        0 => K::Help,
+        1 => K::Rename,
+        2 => K::View,
+        3 => K::Hex,
+        4 => K::Copy,
+        5 => K::Move,
+        6 => K::Mkdir,
+        7 => K::Delete,
+        8 => K::Up,
+        9 => K::Down,
+        10 => K::Enter,
+        11 => K::Tab,
+        12 => K::Back,
+        13 => K::Page,
         _ => return None,
     })
 }
@@ -441,7 +446,15 @@ impl Fc {
             K::Rename => self.begin(Op::Rename),
             K::Mkdir => self.begin(Op::Mkdir),
             K::Delete => self.begin(Op::Delete),
-            K::Char(b'?') => self.mode = Mode::Help,
+            K::Help | K::Char(b'?') => self.mode = Mode::Help,
+            K::Page => {
+                let p = &mut self.panels[a];
+                if p.sel + 1 >= p.n {
+                    p.move_sel(-(MAXE as isize));
+                } else {
+                    p.move_sel(ROWS as isize - 1);
+                }
+            }
             K::Char(b'r' | b'R') => {
                 self.reload_all();
                 self.say("Atualizado.");
@@ -819,6 +832,7 @@ impl Fc {
             K::Down => v.top += 1,
             K::PgUp => v.top = v.top.saturating_sub(page),
             K::PgDn => v.top += page,
+            K::Page => v.top = if v.top + page >= rows { 0 } else { v.top + page },
             K::Home => v.top = 0,
             K::End => v.top = rows,
             K::Hex | K::Char(b'h' | b'H') => {
@@ -890,8 +904,8 @@ impl Fc {
             }
         }
         emit(&t);
-        emit_bar(" F1 Cima  F2 Baixo  F3 Enter  F4 Tab  F5 Volta  F6 Ver  F7 Hex  F8 Copia");
-        emit_bar(" F9 Move  F10 Pasta  F11 Apaga  F12 Renom  S-F1 PgUp  S-F2 PgDn  S-F3 Menu");
+        emit_bar(" F1 Ajuda  F2 Renom  F3 Ver  F4 Hex  F5 Copia  F6 Move  F7 Pasta  F8 Apaga");
+        emit_bar(" F9 Cima  F10 Baixo  F11 Enter  F12 Tab  S-F1 Voltar  S-F2 Pag  S-F3 Menu");
     }
 
     /// Uma linha (`row`) de um painel, com exatamente PW colunas visíveis.
@@ -1018,19 +1032,19 @@ impl Fc {
         const HELP: [&str; 20] = [
             " File Commander - ajuda",
             "",
-            " As teclas do D6 e as F-teclas sao as mesmas (tecla n do D6 = Fn):",
-            "   F1 Cima      F2 Baixo     F3 Enter     F4 Tab (troca de painel)    F5 Voltar (sobe)",
-            "   F6 Ver (texto)   F7 Hex   F8 Copia     F9 Move     F10 Pasta (cria)",
-            "   F11 Apaga    F12 Renomear     S-F1 PgUp    S-F2 PgDn    S-F3 Menu (sai)",
+            " As teclas do D6 e as F-teclas sao as mesmas (tecla n do D6 = Fn). Como no Norton Commander:",
+            "   F1 Ajuda   F2 Renomear   F3 Ver (texto)   F4 Hex   F5 Copia   F6 Move   F7 Pasta   F8 Apaga",
+            " e, para navegar sem o teclado completo:",
+            "   F9 Cima   F10 Baixo   F11 Enter   F12 Tab (troca de painel)   S-F1 Voltar (sobe)",
+            "   S-F2 Pag (desce uma pagina; no fim volta ao topo)   S-F3 Menu (sai)",
             "",
             " So no teclado: setas, PgUp, PgDn, Home, End, Tab, Enter, Backspace (sobe), Del (apaga),",
             "   ? (esta ajuda), r (atualiza), q (sai).",
             "",
             " Enter abre pasta, roda programa (em /BIN) ou mostra o arquivo.",
             " Copiar e mover vao para o outro painel (o campo de nome pode ser editado).",
-            " Nos campos de nome: Enter confirma, Esc cancela (D6: F3 / F5).",
+            " Nos campos de nome: Enter (F11) confirma, Esc (S-F1) cancela.",
             " Apenas nomes 8.3 (NOME.EXT). Aperte qualquer tecla para voltar.",
-            "",
             "",
             "",
             "",
