@@ -145,6 +145,7 @@ impl Demo {
     fn draw_footer(g: &mut Gfx, l: &Layout, info: &str, bench: Option<&str>) {
         g.fill_rect(0, l.h - l.foot, l.w, l.foot, 0x7CD992);
         g.text(8, l.h - l.foot + 6, 2, info, BG, TRANSPARENT);
+        g.text(l.w - Gfx::text_width(ulib::hud::VERSION, 1) - 8, l.h - l.foot + 10, 1, ulib::hud::VERSION, BG, TRANSPARENT);
         if let Some(b) = bench {
             g.fill_rect(0, l.h - l.foot - 28, l.w, 28, 0x1C2A44);
             g.text(8, l.h - l.foot - 22, 2, b, 0xFFE0A0, TRANSPARENT);

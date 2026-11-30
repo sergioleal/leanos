@@ -17,7 +17,27 @@ fn main() {
     println!("cargo:rerun-if-changed=gfx.ld");
     println!("cargo:rerun-if-changed=net.ld");
     println!("cargo:rerun-if-changed=src/bin");
+    gen_version(&dir);
     gen_layout(&dir);
+}
+
+/// Versao do build para mostrar na tela dos apps: `<commit curto> <hora do build>` (LEANOS_VERSION).
+fn gen_version(dir: &str) {
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=../.git/HEAD");
+    println!("cargo:rerun-if-changed=../.git/refs/heads");
+    let hash = std::process::Command::new("git")
+        .args(["-C", dir, "rev-parse", "--short", "HEAD"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "?".into());
+    // Hora (UTC-3, Brasilia) do build, so HH:MM do dia, para distinguir builds do mesmo commit.
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let local = secs.saturating_sub(3 * 3600);
+    println!("cargo:rustc-env=LEANOS_VERSION={hash} {:02}:{:02}", local / 3600 % 24, local / 60 % 60);
 }
 
 /// Escapa um texto para um literal Rust.

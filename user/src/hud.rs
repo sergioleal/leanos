@@ -13,8 +13,11 @@ use crate::gfx::{Gfx, TRANSPARENT};
 use crate::stats::{self, Stats};
 use core::fmt::Write;
 
+/// Versao deste build (commit + hora), mostrada no painel para saber qual imagem esta no cartao.
+pub const VERSION: &str = env!("LEANOS_VERSION");
+
 const W: i32 = 184;
-const H: i32 = 76;
+const H: i32 = 88;
 const BG: u32 = 0x0A0F1C;
 const LINE: u32 = 0x3A4A6A;
 const TXT: u32 = 0xC0C8D8;
@@ -122,10 +125,11 @@ impl Hud {
                 let _ = write!(l, "RAM {}%", used * 100 / s.ram_total_kib);
             }
             if s.throttled.map_or(false, |t| t & 0xF != 0) {
-                g.text(x + W - 14, y + H - 12, 1, "!", 0xFF5A5A, TRANSPARENT);
+                g.text(x + W - 14, y + H - 24, 1, "!", 0xFF5A5A, TRANSPARENT);
             }
         }
-        g.text(x + 6, y + H - 12, 1, l.as_str(), 0xFFE0A0, TRANSPARENT);
+        g.text(x + 6, y + H - 24, 1, l.as_str(), 0xFFE0A0, TRANSPARENT);
+        g.text(x + 6, y + H - 12, 1, VERSION, 0x8090B0, TRANSPARENT);
         g.mark_rect(x, y, W, H);
     }
 
@@ -137,7 +141,7 @@ impl Hud {
         }
         self.sample();
         const SW: i32 = 300;
-        const SH: i32 = 18;
+        const SH: i32 = 30;
         let (x, y) = (g.width as i32 - SW - 6, g.height as i32 - SH - 4);
         g.fill_rect(x, y, SW, SH, BG);
         g.rect(x, y, SW, SH, LINE);
@@ -163,6 +167,7 @@ impl Hud {
             }
         }
         g.text(x + 184, y + 5, 1, l.as_str(), 0xFFE0A0, TRANSPARENT);
+        g.text(x + 5, y + 18, 1, VERSION, 0x8090B0, TRANSPARENT);
         g.mark_rect(x, y, SW, SH);
     }
 }

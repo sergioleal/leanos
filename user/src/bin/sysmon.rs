@@ -153,6 +153,7 @@ impl Mon {
         let secs = s.uptime_ms / 1000;
         let _ = write!(up, "ligado ha {:02}:{:02}:{:02} | {} threads", secs / 3600, secs / 60 % 60, secs % 60, s.threads);
         g.text(w - m - Gfx::text_width(up.as_str(), 2), 20, 2, up.as_str(), DIM, TRANSPARENT);
+        g.text(w - m - Gfx::text_width(ulib::hud::VERSION, 1), 42, 1, ulib::hud::VERSION, DIM, TRANSPARENT);
 
         // Quatro cartões de núcleo.
         let cw = (w - 2 * m - 3 * gap) / 4;
