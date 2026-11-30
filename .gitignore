@@ -5,6 +5,7 @@
 # Capturas NAM/IR do TONE3000 (licenca T3K: nao redistribuir)
 models/
 /nam/target
+/losp/target
 scripts/__pycache__/
 
 # Layout do deck exportado do estudio D6 (gerado por scripts/sd-run.ps1 -Step stage)

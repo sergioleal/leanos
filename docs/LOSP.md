@@ -1,0 +1,113 @@
+# LOSP: especificação do formato (ABI versão 1)
+
+Este documento é o contrato entre o LeanOS (o *host*) e os plugins. A visão geral, as decisões e as fases
+estão em `docs/PLUGINS.md`. Os tipos ficam em `losp/src/lib.rs` (Rust) e `losp/include/losp.h` (C); os dois
+devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocamentos.
+
+## 1. O módulo
+
+- Um plugin é um **módulo ELF aarch64** (hardfloat; NEON e ponto flutuante liberados) guardado em
+  `/PLUGINS/<NOME>.PLG` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `losp_entry`) é uma
+  função `const LospPlugin *losp_entry(void)` que devolve a tabela de funções do plugin. Isso segue o
+  padrão das bibliotecas `/LIB` do LeanOS.
+- O módulo não depende de libc, nem de syscalls: tudo que precisa do mundo vem de `LospHost`.
+- Um módulo exporta **um** plugin. Várias **instâncias** do mesmo módulo convivem (8 NAM = 8 instâncias).
+- O endereço de carga é decidido pelo host (módulo independente de posição, ver `docs/PLUGINS.md` §2.3).
+
+## 2. A tabela de funções (`LospPlugin`, 80 bytes)
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `abi` | `u32` | Deve ser `1`. O host recusa outra versão |
+| `desc` | `*LospDesc` | Descritor estático (seção 3) |
+| `create(host, sample_rate, max_block)` | `void*` | Cria uma instância; `NULL` = falhou. `max_block` é o maior bloco que o host passará a `process` (se o plugin exige bloco fixo, é esse bloco). Pode alocar |
+| `destroy(inst)` | | Libera a instância |
+| `set_param(inst, i, v)` | | `v` em unidades reais, **já dentro de `min..max`** |
+| `get_param(inst, i)` | `float` | Valor atual |
+| `load_asset(inst, i, data, len)` | `i32` | Recebe o conteúdo do asset `i` (o host já leu o arquivo). 0 = ok; senão um código da seção 5. O plugin copia o que precisa: `data` só vale durante a chamada |
+| `reset(inst)` | | Zera estado interno (caudas, filtros) e **mantém** parâmetros e assets |
+| `process(inst, in, out, n)` | | Mono, `n` amostras `float` (1 a 256). **`in` e `out` nunca se sobrepõem** |
+| `memory(inst)` | `size_t` | Memória usada pela instância, em bytes |
+
+## 3. O descritor (`LospDesc`, 88 bytes)
+
+| Campo | Significado |
+|---|---|
+| `abi`, `version` | ABI (`1`) e versão do plugin (inteiro crescente) |
+| `id` | `com.autor.nome`: único e estável (os presets guardam este texto) |
+| `name`, `vendor`, `license` | Para a interface; a **licença** é obrigatória (ex.: `MIT`, `GPL-3.0`) |
+| `params[n_params]` | Parâmetros (seção 4), até 256 |
+| `assets[n_assets]` | Arquivos de dados que o plugin recebe (`name`, `ext` sem ponto), até 256 |
+| `block` | Bloco exigido em amostras (0 = qualquer até 256). NAM e IR exigem 64 |
+| `latency` | Atraso introduzido, em amostras (0 se nenhum) |
+
+Todas as strings são UTF-8 terminadas em NUL e estáticas (vivem tanto quanto o módulo). O host **valida**
+o descritor ao carregar: ABI, ponteiros nulos, UTF-8, `min ≤ default ≤ max`, valores finitos, `block ≤ 256`,
+id não vazio.
+
+### Parâmetros (`LospParam`, 32 bytes)
+
+`name`, `unit` (texto), `min`, `max`, `default` (`float`), `flags` (bit 0 = `STEPPED`: só valores inteiros,
+para liga/desliga e escolha em lista). O host aplica `clamp` a `min..max` e converte NaN em `default`
+antes de chamar `set_param`. Depois de `create`, o host chama `set_param` com o padrão de cada parâmetro.
+
+## 4. A API do host (`LospHost`, 40 bytes)
+
+| Campo | Significado |
+|---|---|
+| `abi` | Versão da ABI do host |
+| `alloc(size, align)` / `free(ptr, size, align)` | Memória do plugin. Plugins `no_std` em Rust usam o alocador global `losp::HostAlloc` (feature `global-alloc`), que repassa a estas duas funções |
+| `log(msg, len)` | Texto para o log do host |
+| `uptime_us()` | Relógio monotônico, microssegundos |
+
+O ponteiro do host vale enquanto existir alguma instância (o plugin pode guardá-lo).
+
+## 4.1 Regras de tempo real e de uso
+
+- `process` **não aloca, não bloqueia e não faz E/S**; só usa memória obtida em `create`/`load_asset`.
+- Mudança de parâmetro não pode gerar clique: suavize por dentro.
+- O host chama tudo de uma única thread de áudio, na ordem `create` → (`set_param`/`load_asset`)* →
+  (`process`/`reset`)* → `destroy`. Instâncias diferentes podem rodar em threads diferentes.
+- Erro em `create` ou `load_asset` não derruba o host: ele descarta a instância e segue.
+- O plugin roda no mesmo espaço de endereçamento do host (sem isolamento); um plugin defeituoso pode
+  derrubar o processo de áudio, não o kernel.
+
+## 5. Códigos de erro de `load_asset`
+
+| Código | Nome | Quando |
+|---|---|---|
+| 0 | ok | |
+| 1 | `UNSUPPORTED` | O plugin não recebe esse asset |
+| 2 | `BAD_DATA` | Os dados não são válidos (formato, limites) |
+| 3 | `NO_MEMORY` | Faltou memória |
+| 4 | `BAD_INDEX` | Índice de asset inexistente |
+
+## 6. Versionamento
+
+`abi` só muda quando um campo existente muda de lugar ou de significado. Acrescentar campos ao fim das
+estruturas ou novos bits de `flags` não muda a versão: o host lê só o que a versão 1 define. O host recusa
+módulo com `abi` diferente de 1 e avisa no log; não tenta adivinhar.
+
+## 7. Escrever um plugin
+
+**Em Rust** (crate `losp`): implementar o trait `losp::Plugin` e chamar `losp::export_plugin!`. O SDK
+gera a tabela e o ponto de entrada. O crate do plugin define o alocador global (feature `global-alloc`) e o
+`panic_handler`.
+
+**Em C/C++:** incluir `losp/include/losp.h`, preencher as estruturas e implementar `losp_entry`.
+
+**Host em Rust:** `losp::host::Module::from_table` valida e decodifica o descritor;
+`Module::instance` cria uma instância (`Instance`) com os parâmetros no padrão;
+`Instance::{set_param, param, load_asset, reset, process, memory}` é a superfície usada pelo processo de áudio
+(os índices, o tamanho de bloco e o intervalo dos parâmetros são verificados no lado do host).
+
+## 8. Testes
+
+`losp/tests/abi.rs` (10 testes, rodam no PC): descritor decodificado, processamento pela tabela C,
+`clamp`/NaN, instâncias independentes, bloco fixo, assets e erros, `reset`, destruição única, módulos
+inválidos (ABI diferente, descritor incoerente) e o layout binário da ABI.
+
+```powershell
+cd losp
+cargo test --release --target x86_64-pc-windows-msvc
+```

@@ -891,6 +891,20 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       em 1000 blocos** (≈1,3 s): cabe, mas com folga menor que os 50% planejados, e 1000 blocos é pouco para
       afirmar zero estouros: repetir com mais blocos (`n=20000`) antes de depender disso ao vivo.
 
+- **R2.11 Plugins de som (LOSP, LeanOS Sound Plugins)** (2026-11-30; **só plano e arquitetura**, sem código):
+  em vez de um host VST3 (que exigiria um Linux inteiro por baixo), um formato próprio: **plugins são
+  módulos ELF externos ao SO** (`/PLUGINS/*.PLG`, qualquer licença), ABI C versionada com descritor,
+  parâmetros em unidades reais, assets (modelo NAM, IR) e `process` mono em bloco, carregados por um loader
+  de módulos (PIE com relocações) num host de áudio. **O NAM e a IR são os primeiros plugins** (migração com
+  critérios: bit-exata e custo +2% no máximo, 8 NAM Full com caixa e sala em 75% de pior caso ou menos);
+  depois portes de efeitos (Airwindows, Faust/Guitarix) com teste de referência no PC. Decisões: crate
+  `losp` separado, mono na v1, licença livre por serem externos; módulo independente de posição, fontes em
+  `plugins/`, extensão `.PLG` (confirmados). Fases P0–P6 em `docs/PLUGINS.md`.
+  **P1 pronta (2026-11-30):** `docs/LOSP.md` (ABI v1), `losp/include/losp.h` e o crate `losp/` (`no_std`:
+  tipos `repr(C)` com layout conferido por teste, trait `Plugin`, `export_plugin!`, `HostAlloc`, wrapper
+  `losp::host` que valida o descritor e confere índices, bloco e intervalo dos parâmetros); 10 testes no PC.
+  Próximo: P2 (loader de módulos PIE no kernel + plugin "passa-tudo" carregado de `/PLUGINS` no QEMU).
+
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.
 > Vale guardar essas saídas em `docs/usb/`.
