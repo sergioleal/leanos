@@ -9,6 +9,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 pub mod app;
 pub mod audio;
 pub mod fs;
+pub mod hud;
 pub mod gfx;
 pub mod net;
 pub mod layout;

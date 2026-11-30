@@ -165,6 +165,13 @@ janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o 
   FFT 4096 pontos + afinador de guitarra; sem captura ele gera cordas de violão de demonstração).
 - Testes sem D6/sem placa: `scripts/qemu-raytrace-test.ps1` e `scripts/qemu-espectro-test.ps1`.
 
+## Painel do sistema no canto (`ulib::hud`)
+
+Os exemplos gráficos (showcase, raytrace, espectro) mostram no canto um mini painel com a carga de cada núcleo, temperatura,
+clock e RAM, para ver o quanto o app pede da máquina; a tecla `h` liga/desliga. Num app seu: `let mut hud = ulib::hud::Hud::new();`
+e `hud.draw(&mut g)` (canto superior direito) ou `hud.draw_strip(&mut g)` (uma linha, canto inferior direito) no fim do quadro,
+antes de `g.present()`. Ele amostra `ulib::stats` sozinho a cada 0,5 s.
+
 ## Rede TCP/IP (`//@ usa: net`)
 
 A pilha de rede é a biblioteca compartilhada **/LIB/NET** (`user/lib/net.rs`, smoltcp sem heap): ARP,

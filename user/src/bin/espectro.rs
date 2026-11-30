@@ -267,6 +267,7 @@ fn note_of(f16: u32) -> (Text<8>, i32) {
 
 struct Scope {
     g: Option<Gfx>,
+    hud: ulib::hud::Hud,
     error: Option<&'static str>,
     real: bool,
     demo: Demo,
@@ -500,8 +501,9 @@ impl Scope {
             g.text(x0 + 3, py + ph + 6, 1, label, DIM, TRANSPARENT);
         }
 
-        let foot = if self.frozen { "CONGELADO | F1 continua | F2 faixa dB | F3 zera picos | q sai" } else { "F1 congela | F2 faixa dB | F3 zera picos | q sai" };
+        let foot = if self.frozen { "CONGELADO | F1 continua | F2 faixa dB | F3 zera picos | h painel | q sai" } else { "F1 congela | F2 faixa dB | F3 zera picos | h painel | q sai" };
         g.text(m, h - 26, 2, foot, 0xFFE0A0, TRANSPARENT);
+        self.hud.draw_strip(g);
         g.present();
     }
 }
@@ -556,6 +558,7 @@ impl App for Scope {
             b' ' | b'1' => self.on_press(0),
             b'2' => self.on_press(1),
             b'3' => self.on_press(2),
+            b'h' | b'H' => self.hud.toggle(),
             _ => {}
         }
     }
@@ -603,6 +606,7 @@ impl App for Scope {
 fn main() {
     app::run(&mut Scope {
         g: None,
+        hud: ulib::hud::Hud::new(),
         error: None,
         real: false,
         demo: Demo { phase: [0; 3], noise: 0x2545_F491, sec: 0 },

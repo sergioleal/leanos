@@ -306,6 +306,7 @@ fn sin_cos(a: i64) -> (i64, i64) {
 
 struct Ray {
     g: Option<Gfx>,
+    hud: ulib::hud::Hud,
     error: Option<&'static str>,
     spawned: usize,
     threads: usize,
@@ -421,7 +422,8 @@ impl Ray {
         }
         g.fill_rect(0, h - 44, w, 44, 0x101828);
         g.text(4, h - 40, 2, foot.as_str(), 0xFFE0A0, TRANSPARENT);
-        g.text(4, h - 20, 1, "F1-F4 threads | F5 pausa | F6 resolucao automatica | q sai", 0xC0C8D8, TRANSPARENT);
+        g.text(4, h - 20, 1, "F1-F4 threads | F5 pausa | F6 resolucao automatica | h painel | q sai", 0xC0C8D8, TRANSPARENT);
+        self.hud.draw(g);
         g.present();
 
         if !self.paused {
@@ -504,6 +506,7 @@ impl App for Ray {
         match c {
             b'1'..=b'4' => self.on_press((c - b'1') as usize),
             b' ' => self.on_press(4),
+            b'h' | b'H' => self.hud.toggle(),
             b'+' | b'=' => {
                 self.auto_scale = false;
                 self.scale = (self.scale.saturating_sub(1)).max(1);
@@ -536,6 +539,7 @@ impl App for Ray {
 fn main() {
     app::run(&mut Ray {
         g: None,
+        hud: ulib::hud::Hud::new(),
         error: None,
         spawned: 0,
         threads: 1,

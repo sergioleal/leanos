@@ -274,6 +274,7 @@ enum Fx {
 
 struct Show {
     g: Option<Gfx>,
+    hud: ulib::hud::Hud,
     error: Option<&'static str>,
     fx: Fx,
     paused: bool,
@@ -376,8 +377,9 @@ impl Show {
         g.fill_rect(0, 0, w as i32, 24, 0x101828);
         g.text(4, 4, 2, head.as_str(), 0x7CD992, TRANSPARENT);
         g.fill_rect(0, h as i32 - 22, w as i32, 22, 0x101828);
-        g.text(4, h as i32 - 18, 2, "F1 plasma | F2 fractal | F3 particulas | F4 + | F5 - | F6 pausa | q sai", 0xC0C8D8, TRANSPARENT);
+        g.text(4, h as i32 - 18, 2, "F1 plasma | F2 fractal | F3 particulas | F4 + | F5 - | F6 pausa | h painel | q sai", 0xC0C8D8, TRANSPARENT);
 
+        self.hud.draw(g);
         let t1 = ticks();
         g.present();
         let present = ticks().saturating_sub(t1);
@@ -491,6 +493,7 @@ impl App for Show {
             b'+' | b'=' => self.on_press(3),
             b'-' => self.on_press(4),
             b' ' => self.on_press(5),
+            b'h' | b'H' => self.hud.toggle(),
             _ => {}
         }
     }
@@ -513,6 +516,7 @@ impl App for Show {
 fn main() {
     app::run(&mut Show {
         g: None,
+        hud: ulib::hud::Hud::new(),
         error: None,
         fx: Fx::Plasma,
         paused: false,
