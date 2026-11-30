@@ -144,6 +144,8 @@ pub extern "C" fn poll_thread(_: usize) {
         #[cfg(feature = "demo_deck")]
         super::deck_d6::demo_flush();
         super::deck_d6::keepalive_tick(crate::arch::timer::uptime_us());
+        // Repetição automática das teclas seguradas (o teclado só avisa quando aperta/solta).
+        super::usb_hid::repeat_tick(crate::arch::timer::uptime_us(), &mut |ch| input::push(ch));
         task::ksleep(5);
     }
 }
