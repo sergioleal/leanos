@@ -163,3 +163,26 @@ kernel geral (sem criar um kernel separado; essa decisão fica para depois da me
 **Quando cortar mais (kernel "appliance"):** se o mínimo medido ficar bom mas o **máximo** (jitter) estourar com o
 sistema ocupado, ou se o piso for maior que o desejado, o próximo passo é um perfil do kernel só para o `rig`
 (app ligado ao kernel, sem processos nem escalonador nos cores de áudio, mesmo código com feature do Cargo).
+
+### 7.1 Meta de latência (referência de mercado)
+
+Comparativo de 23 pedaleiras (Leo Gibson, 2022; entrada analógica até saída analógica): Boss GT-1000 e GX-100
+**1,0 ms**, Strymon Iridium e NUX Amp Academy 1,1 ms, Mooer GE 300 1,8 ms, Line 6 HX Stomp e Helix 2,0 a 2,1 ms,
+Quad Cortex 3,0 ms, Kemper Stage 3,1 ms, Fractal FM3 3,2 ms. Referência para o rig: **1 ms é excelência, 3 ms é
+competitivo**, medido de ponta a ponta (com a Quantum: conversores e USB incluídos).
+
+Orçamento do software hoje (bloco fixo de 64) e com blocos menores (estimativas, a confirmar com `audio lat`):
+
+| Parte | Bloco 64 (hoje) | Bloco 32 | Bloco 16 |
+|---|---|---|---|
+| Coleta de um bloco da captura | 1,33 ms | 0,67 | 0,33 |
+| Folga inicial (jitter) | 1,33 | 0,67 | 0,33 |
+| Adiantamento da saída | 3,0 | 1,0 | 0,5 |
+| DSP (NAM + IR) | 0,1 | 0,1 | 0,1 |
+| **Software** | **5,8 ms** | **2,4 ms** | **1,3 ms** |
+
+Somado ao **piso da Quantum** (conversores + USB, a medir), o caminho de hoje fica acima da meta de 3 ms. Para chegar
+perto dela é preciso blocos de 16 a 32 amostras (NAM e IR hoje exigem 64: o NAM aceita qualquer tamanho, a IR
+precisa de partição inicial menor, convolução não uniforme com cabeça de 16 ou 32), adiantamento de 4 a 8 pacotes
+USB e jitter baixo. O passo seguinte de arquitetura, se o piso da Quantum permitir, é rodar o DSP **dentro da
+thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
