@@ -264,15 +264,19 @@ impl Scheduler {
         let reserve = crate::smp::online() > RT_FIRST_CORE
             && self.threads.iter().any(|t| t.rt && !matches!(t.state, State::Dead { .. }));
         let leaving = self.leaving;
+        let eligible = |i: usize| {
+            let t = &self.threads[i];
+            t.state == State::Ready
+                && t.idle_core.is_none()
+                && !leaving.contains(&t.id)
+                && (!reserve || t.rt == (core >= RT_FIRST_CORE))
+        };
+        // Afinidade suave: prefere uma thread que já rodou neste core (menos migração e cache quente);
+        // se não há nenhuma, pega qualquer pronta (um core ocioso nunca deixa thread esperando).
         let next = (1..=n)
             .map(|k| (cur + k) % n)
-            .find(|&i| {
-                let t = &self.threads[i];
-                t.state == State::Ready
-                    && t.idle_core.is_none()
-                    && !leaving.contains(&t.id)
-                    && (!reserve || t.rt == (core >= RT_FIRST_CORE))
-            })
+            .find(|&i| eligible(i) && self.threads[i].last_core == core)
+            .or_else(|| (1..=n).map(|k| (cur + k) % n).find(|&i| eligible(i)))
             .unwrap_or_else(|| {
                 self.threads.iter().position(|t| t.idle_core == Some(core)).expect("core sem idle")
             });
