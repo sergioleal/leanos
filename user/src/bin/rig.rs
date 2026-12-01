@@ -980,6 +980,12 @@ fn main() {
             }
             let mut rig = Rig::new(&dir, l, lat_us);
             rig.load_presets();
+            // Descarta o que a captura juntou enquanto o pacote carregava (audio velho; sem isso contava como perda de entrada).
+            while let Some(n) = ulib::capture::read(&mut rig.rd) {
+                if n == 0 {
+                    break;
+                }
+            }
             app::run(&mut rig);
         }
         Err(e) => {
