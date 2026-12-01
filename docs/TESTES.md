@@ -67,8 +67,8 @@ exit 0
 `/testes/rede/teste.sh` chama `netdemo selftest $1`: o próprio app grava `resultado.txt`, `info.txt` (o texto cru de `Net::info`:
 placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo da resposta do GET). Duração máxima ~45 s.
 
-- **O `netdemo` precisa estar numa tecla do estúdio** (é o que leva o app e a `/lib/net` ao cartão). Sem ele, o roteiro grava
-  `RESULTADO rede PARCIAL 0/0` e `MANUAL netdemo_ausente`.
+- **O `netdemo` precisa estar numa tecla do estúdio** (é o que leva o app e a `/lib/net` ao cartão; nada mais vai à mão). O
+  roteiro confere `test -f /bin/netdemo`; sem ele grava `RESULTADO rede PARCIAL 0/0` e `MANUAL falta /bin/netdemo`.
 - **Verificações** (OK/FALHA): `nic_presente`, `lib_net` (biblioteca carregada e mapeada), `placa_abre`, e no Pi `gem_responde`
   (MID da GEM), `phy_responde` (PHY no MDIO; se falhar, ETH_RST_N = GPIO 32 do RP1), `link` (1000 Mb/s full), `tx_quadros`,
   `dhcp`, `ping_gateway` (ARP + ICMP), `tcp_gateway_80` (conectar OU receber RST), `udp_bind`. `INFO`: placa, mac, phy_id,
