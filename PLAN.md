@@ -399,37 +399,6 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
-- **R2.13 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
-  edita no meio da linha (cursor sem apagar no console: SO/SI + `\x10`/`\x11`), tem `>`/`>>` para comandos internos
-  (`ulib::redirect`), `jobs`/`wait`/`fg` (`ulib::util::try_wait`) e `date`; relógio por software (`src/clock.rs`,
-  syscall `state` ops 4/5, hora guardada em `/state/clock.bin`) e as entradas novas do FAT levam a data/hora.
-  O fc marca vários arquivos (Insert/Espaço, `*`) com cópia/mover/apagar em lote e barra de progresso. Convenção
-  de teclas dos apps no `user/APPS.md`. `qemu-apps-test.ps1 -Only demo|reboot|virt` roda só uma fase.
-  Pendente: RTC de verdade, pipe (`|`) e redirecionar programas de `/bin`.
-- **R2.12 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
-  lê e grava **nomes longos (VFAT)** (até 255 caracteres, caixa preservada; nomes 8.3 de uma caixa só usam os flags NT
-  como o Windows) e compara os nomes **iguais**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Tudo do SO ficou
-  minúsculo: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`, `/init.sh`, `/dados`, `scr00001.bmp`, e o initramfs, o
-  registro, o estado, as bibliotecas e os scripts de cartão (`sd-stage`, `make-sd-image` com VFAT) seguem a regra. O
-  `sd-install` renomeia no cartão o que ainda estiver em maiúsculas (o Windows não distingue a caixa) e apaga o `STATE`
-  antigo. O shell ganhou `mkdir`, `touch`, `rm [-r]`, `mv`, `cp` e `write`; o fc mostra e opera nomes longos. Verificação:
-  16 testes de host do FAT32 (9 de VFAT), `scripts/fat-check.py` agora valida VFAT (ordem, checksum, apelidos e nomes
-  únicos) e o `qemu-apps-test.ps1` confere caixa, nomes longos, `mv`/`cp`/`rm`/`rm -r`. Pendente: gravar no cartão real
-  (a migração das maiúsculas acontece no `sd-install`) e adaptar quem ainda usa maiúsculas (plugins `/PLUGINS`, exFAT
-  `/dados` e seu up-case).
-- **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
-  `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
-  guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`
-  ao reiniciar/desligar; depois do boot o primeiro `get` lê do cartão. calc, fc, shell e midimon migrados:
-  trocar de app pelo menu ou reiniciar não perde calculadora (memória/fita), pastas do fc, histórico do shell.
-  `qemu-apps-test.ps1` confere guardar/restaurar na RAM e, num segundo boot com o mesmo cartão, do cartão.
-- **R2.8 File Commander (`fc`)** ✅ (2026-11-29, QEMU ok e **confirmado no Pi 500**): gerenciador de arquivos no estilo
-  Norton Commander (tecla 6 do menu): dois painéis, ver texto/hex (64 KiB), copiar, mover/renomear,
-  criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).
-  Kernel: escrita no FAT32 (`src/fs/fat32.rs`: criar arquivo/pasta em qualquer diretório, apagar,
-  mover sem copiar dados, espaço livre), syscall `fs` (23), teclas F1-F10/Home/End/PgUp/PgDn/Del/Ins
-  no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
-  ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
 - **R2.10 Pilha de rede TCP/IP compartilhada (`/LIB/NET`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
   apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
   heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/LIB/GFX`: só entra no kernel e no
@@ -449,6 +418,24 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   só respondeu depois de pulsar **ETH_RST_N = GPIO 32 do RP1** (o driver faz isso sozinho); PHY BCM54213PE id
   0x600d84a2; **link 1000 Mb/s full** com o switch (BMSR 0x796d, GBSR 0x2800). Ainda sem validar: envio/recebimento
   de quadros e o DHCP (precisa de um servidor DHCP: MR3020 em modo WISP + switch).
+- **R2.13 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
+  edita no meio da linha (cursor sem apagar no console: SO/SI + `\x10`/`\x11`), tem `>`/`>>` para comandos internos
+  (`ulib::redirect`), `jobs`/`wait`/`fg` (`ulib::util::try_wait`) e `date`; relógio por software (`src/clock.rs`,
+  syscall `state` ops 4/5, hora guardada em `/state/clock.bin`) e as entradas novas do FAT levam a data/hora.
+  O fc marca vários arquivos (Insert/Espaço, `*`) com cópia/mover/apagar em lote e barra de progresso. Convenção
+  de teclas dos apps no `user/APPS.md`. `qemu-apps-test.ps1 -Only demo|reboot|virt` roda só uma fase.
+  Pendente: RTC de verdade, pipe (`|`) e redirecionar programas de `/bin`.
+- **R2.12 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
+  lê e grava **nomes longos (VFAT)** (até 255 caracteres, caixa preservada; nomes 8.3 de uma caixa só usam os flags NT
+  como o Windows) e compara os nomes **iguais**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Tudo do SO ficou
+  minúsculo: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`, `/init.sh`, `/dados`, `scr00001.bmp`, e o initramfs, o
+  registro, o estado, as bibliotecas e os scripts de cartão (`sd-stage`, `make-sd-image` com VFAT) seguem a regra. O
+  `sd-install` renomeia no cartão o que ainda estiver em maiúsculas (o Windows não distingue a caixa) e apaga o `STATE`
+  antigo. O shell ganhou `mkdir`, `touch`, `rm [-r]`, `mv`, `cp` e `write`; o fc mostra e opera nomes longos. Verificação:
+  16 testes de host do FAT32 (9 de VFAT), `scripts/fat-check.py` agora valida VFAT (ordem, checksum, apelidos e nomes
+  únicos) e o `qemu-apps-test.ps1` confere caixa, nomes longos, `mv`/`cp`/`rm`/`rm -r`. Pendente: gravar no cartão real
+  (a migração das maiúsculas acontece no `sd-install`) e adaptar quem ainda usa maiúsculas (plugins `/PLUGINS`, exFAT
+  `/dados` e seu up-case).
 - **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
   `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
   guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`
