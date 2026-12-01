@@ -96,7 +96,14 @@ energia, o log pode ir para um arquivo dentro do `/dados`.
 
    O sequencial grande chegou a ~10,7 MiB/s, o teto de 25 MHz em 4 bits com leitura por polling (12,5 MB/s teóricos);
    o aleatório ficou 6x melhor. Cada pedido de 4 KiB ainda custa ~0,5 ms de overhead de syscall + CMD18. Decisão sobre
-   50 MHz/DMA: pendente (do usuário). **Se ainda for lento:** clock de 50 MHz
+   50 MHz/DMA: **decidido ficar com ~10 MiB/s por ora**.
+
+   **Opção futura (não implementada, com risco e teste obrigatório no Pi):** (a) clock de 50 MHz em modo high-speed:
+   CMD6 (switch function) para o cartão, bit HIGH_SPEED_EN no controlador e divisor do clock; teto sobe para ~20 MiB/s;
+   o risco é um cartão que anuncia o modo e falha a 50 MHz (deve voltar a 25 MHz sozinho se o CMD6 ou a primeira leitura
+   falhar); (b) DMA/ADMA no lugar de polling (libera o núcleo durante a leitura e passa do teto de PIO); mexe no
+   driver `sdhci.rs`, nas travas e no alinhamento dos buffers. Antes de qualquer uma, rodar o `rdbench` para ter a linha de base
+   acima. Cartões UHS-I (1,8 V) ficam de fora: exigem troca de tensão. **Se ainda for lento:** clock de 50 MHz
    (CMD6 high speed; hoje 25 MHz 4 bits, PIO), DMA/ADMA, e pedaços maiores que 32 KiB no kernel.
    lê por cluster).
 3. ~~Leitura por faixa~~ FEITA: `fs::read_at`/`fs::stat64` no kernel, `SYS_FS` ops 10 (lê por faixa, em pedaços de 32 KiB) e 11
