@@ -12,6 +12,8 @@ struct Mem {
     n: u64,
     hist: Vec<(u64, [u8; SETOR])>,
     grava_hist: bool,
+    /// Setores lidos (para medir o custo das operações).
+    leituras: u64,
 }
 
 impl BlockDev for Mem {
@@ -19,6 +21,7 @@ impl BlockDev for Mem {
         if lba >= self.n {
             return Err(Error::Io);
         }
+        self.leituras += 1;
         *buf = self.s.get(&lba).copied().unwrap_or([0; SETOR]);
         Ok(())
     }
@@ -505,4 +508,76 @@ fn leitura_por_faixa_confere_com_o_conteudo() {
             assert!(buf[lidos..].iter().all(|&b| b == 0xEE), "nao escreve alem do que leu");
         }
     }
+}
+
+/// Regressão do gargalo medido no Pi (rdbench: 3,5 ms por pedido de 4 KiB): ler por faixa não pode reler o
+/// diretório nem a FAT a cada pedido. Com a busca guardada, 4 KiB custam só os 8 setores do dado.
+#[test]
+fn leitura_por_faixa_nao_rele_o_diretorio() {
+    let mut v = novo(32768, 3);
+    v.criar_pasta("/p").unwrap();
+    // Diretório com bastante coisa, para a releitura custar caro.
+    for i in 0..120 {
+        v.criar_arquivo(&format!("/p/arquivo-com-nome-comprido-{i:03}.bin"), b"x").unwrap();
+    }
+    let grande = dados(3, 4096 * 200 + 5);
+    v.criar_arquivo("/p/grande.bin", &grande).unwrap();
+    let tam = grande.len() as u64;
+
+    let antes = v.dev().leituras;
+    let mut buf = vec![0u8; 4096];
+    let mut off = 0u64;
+    let mut chamadas = 0u64;
+    while off < tam {
+        let e = v.buscar("/p/grande.bin").unwrap().unwrap(); // como faz fs::read_at a cada pedido
+        let n = v.ler_em(&e, off, &mut buf).unwrap();
+        assert_eq!(&buf[..n], &grande[off as usize..off as usize + n]);
+        off += n as u64;
+        chamadas += 1;
+    }
+    let gastas = v.dev().leituras - antes;
+    // Dado: 8 setores por pedido; folga para a primeira busca (diretórios) e a FAT.
+    assert!(gastas <= chamadas * 8 + 200, "{gastas} setores lidos em {chamadas} pedidos: o diretório está sendo relido");
+    // Mesma coisa em arquivo fragmentado: a cadeia da FAT segue de onde parou.
+    let mut v = novo(6144, 3);
+    let mut n = 0usize;
+    while v.criar_arquivo(&format!("/f{n}"), &dados(n as u8, 4096)).is_ok() {
+        n += 1;
+    }
+    for i in (0..n).step_by(2) {
+        v.apagar(&format!("/f{i}")).unwrap();
+    }
+    let (livres, _) = v.uso().unwrap();
+    let frag = dados(5, 4096 * (livres as usize - 2));
+    v.criar_arquivo("/frag.bin", &frag).unwrap();
+    assert!(!v.buscar("/frag.bin").unwrap().unwrap().sem_fat);
+    let antes = v.dev().leituras;
+    let (mut off, mut chamadas) = (0u64, 0u64);
+    while (off as usize) < frag.len() {
+        let e = v.buscar("/frag.bin").unwrap().unwrap();
+        let k = v.ler_em(&e, off, &mut buf).unwrap();
+        assert_eq!(&buf[..k], &frag[off as usize..off as usize + k]);
+        off += k as u64;
+        chamadas += 1;
+    }
+    let gastas = v.dev().leituras - antes;
+    assert!(gastas <= chamadas * 8 + chamadas / 100 + 200, "fragmentado: {gastas} setores em {chamadas} pedidos");
+}
+
+/// O cache da busca nunca devolve arquivo velho: escrever, apagar ou renomear o invalida.
+#[test]
+fn cache_da_busca_e_invalidado_por_escritas() {
+    let mut v = novo(8192, 3);
+    v.criar_arquivo("/a", &dados(1, 100)).unwrap();
+    let e1 = v.buscar("/a").unwrap().unwrap();
+    assert_eq!(e1.tam, 100);
+    v.criar_arquivo("/a", &dados(2, 9000)).unwrap(); // substitui
+    let e2 = v.buscar("/a").unwrap().unwrap();
+    assert_eq!(e2.tam, 9000);
+    assert_eq!(v.ler_arquivo(&e2).unwrap(), dados(2, 9000));
+    v.renomear("/a", "/b").unwrap();
+    assert!(v.buscar("/a").unwrap().is_none());
+    assert_eq!(v.buscar("/b").unwrap().unwrap().tam, 9000);
+    v.apagar("/b").unwrap();
+    assert!(v.buscar("/b").unwrap().is_none());
 }

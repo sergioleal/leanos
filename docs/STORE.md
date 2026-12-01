@@ -69,7 +69,14 @@ energia, o log pode ir para um arquivo dentro do `/dados`.
 
 1. **Teste no cartão real**: Zerar cartão… (cria FAT 1 GB + exFAT), Montar imagem, Gravar; copiar arquivos para a letra
    `DADOS` no Windows; ligar o Pi e conferir a linha `Dados      :` e `ls /dados` no `fc`/`sh`.
-2. Medir a leitura de um arquivo grande de `/dados` no Pi (a leitura em bloco CMD18 já está no driver; o FAT32 ainda
+2. **Medido no Pi 500 (rdbench, `/dados/clt.zip` de 149 983 KiB):** sequencial com pedidos de 4 KiB 1,10 MiB/s (7253 ms para
+   8 MiB), 64 KiB 5,21 MiB/s, 1 MiB 5,24 MiB/s; aleatório de 4 KiB: média 3712 us. **Causa:** cada pedido refazia a busca
+   do caminho, que relia o diretório raiz inteiro (um cluster de 32 KiB, ~3 ms) e a FAT; com pedaços de 32 KiB o
+   kernel gastava metade do tempo no diretório. **Correção:** o driver guarda a última busca (`busca`), o último setor
+   da FAT e a posição na cadeia de arquivos fragmentados; toda escrita invalida. Teste de regressão no host
+   (`leitura_por_faixa_nao_rele_o_diretorio`: só os 8 setores do dado por pedido). Esperado: ~2x no sequencial e
+   pedidos de 4 KiB próximos do custo do dado; falta medir de novo no Pi. **Se ainda for lento:** clock de 50 MHz
+   (CMD6 high speed; hoje 25 MHz 4 bits, PIO), DMA/ADMA, e pedaços maiores que 32 KiB no kernel.
    lê por cluster).
 3. ~~Leitura por faixa~~ FEITA: `fs::read_at`/`fs::stat64` no kernel, `SYS_FS` ops 10 (lê por faixa, em pedaços de 32 KiB) e 11
    (tamanho em 64 bits), e `ulib::fs::{read_at, stat64, Reader}` (`Reader::open`, `seek`, `read`, `read_exact_at`). No `/dados`

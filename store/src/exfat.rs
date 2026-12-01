@@ -87,6 +87,13 @@ pub struct ExFat<D: BlockDev> {
     dica: u32,
     /// Clusters livres (mantido em cache: `uso()` não varre o bitmap, que num cartão de 2 TB são 2 MB).
     livres: u64,
+    /// Última busca por caminho (arquivo aberto): evita reler o diretório (um cluster inteiro, 32 KiB num
+    /// cartão de 29 GB) a cada leitura por faixa. Zerado por QUALQUER escrita.
+    busca: Option<(String, Entrada)>,
+    /// Último setor da FAT lido (lba absoluto): cadeias fragmentadas leem 1 setor da FAT a cada 128 clusters.
+    fat_setor: Option<(u64, [u8; SETOR])>,
+    /// Posição na cadeia de um arquivo fragmentado: (primeiro cluster, índice, cluster do índice).
+    cursor: Option<(u32, u64, u32)>,
 }
 
 fn tem_nome_hash(nome_up: &[u16]) -> u16 {
@@ -147,6 +154,9 @@ impl<D: BlockDev> ExFat<D> {
             upcase: Vec::new(),
             dica: 2,
             livres: 0,
+            busca: None,
+            fat_setor: None,
+            cursor: None,
         };
         // Procura no diretório raiz o bitmap (0x81), a tabela up-case (0x82) e o rótulo (0x83).
         let raiz = v.dir_raiz();
@@ -203,6 +213,12 @@ impl<D: BlockDev> ExFat<D> {
         Ok(v)
     }
 
+    /// Esquece as buscas guardadas (toda escrita chama isto antes de mexer no volume).
+    fn invalida(&mut self) {
+        self.busca = None;
+        self.cursor = None;
+    }
+
     fn up(&self, c: u16) -> u16 {
         if let Some(&u) = self.upcase.get(c as usize) {
             u
@@ -228,9 +244,17 @@ impl<D: BlockDev> ExFat<D> {
     }
 
     fn fat_get(&mut self, c: u32) -> Result<u32, Error> {
+        let lba = self.base + self.fat_off + (c as u64 * 4) / SETOR as u64;
+        if let Some((l, s)) = &self.fat_setor {
+            if *l == lba {
+                return Ok(u32_at(s, (c as usize * 4) % SETOR));
+            }
+        }
         let mut s = [0u8; SETOR];
-        self.dev.read(self.base + self.fat_off + (c as u64 * 4) / SETOR as u64, &mut s)?;
-        Ok(u32_at(&s, (c as usize * 4) % SETOR))
+        self.dev.read(lba, &mut s)?;
+        let v = u32_at(&s, (c as usize * 4) % SETOR);
+        self.fat_setor = Some((lba, s));
+        Ok(v)
     }
 
     fn fat_set(&mut self, c: u32, v: u32) -> Result<(), Error> {
@@ -239,6 +263,8 @@ impl<D: BlockDev> ExFat<D> {
         self.dev.read(lba, &mut s)?;
         let o = (c as usize * 4) % SETOR;
         s[o..o + 4].copy_from_slice(&v.to_le_bytes());
+        self.fat_setor = Some((lba, s));
+        self.cursor = None;
         self.dev.write(lba, &s)
     }
 
@@ -301,10 +327,16 @@ impl<D: BlockDev> ExFat<D> {
         if sem_fat {
             return Ok(primeiro + k as u32);
         }
-        let mut c = primeiro;
-        for _ in 0..k {
+        // Continua de onde a leitura anterior parou (leitura sequencial por faixa).
+        let (mut c, mut i) = match self.cursor {
+            Some((p, idx, cl)) if p == primeiro && idx <= k => (cl, idx),
+            _ => (primeiro, 0),
+        };
+        while i < k {
             c = self.proximo(c, false)?.ok_or(Error::Formato)?;
+            i += 1;
         }
+        self.cursor = Some((primeiro, k, c));
         Ok(c)
     }
 
@@ -546,6 +578,19 @@ impl<D: BlockDev> ExFat<D> {
 
     /// Resolve um caminho ("/A/B/arquivo"). `None` = não existe; o caminho vazio é a raiz.
     pub fn buscar(&mut self, caminho: &str) -> Result<Option<Entrada>, Error> {
+        if let Some((c, e)) = &self.busca {
+            if c == caminho {
+                return Ok(Some(e.clone()));
+            }
+        }
+        let r = self.buscar_sem_cache(caminho)?;
+        if let Some(e) = &r {
+            self.busca = Some((String::from(caminho), e.clone()));
+        }
+        Ok(r)
+    }
+
+    fn buscar_sem_cache(&mut self, caminho: &str) -> Result<Option<Entrada>, Error> {
         let mut d = self.dir_raiz();
         let partes: Vec<&str> = caminho.split('/').filter(|p| !p.is_empty()).collect();
         let mut atual: Option<Entrada> = None;
@@ -839,6 +884,13 @@ impl<D: BlockDev> ExFat<D> {
 
     /// Cria (ou substitui) um arquivo com `dados`.
     pub fn criar_arquivo(&mut self, caminho: &str, dados: &[u8]) -> Result<(), Error> {
+        self.invalida();
+        let r = self.criar_arquivo_i(caminho, dados);
+        self.invalida(); // de novo: as buscas feitas POR DENTRO da operação guardaram o estado antigo
+        r
+    }
+
+    fn criar_arquivo_i(&mut self, caminho: &str, dados: &[u8]) -> Result<(), Error> {
         let (pai, dono, nome) = self.pai_e_nome(caminho)?;
         let antigo = self.acha_em(&pai, nome)?;
         if let Some(a) = &antigo {
@@ -882,6 +934,13 @@ impl<D: BlockDev> ExFat<D> {
     }
 
     pub fn criar_pasta(&mut self, caminho: &str) -> Result<(), Error> {
+        self.invalida();
+        let r = self.criar_pasta_i(caminho);
+        self.invalida(); // de novo: as buscas feitas POR DENTRO da operação guardaram o estado antigo
+        r
+    }
+
+    fn criar_pasta_i(&mut self, caminho: &str) -> Result<(), Error> {
         let (pai, dono, nome) = self.pai_e_nome(caminho)?;
         if self.acha_em(&pai, nome)?.is_some() {
             return Err(Error::Argumento);
@@ -915,6 +974,13 @@ impl<D: BlockDev> ExFat<D> {
 
     /// Apaga um arquivo ou uma pasta vazia.
     pub fn apagar(&mut self, caminho: &str) -> Result<(), Error> {
+        self.invalida();
+        let r = self.apagar_i(caminho);
+        self.invalida(); // de novo: as buscas feitas POR DENTRO da operação guardaram o estado antigo
+        r
+    }
+
+    fn apagar_i(&mut self, caminho: &str) -> Result<(), Error> {
         let Some(e) = self.buscar(caminho)? else { return Err(Error::Argumento) };
         if e.dir && !self.ler_dir(&e.como_dir())?.is_empty() {
             return Err(Error::Argumento);
@@ -924,6 +990,13 @@ impl<D: BlockDev> ExFat<D> {
 
     /// Move/renomeia sem copiar dados (o destino não pode existir).
     pub fn renomear(&mut self, origem: &str, destino: &str) -> Result<(), Error> {
+        self.invalida();
+        let r = self.renomear_i(origem, destino);
+        self.invalida(); // de novo: as buscas feitas POR DENTRO da operação guardaram o estado antigo
+        r
+    }
+
+    fn renomear_i(&mut self, origem: &str, destino: &str) -> Result<(), Error> {
         let Some(e) = self.buscar(origem)? else { return Err(Error::Argumento) };
         let (pai, dono, nome) = self.pai_e_nome(destino)?;
         if self.acha_em(&pai, nome)?.is_some() {
