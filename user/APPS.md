@@ -186,6 +186,21 @@ janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o 
   (`leaving`), o que evitou corrupção de pilha em SMP. Para dividir trabalho entre threads use uma fila dinâmica (contador
   atômico de linhas/blocos, como no raytrace), não uma divisão fixa: as partes custam diferente.
 
+## Desempenho do ray tracer (medido)
+
+Custo por pixel com 1 thread, no QEMU com `-icount` (tempo virtual: não oscila com a carga do PC; `scripts/qemu-raytrace-bench.ps1`):
+
+| versão | ns/pixel (virtual) | no Pi 1080p, 4 threads |
+|---|---|---|
+| antes (Newton 5 passos, 3 divisões por normal, funções sem inline) | 1876 | 18 fps medido (1:1) |
+| depois (isqrt com estimativa por Newton, rejeição de esfera atrás do raio, `a=dot(d,d)` uma vez por raio, 1 divisão por vetor normalizado, `#[inline(always)]` nos ajudantes) | 1299 (−31%) | ~26 fps esperado (estimativa: 18 × 1876/1299; confirme no Pi) |
+
+A qualidade não muda: o quadro de autoteste (tecla `k`, `scripts/qemu-raytrace-hash.ps1`) tem soma de pixels 0,012% menor que a original
+(a normalização por inverso arredonda diferente); `isqrt`, a rejeição de esfera e o `inline` dão exatamente os mesmos pixels.
+Threads fora do quadro (F1 a F3) agora dormem em vez de girar, então o painel mostra só o que o app usa de fato. Para medir o seu
+app no QEMU use `-icount shift=1` (via `-ExtraArgs` do `qemu-test.ps1`): sem isso o tempo medido depende do PC. Com `-icount` os
+núcleos que giram esperando entram na conta do tempo virtual: faça as threads ociosas dormirem.
+
 ## Painel do sistema no canto (`ulib::hud`)
 
 Os exemplos gráficos (showcase, raytrace, espectro) mostram no canto um mini painel com a carga de cada núcleo, temperatura,

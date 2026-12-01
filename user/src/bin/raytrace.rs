@@ -45,31 +45,41 @@ struct V {
     z: i64,
 }
 
+#[inline(always)]
 fn v(x: i64, y: i64, z: i64) -> V {
     V { x, y, z }
 }
+#[inline(always)]
 fn add(a: V, b: V) -> V {
     v(a.x + b.x, a.y + b.y, a.z + b.z)
 }
+#[inline(always)]
 fn sub(a: V, b: V) -> V {
     v(a.x - b.x, a.y - b.y, a.z - b.z)
 }
+#[inline(always)]
 fn scale(a: V, k: i64) -> V {
     v(a.x * k >> 14, a.y * k >> 14, a.z * k >> 14)
 }
+#[inline(always)]
 fn dot(a: V, b: V) -> i64 {
     (a.x * b.x + a.y * b.y + a.z * b.z) >> 14
 }
+#[inline(always)]
 fn cross(a: V, b: V) -> V {
     v((a.y * b.z - a.z * b.y) >> 14, (a.z * b.x - a.x * b.z) >> 14, (a.x * b.y - a.y * b.x) >> 14)
 }
 
-/// Raiz quadrada inteira (Newton a partir de uma estimativa por cima).
+/// Raiz quadrada inteira (Newton a partir de uma estimativa por cima). A estimativa já é um passo de Newton
+/// a partir da potência de 2 mais próxima (só deslocamentos, sem divisão): erro de no máximo 25%, então
+/// o laço termina em 3 ou 4 divisões em vez de 5 ou 6. O resultado é o mesmo (piso da raiz).
+#[inline(always)]
 fn isqrt(n: i64) -> i64 {
     if n <= 0 {
         return 0;
     }
-    let mut x = 1i64 << ((64 - n.leading_zeros() + 1) / 2);
+    let e = (63 - n.leading_zeros()) / 2; // 2^e <= sqrt(n) < 2^(e+1)
+    let mut x = ((1i64 << e) + (n >> e)) >> 1;
     loop {
         let y = (x + n / x) >> 1;
         if y >= x {
@@ -78,12 +88,15 @@ fn isqrt(n: i64) -> i64 {
         x = y;
     }
 }
+#[inline(always)]
 fn len(a: V) -> i64 {
     isqrt(dot(a, a) << 14)
 }
+#[inline(always)]
 fn norm(a: V) -> V {
-    let l = len(a).max(1);
-    v(a.x * Q / l, a.y * Q / l, a.z * Q / l)
+    // Uma divisão só (o inverso em Q28) em vez de três; erro < 0,01% do vetor unitário.
+    let inv = (1i64 << 28) / len(a).max(1);
+    v(a.x * inv >> 14, a.y * inv >> 14, a.z * inv >> 14)
 }
 
 // ------------------------------------------------------------------ cena
@@ -93,6 +106,7 @@ struct Sphere {
     c: V,
     r: i64,
     r2: i64,
+    inv_r: i64, // Q28 / r: para normalizar sem dividir por pixel
     color: [i64; 3],
     refl: i64, // Q14
 }
@@ -121,7 +135,7 @@ static SCENE: Big<Scene> = Big(UnsafeCell::new(Scene {
     f: V { x: 0, y: 0, z: 0 },
     r: V { x: 0, y: 0, z: 0 },
     u: V { x: 0, y: 0, z: 0 },
-    spheres: [Sphere { c: V { x: 0, y: 0, z: 0 }, r: 0, r2: 0, color: [0; 3], refl: 0 }; 3],
+    spheres: [Sphere { c: V { x: 0, y: 0, z: 0 }, r: 0, r2: 0, inv_r: 0, color: [0; 3], refl: 0 }; 3],
     light: V { x: 0, y: 0, z: 0 },
 }));
 fn scene() -> &'static mut Scene {
@@ -141,6 +155,7 @@ static QUIT: AtomicU32 = AtomicU32::new(0);
 static OUT_PTR: AtomicUsize = AtomicUsize::new(0);
 static STACKS: [Stack<65536>; WORKERS] = [const { Stack::new() }; WORKERS];
 
+#[inline(always)]
 fn sky(d: V) -> [i64; 3] {
     let l = ((d.x.abs() + d.y.abs() + d.z.abs()) * 10 / 17).max(1);
     let t = (d.y * Q / l).clamp(0, Q); // 0 no horizonte, 1 em cima
@@ -149,11 +164,14 @@ fn sky(d: V) -> [i64; 3] {
 }
 
 /// Interseção de um raio (origem `o`, direção `d`, não normalizada) com uma esfera: t em Q14 ou None.
-fn hit_sphere(o: V, d: V, s: &Sphere) -> Option<i64> {
+#[inline(always)]
+fn hit_sphere(o: V, d: V, a: i64, s: &Sphere) -> Option<i64> {
     let oc = sub(o, s.c);
-    let a = dot(d, d).max(1);
     let b = dot(d, oc);
     let c = dot(oc, oc) - s.r2;
+    if b >= 0 && c > 0 {
+        return None; // fora da esfera e se afastando dela: as duas raízes são negativas
+    }
     let disc = b * b - a * c;
     if disc <= 0 {
         return None;
@@ -167,10 +185,12 @@ enum Obj {
     Floor,
 }
 
+#[inline(always)]
 fn nearest(sc: &Scene, o: V, d: V) -> Option<(i64, Obj)> {
     let mut best: Option<(i64, Obj)> = None;
+    let a = dot(d, d).max(1); // igual para as três esferas
     for (i, s) in sc.spheres.iter().enumerate() {
-        if let Some(t) = hit_sphere(o, d, s) {
+        if let Some(t) = hit_sphere(o, d, a, s) {
             if best.as_ref().is_none_or(|b| t < b.0) {
                 best = Some((t, Obj::Sphere(i)));
             }
@@ -201,7 +221,7 @@ fn trace(sc: &Scene, mut o: V, mut d: V) -> u32 {
         let (n, base, refl) = match obj {
             Obj::Sphere(i) => {
                 let s = &sc.spheres[i];
-                (v((p.x - s.c.x) * Q / s.r, (p.y - s.c.y) * Q / s.r, (p.z - s.c.z) * Q / s.r), s.color, s.refl)
+                (v((p.x - s.c.x) * s.inv_r >> 14, (p.y - s.c.y) * s.inv_r >> 14, (p.z - s.c.z) * s.inv_r >> 14), s.color, s.refl)
             }
             Obj::Floor => {
                 let check = ((p.x >> 14) + (p.z >> 14)) & 1;
@@ -211,7 +231,8 @@ fn trace(sc: &Scene, mut o: V, mut d: V) -> u32 {
         // Luz: difusa com sombra.
         let ldir = sub(sc.light, p);
         let po = add(p, scale(n, 120)); // um pouco para fora, contra auto-sombra
-        let shadow = sc.spheres.iter().any(|s| hit_sphere(po, ldir, s).is_some_and(|t| t < Q));
+        let la = dot(ldir, ldir).max(1);
+        let shadow = sc.spheres.iter().any(|s| hit_sphere(po, ldir, la, s).is_some_and(|t| t < Q));
         let diff = dot(n, norm(ldir)).max(0);
         let lit = Q * 28 / 100 + if shadow { 0 } else { diff * 72 / 100 };
         for k in 0..3 {
@@ -279,6 +300,14 @@ fn render_rows(id: usize) {
 fn worker(id: usize) {
     let mut seen = 0u32;
     loop {
+        // Thread fora do quadro (o usuário pediu menos threads): dorme em vez de girar, para o núcleo ficar livre.
+        if id >= ACTIVE.load(Relaxed) {
+            if QUIT.load(Relaxed) != 0 {
+                break;
+            }
+            ulib::sleep(5);
+            continue;
+        }
         let f = FRAME.load(Acquire);
         if f == seen {
             // Gira um pouco antes de ceder o núcleo (o próximo quadro costuma vir em poucos µs).
@@ -299,8 +328,8 @@ fn worker(id: usize) {
         }
         if id < ACTIVE.load(Relaxed) {
             render_rows(id);
+            DONE.fetch_add(1, Release);
         }
-        DONE.fetch_add(1, Release);
     }
 }
 
@@ -341,6 +370,9 @@ struct Ray {
     rate: [u32; MAX_THREADS],
     fps: u32,
     render_us: u64,
+    /// Autoteste (tecla k): renderiza um quadro fixo (t = 12345 ms, 1:2) e imprime um hash da imagem; serve para
+    /// provar que uma otimização não mudou nenhum pixel.
+    selftest: bool,
 }
 
 impl Ray {
@@ -364,7 +396,7 @@ impl Ray {
             let (s, c) = sin_cos(t * speed / 8 + ph);
             v(s * rad / Q, y, c * rad / Q)
         };
-        let mk = |c: V, rad: i64, color: [i64; 3], refl: i64| Sphere { c, r: rad, r2: rad * rad >> 14, color, refl };
+        let mk = |c: V, rad: i64, color: [i64; 3], refl: i64| Sphere { c, r: rad, r2: rad * rad >> 14, inv_r: (1i64 << 28) / rad, color, refl };
         sc.spheres = [
             mk(v(0, Q + Q / 8, 0), Q + Q / 8, [235, 60, 60], Q * 55 / 100),
             mk(orb(0, 3 * Q, Q * 7 / 10, 7), Q * 7 / 10, [60, 200, 90], Q * 35 / 100),
@@ -387,7 +419,7 @@ impl Ray {
         render_rows(0);
         // Espera as auxiliares (todas contam, participem ou não).
         let mut spins = 0u32;
-        while (DONE.load(Acquire) as usize) < self.spawned {
+        while (DONE.load(Acquire) as usize) < n - 1 {
             spins += 1;
             if spins > 300 {
                 ulib::yield_now();
@@ -399,6 +431,26 @@ impl Ray {
     }
 
     fn frame(&mut self) {
+        if self.selftest {
+            self.selftest = false;
+            let (old_t, old_scale, old_auto) = (self.t_ms, self.scale, self.auto_scale);
+            self.t_ms = 12345;
+            self.scale = 2;
+            self.auto_scale = false;
+            self.render_frame();
+            if let Some(g) = self.g.as_mut() {
+                let mut h: u64 = 0xcbf29ce484222325;
+                let mut sum: u64 = 0;
+                for &px in g.buffer().iter() {
+                    h = (h ^ px as u64).wrapping_mul(0x100000001b3);
+                    sum += ((px >> 16 & 255) + (px >> 8 & 255) + (px & 255)) as u64;
+                }
+                println!("[raytrace] hash {:016x} soma {}", h, sum);
+            }
+            self.t_ms = old_t;
+            self.scale = old_scale;
+            self.auto_scale = old_auto;
+        }
         let t0 = ticks();
         self.render_frame();
         let render = ticks().saturating_sub(t0);
@@ -547,6 +599,7 @@ impl App for Ray {
             b'1'..=b'4' => self.on_press((c - b'1') as usize),
             b' ' => self.on_press(4),
             b'h' | b'H' => self.hud.toggle(),
+            b'k' | b'K' => self.selftest = true,
             b'+' | b'=' => {
                 self.auto_scale = false;
                 self.scale = (self.scale.saturating_sub(1)).max(1);
@@ -586,6 +639,7 @@ fn main() {
         paused: false,
         auto_scale: true,
         scale: 2,
+        selftest: false,
         t_ms: 0,
         frames: 0,
         px_total: 0,
