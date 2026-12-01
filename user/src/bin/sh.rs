@@ -25,11 +25,11 @@ ulib::entry!(main);
 
 const LINE: usize = 128;
 const HIST: usize = 8;
-const MAX_VARS: usize = 24;
+const MAX_VARS: usize = 28;
 /// Scripts dentro de scripts (e `for` dentro de `for`): limite de profundidade.
-const DEPTH_MAX: usize = 4;
+const DEPTH_MAX: usize = 8;
 /// Tamanho máximo de um script.
-const SCRIPT_MAX: usize = 4096;
+const SCRIPT_MAX: usize = 12288;
 const STATE_VERSION: u32 = 2;
 /// Um espaço que faz parte de uma palavra (entre aspas ou escapado com `\`, ex.: "arquivo com espaco.txt"):
 /// o `expand` o troca por este caractere para o resto do shell não partir a palavra; `unsp` o devolve.
@@ -40,10 +40,11 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 37] = [
+const BUILTINS: [&str; 49] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
-    "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg",
+    "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
+    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain",
 ];
 
 #[derive(Clone, Copy)]
@@ -92,7 +93,30 @@ struct Shell {
     /// Programas em segundo plano (pid, nome).
     jobs: [(u64, Text<16>); MAX_JOBS],
     njobs: usize,
+    /// `timeout S cmd`: tempo limite (ms) dos programas e instante (uptime, ms) em que os scripts são cortados.
+    limit_ms: u64,
+    deadline: u64,
+    expired: bool,
+    /// Roteiro de teste (`tstart`, `ck`, `ckeq`, `tinfo`, `tmanual`, `tend`): contadores e o tamanho do texto em TBUF.
+    tlen: usize,
+    tpass: u32,
+    tfail: u32,
+    /// Teclas simuladas por `tedit` (a edição de linha as lê antes do teclado).
+    keys: [u8; 96],
+    nkeys: usize,
+    kpos: usize,
+    scripted: bool,
 }
+
+/// Linhas do resultado de um roteiro de teste (`ck`, `ckeq`...), gravadas por `tend`.
+static mut TBUF: [u8; 6144] = [0; 6144];
+/// Arquivo de resultado montado por `tend` (cabeçalho + TBUF).
+static mut OUTBUF: [u8; 6400] = [0; 6400];
+/// Saída capturada de `$(...)` e de `ck`.
+static mut SUBBUF: [u8; 2048] = [0; 2048];
+static mut CKBUF: [u8; 1024] = [0; 1024];
+/// Arquivo lido por `head` e `grep`.
+static mut TXTBUF: [u8; 16384] = [0; 16384];
 
 /// Próxima tecla do teclado. A tecla Menu do D6 (padrão do framework) vira o código 0xFE.
 fn next_key(deck: &mut Deck) -> u8 {
@@ -212,6 +236,10 @@ fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
             match c {
                 b'\'' | b'"' => quote = c,
                 b'\\' => i += 1,
+                b'$' if b.get(i + 1) == Some(&b'(') => {
+                    i = skip_paren(b, i + 2);
+                    continue;
+                }
                 b'>' => {
                     let append = b.get(i + 1) == Some(&b'>');
                     let target = &seg[i + if append { 2 } else { 1 }..];
@@ -285,6 +313,97 @@ fn valid_name(n: &str) -> bool {
 }
 
 
+/// `i` está logo depois de `$(`: devolve a posição depois do `)` que fecha (ou o fim do texto).
+fn skip_paren(b: &[u8], mut i: usize) -> usize {
+    let mut depth = 1;
+    while i < b.len() && depth > 0 {
+        match b[i] {
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    i
+}
+
+// Aritmética de `$((...))`: inteiros com + - * / % e parênteses.
+fn ar_skip(b: &[u8], i: &mut usize) {
+    while b.get(*i) == Some(&b' ') {
+        *i += 1;
+    }
+}
+
+fn ar_atom(b: &[u8], i: &mut usize) -> Option<i64> {
+    ar_skip(b, i);
+    match *b.get(*i)? {
+        b'-' => {
+            *i += 1;
+            Some(-ar_atom(b, i)?)
+        }
+        b'(' => {
+            *i += 1;
+            let v = ar_sum(b, i)?;
+            ar_skip(b, i);
+            if b.get(*i) == Some(&b')') {
+                *i += 1;
+                Some(v)
+            } else {
+                None
+            }
+        }
+        d if d.is_ascii_digit() => {
+            let mut v = 0i64;
+            while let Some(&d) = b.get(*i).filter(|d| d.is_ascii_digit()) {
+                v = v.checked_mul(10)?.checked_add((d - b'0') as i64)?;
+                *i += 1;
+            }
+            Some(v)
+        }
+        _ => None,
+    }
+}
+
+fn ar_prod(b: &[u8], i: &mut usize) -> Option<i64> {
+    let mut v = ar_atom(b, i)?;
+    loop {
+        ar_skip(b, i);
+        match b.get(*i) {
+            Some(b'*') => {
+                *i += 1;
+                v = v.checked_mul(ar_atom(b, i)?)?;
+            }
+            Some(op @ (b'/' | b'%')) => {
+                *i += 1;
+                let r = ar_atom(b, i)?;
+                if r == 0 {
+                    return None;
+                }
+                v = if *op == b'/' { v / r } else { v % r };
+            }
+            _ => return Some(v),
+        }
+    }
+}
+
+fn ar_sum(b: &[u8], i: &mut usize) -> Option<i64> {
+    let mut v = ar_prod(b, i)?;
+    loop {
+        ar_skip(b, i);
+        match b.get(*i) {
+            Some(b'+') => {
+                *i += 1;
+                v = v.checked_add(ar_prod(b, i)?)?;
+            }
+            Some(b'-') => {
+                *i += 1;
+                v = v.checked_sub(ar_prod(b, i)?)?;
+            }
+            _ => return Some(v),
+        }
+    }
+}
+
 /// Pega o próximo comando simples (até `;`, `&&` ou `||` fora de aspas). Retorna (comando, o que o
 /// liga ao seguinte, resto). Um `for` leva a linha inteira (o corpo dele pode ter `;`).
 fn split_command(s: &str) -> (&str, Op, &str) {
@@ -305,6 +424,10 @@ fn split_command(s: &str) -> (&str, Op, &str) {
             match c {
                 b'\'' | b'"' => quote = c,
                 b'\\' => i += 1,
+                b'$' if b.get(i + 1) == Some(&b'(') => {
+                    i = skip_paren(b, i + 2);
+                    continue;
+                }
                 b';' => return (&s[..i], Op::Always, &s[i + 1..]),
                 b'&' if b.get(i + 1) == Some(&b'&') => return (&s[..i], Op::And, &s[i + 2..]),
                 b'|' if b.get(i + 1) == Some(&b'|') => return (&s[..i], Op::Or, &s[i + 2..]),
@@ -331,6 +454,16 @@ impl Shell {
             depth: 0,
             jobs: [(0, Text::new()); MAX_JOBS],
             njobs: 0,
+            limit_ms: 0,
+            deadline: 0,
+            expired: false,
+            tlen: 0,
+            tpass: 0,
+            tfail: 0,
+            keys: [0; 96],
+            nkeys: 0,
+            kpos: 0,
+            scripted: false,
         };
         sh.cwd.push_str("/");
         sh.set_var("PATH", "/bin");
@@ -515,7 +648,7 @@ impl Shell {
         }
         draw_cursor(&line, pos);
         loop {
-            let key = next_key(&mut self.deck);
+            let key = self.key();
             erase_cursor(&line, pos); // o cursor é redesenhado onde ficar, depois de tratar a tecla
             if key != b'\t' {
                 tabs = 0;
@@ -530,7 +663,7 @@ impl Shell {
                     println!();
                     return line;
                 }
-                b'\t' if main => {
+                b'\t' if main || self.scripted => {
                     // O Tab completa no fim da linha: leva o cursor até lá.
                     cursor(true, line.len() - pos);
                     self.complete(&mut line, tabs);
@@ -798,6 +931,11 @@ impl Shell {
         if line.is_empty() || line.starts_with('#') {
             return Flow::Next;
         }
+        // `timeout S ...`: passou do prazo, o resto do script/for é cortado.
+        if self.deadline != 0 && ulib::uptime_ms() > self.deadline {
+            self.expired = true;
+            return Flow::Exit(124);
+        }
         let background = line.ends_with('&') && !line.ends_with("&&");
         if background {
             line = line[..line.len() - 1].trim_end();
@@ -811,7 +949,13 @@ impl Shell {
                 _ => true,
             };
             if run && !seg.trim().is_empty() {
-                let (cmd, redir) = split_redirect(seg.trim());
+                // `$(cmd)` e `$((conta))` viram o resultado antes de partir em `>` e de expandir.
+                let seg_s = if seg.contains("$(") && !seg.trim_start().starts_with("for ") {
+                    self.subst(seg)
+                } else {
+                    Text::<256>::from_str(seg)
+                };
+                let (cmd, redir) = split_redirect(seg_s.as_str().trim());
                 let flow = match redir {
                     Some((append, target)) => self.run_redirected(cmd, target, append),
                     None => self.run_simple(cmd, background && op == Op::End),
@@ -1080,12 +1224,35 @@ impl Shell {
             "true" => true,
             "false" => false,
             "test" => self.cmd_test(rest),
+            "head" | "grep" => self.cmd_text(cmd, rest),
+            "tstart" | "ck" | "ckeq" | "tinfo" | "tmanual" | "tend" | "tpass" => self.cmd_t(cmd, rest),
+            "tedit" => self.cmd_tedit(rest),
+            "drain" => {
+                // descarta o que estiver na fila do teclado (os testes do QEMU digitam enquanto um script roda)
+                while ulib::try_getchar().is_some() {}
+                true
+            }
+            "timeout" => {
+                let flow = self.cmd_timeout(rest);
+                if let Flow::Exit(_) = flow {
+                    return flow;
+                }
+                return Flow::Next;
+            }
             "sleep" => {
                 // sleep N: N segundos (aceita décimos: 0.5).
                 let (whole, frac) = rest.split_once('.').unwrap_or((rest, ""));
                 let ms = whole.parse::<u64>().unwrap_or(0) * 1000
                     + frac.bytes().next().filter(u8::is_ascii_digit).map_or(0, |d| (d - b'0') as u64 * 100);
-                ulib::sleep(ms);
+                // Em fatias, para o `timeout` poder cortar um sleep comprido.
+                let end = ulib::uptime_ms() + ms;
+                loop {
+                    let now = ulib::uptime_ms();
+                    if now >= end || (self.deadline != 0 && now > self.deadline) {
+                        break;
+                    }
+                    ulib::sleep((end - now).min(20));
+                }
                 true
             }
             "read" => {
@@ -1115,6 +1282,373 @@ impl Shell {
         Flow::Next
     }
 
+    // ------------------------------------------------------------ $(...), tempo limite, testes
+
+    /// Próxima tecla: primeiro as simuladas por `tedit`, depois o teclado.
+    fn key(&mut self) -> u8 {
+        if self.kpos < self.nkeys {
+            self.kpos += 1;
+            return self.keys[self.kpos - 1];
+        }
+        next_key(&mut self.deck)
+    }
+
+    /// Troca `$(comando)` pela saída do comando (só internos; as quebras de linha viram espaços) e
+    /// `$((conta))` pelo resultado. Aspas simples protegem; o que vem da saída é escapado.
+    fn subst(&mut self, src: &str) -> Text<256> {
+        let mut out = Text::<256>::new();
+        let b = src.as_bytes();
+        let (mut quote, mut i) = (0u8, 0usize);
+        while i < b.len() {
+            let c = b[i];
+            let mut e = i + 1;
+            while e < b.len() && !src.is_char_boundary(e) {
+                e += 1;
+            }
+            if quote == b'\'' {
+                if c == b'\'' {
+                    quote = 0;
+                }
+                out.push_str(&src[i..e]);
+                i = e;
+                continue;
+            }
+            match c {
+                b'\\' if i + 1 < b.len() => {
+                    let mut e2 = i + 2;
+                    while e2 < b.len() && !src.is_char_boundary(e2) {
+                        e2 += 1;
+                    }
+                    out.push_str(&src[i..e2]);
+                    i = e2;
+                    continue;
+                }
+                b'"' => quote = if quote == b'"' { 0 } else { b'"' },
+                b'\'' => quote = b'\'',
+                b'$' if b.get(i + 1) == Some(&b'(') => {
+                    let end = skip_paren(b, i + 2);
+                    if end > b.len() || b.get(end - 1) != Some(&b')') {
+                        out.push_str("$"); // sem o `)` que fecha: fica como está
+                        i += 1;
+                        continue;
+                    }
+                    let inner = &src[i + 2..end - 1];
+                    if inner.starts_with('(') && inner.ends_with(')') && inner.len() >= 2 {
+                        use core::fmt::Write;
+                        let v = self.arith(&inner[1..inner.len() - 1]);
+                        let _ = write!(out, "{v}");
+                    } else if !ulib::redirect::active() {
+                        ulib::redirect::start(unsafe { &mut *(&raw mut SUBBUF) });
+                        let saved = self.status;
+                        let _ = self.execute_line(inner);
+                        let n = ulib::redirect::stop();
+                        self.status = saved;
+                        let cap = unsafe { &*(&raw const SUBBUF) };
+                        let text = core::str::from_utf8(&cap[..n]).unwrap_or("").trim_end_matches('\n');
+                        for ch in text.chars() {
+                            let mut buf = [0u8; 4];
+                            if ch == '\n' || ch == '\r' {
+                                out.push_str(" ");
+                            } else {
+                                if "\\\"'$;&|<>#".contains(ch) {
+                                    out.push_str("\\");
+                                }
+                                out.push_str(ch.encode_utf8(&mut buf));
+                            }
+                        }
+                    }
+                    i = end;
+                    continue;
+                }
+                _ => {}
+            }
+            out.push_str(&src[i..e]);
+            i = e;
+        }
+        out
+    }
+
+    /// Valor de uma conta de `$((...))` (nomes de variável valem o número que guardam; erro = 0).
+    fn arith(&self, expr: &str) -> i64 {
+        use core::fmt::Write;
+        let x = self.expand(expr);
+        let mut flat = Text::<256>::new();
+        let xb = x.as_str();
+        let b = xb.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+                let n = b[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == b'_').count();
+                let v: i64 = self.get_var(&xb[i..i + n]).and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+                let _ = write!(flat, "{v}");
+                i += n;
+            } else {
+                let mut e = i + 1;
+                while e < b.len() && !xb.is_char_boundary(e) {
+                    e += 1;
+                }
+                flat.push_str(&xb[i..e]);
+                i = e;
+            }
+        }
+        let fb = flat.as_bytes();
+        let mut k = 0;
+        match ar_sum(fb, &mut k) {
+            Some(v) => {
+                ar_skip(fb, &mut k);
+                if k == fb.len() { v } else { 0 }
+            }
+            None => 0,
+        }
+    }
+
+    /// `timeout S comando`: o comando (programa, script ou `for`) é cortado depois de S segundos (aceita 0.5);
+    /// o código de saída é 124.
+    fn cmd_timeout(&mut self, rest: &str) -> Flow {
+        let (secs, cmd) = rest.split_once(' ').unwrap_or((rest, ""));
+        let (whole, frac) = secs.split_once('.').unwrap_or((secs, ""));
+        let ms = whole.parse::<u64>().unwrap_or(0) * 1000
+            + frac.bytes().next().filter(u8::is_ascii_digit).map_or(0, |d| (d - b'0') as u64 * 100);
+        if ms == 0 || cmd.trim().is_empty() {
+            println!("uso: timeout SEGUNDOS comando");
+            self.status = 1;
+            return Flow::Next;
+        }
+        let (old_limit, old_deadline) = (self.limit_ms, self.deadline);
+        let end = ulib::uptime_ms() + ms;
+        self.limit_ms = ms;
+        let own = old_deadline == 0 || end < old_deadline;
+        if own {
+            self.deadline = end;
+        }
+        self.expired = false;
+        let flow = self.run_simple(cmd.trim(), false);
+        self.limit_ms = old_limit;
+        self.deadline = old_deadline;
+        let hit = own && self.expired;
+        if hit {
+            self.expired = false;
+            self.status = 124;
+            return Flow::Next;
+        }
+        flow
+    }
+
+    /// head [N] ARQ: as N primeiras linhas (padrão 1).  grep [-c] [-q] [-v] TEXTO ARQ: as linhas que têm o texto
+    /// (`-c` só conta, `-q` não escreve, `-v` as que NÃO têm); sucesso se achou alguma.
+    fn cmd_text(&self, cmd: &str, rest: &str) -> bool {
+        let buf = unsafe { &mut *(&raw mut TXTBUF) };
+        let mut load = |name: &str| -> Option<usize> {
+            let path = self.resolve(name);
+            let n = ulib::read_file(path.as_str(), buf);
+            if n.is_none() {
+                println!("{cmd}: {name}: arquivo nao encontrado");
+            }
+            n
+        };
+        if cmd == "head" {
+            let (n, file) = match rest.split_once(' ') {
+                Some((a, f)) if a.parse::<usize>().is_ok() => (a.parse::<usize>().unwrap_or(1), f.trim()),
+                _ => (1, rest.trim()),
+            };
+            let Some(len) = load(file) else { return false };
+            let text = core::str::from_utf8(&buf[..len]).unwrap_or("");
+            for line in text.lines().take(n) {
+                println!("{line}");
+            }
+            return true;
+        }
+        let (mut count_only, mut quiet, mut invert) = (false, false, false);
+        let mut words = rest;
+        while words.starts_with('-') {
+            let (flag, tail) = words.split_once(' ').unwrap_or((words, ""));
+            for ch in flag[1..].chars() {
+                match ch {
+                    'c' => count_only = true,
+                    'q' => quiet = true,
+                    'v' => invert = true,
+                    _ => {}
+                }
+            }
+            words = tail.trim_start();
+        }
+        let Some((pat, file)) = words.split_once(' ') else {
+            println!("uso: grep [-c] [-q] [-v] TEXTO ARQUIVO");
+            return false;
+        };
+        let pat = unsp(pat);
+        let Some(len) = load(file.trim()) else { return false };
+        let text = core::str::from_utf8(&buf[..len]).unwrap_or("");
+        let mut found = 0usize;
+        for line in text.lines() {
+            if line.contains(pat.as_str()) != invert {
+                found += 1;
+                if !count_only && !quiet {
+                    println!("{line}");
+                }
+            }
+        }
+        if count_only && !quiet {
+            println!("{found}");
+        }
+        found > 0
+    }
+
+    /// Guarda uma linha do resultado do roteiro (`pass` = Some(ok) conta no total).
+    fn trec(&mut self, pass: Option<bool>, line: &str) {
+        match pass {
+            Some(true) => self.tpass += 1,
+            Some(false) => self.tfail += 1,
+            None => {}
+        }
+        println!("{line}");
+        let buf = unsafe { &mut *(&raw mut TBUF) };
+        let b = line.as_bytes();
+        if self.tlen + b.len() < buf.len() {
+            buf[self.tlen..self.tlen + b.len()].copy_from_slice(b);
+            buf[self.tlen + b.len()] = b'\n';
+            self.tlen += b.len() + 1;
+        }
+    }
+
+    /// Roteiros de teste (docs/TESTES.md): `tstart`; `ck NOME comando` (OK se o comando deu certo, senão FALHA
+    /// com a saída dele); `ckeq NOME esperado obtido`; `tinfo NOME valor`; `tmanual NOME texto`;
+    /// `tend SESSAO ARQ` grava `RESULTADO SESSAO OK|FALHA p/t` e as linhas guardadas; `tpass` sai com
+    /// sucesso se nenhuma verificação falhou.
+    fn cmd_t(&mut self, cmd: &str, rest: &str) -> bool {
+        use core::fmt::Write;
+        let (name, tail) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).unwrap_or((rest, ""));
+        match cmd {
+            "tstart" => {
+                self.tlen = 0;
+                self.tpass = 0;
+                self.tfail = 0;
+                true
+            }
+            "tpass" => self.tfail == 0,
+            "ck" => {
+                if name.is_empty() || tail.is_empty() {
+                    println!("uso: ck NOME comando");
+                    return false;
+                }
+                let command = unsp(tail);
+                let nested = ulib::redirect::active();
+                if !nested {
+                    ulib::redirect::start(unsafe { &mut *(&raw mut CKBUF) });
+                }
+                let flow = self.execute_line(command.as_str());
+                let n = if nested { 0 } else { ulib::redirect::stop() };
+                if let Flow::Exit(c) = flow {
+                    self.status = c;
+                }
+                let code = self.status;
+                let mut l = Text::<200>::new();
+                if code == 0 {
+                    let _ = write!(l, "OK {name}");
+                } else {
+                    let cap = unsafe { &*(&raw const CKBUF) };
+                    let out = core::str::from_utf8(&cap[..n]).unwrap_or("");
+                    let mut first = Text::<96>::new();
+                    for ch in out.lines().find(|x| !x.trim().is_empty()).unwrap_or("").chars().take(80) {
+                        let mut cb = [0u8; 4];
+                        first.push_str(ch.encode_utf8(&mut cb));
+                    }
+                    let _ = write!(l, "FALHA {name}: codigo {code} {}", first.as_str());
+                }
+                self.trec(Some(code == 0), l.as_str());
+                code == 0
+            }
+            "ckeq" => {
+                let mut it = tail.splitn(2, ' ');
+                let want = unsp(it.next().unwrap_or(""));
+                let got = unsp(it.next().unwrap_or(""));
+                let ok = want.as_str() == got.as_str().trim();
+                let mut l = Text::<200>::new();
+                if ok {
+                    let _ = write!(l, "OK {name}");
+                } else {
+                    let _ = write!(l, "FALHA {name}: esperado '{}' e veio '{}'", want.as_str(), got.as_str().trim());
+                }
+                self.trec(Some(ok), l.as_str());
+                ok
+            }
+            "tinfo" | "tmanual" => {
+                let mut l = Text::<200>::new();
+                let _ = write!(l, "{} {name}: {}", if cmd == "tinfo" { "INFO" } else { "MANUAL" }, unsp(tail).as_str());
+                self.trec(None, l.as_str());
+                true
+            }
+            _ => {
+                // tend SESSAO ARQ
+                let file = tail;
+                if name.is_empty() || file.is_empty() {
+                    println!("uso: tend SESSAO ARQUIVO");
+                    return false;
+                }
+                let (pass, fail) = (self.tpass, self.tfail);
+                let mut head = Text::<96>::new();
+                let _ = write!(head, "RESULTADO {name} {} {}/{}\n", if fail == 0 && pass > 0 { "OK" } else { "FALHA" }, pass, pass + fail);
+                let out = unsafe { &mut *(&raw mut OUTBUF) };
+                let hb = head.as_bytes();
+                out[..hb.len()].copy_from_slice(hb);
+                let body = unsafe { &*(&raw const TBUF) };
+                let n = self.tlen.min(out.len() - hb.len());
+                out[hb.len()..hb.len() + n].copy_from_slice(&body[..n]);
+                print!("{}", head.as_str());
+                let path = self.resolve(file);
+                ulib::fs::write(path.as_str(), &out[..hb.len() + n])
+            }
+        }
+    }
+
+    /// `tedit NOME teclas`: digita `teclas` na edição de linha (com Tab, setas...) e guarda a linha na variável.
+    /// `{L}` esquerda, `{R}` direita, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{T}` Tab, `{U}` cima, `{N}` baixo.
+    fn cmd_tedit(&mut self, rest: &str) -> bool {
+        let (name, seq) = rest.split_once(' ').unwrap_or((rest, ""));
+        if !valid_name(name) {
+            println!("uso: tedit NOME teclas");
+            return false;
+        }
+        self.nkeys = 0;
+        self.kpos = 0;
+        let b = seq.as_bytes();
+        let mut i = 0;
+        while i < b.len() && self.nkeys < self.keys.len() - 1 {
+            let mut k = b[i];
+            if k == 0x1f {
+                k = b' ';
+            } else if k == b'{' && i + 2 < b.len() && b[i + 2] == b'}' {
+                let m = match b[i + 1] {
+                    b'L' => Some(ulib::KEY_LEFT),
+                    b'R' => Some(ulib::KEY_RIGHT),
+                    b'H' => Some(ulib::KEY_HOME),
+                    b'E' => Some(ulib::KEY_END),
+                    b'D' => Some(ulib::KEY_DEL),
+                    b'B' => Some(0x08),
+                    b'T' => Some(b'\t'),
+                    b'U' => Some(ulib::KEY_UP),
+                    b'N' => Some(ulib::KEY_DOWN),
+                    _ => None,
+                };
+                if let Some(m) = m {
+                    k = m;
+                    i += 2;
+                }
+            }
+            self.keys[self.nkeys] = k;
+            self.nkeys += 1;
+            i += 1;
+        }
+        self.keys[self.nkeys] = b'\n';
+        self.nkeys += 1;
+        self.scripted = true;
+        let text = self.edit_line(false, "");
+        self.scripted = false;
+        self.nkeys = 0;
+        self.kpos = 0;
+        self.set_var(name, text.as_str())
+    }
+
     /// Comandos de arquivo: mkdir, touch, rm [-r], mv, cp, write ARQ texto.
     fn cmd_files(&self, cmd: &str, rest: &str) -> bool {
         let fail = |what: &str| {
@@ -1138,7 +1672,7 @@ impl Shell {
                 let path = self.resolve(a);
                 a.is_empty() && { println!("uso: touch ARQUIVO"); true }
                     || ulib::fs::stat(path.as_str()).is_some()
-                    || ulib::fs::write(path.as_str(), b"") || fail(a)
+                    || ulib::fs::write(path.as_str(), unsafe { core::slice::from_raw_parts((&raw const TXTBUF) as *const u8, 0) }) || fail(a)
             }
             "mkdir" => {
                 if a.is_empty() {
@@ -1272,7 +1806,8 @@ impl Shell {
             self.status = 1;
             return Flow::Next;
         }
-        let words = self.expand(list);
+        let list_s = if list.contains("$(") { self.subst(list) } else { Text::<256>::from_str(list) };
+        let words = self.expand(list_s.as_str());
         self.depth += 1;
         let mut flow = Flow::Next;
         for w in words.as_str().split_whitespace() {
@@ -1302,8 +1837,10 @@ impl Shell {
             println!("source: scripts aninhados demais");
             return false;
         }
-        let mut buf = [0u8; SCRIPT_MAX];
-        let Some(n) = ulib::read_file(path, &mut buf) else {
+        // Um buffer por nível de aninhamento (estáticos: a pilha do app tem só 64 KiB).
+        static mut SCRIPTS: [[u8; SCRIPT_MAX]; DEPTH_MAX] = [[0; SCRIPT_MAX]; DEPTH_MAX];
+        let buf = unsafe { &mut (*(&raw mut SCRIPTS))[self.depth] };
+        let Some(n) = ulib::read_file(path, buf) else {
             println!("source: {path}: arquivo nao encontrado");
             return false;
         };
@@ -1394,7 +1931,27 @@ impl Shell {
             self.status = 0;
             return Flow::Next;
         }
-        self.status = match ulib::wait(pid) {
+        // Dentro de `timeout S`, espera com prazo e mata o programa que passar dele.
+        let lim = self.deadline;
+        let code = if lim == 0 {
+            ulib::wait(pid)
+        } else {
+            loop {
+                if let Some(c) = ulib::util::try_wait(pid) {
+                    break Some(c);
+                }
+                if ulib::uptime_ms() > lim {
+                    ulib::kill(pid);
+                    let _ = ulib::wait(pid);
+                    self.expired = true;
+                    println!("[{cmd} estourou o tempo]");
+                    self.status = 124;
+                    return Flow::Next;
+                }
+                ulib::sleep(5);
+            }
+        };
+        self.status = match code {
             Some(-9) => {
                 println!("[{cmd} foi morto]");
                 137
@@ -1465,6 +2022,9 @@ fn help() {
     println!("  cmd1 ; cmd2   em sequencia   cmd1 && cmd2  so se deu certo   cmd1 || cmd2  so se falhou");
     println!("  test ...      -e -f -d ARQ, -n -z TEXTO, A = B, A != B, A -eq|-ne|-lt|-gt|-le|-ge B");
     println!("  for V in a b c do cmd   repete cmd (uma linha)   sleep S   espera   true / false");
+    println!("  $(cmd) = saida do comando (interno)   $((1+2*3)) = conta   head [N] ARQ   grep [-c|-q|-v] TEXTO ARQ");
+    println!("  timeout S cmd   corta o programa/script depois de S segundos (codigo 124)");
+    println!("  Testes (docs/TESTES.md): tstart, ck NOME cmd, ckeq NOME esperado obtido, tinfo, tmanual, tend SESSAO ARQ, tedit VAR teclas");
     println!("  source ARQ [args]  (ou  . ARQ)  roda um script;  nome.sh roda direto;  /init.sh roda ao abrir");
     println!("  Aspas: 'literal'  \"com $variaveis\"  e \\ escapa. # comeca um comentario (no inicio da linha).");
     println!("Programas ($PATH, padrao /bin): midimon, deck, fc, hello, spin, eco, ls, cat...");

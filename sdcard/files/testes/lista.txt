@@ -1,0 +1,5 @@
+sh
+dados
+gfx
+rig
+rede

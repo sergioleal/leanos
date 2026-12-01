@@ -1,0 +1,72 @@
+# Roda o /testes.sh de verdade no QEMU (placa raspi4b com o D6 simulado: o roteiro demo_deck abre o shell) com um cartao simulado que tem a FAT32 de boot
+# E a particao exFAT /dados (storepack mkexfat), e confere o que ele grava em /dados/testes. O cartao real nunca recebe nada daqui.
+#   .\scripts\qemu-testes-test.ps1
+# Cartao simulado: /init.sh (so no simulado) monta a mesma arvore do sd-stage (/testes.sh, /testes/um.sh, /testes/lista.txt,
+# /testes/sh/teste.sh) a partir de arquivos x_*, acrescenta duas sessoes de mentira (naoexiste = sem roteiro, trava = roteiro que
+# nao termina) e roda `source /testes.sh` com limite de 40 s por roteiro.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$extra = Join-Path $env:TEMP 'leanos-testes'
+Remove-Item $extra -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $extra | Out-Null
+$files = Join-Path $root 'sdcard\files'
+Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
+Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
+Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "sh`nnaoexiste`ntrava`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
+$init = @'
+mkdir /testes
+mkdir /testes/sh
+mkdir /testes/trava
+cp /x_testes.sh /testes.sh
+cp /x_um.sh /testes/um.sh
+cp /x_lista.txt /testes/lista.txt
+cp /x_sh.sh /testes/sh/teste.sh
+cp /x_trava.sh /testes/trava/teste.sh
+write /pacote.txt pacote #TESTE commit abc1234
+TS_LIMITE=40
+sleep 45
+drain
+source /testes.sh
+echo ==INICIO-RESULTADO==
+cat /dados/testes/sh/resultado.txt
+echo ==RESUMO==
+cat /dados/testes/resumo.txt
+echo ==TRAVA==
+cat /dados/testes/trava/resultado.txt
+echo ==NAOEXISTE==
+cat /dados/testes/naoexiste/resultado.txt
+echo ==FIM-RESULTADO==
+'@
+[IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
+$env:LEANOS_SD_EXTRA = $extra
+$img = Join-Path $env:TEMP 'leanos-testes.img'
+$storepack = Join-Path $root 'store\target\x86_64-pc-windows-msvc\release\storepack.exe'
+if (-not (Test-Path $storepack)) { throw "storepack nao compilado ($storepack): cargo build --release --manifest-path store/Cargo.toml --target x86_64-pc-windows-msvc" }
+try {
+    & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu -Features demo_deck | Out-Null
+    & (Join-Path $PSScriptRoot 'make-sd-image.ps1') -Out $img | Out-Null
+    # FAT32 de 64 MiB + exFAT de 64 MiB (o QEMU exige potencia de 2): 128 MiB.
+    $fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
+    & $storepack mkexfat $img 131072 131072 | Out-Null
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds 200 -Features demo_deck -SdImage $img | Out-Null
+} finally { Remove-Item Env:\LEANOS_SD_EXTRA -ErrorAction SilentlyContinue }
+$serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root 'out\test-serial-testes.txt') -Force
+$m = [regex]::Match($serial, '(?s)==INICIO-RESULTADO==\r?\n(.*?)==FIM-RESULTADO==')
+if (-not $m.Success) { Write-Host "FALHA: o /testes.sh nao terminou (sem ==FIM-RESULTADO== na UART; veja out\test-serial-testes.txt)"; exit 1 }
+$res = $m.Groups[1].Value
+Write-Host $res
+$bad = 0
+if ($res -notmatch '(?s)^\s*RESULTADO sh (OK|FALHA) \d+/\d+') { Write-Host "  FALTA  1a linha 'RESULTADO sh ...' no resultado do sh"; $bad++ }
+$resSh = $res.Substring(0, $res.IndexOf('==RESUMO=='))
+if ($resSh -match '(?m)^FALHA ') { Write-Host "  FALHA  o roteiro do sh tem verificacoes que falharam (acima)"; $bad++ }
+if ($res -notmatch '(?m)^RESULTADO sh OK ') { Write-Host "  FALTA  RESULTADO sh OK"; $bad++ }
+if ($res -notmatch '(?s)RESUMO==.*pacote: pacote #TESTE') { Write-Host "  FALTA  /pacote.txt no resumo"; $bad++ }
+if ($res -notmatch '(?m)^RESULTADO trava FALHA 0/0') { Write-Host "  FALTA  roteiro travado deveria dar RESULTADO trava FALHA 0/0"; $bad++ }
+if ($res -notmatch '(?m)^FALHA roteiro: roteiro_ausente') { Write-Host "  FALTA  roteiro ausente deveria ser FALHA roteiro_ausente"; $bad++ }
+if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cortou o roteiro travado"; $bad++ }
+if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
+Write-Host "Testes automaticos no cartao: ok."

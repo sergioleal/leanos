@@ -38,8 +38,39 @@ jobs                  lista os que ainda rodam (e avisa os que terminaram)
 wait [PID]  fg [PID]  espera um (ou todos) terminar
 ```
 
-Os programas de `/bin` escrevem direto na tela: `programa > arq` é recusado com um aviso. Ao voltar ao prompt,
+Os programas de `/bin` escrevem direto na tela: `programa > arq` é recusado com um aviso (e `$(programa)` fica vazio). Ao voltar ao prompt,
 o shell avisa dos jobs que terminaram (`[pid] nome terminou (codigo N)`). Pipe (`|`) ainda não existe.
+
+## Substituição, contas e tempo limite
+
+```
+X=$(cat /pacote.txt)       $(comando) = o que o comando INTERNO imprime (quebras de linha viram espaços)
+N=$((N+1))  $((2+3*4))     contas com inteiros: + - * / % e parênteses; nomes de variável valem o número que guardam
+head [N] ARQ               as N primeiras linhas (padrão 1)
+grep [-c|-q|-v] TEXTO ARQ  linhas que têm o texto (-c conta, -q silencioso, -v as que NÃO têm); sucesso se achou
+timeout S cmd              corta o programa, o script ou o `for` depois de S segundos (aceita 0.5); código 124
+drain                      descarta o que estiver na fila do teclado
+```
+
+`$(...)` só captura comandos internos (programas de `/bin` escrevem direto na tela) e vale em `for V in $(cat lista) do ...`.
+Scripts podem ter até 12 KiB e aninhar até 8 níveis (script chamando script, `for`...).
+
+## Roteiros de teste (`docs/TESTES.md`)
+
+Comandos feitos para o `teste.sh` de cada sessão (guardam as linhas na RAM; `tend` grava o arquivo, com a linha
+`RESULTADO` primeiro):
+
+```
+tstart                          zera as contagens
+ck NOME comando                 roda o comando (entre aspas se tiver && ou ||); OK se deu certo, senão FALHA com a saída dele
+ckeq NOME esperado obtido       OK se iguais (o ÚLTIMO argumento pode ter espaços: "$(cat arq)")
+tinfo NOME valor                linha INFO     tmanual NOME texto   linha MANUAL (não conta)
+tend SESSAO ARQ                 grava RESULTADO SESSAO OK|FALHA passou/total + as linhas (FALHA se alguma falhou)
+tedit VAR teclas                digita na edição de linha e guarda o resultado em VAR (Tab, setas...)
+```
+
+`tedit` aceita `{T}` Tab, `{L}` `{R}` setas, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{U}` `{N}` cima/baixo; por exemplo
+`tedit L "cat /testes/sh/tmp/al{T}"` deixa em `$L` o que o Tab escreveu.
 
 ## Hora e data
 
@@ -99,3 +130,8 @@ até 255 caracteres (VFAT) e espaços. Os comandos, os caminhos do sistema e o T
 (variável `LEANOS_SD_EXTRA`, lida pelo `make-sd-image.ps1`; o cartão real nunca recebe esses arquivos) e
 confere variáveis, aspas, `test`, `&&`, `||`, `for`, `source` com argumentos, `exit` em script, a caixa (`Caixa.txt` x `caixa.txt`), nome longo, `mv`, `cp`, `rm` e `rm -r`. Na placa
 `virt` (teclado USB, sem D6) confere o Tab: completar comando, listar opções e completar caminho.
+
+`scripts/qemu-testes-test.ps1` roda o **`/testes.sh` de verdade** num cartão simulado com FAT32 + exFAT (`/dados`):
+confere o `resultado.txt` do roteiro do shell (`sdcard/files/testes/sh/teste.sh`: variáveis, contas, `$(...)`, `for`,
+`test`, pastas aninhadas e redirecionamento no `/dados`, caixa e nomes longos no FAT, Tab e edição de linha por `tedit`,
+jobs, `timeout`), o `resumo.txt` e a proteção contra roteiro ausente ou travado.
