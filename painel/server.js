@@ -1,6 +1,7 @@
 // Painel de gestao do LeanOS: servidor local SOMENTE LEITURA (sem dependencias; Node >= 16).
 // Le o git, historico/ (pacotes do cartao) e historico/sessoes.json (mantido pela sessao gestora).
 // Nao grava nada no cartao e nao chama scripts. Uso: node painel/server.js [porta]   (padrao 8770)
+const { Worker, isMainThread, parentPort } = require('worker_threads');
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const PORT = +process.argv[2] || 8770;
@@ -93,11 +94,7 @@ function propostasComStatus(sess, alt) {
   _pt = Date.now();
   return _pc;
 }
-let _cache=null,_t=0;
-function estado() {
-  if (_cache && Date.now() - _t < 4000) return _cache;
-  _cache = calcula(); _t = Date.now(); return _cache;
-}
+let _cache = null;   // thread principal: ultimo estado calculado pelo worker (null = precisa recalcular)
 function calcula() {
   const sess = readJson(path.join(ROOT, 'historico', 'sessoes.json'), { atualizado: null, sessoes: [], eventos: [], pendencias: [] });
   const alt = alteracoes();
@@ -136,6 +133,16 @@ function gravaNota(corpo) {
   return nota;
 }
 
+function servidor() {
+let ultimo = null, esperando = [];
+const w = new Worker(__filename);
+w.on('message', m => { _cache = ultimo = m; const e = esperando; esperando = []; e.forEach(f => f(m)); });
+w.on('error', e => console.error('worker:', e.message));
+function obtem(cb) {
+  if (_cache) return cb(_cache);
+  esperando.push(cb); if (ultimo) w.postMessage('r');
+  setTimeout(() => { const i = esperando.indexOf(cb); if (i >= 0) { esperando.splice(i, 1); cb(ultimo); } }, 40000);
+}
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/api/disparar' && req.method === 'POST') {   // enfileira uma tarefa proposta; a sessao gestora a envia
@@ -215,9 +222,17 @@ http.createServer((req, res) => {
     });
     return;
   }
-  if (u.pathname === '/api/estado') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(estado())); }
+  if (u.pathname === '/api/estado') { return obtem(e => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(e || { erro: 'calculando' })); }); }
   const f = u.pathname === '/' ? 'index.html' : path.basename(u.pathname);
   const full = path.join(__dirname, f);
   if (!fs.existsSync(full) || !tipos[path.extname(f)]) { res.writeHead(404); return res.end('nao encontrado'); }
   res.writeHead(200, { 'Content-Type': tipos[path.extname(f)], 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(full));
 }).listen(PORT, '127.0.0.1', () => console.log('Painel LeanOS em http://localhost:' + PORT));
+}
+
+if (isMainThread) servidor();
+else {   // worker: recalcula o estado fora da thread do servidor (o git pode demorar com o repositorio ocupado)
+  const ciclo = () => { try { parentPort.postMessage(calcula()); } catch (e) { console.error(e.message); } };
+  parentPort.on('message', () => { _pc = null; ciclo(); });
+  ciclo(); setInterval(ciclo, 10000);
+}
