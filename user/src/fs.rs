@@ -90,6 +90,52 @@ pub fn read_at(path: &str, offset: u64, buf: &mut [u8]) -> Option<usize> {
     (r != ERR).then_some(r as usize)
 }
 
+/// Arquivo NOVO em `/dados` gravado em etapas, de qualquer tamanho e sem guardá-lo na RAM (gravações de áudio,
+/// capturas, pacotes grandes). O tamanho total é declarado no começo; o arquivo só aparece na pasta em `finish`
+/// (se a energia cair antes, ele simplesmente não existe). Uma gravação em etapas por vez em todo o sistema.
+pub struct Writer {
+    ativo: bool,
+}
+
+impl Writer {
+    /// Começa `path` (não pode existir; a pasta tem de existir) com `size` bytes.
+    pub fn begin(path: &str, size: u64) -> Option<Writer> {
+        let r = syscall6(sys::FS, 12, path.as_ptr() as u64, path.len() as u64, size, 0, 0);
+        (r != ERR).then_some(Writer { ativo: true })
+    }
+    /// Entrega o próximo bloco (qualquer tamanho). `false` em erro (o arquivo é descartado).
+    pub fn write(&mut self, data: &[u8]) -> bool {
+        if data.is_empty() {
+            return true;
+        }
+        let r = syscall6(sys::FS, 13, data.as_ptr() as u64, data.len() as u64, 0, 0, 0);
+        if r == ERR {
+            self.ativo = false;
+        }
+        r != ERR
+    }
+    /// Conclui: o arquivo passa a existir. `false` se faltaram bytes ou deu erro.
+    pub fn finish(mut self) -> bool {
+        let ok = self.ativo && syscall6(sys::FS, 14, 0, 0, 0, 0, 0) != ERR;
+        self.ativo = false;
+        ok
+    }
+    /// Desiste: devolve o espaço e nada aparece na pasta.
+    pub fn abort(mut self) {
+        syscall6(sys::FS, 15, 0, 0, 0, 0, 0);
+        self.ativo = false;
+    }
+}
+
+impl Drop for Writer {
+    /// Um `Writer` largado sem `finish` descarta o arquivo (não deixa espaço reservado).
+    fn drop(&mut self) {
+        if self.ativo {
+            syscall6(sys::FS, 15, 0, 0, 0, 0, 0);
+        }
+    }
+}
+
 /// Arquivo aberto para leitura sequencial por faixas, com posição (`seek`) e tamanho.
 pub struct Reader<'a> {
     path: &'a str,

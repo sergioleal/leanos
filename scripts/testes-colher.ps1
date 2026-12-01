@@ -1,0 +1,84 @@
+# Colhe os resultados dos testes automaticos do Pi (docs\TESTES.md): copia \testes do volume exFAT DADOS do cartao
+# para out\testes\AAAAMMDD-HHMMSS\ e replica em out\testes\ultimo\. SOMENTE LEITURA no cartao: nunca escreve nele
+# (so le e copia para o PC). Cada sessao le o seu resultado em out\testes\ultimo\<sessao>\resultado.txt.
+#
+#   .\scripts\testes-colher.ps1                  acha o volume DADOS (cartao no leitor) e colhe
+#   .\scripts\testes-colher.ps1 -Drive E:        usa essa letra (se houver mais de um volume DADOS)
+#   .\scripts\testes-colher.ps1 -Origem <pasta>  colhe de uma pasta qualquer (teste do script, imagem extraida do QEMU)
+#
+# Sai com codigo 1 (e uma mensagem clara) se o volume DADOS ou a pasta \testes nao existirem.
+param(
+    [string]$Drive,
+    [string]$Origem,
+    [string]$Destino
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $Destino) { $Destino = Join-Path $root 'out\testes' }
+# Acentos do resultado na tela: UTF-8 (o PowerShell 5.1 usa a pagina OEM por padrao).
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Falha($msg) { Write-Host "[ERRO] $msg" -ForegroundColor Red; exit 1 }
+
+# ---------------------------------------------------------------- onde estao os resultados
+if ($Origem) {
+    if (-not (Test-Path -LiteralPath $Origem)) { Falha "pasta de origem nao existe: $Origem" }
+    $fonte = (Resolve-Path -LiteralPath $Origem).Path
+    $rotulo = "pasta $fonte"
+} else {
+    if ($Drive) {
+        $letra = $Drive.Trim().TrimEnd('\', ':').ToUpper()
+        $vol = Get-Volume -DriveLetter $letra -ErrorAction SilentlyContinue
+        if (-not $vol) { Falha "${letra}: nao existe" }
+        if ($vol.FileSystemLabel -ne 'DADOS') { Falha "${letra}: nao tem o rotulo DADOS (rotulo '$($vol.FileSystemLabel)'); recuso, para nao colher do volume errado" }
+    } else {
+        $achados = @(Get-Volume | Where-Object { $_.FileSystemLabel -eq 'DADOS' -and $_.DriveLetter })
+        if ($achados.Count -eq 0) { Falha "volume DADOS (exFAT do cartao) nao encontrado: ponha o cartao no leitor do PC (ejete antes no Pi com poweroff)" }
+        if ($achados.Count -gt 1) { Falha "mais de um volume DADOS ($(($achados | ForEach-Object { $_.DriveLetter }) -join ', ')): use -Drive X:" }
+        $letra = [string]$achados[0].DriveLetter
+    }
+    $fonte = "${letra}:\testes"
+    $rotulo = "volume DADOS (${letra}:)"
+    if (-not (Test-Path -LiteralPath $fonte)) {
+        Falha "a pasta \testes nao existe no volume DADOS (${letra}:): rode 'source /testes.sh' no Pi e desligue com poweroff antes de tirar o cartao"
+    }
+}
+
+# ---------------------------------------------------------------- copia (so le do cartao)
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$pasta = Join-Path $Destino $stamp
+if (Test-Path -LiteralPath $pasta) { Falha "ja existe $pasta (rode de novo em um segundo)" }
+New-Item -ItemType Directory -Force $pasta | Out-Null
+Copy-Item -Path (Join-Path $fonte '*') -Destination $pasta -Recurse -Force
+$arquivos = @(Get-ChildItem -LiteralPath $pasta -Recurse -File)
+if ($arquivos.Count -eq 0) { Falha "a pasta \testes de $rotulo esta vazia: nada a colher" }
+
+# 'ultimo' = copia da colheita atual (apaga o 'ultimo' antigo; so mexe dentro de out\testes).
+$ultimo = Join-Path $Destino 'ultimo'
+if ((Test-Path -LiteralPath $ultimo) -and ((Split-Path -Leaf $ultimo) -eq 'ultimo') -and ((Split-Path -Parent $ultimo) -eq $Destino)) {
+    Remove-Item -LiteralPath $ultimo -Recurse -Force
+}
+New-Item -ItemType Directory -Force $ultimo | Out-Null
+Copy-Item -Path (Join-Path $pasta '*') -Destination $ultimo -Recurse -Force
+
+# ---------------------------------------------------------------- resumo curto
+Write-Host ("Colhido de {0}: {1} arquivos -> {2}" -f $rotulo, $arquivos.Count, $pasta)
+$resumo = Join-Path $pasta 'resumo.txt'
+if (Test-Path -LiteralPath $resumo) {
+    $linhas = [IO.File]::ReadAllLines($resumo, $utf8)
+    foreach ($l in ($linhas | Select-Object -First 6)) { Write-Host "  $l" }
+}
+$sessoes = @(Get-ChildItem -LiteralPath $pasta -Directory | Sort-Object Name)
+if ($sessoes.Count -eq 0) { Write-Host '  (nenhuma pasta de sessao em \testes)' }
+foreach ($d in $sessoes) {
+    $res = Join-Path $d.FullName 'resultado.txt'
+    if (Test-Path -LiteralPath $res) {
+        $primeira = [IO.File]::ReadAllLines($res, $utf8) | Select-Object -First 1
+        $falhas = @([IO.File]::ReadAllLines($res, $utf8) | Where-Object { $_ -like 'FALHA *' }).Count
+        Write-Host ("  {0,-8} {1}{2}" -f $d.Name, $primeira, $(if ($falhas -gt 0) { "   ($falhas linhas FALHA)" } else { '' }))
+    } else {
+        Write-Host ("  {0,-8} SEM resultado.txt" -f $d.Name) -ForegroundColor Yellow
+    }
+}
+Write-Host "Cada sessao le: $ultimo\<sessao>\resultado.txt"

@@ -156,6 +156,9 @@ enum Job {
 
 static JOB: SpinLock<Option<(u64, Job)>> = SpinLock::new(None);
 
+/// Dados que o app já entregou (`create_write`) e ainda não formam um pedaço inteiro do arquivo em criação.
+static WBUF: SpinLock<Vec<u8>> = SpinLock::new(Vec::new());
+
 /// Dono atual da gravação em etapas (0 = ninguém). Usado só para decidir se um job parado
 /// pertence a um processo que já morreu.
 fn job_owner() -> Option<u64> {
@@ -241,6 +244,7 @@ pub fn dados_montado() -> bool {
 /// Descarta um job parado (do próprio processo recomeçando, ou de quem já saiu); falha se OUTRO processo vivo
 /// está gravando. O job do /dados devolve os clusters reservados. Chame SEM segurar `FS` nem `DADOS`.
 fn descarta_job_antigo(owner: u64) -> Result<(), &'static str> {
+    WBUF.lock(|b| b.clear());
     if let Some(o) = job_owner() {
         if o != owner && matches!(crate::task::wait_status(o), crate::task::WaitStatus::Running) {
             return Err("outra gravacao em andamento");
@@ -281,6 +285,56 @@ pub fn create_begin_in(owner: u64, dir: &str, prefix: &str, ext: &str, size: usi
         return create_begin(owner, prefix, ext, size);
     }
     Err("pasta de gravacao nao suportada")
+}
+
+/// Começa o arquivo `path` (em /dados, que NÃO pode existir) com `size` bytes conhecidos de antemão, para um app
+/// gravar em blocos de qualquer tamanho com `create_write` (sem limite de tamanho do arquivo nem de RAM).
+/// Só uma gravação por vez; no FAT32 de boot não existe (use `write_file`, até 60 KiB).
+pub fn create_begin_path(owner: u64, path: &str, size: u64) -> Result<(), &'static str> {
+    let Some(r) = em_dados(path) else { return Err("gravacao em etapas por caminho so no /dados") };
+    descarta_job_antigo(owner)?;
+    let f = com_dados(|v| v.comecar(&r, size))?;
+    JOB.lock(|j| *j = Some((owner, Job::Dados(f))));
+    Ok(())
+}
+
+/// Entrega mais bytes do arquivo aberto com `create_begin_path`: junta até um pedaço (até 64 KiB) e grava. Erro se
+/// passar do tamanho declarado (o arquivo é descartado). Devolve quantos bytes aceitou.
+pub fn create_write(owner: u64, data: &[u8]) -> Result<u64, &'static str> {
+    let no_dados = JOB.lock(|j| matches!(j, Some((o, Job::Dados(_))) if *o == owner));
+    if !no_dados {
+        return Err("nenhum arquivo em criacao");
+    }
+    let Some((_, Job::Dados(mut f))) = JOB.lock(|j| j.take()) else { return Err("nenhum arquivo em criacao") };
+    let r: Result<(), &'static str> = (|| {
+        let pendente = WBUF.lock(|b| b.len() as u64);
+        if data.len() as u64 > f.tam - f.escrito - pendente {
+            return Err("dados alem do tamanho declarado");
+        }
+        for parte in data.chunks(64 * 1024) {
+            WBUF.lock(|b| b.extend_from_slice(parte));
+            loop {
+                let n = com_dados(|v| Ok(v.proximo_pedaco(&f)))?;
+                if n == 0 || WBUF.lock(|b| b.len()) < n {
+                    break;
+                }
+                let pedaco: Vec<u8> = WBUF.lock(|b| b.drain(..n).collect());
+                com_dados(|v| v.escrever_pedaco(&mut f, &mut |_, buf| buf.copy_from_slice(&pedaco[..buf.len()])))?;
+            }
+        }
+        Ok(())
+    })();
+    match r {
+        Ok(()) => {
+            JOB.lock(|j| *j = Some((owner, Job::Dados(f))));
+            Ok(data.len() as u64)
+        }
+        Err(e) => {
+            WBUF.lock(|b| b.clear());
+            let _ = com_dados(|v| v.abortar(f)); // devolve os clusters reservados
+            Err(e)
+        }
+    }
 }
 
 /// Etapa 2 (repetir): grava mais um pedaço (até 64 KiB). Retorna (bytes gravados, total).
@@ -350,8 +404,8 @@ pub fn create_finish(owner: u64) -> Result<u32, &'static str> {
 }
 
 /// Cancela a gravação em etapas do processo `owner` (se houver), devolvendo os clusters reservados no /dados.
-#[allow(dead_code)]
 pub fn create_abort(owner: u64) {
+    WBUF.lock(|b| b.clear());
     if job_owner() == Some(owner) {
         if let Some((_, Job::Dados(f))) = JOB.lock(|j| j.take()) {
             let _ = com_dados(|v| v.abortar(f));
@@ -694,8 +748,9 @@ pub fn copy_file(src: &str, dst: &str) -> Result<(), &'static str> {
 pub fn usage_kib() -> Result<(u64, u64), &'static str> {
     with_fs(|fs| {
         let (free, total) = fs.usage()?;
-        let kib = fs.bytes_per_cluster() as u64 / 1024;
-        Ok((free as u64 * kib, total as u64 * kib))
+        // Em bytes antes de dividir: com cluster de 512 B (imagem de teste do QEMU) `bytes / 1024` dava 0.
+        let bpc = fs.bytes_per_cluster() as u64;
+        Ok((free as u64 * bpc / 1024, total as u64 * bpc / 1024))
     })
 }
 

@@ -7,6 +7,7 @@
 audiotest|🎧|Teste audio|#f76b15
 calc|🧮|Calc|#0090ff
 cat|📄|cat|#2b2f38
+dtest|✅|Teste dados|#30a46c
 crash|💥|crash|#e5484d
 deck|🎛️|Deck|#3e63dd
 eco|🔁|eco|#2b2f38

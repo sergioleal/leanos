@@ -89,6 +89,40 @@ mínima (formatador próprio, só para testes) a uma imagem de cartão simulado,
 ls|cat|uso [/caminho]` confere o resultado no PC. Imagem usada: FAT32 de 64 MiB (`make-sd-image.ps1`) + exFAT de 64 MiB em
 128 MiB (o QEMU exige potência de 2), rodando `qemu-test.ps1 -Features demo_deck -SdImage <img>`.
 
+## Gravação em etapas para apps (`ulib::fs::Writer`)
+
+O `ulib::fs::write` grava até 60 KiB por chamada (e substitui o arquivo). Para arquivos maiores (gravações de áudio,
+pacotes, capturas) em `/dados` use o `Writer`: **o tamanho total é declarado no começo**, os dados vão em blocos de
+qualquer tamanho e o arquivo só aparece na pasta em `finish` (sem RAM proporcional ao arquivo: o kernel junta até 64 KiB e
+grava). Uma gravação em etapas por vez em todo o sistema.
+
+```rust
+let mut w = ulib::fs::Writer::begin("/dados/gravacoes/take1.raw", total_bytes)?;   // não pode existir; a pasta tem de existir
+for bloco in blocos { if !w.write(bloco) { /* erro: arquivo descartado */ } }
+w.finish();   // false se faltarem bytes; w.abort() ou largar o Writer sem finish descarta e devolve o espaço
+```
+
+Kernel: `SYS_FS` ops 12 (começa: path x1,x2; tamanho x3), 13 (bytes: ptr x1, len x2), 14 (conclui), 15 (desiste);
+`fs::create_begin_path` / `create_write`. Passar do tamanho declarado, ou concluir com bytes faltando, descarta o arquivo.
+Um app que morre no meio deixa o espaço reservado até a próxima gravação em etapas (o kernel descarta o job de quem já saiu).
+
+## Testes automáticos no cartão (docs/TESTES.md)
+
+* `scripts/testes-colher.ps1` (Windows, **somente leitura** no cartão): acha o volume exFAT de rótulo `DADOS`, copia `\testes`
+  para `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\`; mostra quantos arquivos e a primeira linha
+  `RESULTADO` de cada sessão. Avisa e sai com 1 se não achar o volume ou a pasta `\testes`. `-Drive X:` (vários volumes
+  DADOS) e `-Origem <pasta>` (testar o script sem cartão).
+* Roteiro do `/dados`: `sdcard/files/testes/dados/teste.sh` (parte do SHELL: `mkdir` aninhado, `>`, `>>` 20 vezes, `cp`,
+  `mv`, `rm`, `write`) + o app **`dtest`** (`user/src/bin/dtest.rs`, "Teste dados": precisa estar numa tecla do estúdio
+  para ir ao cartão). O `dtest` confere o que o shell fez e testa: `df` do volume, gravar/ler/comparar byte a byte (40 KiB
+  pelo `write`, 300 KB em etapas com blocos de 7000 B, lidos com pedidos de 4096/65536/33333 B), leitura por faixa nas
+  bordas e além do fim, desistir devolve o espaço, arquivo incompleto não aparece, não sobrescreve, dados além do tamanho,
+  `cp`/`mv`/`rm`, caixa (`Caixa.txt` x `caixa.txt`), nome de 65 caracteres, pasta com 60 arquivos (a pasta cresce) e
+  remoção, pasta não vazia não apaga, velocidade de escrita e de leitura com conferência (2 MiB por padrão, `dtest <pasta> <mb>`),
+  e limpa o que criou. Escreve `<pasta>/resultado.txt` (`RESULTADO dados OK|PARCIAL|FALHA passou/total`, `OK`/`FALHA`/`INFO`).
+  Sem o `dtest` no cartão, o `teste.sh` grava `RESULTADO dados FALHA 0/0` com o motivo.
+* Não coberto por script (manual): screenshot em `/dados/capturas` (depende do D6) e corte de energia no meio da gravação.
+
 ## Corte de energia durante uma gravação
 
 Arquivos parados no disco não correm risco; só existe risco DURANTE uma gravação. **Uma queda de energia enquanto um

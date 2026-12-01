@@ -649,3 +649,73 @@ fn queda_de_energia_na_escrita_em_etapas() {
         fsck(&mut v, true);
     }
 }
+
+/// Como o kernel recebe os dados de um app (`create_write`): blocos de QUALQUER tamanho são juntados até o
+/// tamanho do próximo pedaço (`proximo_pedaco`) e só então gravados.
+#[test]
+fn escrita_em_blocos_de_tamanho_qualquer() {
+    let mut v = novo(16384, 3);
+    let tam = 300_000usize;
+    let esperado = dados(21, tam);
+    let mut f = v.comecar("/grande.bin", tam as u64).unwrap();
+    let mut wbuf: Vec<u8> = Vec::new();
+    let mut estado = 0x9E37_79B9u32;
+    let mut pos = 0usize;
+    while pos < tam {
+        estado = estado.wrapping_mul(1664525).wrapping_add(1013904223);
+        let n = (1 + (estado >> 8) as usize % 20_000).min(tam - pos); // blocos de 1 a 20000 bytes
+        wbuf.extend_from_slice(&esperado[pos..pos + n]);
+        pos += n;
+        loop {
+            let p = v.proximo_pedaco(&f);
+            if p == 0 || wbuf.len() < p {
+                break;
+            }
+            let pedaco: Vec<u8> = wbuf.drain(..p).collect();
+            v.escrever_pedaco(&mut f, &mut |_, buf| buf.copy_from_slice(&pedaco[..buf.len()])).unwrap();
+        }
+    }
+    assert!(wbuf.is_empty(), "sobrou dado sem gravar");
+    assert_eq!(v.proximo_pedaco(&f), 0);
+    v.concluir(&f).unwrap();
+    let e = v.buscar("/grande.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), esperado);
+    fsck(&mut v, false);
+}
+
+/// O que o roteiro de testes no cartão precisa: `mkdir` aninhado (testes/<sessao>), arquivo que cresce por `>>`
+/// (o shell regrava o arquivo inteiro a cada linha, até 24 KiB) sem vazar espaço, nomes minúsculos, leitura de volta.
+#[test]
+fn mkdir_aninhado_e_arquivo_que_cresce_por_anexos() {
+    let mut v = novo(16384, 3);
+    let (livres0, _) = v.uso().unwrap();
+    // O pai precisa existir (como `mkdir` sem -p).
+    assert!(v.criar_pasta("/testes/dados").is_err());
+    v.criar_pasta("/testes").unwrap();
+    v.criar_pasta("/testes/dados").unwrap();
+    v.criar_pasta("/testes/dados/sub").unwrap();
+    // `echo linha >> arq`: lê, acrescenta e regrava o arquivo inteiro; 400 linhas de 60 bytes = 24 KiB.
+    let mut conteudo: Vec<u8> = Vec::new();
+    for i in 0..400 {
+        conteudo.extend_from_slice(format!("OK linha-{i:04} xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n").as_bytes());
+        v.criar_arquivo("/testes/dados/resultado.txt", &conteudo).unwrap();
+        if i % 97 == 0 {
+            let e = v.buscar("/testes/dados/resultado.txt").unwrap().unwrap();
+            assert_eq!(v.ler_arquivo(&e).unwrap(), conteudo, "linha {i}");
+        }
+    }
+    assert!(conteudo.len() > 23_000 && conteudo.len() <= 24 * 1024);
+    let e = v.buscar("/testes/dados/resultado.txt").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), conteudo);
+    assert_eq!(v.listar("/testes/dados").unwrap().len(), 2);
+    // 400 regravações não vazaram clusters: o espaço usado é só o arquivo final e as pastas.
+    let (livres, _) = v.uso().unwrap();
+    let usados = livres0 - livres;
+    assert!(usados <= 3 + 6, "{usados} clusters usados (arquivo de {} bytes + 3 pastas)", conteudo.len());
+    fsck(&mut v, false);
+    // Remonta do disco: tudo continua lá.
+    let dev = v.into_dev();
+    let mut v2 = ExFat::mount(dev, 0).unwrap();
+    let e = v2.buscar("/testes/dados/resultado.txt").unwrap().unwrap();
+    assert_eq!(v2.ler_arquivo(&e).unwrap(), conteudo);
+}

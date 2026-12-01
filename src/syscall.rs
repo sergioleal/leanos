@@ -53,7 +53,10 @@ pub const SYS_DISPLAY: u64 = 22;
 /// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo; 10 lê por faixa
 /// (path x1,x2; buffer x3 + tamanho x4; deslocamento x5): retorna os bytes lidos (0 = fim do arquivo),
 /// sem limite de tamanho do arquivo (o kernel lê em pedaços de 32 KiB); 11 como o 8, mas com o
-/// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB).
+/// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB); GRAVAÇÃO EM ETAPAS de um arquivo
+/// novo em /dados, de qualquer tamanho e sem guardá-lo na RAM (uma por vez): 12 começa (path x1,x2; tamanho total
+/// x3), 13 entrega bytes (ptr x1, len x2; retorna quantos aceitou), 14 conclui (o arquivo só aparece agora; erro se
+/// faltarem bytes), 15 desiste (libera o espaço).
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
@@ -536,6 +539,29 @@ fn sys_fs(f: &TrapFrame) -> u64 {
             },
             None => fail("caminho invalido"),
         },
+        12 => match p1 {
+            Some(p) => done(fs::create_begin_path(task::current_id(), &p, x[3])),
+            None => fail("caminho invalido"),
+        },
+        13 => {
+            let (ptr, len) = (x[1] as usize, x[2] as usize);
+            if !user_ok(f, ptr, len, false) {
+                return fail("buffer invalido");
+            }
+            let data = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+            match fs::create_write(task::current_id(), data) {
+                Ok(n) => n,
+                Err(e) => fail(e),
+            }
+        }
+        14 => match fs::create_finish(task::current_id()) {
+            Ok(_) => 0,
+            Err(e) => fail(e),
+        },
+        15 => {
+            fs::create_abort(task::current_id());
+            0
+        }
         11 => match p1 {
             Some(p) => match fs::stat64(&p) {
                 Ok((size, dir)) => (size & ((1 << 60) - 1)) | if dir { 1 << 60 } else { 0 },

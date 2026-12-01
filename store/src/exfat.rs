@@ -1032,11 +1032,11 @@ impl<D: BlockDev> ExFat<D> {
         Ok(NovoArquivo { caminho: String::from(caminho.trim_matches('/')), numero: 0, tam, escrito: 0, clusters, sem_fat })
     }
 
-    /// Grava o próximo pedaço (até 64 KiB, em clusters seguidos) chamando `fill(deslocamento, buffer)`
-    /// para obter os bytes. Devolve `true` quando o arquivo todo já foi gravado.
-    pub fn escrever_pedaco(&mut self, f: &mut NovoArquivo, fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<bool, Error> {
+    /// Quantos bytes o próximo `escrever_pedaco` vai pedir (0 = o arquivo já está completo). Serve a quem recebe
+    /// os dados aos poucos (o app escreve em blocos de qualquer tamanho): junta até este tanto e só então grava.
+    pub fn proximo_pedaco(&self, f: &NovoArquivo) -> usize {
         if f.escrito >= f.tam {
-            return Ok(true);
+            return 0;
         }
         let cb = self.bytes_por_cluster();
         let primeiro = (f.escrito / cb) as usize;
@@ -1045,7 +1045,18 @@ impl<D: BlockDev> ExFat<D> {
         while run < max_clusters && primeiro + run < f.clusters.len() && f.clusters[primeiro + run] == f.clusters[primeiro + run - 1] + 1 {
             run += 1;
         }
-        let bytes = (run as u64 * cb).min(f.tam - f.escrito) as usize;
+        (run as u64 * cb).min(f.tam - f.escrito) as usize
+    }
+
+    /// Grava o próximo pedaço (até 64 KiB, em clusters seguidos) chamando `fill(deslocamento, buffer)`
+    /// para obter os bytes. Devolve `true` quando o arquivo todo já foi gravado.
+    pub fn escrever_pedaco(&mut self, f: &mut NovoArquivo, fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<bool, Error> {
+        if f.escrito >= f.tam {
+            return Ok(true);
+        }
+        let cb = self.bytes_por_cluster();
+        let primeiro = (f.escrito / cb) as usize;
+        let bytes = self.proximo_pedaco(f);
         let mut buf = alloc::vec![0u8; bytes.div_ceil(SETOR) * SETOR];
         fill(f.escrito as usize, &mut buf[..bytes]);
         self.dev.write(self.lba_cluster(f.clusters[primeiro]), &buf)?;
