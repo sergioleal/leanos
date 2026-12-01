@@ -19,6 +19,7 @@ midimon|🎹|MIDI|#30a46c
 nambench|🎸|NAM|#f76b15
 netdemo|🌐|Rede|#0090ff
 raytrace|🔮|Raytrace|#d6409f
+rdbench|⏱️|Leitura|#d6409f
 rig|🎚️|Rig|#30a46c
 rp1dbg|🛠️|RP1 debug|#2b2f38
 sh|⌨️|Shell|#2b2f38
