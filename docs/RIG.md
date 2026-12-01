@@ -148,7 +148,7 @@ instruções; o `rig` recusa versão que não conhece.
 os apps de teclas são compilados e gravados.
 
 **Limites conhecidos da v0:**
-- **Latência** (veja a seção 7): corrigida no kernel geral (thread de áudio própria e fila curta); falta medir no Pi.
+- **Latência** (veja a seção 7): corrigida no kernel geral (thread de áudio própria e fila curta); medida no Pi com a Quantum: ~3,9 ms de escrita → leitura com `lat=2.5` (`docs/AUDIO.md` §5); falta medir com a guitarra.
 - Entrada só dos canais 1 e 2 da interface (o kernel entrega L e R).
 - Setlist = ordem dos boards; sem mapa MIDI, sem presets de parâmetros ao vivo.
 - Teclas do D6: 1 anterior, 2 seguinte, 3 mudo; ainda sem ícones próprios.
@@ -199,14 +199,16 @@ Orçamento do software hoje (bloco fixo de 64) e com blocos menores (estimativas
 |---|---|---|---|
 | Coleta de um bloco da captura | 1,33 ms | 0,67 | 0,33 |
 | Folga inicial (jitter) | 1,33 | 0,67 | 0,33 |
-| Adiantamento da saída | 3,0 | 1,0 | 0,5 |
+| Adiantamento da saída (**medido: o menor estável é 2,5**; a 2,2 a saída não volta) | 2,5 | 2,5 | 2,5 |
 | DSP (NAM + IR) | 0,1 | 0,1 | 0,1 |
-| **Software** | **5,8 ms** | **2,4 ms** | **1,3 ms** |
+| **Software** | **5,3 ms** | **3,9 ms** | **3,3 ms** |
 
-Somado ao **piso da Quantum** (conversores + USB, a medir), o caminho de hoje fica acima da meta de 3 ms. Para chegar
-perto dela é preciso blocos de 16 a 32 amostras (NAM e IR hoje exigem 64: o NAM aceita qualquer tamanho, a IR
-precisa de partição inicial menor, convolução não uniforme com cabeça de 16 ou 32), adiantamento de 4 a 8 pacotes
-USB e jitter baixo. O passo seguinte de arquitetura, se o piso da Quantum permitir, é rodar o DSP **dentro da
+Somado ao que **não é o lead** na Quantum (**~1,5 ms medido por extrapolação**: conversores + USB + nossa coleta;
+`docs/AUDIO.md` §5), o caminho fica em **~6,8 / 5,4 / 4,8 ms** (bloco 64 / 32 / 16): acima da meta de 3 ms. (A tabela
+anterior supunha adiantamento de 1,0 e 0,5 ms; a medição no Pi mostrou que abaixo de ~2,3 ms a saída da Quantum não
+volta.) Para chegar perto da meta é preciso blocos de 16 a 32 amostras (NAM e IR hoje exigem 64: o NAM aceita qualquer
+tamanho, a IR precisa de partição inicial menor, convolução não uniforme com cabeça de 16 ou 32), baixar o adiantamento
+mínimo (causa do corte em 2,2 ms ainda desconhecida) e jitter baixo. O passo seguinte de arquitetura, se o piso medido da Quantum (~1,5 ms fora o lead) permitir, é rodar o DSP **dentro da
 thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
 
 ### 6.1 Presets de parâmetros por board

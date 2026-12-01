@@ -94,7 +94,7 @@ src/audio/                  (novo)
   preferido, atraso mínimo), e não como um driver novo por aparelho.
 
 Ordem sugerida: (1) mover o código sem mudar o comportamento (custo ~1 sessão, risco baixo porque a Quantum já
-mede 3,9 ms e serve de teste de regressão); (2) trocar as constantes (taxa, canais, formato) por `Caps`;
+mede ~3,9 ms (lead 2,5) e serve de teste de regressão); (2) trocar as constantes (taxa, canais, formato) por `Caps`;
 (3) só então ampliar formatos/taxas, aí que valem os esforços da tabela acima.
 
 ## 4. Riscos
@@ -104,9 +104,61 @@ mede 3,9 ms e serve de teste de regressão); (2) trocar as constantes (taxa, can
   Mac/iPad/Linux), ele é o caminho. Em alguns modelos esse modo é uma chave física ou um menu.
 - **Sem o aparelho não há como testar**: cada interface nova é um ciclo de montar imagem, gravar, olhar o dmesg na tela.
   Um bom primeiro passo barato é o `lsusb`/`dmesg 60` de cada candidata antes de escrever código.
-- **O piso de latência** (~3,9 ms escrita→leitura na Quantum, medido) depende do aparelho (conversores, tamanho de pacote
+- **O piso de latência** (~3,9 ms escrita→leitura na Quantum com lead 2,5 ms, dos quais ~1,5 ms não são o lead; seção 5) depende do aparelho (conversores, tamanho de pacote
   do USB); outras interfaces podem ser melhores ou piores, e o `rig` precisa da medida (`audio lat`) de cada uma.
 - **Alimentação e porta USB** (a Quantum só ligou na USB-C direto e com Aux): outras interfaces têm exigências próprias
   que o código não resolve.
 - **Hotplug**: o áudio só é configurado quando o aparelho aparece no boot ou na ligação; trocar de interface com o
   `rig` rodando não foi testado.
+
+## 5. Latência medida da Quantum ES 2 (saída → entrada por cabo, no Pi)
+
+Medida com `audio lat X` (cabo Main 1 → entrada 1, ganho no mínimo, 20 cliques de 48 quadros por rodada; o relógio corre
+de antes do `audio_write` até a primeira amostra acima de -43 dBFS na leitura da captura) e `source /lat.sh`. Todas as
+rodadas abaixo deram **0 perdidas, 0 erros, 0 underruns**. Medianas (mínimo–máximo), em ms:
+
+| Adiantamento (lead) | Rodadas | Escrita → leitura | Total − lead |
+|---|---|---|---|
+| 6,0 ms | 1 | 7,64 (7,48–7,72) | 1,64 |
+| 5,0 ms | 1 | 6,65 (6,48–6,72) | 1,65 |
+| 3,0 ms | 2 | 4,44 (4,29–4,58) e 4,65 (4,48–4,72) | 1,44 a 1,65 |
+| 2,5 ms | 3 | 3,90 (3,80–3,96), 3,89 e 3,93 (3,85–4,09) | ~1,4 |
+| 2,4 ms | 3 | 3,95 (3,73–4,09), 3,77 (3,60–3,84), 4,02 (3,85–4,09) | 1,4 a 1,6 |
+| 2,3 ms | 3 | 4,00 (3,90–4,08), 3,81 (3,73–3,95), 3,92 (3,75–3,99) | 1,5 a 1,7 |
+| 2,2 ms ou menos | 3 | **nada volta** (pico ~100 de 8,4 milhões) | n/a |
+
+Condições: UAC2 high-speed, pacotes de 125 µs (6 amostras a 48 kHz), 4 canais de saída e 6 de entrada, 24 bits em 32,
+IOC a cada 2 pacotes em baixa latência. Jitter (máximo − mínimo dentro de uma rodada): 0,2 a 0,5 ms.
+
+**(1) Ida e volta medida:** com o menor adiantamento estável (2,5 ms), **~3,9 ms** de escrita → leitura. Esse número
+**inclui** os 2,5 ms de fila que nós escolhemos.
+
+**(2) Quanto é hardware:** a conta é *total − lead*. Nos pontos de 3, 5 e 6 ms ela dá 1,44 / 1,65 / 1,64 ms, uma reta
+de inclinação ~1 (cada ms de lead soma 1 ms, como deveria). Extrapolando para lead 0: **~1,5 ms (faixa 1,4 a 1,65)**.
+Isso é tudo o que **não é o lead**, e não só o conversor:
+
+| Parte do ~1,5 ms | Estimativa (não medida separadamente) |
+|---|---|
+| Nossa coleta da fila para o anel USB (até 2 pacotes de IOC) | 0,1 a 0,25 ms |
+| 1 pacote OUT (125 µs) até o aparelho | 0,125 ms |
+| Conversores DA + AD e buffers internos da Quantum | ~0,9 a 1,2 ms (o resto, por subtração) |
+| 1 pacote IN (125 µs) e nossa leitura/detecção | 0,15 a 0,25 ms |
+
+**Hardware puro (aparelho: DA + AD + buffers internos) ≈ 1 ms ± 0,3 ms**; USB e o nosso caminho de software
+somam mais ~0,5 ms. A incerteza vem de três lugares: (a) o spread de 0,2 ms entre rodadas do mesmo lead, (b) a
+extrapolação até 0 é de um modelo linear que só foi verificado de 2,3 ms para cima (abaixo disso a saída não volta,
+por motivo que **ainda não foi explicado**), e (c) a divisão da tabela acima é estimativa, não medida.
+
+**(3) O que falta para separar melhor:**
+- Medir o conversor sem passar por USB: ligar a saída analógica ao osciloscópio (ou a outra interface) e comparar com o
+  clique que o Pi pôs na fila. Não feito.
+- Entender por que lead < 2,3 ms não devolve nada (hipótese de IST descartada: o xHCI declara 1 microquadro) e, se
+  possível, baixá-lo: cada 0,1 ms recuperado vale direto na latência.
+- Comparar com o valor oficial da PreSonus: **não achei figura publicada de ida e volta para a ES 2** (só da linha
+  Thunderbolt, ~1 ms, que não é este produto); a conferência fica por conta do manual do aparelho.
+- Repetir com a Scarlett Solo (`docs/SCARLETT.md`): a diferença entre os dois "total − lead" separa o hardware de cada uma
+  do que é nosso.
+
+**Para o `rig`** (guitarra → fone): bloco de coleta + bloco de folga + lead + hardware/USB + DSP. Com bloco 32 e
+`lat=2.5`: 0,67 + 0,67 + 2,5 + ~1,5 + 0,1 ≈ **5,4 ms**; com bloco 16, ≈ 4,8 ms; bloco 64, ≈ 6,8 ms. É estimativa
+(só a parte de 2,5 + 1,5 foi medida); a medição direta com a guitarra (ou `rig` em loop) ainda não foi feita.
