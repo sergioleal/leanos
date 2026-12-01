@@ -103,6 +103,31 @@ function gravaNota(corpo) {
 
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/reabrir' && req.method === 'POST') {   // devolve uma tarefa encerrada para as pendencias
+    const host = (req.headers.host || '').split(':')[0];
+    if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
+    let corpo = '';
+    req.on('data', c => { corpo += c; if (corpo.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const id = String(JSON.parse(corpo).id);
+        const pf = path.join(ROOT, 'historico', 'pendencias.json'), ef = path.join(ROOT, 'historico', 'encerradas.json');
+        const grupos = readJson(pf, []), enc = readJson(ef, []);
+        const k = enc.findIndex(i => i.id === id);
+        if (k < 0) throw new Error('nao encontrada');
+        const { grupo, encerrada, ...item } = enc.splice(k, 1)[0];
+        let g = grupos.find(x => x.grupo === grupo);
+        if (!g) { g = { grupo, itens: [] }; grupos.push(g); }
+        g.itens.push(item);
+        g.itens.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+        grupos.sort((a, b) => a.grupo.localeCompare(b.grupo));
+        fs.writeFileSync(pf, JSON.stringify(grupos, null, 2)); fs.writeFileSync(ef, JSON.stringify(enc, null, 2));
+        _cache = null;
+        res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{}');
+      } catch (e) { res.writeHead(400); res.end(String(e.message)); }
+    });
+    return;
+  }
   if (u.pathname === '/api/limpar' && req.method === 'POST') {
     const host = (req.headers.host || '').split(':')[0];
     if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
