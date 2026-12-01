@@ -1029,8 +1029,9 @@ impl Shell {
                     Some("info") => ulib::audio::info(),
                     // audio lat [ms]: mede a latencia escrita->leitura com um cabo saida L -> entrada 1
                     Some("lat") => {
-                        let ms = it.next().and_then(|t| t.parse::<u32>().ok()).unwrap_or(3);
-                        ulib::audio::loopback(ms * 1000, 20);
+                        // aceita decimais: `audio lat 2.5` = 2500 us de adiantamento
+                        let ms = it.next().and_then(|t| t.parse::<f32>().ok()).unwrap_or(3.0);
+                        ulib::audio::loopback((ms * 1000.0) as u32, 20);
                     }
                     first => {
                         let secs = first.and_then(|t| t.parse::<u64>().ok()).unwrap_or(5);

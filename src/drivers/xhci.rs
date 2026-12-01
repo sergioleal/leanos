@@ -694,8 +694,10 @@ impl Xhci {
         timer::delay_us(1_500_000);
 
         super::usb::log(format!(
-            "xHCI em {base:#x}: {max_ports} portas, {max_slots} slots, {} interrupters, contexto {ctx_size} B, DMA +{dma_off:#x} ok",
-            (hcs1 >> 8) & 0x7FF
+            "xHCI em {base:#x}: {max_ports} portas, {max_slots} slots, {} interrupters, contexto {ctx_size} B, DMA +{dma_off:#x} ok, IST {} {}",
+            (hcs1 >> 8) & 0x7FF,
+            r32(base + 0x08) & 7,
+            if r32(base + 0x08) & 8 != 0 { "quadros" } else { "microquadros" }
         ));
         Ok(x)
     }
