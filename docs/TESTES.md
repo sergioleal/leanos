@@ -61,3 +61,21 @@ exit 0
 
 (Cada sessão adapta ao que o shell já aceita; ver `docs/SHELL.md`. O primeiro linha `RESULTADO ...` tem de ser a
 **primeira** do arquivo: monte as linhas em um arquivo temporário e grave o resultado por último, ou reescreva o arquivo.)
+
+## Sessão `rede` (pilha TCP/IP, driver gem-rp1, netdemo)
+
+`/testes/rede/teste.sh` chama `netdemo selftest $1`: o próprio app grava `resultado.txt`, `info.txt` (o texto cru de `Net::info`:
+placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo da resposta do GET). Duração máxima ~45 s.
+
+- **O `netdemo` precisa estar numa tecla do estúdio** (é o que leva o app e a `/lib/net` ao cartão). Sem ele, o roteiro grava
+  `RESULTADO rede PARCIAL 0/0` e `MANUAL netdemo_ausente`.
+- **Verificações** (OK/FALHA): `nic_presente`, `lib_net` (biblioteca carregada e mapeada), `placa_abre`, e no Pi `gem_responde`
+  (MID da GEM), `phy_responde` (PHY no MDIO; se falhar, ETH_RST_N = GPIO 32 do RP1), `link` (1000 Mb/s full), `tx_quadros`,
+  `dhcp`, `ping_gateway` (ARP + ICMP), `tcp_gateway_80` (conectar OU receber RST), `udp_bind`. `INFO`: placa, mac, phy_id,
+  eth_rst_n_gpio32, contadores (rx/tx/TSR/RSR/NSR), ip, gateway, dns_servidor, `rx_quadros` (0 sem outro aparelho), `dns` e
+  `http_get` (internet: sem ela ficam INFO), duração. `MANUAL`: `cabo` (sem link em 10 s) e `servidor_dhcp` (nenhum DHCP em 15 s).
+- **Sem cabo / sem servidor** (por exemplo só o switch): resultado `OK` com INFO/MANUAL, nunca FALHA. Com cabo e DHCP, uma falha em
+  `tx_quadros` ou `ping_gateway` mostra problema do driver.
+- **Estado do driver do Pi (2026-12-01):** GEM, PHY e link gigabit confirmados; **envio e recebimento de quadros ainda não
+  foram validados no aparelho** (é isto que o primeiro `tx_quadros`/`rx_quadros`/`dhcp` no Pi vai dizer).
+- No QEMU `virt` o mesmo roteiro roda com `scripts/qemu-net-test.ps1` (servidor HTTP no PC, `http=10.0.2.2:8089/`).

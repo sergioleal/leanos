@@ -4,7 +4,10 @@
 //! pingar o gateway e um GET HTTP simples (porta 80) no endereço escolhido, mostrando o começo da
 //! resposta. D6: GET | DNS | Ping | Info; teclado: g, d, p, i e `t` para digitar outro endereço
 //! (`host[:porta][/caminho]`). Com os argumentos `auto <host[:porta]> <caminho>` ele faz o GET sozinho e
-//! sai (é o que o teste do QEMU usa).
+//! sai. Com `selftest <pasta> [http=host[:porta]/caminho]` roda o AUTOTESTE (docs/TESTES.md): verifica a
+//! biblioteca, a placa/driver, o link, o DHCP, ping, TCP, UDP, DNS e um GET HTTP em até ~45 s, sem ninguém
+//! (o que depende de cabo ou servidor ausente vira INFO/MANUAL, nunca FALHA) e grava `resultado.txt` e
+//! `info.txt` na pasta (`/testes/rede/teste.sh` chama `netdemo selftest $1`).
 //!
 //! A linha abaixo é o que leva a biblioteca ao kernel e ao cartão: sem nenhum app escolhido que a
 //! declare, o /LIB/NET nem é gravado.
@@ -91,7 +94,7 @@ impl Demo {
     }
 
     fn info(&mut self) {
-        let mut buf = [0u8; 256];
+        let mut buf = [0u8; 1024];
         let Some(net) = self.net.as_mut() else { return };
         for line in net.info(&mut buf).lines() {
             println!("  {line}");
@@ -392,6 +395,387 @@ impl App for Demo {
     }
 }
 
+// ------------------------------------------------------------------ autoteste (docs/TESTES.md)
+
+/// Linhas do resultado: `OK nome`, `FALHA nome: motivo`, `INFO nome: valor`, `MANUAL nome: o que fazer`.
+struct Report {
+    body: Text<4096>,
+    pass: u32,
+    fail: u32,
+}
+
+impl Report {
+    fn push(&mut self, line: &Text<200>) {
+        self.body.push_str(line.as_str());
+        self.body.push_str("\n");
+        println!("{}", line.as_str());
+    }
+
+    fn mk(kind: &str, name: &str, detail: &str) -> Text<200> {
+        let mut t = Text::<200>::new();
+        let _ = if detail.is_empty() {
+            core::fmt::Write::write_fmt(&mut t, format_args!("{kind} {name}"))
+        } else {
+            core::fmt::Write::write_fmt(&mut t, format_args!("{kind} {name}: {detail}"))
+        };
+        t
+    }
+
+    fn ok(&mut self, name: &str, detail: &str) {
+        self.pass += 1;
+        self.push(&Self::mk("OK", name, detail));
+    }
+    fn fail(&mut self, name: &str, why: &str) {
+        self.fail += 1;
+        self.push(&Self::mk("FALHA", name, why));
+    }
+    fn info(&mut self, name: &str, value: &str) {
+        self.push(&Self::mk("INFO", name, value));
+    }
+    fn manual(&mut self, name: &str, what: &str) {
+        self.push(&Self::mk("MANUAL", name, what));
+    }
+}
+
+/// Valor de uma linha `chave=valor` do texto de `Net::info`.
+fn kv<'a>(info: &'a str, key: &str) -> Option<&'a str> {
+    info.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+}
+
+/// A palavra que vem depois de `tok` (por exemplo `rx 3 tx 5`: `word_after(s, "rx ")` = "3").
+fn word_after<'a>(s: &'a str, tok: &str) -> Option<&'a str> {
+    let i = s.find(tok)? + tok.len();
+    s[i..].split_whitespace().next()
+}
+
+fn ip_text(ip: [u8; 4]) -> Text<20> {
+    let mut t = Text::<20>::new();
+    let _ = core::fmt::Write::write_fmt(&mut t, format_args!("{}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]));
+    t
+}
+
+/// Deixa a pilha trabalhar por até `max_ms` ou até `done` ser verdadeiro. Retorna o tempo gasto.
+fn wait_until(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> u64 {
+    let t0 = ulib::uptime_ms();
+    loop {
+        net.poll();
+        let el = ulib::uptime_ms() - t0;
+        if done(net) || el >= max_ms {
+            return el;
+        }
+        ulib::sleep(10);
+    }
+}
+
+/// GET HTTP não bloqueante: resolve, conecta, envia e lê. Retorna a linha de status ou o motivo da falha.
+fn http_get(net: &mut Net, host: &str, port: u16, path: &str, out: &mut [u8], got: &mut usize) -> Result<Text<96>, &'static str> {
+    let ip = match parse_ipv4(host) {
+        Some(ip) => ip,
+        None => {
+            let q = net.dns_start(host).ok_or("nao foi possivel iniciar a consulta DNS")?;
+            let mut res = Dns::Pending;
+            wait_until(net, 5000, |n| {
+                res = n.dns_result(q);
+                res != Dns::Pending
+            });
+            match res {
+                Dns::Ip(ip) => ip,
+                _ => return Err("o DNS nao resolveu o nome"),
+            }
+        }
+    };
+    let tcp = net.tcp_connect(ip, port).ok_or("sem socket TCP livre")?;
+    wait_until(net, 5000, |_| {
+        let st = tcp.state();
+        st.is_established() || st.is_closed()
+    });
+    if !tcp.state().is_established() {
+        return Err("a conexao TCP nao abriu em 5 s");
+    }
+    let mut req = Text::<256>::new();
+    let _ = core::fmt::Write::write_fmt(
+        &mut req,
+        format_args!("GET {path} HTTP/1.0\r\nHost: {host}\r\nUser-Agent: LeanOS-selftest\r\nConnection: close\r\n\r\n"),
+    );
+    tcp.write(req.as_str().as_bytes());
+    *got = 0;
+    wait_until(net, 8000, |_| {
+        if *got < out.len() {
+            if let Some(n) = tcp.read(&mut out[*got..]) {
+                *got += n;
+            }
+        }
+        let st = tcp.state();
+        (!st.may_recv() && !st.can_recv()) || *got >= out.len()
+    });
+    if *got == 0 {
+        return Err("nenhuma resposta do servidor em 8 s");
+    }
+    let first = out[..*got].split(|&b| b == b'\n').next().unwrap_or(&[]);
+    let mut line = Text::<96>::new();
+    for &b in first.iter().take(90) {
+        if (0x20..0x7F).contains(&b) {
+            let one = [b];
+            line.push_str(core::str::from_utf8(&one).unwrap_or("."));
+        }
+    }
+    if line.as_str().starts_with("HTTP/") { Ok(line) } else { Err("a resposta nao parece HTTP") }
+}
+
+fn selftest(dir: &str, http_arg: Option<&str>) {
+    let mut r = Report { body: Text::new(), pass: 0, fail: 0 };
+    let t0 = ulib::uptime_ms();
+    let late = |t0: u64| ulib::uptime_ms() - t0 > 45_000;
+    println!("[selftest rede] pasta {dir}");
+    let mut raw_info = Text::<1024>::new();
+
+    'run: {
+        // 1) A placa existe e a biblioteca carrega.
+        if !ulib::net::nic_present() {
+            r.fail("nic_presente", "a syscall nic nao achou placa de rede neste sistema");
+            break 'run;
+        }
+        r.ok("nic_presente", "");
+        let mut net = match Net::open() {
+            Ok(n) => n,
+            Err(e) => {
+                if e.contains("biblioteca") || e.contains("versao") {
+                    r.fail("lib_net", e);
+                } else {
+                    r.ok("lib_net", "carregada e mapeada");
+                    r.fail("placa_abre", e);
+                }
+                break 'run;
+            }
+        };
+        r.ok("lib_net", "carregada e mapeada");
+        r.ok("placa_abre", "");
+
+        // 2) Driver e link. A Ethernet do Pi (gem-rp1) publica linhas `eth*`; a virtio-net, não.
+        let mut buf = [0u8; 1024];
+        let has_eth = net.info(&mut buf).lines().any(|l| l.starts_with("eth="));
+        if has_eth {
+            wait_until(&mut net, 10_000, |n| {
+                let mut b = [0u8; 1024];
+                let st = kv(n.info(&mut b), "eth").unwrap_or("");
+                st.starts_with("ligada") || st.starts_with("FALHOU")
+            });
+        } else {
+            net.poll();
+        }
+        raw_info.clear();
+        raw_info.push_str(net.info(&mut buf));
+        let info = raw_info.as_str();
+        r.info("placa", kv(info, "placa").unwrap_or("?"));
+        r.info("mac", kv(info, "mac").unwrap_or("?"));
+        let mut link_ok = !has_eth; // sem driver `eth*` (virtio) o link é do hospedeiro
+        if has_eth {
+            let gem = kv(info, "eth.gem").unwrap_or("");
+            match word_after(gem, "MID ").and_then(|m| u32::from_str_radix(m.trim_start_matches("0x"), 16).ok()) {
+                Some(m) if m != 0 && m != 0xFFFF_FFFF => r.ok("gem_responde", word_after(gem, "MID ").unwrap_or("")),
+                _ => r.fail("gem_responde", "a GEM nao respondeu no barramento do RP1 (relogio/reset)"),
+            }
+            if gem.contains("PHY None") || gem.is_empty() {
+                r.fail("phy_responde", "nenhum PHY respondeu no MDIO (ETH_RST_N = GPIO 32 do RP1?)");
+            } else {
+                r.ok("phy_responde", "");
+                r.info("phy_id", word_after(gem, "id ").unwrap_or("?"));
+            }
+            if let Some(g) = kv(info, "eth.gpio32") {
+                r.info("eth_rst_n_gpio32", g);
+            }
+            let state = kv(info, "eth").unwrap_or("");
+            if state.starts_with("ligada") {
+                link_ok = true;
+                r.ok("link", state.split_once(": ").map_or(state, |x| x.1));
+            } else if state.starts_with("FALHOU") {
+                r.fail("link", state);
+            } else {
+                r.info("link", "sem link em 10 s (cabo desligado ou parceiro sem gigabit)");
+                r.manual("cabo", "ligue o Pi a um switch/roteador gigabit com DHCP e rode o teste de novo");
+            }
+        }
+        if !link_ok {
+            break 'run;
+        }
+
+        // 3) DHCP (se houver servidor).
+        let t_dhcp = wait_until(&mut net, 15_000, |n| n.configured());
+        raw_info.clear();
+        raw_info.push_str(net.info(&mut buf));
+        let info = raw_info.as_str();
+        let configured = kv(info, "ip").is_some_and(|v| !v.starts_with("aguardando"));
+        let mut tmp = Text::<40>::new();
+        if configured {
+            let _ = core::fmt::Write::write_fmt(&mut tmp, format_args!("{t_dhcp} ms"));
+            r.ok("dhcp", tmp.as_str());
+            r.info("ip", kv(info, "ip").unwrap_or("?"));
+            r.info("gateway", kv(info, "gw").unwrap_or("(nenhum)"));
+            r.info("dns_servidor", kv(info, "dns").unwrap_or("(nenhum)"));
+        } else {
+            r.info("dhcp", "sem servidor DHCP em 15 s");
+        }
+
+        // 4) Quadros: contadores do driver (só o gem-rp1 os publica).
+        if let Some(t) = kv(info, "eth.trafego") {
+            r.info("contadores", t);
+            let n = |tok: &str| word_after(t, tok).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+            let (rx, tx) = (n("rx "), n("tx "));
+            if tx > 0 {
+                let mut d = Text::<24>::new();
+                let _ = core::fmt::Write::write_fmt(&mut d, format_args!("tx={tx}"));
+                r.ok("tx_quadros", d.as_str());
+            } else {
+                r.fail("tx_quadros", "link ligado mas nenhum quadro foi enviado (o DHCP deveria ter mandado)");
+            }
+            if rx > 0 {
+                let mut d = Text::<24>::new();
+                let _ = core::fmt::Write::write_fmt(&mut d, format_args!("rx={rx}"));
+                r.ok("rx_quadros", d.as_str());
+            } else {
+                r.info("rx_quadros", "0 (nada chegou: sem outro aparelho respondendo na rede)");
+            }
+        }
+        if !configured {
+            r.manual("servidor_dhcp", "para testar DHCP, ping, DNS, UDP e TCP ligue o Pi a um roteador com DHCP");
+            break 'run;
+        }
+
+        // 5) ARP + ICMP: ping no gateway.
+        if let Some(gw) = kv(info, "gw").and_then(parse_ipv4) {
+            if let Some(id) = net.ping_start(gw) {
+                let mut res = Ping::Pending;
+                wait_until(&mut net, 3500, |n| {
+                    res = n.ping_result(id);
+                    res != Ping::Pending
+                });
+                match res {
+                    Ping::Rtt(us) => {
+                        let mut d = Text::<24>::new();
+                        let _ = core::fmt::Write::write_fmt(&mut d, format_args!("{us} us"));
+                        r.ok("ping_gateway", d.as_str());
+                    }
+                    _ => r.fail("ping_gateway", "sem resposta do gateway em 3 s (ARP/ICMP)"),
+                }
+            } else {
+                r.fail("ping_gateway", "nao foi possivel enviar o ping");
+            }
+            // 6) TCP: abre uma conexão na porta 80 do gateway. Conectar OU receber o RST prova a pilha TCP.
+            if !late(t0) {
+                if let Some(tcp) = net.tcp_connect(gw, 80) {
+                    wait_until(&mut net, 4000, |_| {
+                        let st = tcp.state();
+                        st.is_established() || st.is_closed()
+                    });
+                    let st = tcp.state();
+                    if st.is_established() {
+                        r.ok("tcp_gateway_80", "conectou");
+                    } else if st.is_closed() {
+                        r.ok("tcp_gateway_80", "recusado (RST): a pilha TCP respondeu");
+                    } else {
+                        r.info("tcp_gateway_80", "sem resposta em 4 s");
+                    }
+                } else {
+                    r.fail("tcp_gateway_80", "sem socket TCP livre");
+                }
+            }
+        } else {
+            r.info("ping_gateway", "sem gateway no DHCP");
+        }
+
+        // 7) UDP: um socket novo abre (o DNS abaixo usa UDP de verdade).
+        match net.udp_bind(0) {
+            Some(_) => r.ok("udp_bind", ""),
+            None => r.fail("udp_bind", "nao abriu socket UDP"),
+        }
+
+        // 8) DNS e HTTP (internet; sem ela viram INFO, a menos que o alvo HTTP tenha sido pedido).
+        if !late(t0) {
+            let q = net.dns_start("example.com");
+            let mut res = Dns::Pending;
+            if let Some(q) = q {
+                wait_until(&mut net, 5000, |n| {
+                    res = n.dns_result(q);
+                    res != Dns::Pending
+                });
+            }
+            match res {
+                Dns::Ip(ip) => {
+                    let mut d = Text::<48>::new();
+                    let _ = core::fmt::Write::write_fmt(&mut d, format_args!("example.com = {}", ip_text(ip).as_str()));
+                    r.ok("dns", d.as_str());
+                }
+                _ => r.info("dns", "example.com nao resolveu em 5 s (sem internet?)"),
+            }
+        }
+        if !late(t0) {
+            let target = http_arg.unwrap_or("example.com/");
+            let (hostport, path) = match target.find('/') {
+                Some(i) => (&target[..i], &target[i..]),
+                None => (target, "/"),
+            };
+            let (host, port) = match hostport.split_once(':') {
+                Some((h, p)) => (h, p.parse().unwrap_or(80)),
+                None => (hostport, 80),
+            };
+            let mut resp = [0u8; 2048];
+            let mut got = 0usize;
+            let res = http_get(&mut net, host, port, path, &mut resp, &mut got);
+            match res {
+                Ok(line) => {
+                    r.ok("http_get", line.as_str());
+                    // Começo da resposta, sem controles, para conferir o conteúdo.
+                    let mut excerpt = Text::<1600>::new();
+                    for &b in resp[..got.min(1500)].iter() {
+                        let one = [if (0x20..0x7F).contains(&b) || b == b'\n' { b } else { b'.' }];
+                        excerpt.push_str(core::str::from_utf8(&one).unwrap_or("."));
+                    }
+                    let mut path_out = Text::<96>::from_str(dir);
+                    path_out.push_str("/http.txt");
+                    ulib::fs::write(path_out.as_str(), excerpt.as_str().as_bytes());
+                    // O corpo também vai para a tela (o teste do QEMU confere o conteúdo na serial).
+                    println!("[selftest rede] http: {}", excerpt.as_str().lines().last().unwrap_or(""));
+                }
+                Err(why) if http_arg.is_some() => r.fail("http_get", why),
+                Err(why) => r.info("http_get", why),
+            }
+        }
+    }
+
+    // Resultado: a primeira linha resume; os arquivos vão para a pasta do contrato.
+    let verdict = if r.fail == 0 { "OK" } else if r.pass > 0 { "PARCIAL" } else { "FALHA" };
+    let mut out = Text::<4400>::new();
+    let _ = core::fmt::Write::write_fmt(
+        &mut out,
+        format_args!("RESULTADO rede {verdict} {}/{}\n{}", r.pass, r.pass + r.fail, r.body.as_str()),
+    );
+    let mut ms = Text::<24>::new();
+    let _ = core::fmt::Write::write_fmt(&mut ms, format_args!("{} ms", ulib::uptime_ms() - t0));
+    out.push_str("INFO duracao: ");
+    out.push_str(ms.as_str());
+    out.push_str("\n");
+    println!("[selftest rede] RESULTADO rede {verdict} {}/{} ({})", r.pass, r.pass + r.fail, ms.as_str());
+    ulib::fs::mkdir(dir); // a pasta normalmente já existe (o /testes.sh a cria)
+    let mut p = Text::<96>::from_str(dir);
+    p.push_str("/resultado.txt");
+    if !ulib::fs::write(p.as_str(), out.as_str().as_bytes()) {
+        println!("[selftest rede] nao foi possivel gravar {} (sem cartao ou pasta inexistente)", p.as_str());
+    }
+    let mut p2 = Text::<96>::from_str(dir);
+    p2.push_str("/info.txt");
+    ulib::fs::write(p2.as_str(), raw_info.as_str().as_bytes());
+}
+
 fn main() {
+    // `netdemo selftest <pasta> [http=host[:porta]/caminho]`: autoteste sem interface (docs/TESTES.md).
+    let args = ulib::args();
+    let mut it = args.split(' ').filter(|t| !t.is_empty());
+    if it.next() == Some("selftest") {
+        let dir = it.next().unwrap_or("/dados/testes/rede");
+        let http = it.next().and_then(|t| t.strip_prefix("http="));
+        selftest(dir, http);
+        return;
+    }
     app::run(&mut Demo::new());
 }
+

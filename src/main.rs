@@ -254,7 +254,7 @@ fn start_front(front: &mut Front) -> Option<u64> {
         let args: &[u8] = if cfg!(feature = "demo_nambench") {
             b"n=20 nowait"
         } else if cfg!(feature = "demo_net") {
-            b"auto 10.0.2.2:8089 /"
+            b"selftest /dados/testes/rede http=10.0.2.2:8089/"
         } else {
             b""
         };

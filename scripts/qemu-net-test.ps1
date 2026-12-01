@@ -1,3 +1,4 @@
+# (O netdemo roda `selftest`: o mesmo roteiro do cartao, /testes/rede/teste.sh, com um servidor HTTP no PC.)
 # Testa a pilha TCP/IP compartilhada (/LIB/NET) no QEMU virt, de ponta a ponta:
 #   - sobe um servidor HTTP no PC (127.0.0.1:8089; o convidado o enxerga em 10.0.2.2);
 #   - roda o app netdemo no lugar do menu (feature demo_net): DHCP, GET e conferencia da resposta;
@@ -23,12 +24,17 @@ try {
     $checks = @(
         @('placa virtio-net encontrada',   'Rede      : virtio-net'),
         @('biblioteca /LIB/NET carregada', '[shlib] net: carregada'),
-        @('DHCP concluido',                'DHCP concluido'),
-        @('endereco do DHCP do QEMU',      'ip=10.0.2.15/24'),
-        @('gateway',                       'gw=10.0.2.2'),
-        @('TCP conectou e enviou o GET',   '[tcp] conectado; enviando GET /'),
-        @('resposta HTTP 200',             'HTTP/1.0 200 OK'),
-        @('conteudo vindo do servidor',    $marker)
+        @('selftest: lib_net',             'OK lib_net: carregada e mapeada'),
+        @('selftest: placa abre',          'OK placa_abre'),
+        @('selftest: DHCP',                'OK dhcp'),
+        @('endereco do DHCP do QEMU',      'INFO ip: 10.0.2.15/24'),
+        @('gateway',                       'INFO gateway: 10.0.2.2'),
+        @('selftest: ping no gateway',     'OK ping_gateway'),
+        @('selftest: TCP no gateway (OK ou INFO)', 'tcp_gateway_80:'),
+        @('selftest: UDP',                 'OK udp_bind'),
+        @('selftest: GET HTTP 200',        'OK http_get: HTTP/1.0 200 OK'),
+        @('conteudo vindo do servidor',    $marker),
+        @('veredito do selftest',          'RESULTADO rede OK')
     )
     foreach ($c in $checks) {
         if ($serial.Contains($c[1])) { Write-Host ("  ok     " + $c[0]) }
@@ -47,7 +53,7 @@ function Get-EmbeddedLibs([string]$DeckDir) {
          Where-Object { $_.FullName -like '*\build\leanos*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     $text = Get-Content $f.FullName -Raw
     $m = [regex]::Match($text, 'pub const LIBS:[^=]*=\s*&\[(.*?)\];', 'Singleline')
-    return [regex]::Matches($m.Groups[1].Value, '\("([A-Z0-9]+)"') | ForEach-Object { $_.Groups[1].Value }
+    return [regex]::Matches($m.Groups[1].Value, '\("([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value.ToLower() }
 }
 $deckWith = Join-Path ([IO.Path]::GetTempPath()) ('leanos-deck-' + (Get-Random))
 Copy-Item (Join-Path $PSScriptRoot 'testdata\deck') $deckWith -Recurse
@@ -55,9 +61,9 @@ $without = @(Get-EmbeddedLibs (Join-Path $PSScriptRoot 'testdata\deck'))
 Add-Content (Join-Path $deckWith 'APPS.TXT') 'NETDEMO'
 $with = @(Get-EmbeddedLibs $deckWith)
 Remove-Item $deckWith -Recurse -Force -ErrorAction SilentlyContinue
-if ($without -notcontains 'NET') { Write-Host '  ok     sem app que usa a rede: /LIB/NET fora da imagem' }
+if ($without -notcontains 'net') { Write-Host '  ok     sem app que usa a rede: /LIB/NET fora da imagem' }
 else { Write-Host '  FALHA  /LIB/NET entrou na imagem sem nenhum app que a use'; $bad++ }
-if ($with -contains 'NET') { Write-Host '  ok     com o netdemo selecionado: /LIB/NET entra na imagem' }
+if ($with -contains 'net') { Write-Host '  ok     com o netdemo selecionado: /LIB/NET entra na imagem' }
 else { Write-Host '  FALHA  /LIB/NET ficou de fora com o netdemo selecionado'; $bad++ }
 
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }
