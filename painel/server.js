@@ -76,12 +76,39 @@ function estado() {
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, notas: lerNotas(), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+// Notas do usuario (resposta/problema por pendencia): unico arquivo que o painel grava, em historico/notas.json.
+const NOTAS = path.join(ROOT, 'historico', 'notas.json');
+const lerNotas = () => readJson(NOTAS, []);
+function gravaNota(corpo) {
+  const d = JSON.parse(corpo);
+  const texto = String(d.texto || '').trim().slice(0, 4000);
+  if (!texto) throw new Error('texto vazio');
+  const n = lerNotas();
+  const nota = { id: Date.now().toString(36), item: String(d.item || 'geral').slice(0, 20), tipo: d.tipo === 'ok' ? 'ok' : 'problema', texto,
+    quando: new Date().toISOString(), situacao: 'nova' };
+  n.push(nota);
+  fs.mkdirSync(path.dirname(NOTAS), { recursive: true });
+  fs.writeFileSync(NOTAS, JSON.stringify(n, null, 2));
+  return nota;
+}
+
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/nota' && req.method === 'POST') {
+    const host = (req.headers.host || '').split(':')[0];
+    if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
+    let corpo = '';
+    req.on('data', c => { corpo += c; if (corpo.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      try { const n = gravaNota(corpo); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(n)); }
+      catch (e) { res.writeHead(400); res.end(String(e.message)); }
+    });
+    return;
+  }
   if (u.pathname === '/api/estado') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(estado())); }
   const f = u.pathname === '/' ? 'index.html' : path.basename(u.pathname);
   const full = path.join(__dirname, f);
