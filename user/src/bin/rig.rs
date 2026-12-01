@@ -951,10 +951,9 @@ fn first_line(s: &str) -> &str {
 }
 
 /// Valida `<dir>/presets.txt` (formato de `Rig::load_presets`) contra o pacote: board, plugin e valor.
-fn check_presets(r: &mut Res, tag: &str, dir: &str, pkg: &Package) {
+fn check_presets(r: &mut Res, tag: &str, path: &str, pkg: &Package) {
     let mut buf = Vec::new();
-    let path = join(dir, "presets.txt");
-    let Ok(n) = read_all(&path, &mut buf) else {
+    let Ok(n) = read_all(path, &mut buf) else {
         r.info(&format!("presets_{tag}"), "ausente (vale o rig.txt)");
         return;
     };
@@ -1004,7 +1003,7 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
     r.check(
         &format!("boards_{tag}"),
         ready == l.boards.len() && ready > 0,
-        &format!("{ready} de {} prontos: {}", l.boards.len(), l.problems.join(" | ")),
+        &format!("{ready} de {} prontos (falta algum arquivo/modelo do pacote?): {}", l.boards.len(), l.problems.join(" | ")),
     );
     r.info(&format!("pacote_{tag}_nome"), &format!("\"{}\" bloco {} amostras ({} us)", l.pkg.name, blk(), blk() as u64 * 1_000_000 / 48_000));
     let f = tick_freq();
@@ -1034,7 +1033,16 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
             &format!("\"{}\" medio {med:.1} us ({:.1}% do bloco) pior {worst:.1} us ({:.1}%), estimado {est:.0} us", b.name, 100.0 * med / budget, 100.0 * worst / budget),
         );
     }
-    check_presets(r, tag, dir, &pkg);
+    check_presets(r, tag, &join(dir, "presets.txt"), &pkg);
+    if tag == "rig" {
+        // presets de exemplo que vao no pacote de teste (sdcard/files/testes/rig/presets.txt), validados contra o /rig
+        let ex = "/testes/rig/presets.txt";
+        if ulib::fs::stat(ex).is_some() {
+            check_presets(r, "exemplo", ex, &pkg);
+        } else {
+            r.fail("presets_exemplo", "falta /testes/rig/presets.txt (deveria vir no pacote)");
+        }
+    }
 }
 
 fn selftest(out: &str, extra: &[String]) {
