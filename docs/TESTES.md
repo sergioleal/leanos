@@ -1,0 +1,54 @@
+# Testes automáticos no cartão (um roteiro por sessão)
+
+Objetivo: o usuário roda **um único comando no Pi** e todas as sessões recebem seus resultados, sem fotografar telas.
+
+```
+Pi 500:      source /testes.sh                      (roda o roteiro de cada sessão e grava o resultado em /dados)
+Windows:     .\scripts\testes-colher.ps1            (só LÊ o cartão: copia /dados/testes para out\testes\ultimo)
+Cada sessão: lê out\testes\ultimo\<sessao>\resultado.txt
+```
+
+O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o último resultado de cada sessão.
+
+## Regras
+
+1. **Nenhuma sessão grava no cartão.** Os roteiros vão na imagem local (`sdcard\files\testes\<sessao>\teste.sh`, que o
+   `sd-stage` copia para `/testes/<sessao>/teste.sh` na raiz do cartão) e o usuário grava a imagem como sempre.
+   Os **resultados** nascem no Pi, em `/dados/testes/<sessao>/` (partição exFAT `DADOS`); o `sd-install` não mexe nela.
+2. **Nomes das sessões (pastas):** `sh` (shell, fc), `dados` (armazenamento, exFAT, rdbench), `gfx` (biblioteca gráfica,
+   apps visuais), `rig` (áudio, rig, plugins, Quantum). Acrescentar uma sessão = acrescentar o nome em `/testes/lista.txt`.
+3. **Contrato do roteiro** `/testes/<sessao>/teste.sh`: recebe em `$1` a pasta de resultados (`/dados/testes/<sessao>`,
+   já criada pelo `/testes.sh`). Deve:
+   - gravar tudo nessa pasta (só comandos **internos** redirecionam hoje: `echo`, `ls`, `cat`, `set`, `date`...; um app
+     de `/bin` que precise deixar resultado deve gravar o próprio arquivo com `ulib::fs`, por exemplo aceitando um
+     argumento de saída; um arquivo de texto cresce até 24 KiB, então use vários arquivos);
+   - escrever `resultado.txt` com **a primeira linha** `RESULTADO <sessao> <OK|FALHA|PARCIAL> <passou>/<total>` e depois
+     uma linha por verificação: `OK nome`, `FALHA nome: o que se viu` ou `INFO nome: valor` (medidas, versões);
+   - ser **automático e finito**: nada que exija o usuário (cabo, guitarra, tecla) e no máximo ~60 s por roteiro. O que
+     for manual fica como linha `MANUAL nome: o que o usuário precisa fazer` (não conta no total);
+   - terminar com `exit 0` mesmo se houver falhas (a falha é registrada no `resultado.txt`, não no código de saída).
+4. **O `/testes.sh`** (de responsabilidade da sessão do shell) para cada nome em `/testes/lista.txt`: cria a pasta, anota
+   a hora, roda o roteiro e, se ele não escrever `resultado.txt` (travou, não existe), grava `RESULTADO <sessao> FALHA 0/0`
+   com o motivo. No fim grava `/dados/testes/resumo.txt` com o `/pacote.txt` (número e commit do pacote testado), a hora e
+   uma linha por sessão. Cada execução apaga o `resultado.txt` anterior da pasta antes de rodar.
+5. **O `testes-colher.ps1`** (sessão do `/dados`) acha o volume `DADOS` (somente leitura), copia `\testes` para
+   `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\`. Nunca escreve no cartão. Cada sessão lê só a sua pasta.
+6. **O que testar:** tudo o que a sessão consegue verificar sem ajuda do usuário (comandos, arquivos, tamanhos, hashes,
+   leitura de volta do que gravou, descritores USB, desempenho com limites, regressões que já pegaram). Um teste que
+   falha no Pi mas passa no QEMU é exatamente o que este roteiro existe para mostrar.
+
+## Esqueleto de roteiro
+
+```
+# /testes/dados/teste.sh  (exemplo; $1 = /dados/testes/dados)
+R=$1/resultado.txt
+echo > $R
+P=0; T=0
+test -d /dados && echo OK dados_montado >> $R || echo FALHA dados_montado >> $R
+...
+echo INFO versao: $(cat /pacote.txt) >> $R      # se o shell não tiver $(), use um arquivo intermediário
+exit 0
+```
+
+(Cada sessão adapta ao que o shell já aceita; ver `docs/SHELL.md`. O primeiro linha `RESULTADO ...` tem de ser a
+**primeira** do arquivo: monte as linhas em um arquivo temporário e grave o resultado por último, ou reescreva o arquivo.)
