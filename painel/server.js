@@ -1,0 +1,90 @@
+// Painel de gestao do LeanOS: servidor local SOMENTE LEITURA (sem dependencias; Node >= 16).
+// Le o git, historico/ (pacotes do cartao) e historico/sessoes.json (mantido pela sessao gestora).
+// Nao grava nada no cartao e nao chama scripts. Uso: node painel/server.js [porta]   (padrao 8770)
+const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
+const ROOT = path.resolve(__dirname, '..');
+const PORT = +process.argv[2] || 8770;
+
+const git = (args) => { try { return cp.execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 32e6, windowsHide: true }); } catch { return ''; } };
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/\r/g, ''); } catch { return ''; } };
+const readJson = (f, d) => { try { return JSON.parse(readText(f)); } catch { return d; } };
+
+function manifest(file) {           // caminho -> {tam, hash}
+  const m = {}, lines = readText(file).split('\n');
+  for (const l of lines) { const r = /^\s*(\d+)\s+([0-9a-f]{16})\s+(.+)$/.exec(l); if (r) m[r[3]] = { tam: +r[1], hash: r[2] }; }
+  return { cabecalho: lines[0] || '', arquivos: m };
+}
+
+function pacotes() {
+  const hist = readText(path.join(ROOT, 'historico', 'HISTORICO.md'));
+  const dir = path.join(ROOT, 'historico', 'pacotes');
+  const out = [], grav = [];
+  let cur = null;
+  for (const l of hist.split('\n')) {
+    let r;
+    if ((r = /^## #(\d+) - montado (.+)$/.exec(l))) { cur = { id: r[1], montado: r[2], linhas: [], gravacoes: [] }; out.push(cur); }
+    else if ((r = /^### gravado #?(\d+|\?) em (.+?) - (\d{4}-\d\d-\d\d \d\d:\d\d) - (.+)$/.exec(l))) grav.push({ id: r[1], destino: r[2], quando: r[3], resumo: r[4] });
+    else if (cur && l.startsWith('- ') || (cur && l.startsWith('  - '))) cur.linhas.push(l);
+  }
+  let prev = null;
+  for (const p of out) {
+    const mf = manifest(path.join(dir, 'p' + p.id + '.txt'));
+    p.arquivos = mf.arquivos;
+    p.total = Object.values(mf.arquivos).reduce((s, x) => s + x.tam, 0);
+    const get = (re) => { for (const l of p.linhas) { const r = re.exec(l); if (r) return r; } return null; };
+    p.commit = (get(/^- commit: (\S+) \((.+)\)/) || [])[1] || '?';
+    p.sujo = ((get(/^- commit: (\S+) \((.+)\)/) || [])[2] || '').startsWith('com');
+    p.apps = ((get(/^- apps \(\d+\): (.+)/) || [])[1] || '').split(', ').filter(Boolean);
+    p.commits = p.linhas.filter(l => /^  - [0-9a-f]{7,} /.test(l)).map(l => l.slice(4));
+    const sc = get(/^- alteracoes ainda sem commit incluidas no build: (.+)/);
+    p.semCommit = sc ? sc[1].split(', ') : [];
+    p.layoutD6 = /layout do estudio D6: sim/.test(p.linhas.join('\n'));
+    const ant = prev ? prev.arquivos : {};
+    p.novos = [], p.alterados = [], p.removidos = [];
+    if (prev) {
+      for (const k of Object.keys(p.arquivos)) { if (k === 'pacote.txt' || k === 'MANIFEST.txt') continue;
+        if (!ant[k]) p.novos.push(k); else if (ant[k].hash !== p.arquivos[k].hash) p.alterados.push(k); }
+      for (const k of Object.keys(ant)) if (!p.arquivos[k] && k !== 'pacote.txt') p.removidos.push(k);
+    }
+    p.anterior = prev ? prev.id : null;
+    p.gravacoes = grav.filter(g => g.id === p.id);
+    delete p.linhas;
+    prev = p;
+  }
+  return out;
+}
+
+function commits(n = 60) {
+  const sep = '\x1e', raw = git(['log', '-' + n, '--date=format:%Y-%m-%d %H:%M', `--format=${sep}%h|%ad|%s`, '--name-only']);
+  return raw.split(sep).filter(Boolean).map(b => {
+    const [head, ...files] = b.split('\n'); const [h, d, ...s] = head.split('|');
+    return { hash: h, data: d, msg: s.join('|'), arquivos: files.filter(Boolean) };
+  });
+}
+
+function alteracoes() {
+  return git(['status', '--porcelain']).split('\n').filter(Boolean).map(l => ({ st: l.slice(0, 2).trim() || '?', arquivo: l.slice(3).replace(/"/g, '') }));
+}
+
+function estado() {
+  const sess = readJson(path.join(ROOT, 'historico', 'sessoes.json'), { atualizado: null, sessoes: [], eventos: [], pendencias: [] });
+  const alt = alteracoes();
+  const dono = (f) => { for (const s of sess.sessoes) for (const g of (s.arquivos || [])) if (f === g || (g.endsWith('/') && f.startsWith(g))) return s.nome; return null; };
+  for (const a of alt) a.dono = dono(a.arquivo);
+  const pk = pacotes();
+  const stagePk = (/#(\d+)/.exec(readText(path.join(ROOT, 'out', 'sdroot', 'pacote.txt')).split('\n')[0]) || [])[1] || null;
+  let noCartao = null;
+  for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
+  return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
+    sessoes: sess, alteracoes: alt, pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+}
+
+const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/estado') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(estado())); }
+  const f = u.pathname === '/' ? 'index.html' : path.basename(u.pathname);
+  const full = path.join(__dirname, f);
+  if (!fs.existsSync(full) || !tipos[path.extname(f)]) { res.writeHead(404); return res.end('nao encontrado'); }
+  res.writeHead(200, { 'Content-Type': tipos[path.extname(f)], 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(full));
+}).listen(PORT, '127.0.0.1', () => console.log('Painel LeanOS em http://localhost:' + PORT));
