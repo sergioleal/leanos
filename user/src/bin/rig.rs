@@ -425,6 +425,8 @@ struct Rig {
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
 /// thread de audio do kernel (1 bloco = 1,3 ms de latencia a mais, mas sem estalos).
 const PRIME_BLOCKS: usize = 1;
+/// Blocos de folga em uso (`prime=0..4` troca; o modo tardio com guarda pequena pode dispensar a folga).
+static PRIME: AtomicUsize = AtomicUsize::new(PRIME_BLOCKS);
 
 impl Rig {
     fn new(dir: &str, l: Loaded, lat_us: u32) -> Rig {
@@ -725,7 +727,7 @@ impl App for Rig {
         ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
         self.wr.fill(0);
-        for _ in 0..PRIME_BLOCKS {
+        for _ in 0..PRIME.load(Ordering::Relaxed) {
             ulib::audio_write(&self.wr);
         }
         print!("\x0c");
@@ -1209,6 +1211,8 @@ fn main() {
             selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
+        } else if let Some(v) = t.strip_prefix("prime=") {
+            PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("block=") {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {

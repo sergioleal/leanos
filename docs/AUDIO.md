@@ -220,3 +220,50 @@ lead que passa em todos esses critérios; é ele que vira o `lat=` padrão do `r
 
 *Nenhum ainda.* Preencher aqui, por passo, com as linhas `RESUMO` coladas pelo usuário (e a data), separando modo atual,
 tardio e sob carga.
+
+## 7. Metas e orçamento da latência (software × USB × hardware)
+
+Direção: **o gargalo é o nosso software**, mesmo sem processamento (o `audio lat` não passa por NAM/IR). A tabela separa o
+que foi **medido no Pi** do que é **estimativa**; os números de USB e hardware abaixo **não foram medidos separadamente**.
+
+| Parte (escrita → leitura, Quantum, 48 kHz) | Hoje | Natureza | Meta |
+|---|---|---|---|
+| **Software: lead** (fila de pacotes que o áudio espera antes de sair) | **2,5 ms** (menor estável) | **medido** (a 2,2 ms nada volta) | **≤ 1,0 ms** |
+| **Caminho USB** (1 pacote OUT, 1 pacote IN, nossa coleta/IOC e leitura) | ~0,4 ms | **estimativa** | ~0,4 ms (IOC por pacote e leitura sem espera podem tirar ~0,1) |
+| **Hardware** (DA + AD + buffers da Quantum) | ~1,0 ms | **estimativa** (total − lead − USB) | ~1,0 ms (fixo) |
+| **Total medido** | **3,9 ms** | medido | **≤ 2,5 ms** (1,0 + 0,4 + 1,0 = 2,4, estimado) |
+
+Porcentagem hoje: software 2,5/3,9 = 64%, USB ~10%, hardware ~26% (as duas últimas são estimativas).
+
+Acima do total acima, o `rig` soma: coleta de um bloco + folga inicial (`PRIME`) + DSP.
+
+| Parte do `rig` (guitarra → fone) | Hoje (bloco 32) | Meta (bloco 32) | Meta (bloco 16) |
+|---|---|---|---|
+| Lead + USB + hardware (tabela acima) | 3,9 | 2,4 | 2,4 |
+| Coleta de um bloco | 0,67 | 0,67 | 0,33 |
+| Folga inicial (`prime`) | 0,67 | 0 (a testar: `rig ... prime=0`) | 0 |
+| DSP (NAM + IR) | ~0,1 | ~0,1 | ~0,1 |
+| **Total** | **~5,4** (estimado) | **~3,2** | **~2,8** |
+
+Metas numéricas: **lead ≤ 1,0 ms; total do loopback ≤ 2,5 ms; guitarra → fone ≤ 3 ms com bloco 16 a 32**, que é a faixa
+competitiva dos pedais (1 a 3 ms). Cada meta só vale com o critério de aceite da §6.3 (0 perdas, 0 underruns, jitter baixo).
+
+### 7.1 O que do nosso software já foi atacado e o que falta
+
+| Item | Estado |
+|---|---|
+| Fila de pacotes = atraso do áudio (o lead e a profundidade eram a mesma coisa) | **Modo tardio** (§6): fila de 32 pacotes de silêncio, áudio escrito por cima a partir de `lead` pacotes depois do último concluído. Implementado e testado no PC (ordem e atraso); **falta medir no Pi** |
+| Aviso de conclusão (IOC) a cada 32/2 pacotes | No tardio, **a cada pacote** (a defasagem do `done` cai de até 2 para até 1 pacote). No modo atual segue a cada 2 |
+| Folga inicial do `rig` (1 bloco de silêncio) | `rig prime=0..4` permite testar 0; **falta medir se estala** |
+| Thread de áudio | Gira sem dormir num core reservado (jitter < 5 µs medido); não há o que ganhar aqui sem o resultado das varreduras |
+| Laço de leitura da captura | Cada pacote IN gera evento; a leitura é por polling com `yield_now`. Custo estimado ≤ 0,1 ms; **não medido**, só vale mexer se a varredura mostrar jitter de leitura |
+| Por que ≤ 2,2 ms não volta | **Ainda desconhecido.** Hipóteses (fila mínima do controlador, prefetch do buffer, atraso do evento) e como cada varredura as separa estão na §6.1. O hardware não permite descobrir por leitura de código |
+
+### 7.2 Próximo passo (depende de medida do usuário)
+
+1. `source /lead_t.sh` (tardio): se passar abaixo de 2,3 ms com 0 perdas, a hipótese da fila mínima está confirmada e o piso
+   do software cai para a guarda (a meta de 1,0 ms fica ao alcance); registrar na §6.4.
+2. Se o tardio falhar no mesmo ponto, o piso é o prefetch do controlador e a meta de 1,0 ms exige outra abordagem
+   (reduzir a janela de prefetch pela configuração do endpoint ou usar menos pacotes por TD); aí a medida de `fila minima`
+   do `audio info` decide.
+3. Com um piso estável, `rig lat=<guarda>t prime=0` com `carga.sh` (perdas de saída 0 por vários minutos) e, depois, a guitarra.

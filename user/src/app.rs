@@ -206,10 +206,91 @@ fn send_app_icons(app: &impl App) {
     deck_commit();
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Autoteste: `<app> teste <arquivo> [gfx]` roda o app sem ninguém por ~4 s, mede e grava o resultado no arquivo
+// (linhas `OK nome`, `FALHA nome: motivo`, `INFO nome: valor`, o formato de docs/TESTES.md) e sai com o número de
+// falhas. Os apps podem acrescentar as suas verificações com `selftest_check` / `selftest_info`. Não lê nem grava
+// o estado do app (não atrapalha o uso normal).
+// ---------------------------------------------------------------------------------------------------------------
+
+struct TestLog {
+    len: usize,
+    fails: u32,
+    buf: [u8; 2048],
+}
+struct TestCell(core::cell::UnsafeCell<TestLog>);
+// Só a thread principal do app escreve (as verificações são feitas em on_tick/on_exit).
+unsafe impl Sync for TestCell {}
+static TEST: TestCell = TestCell(core::cell::UnsafeCell::new(TestLog { len: 0, fails: 0, buf: [0; 2048] }));
+static TESTING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// O app está rodando em modo de autoteste?
+pub fn selftest_active() -> bool {
+    TESTING.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+fn test_push(line: core::fmt::Arguments) {
+    use core::fmt::Write;
+    struct W<'a>(&'a mut TestLog);
+    impl Write for W<'_> {
+        fn write_str(&mut self, s: &str) -> core::fmt::Result {
+            let n = s.len().min(self.0.buf.len() - self.0.len);
+            self.0.buf[self.0.len..self.0.len + n].copy_from_slice(&s.as_bytes()[..n]);
+            self.0.len += n;
+            Ok(())
+        }
+    }
+    let log = unsafe { &mut *TEST.0.get() };
+    let _ = W(log).write_fmt(line);
+    let _ = W(log).write_str("
+");
+}
+
+/// Uma verificação do app: `OK nome` ou `FALHA nome: detalhe` (a falha muda o código de saída).
+pub fn selftest_check(name: &str, ok: bool, detail: core::fmt::Arguments) {
+    if ok {
+        test_push(format_args!("OK {name}"));
+    } else {
+        unsafe { (*TEST.0.get()).fails += 1 };
+        test_push(format_args!("FALHA {name}: {detail}"));
+    }
+}
+
+/// Uma medida do app: `INFO nome: valor`.
+pub fn selftest_info(name: &str, value: core::fmt::Arguments) {
+    test_push(format_args!("INFO {name}: {value}"));
+}
+
+/// Nome do arquivo de resultado do autoteste (2º argumento), se o app foi chamado com `teste`.
+pub fn selftest_file() -> Option<&'static str> {
+    let mut it = crate::args().split_whitespace();
+    (it.next() == Some("teste")).then(|| it.next()).flatten()
+}
+
+/// Duração do autoteste (ms).
+const SELFTEST_MS: u64 = 4000;
+
+#[path = "gfxsuite.rs"]
+mod gfxsuite;
+
 /// Roda o app até apertarem Menu no D6 (ou `q` no teclado).
 pub fn run(app: &mut impl App) {
+    // `<app> suite <pasta>`: roteiro de testes da sessão gfx (veja gfxsuite.rs); não abre o app.
+    let mut words = crate::args().split_whitespace();
+    if words.next() == Some("suite") {
+        if let Some(dir) = words.next() {
+            gfxsuite::run(dir);
+        }
+    }
+    let test_file = selftest_file();
+    let want_gfx = crate::args().split_whitespace().any(|w| w == "gfx");
+    if test_file.is_some() {
+        TESTING.store(true, core::sync::atomic::Ordering::Relaxed);
+    }
     let mut deck = Deck::new();
-    let version = app.state_version();
+    let version = if test_file.is_some() { 0 } else { app.state_version() };
+    let t_start = uptime_ms();
+    let mut busy_ticks: u32 = 0;
     if version != 0 {
         state::load(version, |r| app.load_state(r));
     }
@@ -240,7 +321,14 @@ pub fn run(app: &mut impl App) {
             }
             app.on_press(pos);
         }
-        busy |= app.on_tick();
+        let tick_busy = app.on_tick();
+        busy |= tick_busy;
+        if test_file.is_some() {
+            busy_ticks += tick_busy as u32;
+            if uptime_ms().saturating_sub(t_start) >= SELFTEST_MS {
+                break;
+            }
+        }
         if app.wants_exit() {
             break;
         }
@@ -253,6 +341,35 @@ pub fn run(app: &mut impl App) {
         state::save(version, |w| app.save_state(w));
     }
     deck.finish();
+    if let Some(path) = test_file {
+        finish_selftest(path, want_gfx, uptime_ms().saturating_sub(t_start), busy_ticks);
+    }
+}
+
+/// Fecha o autoteste: confere o que é comum a todos os apps, grava o arquivo e sai com o número de falhas.
+fn finish_selftest(path: &str, want_gfx: bool, ms: u64, busy_ticks: u32) -> ! {
+    selftest_check("rodou", busy_ticks > 0, format_args!("nenhuma volta ocupada em {ms} ms (app travado?)"));
+    selftest_info("voltas", format_args!("{} em {} ms ({} por segundo)", busy_ticks, ms, busy_ticks as u64 * 1000 / ms.max(1)));
+    match crate::gfx::opened_size() {
+        Some((w, h)) => {
+            selftest_info("tela", format_args!("{w}x{h}"));
+            selftest_check("tela_plausivel", w >= 640 && h >= 480, format_args!("{w}x{h} e pequena demais"));
+        }
+        None => {
+            if want_gfx {
+                selftest_check("modo_grafico", false, format_args!("o app nao entrou em modo grafico"));
+            }
+        }
+    }
+    if let Some(s) = crate::stats::read() {
+        selftest_info("ram_livre", format_args!("{} KiB de {} KiB (threads {})", s.ram_free_kib, s.ram_total_kib, s.threads));
+    }
+    let log = unsafe { &*TEST.0.get() };
+    crate::fs::write(path, &log.buf[..log.len]);
+    if let Ok(t) = core::str::from_utf8(&log.buf[..log.len]) {
+        crate::print!("{t}"); // também na tela/UART (útil quando o cartão não deixa gravar)
+    }
+    crate::exit(log.fails as i64)
 }
 
 /// Rótulo da tecla do D6 em hexadecimal (1-9, A-F para as posições 0-14): um caractere só,

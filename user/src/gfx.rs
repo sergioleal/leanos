@@ -91,6 +91,15 @@ pub struct Gfx {
     pub height: u32,
 }
 
+/// Tamanho da tela da última abertura bem-sucedida (para o autoteste dos apps; 0 = nunca abriu).
+static OPENED_SIZE: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// `(largura, altura)` da última `Gfx::open` que deu certo neste processo.
+pub fn opened_size() -> Option<(u32, u32)> {
+    let v = OPENED_SIZE.load(core::sync::atomic::Ordering::Relaxed);
+    (v != 0).then_some((v as u32, (v >> 32) as u32))
+}
+
 impl Gfx {
     /// Carrega a biblioteca (se ainda não estiver) e entra no modo gráfico.
     pub fn open() -> Result<Gfx, &'static str> {
@@ -108,6 +117,7 @@ impl Gfx {
         if r == 0 {
             return Err("modo grafico indisponivel (sem tela)");
         }
+        OPENED_SIZE.store(r, core::sync::atomic::Ordering::Relaxed);
         Ok(Gfx { api, width: r as u32, height: (r >> 32) as u32 })
     }
 

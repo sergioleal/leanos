@@ -373,6 +373,7 @@ struct Ray {
     /// Autoteste (tecla k): renderiza um quadro fixo (t = 12345 ms, 1:2) e imprime um hash da imagem; serve para
     /// provar que uma otimização não mudou nenhum pixel.
     selftest: bool,
+    test_start: u64,
 }
 
 impl Ray {
@@ -573,8 +574,15 @@ impl App for Ray {
         }
         println!("[raytrace] {} threads auxiliares", self.spawned);
         self.threads = self.spawned + 1; // comeca usando todos os nucleos (F1 volta a 1)
+        if ulib::app::selftest_active() {
+            // Autoteste: ~2 s com 1 thread e ~2 s com todas, na mesma resolução fixa (1:2), para medir o ganho.
+            self.threads = 1;
+            self.auto_scale = false;
+            self.scale = 2;
+        }
         self.t_ms = ulib::uptime_ms();
         self.report_at = self.t_ms;
+        self.test_start = self.t_ms;
     }
     fn wants_exit(&self) -> bool {
         self.error.is_some()
@@ -616,11 +624,36 @@ impl App for Ray {
             return false;
         }
         let now = ulib::uptime_ms();
+        if ulib::app::selftest_active() && self.threads == 1 && now.saturating_sub(self.test_start) > 2100 {
+            self.threads = self.spawned + 1;
+        }
         self.frame();
         self.update_stats(now);
         true
     }
     fn on_exit(&mut self) {
+        if ulib::app::selftest_active() {
+            use ulib::app::{selftest_check, selftest_info};
+            let (r1, rn) = (self.rate[0] as u64, self.rate[self.spawned.min(MAX_THREADS - 1)] as u64);
+            selftest_info("raytrace_1_thread", format_args!("{}.{} Mpix/s (1:2)", r1 / 10, r1 % 10));
+            selftest_info("raytrace_todas_threads", format_args!("{}.{} Mpix/s com {} threads", rn / 10, rn % 10, self.spawned + 1));
+            if self.spawned >= 3 {
+                selftest_check("raytrace_threads_criadas", true, format_args!(""));
+                selftest_check("raytrace_ganho", r1 > 0 && rn * 10 >= r1 * 17, format_args!("ganho x{}.{} (esperado >= 1.7)", rn * 10 / r1.max(1) / 10, rn * 10 / r1.max(1) % 10));
+            } else {
+                selftest_check("raytrace_threads_criadas", false, format_args!("so {} auxiliares", self.spawned));
+            }
+            let mut seen = [false; 4];
+            for t in 0..self.threads.min(MAX_THREADS) {
+                let c = CORE_OF[t].load(Relaxed) as usize;
+                selftest_info("raytrace_thread", format_args!("T{} nucleo {} linhas {}", t, c, ROWS_OF[t].load(Relaxed)));
+                if c < 4 {
+                    seen[c] = true;
+                }
+            }
+            let distintos = seen.iter().filter(|&&b| b).count();
+            selftest_check("raytrace_nucleos_distintos", distintos >= self.threads.min(4).saturating_sub(1), format_args!("so {distintos} nucleos distintos para {} threads", self.threads));
+        }
         // Pede para as auxiliares saírem (o processo todo termina de qualquer jeito ao sair).
         QUIT.store(1, Relaxed);
         FRAME.fetch_add(1, Release);
@@ -640,6 +673,7 @@ fn main() {
         auto_scale: true,
         scale: 2,
         selftest: false,
+        test_start: 0,
         t_ms: 0,
         frames: 0,
         px_total: 0,

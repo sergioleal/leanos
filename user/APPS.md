@@ -186,6 +186,20 @@ janela `0x4020000000..0x4030000000` e um `[[bin]]` em `user/Cargo.toml`, mais o 
   (`leaving`), o que evitou corrupção de pilha em SMP. Para dividir trabalho entre threads use uma fila dinâmica (contador
   atômico de linhas/blocos, como no raytrace), não uma divisão fixa: as partes custam diferente.
 
+## Autoteste dos apps (`<app> teste <arquivo>`) e o roteiro gfx (`<app> suite <pasta>`)
+
+Todo app que usa `ulib::app::run` aceita `<app> teste <arquivo> [gfx]`: roda sozinho ~4 s, mede (voltas por segundo, tela, RAM),
+confere que rodou (e, com `gfx`, que entrou em modo gráfico), grava `<arquivo>` no formato de `docs/TESTES.md` (`OK` / `FALHA` /
+`INFO`), imprime o mesmo na tela e sai com o número de falhas. Não lê nem grava o estado do app. O app acrescenta as suas
+verificações com `ulib::app::selftest_check(nome, ok, format_args!(..))` e `selftest_info` (veja o raytrace: ganho de 4 threads e
+núcleos distintos). `ulib::app::selftest_active()` diz se está em autoteste.
+
+`<app gráfico> suite <pasta>` roda o roteiro da sessão gfx (`ulib::gfxsuite`): confere `/lib/gfx` (abre, tela, buffer, velocidade
+de `present`), roda cada app gráfico presente com `teste`, confere que a memória voltou e grava `<pasta>/resultado.txt`
+(`RESULTADO gfx OK|FALHA|PARCIAL p/t`). É o que `sdcard/files/testes/gfx/teste.sh` chama (o primeiro app gráfico do pacote hospeda).
+Para testar no QEMU: `scripts/qemu-gfx-suite-test.ps1` (a placa virt não tem cartão, então o roteiro também imprime o resultado
+na UART). Apps que não estão numa tecla do D6 não entram no pacote: viram `INFO`, não `FALHA`.
+
 ## Desempenho do ray tracer (medido)
 
 Custo por pixel com 1 thread, no QEMU com `-icount` (tempo virtual: não oscila com a carga do PC; `scripts/qemu-raytrace-bench.ps1`):
