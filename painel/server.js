@@ -94,6 +94,25 @@ function propostasComStatus(sess, alt) {
   _pt = Date.now();
   return _pc;
 }
+
+// Resultados dos testes automaticos do cartao (docs/TESTES.md): out/testes/ultimo/<sessao>/resultado.txt
+function testes() {
+  const base = path.join(ROOT, "out", "testes"), ultimo = path.join(base, "ultimo");
+  if (!fs.existsSync(ultimo)) return { existe: false, sessoes: [], execucoes: [] };
+  const NL = String.fromCharCode(10);
+  const sessoes = [];
+  for (const d of fs.readdirSync(ultimo, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const arq = path.join(ultimo, d.name, "resultado.txt");
+    const linhas = fs.existsSync(arq) ? readText(arq).split(NL).filter(l => l.trim()).slice(0, 400) : [];
+    const cab = /^RESULTADO\s+(\S+)\s+(OK|FALHA|PARCIAL)\s+(\d+)\/(\d+)/.exec(linhas[0] || "");
+    sessoes.push({ nome: d.name, situacao: cab ? cab[2] : "sem resultado", passou: cab ? +cab[3] : 0, total: cab ? +cab[4] : 0,
+      quando: fs.existsSync(arq) ? fs.statSync(arq).mtime.toISOString() : null, linhas: linhas.slice(cab ? 1 : 0) });
+  }
+  const resumo = readText(path.join(ultimo, "resumo.txt")).split(NL).filter(l => l.trim()).slice(0, 40);
+  const execucoes = fs.readdirSync(base, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== "ultimo").map(d => d.name).sort().reverse().slice(0, 12);
+  return { existe: true, sessoes, resumo, execucoes };
+}
 let _cache = null;   // thread principal: ultimo estado calculado pelo worker (null = precisa recalcular)
 function calcula() {
   const sess = readJson(path.join(ROOT, 'historico', 'sessoes.json'), { atualizado: null, sessoes: [], eventos: [], pendencias: [] });
@@ -117,7 +136,7 @@ function calcula() {
   let defasagem = null;
   if (ult && /^[0-9a-f]+$/.test(ult.commit)) { const n = parseInt(git(['rev-list', '--count', ult.commit + '..HEAD', '--', '.', ':(exclude)painel', ':(exclude)docs']).trim(), 10); defasagem = Number.isNaN(n) ? null : n; }
   const pacoteInfo = { imagemLocal: stagePk, commit: ult ? ult.commit : null, montado: ult ? ult.montado : null, defasagem, noCartao, gravado: !!stagePk && !!noCartao && +noCartao >= +stagePk };
-  return { pacoteInfo, gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
+  return { testes: testes(), pacoteInfo, gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
     sessoes: sess, voce, propostas: propostasComStatus(sess, alt), propostasEm: new Date(_pt).toISOString(), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
