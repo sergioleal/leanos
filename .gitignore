@@ -18,3 +18,4 @@ scripts/__pycache__/
 # Historico local dos pacotes do cartao (scripts/historico.ps1)
 /historico/
 /sdcard/files/autostart
+/audiotest/target

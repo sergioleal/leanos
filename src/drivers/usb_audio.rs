@@ -130,6 +130,171 @@ pub fn describe(cfg: &[u8]) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Diagnostico: o que o driver aceita e, quando recusa, POR QUE (para interfaces novas, como a Scarlett).
+// ---------------------------------------------------------------------------------------------
+
+/// Nome de um aparelho que o projeto ja conhece (VID, PID), ou `None`. Nao muda o comportamento: o driver segue as regras
+/// genericas (UAC2, 24 bits em 4 B, 48 kHz, high-speed, saida com feedback). So serve para o log dizer o que se espera.
+pub fn known_device(vid: u16, pid: u16) -> Option<&'static str> {
+    match (vid, pid) {
+        (0x194f, 0x0609) => Some("PreSonus Quantum ES 2 (funciona: UAC2, 24 bits em 4 B, saida com feedback, entrada com feedback implicito)"),
+        // VID 0x1235 = Focusrite. O PID 0x8211 e o que se ESPERA para a Solo 3a geracao (de memoria; confirme no dmesg).
+        (0x1235, 0x8211) => Some("Focusrite Scarlett Solo 3a geracao (suposto; sem teste: veja as linhas 'audio-diag')"),
+        (0x1235, _) => Some("Focusrite (outro modelo; sem teste)"),
+        _ => None,
+    }
+}
+
+/// Uma alternativa de streaming (interface, alt) com o que declara, para o diagnostico.
+struct Alt {
+    iface: u8,
+    alt: u8,
+    proto: u8,
+    channels: u8,
+    subslot: u8,
+    bits: u8,
+    // (endereco, atributos, tamanho de pacote, intervalo) dos endpoints
+    eps: Vec<(u8, u8, u32, u8)>,
+}
+
+fn alts(cfg: &[u8]) -> Vec<Alt> {
+    let mut v: Vec<Alt> = Vec::new();
+    let mut cur: Option<Alt> = None;
+    let (mut sub, mut proto) = (0u8, 0u8);
+    let mut i = 0;
+    while i + 1 < cfg.len() {
+        let len = cfg[i] as usize;
+        if len < 2 || i + len > cfg.len() {
+            break;
+        }
+        let d = &cfg[i..i + len];
+        match d[1] {
+            4 if len >= 9 => {
+                if let Some(a) = cur.take() {
+                    v.push(a);
+                }
+                sub = if d[5] == 1 { d[6] } else { 0 };
+                proto = d[7];
+                if sub == 2 && d[3] != 0 {
+                    cur = Some(Alt { iface: d[2], alt: d[3], proto, channels: 0, subslot: 0, bits: 0, eps: Vec::new() });
+                }
+            }
+            0x24 if sub == 2 => {
+                if let Some(a) = cur.as_mut() {
+                    if proto == 0x20 {
+                        match d[2] {
+                            1 if len >= 11 => a.channels = d[10],
+                            2 if len >= 6 => (a.subslot, a.bits) = (d[4], d[5]),
+                            _ => {}
+                        }
+                    } else if d[2] == 2 && len >= 8 {
+                        // UAC1: FORMAT_TYPE_I = canais, subframe, bits
+                        (a.channels, a.subslot, a.bits) = (d[4], d[5], d[6]);
+                    }
+                }
+            }
+            5 if sub == 2 && len >= 7 => {
+                if let Some(a) = cur.as_mut() {
+                    a.eps.push((d[2], d[3], (u16le(d, 4) & 0x7FF) as u32, d[6]));
+                }
+            }
+            _ => {}
+        }
+        i += len;
+    }
+    if let Some(a) = cur.take() {
+        v.push(a);
+    }
+    v
+}
+
+/// Linhas `audio-diag` para o log/`lsusb`: cada alternativa de streaming, se serve e, se nao, o motivo; no fim o veredito
+/// de saida e de entrada. E o que o usuario cola para eu ver, sem hardware, por que um aparelho novo nao funciona.
+pub fn diagnose(cfg: &[u8]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let all = alts(cfg);
+    if all.is_empty() {
+        out.push(String::from("audio-diag: nenhuma interface de streaming (alt != 0) neste dispositivo"));
+        return out;
+    }
+    for a in &all {
+        let iso_out = a.eps.iter().find(|e| e.1 & 3 == 1 && e.0 & 0x80 == 0);
+        let iso_in_data = a.eps.iter().find(|e| e.1 & 3 == 1 && e.0 & 0x80 != 0 && (e.1 >> 4) & 3 != 1);
+        let fb = a.eps.iter().find(|e| e.1 & 3 == 1 && e.0 & 0x80 != 0 && (e.1 >> 4) & 3 == 1);
+        let dir = if iso_out.is_some() {
+            "SAIDA"
+        } else if iso_in_data.is_some() {
+            "ENTRADA"
+        } else {
+            "?"
+        };
+        let ver = if a.proto == 0x20 {
+            "UAC2"
+        } else if a.proto == 0 {
+            "UAC1"
+        } else {
+            "UAC?"
+        };
+        let mut why: Vec<String> = Vec::new();
+        if a.proto != 0x20 {
+            why.push(format!("{ver}: so aceito UAC2"));
+        }
+        if a.subslot != 4 {
+            why.push(format!("amostra de {} B/{} bits: so aceito 4 B (24 bits em 32)", a.subslot, a.bits));
+        }
+        if a.channels == 0 {
+            why.push(String::from("numero de canais nao lido"));
+        }
+        match dir {
+            "SAIDA" if fb.is_none() => why.push(String::from(
+                "sem endpoint de FEEDBACK explicito (saida adaptativa/sincrona ou feedback IMPLICITO pelo endpoint de entrada: ainda nao suportado)",
+            )),
+            "?" => why.push(String::from("sem endpoint isocrono de dados")),
+            _ => {}
+        }
+        let verdict = if why.is_empty() { String::from("SERVE") } else { format!("recusada: {}", why.join("; ")) };
+        let eps: Vec<String> = a
+            .eps
+            .iter()
+            .map(|e| {
+                format!(
+                    "{:#04x} {} {}{} {}B/ival {}",
+                    e.0,
+                    if e.0 & 0x80 != 0 { "IN" } else { "OUT" },
+                    if e.1 & 3 == 1 { "iso " } else { "outro " },
+                    match (e.1 >> 2) & 3 {
+                        1 => "assinc",
+                        2 => "adapt",
+                        3 => "sinc",
+                        _ => "-",
+                    },
+                    e.2,
+                    e.3
+                )
+            })
+            .collect();
+        out.push(format!(
+            "audio-diag: iface {} alt {} {ver} {dir} {} canais {} B/{} bits [{}]: {verdict}",
+            a.iface,
+            a.alt,
+            a.channels,
+            a.subslot,
+            a.bits,
+            eps.join(", ")
+        ));
+    }
+    out.push(match find_playback(cfg) {
+        Some(p) => format!("audio-diag: SAIDA usara iface {} alt {} (EP {:#04x}, feedback EP {:#04x}, {} canais)", p.iface, p.alt, p.out_ep, p.fb_ep, p.channels),
+        None => String::from("audio-diag: NENHUMA alternativa de SAIDA serve (veja os motivos acima)"),
+    });
+    out.push(match find_capture(cfg) {
+        Some(c) => format!("audio-diag: ENTRADA usara iface {} alt {} (EP {:#04x}, {} canais)", c.iface, c.alt, c.in_ep, c.channels),
+        None => String::from("audio-diag: NENHUMA alternativa de ENTRADA serve (veja os motivos acima)"),
+    });
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
 // Reproducao (saida): o que o driver isocrono do xHCI precisa saber da interface de streaming.
 // ---------------------------------------------------------------------------------------------
 

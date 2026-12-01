@@ -1,0 +1,12 @@
+[package]
+name = "audiotest"
+version = "0.1.0"
+edition = "2024"
+description = "Testa no PC o parser/diagnostico de descritores de USB Audio do kernel (src/drivers/usb_audio.rs), com descritores SINTETICOS"
+
+# Roda com: cargo test --release --target x86_64-pc-windows-msvc
+# (o .cargo/config.toml da raiz fixa o alvo em aarch64-unknown-none-softfloat)
+[workspace]
+
+[lib]
+path = "src/lib.rs"

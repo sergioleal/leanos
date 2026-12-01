@@ -1023,7 +1023,20 @@ impl Xhci {
         // 6) Ativa a configuração.
         self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
-        let audio_info = if super::usb_audio::has_audio(cfg_bytes.as_slice()) { super::usb_audio::describe(&cfg_bytes) } else { Vec::new() };
+        let mut audio_info = if super::usb_audio::has_audio(cfg_bytes.as_slice()) { super::usb_audio::describe(&cfg_bytes) } else { Vec::new() };
+        if !audio_info.is_empty() {
+            // Diagnostico para aparelhos novos: aparece no dmesg e no lsusb (o que serve, o que e recusado e por que).
+            match usb_audio::known_device(vid, pid) {
+                Some(n) => audio_info.push(format!("audio-diag: {vid:04x}:{pid:04x} = {n}")),
+                None => audio_info.push(format!("audio-diag: {vid:04x}:{pid:04x} (aparelho desconhecido; regras genericas UAC2)")),
+            }
+            audio_info.extend(usb_audio::diagnose(&cfg_bytes));
+            for l in audio_info.iter().filter(|l| l.starts_with("audio-diag")) {
+                super::usb::log(l.clone());
+            }
+        } else if vid == 0x1235 {
+            super::usb::log(format!("audio-diag: {vid:04x}:{pid:04x} Focusrite SEM interface de audio no descritor (modo Easy Start/armazenamento? veja docs/SCARLETT.md)"));
+        }
         let mut dev = Device { slot, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
