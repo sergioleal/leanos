@@ -457,3 +457,52 @@ fn nomes_que_so_diferem_na_caixa_sao_arquivos_diferentes() {
     assert!(v.buscar("/LEIA.TXT").unwrap().is_some());
     fsck(&mut v, false);
 }
+
+/// Leitura por faixa (`ler_em`): offsets e tamanhos arbitrários, nas fronteiras de cluster e do fim,
+/// em arquivo contíguo e em arquivo fragmentado, conferidos contra o conteúdo esperado.
+#[test]
+fn leitura_por_faixa_confere_com_o_conteudo() {
+    let mut v = novo(6144, 3); // cluster de 4 KiB
+    // Primeiro o arquivo contíguo (no disco ainda vazio).
+    let cont = dados(7, 4096 * 40 + 777);
+    v.criar_arquivo("/cont.bin", &cont).unwrap();
+    assert!(v.buscar("/cont.bin").unwrap().unwrap().sem_fat, "precisa estar contiguo");
+    // Fragmenta o espaço livre: enche de arquivos de 1 cluster e apaga alternados.
+    let mut n = 0usize;
+    while v.criar_arquivo(&format!("/f{n}"), &dados(n as u8, 4096)).is_ok() {
+        n += 1;
+    }
+    for i in (0..n).step_by(2) {
+        v.apagar(&format!("/f{i}")).unwrap();
+    }
+    let (livres, _) = v.uso().unwrap();
+    let frag = dados(11, 4096 * (livres as usize - 2) + 123);
+    v.criar_arquivo("/frag.bin", &frag).unwrap();
+    assert!(!v.buscar("/frag.bin").unwrap().unwrap().sem_fat, "precisa estar fragmentado");
+    for i in 0..n {
+        let _ = v.apagar(&format!("/f{i}"));
+    }
+
+    let mut estado = 0x1234_5678u32;
+    let mut prox = move || {
+        estado = estado.wrapping_mul(1664525).wrapping_add(1013904223);
+        (estado >> 8) as usize
+    };
+    for (nome, esperado) in [("/frag.bin", &frag), ("/cont.bin", &cont)] {
+        let e = v.buscar(nome).unwrap().unwrap();
+        let tam = esperado.len();
+        // Casos de borda fixos + aleatórios.
+        let mut casos = vec![(0, 1), (0, tam), (4095, 2), (4096, 4096), (4097, 8191), (tam - 1, 10), (tam, 10), (tam + 5, 10), (tam - 4096, 99999)];
+        for _ in 0..300 {
+            casos.push((prox() % (tam + 100), 1 + prox() % 20_000));
+        }
+        for (off, len) in casos {
+            let mut buf = vec![0xEEu8; len];
+            let lidos = v.ler_em(&e, off as u64, &mut buf).unwrap();
+            let esp = if off >= tam { 0 } else { len.min(tam - off) };
+            assert_eq!(lidos, esp, "{nome} off {off} len {len}");
+            assert_eq!(&buf[..lidos], &esperado[off.min(tam)..off.min(tam) + lidos], "{nome} off {off} len {len}");
+            assert!(buf[lidos..].iter().all(|&b| b == 0xEE), "nao escreve alem do que leu");
+        }
+    }
+}

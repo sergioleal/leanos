@@ -49,7 +49,10 @@ pub const SYS_DISPLAY: u64 = 22;
 /// 3 copia arquivo (x1,x2 -> x3,x4); 4 espaço livre em KiB; 5 espaço total em KiB;
 /// 6 lista com tamanhos (path x1,x2; buf x3,x4): linhas "NOME[/]\tBYTES"; 7 texto do último erro
 /// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório); 9 grava o arquivo
-/// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo.
+/// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo; 10 lê por faixa
+/// (path x1,x2; buffer x3 + tamanho x4; deslocamento x5): retorna os bytes lidos (0 = fim do arquivo),
+/// sem limite de tamanho do arquivo (o kernel lê em pedaços de 32 KiB); 11 como o 8, mas com o
+/// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB).
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
@@ -521,6 +524,41 @@ fn sys_fs(f: &TrapFrame) -> u64 {
             },
             None => fail("caminho invalido"),
         },
+        11 => match p1 {
+            Some(p) => match fs::stat64(&p) {
+                Ok((size, dir)) => (size & ((1 << 60) - 1)) | if dir { 1 << 60 } else { 0 },
+                Err(e) => fail(e),
+            },
+            None => fail("caminho invalido"),
+        },
+        10 => {
+            let Some(p) = p1 else { return fail("caminho invalido") };
+            let (buf, len, off) = (x[3] as usize, x[4] as usize, x[5]);
+            if !user_ok(f, buf, len, true) {
+                return fail("buffer invalido");
+            }
+            // Em pedaços de 32 KiB (um cluster): cada um segura o barramento por poucos ms e o heap
+            // do kernel (32 MiB) nunca recebe o arquivo inteiro.
+            let mut feito = 0usize;
+            while feito < len {
+                let n = (len - feito).min(32 * 1024);
+                let mut tmp = alloc::vec![0u8; n];
+                match fs::read_at(&p, off + feito as u64, &mut tmp) {
+                    Ok(0) => break,
+                    Ok(k) => {
+                        if copy_out(f, &tmp[..k], buf + feito, len - feito) == ERR {
+                            return fail("buffer invalido");
+                        }
+                        feito += k;
+                        if k < n {
+                            break;
+                        }
+                    }
+                    Err(e) => return if feito > 0 { feito as u64 } else { fail(e) },
+                }
+            }
+            feito as u64
+        }
         _ => ERR,
     }
 }

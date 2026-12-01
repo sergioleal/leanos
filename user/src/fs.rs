@@ -65,6 +65,63 @@ pub fn stat(path: &str) -> Option<(u64, bool)> {
     (r != ERR).then_some((r & ((1 << 60) - 1), r & (1 << 60) != 0))
 }
 
+/// Como `stat`, mas o tamanho vale até 1 EiB (arquivos do `/dados` podem passar de 4 GiB).
+pub fn stat64(path: &str) -> Option<(u64, bool)> {
+    let r = fs3(11, path);
+    (r != ERR).then_some((r & ((1 << 60) - 1), r & (1 << 60) != 0))
+}
+
+/// Lê até `buf.len()` bytes de `path` a partir de `offset` (leitura por faixa: não carrega o arquivo
+/// inteiro, serve para amps/IRs/backing grandes em `/dados`). Devolve quantos bytes leu; `Some(0)` = fim.
+pub fn read_at(path: &str, offset: u64, buf: &mut [u8]) -> Option<usize> {
+    let r = syscall6(sys::FS, 10, path.as_ptr() as u64, path.len() as u64, buf.as_mut_ptr() as u64, buf.len() as u64, offset);
+    (r != ERR).then_some(r as usize)
+}
+
+/// Arquivo aberto para leitura sequencial por faixas, com posição (`seek`) e tamanho.
+pub struct Reader<'a> {
+    path: &'a str,
+    pos: u64,
+    size: u64,
+}
+
+impl<'a> Reader<'a> {
+    /// Abre `path` (falha se não existir ou for pasta).
+    pub fn open(path: &'a str) -> Option<Self> {
+        match stat64(path) {
+            Some((size, false)) => Some(Reader { path, pos: 0, size }),
+            _ => None,
+        }
+    }
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+    pub fn pos(&self) -> u64 {
+        self.pos
+    }
+    /// Muda a posição (além do fim vale como fim).
+    pub fn seek(&mut self, pos: u64) {
+        self.pos = pos.min(self.size);
+    }
+    /// Lê o próximo pedaço; `Some(0)` no fim do arquivo, `None` em erro de leitura.
+    pub fn read(&mut self, buf: &mut [u8]) -> Option<usize> {
+        let n = read_at(self.path, self.pos, buf)?;
+        self.pos += n as u64;
+        Some(n)
+    }
+    /// Lê exatamente `buf.len()` bytes a partir de `offset` (sem mexer na posição); `false` se faltar arquivo.
+    pub fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> bool {
+        let mut feito = 0;
+        while feito < buf.len() {
+            match read_at(self.path, offset + feito as u64, &mut buf[feito..]) {
+                Some(n) if n > 0 => feito += n,
+                _ => return false,
+            }
+        }
+        true
+    }
+}
+
 /// Texto do último erro de uma operação que falhou.
 pub fn error(buf: &mut [u8]) -> &str {
     let r = syscall6(sys::FS, 7, buf.as_mut_ptr() as u64, buf.len() as u64, 0, 0, 0);

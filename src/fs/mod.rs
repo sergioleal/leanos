@@ -326,6 +326,51 @@ pub fn read_file_prefix(path: &str, max: usize) -> Result<Vec<u8>, &'static str>
     }
 }
 
+/// Lê até `buf.len()` bytes de `path` a partir de `desloc` (leitura por faixa, sem carregar o arquivo
+/// inteiro). Devolve quantos bytes leu; 0 = fim do arquivo.
+/// No `/dados` (exFAT) lê só o necessário. No FAT32 de boot lê o prefixo até `desloc + len` (os arquivos
+/// de lá são pequenos: programas e modelos; limite de `MAX_FILE_BYTES`).
+pub fn read_at(path: &str, desloc: u64, buf: &mut [u8]) -> Result<usize, &'static str> {
+    if buf.is_empty() {
+        return Ok(0);
+    }
+    if let Some(r) = em_dados(path) {
+        return com_dados(|v| {
+            let e = v.buscar(&r)?.ok_or(StoreError::Argumento)?;
+            if e.dir {
+                return Err(StoreError::Argumento);
+            }
+            v.ler_em(&e, desloc, buf)
+        });
+    }
+    let fim = desloc.checked_add(buf.len() as u64).ok_or("faixa invalida")?;
+    if fim > MAX_FILE_BYTES as u64 {
+        return Err("arquivo grande demais para o cartao de boot (use /dados)");
+    }
+    let tudo = read_file_prefix(path, fim as usize)?;
+    if desloc as usize >= tudo.len() {
+        return Ok(0);
+    }
+    let parte = &tudo[desloc as usize..];
+    let n = parte.len().min(buf.len());
+    buf[..n].copy_from_slice(&parte[..n]);
+    Ok(n)
+}
+
+/// Como `stat`, mas com o tamanho em 64 bits (arquivos do /dados podem passar de 4 GiB).
+pub fn stat64(path: &str) -> Result<(u64, bool), &'static str> {
+    if let Some(r) = em_dados(path) {
+        if r.is_empty() {
+            return Ok((0, true));
+        }
+        return com_dados(|v| match v.buscar(&r)? {
+            Some(e) => Ok((e.tam, e.dir)),
+            None => Err(StoreError::Argumento),
+        });
+    }
+    stat(path).map(|(n, d)| (n as u64, d))
+}
+
 pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
     if let Some(r) = em_dados(path) {
         return com_dados(|v| Ok(v.listar(&r)?.iter().map(dir_entry).collect()));

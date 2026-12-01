@@ -71,6 +71,8 @@ energia, o log pode ir para um arquivo dentro do `/dados`.
    `DADOS` no Windows; ligar o Pi e conferir a linha `Dados      :` e `ls /dados` no `fc`/`sh`.
 2. Medir a leitura de um arquivo grande de `/dados` no Pi (a leitura em bloco CMD18 já está no driver; o FAT32 ainda
    lê por cluster).
-3. Syscall/API para apps abrirem arquivos grandes por faixa (`ler_em`) sem carregar inteiro no heap de 32 MiB.
+3. ~~Leitura por faixa~~ FEITA: `fs::read_at`/`fs::stat64` no kernel, `SYS_FS` ops 10 (lê por faixa, em pedaços de 32 KiB) e 11
+   (tamanho em 64 bits), e `ulib::fs::{read_at, stat64, Reader}` (`Reader::open`, `seek`, `read`, `read_exact_at`). No `/dados`
+   lê só o necessário e o arquivo pode passar de 4 GiB; no FAT32 de boot lê o prefixo até `offset + len` (limite de 16 MiB).
 4. Escrever em `/dados` pelo Pi (presets) e abrir no Windows com `chkdsk` para validar a conformidade.
 5. `usage_kib` e gravação em etapas para `/dados`.
