@@ -140,6 +140,19 @@ fn alloc_join(dir: &str, name: &str) -> Text<256> {
     t
 }
 
+/// Desenha o cursor da linha: a célula sob ele em vídeo reverso (o console não tem cursor próprio),
+/// e volta uma coluna para o cursor continuar em cima dela.
+fn draw_cursor(line: &Text<LINE>, pos: usize) {
+    let c = line.as_bytes().get(pos).copied().unwrap_or(b' ');
+    print!("\x0e{}\x0f\x10", c as char);
+}
+
+/// Apaga o desenho do cursor (escreve a célula de novo, em vídeo normal).
+fn erase_cursor(line: &Text<LINE>, pos: usize) {
+    let c = line.as_bytes().get(pos).copied().unwrap_or(b' ');
+    print!("{}\x10", c as char);
+}
+
 /// Anda o cursor `n` colunas para a direita (`right`) ou para a esquerda, SEM apagar (\x11 / \x10).
 fn cursor(right: bool, n: usize) {
     for _ in 0..n {
@@ -437,8 +450,10 @@ impl Shell {
         } else {
             print!("{prompt}");
         }
+        draw_cursor(&line, pos);
         loop {
             let key = next_key(&mut self.deck);
+            erase_cursor(&line, pos); // o cursor é redesenhado onde ficar, depois de tratar a tecla
             if key != b'\t' {
                 tabs = 0;
             }
@@ -530,6 +545,7 @@ impl Shell {
                 }
                 _ => {}
             }
+            draw_cursor(&line, pos);
         }
     }
 

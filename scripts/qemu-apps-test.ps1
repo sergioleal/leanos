@@ -115,10 +115,12 @@ $serial2 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction
 if ($serial2 -match '\[state\] calc: \d+ bytes restaurados do cartao') { Write-Host "  ok     estado: calc voltou do cartao depois do reboot" }
 else { Write-Host "  FALTA  estado: calc voltou do cartao depois do reboot"; $bad++ }
 }
+if ($Only -in 'all', 'demo', 'reboot') {
 # O cartao simulado tem de continuar um FAT32 sem defeitos depois das operacoes do File Commander.
 & python scripts/fat-check.py (Join-Path $root 'out\sd.img') --dates | Tee-Object -Variable fatout
 if (-not ($fatout -match 'DATA /datado.txt 2030-05-06 07:0')) { Write-Host "  FALTA  data do FAT: /datado.txt deveria ter 2030-05-06 07:0x"; $bad++ } else { Write-Host "  ok     data do FAT: arquivo novo com a hora do relogio" }
 if ($LASTEXITCODE -ne 0) { Write-Host "  FALHA  FAT32 do cartao simulado"; $bad++ }
+}
 if ($Only -in 'all', 'virt') {
 # Teclado SEM D6 (placa virt, teclado USB): as F-teclas valem como as teclas do D6 de mesmo numero.
 # F6 = tecla 6 do menu (File Commander) e Shift+F3 = tecla 15 (Menu) volta ao menu.
@@ -140,8 +142,15 @@ if ($serial4.Contains('cat             clear')) { Write-Host "  ok     shell: Ta
 else { Write-Host "  FALTA  shell: Tab Tab lista as opcoes"; $bad++ }
 if ($serial4.Contains($bs + 'bin/')) { Write-Host "  ok     shell: Tab completa caminho (/b -> /bin/)" }
 else { Write-Host "  FALTA  shell: Tab completa caminho"; $bad++ }
-if ($serial4 -match 't-meio-ok\r?\nt-meio-ok\r?\n') { Write-Host "  ok     shell: edicao no meio da linha (eho + c + end -> echo)" }
+if ($serial4 -match ('\r?\nt-meio-ok\r?\nleanos:')) { Write-Host "  ok     shell: edicao no meio da linha (eho + c + end -> echo)" }
 else { Write-Host "  FALTA  shell: edicao no meio da linha"; $bad++ }
+# O cursor da linha: o console nao tem cursor proprio, o shell desenha a celula sob ele em video reverso
+# (SO + caractere + SI + cursor-esquerda). No fim da linha e um bloco (espaco); no meio, a letra sob ele.
+$so = [string][char]14; $si = [string][char]15; $cl = [string][char]16
+if ($serial4.Contains($so + ' ' + $si + $cl)) { Write-Host "  ok     shell: cursor visivel no fim da linha" }
+else { Write-Host "  FALTA  shell: cursor visivel no fim da linha"; $bad++ }
+if ($serial4.Contains($so + 'h' + $si + $cl)) { Write-Host "  ok     shell: cursor visivel no meio da linha (sobre o h)" }
+else { Write-Host "  FALTA  shell: cursor visivel no meio da linha"; $bad++ }
 }
 Remove-Item Env:\LEANOS_SD_EXTRA -ErrorAction SilentlyContinue
 if ($bad -gt 0) { Write-Host "$bad problema(s). Veja out\test-serial.txt"; exit 1 }
