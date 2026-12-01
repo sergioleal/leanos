@@ -1,6 +1,7 @@
 //! rig: o player de boards do LeanOS. Toca o pacote que o PluginBoard (modo LeanOS) gera (docs/RIG.md).
 //!
-//! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
+//! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   |   `rig selftest <pasta-de-resultados> [pacotes...]` (autoteste, docs/TESTES.md)
+//! Uso (player): `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
 //!   Controles MIDI (instrucoes `midi ...` do rig.txt): CC/nota/Program Change trocam de board, ligam o mudo
 //!   e movem o volume de saida e o ganho de entrada (docs/RIG.md).
 //!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms, aceita decimais (padrao 3; abaixo de ~2.4 a saida do Quantum nao volta; 0 = modo normal de 58 ms, sem baixa latencia).
@@ -911,6 +912,259 @@ fn jitter(secs: u64) {
     println!("fim.");
 }
 
+// ---- autoteste (docs/TESTES.md): `rig selftest <pasta de resultados>` ------------------------
+
+/// Acumula as linhas do resultado: OK/FALHA contam; INFO e MANUAL nao.
+struct Res {
+    lines: Vec<String>,
+    pass: u32,
+    total: u32,
+}
+
+impl Res {
+    fn ok(&mut self, name: &str) {
+        self.pass += 1;
+        self.total += 1;
+        self.lines.push(format!("OK {name}"));
+    }
+    fn fail(&mut self, name: &str, why: &str) {
+        self.total += 1;
+        self.lines.push(format!("FALHA {name}: {why}"));
+    }
+    fn check(&mut self, name: &str, good: bool, why: &str) {
+        if good {
+            self.ok(name)
+        } else {
+            self.fail(name, why)
+        }
+    }
+    fn info(&mut self, name: &str, v: &str) {
+        self.lines.push(format!("INFO {name}: {v}"));
+    }
+    fn manual(&mut self, name: &str, v: &str) {
+        self.lines.push(format!("MANUAL {name}: {v}"));
+    }
+}
+
+fn first_line(s: &str) -> &str {
+    s.lines().next().unwrap_or("").trim()
+}
+
+/// Valida `<dir>/presets.txt` (formato de `Rig::load_presets`) contra o pacote: board, plugin e valor.
+fn check_presets(r: &mut Res, tag: &str, dir: &str, pkg: &Package) {
+    let mut buf = Vec::new();
+    let path = join(dir, "presets.txt");
+    let Ok(n) = read_all(&path, &mut buf) else {
+        r.info(&format!("presets_{tag}"), "ausente (vale o rig.txt)");
+        return;
+    };
+    let text = String::from_utf8_lossy(&buf[..n]).to_string();
+    let mut bad: Vec<String> = Vec::new();
+    let mut count = 0;
+    for (ln, line) in text.lines().enumerate().map(|(i, l)| (i + 1, l.trim())).filter(|(_, l)| !l.is_empty() && !l.starts_with('#')) {
+        count += 1;
+        let t: Vec<&str> = line.split_whitespace().collect();
+        if t.len() != 4 {
+            bad.push(format!("linha {ln}: esperava 4 campos"));
+            continue;
+        }
+        let (Ok(bd), Ok(_v)) = (t[0].parse::<usize>(), t[3].parse::<f32>()) else {
+            bad.push(format!("linha {ln}: board ou valor invalido"));
+            continue;
+        };
+        let (id, nth) = match t[1].split_once(':') {
+            Some((i, k)) => (i, k.parse::<usize>().unwrap_or(1)),
+            None => (t[1], 1),
+        };
+        match pkg.boards.get(bd.wrapping_sub(1)) {
+            None => bad.push(format!("linha {ln}: board {bd} nao existe")),
+            Some(def) => {
+                let have = def.stages.iter().filter(|s| matches!(s, Stage::Plugin(p) if p.id == id)).count();
+                if have < nth {
+                    bad.push(format!("linha {ln}: {id}:{nth} nao existe no board {bd}"));
+                }
+            }
+        }
+    }
+    r.check(&format!("presets_{tag}"), bad.is_empty(), &bad.join("; "));
+    r.info(&format!("presets_{tag}_linhas"), &format!("{count}"));
+}
+
+/// Mede o custo por bloco de cada board (como `rig sim`) e compara com o orcamento do bloco.
+fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
+    let l = match load_package(dir) {
+        Ok(l) => l,
+        Err(e) => {
+            r.fail(&format!("pacote_{tag}"), &e);
+            return;
+        }
+    };
+    r.check(&format!("pacote_{tag}"), true, "");
+    let ready = l.boards.iter().filter(|b| b.is_some()).count();
+    r.check(
+        &format!("boards_{tag}"),
+        ready == l.boards.len() && ready > 0,
+        &format!("{ready} de {} prontos: {}", l.boards.len(), l.problems.join(" | ")),
+    );
+    r.info(&format!("pacote_{tag}_nome"), &format!("\"{}\" bloco {} amostras ({} us)", l.pkg.name, blk(), blk() as u64 * 1_000_000 / 48_000));
+    let f = tick_freq();
+    let sig = test_signal(blk() * 64);
+    let mut out = vec![0.0f32; blk()];
+    let budget = blk() as f64 * 1e6 / 48_000.0;
+    let pkg = l.pkg;
+    for (i, b) in l.boards.into_iter().enumerate() {
+        let Some(mut b) = b else { continue };
+        for k in 0..30 {
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
+        }
+        let mut dt = vec![0u32; 100];
+        for (k, d) in dt.iter_mut().enumerate() {
+            let t0 = ticks();
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
+            *d = (ticks() - t0) as u32;
+        }
+        dt.sort_unstable();
+        let us = |t: u32| t as f64 * 1e6 / f as f64;
+        let (med, worst) = (us(dt[50]), us(dt[99]));
+        let est = rigpkg::board_cost_us_at(&pkg.boards[i], pkg.block) * blk() as f32 / 64.0;
+        let nm = format!("custo_{tag}_{}", i + 1);
+        r.check(&nm, worst < budget, &format!("pior {worst:.0} us passa do bloco ({budget:.0} us)"));
+        r.info(
+            &format!("custo_{tag}_{}_medida", i + 1),
+            &format!("\"{}\" medio {med:.1} us ({:.1}% do bloco) pior {worst:.1} us ({:.1}%), estimado {est:.0} us", b.name, 100.0 * med / budget, 100.0 * worst / budget),
+        );
+    }
+    check_presets(r, tag, dir, &pkg);
+}
+
+fn selftest(out: &str, extra: &[String]) {
+    println!("rig selftest: resultados em {out}");
+    let mut r = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let mut buf = Vec::new();
+    if let Ok(n) = read_all("/pacote.txt", &mut buf) {
+        r.info("pacote_sd", first_line(&String::from_utf8_lossy(&buf[..n])));
+    }
+
+    // 1) plugins presentes no cartao
+    for name in ["gain", "nam", "ir"] {
+        let path = format!("/plugins/{name}.plg");
+        match ulib::fs::stat(&path) {
+            Some((sz, false)) => {
+                r.ok(&format!("plugin_{name}"));
+                r.info(&format!("plugin_{name}_tamanho"), &format!("{sz} bytes"));
+            }
+            _ => r.fail(&format!("plugin_{name}"), &format!("{path} nao existe")),
+        }
+    }
+
+    // 2) pacotes (rig.txt valido, boards montam, custo por bloco, presets)
+    let mut found = 0;
+    for (tag, dir) in [("rig", "/rig"), ("pb", "/pb"), ("dados", "/dados/rig")] {
+        if ulib::fs::stat(&join(dir, "rig.txt")).is_some() {
+            found += 1;
+            selftest_package(&mut r, tag, dir);
+        } else {
+            r.info(&format!("pacote_{tag}"), &format!("sem {dir}/rig.txt (nao testado)"));
+        }
+    }
+    for (i, dir) in extra.iter().enumerate() {
+        found += 1;
+        selftest_package(&mut r, &format!("x{}", i + 1), dir);
+    }
+    r.check("pacote_algum", found > 0, "nenhum rig.txt em /rig, /pb ou /dados/rig");
+
+    // 3) USB/audio: descritores, diagnostico do driver, estado do fluxo
+    let mut ub = vec![0u8; 24 * 1024];
+    let usb = ulib::usb_list(&mut ub).to_string();
+    let diag: Vec<&str> = usb.lines().filter(|l| l.contains("audio-diag")).collect();
+    let _ = ulib::fs::write(&join(out, "audio-diag.txt"), diag.join("\n").as_bytes());
+    let _ = ulib::fs::write(&join(out, "usb.txt"), usb.as_bytes());
+    if diag.is_empty() {
+        r.info("audio_usb", "nenhum aparelho de audio USB ligado (sem Quantum/Scarlett: nada a testar aqui)");
+        r.manual("audio_loopback", "com a Quantum e o cabo Main 1 -> entrada 1: source /lead.sh (varredura do lead)");
+    } else {
+        r.info("audio_aparelho", first_line(diag.iter().find(|l| l.contains(" = ") || l.contains("desconhecido")).copied().unwrap_or("?")).trim_start_matches("audio-diag: "));
+        for (nm, key, none) in [("saida", "SAIDA usara", "NENHUMA alternativa de SAIDA"), ("entrada", "ENTRADA usara", "NENHUMA alternativa de ENTRADA")] {
+            let served = diag.iter().any(|l| l.contains(key));
+            let refused = diag.iter().find(|l| l.contains(none)).is_some();
+            let why = diag.iter().find(|l| l.contains("recusada")).copied().unwrap_or("veja audio-diag.txt");
+            r.check(&format!("audio_{nm}_serve"), served && !refused, why);
+        }
+        let mut ib = vec![0u8; 2048];
+        let info = ulib::audio_info(&mut ib).to_string();
+        let _ = ulib::fs::write(&join(out, "audio-info.txt"), info.as_bytes());
+        r.check("audio_ativo", !info.contains("nenhuma interface"), "aparelho presente mas a saida nao ficou ativa (veja audio-info.txt)");
+        if !info.contains("nenhuma interface") {
+            let num = |key: &str| {
+                info.find(key).map(|i| info[i + key.len()..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))).unwrap_or(0)
+            };
+            let (e, u) = (num("erros "), num("underruns "));
+            r.check("audio_sem_erros", e == 0 && u == 0, &format!("erros {e}, underruns {u} desde o boot"));
+            r.info("audio_estado", first_line(&info));
+        }
+        r.manual("audio_loopback", "cabo Main 1 -> entrada 1: source /lead.sh e /lead_t.sh (varredura do lead; resultados a mao)");
+    }
+
+    // 4) xHCI: controladoras e interrupters (o audio precisa de 2)
+    let mut db = vec![0u8; 32 * 1024];
+    let dm = ulib::dmesg(&mut db, 400).to_string();
+    let xhci: Vec<&str> = dm.lines().filter(|l| l.contains("xHCI em")).collect();
+    r.info("xhci_controladoras", &format!("{}", xhci.len()));
+    for (i, l) in xhci.iter().enumerate() {
+        let n = l
+            .split(',')
+            .find(|p| p.contains("interrupters"))
+            .and_then(|p| p.trim().split(' ').next())
+            .and_then(|v| v.parse::<u32>().ok())
+            .unwrap_or(0);
+        r.check(&format!("xhci_{}_interrupters", i + 1), n >= 2, &format!("{n} interrupters (o audio usa 2)"));
+    }
+
+    // 5) MIDI
+    let mut mb = vec![0u8; 2048];
+    let midi = ulib::midi_list(&mut mb).trim().replace('\n', " | ");
+    if midi.is_empty() {
+        r.info("midi", "nenhum dispositivo MIDI");
+    } else {
+        r.info("midi", &midi);
+    }
+
+    // 6) jitter do escalonador com core reservado e 2 processos de carga (como `rig jitter`)
+    let mut pids = [0u64; 2];
+    for p in pids.iter_mut() {
+        *p = ulib::spawn("/bin/rig", "spin 3").unwrap_or(0);
+    }
+    ulib::sleep(300);
+    let (c, max, loops) = jitter_phase(2, true);
+    for p in pids {
+        if p != 0 {
+            ulib::wait(p);
+        }
+    }
+    r.check("jitter_rt_50us", c[3] == 0, &format!("{} intervalos acima de 50 us (maior {max} us)", c[3]));
+    r.info("jitter_rt", &format!("voltas {loops}, maior {max} us; >5us={} >10us={} >20us={} >50us={}", c[0], c[1], c[2], c[3]));
+
+    // resultado: a primeira linha e o veredito
+    let verdict = if r.total == r.pass {
+        "OK"
+    } else if r.pass == 0 {
+        "FALHA"
+    } else {
+        "PARCIAL"
+    };
+    let mut text = format!("RESULTADO rig {verdict} {}/{}\n", r.pass, r.total);
+    for l in &r.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let ok = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+    if !ok {
+        println!("ERRO: nao consegui gravar {out}/resultado.txt");
+    }
+    println!("fim.");
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -924,6 +1178,8 @@ fn spin(secs: u64) {
 
 fn main() {
     let mut sim_mode = false;
+    let mut selftest_mode = false;
+    let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
     let mut lat_us = 3000u32;
@@ -941,6 +1197,8 @@ fn main() {
             spin_secs = t.parse().ok();
         } else if t == "sim" {
             sim_mode = true;
+        } else if t == "selftest" {
+            selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("block=") {
@@ -954,6 +1212,7 @@ fn main() {
             lat_us = (num.parse::<f32>().unwrap_or(3.0).clamp(0.0, 58.0) * 1000.0) as u32 | if late { ulib::audio::LATE_FLAG } else { 0 };
         } else {
             dir = Some(t.to_string());
+            positional.push(t.to_string());
         }
         prev = t;
     }
@@ -963,6 +1222,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if selftest_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        selftest(&out, &positional[1.min(positional.len())..]);
         return;
     }
     let dir = dir.unwrap_or_else(find_package);
