@@ -76,7 +76,7 @@ function estado() {
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, alteracoes: alt, pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
