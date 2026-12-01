@@ -39,7 +39,7 @@ Sem `-Rig`, nada muda: o `leanos-rig.img` não vai ao cartão. Nenhum script gra
 | Boot | menu (ou `/autostart`) | **direto na medida de ida e volta** (varredura do lead na tela) | direto no rig, tela de status mínima |
 | DSP | app `rig` (espaço de usuário) | nenhum | **dentro da thread de áudio do kernel** (§3; etapas 1 a 4) |
 
-Como funciona hoje (**v0**, ver §4): `cargo build --features rig_kernel` (via `build.ps1 -Rig`, em `targetigk`, sem tocar o build
+Como funciona hoje (**v0**, ver §4): `cargo build --features rig_kernel` (via `build.ps1 -Rig`, em `target/rigk`, sem tocar o build
 normal) -> `out\leanos-rig.img`. No boot não há rede, nem teclado/D6/MIDI, nem processo de usuário: sobem só a thread de
 áudio e a thread de medida (`src/rigk.rs`), que esperam a interface USB e rodam a varredura do lead na tela, em ciclos.
 
