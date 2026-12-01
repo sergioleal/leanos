@@ -278,10 +278,10 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (13, 12),  // Voltar: direito sobe para "/"
     (13, 4),  // Copia a pasta BIN para /NOVA/BIN (recursivo)
     (13, 10),  // Enter
-    (13, 9),  // baixo: NOVA
+    (13, 0xFC), // digita "nova": a selecao vai para a pasta pelo NOME (nao pela posicao: com o exFAT a raiz tem /dados)
     (13, 7), // Apaga a pasta NOVA e tudo dentro (recursivo)
     (13, 10),  // Enter: sim
-    (13, 8),  // cima: BIN
+    (13, 0xFC), // digita "bin": a selecao vai para a pasta bin pelo NOME
     (13, 10),  // Enter: o painel direito entra em /BIN
     (13, 9),  // baixo: primeiro arquivo
     (13, 2),  // Ver: abre o visualizador
@@ -336,6 +336,8 @@ const DEMO_TEXT: &[&str] = &[
     "ls /tabtest/pa\t\x03",
     "echo $PA\t\x03",
     "mid\t\x03",
+    "nova",
+    "bin",
 ];
 
 #[cfg(feature = "demo_deck")]

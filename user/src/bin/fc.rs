@@ -370,6 +370,9 @@ struct Fc {
     label: &'static str,
     overwrite: bool,
     asking_overwrite: bool,
+    /// Busca pelo começo do nome (digite as letras): o que foi digitado e quando foi a última tecla.
+    search: Text<32>,
+    search_t: u64,
     /// Operação em lote (itens marcados): quantos e qual está sendo feito.
     batch: bool,
     batch_n: usize,
@@ -394,6 +397,8 @@ impl Fc {
             label: "",
             overwrite: false,
             asking_overwrite: false,
+            search: Text::new(),
+            search_t: 0,
             batch: false,
             batch_n: 0,
             batch_i: 0,
@@ -502,8 +507,30 @@ impl Fc {
                 self.reload_all();
                 self.say("Atualizado.");
             }
+            // Qualquer outra letra/número: vai para o primeiro nome que começa com o que foi digitado.
+            K::Char(c) if (0x21..0x7F).contains(&c) => self.type_ahead(c),
             K::Esc | K::Char(_) => {}
         }
+    }
+
+    /// Busca pelo começo do nome: as letras digitadas em sequência (até 1,5 s entre elas) levam a seleção
+    /// ao primeiro nome que começa com elas (a caixa conta). `q` e `r` não servem para começar a busca.
+    fn type_ahead(&mut self, c: u8) {
+        let now = ulib::uptime_ms();
+        if now.saturating_sub(self.search_t) > 1500 {
+            self.search.clear();
+        }
+        self.search_t = now;
+        self.search.push_str(core::str::from_utf8(&[c]).unwrap_or(""));
+        let want = self.search;
+        let p = &mut self.panels[self.active];
+        if let Some(i) = p.entries[..p.n].iter().position(|e| !e.up && e.name.as_str().starts_with(want.as_str())) {
+            p.sel = i;
+            p.clamp();
+        }
+        let mut m = Text::<64>::new();
+        let _ = write!(m, "Busca: {}", want.as_str());
+        self.say(m.as_str());
     }
 
     fn cur_path(&self, name: &str) -> Path {
@@ -609,6 +636,12 @@ impl Fc {
             return;
         }
         self.src = self.cur_path(e.name.as_str());
+        // /dados e a raiz de outro volume (exFAT): nao se move, renomeia nem apaga o ponto de montagem.
+        if matches!(op, Op::Move | Op::Rename | Op::Delete) && self.src.as_str() == "/dados" {
+            self.op = Op::None;
+            self.say("/dados e um ponto de montagem (outro volume): entre nele para mexer nos arquivos.");
+            return;
+        }
         match op {
             Op::Copy | Op::Move => {
                 self.label = if op == Op::Copy { "Copiar para" } else { "Mover para" };
@@ -1227,7 +1260,7 @@ impl Fc {
             "   S-F2 Pag (desce uma pagina; no fim volta ao topo)   S-F3 Menu (sai)",
             "",
             " So no teclado: setas, PgUp, PgDn, Home, End, Tab, Enter, Backspace (sobe), Del (apaga),",
-            "   ? (esta ajuda), r (atualiza), q (sai). Insert ou Espaco marca/desmarca; * marca todos os arquivos:",
+            "   ? (esta ajuda), r (atualiza), q (sai). Digite o comeco de um nome para ir ate ele. Insert ou Espaco marca; * todos:",
             "   copiar, mover e apagar valem para todos os marcados (so no teclado; o D6 nao tem tecla de marcar).",
             "",
             " Enter abre pasta, roda programa (em /bin) ou mostra o arquivo.",

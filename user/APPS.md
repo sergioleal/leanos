@@ -239,7 +239,7 @@ Gerenciador de arquivos no estilo Norton Commander: dois painéis, ver (texto/he
 renomear, criar pasta e apagar (pastas inteiras, recursivo). Tudo pelo D6 ou pelo teclado, com o mesmo mapa
 (tecla n do D6 = Fn): as oito primeiras são as do Norton (F1 Ajuda, F2 Renomear, F3 Ver, F4 Hex, F5 Copia,
 F6 Move, F7 Pasta, F8 Apaga) e as outras seis são a navegação (F9 Cima, F10 Baixo, F11 Enter, F12 Tab,
-S-F1 Voltar, S-F2 Pág, S-F3 Menu). **Marcar vários** (só no teclado): Insert ou Espaço marca/desmarca,
+S-F1 Voltar, S-F2 Pág, S-F3 Menu). **Ir até um nome**: digite o começo dele (letras em sequência, até 1,5 s entre elas; `q` e `r` não começam busca) e a seleção vai para o primeiro nome que casa (a caixa conta); o roteiro de teste do QEMU usa isso em vez de posições. `/dados` (o ponto de montagem do exFAT) não se move, renomeia nem apaga. **Marcar vários** (só no teclado): Insert ou Espaço marca/desmarca,
 `*` marca todos os arquivos; copiar, mover e apagar valem para todos os marcados, com contador e barra de progresso.
 Nomes longos e com a caixa preservada (até 255 caracteres; o fc opera nomes de até 95). Serve de exemplo de app grande:
 usa `text_input`/`wants_exit`, vídeo reverso (SO liga, SI desliga), a syscall `fs` e as
