@@ -1,15 +1,15 @@
-# LeanOS: armazenamento de dados (/DADOS, exFAT)
+# LeanOS: armazenamento de dados (/dados, exFAT)
 
 ## Divisão do cartão
 
 | Partição | Tipo MBR | Tamanho | Conteúdo | No Windows | No Pi |
 |---|---|---|---|---|---|
 | 1 | 0x0C FAT32 `LEANOS` | 1 GB (`-SizeGB`) | firmware do Pi, `config.txt`, `leanos.img`, `BIN\`, modelos | letra (ex. `D:`) | `/` |
-| 2 | 0x07 exFAT `DADOS` (rótulo) | **todo o resto do cartão**, até 2 TB (`-DataGB` limita) | amps, IRs, presets, backing, MIDI... | outra letra (ex. `E:`) | `/DADOS` |
+| 2 | 0x07 exFAT `DADOS` (rótulo) | **todo o resto do cartão**, até 2 TB (`-DataGB` limita) | amps, IRs, presets, backing, MIDI... | outra letra (ex. `E:`) | `/dados` |
 
 * A FAT32 é obrigatória: o firmware do Pi só lê FAT. O `sd-install.ps1` (e o painel do estúdio D6) só mexem nela.
 * O exFAT é o que o Windows formata e monta em qualquer tamanho (FAT32 só até 32 GB). Você arrasta os arquivos
-  para a letra `DADOS` como numa pasta qualquer; o Pi lê e grava os mesmos arquivos em `/DADOS/...`.
+  para a letra `DADOS` como numa pasta qualquer; o Pi lê e grava os mesmos arquivos em `/dados/...`.
 * **2 TB:** a partição 2 começa logo depois da 1 e vai até o fim do cartão. O MBR (início e tamanho em 32 bits) e o
   endereço de bloco do SDXC (32 bits) chegam a 2 TiB: um cartão de 2 TB (1,82 TiB) cabe inteiro. O driver usa LBA
   `u64` em tudo (testado com um volume começando acima de 2^32 setores e cluster de 128 KiB, como o Windows formata
@@ -22,8 +22,8 @@
   imprime `Dados      : /DADOS exFAT "DADOS", N GiB (M GiB livres), clusters de K KiB`.
 * As funções de arquivo de `src/fs/mod.rs` (`read_file`, `list_dir`, `stat`, `mkdir`, `remove`, `rename`,
   `copy_file`, `write_file`) desviam pelo prefixo `/dados` (minúsculo, comparação exata); a raiz `/` ganha a pasta
-  `DADOS` na listagem. Os apps não mudam (`fc` já vê a pasta). Mover entre `/` e `/DADOS` pede copiar e apagar.
-* Não está em `/DADOS` (continua só na FAT): gravação em etapas (`create_begin/step/finish`, usada pelos
+  `DADOS` na listagem. Os apps não mudam (`fc` já vê a pasta). Mover entre `/` e `/dados` pede copiar e apagar.
+* Não está em `/dados` (continua só na FAT): gravação em etapas (`create_begin/step/finish`, usada pelos
   screenshots) e `usage_kib`.
 * Trava: FAT32 e exFAT usam a mesma trava do barramento SD (`SD_BUS`); nunca se segura `FS` e `DADOS` juntos.
 
@@ -63,14 +63,14 @@ O crate `store` ainda tem `pkg` (pacote somente leitura `LPKG`), `log` (log appe
 queda de energia em cada setor), `region`/`storepack` (superbloco + ferramenta do PC) e `vstboard` (importador dos
 boards/setlist do VSTBoard para formato compacto). **Nada disso é usado no boot**: não há mais partição 0xDA, nem
 `sd-store.ps1`. Ficam como biblioteca testada. Se um dia os presets precisarem de escrita à prova de queda de
-energia, o log pode ir para um arquivo dentro do `/DADOS`.
+energia, o log pode ir para um arquivo dentro do `/dados`.
 
 ## Próximos passos
 
 1. **Teste no cartão real**: Zerar cartão… (cria FAT 1 GB + exFAT), Montar imagem, Gravar; copiar arquivos para a letra
-   `DADOS` no Windows; ligar o Pi e conferir a linha `Dados      :` e `ls /DADOS` no `fc`/`sh`.
-2. Medir a leitura de um arquivo grande de `/DADOS` no Pi (a leitura em bloco CMD18 já está no driver; o FAT32 ainda
+   `DADOS` no Windows; ligar o Pi e conferir a linha `Dados      :` e `ls /dados` no `fc`/`sh`.
+2. Medir a leitura de um arquivo grande de `/dados` no Pi (a leitura em bloco CMD18 já está no driver; o FAT32 ainda
    lê por cluster).
 3. Syscall/API para apps abrirem arquivos grandes por faixa (`ler_em`) sem carregar inteiro no heap de 32 MiB.
-4. Escrever em `/DADOS` pelo Pi (presets) e abrir no Windows com `chkdsk` para validar a conformidade.
-5. `usage_kib` e gravação em etapas para `/DADOS`.
+4. Escrever em `/dados` pelo Pi (presets) e abrir no Windows com `chkdsk` para validar a conformidade.
+5. `usage_kib` e gravação em etapas para `/dados`.

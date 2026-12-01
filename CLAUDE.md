@@ -28,7 +28,7 @@
   `out\sd-backup`). Exige digitar APAGAR no navegador e o UAC do Windows. **Nunca rode por conta própria.**
   `-DryRun` só valida o plano. Depois de zerar, é preciso Montar imagem + Gravar para instalar o LeanOS.
   O sd-wipe cria a FAT32 de boot (`-SizeGB`, padrão 1) e uma partição exFAT `DADOS` com todo o resto do cartão (até 2 TB;
-  `-DataGB` limita), que o kernel monta como `/DADOS` (`docs/STORE.md`). O `sd-install` só mexe na FAT.
+  `-DataGB` limita), que o kernel monta como `/dados` (`docs/STORE.md`). O `sd-install` só mexe na FAT.
 
 ## Outros
 - **Nenhum app existe sem ícone.** Todo `user/src/bin/<nome>.rs` precisa de uma linha em `user/app_icons.txt`
