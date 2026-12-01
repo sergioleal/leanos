@@ -159,7 +159,7 @@ Antes (v0 inicial), o caminho todo era de **~70 ms**: fila de saída adiantada e
 thread USB acordando a cada 10 ms (o tick do escalonador é de 100 Hz, então `ksleep(5)` dormia 10 ms). Mudanças no
 kernel geral (sem criar um kernel separado; essa decisão fica para depois da medida):
 
-- **Interrupter 1 do xHCI só para o áudio:** os TDs de áudio (saída, feedback e captura) apontam para um anel de
+- **Interrupter 1 do xHCI só para o áudio** (confirmado no Pi 500: cada um dos 2 controladores do RP1 tem **4 interrupters**, então o 1 existe e sobram o 2 e o 3 para separar captura e saída se um dia precisar): os TDs de áudio (saída, feedback e captura) apontam para um anel de
   eventos próprio. A **thread de áudio** lê só esse anel, sem a trava dos controladores e sem disputar eventos com
   teclado, D6 e MIDI (o `deck_flush` do D6 segurava a trava por ms).
 - **Thread de áudio** (`audio_thread` em `src/drivers/usb.rs`): no modo normal acorda a cada ~10 ms (como antes);
