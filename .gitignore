@@ -14,3 +14,6 @@ scripts/__pycache__/
 /plugins/*/target
 /rigpkg/target
 /sdcard/files/pb/
+
+# Historico local dos pacotes do cartao (scripts/historico.ps1)
+/historico/

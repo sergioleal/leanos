@@ -30,6 +30,12 @@
   O sd-wipe cria a FAT32 de boot (`-SizeGB`, padrão 1) e uma partição exFAT `DADOS` com todo o resto do cartão (até 2 TB;
   `-DataGB` limita), que o kernel monta como `/dados` (`docs/STORE.md`). O `sd-install` só mexe na FAT.
 
+- **Historico dos pacotes:** cada `sd-stage.ps1` numera um pacote (`#0012`) e escreve em `historico\HISTORICO.md` (fora do git,
+  o mais recente embaixo) o commit, os apps, o que mudou desde o pacote anterior (novos/alterados/removidos), os commits
+  que entraram e as alterações ainda sem commit; cada `sd-install.ps1` acrescenta uma linha `gravado #NNNN em D:`. O cartão
+  também leva `/pacote.txt`. **Antes de montar ou dizer "já está no cartão", leia o fim do `HISTORICO.md`** para saber o que
+  subiu em cada pacote. Os manifestos completos ficam em `historico\pacotes\pNNNN.txt`.
+
 ## Outros
 - **Nenhum app existe sem ícone.** Todo `user/src/bin/<nome>.rs` precisa de uma linha em `user/app_icons.txt`
   (`nome|emoji|rótulo|cor`; o `home` é do sistema e fica de fora). Sem ela o `scripts/build.ps1` falha, o estúdio D6

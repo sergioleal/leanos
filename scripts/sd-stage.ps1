@@ -34,6 +34,7 @@ $img = Join-Path $root 'out\leanos.img'
 $userDir = Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release'
 if (-not (Test-Path $img)) { throw 'out\leanos.img nao existe: rode .\scripts\sd-stage.ps1 -Build' }
 . (Join-Path $PSScriptRoot 'programs.ps1')
+. (Join-Path $PSScriptRoot 'historico.ps1')   # historico dos pacotes (historico\HISTORICO.md)
 
 # Recria a pasta do zero, para nao sobrar arquivo antigo.
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
@@ -103,6 +104,14 @@ Set-Content (Join-Path $stage 'leiame.txt') 'Ola! Este arquivo foi lido do carta
 # Manifesto: o que esta na imagem local e de que commit saiu.
 $commit = (& git -C $root rev-parse --short HEAD 2>$null)
 $dirty = if ((& git -C $root status --porcelain 2>$null)) { ' (com alteracoes nao commitadas)' } else { '' }
+# pacote.txt vai para o cartao: o proprio cartao diz que pacote ele tem (/pacote.txt).
+$pkgId = Get-NextPackageId $root
+Set-Content (Join-Path $stage 'pacote.txt') @(
+    "pacote #$($pkgId.Substring(1))",
+    "montado: $(Get-Date -Format 'yyyy-MM-dd HH:mm')",
+    "commit: $commit$dirty",
+    ("apps: " + (($apps | ForEach-Object { $_.ToLower() }) -join ', '))
+) -Encoding ascii
 $lines = @("# imagem local do cartao LeanOS - commit $commit$dirty - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
 $files = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -ne 'MANIFEST.txt' } | Sort-Object FullName
 foreach ($f in $files) {
@@ -111,8 +120,9 @@ foreach ($f in $files) {
     $lines += ('{0,9}  {1}  {2}' -f $f.Length, $h.Substring(0, 16), $rel)
 }
 Set-Content (Join-Path $stage 'MANIFEST.txt') $lines -Encoding ascii
+Write-PackageHistory $root $stage $pkgId @($apps | ForEach-Object { $_.ToLower() }) $useDeck
 
 $total = ($files | Measure-Object Length -Sum).Sum
-Write-Host ("Imagem local pronta: out\sdroot ({0} arquivos, {1:N0} bytes, commit {2}{3})" -f $files.Count, $total, $commit, $dirty)
+Write-Host ("Pacote #{4}: imagem local pronta em out\sdroot ({0} arquivos, {1:N0} bytes, commit {2}{3}). Historico: historico\HISTORICO.md" -f $files.Count, $total, $commit, $dirty, $pkgId.Substring(1))
 Write-Host 'Para gravar no cartao: .\scripts\sd-install.ps1 -Drive D:  (use -DryRun para so ver o que mudaria)'
 } finally { $lock.ReleaseMutex() }

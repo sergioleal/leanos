@@ -15,6 +15,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'historico.ps1')   # registra no historico o que foi gravado
 $d = $Drive.TrimEnd('\') + '\'
 
 if (-not (Test-Path (Join-Path $d 'start4.elf')) -and -not (Test-Path (Join-Path $d 'bcm2712-rpi-500.dtb'))) {
@@ -138,5 +139,6 @@ $prefix = if ($DryRun) { '[dry-run] ' } else { '' }
 Write-Host ("{0}{1} copiado(s), {2} igual(is), {3} removido(s)." -f $prefix, $changed, $same, $removed)
 if (-not $DryRun) {
     Write-Host "Pronto: LeanOS atualizado em $d. Use Ejetar antes de tirar o cartao."
+    Write-InstallHistory $root (Join-Path $root 'out\sdroot') $d $changed $same $removed
 }
 } finally { $lock.ReleaseMutex() }
