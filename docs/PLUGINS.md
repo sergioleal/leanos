@@ -266,3 +266,49 @@ cores medida no R2.7.
    os usados viram plugins LOSP agora; o resto fica fora do modo LeanOS por enquanto.
 5. **Onde ficam os `.plg`:** em `/plugins` na FAT (instalados com o SO, como hoje) ou dentro do pacote em
    `/dados` (a versão certa viaja com a música). Recomendo dentro do pacote, com `/plugins` só para os de teste.
+
+## 8. Instrumentos MIDI, SoundFont e backing de áudio (plano, 2026-12-01)
+
+O usuário usa os três: **SoundFont GM**, **VST comercial** e **backing de áudio**. O que cada um vira no LeanOS:
+
+| Origem | Dá para trazer? | Como | Onde fica |
+|---|---|---|---|
+| **Backing de áudio** | **Sim, é o mais simples e o de maior valor** | Arquivos **WAV PCM 48 kHz** (16 ou 24 bits, estéreo ou mono). Tocados pelo `rig` junto com a guitarra, ligados por D6/MIDI | `/dados/<pacote>/backing/*.wav` |
+| **SoundFont GM (.sf2)** | **Sim**, com trabalho (precisa de MIDI nos plugins) | Plugin LOSP "sintetizador SF2" (instrumento com entrada MIDI), em Rust, polifônico, com envelopes e filtro básico | `/dados/<pacote>/soundfonts/*.sf2` |
+| **VST comercial** | **O binário não roda** (é código x86 de Windows, com interface gráfica) | Três saídas: **renderizar** a parte para WAV (vira backing); **amostrar** o instrumento nota a nota e montar um SoundFont/sampler (só para uso pessoal, conforme a licença); ou trocar por **NAM + IR** (guitarra/amp) | WAV em `backing/`, amostras em `soundfonts/` |
+
+### 8.1 Backing de áudio (primeiro)
+
+- **Formato:** WAV PCM 16 ou 24 bits a 48 kHz. O PluginBoard converte (e reamostra se vier 44,1 kHz) ao gerar o pacote.
+- **Como toca:** a música inteira é **pré-carregada na RAM** durante a música anterior (3 min estéreo 24 bits ≈ 52 MB; 16 bits ≈ 35 MB; o Pi 500 tem 8 GB), então a velocidade do cartão só afeta o tempo de carga, não a execução.
+- **Velocidade do `/dados`:** ~5 MiB/s hoje, ~10 MiB/s esperado: uma música de 52 MB carrega em ~5 a 10 s. Para tocar direto do cartão (streaming, sem pré-carga): estéreo 48 kHz 24 bits = 288 KB/s por trilha (cerca de **17 trilhas** a 5 MiB/s, 35 a 10 MiB/s); 16 bits = 192 KB/s (26 e 52 trilhas). Na prática, até **8 trilhas estéreo em streaming** com folga, ou qualquer número se pré-carregar.
+- **No pacote:** instrução nova `backing <arquivo.wav> [level=<dB>] [start=<midi>]`, com início/parada por MIDI ou D6. Exige no `rig` uma **saída estéreo** (hoje o mesmo sinal mono vai aos dois lados) e uma mistura (guitarra centralizada + backing).
+- Decodificadores: só WAV no começo; FLAC depois (sem perda e menor); MP3/OGG só se for preciso.
+
+### 8.2 SoundFont GM
+
+- **ABI nova (LOSP v2):** entrada de eventos MIDI com posição na amostra (`LospMidiEvent { offset, status, d1, d2 }`), sinalizador "instrumento" (sem entrada de áudio) e saída estéreo.
+- **Sintetizador SF2:** ler o RIFF `.sf2` (presets, instrumentos, amostras), reproduzir com interpolação, envelope ADSR, filtro passa-baixas, loops, 32 a 64 vozes. O **SF3** (amostras comprimidas) fica para depois.
+- **Memória e carga:** um GM pequeno (6 a 30 MB) carrega em segundos; um grande (200 MB ou mais) leva dezenas de segundos a 5 MiB/s: carregar na pré-carga do pacote, nunca durante a música.
+- **Roteamento:** `instrument com.leanos.sf2 sf=soundfonts/x.sf2 bank=0 program=0 channel=1 level=-6` no board; as notas vêm do KeyStep ou de um arquivo MIDI (SMF), e a mistura é a mesma do backing.
+- **Custo de CPU:** bem menor que o NAM (reprodução de amostras); a medir.
+
+### 8.3 VST comercial
+
+Nada do binário vem. O PluginBoard (Windows) passa a oferecer, só para o que o usuário possui:
+1. **Renderizar para WAV:** tocar uma sequência MIDI pelo VST e gravar (bounce) para usar como backing.
+2. **Amostrar o instrumento:** tocar cada nota (e camadas de intensidade) pelo VST, gravar e montar um `.sf2`/sampler para o synth do item 8.2.
+Instrumentos com sons muito dinâmicos (sintetizadores com modulação ao vivo) ficam como backing renderizado.
+
+### 8.4 Ordem de implementação
+
+1. **Backing de áudio** (menor esforço, maior valor, sem mudar a ABI): saída estéreo no `rig`, pré-carga, instrução `backing`, conversão no PluginBoard.
+2. **Instrumento SoundFont** (ABI v2 com MIDI, sintetizador SF2, instrução `instrument`).
+3. **Ferramentas de renderização/amostragem do VST** no PluginBoard (lado do Windows).
+
+### 8.5 O que preciso do usuário
+
+- **Backing:** quantas trilhas (stems) por música, duração típica, estéreo ou mono, e um ou dois arquivos de exemplo; como quer disparar (tecla do D6 ou MIDI) e se precisa de click/tempo.
+- **SoundFont:** o(s) arquivo(s) `.sf2` e o tamanho, quais programas GM usa, quantas notas simultâneas, se o MIDI vem ao vivo (KeyStep) ou de arquivos `.mid`.
+- **VST:** o nome de cada VST comercial e o que ele toca (pad, piano, cordas...), para decidir entre renderizar e amostrar.
+- **Saída:** se quer saída **estéreo** (instrumentos e backing) em vez do mono duplicado de hoje.
