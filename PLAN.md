@@ -399,14 +399,14 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
-- **R2.11 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
+- **R2.13 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
   edita no meio da linha (cursor sem apagar no console: SO/SI + `\x10`/`\x11`), tem `>`/`>>` para comandos internos
   (`ulib::redirect`), `jobs`/`wait`/`fg` (`ulib::util::try_wait`) e `date`; relógio por software (`src/clock.rs`,
   syscall `state` ops 4/5, hora guardada em `/state/clock.bin`) e as entradas novas do FAT levam a data/hora.
   O fc marca vários arquivos (Insert/Espaço, `*`) com cópia/mover/apagar em lote e barra de progresso. Convenção
   de teclas dos apps no `user/APPS.md`. `qemu-apps-test.ps1 -Only demo|reboot|virt` roda só uma fase.
   Pendente: RTC de verdade, pipe (`|`) e redirecionar programas de `/bin`.
-- **R2.10 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
+- **R2.12 Nomes minúsculos e case sensitive, como no Unix** (2026-11-30, QEMU ok; falta o Pi real): o FAT32 do kernel
   lê e grava **nomes longos (VFAT)** (até 255 caracteres, caixa preservada; nomes 8.3 de uma caixa só usam os flags NT
   como o Windows) e compara os nomes **iguais**: `Leia.txt`, `leia.txt` e `LEIA.TXT` são três arquivos. Tudo do SO ficou
   minúsculo: `/bin/<nome>`, `/lib/<nome>`, `/state/<nome>.bin`, `/init.sh`, `/dados`, `scr00001.bmp`, e o initramfs, o
