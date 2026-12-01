@@ -144,8 +144,10 @@ pub fn begin() -> Result<usize, &'static str> {
     let total = bmp_size(w, h);
     let owner = crate::task::current_id();
     // Prefere o /dados (exFAT, o resto do cartão): /dados/capturas/scrNNNNN.bmp. Sem ele (ou cheio), a raiz da FAT.
-    if fs::create_begin_in(owner, "/dados/capturas", "scr", "bmp", total).is_ok() {
-        return Ok(total);
+    match fs::create_begin_in(owner, "/dados/capturas", "scr", "bmp", total) {
+        Ok(_) => return Ok(total),
+        Err(e) if fs::dados_montado() => crate::println!("screenshot: /dados/capturas indisponivel ({e}); gravando na raiz da FAT"),
+        Err(_) => {}
     }
     fs::create_begin(owner, "scr", "bmp", total).map_err(|e| {
         set_error(e);

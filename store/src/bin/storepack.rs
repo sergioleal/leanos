@@ -6,6 +6,8 @@
 //! storepack verify <arquivo.pkg>
 //! storepack import <pasta-de-dados-do-vstboard> <saida.pkg> [--setlist arq.setlist.toml] [--com-estado]
 //! storepack write  <alvo> <setores> <arquivo.pkg> [--base-setor N] [--formata] [--meia N] [--dry]
+//! storepack mkexfat <img> <setor-inicial> <setores> [spc_shift=3] [rotulo=DADOS]   (imagem de TESTE/QEMU)
+//! storepack exfat  <img> <setor-inicial> <setores> ls|cat|uso [/caminho]            (le uma particao exFAT)
 //! storepack region <saida.img> <arquivo.pkg> [pkg_mib=512] [log_metade_setores=32768]
 //! ```
 //! `write` grava a região em `<alvo>` (arquivo de imagem ou \.\PhysicalDriveN), a partir do setor
@@ -15,6 +17,7 @@
 
 use leanos_store::block::{BlockDev, SETOR};
 use leanos_store::log::Log;
+use leanos_store::exfat::{ExFat, formatar};
 use leanos_store::pkg::{Package, build};
 use leanos_store::region::Layout;
 use leanos_store::vstboard;
@@ -167,6 +170,56 @@ fn main() {
             Package::parse(&lido).map_err(|e| format!("{e:?}"))?.verify().map_err(|e| format!("{e:?}"))?;
             Log::open(&mut d, l.log_lba, l.log_half).map_err(|e| format!("log nao abre: {e:?}"))?;
             println!("ok: pacote de {} bytes gravado e conferido; log abre.", bytes.len());
+            Ok(())
+        }
+        "mkexfat" if a.len() >= 5 => {
+            // Formata uma particao exFAT MINIMA dentro de uma imagem (QEMU) e a registra na tabela MBR.
+            let (ini, n): (u64, u64) = (a[3].parse().map_err(|_| "inicio invalido")?, a[4].parse().map_err(|_| "tamanho invalido")?);
+            let spc: u32 = a.get(5).and_then(|x| x.parse().ok()).unwrap_or(3);
+            let rotulo = a.get(6).map(|x| x.as_str()).unwrap_or("DADOS");
+            let f = fs::OpenOptions::new().read(true).write(true).open(&a[2]).map_err(|e| format!("{}: {e}", a[2]))?;
+            let total = ini + n;
+            if f.metadata().map_err(|e| e.to_string())?.len() < total * SETOR as u64 {
+                f.set_len(total * SETOR as u64).map_err(|e| e.to_string())?;
+            }
+            let mut d = FileDev { f, n: total, base: 0 };
+            formatar(&mut d, ini, n, spc, rotulo).map_err(|e| format!("{e:?}"))?;
+            let mut mbr = [0u8; SETOR];
+            d.read(0, &mut mbr).map_err(|e| format!("{e:?}"))?;
+            let slot = (0..4).find(|i| mbr[446 + i * 16 + 4] == 0).ok_or("MBR sem entrada livre")?;
+            let e = 446 + slot * 16;
+            mbr[e + 4] = 0x07;
+            mbr[e + 8..e + 12].copy_from_slice(&(ini as u32).to_le_bytes());
+            mbr[e + 12..e + 16].copy_from_slice(&(n as u32).to_le_bytes());
+            mbr[510] = 0x55;
+            mbr[511] = 0xAA;
+            d.write(0, &mbr).map_err(|e| format!("{e:?}"))?;
+            println!("{}: particao {} exFAT {:?} em {ini} ({} MiB)", a[2], slot + 1, rotulo, n / 2048);
+            Ok(())
+        }
+        "exfat" if a.len() >= 6 => {
+            let (ini, n): (u64, u64) = (a[3].parse().map_err(|_| "inicio invalido")?, a[4].parse().map_err(|_| "tamanho invalido")?);
+            let f = fs::OpenOptions::new().read(true).open(&a[2]).map_err(|e| format!("{}: {e}", a[2]))?;
+            let d = FileDev { f, n: ini + n, base: 0 };
+            let mut v = ExFat::mount(d, ini).map_err(|e| format!("nao monta como exFAT: {e:?}"))?;
+            let caminho = a.get(6).map(|x| x.as_str()).unwrap_or("");
+            match a[5].as_str() {
+                "ls" => {
+                    for e in v.listar(caminho).map_err(|e| format!("{e:?}"))? {
+                        println!("{:>10}  {}{}", e.tam, e.nome, if e.dir { "/" } else { "" });
+                    }
+                }
+                "cat" => {
+                    let e = v.buscar(caminho).map_err(|e| format!("{e:?}"))?.ok_or("nao encontrado")?;
+                    let dados = v.ler_arquivo(&e).map_err(|e| format!("{e:?}"))?;
+                    std::io::stdout().write_all(&dados).map_err(|e| e.to_string())?;
+                }
+                "uso" => {
+                    let (livres, total) = v.uso().map_err(|e| format!("{e:?}"))?;
+                    println!("{livres} clusters livres de {total} ({} KiB cada), rotulo {:?}", v.bytes_por_cluster() / 1024, v.label());
+                }
+                _ => uso(),
+            }
             Ok(())
         }
         "region" if a.len() >= 4 => {

@@ -66,6 +66,29 @@ Isso valida contra o verificador do Windows o que o driver grava (entradas de di
 nomes longos) num volume formatado pelo próprio Windows. Não cobre corte de energia no meio de uma gravação (só nos testes
 do host) nem cartões acima de 29 GB (o endereçamento de 2 TB foi testado só no host).
 
+## Gravação em etapas e `df` por volume
+
+* **Gravação em etapas** (`create_begin` / `create_step` / `create_finish`, usada pelo screenshot): o arquivo NÃO fica
+  inteiro na RAM; o chamador fornece os bytes por pedaços (até 64 KiB) por um `fill(deslocamento, buffer)`.
+  `fs::create_begin_in(dono, pasta, prefixo, ext, tamanho)` escolhe o volume pela pasta: `"/dados/capturas"` grava no exFAT
+  (a pasta é criada se faltar; o nome é `<prefixo>NNNNN.<ext>`, NNNNN = maior número da pasta + 1), `""`/`"/"` a raiz da FAT
+  de boot (`create_begin` continua igual). No exFAT os clusters são reservados no bitmap já no `begin` (o tamanho tem de
+  ser conhecido) e devolvidos se a gravação for descartada (outro `begin` do mesmo processo, `create_abort`, erro num
+  passo ou `finish` com o arquivo incompleto). O arquivo só aparece no diretório em `finish`: um corte antes disso
+  deixa apenas clusters marcados sem dono, nunca um arquivo pela metade (testado cortando em cada setor).
+  No driver: `comecar_numerado` / `comecar`, `escrever_pedaco`, `concluir`, `abortar`.
+* **Screenshots** vão para `/dados/capturas/scrNNNNN.bmp` quando o `/dados` está montado (senão, para a raiz da FAT,
+  como antes; o kernel avisa no serial se o `/dados` existe mas a reserva falhou).
+* **`df` por volume:** `fs::usage_kib_at(caminho)`; `SYS_FS` ops 4 (livre) e 5 (total) aceitam um caminho em x1,x2
+  (sem caminho, a FAT de boot, como antes); `ulib::fs::free_kib_at(path)` / `total_kib_at(path)`. O `fc` mostra o espaço do
+  volume do painel ativo (atualiza ao trocar de painel com Tab). No exFAT usa a contagem de clusters livres em cache:
+  não lê o cartão.
+
+**Teste no QEMU** (sem cartão real): `storepack mkexfat <img> <setor-inicial> <setores>` acrescenta uma partição exFAT
+mínima (formatador próprio, só para testes) a uma imagem de cartão simulado, e `storepack exfat <img> <ini> <setores>
+ls|cat|uso [/caminho]` confere o resultado no PC. Imagem usada: FAT32 de 64 MiB (`make-sd-image.ps1`) + exFAT de 64 MiB em
+128 MiB (o QEMU exige potência de 2), rodando `qemu-test.ps1 -Features demo_deck -SdImage <img>`.
+
 ## Corte de energia durante uma gravação
 
 Arquivos parados no disco não correm risco; só existe risco DURANTE uma gravação. **Uma queda de energia enquanto um
@@ -78,10 +101,11 @@ log append-only para presets (foram implementados e retirados a pedido; o log do
 
 ## Testes
 
-`cd store; cargo test` (host): `tests/exfat.rs` (10 testes: volume inválido, listar/ler/criar tamanhos de 0 a 100 KB,
-nomes longos, pastas aninhadas, substituir/apagar/espaço devolvido, renomear/mover, 450 arquivos com crescimento de
-pasta, fragmentação, volume acima de 2 TiB com cluster de 128 KiB, queda de energia em cada setor, com um `fsck`
-independente). Também compila para `aarch64-unknown-none-softfloat` (`--no-default-features --features alloc`).
+`cd store; cargo test` (host): `tests/exfat.rs` (18 testes: volume inválido, listar/ler/criar tamanhos de 0 a 100 KB,
+nomes longos, nomes case sensitive, pastas aninhadas, substituir/apagar/espaço devolvido, renomear/mover, 450 arquivos com
+crescimento de pasta, fragmentação, volume acima de 2 TiB com cluster de 128 KiB, leitura por faixa (sem reler o
+diretório), cache de busca, escrita em etapas (numeração, abortar, incompleto, fragmentado) e queda de energia em CADA setor
+(escrita comum e em etapas), com um `fsck` independente). Também compila para `aarch64-unknown-none-softfloat` (`--no-default-features --features alloc`).
 
 ## O que sobrou do desenho anterior (região crua)
 
@@ -126,4 +150,4 @@ energia, o log pode ir para um arquivo dentro do `/dados`.
    (tamanho em 64 bits), e `ulib::fs::{read_at, stat64, Reader}` (`Reader::open`, `seek`, `read`, `read_exact_at`). No `/dados`
    lê só o necessário e o arquivo pode passar de 4 GiB; no FAT32 de boot lê o prefixo até `offset + len` (limite de 16 MiB).
 4. Escrever em `/dados` pelo Pi (presets) e abrir no Windows com `chkdsk` para validar a conformidade.
-5. `usage_kib` e gravação em etapas para `/dados`.
+5. ~~`usage_kib` e gravação em etapas para `/dados`~~ FEITO (seção acima).

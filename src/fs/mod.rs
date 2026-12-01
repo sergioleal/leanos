@@ -106,13 +106,15 @@ pub fn init_dados() -> String {
                 let (livres, total) = v.uso().unwrap_or((0, 0));
                 let kib = v.bytes_por_cluster() / 1024;
                 let desc = format!(
-                    "/DADOS exFAT {:?}, {} GiB ({} GiB livres), clusters de {} KiB",
+                    "/{NOME_DADOS} exFAT {:?}, {} ({} livres), clusters de {} KiB",
                     v.label(),
-                    (total * kib) >> 20,
-                    (livres * kib) >> 20,
+                    tamanho_curto(total * kib),
+                    tamanho_curto(livres * kib),
                     kib
                 );
                 DADOS.lock(|d| *d = Some(v));
+                #[cfg(feature = "demo_etapas")]
+                autoteste_etapas();
                 return desc;
             }
             Err(e) => return format!("particao 0x07 em {lba} nao monta como exFAT ({e:?})"),
@@ -158,6 +160,82 @@ static JOB: SpinLock<Option<(u64, Job)>> = SpinLock::new(None);
 /// pertence a um processo que já morreu.
 fn job_owner() -> Option<u64> {
     JOB.lock(|j| j.as_ref().map(|(o, _)| *o))
+}
+
+/// Autoteste (feature `demo_etapas`, só no QEMU): gravação em etapas, abortar, leitura por faixa e `df` no /dados.
+/// Imprime linhas "ETAPAS ok/FALHOU: ..." no serial.
+#[cfg(feature = "demo_etapas")]
+fn autoteste_etapas() {
+    use crate::println;
+    fn pad(off: usize, i: usize) -> u8 {
+        ((off + i) as u8).wrapping_mul(13) ^ 0x5A
+    }
+    fn confere(c: bool, msg: &str) {
+        println!("ETAPAS {}: {msg}", if c { "ok" } else { "FALHOU" });
+    }
+    let owner = 1;
+    let df0 = usage_kib_at("/dados/x");
+    println!("ETAPAS df: /dados {:?}  /(FAT) {:?}", df0, usage_kib_at("/"));
+    confere(df0.is_ok(), "df do /dados");
+    for (i, tam) in [300_000usize, 70_000, 5].into_iter().enumerate() {
+        let nome = create_begin_in(owner, "/dados/capturas", "scr", "bmp", tam);
+        confere(nome.as_deref() == Ok(&alloc::format!("scr{:05}.bmp", i + 1)[..]), &alloc::format!("create_begin_in -> {nome:?}"));
+        let mut passos = 0;
+        let mut maior = 0;
+        loop {
+            let r = create_step(owner, &mut |off, buf| {
+                maior = maior.max(buf.len());
+                for (k, b) in buf.iter_mut().enumerate() {
+                    *b = pad(off, k);
+                }
+            });
+            passos += 1;
+            match r {
+                Ok((feito, total)) if feito >= total => break,
+                Ok(_) => {}
+                Err(e) => {
+                    confere(false, &alloc::format!("create_step: {e}"));
+                    break;
+                }
+            }
+        }
+        confere(maior <= 64 * 1024, &alloc::format!("{passos} etapas de ate {maior} bytes (tam {tam})"));
+        let n = create_finish(owner);
+        confere(n == Ok(i as u32 + 1), &alloc::format!("create_finish -> {n:?}"));
+        let caminho = alloc::format!("/dados/capturas/scr{:05}.bmp", i + 1);
+        match read_file(&caminho) {
+            Ok(d) => confere(d.len() == tam && d.iter().enumerate().all(|(k, &b)| b == pad(0, k)), &alloc::format!("conteudo de {caminho} ({} bytes)", d.len())),
+            Err(e) => confere(false, &alloc::format!("ler {caminho}: {e}")),
+        }
+        if tam > 130_000 {
+            let mut b = [0u8; 1000];
+            let lidos = read_at(&caminho, 123_457, &mut b);
+            confere(lidos == Ok(1000) && b.iter().enumerate().all(|(k, &x)| x == pad(123_457, k)), "read_at(123457, 1000)");
+        }
+    }
+    // Abortar devolve os clusters.
+    let antes = usage_kib_at("/dados/x").map(|u| u.0).unwrap_or(0);
+    let r = create_begin_in(owner, "/dados/capturas", "scr", "bmp", 200_000);
+    let reservado = usage_kib_at("/dados/x").map(|u| u.0).unwrap_or(0);
+    let _ = create_step(owner, &mut |_, b| b.fill(1));
+    create_abort(owner);
+    let depois = usage_kib_at("/dados/x").map(|u| u.0).unwrap_or(0);
+    confere(r.is_ok() && reservado < antes && depois == antes, &alloc::format!("abortar: livre {antes} -> {reservado} -> {depois} KiB"));
+    match list_dir("/dados/capturas") {
+        Ok(l) => {
+            confere(l.len() == 3, &alloc::format!("{} arquivos em /dados/capturas", l.len()));
+            for e in l {
+                println!("ETAPAS   {} {} bytes", e.name, e.size);
+            }
+        }
+        Err(e) => confere(false, &alloc::format!("list_dir: {e}")),
+    }
+    println!("ETAPAS fim");
+}
+
+/// O /dados (exFAT) está montado?
+pub fn dados_montado() -> bool {
+    DADOS.lock(|d| d.is_some())
 }
 
 /// Descarta um job parado (do próprio processo recomeçando, ou de quem já saiu); falha se OUTRO processo vivo
@@ -451,6 +529,24 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, &'static str> {
         return Ok(l);
     }
     list_dir_fat(path)
+}
+
+/// Listagem para o `ls` e o Tab do shell: igual a `list_dir`, mas em /bin e /lib junta os programas e
+/// bibliotecas EMBUTIDOS no kernel (que rodam mesmo que o cartão não os tenha, ou que a pasta do cartão
+/// ainda tenha outro nome): o que aparece em /bin é o que dá para executar.
+pub fn list_dir_runnable(path: &str) -> Result<Vec<DirEntry>, &'static str> {
+    let table = match path.trim_matches('/') {
+        "bin" => initramfs::FILES,
+        "lib" => initramfs::LIBS,
+        _ => return list_dir(path),
+    };
+    let mut l = list_dir(path).unwrap_or_default();
+    for (name, data) in table {
+        if !l.iter().any(|e| e.name == *name) {
+            l.push(DirEntry { name: (*name).into(), is_dir: false, cluster: 0, size: data.len() as u32 });
+        }
+    }
+    Ok(l)
 }
 
 fn list_dir_fat(path: &str) -> Result<Vec<DirEntry>, &'static str> {
