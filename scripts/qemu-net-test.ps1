@@ -40,6 +40,10 @@ try {
         if ($serial.Contains($c[1])) { Write-Host ("  ok     " + $c[0]) }
         else { Write-Host ("  FALTA  " + $c[0] + "  (esperado: " + $c[1] + ")"); $bad++ }
     }
+    # O texto da pilha tem de chegar inteiro (a /lib/net lia so 96 bytes e cortava as linhas eth* no Pi).
+    $mb = [regex]::Match($serial, 'INFO info_bytes_dhcp: (\d+) bytes')
+    if ($mb.Success -and [int]$mb.Groups[1].Value -gt 96) { Write-Host ("  ok     texto da pilha inteiro (" + $mb.Groups[1].Value + " bytes)") }
+    else { Write-Host '  FALTA  texto da pilha com mais de 96 bytes (info_bytes_dhcp)'; $bad++ }
     if ($serial -match 'panic') { Write-Host '  FALHA  panic na saida'; $bad++ }
 } finally {
     Stop-Process $server -Force -ErrorAction SilentlyContinue

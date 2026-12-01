@@ -199,6 +199,11 @@ impl Nic for VirtioNet {
         self.mac
     }
 
+    fn status(&self) -> alloc::string::String {
+        alloc::format!("virtio.filas=rx usados {} tx livres {}
+", self.rx.last_used, self.tx_free.len())
+    }
+
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize> {
         let (id, len) = self.rx.pop_used()?;
         let n = len.saturating_sub(HDR).min(buf.len()).min(BUF - HDR);

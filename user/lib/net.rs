@@ -193,7 +193,7 @@ extern "C" fn open() -> u32 {
     if s.open {
         return 1;
     }
-    let mut info = [0u8; 96];
+    let mut info = [0u8; 256];
     let Some(n) = sys_info(&mut info) else { return 0 };
     let Some(mac) = core::str::from_utf8(&info[..n]).ok().and_then(parse_mac) else { return 0 };
     if !sys_open() {
@@ -331,7 +331,9 @@ extern "C" fn info(buf: *mut u8, len: usize) -> usize {
     use core::fmt::Write;
     let buf = unsafe { core::slice::from_raw_parts_mut(buf, len) };
     let mut out = Out { buf, len: 0 };
-    let mut raw = [0u8; 96];
+    // O texto do kernel (placa, MAC e as linhas eth* do driver do Pi) passa de 300 bytes: com 96 as linhas
+    // eth.* saíam cortadas no meio (bug visto no 1º teste real no Pi, pacote #0039).
+    let mut raw = [0u8; 1024];
     if let Some(n) = sys_info(&mut raw) {
         let _ = out.write_str(core::str::from_utf8(&raw[..n]).unwrap_or(""));
     }

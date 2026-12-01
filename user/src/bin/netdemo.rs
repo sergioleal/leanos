@@ -568,14 +568,26 @@ fn selftest(dir: &str, http_arg: Option<&str>) {
         let info = raw_info.as_str();
         r.info("placa", kv(info, "placa").unwrap_or("?"));
         r.info("mac", kv(info, "mac").unwrap_or("?"));
+        {
+            // O texto da pilha passa de 96 bytes no Pi: se vier cortado, o teste acusa em vez de enganar.
+            let mut n = Text::<24>::new();
+            let _ = core::fmt::Write::write_fmt(&mut n, format_args!("{} bytes", info.len()));
+            r.info("info_bytes", n.as_str());
+        }
         let mut link_ok = !has_eth; // sem driver `eth*` (virtio) o link é do hospedeiro
         if has_eth {
             let gem = kv(info, "eth.gem").unwrap_or("");
-            match word_after(gem, "MID ").and_then(|m| u32::from_str_radix(m.trim_start_matches("0x"), 16).ok()) {
-                Some(m) if m != 0 && m != 0xFFFF_FFFF => r.ok("gem_responde", word_after(gem, "MID ").unwrap_or("")),
-                _ => r.fail("gem_responde", "a GEM nao respondeu no barramento do RP1 (relogio/reset)"),
+            if !gem.contains("MID ") {
+                r.fail("gem_responde", "a linha eth.gem esta ausente ou cortada no info.txt (bug do texto, nao do hardware)");
+            } else {
+                match word_after(gem, "MID ").and_then(|m| u32::from_str_radix(m.trim_start_matches("0x"), 16).ok()) {
+                    Some(m) if m != 0 && m != 0xFFFF_FFFF => r.ok("gem_responde", word_after(gem, "MID ").unwrap_or("")),
+                    _ => r.fail("gem_responde", "a GEM nao respondeu no barramento do RP1 (relogio/reset)"),
+                }
             }
-            if gem.contains("PHY None") || gem.is_empty() {
+            if !gem.contains("PHY ") {
+                r.fail("phy_responde", "a linha eth.gem esta cortada: nao da para ler o PHY");
+            } else if gem.contains("PHY None") {
                 r.fail("phy_responde", "nenhum PHY respondeu no MDIO (ETH_RST_N = GPIO 32 do RP1?)");
             } else {
                 r.ok("phy_responde", "");
@@ -610,6 +622,9 @@ fn selftest(dir: &str, http_arg: Option<&str>) {
             let _ = core::fmt::Write::write_fmt(&mut tmp, format_args!("{t_dhcp} ms"));
             r.ok("dhcp", tmp.as_str());
             r.info("ip", kv(info, "ip").unwrap_or("?"));
+            let mut nb = Text::<24>::new();
+            let _ = core::fmt::Write::write_fmt(&mut nb, format_args!("{} bytes", info.len()));
+            r.info("info_bytes_dhcp", nb.as_str());
             r.info("gateway", kv(info, "gw").unwrap_or("(nenhum)"));
             r.info("dns_servidor", kv(info, "dns").unwrap_or("(nenhum)"));
         } else {
