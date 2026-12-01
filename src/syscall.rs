@@ -52,7 +52,9 @@ pub const SYS_DISPLAY: u64 = 22;
 /// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo; 10 lê por faixa
 /// (path x1,x2; buffer x3 + tamanho x4; deslocamento x5): retorna os bytes lidos (0 = fim do arquivo),
 /// sem limite de tamanho do arquivo (o kernel lê em pedaços de 32 KiB); 11 como o 8, mas com o
-/// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB).
+/// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB); 12 grava com segurança
+/// contra corte de energia (path x1,x2; dados x3,x4, até 60 KiB): `.tmp`, conferência, `.bak` do anterior e
+/// rename (só no /dados); 13 recupera as sobras de uma gravação segura interrompida (path x1,x2).
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
@@ -522,6 +524,20 @@ fn sys_fs(f: &TrapFrame) -> u64 {
                 Ok((size, dir)) => size as u64 | if dir { 1 << 60 } else { 0 },
                 Err(e) => fail(e),
             },
+            None => fail("caminho invalido"),
+        },
+        12 => {
+            let (ptr, len) = (x[3] as usize, x[4] as usize);
+            match p1 {
+                Some(p) if len <= 60 * 1024 && user_ok(f, ptr, len, false) => {
+                    let data = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+                    done(fs::write_file_seguro(&p, data))
+                }
+                _ => fail("caminho ou dados invalidos"),
+            }
+        }
+        13 => match p1 {
+            Some(p) => done(fs::recuperar_gravacao(&p)),
             None => fail("caminho invalido"),
         },
         11 => match p1 {

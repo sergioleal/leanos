@@ -956,6 +956,64 @@ impl<D: BlockDev> ExFat<D> {
         Ok(())
     }
 
+    // ------------------------------------------------------------------ gravação segura
+
+    /// Grava `dados` em `caminho` sem nunca perder o conteúdo anterior por causa de um corte de energia:
+    /// 1. escreve `caminho.tmp` (dados + FAT/bitmap primeiro, entradas do diretório por último) e LÊ DE VOLTA;
+    /// 2. se já existe `caminho`, guarda-o como `caminho.bak` (o `.bak` velho é descartado);
+    /// 3. renomeia `caminho.tmp` para `caminho`.
+    /// Num corte, o pior caso é perder SÓ esta gravação: o anterior continua em `caminho` ou em `caminho.bak`
+    /// (veja `recuperar`, chamada no início de cada gravação e ao abrir). Os outros arquivos nunca são tocados.
+    pub fn gravar_seguro(&mut self, caminho: &str, dados: &[u8]) -> Result<(), Error> {
+        self.recuperar(caminho)?;
+        let (tmp, bak) = (alloc::format!("{caminho}.tmp"), alloc::format!("{caminho}.bak"));
+        self.criar_arquivo(&tmp, dados)?;
+        // Confere o que foi gravado antes de mexer no definitivo.
+        let conferido = match self.buscar(&tmp)? {
+            Some(e) => self.ler_arquivo(&e).map(|l| l == dados).unwrap_or(false),
+            None => false,
+        };
+        if !conferido {
+            let _ = self.apagar(&tmp);
+            return Err(Error::Crc);
+        }
+        if self.buscar(caminho)?.is_some() {
+            if self.buscar(&bak)?.is_some() {
+                self.apagar(&bak)?;
+            }
+            self.renomear(caminho, &bak)?;
+        }
+        self.renomear(&tmp, caminho)
+    }
+
+    /// Conserta as sobras de uma `gravar_seguro` interrompida por um corte de energia (idempotente; barata:
+    /// três buscas). Chame ao abrir um arquivo gravado com `gravar_seguro`, ou no boot para os seus caminhos.
+    pub fn recuperar(&mut self, caminho: &str) -> Result<(), Error> {
+        self.invalida();
+        let (tmp, bak) = (alloc::format!("{caminho}.tmp"), alloc::format!("{caminho}.bak"));
+        let d = self.buscar_sem_cache(caminho)?;
+        let b = self.buscar_sem_cache(&bak)?;
+        let t = self.buscar_sem_cache(&tmp)?;
+        // Rename `caminho` -> `.bak` interrompido: os dois nomes apontam para os MESMOS dados. Tira só o
+        // nome do `.bak` (sem liberar os clusters, que o `caminho` ainda usa).
+        if let (Some(d), Some(b)) = (&d, &b) {
+            if d.primeiro >= 2 && d.primeiro == b.primeiro {
+                self.marca_apagada(b)?;
+            }
+        }
+        match (&d, &t) {
+            // Rename `.tmp` -> `caminho` interrompido: o mesmo dado sob dois nomes. Tira só o nome do `.tmp`.
+            (Some(d), Some(t)) if d.primeiro >= 2 && d.primeiro == t.primeiro => self.marca_apagada(t)?,
+            // Sobra de uma gravação que não chegou a trocar: o definitivo é o anterior e continua valendo.
+            (Some(_), Some(t)) => self.remove_entrada(t)?,
+            // O definitivo já virou `.bak` mas o novo ainda não foi promovido: promove.
+            (None, Some(_)) => self.renomear_i(&tmp, caminho)?,
+            _ => {}
+        }
+        self.invalida();
+        Ok(())
+    }
+
     /// Marca o conjunto de entradas como não usado (bit 7 limpo).
     fn marca_apagada(&mut self, e: &Entrada) -> Result<(), Error> {
         let bytes = self.dir_bytes(&e.pai)?;
