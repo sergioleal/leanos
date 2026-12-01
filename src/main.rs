@@ -14,6 +14,8 @@ mod fs;
 mod gfx;
 mod input;
 mod net;
+#[cfg(feature = "rig_kernel")]
+mod rigk;
 mod irq;
 mod mm;
 mod screenshot;
@@ -140,6 +142,10 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
         drivers::deck_d6::mark_present();
         task::spawn_kernel("deck-demo", drivers::deck_d6::demo_thread, 0);
     }
+    // kernel-rig v0: sem poll de teclado/MIDI/D6; so a thread de audio e a de medida (src/rigk.rs).
+    #[cfg(feature = "rig_kernel")]
+    rigk::start();
+    #[cfg(not(feature = "rig_kernel"))]
     if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
@@ -148,7 +154,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     // quando ele termina (tecla Menu), cai no menu como sempre. Sem o arquivo, tudo como antes.
     let mut front = if read_autostart().is_some() { Front::Auto } else { Front::Menu };
     #[cfg(feature = "rig_kernel")]
-    println!("Sistema    : KERNEL-RIG (enxuto: boot direto no rig; sem rede; o shell cobre a saida do rig)");
+    println!("Sistema    : KERNEL-RIG v0 (so audio USB + medida de ida e volta; sem rede, MIDI, teclado/D6, DSP e processos)");
+    // kernel-rig v0: nenhum processo de usuario (nem menu, nem rig, nem shell).
+    #[cfg(feature = "rig_kernel")]
+    let mut running: Option<u64> = None;
+    #[cfg(not(feature = "rig_kernel"))]
     let mut running = start_front(&mut front);
 
     // --- Fase 2: interrupções ----------------------------------------

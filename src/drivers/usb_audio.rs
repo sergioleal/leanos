@@ -518,6 +518,11 @@ pub fn late() -> bool {
     LATE.load(Relaxed) != 0
 }
 
+/// Pacotes de adiantamento que `set_latency` efetivamente usa para `lead_us` (arredonda a 125 us e aplica o minimo do modo).
+pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
+    (lead_us / 125).clamp(if late { 1 } else { 8 }, 464)
+}
+
 /// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
 /// de baixa latencia.
 pub fn set_latency(arg: u32) {

@@ -14,6 +14,7 @@ demo_etapas = []   # autoteste da gravacao em etapas no /dados (exFAT) no boot: 
 demo_nambench = []  # roda o nambench no lugar do menu, com poucas medidas (testa no QEMU)
 demo_net = []    # roda o app netdemo no lugar do menu, com GET num servidor do PC (QEMU virt)
 rig_kernel = []   # KERNEL-RIG (docs/RIG_KERNEL.md): imagem enxuta so para o rig (leanos-rig.img): sem rede, boot direto no rig
+rigk_fake = []     # so com rig_kernel: aparelho falso (laco saida->entrada) para validar a varredura no QEMU
 fb16 = []         # pede framebuffer de 16 bpp (testa o caminho que o Pi usou sem framebuffer_depth=32)
 
 [dependencies]

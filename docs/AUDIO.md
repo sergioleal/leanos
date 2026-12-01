@@ -267,3 +267,24 @@ competitiva dos pedais (1 a 3 ms). Cada meta só vale com o critério de aceite 
    (reduzir a janela de prefetch pela configuração do endpoint ou usar menos pacotes por TD); aí a medida de `fila minima`
    do `audio info` decide.
 3. Com um piso estável, `rig lat=<guarda>t prime=0` com `carga.sh` (perdas de saída 0 por vários minutos) e, depois, a guitarra.
+
+## 8. Kernel-rig: tabela de resultados por etapa
+
+O kernel-rig (`docs/RIG_KERNEL.md`) começa só com o caminho de áudio e ganha um acréscimo por vez; cada linha abaixo é a mesma
+varredura do lead, feita **no Pi pelo usuário**. **Nenhuma medida ainda** (a v0 está pronta e validada só no QEMU com um
+aparelho falso). Preencher com as linhas que o kernel-rig imprime na tela (`lead X atual|tardio: total ... soft ... usb/hw ...`).
+
+| Etapa | Lead mínimo estável | Round trip (total) | Jitter | Perdas | Onde engasgou |
+|---|---|---|---|---|---|
+| Kernel normal (referência, `lead.sh`): 2,5 ms | 2,5 ms | 3,9 ms | 0,2–0,5 ms | 0/20 | (medido; ver §5) |
+| v0: só áudio + medida | a medir | a medir | a medir | a medir | |
+| 1 passa-direto | | | | | |
+| 2 ganho | | | | | |
+| 3 NAM | | | | | |
+| 4 IR | | | | | |
+| 5 MIDI de controle | | | | | |
+| 6 pacote/cartão | | | | | |
+| 7 tela/D6 | | | | | |
+
+Divisão do total em cada linha: **software** (o lead escolhido) × **USB + hardware** (o resto; USB ~0,4 ms e hardware ~1,0 ms
+são estimativas, não medidas).
