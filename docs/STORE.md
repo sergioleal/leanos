@@ -50,6 +50,22 @@
   pasta. Não foi validado contra um volume formatado pelo Windows (os testes usam um `mkfs` próprio): o primeiro
   teste real é ler o cartão no Pi / com `chkdsk` no PC depois de escrever.
 
+## Verificação de integridade no cartão real
+
+`chkdsk E:` do Windows na partição `DADOS`, depois de testes no Pi 500 (leitura, `mkdir`, `write`, `cp`, e o `rdbench`
+com um arquivo de ~150 MB copiado pelo Windows):
+
+* 2026-11-30, depois de criar a pasta `pasta1` pelo Pi (sem administrador): "Não há problemas no sistema de arquivos"; 160 KB
+  em 5 arquivos + 96 KB em 3 índices + 160 KB do sistema = 13 clusters de 32 KiB, sem vazamento.
+* Depois dos testes de comandos e do `rdbench`, como administrador: **"Não há problemas no sistema de arquivos. Nenhuma ação
+  necessária."** Volume `AA48-161F`, rótulo `DADOS`; 29 921 280 KB totais, 150 208 KB em 8 arquivos, 4 índices,
+  0 KB em setores defeituosos, 160 KB do sistema, 29 770 784 KB livres; unidade de alocação de 32 768 bytes
+  (935 040 unidades, 930 337 livres).
+
+Isso valida contra o verificador do Windows o que o driver grava (entradas de diretório com checksum, FAT, bitmap,
+nomes longos) num volume formatado pelo próprio Windows. Não cobre corte de energia no meio de uma gravação (só nos testes
+do host) nem cartões acima de 29 GB (o endereçamento de 2 TB foi testado só no host).
+
 ## Corte de energia durante uma gravação
 
 Arquivos parados no disco não correm risco; só existe risco DURANTE uma gravação. **Uma queda de energia enquanto um
