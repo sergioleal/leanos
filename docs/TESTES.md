@@ -49,6 +49,20 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    leitura de volta do que gravou, descritores USB, desempenho com limites, regressões que já pegaram). Um teste que
    falha no Pi mas passa no QEMU é exatamente o que este roteiro existe para mostrar.
 
+## Como o `/testes.sh` roda (implementação da sessão do shell)
+
+- `source /testes.sh` lê `/testes/lista.txt`; para cada nome chama `source /testes/um.sh <nome>`, que cria `/dados/testes/<nome>`,
+  apaga o `resultado.txt` antigo, roda `timeout $TS_LIMITE source /testes/<nome>/teste.sh /dados/testes/<nome>` (`TS_LIMITE`
+  padrão 60 s: o shell corta o roteiro — `sleep`, `for`, programa de `/bin` — e segue) e, se não houver `resultado.txt`,
+  grava `RESULTADO <nome> FALHA 0/0` + `FALHA roteiro: roteiro_ausente|nao_gravou_resultado (codigo N, limite S s)`.
+- `resumo.txt`: `pacote: <o /pacote.txt>`, `inicio: <hora>`, a **primeira linha** de cada `resultado.txt` e `fim: <hora>`.
+- O shell tem **`$(...)`**, **`$((conta))`**, `head`, `grep`, `timeout` e comandos que montam o `resultado.txt` sem contar na mão
+  (`tstart`, `ck`, `ckeq`, `tinfo`, `tmanual`, `tend`; veja `docs/SHELL.md`). Um roteiro pode usá-los ou montar o arquivo à mão
+  como o `gfx` faz; o contrato é só o formato do arquivo. `tend SESSAO ARQ` escreve `OK` se nenhuma verificação falhou, senão `FALHA`.
+- Limites do shell que valem para os roteiros: script até 12 KiB, 8 níveis, 28 variáveis (as que o roteiro cria ficam depois dele:
+  faça `unset`), linha até 256 caracteres depois de expandida, arquivo de texto redirecionado até 24 KiB.
+- Teste no PC: `.\scripts\qemu-testes-test.ps1` (QEMU com cartão FAT32 + exFAT simulado; ~3 min).
+
 ## Esqueleto de roteiro
 
 ```
@@ -58,7 +72,7 @@ echo > $R
 P=0; T=0
 test -d /dados && echo OK dados_montado >> $R || echo FALHA dados_montado >> $R
 ...
-echo INFO versao: $(cat /pacote.txt) >> $R      # se o shell não tiver $(), use um arquivo intermediário
+echo INFO versao: $(cat /pacote.txt) >> $R      # $(...) existe (docs/SHELL.md)
 exit 0
 ```
 
