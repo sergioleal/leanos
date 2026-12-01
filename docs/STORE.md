@@ -85,7 +85,18 @@ energia, o log pode ir para um arquivo dentro do `/dados`.
    kernel gastava metade do tempo no diretório. **Correção:** o driver guarda a última busca (`busca`), o último setor
    da FAT e a posição na cadeia de arquivos fragmentados; toda escrita invalida. Teste de regressão no host
    (`leitura_por_faixa_nao_rele_o_diretorio`: só os 8 setores do dado por pedido). Esperado: ~2x no sequencial e
-   pedidos de 4 KiB próximos do custo do dado; falta medir de novo no Pi. **Se ainda for lento:** clock de 50 MHz
+   pedidos de 4 KiB próximos do custo do dado. **Medido de novo no Pi (pacote #0007), mesmo arquivo:**
+
+   | Teste | Antes | Depois |
+   |---|---|---|
+   | sequencial, pedidos de 4 KiB | 1,10 MiB/s (7253 ms) | **7,78 MiB/s** (1027 ms) |
+   | sequencial, pedidos de 64 KiB | 5,21 MiB/s (1533 ms) | **10,68 MiB/s** (748 ms) |
+   | sequencial, pedidos de 1 MiB | 5,24 MiB/s (1526 ms) | **10,64 MiB/s** (751 ms) |
+   | aleatório, 64 leituras de 4 KiB | média 3712 us, pior 3914 us | média **614 us**, pior 743 us |
+
+   O sequencial grande chegou a ~10,7 MiB/s, o teto de 25 MHz em 4 bits com leitura por polling (12,5 MB/s teóricos);
+   o aleatório ficou 6x melhor. Cada pedido de 4 KiB ainda custa ~0,5 ms de overhead de syscall + CMD18. Decisão sobre
+   50 MHz/DMA: pendente (do usuário). **Se ainda for lento:** clock de 50 MHz
    (CMD6 high speed; hoje 25 MHz 4 bits, PIO), DMA/ADMA, e pedaços maiores que 32 KiB no kernel.
    lê por cluster).
 3. ~~Leitura por faixa~~ FEITA: `fs::read_at`/`fs::stat64` no kernel, `SYS_FS` ops 10 (lê por faixa, em pedaços de 32 KiB) e 11
