@@ -955,6 +955,9 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   **Controle MIDI no rig (2026-11-30):** instruções `midi ...` no `rig.txt` (CC/nota/Program Change → próximo, anterior,
   mudo, board n, volume e ganho de entrada contínuos), `rigpkg` 13 testes, testado no QEMU com o dispositivo MIDI de
   demonstração. Isso é só CONTROLE: tocar instrumentos MIDI exige instrumentos LOSP (ver `docs/PLUGINS.md` §8).
+  **Parâmetros por CC e boot direto (2026-12-01):** `midi cc N param <plugin>[:k] <nome> <min> <max>` move um parâmetro de
+  plugin do board atual (QEMU: o CC de demonstração varreu o `size` do NAM de 0,06 a 0,87); o arquivo `/autostart`
+  (`rig /rig lat=3`) faz o LeanOS ligar direto no rig e cair no menu quando ele termina (QEMU: ok). `docs/RIG.md` §8.
 
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.

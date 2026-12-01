@@ -140,7 +140,9 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
     }
     // --- O primeiro processo é o menu inicial (a "tela" do sistema) -----
-    let mut front = Front::Menu;
+    // Se houver o arquivo `/autostart` ("rig /rig lat=3"), o LeanOS liga direto nesse programa (o rig de palco);
+    // quando ele termina (tecla Menu), cai no menu como sempre. Sem o arquivo, tudo como antes.
+    let mut front = if read_autostart().is_some() { Front::Auto } else { Front::Menu };
     let mut running = start_front(&mut front);
 
     // --- Fase 2: interrupções ----------------------------------------
@@ -172,8 +174,9 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
             // Se o programa da frente terminar, abre o outro (menu <-> shell).
             if let Some(pid) = running {
                 if !matches!(task::wait_status(pid), task::WaitStatus::Running) {
+                    let old = front;
                     front = front.other();
-                    println!("[kernel] {} encerrado: abrindo {}.", if front == Front::Shell { "menu" } else { "shell" }, front.program().1);
+                    println!("[kernel] {} encerrado: abrindo {}.", old.label(), front.program().1);
                     running = start_front(&mut front);
                 }
             }
@@ -187,11 +190,38 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 enum Front {
     Menu,
     Shell,
+    /// O programa de `/autostart` (so no primeiro lugar da fila; depois dele vem o menu).
+    Auto,
+}
+
+/// Le o `/autostart`: primeira linha util, "programa [argumentos]" (sem `/`, o programa e `/bin/<nome>`).
+/// Devolve (caminho, nome, argumentos).
+fn read_autostart() -> Option<(String, String, String)> {
+    if cfg!(any(feature = "demo_nambench", feature = "demo_net")) {
+        return None;
+    }
+    let data = fs::read_file("/autostart").ok()?;
+    let text = core::str::from_utf8(&data).ok()?;
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    let (cmd, args) = line.split_once(' ').unwrap_or((line, ""));
+    let path = if cmd.starts_with('/') { String::from(cmd) } else { format!("/bin/{cmd}") };
+    let name = String::from(path.rsplit('/').next().unwrap_or("app"));
+    Some((path, name, String::from(args.trim())))
 }
 
 impl Front {
     fn other(self) -> Front {
-        if self == Front::Menu { Front::Shell } else { Front::Menu }
+        match self {
+            Front::Menu => Front::Shell,
+            Front::Shell | Front::Auto => Front::Menu,
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Front::Menu => "menu",
+            Front::Shell => "shell",
+            Front::Auto => "autostart",
+        }
     }
     fn program(self) -> (&'static str, &'static str) {
         match self {
@@ -199,7 +229,7 @@ impl Front {
             Front::Menu if cfg!(feature = "demo_nambench") => ("/bin/nambench", "nambench"),
             // demo_net: o app de rede roda sozinho no lugar do menu (testa a pilha no QEMU virt).
             Front::Menu if cfg!(feature = "demo_net") => ("/bin/netdemo", "netdemo"),
-            Front::Menu => ("/bin/home", "home"),
+            Front::Menu | Front::Auto => ("/bin/home", "home"),
             Front::Shell => ("/bin/sh", "sh"),
         }
     }
@@ -207,6 +237,18 @@ impl Front {
 
 /// Inicia o programa da frente (e, se não der, o outro). Retorna o pid.
 fn start_front(front: &mut Front) -> Option<u64> {
+    if *front == Front::Auto {
+        if let Some((path, name, args)) = read_autostart() {
+            match fs::read_file_limited(&path, fs::MAX_EXEC_BYTES).and_then(|img| task::spawn_user(&name, &img, args.as_bytes())) {
+                Ok(pid) => {
+                    println!("Sistema    : autostart: {path} {args}");
+                    return Some(pid);
+                }
+                Err(e) => println!("Sistema    : autostart falhou ({path}): {e}"),
+            }
+        }
+        *front = Front::Menu;
+    }
     for _ in 0..2 {
         let (path, name) = front.program();
         let args: &[u8] = if cfg!(feature = "demo_nambench") {

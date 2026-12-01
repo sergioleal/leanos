@@ -45,6 +45,8 @@ midi note 37 board 2
 midi pc board                # Program Change N escolhe o board N+1
 midi cc 7 volume -60 6       # CC 0..127 vira dB no volume de saida do rig
 midi cc 8 in_gain -12 12     # idem, no ganho de entrada
+midi cc 9 param com.leanos.nam size 0 1        # CC 0..127 vira um PARAMETRO de plugin (1a instancia no board atual)
+midi cc 10 param com.leanos.ir:2 level -30 0   # ":2" = a 2a instancia desse plugin no board
 
 board "Limpo Marshall"
   in_gain  -3                # dB, antes de tudo (padrao 0)
@@ -74,7 +76,10 @@ Regras:
 - **Controle MIDI** (`midi ...`, só dados de controle; não toca notas): `cc <n> next|prev|mute|board <b>` age na subida
   (valor ≥ 64 depois de < 64), `note <n> next|prev|mute|board <b>` no note-on, `pc board` usa o Program Change como
   número do board, `cc <n> volume <min> <max>` e `cc <n> in_gain <min> <max>` movem o nível de 0 a 127 entre `min` e
-  `max` dB. Até 64 mapeamentos, sem repetir o mesmo disparador; o `rigpkg` verifica faixas e boards inexistentes.
+  `max` dB. `cc <n> param <plugin>[:<k>] <nome> <min> <max>` move um **parâmetro de plugin** (`size` do NAM, `level` e
+  `mode` da IR...) da `k`-ésima instância (padrão 1) desse plugin **no board atual**; no board que não a tem, a tela
+  avisa e nada acontece. Até 64 mapeamentos, sem repetir o mesmo disparador; o `rigpkg` verifica faixas, nomes de
+  parâmetro e boards inexistentes (aviso se nenhum board tem a instância).
 - Limites: até 64 boards, 16 estágios por board, nomes até 31 caracteres. Excedeu: o pacote é recusado.
 
 Erros (arquivo desconhecido, plugin ausente ou recusado, asset inválido ou de taxa diferente, board vazio...) vão
@@ -203,3 +208,19 @@ perto dela é preciso blocos de 16 a 32 amostras (NAM e IR hoje exigem 64: o NAM
 precisa de partição inicial menor, convolução não uniforme com cabeça de 16 ou 32), adiantamento de 4 a 8 pacotes
 USB e jitter baixo. O passo seguinte de arquitetura, se o piso da Quantum permitir, é rodar o DSP **dentro da
 thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
+
+## 8. Boot direto no `rig` (`/autostart`)
+
+Se existir o arquivo **`/autostart`** na raiz do cartão, o LeanOS liga **direto nesse programa** em vez do menu. A
+primeira linha útil (sem `#`) é `programa [argumentos]`; sem `/` o programa é `/bin/<nome>`:
+
+```
+# /autostart: o rig de palco
+rig /rig lat=3
+```
+
+Quando o programa termina (tecla Menu do D6 ou `q` no `rig`), o kernel abre o **menu** como sempre, e o shell vem
+depois dele. Sem o arquivo nada muda. Se o programa não existir ou falhar ao iniciar, o menu abre normalmente
+(`Sistema: autostart falhou ...` no boot). **Para voltar ao boot normal**, apague o `/autostart` no cartão (no Windows,
+o arquivo fica na raiz da FAT). Para ligar: ponha um arquivo `autostart` em `sdcard\files\` e monte a imagem (ele é
+copiado para a raiz; o `.gitignore` o deixa fora do git, é uma escolha de cada cartão).

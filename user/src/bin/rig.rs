@@ -140,7 +140,8 @@ impl Mods {
 }
 
 enum Rt {
-    Plug(Instance),
+    /// O plugin e os nomes dos parametros (para os controles MIDI `param`).
+    Plug(Instance, Vec<String>),
     Eq(Eq),
 }
 
@@ -164,7 +165,7 @@ impl BoardRt {
         }
         for s in &mut self.stages {
             match s {
-                Rt::Plug(p) => {
+                Rt::Plug(p, _) => {
                     p.process(&self.a, &mut self.b).unwrap();
                     core::mem::swap(&mut self.a, &mut self.b);
                 }
@@ -183,7 +184,7 @@ impl BoardRt {
         }
         for s in &mut self.stages {
             match s {
-                Rt::Plug(p) => p.reset(),
+                Rt::Plug(p, _) => p.reset(),
                 Rt::Eq(e) => e.reset(),
             }
         }
@@ -226,7 +227,7 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
                         inst.load_asset(i as u32, &fbuf[..n]).map_err(|e| format!("linha {}: {path}: o plugin recusou o arquivo ({e:?})", p.line))?;
                     }
                 }
-                stages.push(Rt::Plug(inst));
+                stages.push(Rt::Plug(inst, m.desc.params.iter().map(|d| d.name.clone()).collect()));
             }
         }
     }
@@ -480,8 +481,33 @@ impl Rig {
             MidiAction::Prev => self.step(-1),
             MidiAction::Mute => self.mute = !self.mute,
             MidiAction::Board(n) => self.goto((n as usize).saturating_sub(1)),
-            MidiAction::Volume { .. } | MidiAction::InGain { .. } => {}
+            MidiAction::Volume { .. } | MidiAction::InGain { .. } | MidiAction::Param { .. } => {}
         }
+    }
+
+    /// Muda o parametro `name` da `nth`-esima instancia de `plugin` no board atual. `None` se nao existe.
+    fn apply_param(&mut self, plugin: &str, nth: u8, name: &str, v: f32) -> Option<()> {
+        let def = self.pkg.boards.get(self.cur)?;
+        let mut count = 0;
+        let mut idx = None;
+        for (i, st) in def.stages.iter().enumerate() {
+            if let Stage::Plugin(p) = st {
+                if p.id == plugin {
+                    count += 1;
+                    if count == nth {
+                        idx = Some(i);
+                        break;
+                    }
+                }
+            }
+        }
+        let board = self.boards.get_mut(self.cur)?.as_mut()?;
+        if let Rt::Plug(inst, names) = board.stages.get_mut(idx?)? {
+            let pi = names.iter().position(|n| n == name)?;
+            inst.set_param(pi as u32, v).ok()?;
+            return Some(());
+        }
+        None
     }
 
     /// Le os eventos MIDI pendentes e aplica o mapa do pacote.
@@ -506,6 +532,13 @@ impl Rig {
                         match m.action {
                             MidiAction::Volume { min_db, max_db } => self.master.set_db(level(min_db, max_db)),
                             MidiAction::InGain { min_db, max_db } => self.in_gain.set_db(level(min_db, max_db)),
+                            MidiAction::Param { plugin, nth, name, min, max } => {
+                                let v = level(min, max);
+                                match self.apply_param(&plugin, nth, &name, v) {
+                                    Some(()) => self.last_midi = format!("CC {d1} -> {name} = {v:.2}"),
+                                    None => self.last_midi = format!("CC {d1}: {plugin}:{nth} {name} nao existe neste board"),
+                                }
+                            }
                             a => {
                                 // so a subida (valor >= 64 depois de < 64): soltar o botao nao dispara de novo
                                 let on = d2 >= 64;

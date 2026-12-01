@@ -294,7 +294,7 @@ fn midi_map_parses_writes_and_checks() {
     assert!(!has_errors(&check(&p)), "{:?}", check(&p));
     // ida e volta
     let back = parse(&p.to_text()).strict().unwrap();
-    let strip = |m: &[MidiMap]| m.iter().map(|x| (x.trigger, x.action)).collect::<Vec<_>>();
+    let strip = |m: &[MidiMap]| m.iter().map(|x| (x.trigger, x.action.clone())).collect::<Vec<_>>();
     assert_eq!(strip(&p.midi), strip(&back.midi));
 }
 
@@ -323,4 +323,25 @@ fn midi_errors_are_reported_with_lines() {
     assert!(msgs(&mk("midi cc 1 volume 6 -60")).iter().any(|m| m.contains("faixa")));
     assert!(msgs(&mk("midi cc 1 volume -70 0")).iter().any(|m| m.contains("faixa")));
     assert!(!has_errors(&check(&mk("midi cc 1 mute\nmidi note 1 mute"))));
+}
+
+#[test]
+fn midi_param_maps_a_plugin_parameter() {
+    let t = "losp-rig 1\nmidi cc 9 param com.leanos.nam size 0 1\nmidi cc 10 param com.leanos.ir:2 level -30 0\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\n  plugin com.leanos.ir ir=i/c.nbi\n  plugin com.leanos.ir ir=i/r.nbi mode=1\nend\n";
+    let p = parse(t).strict().unwrap();
+    assert_eq!(p.midi[0].action, MidiAction::Param { plugin: "com.leanos.nam".into(), nth: 1, name: "size".into(), min: 0.0, max: 1.0 });
+    assert_eq!(p.midi[1].action, MidiAction::Param { plugin: "com.leanos.ir".into(), nth: 2, name: "level".into(), min: -30.0, max: 0.0 });
+    assert!(!has_errors(&check(&p)), "{:?}", check(&p));
+    let back = parse(&p.to_text()).strict().unwrap();
+    assert_eq!(back.midi.iter().map(|m| m.action.clone()).collect::<Vec<_>>(), p.midi.iter().map(|m| m.action.clone()).collect::<Vec<_>>());
+    // erros
+    let mk = |extra: &str| parse(&format!("losp-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
+    assert!(msgs(&mk("midi cc 1 param com.leanos.nam xyz 0 1")).iter().any(|m| m.contains("nao tem o parametro")));
+    assert!(msgs(&mk("midi cc 1 param com.x.y size 0 1")).iter().any(|m| m.contains("desconhecido")));
+    assert!(msgs(&mk("midi cc 1 param com.leanos.nam size 0 2")).iter().any(|m| m.contains("fora do intervalo")));
+    assert!(msgs(&mk("midi note 1 param com.leanos.nam size 0 1")).iter().any(|m| m.contains("so valem com CC")));
+    let w = check(&mk("midi cc 1 param com.leanos.ir level -30 0"));
+    assert!(w.iter().any(|i| i.severity == Severity::Warning && i.msg.contains("nenhum board")), "{w:?}");
+    assert!(parse("losp-rig 1\nmidi cc 1 param com.leanos.nam:0 size 0 1\n").errors.iter().any(|e| e.msg.contains("instancia")));
+    assert!(!parse("losp-rig 1\nmidi cc 1 param com.leanos.nam size 0\n").errors.is_empty());
 }

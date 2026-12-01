@@ -11,6 +11,7 @@ midi note 36 next
 midi note 37 prev
 midi note 38 mute
 midi cc 17 volume -40 6
+midi cc 18 param com.leanos.ir:2 level -30 0
 
 board "Limpo Mesa"
   in_gain  -3

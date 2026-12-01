@@ -53,7 +53,7 @@ pub enum MidiTrigger {
     Program,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum MidiAction {
     /// Board seguinte / anterior (CC: so na subida, valor >= 64; nota: so no note-on).
     Next,
@@ -66,9 +66,12 @@ pub enum MidiAction {
     Volume { min_db: f32, max_db: f32 },
     /// So com CC: idem, no ganho de entrada.
     InGain { min_db: f32, max_db: f32 },
+    /// So com CC: o valor 0 a 127 vira o parametro `name` entre `min` e `max` da `nth`-esima instancia
+    /// (1 = a primeira) do plugin `plugin` no board atual.
+    Param { plugin: String, nth: u8, name: String, min: f32, max: f32 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MidiMap {
     pub trigger: MidiTrigger,
     pub action: MidiAction,
@@ -492,6 +495,13 @@ fn parse_midi(args: &[String], line: usize) -> Result<MidiMap, String> {
         ("prev", 0) => MidiAction::Prev,
         ("mute", 0) => MidiAction::Mute,
         ("board", 1) => MidiAction::Board(int(rest.first(), "board")?),
+        ("param", 4) => {
+            let (id, nth) = match rest[0].split_once(':') {
+                Some((id, n)) => (id, n.parse::<u8>().ok().filter(|n| *n >= 1).ok_or("midi: o numero depois de \":\" e a instancia (1, 2, ...)")?),
+                None => (rest[0].as_str(), 1),
+            };
+            MidiAction::Param { plugin: String::from(id), nth, name: rest[1].clone(), min: num_arg(&rest[2])?, max: num_arg(&rest[3])? }
+        }
         ("volume", 2) | ("in_gain", 2) => {
             let (lo, hi) = (num_arg(&rest[0])?, num_arg(&rest[1])?);
             if act == "volume" { MidiAction::Volume { min_db: lo, max_db: hi } } else { MidiAction::InGain { min_db: lo, max_db: hi } }
@@ -536,7 +546,7 @@ impl Package {
                 MidiTrigger::Note(n) => format!("note {n}"),
                 MidiTrigger::Program => String::from("pc"),
             };
-            let act = match m.action {
+            let act = match &m.action {
                 MidiAction::Next => String::from("next"),
                 MidiAction::Prev => String::from("prev"),
                 MidiAction::Mute => String::from("mute"),
@@ -544,6 +554,9 @@ impl Package {
                 MidiAction::Board(n) => format!("board {n}"),
                 MidiAction::Volume { min_db, max_db } => format!("volume {min_db} {max_db}"),
                 MidiAction::InGain { min_db, max_db } => format!("in_gain {min_db} {max_db}"),
+                MidiAction::Param { plugin, nth, name, min, max } => {
+                    if *nth == 1 { format!("param {plugin} {name} {min} {max}") } else { format!("param {plugin}:{nth} {name} {min} {max}") }
+                }
             };
             s.push_str(&format!("midi {trig} {act}\n"));
         }
@@ -634,16 +647,30 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
         if pkg.midi[..i].iter().any(|o| o.trigger == m.trigger) {
             push(Error, None, m.line, format!("midi: {:?} mapeado duas vezes", m.trigger));
         }
-        match (m.trigger, m.action) {
+        match (m.trigger, &m.action) {
             (MidiTrigger::Program, _) => {}
-            (_, MidiAction::Board(n)) if n == 0 || n as usize > pkg.boards.len() => {
+            (_, MidiAction::Board(n)) if *n == 0 || *n as usize > pkg.boards.len() => {
                 push(Error, None, m.line, format!("midi: board {n} nao existe (o pacote tem {})", pkg.boards.len()));
             }
-            (MidiTrigger::Note(_), MidiAction::Volume { .. } | MidiAction::InGain { .. }) => {
-                push(Error, None, m.line, "midi: volume e in_gain so valem com CC".to_string());
+            (MidiTrigger::Note(_), MidiAction::Volume { .. } | MidiAction::InGain { .. } | MidiAction::Param { .. }) => {
+                push(Error, None, m.line, "midi: volume, in_gain e param so valem com CC".to_string());
+            }
+            (_, MidiAction::Param { plugin, nth, name, min, max }) => {
+                match known(plugin).and_then(|k| k.params.iter().find(|p| p.0 == name.as_str())) {
+                    None => push(Error, None, m.line, format!("midi: {plugin} nao tem o parametro \"{name}\" (ou o plugin e desconhecido)")),
+                    Some(&(_, lo, hi, _)) => {
+                        if !(min < max && *min >= lo && *max <= hi) {
+                            push(Error, None, m.line, format!("midi: faixa {min} a {max} de {name} fora do intervalo do plugin ({lo} a {hi})"));
+                        }
+                    }
+                }
+                let uses = pkg.boards.iter().any(|b| b.stages.iter().filter(|s| matches!(s, Stage::Plugin(p) if &p.id == plugin)).count() >= *nth as usize);
+                if !uses {
+                    push(Warning, None, m.line, format!("midi: nenhum board tem a instancia {nth} de {plugin}: o controle nao faz nada"));
+                }
             }
             (_, MidiAction::Volume { min_db, max_db } | MidiAction::InGain { min_db, max_db }) => {
-                if !(min_db < max_db && min_db >= -60.0 && max_db <= 24.0) {
+                if !(min_db < max_db && *min_db >= -60.0 && *max_db <= 24.0) {
                     push(Error, None, m.line, format!("midi: faixa {min_db} a {max_db} dB invalida (min < max, de -60 a 24)"));
                 }
             }
