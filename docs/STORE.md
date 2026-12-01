@@ -50,42 +50,19 @@
   pasta. Não foi validado contra um volume formatado pelo Windows (os testes usam um `mkfs` próprio): o primeiro
   teste real é ler o cartão no Pi / com `chkdsk` no PC depois de escrever.
 
-## Gravação segura (presets) e corte de energia
+## Corte de energia durante uma gravação
 
-Arquivos parados no disco não correm risco: o risco só existe DURANTE uma gravação. Dois níveis:
-
-* **Gravação comum** (`write_file`, comando `write`, `cp`): aloca e grava os dados, publica o arquivo novo e só então
-  apaga o antigo. Um corte no meio nunca deixa um arquivo pela metade, mas, ao SUBSTITUIR um arquivo, pode deixar
-  por um instante dois nomes iguais (o antigo e o novo, ambos inteiros). Serve para o que se pode refazer.
-* **Gravação segura** (`gravar_seguro`; kernel `fs::write_file_seguro`; syscall `fs` op 12; app `ulib::fs::write_safe`):
-  para presets e estado. Escreve `nome.tmp`, **lê de volta e confere** (conteúdo), guarda o anterior como `nome.bak`
-  (o `.bak` velho é descartado) e renomeia `nome.tmp` para `nome`. `recuperar` (op 13, `ulib::fs::recover`; também
-  chamada no início de cada gravação segura) conserta as sobras. Em `/dados`; no FAT32 de boot vira a gravação comum.
-
-**O que acontece num corte durante `gravar_seguro`** (testado em CADA setor gravado, 4 versões seguidas, com outros
-presets já no disco; depois de `recuperar`):
-
-| Corte em... | Resultado |
-|---|---|
-| gravando `.tmp` (antes de a entrada existir) | o preset fica como estava; o `.tmp` não existe |
-| `.tmp` inteiro, ainda não promovido | o preset fica como estava; `recuperar` apaga o `.tmp` |
-| renomeando `nome` -> `nome.bak` | o preset fica como estava (`recuperar` desfaz o nome duplicado) |
-| `nome` já virou `.bak`, `.tmp` ainda não promovido | `recuperar` promove o `.tmp`: a versão NOVA vale |
-| renomeando `.tmp` -> `nome` | a versão nova vale (`recuperar` tira o nome duplicado) |
-
-Pior caso: perde-se **só a gravação em andamento** (volta a versão anterior). O preset nunca fica vazio, pela metade
-ou ausente depois da primeira gravação concluída, o `.bak` (se existe) é sempre uma versão inteira, e **nenhum
-outro arquivo é tocado**. Pode sobrar espaço marcado sem dono (vazamento de clusters de uma gravação cortada, só
-desperdício; o `chkdsk` do Windows recupera).
-
-**Flag "volume sujo": o driver NÃO marca nem limpa** (`VolumeFlags`, bit 1, no setor de boot). Consequência: depois de
-um corte o Windows não sabe que o volume pode ter sobras e não oferece o `chkdsk` sozinho; rode `chkdsk X:` se a
-energia caiu durante uma gravação. Marcar/limpar custaria dois setores de boot por operação (e a cópia do backup);
-se virar requisito, é uma mudança pequena em `bitmap_marca`/`insere_conjunto`.
+Arquivos parados no disco não correm risco; só existe risco DURANTE uma gravação. **Uma queda de energia enquanto um
+arquivo está sendo gravado pode perder esse arquivo (aceito; decisão do usuário)**: os outros arquivos e o volume
+continuam íntegros (o arquivo novo só aparece no diretório depois de os dados estarem gravados; testado cortando a
+escrita em cada setor). Um corte ao SUBSTITUIR um arquivo pode deixar por um instante dois nomes iguais, ambos
+inteiros. O driver não marca nem limpa o flag "volume sujo" (`VolumeFlags`, bit 1 do setor de boot): depois de um
+corte, rode `chkdsk X:` no Windows para recuperar espaço marcado sem dono. Não há gravação segura (`.tmp` + `.bak`) nem
+log append-only para presets (foram implementados e retirados a pedido; o log do crate `store` continua testado).
 
 ## Testes
 
-`cd store; cargo test` (host): `tests/exfat.rs` (16 testes: volume inválido, listar/ler/criar tamanhos de 0 a 100 KB,
+`cd store; cargo test` (host): `tests/exfat.rs` (10 testes: volume inválido, listar/ler/criar tamanhos de 0 a 100 KB,
 nomes longos, pastas aninhadas, substituir/apagar/espaço devolvido, renomear/mover, 450 arquivos com crescimento de
 pasta, fragmentação, volume acima de 2 TiB com cluster de 128 KiB, queda de energia em cada setor, com um `fsck`
 independente). Também compila para `aarch64-unknown-none-softfloat` (`--no-default-features --features alloc`).

@@ -38,19 +38,6 @@ pub fn write(path: &str, data: &[u8]) -> bool {
     syscall6(sys::FS, 9, path.as_ptr() as u64, path.len() as u64, data.as_ptr() as u64, data.len() as u64, 0) != ERR
 }
 
-/// Grava `data` em `path` à prova de corte de energia (só no `/dados`): escreve `path.tmp`, confere, guarda o
-/// anterior como `path.bak` e renomeia. Se a energia cair no meio, o pior caso é perder só esta gravação
-/// (o anterior fica em `path` ou `path.bak`). Até 60 KiB. Outros arquivos nunca são tocados.
-pub fn write_safe(path: &str, data: &[u8]) -> bool {
-    syscall6(sys::FS, 12, path.as_ptr() as u64, path.len() as u64, data.as_ptr() as u64, data.len() as u64, 0) != ERR
-}
-
-/// Conserta sobras de um `write_safe` interrompido por corte de energia. Chame antes de abrir um arquivo
-/// gravado com `write_safe` (ou no boot do app); é barato e não faz nada se não há sobra.
-pub fn recover(path: &str) -> bool {
-    fs3(13, path) != ERR
-}
-
 /// Espaço livre do cartão, em KiB.
 pub fn free_kib() -> Option<u64> {
     let r = syscall6(sys::FS, 4, 0, 0, 0, 0, 0);

@@ -357,24 +357,6 @@ pub fn read_at(path: &str, desloc: u64, buf: &mut [u8]) -> Result<usize, &'stati
     Ok(n)
 }
 
-/// Gravação à prova de corte de energia (só em /dados; docs/STORE.md): escreve `<path>.tmp`, confere, guarda o
-/// anterior como `<path>.bak` e renomeia. Num corte, o pior caso é perder SÓ esta gravação. Fora do /dados
-/// (FAT32 de boot) faz a gravação comum.
-pub fn write_file_seguro(path: &str, data: &[u8]) -> Result<(), &'static str> {
-    if let Some(r) = em_dados(path) {
-        return com_dados(|v| v.gravar_seguro(&r, data));
-    }
-    write_file(path, data)
-}
-
-/// Conserta as sobras de uma gravação segura interrompida (chame ao abrir o arquivo, ou no boot).
-pub fn recuperar_gravacao(path: &str) -> Result<(), &'static str> {
-    match em_dados(path) {
-        Some(r) => com_dados(|v| v.recuperar(&r)),
-        None => Ok(()),
-    }
-}
-
 /// Como `stat`, mas com o tamanho em 64 bits (arquivos do /dados podem passar de 4 GiB).
 pub fn stat64(path: &str) -> Result<(u64, bool), &'static str> {
     if let Some(r) = em_dados(path) {
