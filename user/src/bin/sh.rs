@@ -1027,11 +1027,20 @@ impl Shell {
                 let mut it = rest.split(' ').filter(|t| !t.is_empty());
                 match it.next() {
                     Some("info") => ulib::audio::info(),
-                    // audio lat [ms]: mede a latencia escrita->leitura com um cabo saida L -> entrada 1
+                    // audio lat [ms] [t]: mede a latencia escrita->leitura com um cabo saida L -> entrada 1 (t = modo tardio)
                     Some("lat") => {
                         // aceita decimais: `audio lat 2.5` = 2500 us de adiantamento
                         let ms = it.next().and_then(|t| t.parse::<f32>().ok()).unwrap_or(3.0);
-                        ulib::audio::loopback((ms * 1000.0) as u32, 20);
+                        // `audio lat 2.5 t` = modo TARDIO (fila sempre cheia de silencio, audio escrito por cima)
+                        let (mut late, mut quiet) = (false, false);
+                        for t in it.by_ref() {
+                            match t {
+                                "t" => late = true,
+                                "q" => quiet = true, // so as linhas RESUMO (para a varredura lead.sh)
+                                _ => {}
+                            }
+                        }
+                        ulib::audio::loopback((ms * 1000.0) as u32 | if late { ulib::audio::LATE_FLAG } else { 0 }, 20, quiet);
                     }
                     first => {
                         let secs = first.and_then(|t| t.parse::<u64>().ok()).unwrap_or(5);

@@ -294,6 +294,65 @@ pub fn diagnose(cfg: &[u8]) -> Vec<String> {
     out
 }
 
+/// Cursor do modo TARDIO: em que pacote (e em que quadro dele) entra o proximo audio. Logica pura (sem hardware) para
+/// poder ser testada no PC (`audiotest`).
+#[derive(Clone, Copy, Default, Debug)]
+pub struct LateCursor {
+    pub slot: u64,
+    pub off: usize,
+    /// Quantas vezes havia audio esperando e a janela de escrita ja tinha passado.
+    pub jumps: u32,
+    /// Ha um fluxo continuo em andamento (houve escrita e o cursor nao ficou parado em silencio).
+    pub active: bool,
+}
+
+impl LateCursor {
+    /// Preenche pacotes a partir de `max(cursor, safe)` ate `pushed` (exclusivo). `done` = pacotes ja concluidos.
+    /// Conta um "pulo" so quando havia um fluxo continuo (`active`), o cursor ainda estava na janela nao enviada
+    /// (`slot >= done`) e havia audio esperando: o audio chegou depois da guarda. Recomecar depois de silencio nao conta.
+    /// - `n_of(slot)`: quadros do pacote `slot`;
+    /// - `avail()`: quadros de audio esperando;
+    /// - `put(slot, off, take)`: tira `take` quadros do audio e escreve no pacote `slot` a partir do quadro `off`.
+    pub fn fill(
+        &mut self,
+        done: u64,
+        safe: u64,
+        pushed: u64,
+        n_of: &dyn Fn(u64) -> usize,
+        avail: &mut dyn FnMut() -> usize,
+        put: &mut dyn FnMut(u64, usize, usize),
+    ) {
+        if self.slot < safe {
+            if avail() > 0 {
+                if self.active && self.slot >= done {
+                    self.jumps += 1;
+                }
+            } else {
+                self.active = false; // parado em silencio: so acompanha a guarda
+            }
+            self.slot = safe;
+            self.off = 0;
+        }
+        while self.slot < pushed {
+            let a = avail();
+            if a == 0 {
+                break;
+            }
+            let n = n_of(self.slot);
+            let take = (n - self.off).min(a);
+            put(self.slot, self.off, take);
+            self.active = true;
+            self.off += take;
+            if self.off >= n {
+                self.slot += 1;
+                self.off = 0;
+            } else {
+                break; // pacote so preenchido em parte: o resto chega no proximo bloco
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Reproducao (saida): o que o driver isocrono do xHCI precisa saber da interface de streaming.
 // ---------------------------------------------------------------------------------------------
@@ -438,6 +497,14 @@ pub static LEAD: AtomicU32 = AtomicU32::new(0);
 /// latencia esta ligado (a thread de audio roda sem dormir num core reservado).
 static LEAD_PACKETS: AtomicU32 = AtomicU32::new(464);
 static LOW_LAT: AtomicU32 = AtomicU32::new(0);
+static LATE: AtomicU32 = AtomicU32::new(0);
+/// Bit 31 do argumento de `set_latency`: modo TARDIO (fila de pacotes sempre cheia de silencio; o audio e escrito
+/// por cima dos pacotes ainda nao enviados, `lead` pacotes depois do ultimo concluido).
+pub const LATE_FLAG: u32 = 0x8000_0000;
+/// Quantas vezes o cursor do modo tardio teve que pular porque a janela de escrita ja tinha passado (audio atrasado).
+pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
+/// Menor numero de pacotes em fila vistos no modo tardio (a fila nunca deveria esvaziar).
+pub static LATE_MIN_DEPTH: AtomicU32 = AtomicU32::new(u32::MAX);
 
 pub fn lead_packets() -> u32 {
     LEAD_PACKETS.load(Relaxed)
@@ -447,15 +514,29 @@ pub fn low_latency() -> bool {
     LOW_LAT.load(Relaxed) != 0
 }
 
+pub fn late() -> bool {
+    LATE.load(Relaxed) != 0
+}
+
 /// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
 /// de baixa latencia.
-pub fn set_latency(lead_us: u32) {
+pub fn set_latency(arg: u32) {
+    let lead_us = arg & !LATE_FLAG;
     if lead_us == 0 {
         LEAD_PACKETS.store(464, Relaxed);
         LOW_LAT.store(0, Relaxed);
+        LATE.store(0, Relaxed);
+    } else if arg & LATE_FLAG != 0 {
+        // Tardio: a guarda pode ser pequena (a fila fica cheia de silencio de qualquer jeito).
+        LEAD_PACKETS.store((lead_us / 125).clamp(1, 464), Relaxed);
+        LOW_LAT.store(1, Relaxed);
+        LATE.store(1, Relaxed);
+        LATE_JUMPS.store(0, Relaxed);
+        LATE_MIN_DEPTH.store(u32::MAX, Relaxed);
     } else {
         LEAD_PACKETS.store((lead_us / 125).clamp(8, 464), Relaxed);
         LOW_LAT.store(1, Relaxed);
+        LATE.store(0, Relaxed);
     }
 }
 pub static MAX_GAP_US: AtomicU32 = AtomicU32::new(0);
@@ -496,6 +577,11 @@ pub fn pcm_take(dst: &mut [i32]) {
     })
 }
 
+/// Quadros esperando na fila.
+pub fn pcm_frames() -> usize {
+    PCM.lock(|p| p.fill / 2)
+}
+
 /// Quadros que ainda cabem na fila.
 pub fn pcm_free() -> usize {
     PCM.lock(|p| PCM_FRAMES - p.fill / 2)
@@ -510,7 +596,7 @@ pub fn status() -> String {
     let mut s = format!(
         "audio: saida ativa a {} Hz, {}\n  quadros tocados {}, de silencio {} (fila vazia)\n  fila: {} quadros livres\n  feedback: {} leituras, ultimo {}.{:03} amostras/microquadro ({} Hz)\n  eventos {}, erros {} (ultimo codigo {}), underruns {}, adiantamento {} pacotes\n  thread USB: maior intervalo entre voltas {} us, voltas acima de 20 ms: {}\n",
         RATE.load(Relaxed),
-        if low_latency() { format!("BAIXA LATENCIA (adiantamento {} us)", lead_packets() * 125) } else { String::from("modo normal (58 ms)") },
+        if low_latency() { format!("BAIXA LATENCIA{} (adiantamento {} us)", if late() { " TARDIA" } else { "" }, lead_packets() * 125) } else { String::from("modo normal (58 ms)") },
         PLAYED.load(Relaxed),
         SILENT.load(Relaxed),
         pcm_free(),
@@ -526,6 +612,11 @@ pub fn status() -> String {
         MAX_GAP_US.load(Relaxed),
         BIG_GAPS.load(Relaxed),
     );
+    let md = LATE_MIN_DEPTH.load(Relaxed);
+    if md != u32::MAX {
+        s.push_str(&format!("  tardio (ultima vez): fila minima {md} pacotes, pulos da janela {}
+", LATE_JUMPS.load(Relaxed)));
+    }
     s.push_str(&capture_status());
     s
 }

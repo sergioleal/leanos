@@ -694,7 +694,7 @@ impl Rig {
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
         println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / 48000.0);
-        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_us == 0 { "58 ms (normal)".to_string() } else { format!("{:.1} ms", self.lat_us as f32 / 1000.0) });
+        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_us == 0 { "58 ms (normal)".to_string() } else { format!("{:.3} ms{}", (self.lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if self.lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { "" }) });
         println!();
         for (i, b) in self.boards.iter().enumerate() {
             println!("  {} {:>2}. {}{}", if i == self.cur { ">" } else { " " }, i + 1, self.pkg.boards[i].name, if b.is_none() { "   (PULADO: erro)" } else { "" });
@@ -946,7 +946,12 @@ fn main() {
         } else if let Some(v) = t.strip_prefix("block=") {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {
-            lat_us = (v.parse::<f32>().unwrap_or(3.0).clamp(0.0, 58.0) * 1000.0) as u32; // aceita decimais: lat=2.5
+            // aceita decimais (lat=2.5); sufixo `t` (lat=2.5t) liga o modo TARDIO (fila de silencio, audio escrito por cima)
+            let (num, late) = match v.strip_suffix('t') {
+                Some(n) => (n, true),
+                None => (v, false),
+            };
+            lat_us = (num.parse::<f32>().unwrap_or(3.0).clamp(0.0, 58.0) * 1000.0) as u32 | if late { ulib::audio::LATE_FLAG } else { 0 };
         } else {
             dir = Some(t.to_string());
         }

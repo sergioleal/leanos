@@ -162,3 +162,61 @@ por motivo que **ainda não foi explicado**), e (c) a divisão da tabela acima �
 **Para o `rig`** (guitarra → fone): bloco de coleta + bloco de folga + lead + hardware/USB + DSP. Com bloco 32 e
 `lat=2.5`: 0,67 + 0,67 + 2,5 + ~1,5 + 0,1 ≈ **5,4 ms**; com bloco 16, ≈ 4,8 ms; bloco 64, ≈ 6,8 ms. É estimativa
 (só a parte de 2,5 + 1,5 foi medida); a medição direta com a guitarra (ou `rig` em loop) ainda não foi feita.
+
+## 6. Reduzir o lead abaixo de 2,5 ms: método, modo tardio e critério de aceite
+
+**Prioridade atual do áudio.** Nada abaixo é resultado medido: é o método e o que o código passou a fazer. Os números só
+entram aqui quando o usuário rodar as varreduras no Pi e colar as linhas `RESUMO`.
+
+### 6.1 Por que a saída "não volta" com lead ≤ 2,2 ms (o que se sabe e o que não)
+
+Sabe-se (medido): com 2,2 ms ou menos o clique é **enfileirado** (o contador de quadros tocados sobe 960 por rodada)
+mas nada volta pela captura; `audio info` mostra 0 erros e 0 underruns; o IST do xHCI é 1 microquadro (não é isso).
+Não se sabe a causa. Hipóteses, em ordem do que o código novo permite separar:
+
+1. **O controlador precisa de uma fila mínima em voo** (~18 pacotes) para escalonar os isócronos; com menos, ele pula os
+   TDs sem avisar. Como o "lead" é *ao mesmo tempo* a profundidade da fila e o atraso do áudio, não dá para variar um
+   sem o outro. O **modo tardio** separa os dois: a fila fica sempre com 32 pacotes (silêncio), e só a *guarda* (onde o
+   áudio entra, `lead` pacotes depois do último pacote concluído) é o atraso. Se a hipótese for verdade, o modo tardio
+   volta com guardas bem abaixo de 2,3 ms.
+2. **O controlador já buscou o buffer do pacote antes da guarda** (prefetch de TDs/dados). Então escrever "por cima" de
+   um pacote que ele já leu é inútil: a guarda tem um piso físico (a janela de prefetch), e o modo tardio vai falhar
+   no mesmo ponto (ou acima) do modo atual. A varredura tardia mostra o ponto exato em passos de 125 µs.
+3. **O `done` (pacotes concluídos) chega atrasado** (IOC a cada 2 pacotes, volta da thread). Com IOC a cada pacote no
+   modo tardio a defasagem cai de até 2 para até 1 pacote; se o piso mudar por isso, era o atraso do evento.
+4. **Thread de áudio acordando tarde / ocupada:** `lead_carga.sh` mede com 2 processos ocupando CPU; se o piso subir
+   com carga, é interferência (afinidade/prioridade/barramento), não a fila.
+
+### 6.2 O que foi implementado (sem hardware)
+
+- `audio lat MS [t] [q]`: `MS` aceita decimais (passos de 0,125 = 1 pacote); `t` = modo **tardio**; `q` = só a linha
+  `RESUMO`. O `audio lat` mostra o adiantamento **efetivo** (arredondado a pacotes; mínimo 1,0 ms no modo atual e 125 µs
+  no tardio), porque valores abaixo do mínimo do kernel eram silenciosamente elevados.
+- `RESUMO lead X[ tardio]: mediana, min, max, jitter (máx − mín), perdas k/20, erros +N, underruns +N` por passo (erros e
+  underruns são a *diferença* durante o teste, não o total desde o boot). Se nada volta: `NADA VOLTOU`.
+- **Modo tardio** (`usb_audio::LateCursor`, `xhci::fill_late`): fila de 32 pacotes sempre cheia de silêncio, IOC a cada
+  pacote, e o áudio é escrito nos pacotes ainda não enviados a partir de `done + guarda`, mantendo a continuidade entre
+  blocos (um pacote preenchido pela metade é completado pelo bloco seguinte). Quando um bloco chega depois da janela, o
+  cursor pula para a guarda (silêncio no buraco) e o evento é contado em `pulos da janela` (`audio info`, "tardio (ultima
+  vez)"), junto com a **fila mínima** em pacotes. O modo atual não mudou. `rig lat=2.5t` liga o tardio no `rig`.
+- Testes no PC (`audiotest/tests/late.rs`, simulam o controlador e o `rig`): o áudio sai inteiro e em ordem com guardas
+  de 2 a 16 pacotes; o atraso médio acompanha a **guarda** e não os 32 pacotes da fila; um bloco atrasado gera pulo
+  contado sem corromper a ordem. O que o teste **não** prova é o hardware real: se o xHCI já leu o buffer antes da
+  guarda (hipótese 2) só o Pi responde.
+
+### 6.3 Roteiro de medida (o usuário roda; cabo Main 1 → entrada 1, ganho no mínimo, 48V/Inst desligados)
+
+1. Modo atual: `source /lead.sh` (2,5 → 1,0 ms, 2 rodadas por passo) e cole as linhas `RESUMO`.
+2. Modo tardio: `source /lead_t.sh` (2,5 → 0,25 ms) e cole as linhas `RESUMO`.
+3. Sob carga: `source /lead_carga.sh` (2 `spin` ocupando CPU, passos escolhidos dos dois modos) e compare.
+4. `audio info` logo depois de uma rodada tardia: anote "fila minima" e "pulos da janela".
+
+**Critério de aceite de um passo** (não basta "voltou"): perdas 0/20, erros +0, underruns +0, jitter baixo (referência
+da Quantum no modo atual: 0,2 a 0,5 ms), e o mesmo resultado nas 2 rodadas e sob carga. O **piso estável** é o menor
+lead que passa em todos esses critérios; é ele que vira o `lat=` padrão do `rig`. Se o tardio passar, o próximo teste é
+`rig lat=<guarda>t` com `carga.sh` (perdas de saída 0 por vários minutos) e, depois, a guitarra.
+
+### 6.4 Resultados
+
+*Nenhum ainda.* Preencher aqui, por passo, com as linhas `RESUMO` coladas pelo usuário (e a data), separando modo atual,
+tardio e sob carga.

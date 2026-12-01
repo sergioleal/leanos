@@ -60,19 +60,45 @@ pub fn tone(secs: u64, freq: u64) {
     println!("audio: fim ({} ms)", uptime_ms() - t0);
 }
 
+/// Primeiro numero depois de `key` no texto (ex.: "erros 0 (ultimo" com key "erros ").
+fn num_after(text: &str, key: &str) -> u64 {
+    let Some(i) = text.find(key) else { return 0 };
+    text[i + key.len()..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))
+}
+
+/// Bit 31 do argumento de `audio_latency`: modo TARDIO (ver `usb_audio::LATE_FLAG` no kernel).
+pub const LATE_FLAG: u32 = 0x8000_0000;
+
 /// Mede a latencia "escrita -> leitura" com um cabo ligando a saida principal (L) a entrada 1 da
-/// interface: toca um clique, mede quanto tempo ate ele voltar pela captura. `lead_us` e o adiantamento da
-/// saida (modo de baixa latencia); 0 = modo normal (58 ms). Mostra minimo, mediana e maximo de `rounds`
-/// medidas. Num rig o caminho todo e esta latencia + o tempo de coletar um bloco (1,3 ms) e o DSP.
-pub fn loopback(lead_us: u32, rounds: usize) {
+/// interface: toca um clique, mede quanto tempo ate ele voltar pela captura. `arg` e o adiantamento da
+/// saida em us (modo de baixa latencia; 0 = modo normal, 58 ms), com `LATE_FLAG` para o modo tardio.
+/// Mostra minimo, mediana e maximo de `rounds` medidas e uma linha RESUMO (para colar) com jitter, perdas e
+/// os erros/underruns ocorridos durante o teste. Num rig o caminho todo e esta latencia + o tempo de coletar um
+/// bloco e o DSP.
+pub fn loopback(arg: u32, rounds: usize, quiet: bool) {
     use crate::util::{tick_freq, ticks};
-    println!("loopback: ligue a saida principal L na entrada 1 (volume baixo)");
+    let late = arg & LATE_FLAG != 0;
+    let lead_us = arg & !LATE_FLAG;
+    // O kernel arredonda para pacotes de 125 us e tem um minimo (8 no modo normal de baixa latencia, 1 no tardio).
+    let eff_us = if lead_us == 0 { 0 } else { (lead_us / 125).clamp(if late { 1 } else { 8 }, 464) * 125 };
+    if !quiet {
+        println!("loopback: ligue a saida principal L na entrada 1 (volume baixo)");
+    }
     crate::rt(true);
-    audio_latency(lead_us);
-    if lead_us == 0 {
+    let mut ibuf = [0u8; 1024];
+    let (e0, u0) = {
+        let t = audio_info(&mut ibuf);
+        (num_after(t, "erros "), num_after(t, "underruns "))
+    };
+    audio_latency(arg);
+    if quiet {
+    } else if lead_us == 0 {
         println!("  adiantamento da saida: modo normal (58 ms)");
     } else {
-        println!("  adiantamento da saida: {lead_us} us (modo de baixa latencia)");
+        println!(
+            "  adiantamento da saida: pedido {lead_us} us, efetivo {eff_us} us{} (modo de baixa latencia)",
+            if late { ", TARDIO" } else { "" }
+        );
     }
     let f = tick_freq();
     let mut rd = [0i32; 2048];
@@ -125,23 +151,56 @@ pub fn loopback(lead_us: u32, rounds: usize) {
             lost += 1;
         }
     }
+    let (e1, u1) = {
+        let t = audio_info(&mut ibuf);
+        (num_after(t, "erros "), num_after(t, "underruns "))
+    };
     audio_latency(0);
     crate::rt(false);
+    let (de, du) = (e1.saturating_sub(e0), u1.saturating_sub(u0));
     let res = &mut res[..n_res];
     if res.is_empty() {
-        println!("  nenhum clique voltou: cabo, volume do aparelho ou entrada 1? ({lost} perdidos; pico visto na entrada 1: {peak} de 8388607, precisa passar de 60000)");
+        if !quiet {
+            println!("  nenhum clique voltou: cabo, volume do aparelho ou entrada 1? ({lost} perdidos; pico visto na entrada 1: {peak} de 8388607, precisa passar de 60000)");
+        }
+        println!(
+            "RESUMO lead {}{}: NADA VOLTOU ({lost}/{rounds} perdidos), erros +{de}, underruns +{du}",
+            Ms(eff_us),
+            if late { " tardio" } else { "" }
+        );
         return;
     }
     res.sort_unstable();
     let ms = |us: u32| us as f32 / 1000.0;
+    if !quiet {
+        println!(
+            "  escrita -> leitura: minimo {:.2} ms, mediana {:.2} ms, maximo {:.2} ms  ({} medidas, {} perdidas)",
+            ms(res[0]),
+            ms(res[res.len() / 2]),
+            ms(res[res.len() - 1]),
+            res.len(),
+            lost
+        );
+    }
     println!(
-        "  escrita -> leitura: minimo {:.2} ms, mediana {:.2} ms, maximo {:.2} ms  ({} medidas, {} perdidas)",
-        ms(res[0]),
+        "RESUMO lead {}{}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {lost}/{rounds}, erros +{de}, underruns +{du}",
+        Ms(eff_us),
+        if late { " tardio" } else { "" },
         ms(res[res.len() / 2]),
+        ms(res[0]),
         ms(res[res.len() - 1]),
-        res.len(),
-        lost
+        ms(res[res.len() - 1] - res[0])
     );
-    println!("  num rig: some ~1,3 ms (bloco de 64) e o DSP (~0,1 ms)");
-    info();
+    if !quiet {
+        info();
+    }
+}
+
+/// Mostra microssegundos como milissegundos ("2.375").
+struct Ms(u32);
+
+impl core::fmt::Display for Ms {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}.{:03}", self.0 / 1000, self.0 % 1000)
+    }
 }

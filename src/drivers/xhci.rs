@@ -268,6 +268,8 @@ const AUDIO_LEAD_MAX: u64 = 464; // pacotes adiantados (58 ms): o modo normal; `
 /// O audio usa o interrupter 1 (anel de eventos proprio): a thread de audio le so esse anel, sem
 /// disputar a trava nem os eventos do teclado/D6/MIDI do anel 0.
 const AUDIO_IR: u32 = 1;
+/// Modo tardio: pacotes sempre em fila (silencio) para o controlador nunca ficar sem trabalho.
+const LATE_DEPTH: u64 = 32;
 const AUDIO_EVT_RING: usize = 1024;
 
 /// A saida/entrada de audio em andamento (um aparelho por vez), fora da trava dos controladores: so a
@@ -359,6 +361,12 @@ struct AudioStream {
     dma_off: u64,
     /// Pacotes adiantados na saida (vem de `usb_audio::lead_packets`).
     lead_max: u64,
+    /// Quadros de cada pacote enfileirado (para o modo tardio preencher por cima).
+    slot_n: [u8; AUDIO_OUT_RING],
+    /// Modo tardio: pacote e posicao (em quadros) onde o proximo audio entra.
+    cur_slot: u64,
+    cur_off: usize,
+    cur_active: bool,
 }
 
 impl AudioStream {
@@ -407,8 +415,12 @@ impl AudioStream {
         self.acc &= 0xFFFF;
         let idx = (self.pushed % (AUDIO_OUT_RING as u64 - 1)) as usize;
         let base = self.out_buf + idx * self.slot_len;
+        self.slot_n[idx] = n as u8;
+        let late = usb_audio::late();
         let mut pcm = [0i32; 64];
-        usb_audio::pcm_take(&mut pcm[..2 * n]);
+        if !late {
+            usb_audio::pcm_take(&mut pcm[..2 * n]);
+        } // no modo tardio o pacote sai como silencio e o audio e escrito depois (fill_late)
         let mut off = 0;
         for k in 0..n {
             for c in 0..self.channels {
@@ -420,7 +432,13 @@ impl AudioStream {
         }
         // Com pouco adiantamento (baixa latencia) o evento tem que vir logo: com IOC a cada 32 pacotes e so 8-16
         // pacotes na fila, `done` nunca avancava e a saida travava ate o modo voltar ao normal.
-        let every = if usb_audio::low_latency() { 2 } else { OUT_IOC_EVERY };
+        let every = if usb_audio::late() {
+            1
+        } else if usb_audio::low_latency() {
+            2
+        } else {
+            OUT_IOC_EVERY
+        };
         let ioc = if self.pushed % every == every - 1 { TRB_IOC } else { 0 };
         self.out_ring.push(Trb {
             param: self.out_buf_bus + (idx * self.slot_len) as u64,
@@ -449,13 +467,59 @@ impl AudioStream {
         }
         self.last_feed_us = now;
         let mut added = false;
-        while self.pushed - self.done < self.lead_max {
+        let late = usb_audio::late();
+        let target = if late { LATE_DEPTH } else { self.lead_max };
+        if late {
+            usb_audio::LATE_MIN_DEPTH.fetch_min((self.pushed - self.done) as u32, Relaxed);
+        }
+        while self.pushed - self.done < target {
             self.queue_out();
             added = true;
+        }
+        if late {
+            self.fill_late();
         }
         usb_audio::LEAD.store((self.pushed - self.done) as u32, core::sync::atomic::Ordering::Relaxed);
         if added {
             ring_doorbell(self.db, self.slot, self.out_dci);
+        }
+    }
+
+    /// Modo tardio: escreve o audio que esta esperando na fila por cima dos pacotes (silencio) que ainda nao foram
+    /// enviados, a partir de `lead_max` pacotes depois do ultimo concluido. O audio nao espera atras de uma fila
+    /// longa: espera so a guarda. Pacotes antes da guarda podem ja estar com o controlador e nao sao tocados.
+    fn fill_late(&mut self) {
+        use core::sync::atomic::Ordering::Relaxed;
+        let safe = self.done + self.lead_max;
+        let mut cur = usb_audio::LateCursor { slot: self.cur_slot, off: self.cur_off, jumps: 0, active: self.cur_active };
+        let (out_buf, slot_len, channels) = (self.out_buf, self.slot_len, self.channels);
+        let slot_n = &self.slot_n;
+        cur.fill(
+            self.done,
+            safe,
+            self.pushed,
+            &|s| slot_n[(s % (AUDIO_OUT_RING as u64 - 1)) as usize] as usize,
+            &mut usb_audio::pcm_frames,
+            &mut |s, off, take| {
+                let idx = (s % (AUDIO_OUT_RING as u64 - 1)) as usize;
+                let mut pcm = [0i32; 64];
+                usb_audio::pcm_take(&mut pcm[..2 * take]);
+                let base = out_buf + idx * slot_len + off * channels * 4;
+                let mut o = 0;
+                for k in 0..take {
+                    for c in 0..channels {
+                        let v = pcm[2 * k + (c & 1)];
+                        unsafe { write_volatile((base + o) as *mut i32, v << 8) };
+                        o += 4;
+                    }
+                }
+            },
+        );
+        self.cur_slot = cur.slot;
+        self.cur_off = cur.off;
+        self.cur_active = cur.active;
+        if cur.jumps > 0 {
+            usb_audio::LATE_JUMPS.fetch_add(cur.jumps, Relaxed);
         }
     }
 
@@ -1243,6 +1307,10 @@ impl Xhci {
             ir,
             dma_off: self.dma_off,
             lead_max: AUDIO_LEAD_MAX,
+            slot_n: [0; AUDIO_OUT_RING],
+            cur_slot: 0,
+            cur_off: 0,
+            cur_active: false,
         };
         if let (Some(c), Some(ring)) = (cap, cap_ring) {
             let slot_len = (c.in_mps as usize + 63) & !63;
