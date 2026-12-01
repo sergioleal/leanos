@@ -83,6 +83,7 @@ pub fn loopback(lead_us: u32, rounds: usize) {
     let mut res = [0u32; 64];
     let mut n_res = 0usize;
     let mut lost = 0;
+    let mut peak = 0i32; // maior amostra vista na entrada 1 (diagnostico quando nada volta)
     let rounds = rounds.clamp(1, 64);
     for _ in 0..rounds {
         sleep(200); // a saida esvazia sozinha (silencio) e o clique anterior acaba
@@ -102,7 +103,8 @@ pub fn loopback(lead_us: u32, rounds: usize) {
             match crate::capture::read(&mut rd) {
                 Some(n) if n > 0 => {
                     for i in 0..n {
-                        if rd[2 * i].abs() > 400_000 {
+                        peak = peak.max(rd[2 * i].abs());
+                        if rd[2 * i].abs() > 60_000 {
                             res[n_res] = ((ticks() - t0) * 1_000_000 / f) as u32;
                             n_res += 1;
                             found = true;
@@ -127,7 +129,7 @@ pub fn loopback(lead_us: u32, rounds: usize) {
     crate::rt(false);
     let res = &mut res[..n_res];
     if res.is_empty() {
-        println!("  nenhum clique voltou: cabo, volume do aparelho ou entrada 1? ({lost} perdidos)");
+        println!("  nenhum clique voltou: cabo, volume do aparelho ou entrada 1? ({lost} perdidos; pico visto na entrada 1: {peak} de 8388607, precisa passar de 60000)");
         return;
     }
     res.sort_unstable();

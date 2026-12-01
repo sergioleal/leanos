@@ -418,7 +418,10 @@ impl AudioStream {
                 off += 4;
             }
         }
-        let ioc = if self.pushed % OUT_IOC_EVERY == OUT_IOC_EVERY - 1 { TRB_IOC } else { 0 };
+        // Com pouco adiantamento (baixa latencia) o evento tem que vir logo: com IOC a cada 32 pacotes e so 8-16
+        // pacotes na fila, `done` nunca avancava e a saida travava ate o modo voltar ao normal.
+        let every = if usb_audio::low_latency() { 2 } else { OUT_IOC_EVERY };
+        let ioc = if self.pushed % every == every - 1 { TRB_IOC } else { 0 };
         self.out_ring.push(Trb {
             param: self.out_buf_bus + (idx * self.slot_len) as u64,
             status: off as u32 | (AUDIO_IR << 22),
