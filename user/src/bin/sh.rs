@@ -31,6 +31,9 @@ const DEPTH_MAX: usize = 4;
 /// Tamanho máximo de um script.
 const SCRIPT_MAX: usize = 4096;
 const STATE_VERSION: u32 = 2;
+/// Um espaço que faz parte de uma palavra (entre aspas ou escapado com `\`, ex.: "arquivo com espaco.txt"):
+/// o `expand` o troca por este caractere para o resto do shell não partir a palavra; `unsp` o devolve.
+const SP: char = '\u{1f}';
 /// Saída capturada de um comando com `>`/`>>` (até esse tamanho) e arquivo lido para o `>>`.
 const CAP_MAX: usize = 8 * 1024;
 const APPEND_MAX: usize = 24 * 1024;
@@ -222,6 +225,58 @@ fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
     (seg, None)
 }
 
+/// Devolve os espaços de palavra (SP) a espaços de verdade (para caminhos, textos e argumentos).
+fn unsp(s: &str) -> Text<256> {
+    let mut t = Text::<256>::new();
+    for c in s.chars() {
+        let mut b = [0u8; 4];
+        t.push_str(if c == SP { " " } else { c.encode_utf8(&mut b) });
+    }
+    t
+}
+
+/// Tira as contrabarras da palavra digitada: `a\ b` vira `a b`.
+fn unescape(s: &str) -> Text<256> {
+    let mut t = Text::<256>::new();
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        let c = if c == '\\' { it.next().unwrap_or('\\') } else { c };
+        let mut b = [0u8; 4];
+        t.push_str(c.encode_utf8(&mut b));
+    }
+    t
+}
+
+/// Põe contrabarra antes dos caracteres que o shell interpretaria (espaço, aspas, $ ; & | < > # e a própria `\`).
+fn escape(s: &str) -> Text<256> {
+    let mut t = Text::<256>::new();
+    for c in s.chars() {
+        if " \"'\\$;&|<>#".contains(c) {
+            t.push_str("\\");
+        }
+        let mut b = [0u8; 4];
+        t.push_str(c.encode_utf8(&mut b));
+    }
+    t
+}
+
+/// Início da palavra que termina o texto: o último espaço que NÃO está escapado com `\`.
+fn word_start(text: &str) -> usize {
+    let b = text.as_bytes();
+    let (mut start, mut i) = (0, 0);
+    while i < b.len() {
+        if b[i] == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b[i] == b' ' {
+            start = i + 1;
+        }
+        i += 1;
+    }
+    start.min(text.len())
+}
+
 fn valid_name(n: &str) -> bool {
     let mut it = n.bytes();
     matches!(it.next(), Some(c) if c.is_ascii_alphabetic() || c == b'_')
@@ -392,8 +447,15 @@ impl Shell {
                 b'\'' if quote != b'"' => quote = if quote == b'\'' { 0 } else { b'\'' },
                 b'"' if quote != b'\'' => quote = if quote == b'"' { 0 } else { b'"' },
                 b'\\' if quote != b'\'' && i + 1 < b.len() => {
+                    // Escapa o próximo caractere (um espaço escapado fica dentro da palavra).
                     i += 1;
-                    out.push_str(&src[i..i + 1]);
+                    let mut e = i + 1;
+                    while e < b.len() && !src.is_char_boundary(e) {
+                        e += 1;
+                    }
+                    let esc = &src[i..e];
+                    out.push_str(if esc == " " { "\u{1f}" } else { esc });
+                    i = e - 1;
                 }
                 b'$' if quote != b'\'' => {
                     let rest = &src[i + 1..];
@@ -421,7 +483,8 @@ impl Shell {
                     while e < b.len() && !src.is_char_boundary(e) {
                         e += 1;
                     }
-                    out.push_str(&src[i..e]);
+                    // Entre aspas, o espaço faz parte da palavra.
+                    out.push_str(if c == b' ' && quote != 0 { "\u{1f}" } else { &src[i..e] });
                     i = e - 1;
                 }
             }
@@ -448,7 +511,7 @@ impl Shell {
             self.report_jobs();
             self.prompt();
         } else {
-            print!("{prompt}");
+            print!("{}", unsp(prompt).as_str());
         }
         draw_cursor(&line, pos);
         loop {
@@ -566,7 +629,7 @@ impl Shell {
                 }
                 let path = self.get_var("PATH").unwrap_or("/bin");
                 for dir in path.split(':').filter(|d| !d.is_empty()) {
-                    let mut buf = [0u8; 2048];
+                    let mut buf = [0u8; 4096];
                     let Some(list) = ulib::readdir(dir, &mut buf) else { continue };
                     for name in list.lines() {
                         if !BUILTINS.contains(&name) && !name.ends_with('/') {
@@ -577,7 +640,7 @@ impl Shell {
             }
             Kind::Path => {
                 let dir = self.resolve(dir_part);
-                let mut buf = [0u8; 2048];
+                let mut buf = [0u8; 4096];
                 if let Some(list) = ulib::readdir(dir.as_str(), &mut buf) {
                     for name in list.lines() {
                         f(name);
@@ -591,7 +654,7 @@ impl Shell {
     /// vários: completa o prefixo comum; sem progresso, o segundo Tab lista as opções.
     fn complete(&self, line: &mut Text<LINE>, tabs: u32) {
         let text = line.as_str();
-        let ws = text.rfind(' ').map_or(0, |i| i + 1);
+        let ws = word_start(text);
         let word = &text[ws..];
         let before = text[..ws].trim_end();
         let is_cmd = before.is_empty() || before.ends_with([';', '&', '|']);
@@ -602,8 +665,10 @@ impl Shell {
         } else {
             (Kind::Path, ws + word.rfind('/').map_or(0, |i| i + 1))
         };
-        let dir_part = Text::<128>::from_str(if kind == Kind::Path { &text[ws..from] } else { "" });
-        let prefix = Text::<LINE>::from_str(&text[from..]);
+        // O que foi digitado vem com contrabarras (`a\ b`); a comparação usa o nome sem elas.
+        let dir_part = if kind == Kind::Path { unescape(&text[ws..from]) } else { Text::new() };
+        let raw_len = text.len() - from; // quantos caracteres da linha o candidato vai substituir
+        let prefix = unescape(&text[from..]);
 
         let (mut count, mut first, mut common) = (0usize, Text::<256>::new(), Text::<256>::new());
         self.each_candidate(kind, dir_part.as_str(), &mut |name| {
@@ -614,20 +679,24 @@ impl Shell {
                 first = Text::from_str(name);
                 common = first;
             } else {
-                let n = common.as_bytes().iter().zip(name.as_bytes()).take_while(|(a, b)| a.eq_ignore_ascii_case(b)).count();
-                common = Text::from_str(first.as_str().get(..n).unwrap_or(""));
+                // Prefixo comum IGUAL (a caixa conta), cortado numa fronteira de caractere.
+                let mut n = common.as_bytes().iter().zip(name.as_bytes()).take_while(|(a, b)| a == b).count();
+                while !first.as_str().is_char_boundary(n) {
+                    n -= 1;
+                }
+                common = Text::from_str(&first.as_str()[..n]);
             }
             count += 1;
         });
         if count == 0 {
             return;
         }
-        let mut new_name = common;
+        let mut new_name = escape(common.as_str());
         if count == 1 && !first.as_str().ends_with('/') {
             new_name.push_str(" ");
         }
-        if new_name.len() > prefix.len() && line.len() - prefix.len() + new_name.len() <= LINE {
-            for _ in 0..prefix.len() {
+        if new_name.len() > raw_len && line.len() - raw_len + new_name.len() <= LINE {
+            for _ in 0..raw_len {
                 line.pop();
                 print!("\x08");
             }
@@ -636,18 +705,38 @@ impl Shell {
             return;
         }
         if count > 1 && tabs >= 1 {
-            println!();
-            let mut col = 0;
+            // Junta os candidatos, ordena (por bytes, como o `ls` do Unix) e mostra em colunas.
+            let mut pool = [0u8; 4096];
+            let (mut used, mut n) = (0usize, 0usize);
+            let mut idx = [(0u16, 0u16); 96];
             self.each_candidate(kind, dir_part.as_str(), &mut |name| {
-                if name.starts_with(prefix.as_str()) {
-                    print!("{name:<16}");
-                    col += 1;
-                    if col == 5 {
-                        println!();
-                        col = 0;
-                    }
+                if name.starts_with(prefix.as_str()) && n < idx.len() && used + name.len() <= pool.len() {
+                    pool[used..used + name.len()].copy_from_slice(name.as_bytes());
+                    idx[n] = (used as u16, name.len() as u16);
+                    used += name.len();
+                    n += 1;
                 }
             });
+            let at = |i: (u16, u16)| &pool[i.0 as usize..(i.0 + i.1) as usize];
+            for i in 1..n {
+                let mut j = i;
+                while j > 0 && at(idx[j]) < at(idx[j - 1]) {
+                    idx.swap(j, j - 1);
+                    j -= 1;
+                }
+            }
+            println!();
+            let mut col = 0;
+            for &e in &idx[..n] {
+                let name = core::str::from_utf8(at(e)).unwrap_or("?");
+                // Nomes longos ocupam o que precisarem (e uma coluna de folga).
+                print!("{name:<16}{}", if name.len() >= 16 { " " } else { "" });
+                col += 1;
+                if col == 5 || name.len() >= 32 {
+                    println!();
+                    col = 0;
+                }
+            }
             if col != 0 {
                 println!();
             }
@@ -668,6 +757,8 @@ impl Shell {
     /// Transforma um caminho (absoluto ou relativo ao diretório atual) em absoluto,
     /// resolvendo "." e "..".
     fn resolve(&self, path: &str) -> Text<128> {
+        let path = unsp(path);
+        let path = path.as_str();
         let mut out = Text::<128>::new();
         let full_rel = if path.starts_with('/') { "" } else { self.cwd.as_str() };
         for part in full_rel.split('/').chain(path.split('/')) {
@@ -896,7 +987,7 @@ impl Shell {
                 }
             }
             "echo" => {
-                println!("{rest}");
+                println!("{}", unsp(rest).as_str());
                 true
             }
             "ps" => {
@@ -1029,7 +1120,7 @@ impl Shell {
                     println!("uso: write ARQUIVO [texto]");
                     return false;
                 }
-                let mut data = Text::<256>::from_str(b);
+                let mut data = Text::<256>::from_str(unsp(b).as_str());
                 data.push_str("\n");
                 ulib::fs::write(self.resolve(a).as_str(), data.as_bytes()) || fail(a)
             }
@@ -1098,7 +1189,7 @@ impl Shell {
     fn cmd_set(&mut self, rest: &str) -> bool {
         if rest.is_empty() {
             for v in &self.vars[..self.nvars] {
-                println!("{}={}", v.name.as_str(), v.value.as_str());
+                println!("{}={}", v.name.as_str(), unsp(v.value.as_str()).as_str());
             }
             return true;
         }
@@ -1258,7 +1349,7 @@ impl Shell {
                 p.push_str("/");
             }
             p.push_str(cmd);
-            if let Some(pid) = ulib::spawn(p.as_str(), args) {
+            if let Some(pid) = ulib::spawn(p.as_str(), unsp(args).as_str()) {
                 return self.after_spawn(cmd, pid, background);
             }
             // nome.sh em PATH: um script como se fosse um comando.
@@ -1273,7 +1364,7 @@ impl Shell {
     }
 
     fn spawn_program(&mut self, cmd: &str, path: &str, args: &str, background: bool) -> Flow {
-        match ulib::spawn(path, args) {
+        match ulib::spawn(path, unsp(args).as_str()) {
             Some(pid) => self.after_spawn(cmd, pid, background),
             None => {
                 println!("{cmd}: comando nao encontrado (digite 'help')");

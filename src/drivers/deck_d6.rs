@@ -244,6 +244,16 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (8, 1),   // monitor MIDI: Limpar
     (8, 14),  // monitor MIDI: Menu
     (10, 3),  // menu: abre o Shell
+    // Shell: o Tab completa (teclado simulado). 0xFE espera 5 s (o /init.sh ainda esta rodando e descartaria
+    // as teclas), 0xFC digita a proxima string de DEMO_TEXT.
+    (11, 0xFE),
+    (11, 0xFE),
+    (11, 0xFC), // ls /tabtest/al<Tab><Tab>: prefixo comum e depois a lista
+    (11, 0xFC), // cat /tabtest/ze<Tab>: completa o nome longo e o cat mostra o conteudo
+    (11, 0xFC), // cat /tabtest/arq<Tab>: nome com espaco, escapado
+    (11, 0xFC), // ls /tabtest/pa<Tab>: pasta ganha a barra
+    (11, 0xFC), // echo $PA<Tab>: variavel
+    (11, 0xFC), // mid<Tab>: comando de /bin
     (11, 14), // shell: Menu
     // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN". Teclas do fc (= F1..F15): 0 Ajuda, 1 Renom, 2 Ver, 3 Hex, 4 Copia, 5 Move, 6 Pasta, 7 Apaga, 8 Cima, 9 Baixo, 10 Enter, 11 Tab, 12 Voltar, 13 Pag, 14 Menu.
     (12, 5),  // menu: abre o File Commander
@@ -317,14 +327,34 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (25, 1),  // gfxdemo: tecla Bench (mede a escrita na tela) e o deixa rodando
 ];
 
+/// Textos que o roteiro digita no teclado (um por entrada 0xFC). \t = Tab, \n = Enter, \x03 = Ctrl+C.
+#[cfg(feature = "demo_deck")]
+const DEMO_TEXT: &[&str] = &[
+    "ls /tabtest/al\t\t\x03",
+    "cat /tabtest/ze\t\n",
+    "cat /tabtest/arq\t\n",
+    "ls /tabtest/pa\t\x03",
+    "echo $PA\t\x03",
+    "mid\t\x03",
+];
+
 #[cfg(feature = "demo_deck")]
 pub extern "C" fn demo_thread(_: usize) {
+    let mut text = DEMO_TEXT.iter();
     for &(stp, pos) in DEMO_SCRIPT {
         while DEMO_STP.load(Ordering::Relaxed) < stp {
             crate::task::ksleep(100);
         }
         crate::task::ksleep(1200);
-        if pos >= 0x20 {
+        if pos == 0xFE {
+            crate::task::ksleep(5000); // espera (deixa um programa terminar)
+        } else if pos == 0xFC {
+            // Digita a proxima string no teclado, uma tecla a cada 150 ms.
+            for &b in text.next().map_or(&[][..], |t| t.as_bytes()) {
+                crate::input::push(b);
+                crate::task::ksleep(150);
+            }
+        } else if pos >= 0x20 {
             crate::input::push(pos); // caractere do teclado (veja o roteiro acima)
         } else {
             push_event(pos, true);

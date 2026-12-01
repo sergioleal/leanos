@@ -283,7 +283,7 @@ fn sys_readfile(f: &TrapFrame, path: usize, len: usize, buf: usize, buflen: usiz
 
 fn sys_readdir(f: &TrapFrame, path: usize, len: usize, buf: usize, buflen: usize) -> u64 {
     let Some(path) = user_str(f, path, len) else { return ERR };
-    let Ok(entries) = fs::list_dir(&path) else { return ERR };
+    let Ok(entries) = fs::list_dir_runnable(&path) else { return ERR };
     let mut text = String::new();
     for e in entries {
         text.push_str(&e.name);

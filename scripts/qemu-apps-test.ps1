@@ -7,7 +7,7 @@
 #   .\scripts\qemu-apps-test.ps1 -Only virt      so o teclado sem D6 (F-teclas e Tab) na placa virt
 # Rodar so a fase que mudou poupa minutos; antes de commitar, rode tudo.
 param(
-    [int]$Seconds = 170,
+    [int]$Seconds = 230,
     [ValidateSet('all', 'demo', 'reboot', 'virt')][string]$Only = 'all'
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +28,7 @@ $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction 
 
 # (descricao, trecho que deve aparecer)
 # O menu padrao mostra um icone por app do registro (user/src/registry.rs) + Reiniciar + Desligar.
+$bs = [string][char]8   # backspace: o Tab apaga o que foi digitado e escreve o nome completo
 $checks = @(
     @("menu: $menuIcons icones",         "STP: $menuIcons imagens"),
     @('calculadora: 15 teclas',        'STP: 15 imagens'),
@@ -62,6 +63,15 @@ $checks = @(
     @('cp',                              'T-minusc'),
     @('rm',                              'T-RM-OK'),
     @('rm -r',                           'T-RMR-OK'),
+    @('tab: prefixo comum (al -> alfa-)',  "$bs$bs" + 'alfa-'),
+    @('tab: o 2o Tab lista as opcoes',     'alfa-dois.txt   alfa-tres.txt   alfa-um.txt'),
+    @('tab: nome longo (VFAT) completo',   'zeta-longo-nome-de-arquivo.txt '),
+    @('tab: cat do nome longo',            'T-ZETA'),
+    @('tab: nome com espaco, escapado',    'arquivo\ com\ espaco.txt '),
+    @('tab: cat do nome com espaco',       'T-ESPACO'),
+    @('tab: pasta ganha a barra',          "$bs$bs" + 'pasta-x/'),
+    @('tab: variavel ($PA -> $PATH)',      "$bs$bs" + 'PATH '),
+    @('tab: comando de /bin (mid)',        "$bs$bs$bs" + 'midimon '),
     @('redirecao >',                     'T-REDIR'),
     @('redirecao >>',                    'T-APPEND'),
     @('jobs: wait espera o hello',       'terminou (codigo 0)'),
@@ -138,7 +148,7 @@ $bs = [string][char]8
 $serial4 = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
 if ($serial4.Contains(($bs * 3) + 'midimon ')) { Write-Host "  ok     shell: Tab completa o comando (mid -> midimon)" }
 else { Write-Host "  FALTA  shell: Tab completa o comando"; $bad++ }
-if ($serial4.Contains('cat             clear')) { Write-Host "  ok     shell: Tab Tab lista as opcoes" }
+if ($serial4.Contains('cat             cd')) { Write-Host "  ok     shell: Tab Tab lista as opcoes" }
 else { Write-Host "  FALTA  shell: Tab Tab lista as opcoes"; $bad++ }
 if ($serial4.Contains($bs + 'bin/')) { Write-Host "  ok     shell: Tab completa caminho (/b -> /bin/)" }
 else { Write-Host "  FALTA  shell: Tab completa caminho"; $bad++ }

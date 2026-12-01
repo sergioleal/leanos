@@ -7,7 +7,7 @@ D6 só tem a tecla Menu (15 = Shift+F3).
 
 | Tecla | O que faz |
 |---|---|
-| Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** |
+| Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** (em ordem de bytes, como o `ls` do Unix). Nomes longos (VFAT) completam inteiros, **espaços são escapados** (`arquivo\ com\ espaco.txt`) e pastas ganham a `/`. `/bin` e `/lib` listam também os programas embutidos no kernel, mesmo que a pasta do cartão tenha outro nome |
 | Setas cima/baixo | histórico (8 linhas, guardado no estado do app) |
 | Setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
 | Backspace | apaga |
@@ -51,6 +51,8 @@ o kernel foi compilado, avança com o uptime e é guardado em `/state/clock.bin`
 
 `'texto'` é literal; `"texto $VAR"` expande variáveis; `\` escapa o caractere seguinte. As aspas somem
 da linha final. `#` no começo de uma linha é comentário.
+
+Nomes com espaço: `cat "arquivo com espaco.txt"` ou `cat arquivo\ com\ espaco.txt` (o Tab já escreve assim).
 
 ## Ligando comandos
 

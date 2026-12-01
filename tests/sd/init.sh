@@ -49,4 +49,12 @@ write /0lote/a.txt T-LOTE-A
 write /0lote/b.txt T-LOTE-B
 write /0lote/c.txt T-LOTE-C
 mkdir /1destino
+# Arquivos do teste do Tab (nomes parecidos, um nome longo, um com espaco e uma subpasta).
+mkdir /tabtest
+write /tabtest/alfa-um.txt T-ALFA1
+write /tabtest/alfa-dois.txt T-ALFA2
+write /tabtest/alfa-tres.txt T-ALFA3
+write /tabtest/zeta-longo-nome-de-arquivo.txt T-ZETA
+write "/tabtest/arquivo com espaco.txt" T-ESPACO
+mkdir /tabtest/pasta-x
 ls /
