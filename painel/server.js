@@ -76,12 +76,20 @@ function calcula() {
   const alt = alteracoes();
   const dono = (f) => { for (const s of sess.sessoes) for (const g of (s.arquivos || [])) if (f === g || (g.endsWith('/') && f.startsWith(g))) return s.nome; return null; };
   for (const a of alt) a.dono = dono(a.arquivo);
+  // O estado "esperando voce" nasce das pendencias abertas ligadas a cada sessao (campo sessao): nao ha duas fontes.
+  const voce = readJson(path.join(ROOT, "historico", "pendencias.json"), sess.voce || []);
+  const abertas = voce.flatMap(g => g.itens);
+  for (const x of sess.sessoes) {
+    x.pendentes = abertas.filter(i => i.sessao === x.nome).map(i => ({ id: i.id, titulo: i.titulo }));
+    if (x.pendentes.length) x.estado = "esperando você";
+    else if (x.estado === "esperando você") x.estado = "parada";
+  }
   const pk = pacotes();
   const stagePk = (/#(\d+)/.exec(readText(path.join(ROOT, 'out', 'sdroot', 'pacote.txt')).split('\n')[0]) || [])[1] || null;
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce, alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
