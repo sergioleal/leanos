@@ -306,3 +306,28 @@ menu de `registry.rs`. `scripts/qemu-deck-test.ps1` testa o caminho com layout, 
 Ao criar `user/src/bin/<nome>.rs`, acrescente já a linha `nome|emoji|rótulo|cor` em `user/app_icons.txt`. É de lá que o
 estúdio D6 tira o ícone da tecla (e o menu do Pi, ao montar a imagem). O `scripts/build.ps1` recusa compilar enquanto
 houver app sem linha, e o estúdio mostra o app como "sem ícone" e não o deixa numa tecla. O `home` (o menu) é do sistema.
+
+## Pôr um app numa tecla sem abrir o estúdio (`scripts/d6-leanos-app.ps1`)
+
+Só entram no pacote (no kernel e no cartão) os apps que estão numa tecla do perfil **LeanOS** do estúdio D6. Uma sessão que
+precisa de um app no pacote (por exemplo, para um teste automático) não abre o estúdio: roda o script.
+
+```powershell
+.\scripts\d6-leanos-app.ps1 -App rdbench                    # primeira tecla livre das páginas 'Testes'
+.\scripts\d6-leanos-app.ps1 -App rdbench -Rotulo "Leitura"   # rótulo opcional (padrão: o de user\app_icons.txt)
+.\scripts\d6-leanos-app.ps1 -Todos                           # todos os apps de user\src\bin (menos o home)
+.\scripts\d6-leanos-app.ps1 -App rdbench -DryRun             # só mostra o que faria
+```
+
+- **Páginas:** `Testes`, `Testes 2`, ... (13 apps por página: teclas 2 a 14; a tecla 1 é o Menu e a 15 leva à próxima página).
+  A página `Menu` tem a tecla `Testes` que leva a elas. O script cria página nova quando a última enche, e já existem as
+  páginas com todos os apps atuais: um app novo só precisa de `-App <nome>`.
+- **Ícone:** vem de `user/app_icons.txt`. App sem linha lá dá erro (nenhum app existe sem ícone).
+- **Idempotente:** app que já está numa página `Testes` não muda nada (e não faz backup). Repetir é seguro.
+- **Segurança:** só mexe no perfil chamado exatamente `LeanOS`. Os outros perfis (por exemplo `Sérgio`, que controla o D6 no
+  Windows) nunca são alterados: o script confere antes de gravar e falha, sem alterar nada, se o perfil `LeanOS` não existir.
+  Usa o mutex `Global\LeanOSD6Layout` (uma sessão por vez) e guarda `d6-layout.bak-AAAAMMDD-HHMMSS.json` em `C:\tmp\d6` antes de
+  mudar (ficam os 20 mais recentes).
+- **Com o estúdio aberto** o script passa por ele (com a revisão do layout): a página do estúdio acompanha sozinha e nenhuma aba
+  antiga sobrescreve a mudança. Com o estúdio fechado, edita `d6-layout.json` direto.
+- **Não grava no cartão.** Depois de acrescentar o app, o próximo `sd-stage.ps1 -Build` (Montar imagem) já o inclui no pacote.

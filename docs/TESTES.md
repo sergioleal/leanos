@@ -40,8 +40,11 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    devem inflar a imagem: o próprio roteiro os **gera** em `/dados/testes/<sessao>/` (e confere o tamanho/CRC), ou o app
    ganha uma opção de gerar o arquivo. Se um teste só puder rodar com algo que não está no pacote, o roteiro registra
    `FALHA ou MANUAL nome: falta <arquivo>` e a sessão corrige o pacote. Apps usados pelos testes precisam estar em
-   alguma tecla do estúdio D6 para entrar no pacote (ver `user/APPS.md`): se não couberem, o roteiro usa `test -f` e
-   registra `INFO`.
+   alguma tecla do estúdio D6 para entrar no pacote (ver `user/APPS.md`). **A própria sessão põe o app na tecla**, sem abrir
+   o estúdio: `.\scripts\d6-leanos-app.ps1 -App <nome>` (primeira tecla livre das páginas `Testes` do perfil LeanOS; as
+   páginas já têm todos os apps atuais, e `-Todos` completa os novos). O script só mexe no perfil `LeanOS`, faz backup,
+   é idempotente e não grava no cartão; depois é só montar o pacote (`sd-stage.ps1 -Build`). Se mesmo assim algo não
+   couber, o roteiro usa `test -f` e registra `INFO`.
 7. **O que testar:** tudo o que a sessão consegue verificar sem ajuda do usuário (comandos, arquivos, tamanhos, hashes,
    leitura de volta do que gravou, descritores USB, desempenho com limites, regressões que já pegaram). Um teste que
    falha no Pi mas passa no QEMU é exatamente o que este roteiro existe para mostrar.
