@@ -89,7 +89,7 @@ function calcula() {
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, voce, alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce, propostas: readJson(path.join(ROOT, 'historico', 'propostas.json'), []).map(({ mensagem, ...p }) => p), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -111,6 +111,24 @@ function gravaNota(corpo) {
 
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/disparar' && req.method === 'POST') {   // enfileira uma tarefa proposta; a sessao gestora a envia
+    const host = (req.headers.host || '').split(':')[0];
+    if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
+    let corpo = '';
+    req.on('data', c => { corpo += c; if (corpo.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const id = String(JSON.parse(corpo).id), pf = path.join(ROOT, 'historico', 'propostas.json');
+        const lista = readJson(pf, []), p = lista.find(x => x.id === id);
+        if (!p) throw new Error('proposta nao encontrada');
+        if (p.status === 'na fila' || p.status === 'enviada') throw new Error('ja ' + p.status);
+        p.status = 'na fila'; p.pedido = new Date().toISOString();
+        fs.writeFileSync(pf, JSON.stringify(lista, null, 2)); _cache = null;
+        res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(p));
+      } catch (e) { res.writeHead(400); res.end(String(e.message)); }
+    });
+    return;
+  }
   if (u.pathname === '/api/reabrir' && req.method === 'POST') {   // devolve uma tarefa encerrada para as pendencias
     const host = (req.headers.host || '').split(':')[0];
     if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
