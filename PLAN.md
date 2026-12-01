@@ -946,6 +946,15 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   plugin do board atual (QEMU: o CC de demonstração varreu o `size` do NAM de 0,06 a 0,87); o arquivo `/autostart`
   (`rig /rig lat=3`) faz o LeanOS ligar direto no rig e cair no menu quando ele termina (QEMU: ok). `docs/RIG.md` §8.
 
+- **R2.14 KERNEL-RIG: segundo kernel enxuto só para o rig** (2026-12-01; **E1 feita**, QEMU ok; falta o Pi): decisão do
+  usuário de liberar um kernel *appliance* (mesmo repositório, feature `rig_kernel`, `leanos-rig.img`; o kernel normal fica
+  como fallback; alterna por `config-rig.txt`/`config-normal.txt`, ver `docs/RIG_KERNEL.md` §1). **E1:** `build.ps1 -Rig`,
+  `sd-stage -Rig/-BootRig`, rede cortada e boot direto no `rig lat=2.5`. Próximas etapas (cada uma com commit, pacote e o que
+  medir): E2 core de áudio sem escalonador, E3 caminho quente sem syscalls, E4 **DSP dentro da thread de áudio** (módulo
+  PIE hardfloat), E5 modo tardio/IOC por pacote/anéis mínimos, E6 pacote sem app. Metas: lead ≤ 1,0 ms, loopback ≤ 2,5 ms,
+  guitarra → fone ≤ 3 ms (estimativas de USB/hardware; só vale o medido no Pi). Riscos: dois caminhos de manutenção e a
+  causa ainda desconhecida do piso de lead (`docs/AUDIO.md` §6).
+
 > **Antes de começar o R2:** ligue cada equipamento num Pi com Raspberry Pi OS e rode `lsusb -v`.
 > A saída mostra as classes, os endpoints e os formatos reais. É o "manual" que os drivers vão seguir.
 > Vale guardar essas saídas em `docs/usb/`.

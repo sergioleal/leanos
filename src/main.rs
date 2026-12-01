@@ -128,7 +128,11 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
 
     // --- Fase 4: processos -------------------------------------------
     task::init_core(0);
+    // kernel-rig (feature rig_kernel): sem rede (menos interrupcoes, memoria e codigo no caminho do audio).
+    #[cfg(not(feature = "rig_kernel"))]
     println!("Rede      : {}", net::init());
+    #[cfg(feature = "rig_kernel")]
+    println!("Rede      : desligada (kernel-rig)");
     #[cfg(feature = "demo_midi")]
     task::spawn_kernel("midi-demo", drivers::usb_midi::demo_thread, 0);
     #[cfg(feature = "demo_deck")]
@@ -143,6 +147,8 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     // Se houver o arquivo `/autostart` ("rig /rig lat=3"), o LeanOS liga direto nesse programa (o rig de palco);
     // quando ele termina (tecla Menu), cai no menu como sempre. Sem o arquivo, tudo como antes.
     let mut front = if read_autostart().is_some() { Front::Auto } else { Front::Menu };
+    #[cfg(feature = "rig_kernel")]
+    println!("Sistema    : KERNEL-RIG (enxuto: boot direto no rig; sem rede; o shell cobre a saida do rig)");
     let mut running = start_front(&mut front);
 
     // --- Fase 2: interrupções ----------------------------------------
@@ -200,7 +206,12 @@ fn read_autostart() -> Option<(String, String, String)> {
     if cfg!(any(feature = "demo_nambench", feature = "demo_net")) {
         return None;
     }
-    let data = fs::read_file("/autostart").ok()?;
+    // kernel-rig: sem /autostart o padrao e o rig (sempre liga nele).
+    let data = match fs::read_file("/autostart") {
+        Ok(d) => d,
+        Err(_) if cfg!(feature = "rig_kernel") => b"rig lat=2.5".to_vec(),
+        Err(_) => return None,
+    };
     let text = core::str::from_utf8(&data).ok()?;
     let line = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'))?;
     let (cmd, args) = line.split_once(' ').unwrap_or((line, ""));
@@ -212,6 +223,9 @@ fn read_autostart() -> Option<(String, String, String)> {
 impl Front {
     fn other(self) -> Front {
         match self {
+            // kernel-rig: nao ha menu; o rig e o shell se alternam (o shell e a saida de emergencia).
+            Front::Menu | Front::Auto if cfg!(feature = "rig_kernel") => Front::Shell,
+            Front::Shell if cfg!(feature = "rig_kernel") => Front::Auto,
             Front::Menu => Front::Shell,
             Front::Shell | Front::Auto => Front::Menu,
         }
@@ -247,7 +261,7 @@ fn start_front(front: &mut Front) -> Option<u64> {
                 Err(e) => println!("Sistema    : autostart falhou ({path}): {e}"),
             }
         }
-        *front = Front::Menu;
+        *front = if cfg!(feature = "rig_kernel") { Front::Shell } else { Front::Menu };
     }
     for _ in 0..2 {
         let (path, name) = front.program();

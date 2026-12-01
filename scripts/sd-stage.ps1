@@ -5,9 +5,11 @@
 #
 #   .\scripts\sd-stage.ps1           monta a partir do que ja esta compilado
 #   .\scripts\sd-stage.ps1 -Build    roda scripts\build.ps1 (pi500) antes
+#   .\scripts\sd-stage.ps1 -Build -Rig      tambem compila o KERNEL-RIG e poe leanos-rig.img + config-rig.txt + config-normal.txt
+#   .\scripts\sd-stage.ps1 -Build -BootRig  idem, e o config.txt ja aponta para o kernel-rig (docs/RIG_KERNEL.md)
 #
 # Pode abrir out\sdroot no Explorer para conferir o que vai para o cartao.
-param([switch]$Build)
+param([switch]$Build, [switch]$Rig, [switch]$BootRig)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $root 'out\sdroot'
@@ -28,6 +30,11 @@ if ($Build) {
     else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 }
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 falhou' }
     & (Join-Path $PSScriptRoot 'build-plugins.ps1')   # plugins LOSP -> out\plugins\*.plg
+    if ($Rig -or $BootRig) {
+        if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Rig -Deck $deckDir }
+        else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Rig }
+        if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 -Rig falhou' }
+    }
 }
 
 $img = Join-Path $root 'out\leanos.img'
@@ -41,6 +48,19 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $stage 'bin') | Out-Null   # minuscula: o kernel distingue a caixa (/bin != /BIN)
 
 Copy-Item (Join-Path $root 'sdcard\config.txt') (Join-Path $stage 'config.txt')
+# KERNEL-RIG: segunda imagem no cartao. config-normal.txt e config-rig.txt escolhem o kernel; config.txt e um deles.
+# Para alternar sem recompilar: no Windows, copie config-rig.txt ou config-normal.txt por cima de config.txt.
+$rigImg = Join-Path $root 'out\leanos-rig.img'
+if (($Rig -or $BootRig) -and (Test-Path $rigImg)) {
+    Copy-Item $rigImg (Join-Path $stage 'leanos-rig.img')
+    $cfgNormal = [IO.File]::ReadAllText((Join-Path $root 'sdcard\config.txt'))
+    $cfgRig = $cfgNormal.Replace('kernel=leanos.img', 'kernel=leanos-rig.img')
+    $u8 = New-Object System.Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText((Join-Path $stage 'config-normal.txt'), $cfgNormal, $u8)
+    [IO.File]::WriteAllText((Join-Path $stage 'config-rig.txt'), $cfgRig, $u8)
+    if ($BootRig) { [IO.File]::WriteAllText((Join-Path $stage 'config.txt'), $cfgRig, $u8) }
+    Write-Host ('KERNEL-RIG no cartao: leanos-rig.img; config.txt aponta para ' + $(if ($BootRig) { 'o kernel-rig' } else { 'o kernel normal' }))
+} elseif ($Rig -or $BootRig) { throw 'out\leanos-rig.img nao existe: rode .\scripts\sd-stage.ps1 -Build -Rig' }
 Copy-Item $img (Join-Path $stage 'leanos.img')
 $apps = Get-ProgramNames
 if ($useDeck -and (Test-Path (Join-Path $deckDir 'APPS.TXT'))) {

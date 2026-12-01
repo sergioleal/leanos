@@ -55,7 +55,7 @@ if ($null -ne $free -and $free -lt $need) { throw "espaco insuficiente no cartao
 
 # Guarda o config.txt do Linux (so se ainda nao foi guardado e se nao for o nosso).
 if ((Test-Path $cfg) -and -not (Test-Path $cfgLinux)) {
-    if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos.img') {
+    if ((Get-Content $cfg -Raw) -notmatch 'kernel=leanos(-rig)?\.img') {
         if ($DryRun) { Write-Host '[dry-run] config.txt do Linux -> config-linux.txt' } else { Move-Item $cfg $cfgLinux }
     }
 }

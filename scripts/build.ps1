@@ -2,6 +2,7 @@
 #   .\scripts\build.ps1            -> out\leanos.img       (Raspberry Pi 500)
 #   .\scripts\build.ps1 -Board qemu -> out\leanos-qemu.img (QEMU raspi4b)
 #   .\scripts\build.ps1 -Board virt -> out\leanos-virt.img (QEMU virt: PCIe + USB)
+#   .\scripts\build.ps1 -Rig        -> out\leanos-rig.img   (KERNEL-RIG enxuto, docs/RIG_KERNEL.md; Pi 500)
 #   .\scripts\build.ps1 -Deck sdcard\files\DECK  -> usa o layout do estudio D6: so os apps que estao em
 #       alguma tecla entram no kernel, e o menu (home) sai do LAYOUT.TXT (veja user/build.rs)
 param(
@@ -10,7 +11,9 @@ param(
     # Features extras do Cargo, ex.: -Features demo_fault
     [string[]]$Features = @(),
     # Pasta exportada pelo estudio D6 (LAYOUT.TXT, APPS.TXT e icones). Vazio = todos os apps e menu padrao.
-    [string]$Deck = ''
+    [string]$Deck = '',
+    # KERNEL-RIG: feature rig_kernel, build em target\rigk, imagem out\leanos-rig.img (o kernel normal nao e tocado).
+    [switch]$Rig
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -39,6 +42,7 @@ if ($Deck) {
 $cargoArgs = @('build', '--release', '--locked')
 if ($Board -eq 'qemu') { $Features = @('board_qemu') + $Features }
 if ($Board -eq 'virt') { $Features = @('board_virt') + $Features }
+if ($Rig) { $Features = @('rig_kernel') + $Features; $cargoArgs += @('--target-dir', 'target/rigk') }
 if ($Features.Count -gt 0) { $cargoArgs += @('--features', ($Features -join ',')) }
 # O cargo escreve progresso no stderr; no PowerShell 5.1 isso viraria erro fatal.
 $ErrorActionPreference = 'Continue'
@@ -80,8 +84,10 @@ $objcopy = Join-Path $sysroot "lib\rustlib\$hostTriple\bin\llvm-objcopy.exe"
 if (-not (Test-Path $objcopy)) { throw "llvm-objcopy nao encontrado em $objcopy (rustup component add llvm-tools)" }
 
 $elf = Join-Path $root 'target\aarch64-unknown-none-softfloat\release\leanos'
+if ($Rig) { $elf = Join-Path $root 'target\rigk\aarch64-unknown-none-softfloat\release\leanos' }
 New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
 $img = switch ($Board) { 'qemu' { 'out\leanos-qemu.img' } 'virt' { 'out\leanos-virt.img' } default { 'out\leanos.img' } }
+if ($Rig) { $img = 'out\leanos-rig.img' }
 & $objcopy -O binary $elf (Join-Path $root $img)
 if ($LASTEXITCODE -ne 0) { throw "objcopy falhou" }
 

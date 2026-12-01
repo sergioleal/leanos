@@ -208,7 +208,7 @@ Somado ao que **não é o lead** na Quantum (**~1,5 ms medido por extrapolação
 anterior supunha adiantamento de 1,0 e 0,5 ms; a medição no Pi mostrou que abaixo de ~2,3 ms a saída da Quantum não
 volta.) Para chegar perto da meta é preciso blocos de 16 a 32 amostras (NAM e IR hoje exigem 64: o NAM aceita qualquer
 tamanho, a IR precisa de partição inicial menor, convolução não uniforme com cabeça de 16 ou 32), baixar o adiantamento
-mínimo (causa do corte em 2,2 ms ainda desconhecida) e jitter baixo. O passo seguinte de arquitetura, se o piso medido da Quantum (~1,5 ms fora o lead) permitir, é rodar o DSP **dentro da
+mínimo (causa do corte em 2,2 ms ainda desconhecida) e jitter baixo. O passo seguinte de arquitetura (**liberado pelo usuário em 2026-12-01: ver `docs/RIG_KERNEL.md`**), se o piso medido da Quantum (~1,5 ms fora o lead) permitir, é rodar o DSP **dentro da
 thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
 
 ### 6.1 Presets de parâmetros por board
