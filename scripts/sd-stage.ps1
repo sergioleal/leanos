@@ -1,5 +1,5 @@
 # Monta a "imagem local" do cartao: out\sdroot\ e uma copia exata do que o LeanOS poe na
-# particao FAT do cartao SD (config.txt, leanos.img, BIN\, modelos .NBN, LEIAME.TXT), mais
+# particao FAT do cartao SD (config.txt, leanos.img, bin\, modelos .nbn, leiame.txt), mais
 # o MANIFEST.txt (tamanho, SHA-256 e caminho de cada arquivo, e o commit de origem).
 # Nada aqui toca o cartao: o sd-install.ps1 so sincroniza esta pasta com ele.
 #
@@ -38,7 +38,7 @@ if (-not (Test-Path $img)) { throw 'out\leanos.img nao existe: rode .\scripts\sd
 
 # Recria a pasta do zero, para nao sobrar arquivo antigo.
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Force (Join-Path $stage 'BIN') | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $stage 'bin') | Out-Null   # minuscula: o kernel distingue a caixa (/bin != /BIN)
 
 Copy-Item (Join-Path $root 'sdcard\config.txt') (Join-Path $stage 'config.txt')
 Copy-Item $img (Join-Path $stage 'leanos.img')
@@ -100,6 +100,13 @@ if (Test-Path (Join-Path $rigDir 'rig.txt')) {
 # O layout do estudio (DECK) ja esta dentro do leanos.img: nao vai ao cartao.
 Remove-Item (Join-Path $stage 'DECK') -Recurse -Force -ErrorAction SilentlyContinue
 Set-Content (Join-Path $stage 'leiame.txt') 'Ola! Este arquivo foi lido do cartao SD pelo LeanOS no Raspberry Pi 500.' -Encoding ascii
+
+# O kernel distingue a caixa (/bin != /BIN) e o Windows mantem a caixa de quem criou a pasta primeiro:
+# confere que as pastas do sistema ficaram em minusculas na imagem (senao o cartao teria /BIN e nao /bin).
+foreach ($want in 'bin', 'lib', 'plugins') {
+    $dir = Get-ChildItem $stage -Directory -Force | Where-Object { $_.Name -ieq $want } | Select-Object -First 1
+    if ($dir -and $dir.Name -cne $want) { throw "pasta '$($dir.Name)' na imagem local deveria se chamar '$want' (o kernel distingue a caixa)" }
+}
 
 # Manifesto: o que esta na imagem local e de que commit saiu.
 $commit = (& git -C $root rev-parse --short HEAD 2>$null)
