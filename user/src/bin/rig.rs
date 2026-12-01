@@ -3,7 +3,7 @@
 //! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
 //!   Controles MIDI (instrucoes `midi ...` do rig.txt): CC/nota/Program Change trocam de board, ligam o mudo
 //!   e movem o volume de saida e o ganho de entrada (docs/RIG.md).
-//!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms (padrao 3; 0 = modo normal de 58 ms, sem baixa latencia).
+//!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms, aceita decimais (padrao 3; abaixo de ~2.4 a saida do Quantum nao volta; 0 = modo normal de 58 ms, sem baixa latencia).
 //!   `rig jitter [segundos]`: mede o jitter do sistema (maior intervalo entre voltas de um laco num core
 //!   reservado, com e sem a reserva, com carga nos outros cores): decide se o kernel geral basta.
 //!   - ao vivo: entrada da Quantum (canal 1 = L, 2 = R) -> cadeia do board atual -> saida (L = R);
@@ -410,7 +410,7 @@ struct Rig {
     has_input: bool,
     last_draw_ms: u64,
     shown: (f64, f64, f32, f32),
-    lat_ms: u32,
+    lat_us: u32,
     /// Sem entrada de audio: sinal de demonstracao gerado em tempo real (ultimo instante e posicao).
     demo_last: u64,
     demo_pos: usize,
@@ -426,7 +426,7 @@ struct Rig {
 const PRIME_BLOCKS: usize = 1;
 
 impl Rig {
-    fn new(dir: &str, l: Loaded, lat_ms: u32) -> Rig {
+    fn new(dir: &str, l: Loaded, lat_us: u32) -> Rig {
         let first = l.boards.iter().position(|b| b.is_some()).unwrap_or(0);
         let midi = l.pkg.midi.clone();
         Rig {
@@ -460,7 +460,7 @@ impl Rig {
             has_input: true,
             last_draw_ms: 0,
             shown: (0.0, 0.0, 0.0, 0.0),
-            lat_ms,
+            lat_us,
             demo_last: 0,
             demo_pos: 0,
             demo: test_signal(blk() * 109),
@@ -694,7 +694,7 @@ impl Rig {
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
         println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / 48000.0);
-        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_ms == 0 { "58 ms (normal)".to_string() } else { format!("{} ms", self.lat_ms) });
+        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_us == 0 { "58 ms (normal)".to_string() } else { format!("{:.1} ms", self.lat_us as f32 / 1000.0) });
         println!();
         for (i, b) in self.boards.iter().enumerate() {
             println!("  {} {:>2}. {}{}", if i == self.cur { ">" } else { " " }, i + 1, self.pkg.boards[i].name, if b.is_none() { "   (PULADO: erro)" } else { "" });
@@ -721,7 +721,7 @@ impl App for Rig {
 
     fn on_start(&mut self) {
         ulib::rt(true); // cores 2 e 3 reservados ao audio
-        ulib::audio_latency(self.lat_ms * 1000); // baixa latencia: a thread de audio do kernel roda sem dormir
+        ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
         self.wr.fill(0);
         for _ in 0..PRIME_BLOCKS {
@@ -926,7 +926,7 @@ fn main() {
     let mut sim_mode = false;
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
-    let mut lat_ms = 3u32;
+    let mut lat_us = 3000u32;
     let mut jit: Option<u64> = None;
     let mut spin_secs: Option<u64> = None;
     let mut prev = "";
@@ -946,7 +946,7 @@ fn main() {
         } else if let Some(v) = t.strip_prefix("block=") {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {
-            lat_ms = v.parse().unwrap_or(3).min(58);
+            lat_us = (v.parse::<f32>().unwrap_or(3.0).clamp(0.0, 58.0) * 1000.0) as u32; // aceita decimais: lat=2.5
         } else {
             dir = Some(t.to_string());
         }
@@ -978,7 +978,7 @@ fn main() {
                 ulib::sleep(4000);
                 return;
             }
-            let mut rig = Rig::new(&dir, l, lat_ms);
+            let mut rig = Rig::new(&dir, l, lat_us);
             rig.load_presets();
             app::run(&mut rig);
         }
