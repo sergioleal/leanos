@@ -3,7 +3,7 @@
 
 use leanos_store::Error;
 use leanos_store::block::{BlockDev, SETOR};
-use leanos_store::exfat::{Dir, Entrada, ExFat};
+use leanos_store::exfat::{Dir, Entrada, ExFat, NovoArquivo};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Clone, Default)]
@@ -54,80 +54,9 @@ fn alinha(v: u64, a: u64) -> u64 {
     v.div_ceil(a) * a
 }
 
-/// Formata um volume exFAT mínimo (512 B/setor, 1 FAT) em `base`, com `total` setores.
+/// Formata um volume exFAT mínimo (a biblioteca tem o formatador).
 fn mkfs(dev: &mut Mem, base: u64, total: u64, spc_shift: u32) {
-    let spc = 1u64 << spc_shift;
-    let fat_off = 24u64;
-    let mut heap_off = alinha(fat_off + 8, spc);
-    let mut count = 0u64;
-    for _ in 0..4 {
-        count = (total - heap_off) >> spc_shift;
-        let fat_len = ((count + 2) * 4).div_ceil(512);
-        heap_off = alinha(fat_off + fat_len, spc);
-    }
-    let fat_len = ((count + 2) * 4).div_ceil(512);
-    let cb = spc * 512;
-    let bm_bytes = count.div_ceil(8);
-    let nb = bm_bytes.div_ceil(cb);
-    let (c_bm, c_up, c_root) = (2u64, 2 + nb, 3 + nb);
-    let up_len = 256u64; // 128 entradas de 2 bytes
-    let mut v = [0u8; 512];
-    v[0..3].copy_from_slice(&[0xEB, 0x76, 0x90]);
-    v[3..11].copy_from_slice(b"EXFAT   ");
-    v[64..72].copy_from_slice(&base.to_le_bytes());
-    v[72..80].copy_from_slice(&total.to_le_bytes());
-    v[80..84].copy_from_slice(&(fat_off as u32).to_le_bytes());
-    v[84..88].copy_from_slice(&(fat_len as u32).to_le_bytes());
-    v[88..92].copy_from_slice(&(heap_off as u32).to_le_bytes());
-    v[92..96].copy_from_slice(&(count as u32).to_le_bytes());
-    v[96..100].copy_from_slice(&(c_root as u32).to_le_bytes());
-    v[104..106].copy_from_slice(&0x0100u16.to_le_bytes());
-    v[108] = 9;
-    v[109] = spc_shift as u8;
-    v[110] = 1;
-    v[510] = 0x55;
-    v[511] = 0xAA;
-    dev.write(base, &v).unwrap();
-    // FAT.
-    let mut fat = vec![0u8; (fat_len * 512) as usize];
-    let mut set = |c: u64, val: u32| fat[(c * 4) as usize..(c * 4) as usize + 4].copy_from_slice(&val.to_le_bytes());
-    set(0, 0xFFFF_FFF8);
-    set(1, 0xFFFF_FFFF);
-    for i in 0..nb {
-        set(c_bm + i, if i + 1 < nb { (c_bm + i + 1) as u32 } else { 0xFFFF_FFFF });
-    }
-    set(c_up, 0xFFFF_FFFF);
-    set(c_root, 0xFFFF_FFFF);
-    dev.write(base + fat_off, &fat).unwrap();
-    let lba = |c: u64| base + heap_off + (c - 2) * spc;
-    // Bitmap: clusters 2..=c_root usados.
-    let mut bm = vec![0u8; (nb * cb) as usize];
-    for c in 2..=c_root {
-        let b = c - 2;
-        bm[(b / 8) as usize] |= 1 << (b % 8);
-    }
-    dev.write(lba(c_bm), &bm).unwrap();
-    // Up-case: a-z -> A-Z.
-    let mut up = vec![0u8; cb as usize];
-    for i in 0..128u16 {
-        let u = if (b'a' as u16..=b'z' as u16).contains(&i) { i - 32 } else { i };
-        up[i as usize * 2..i as usize * 2 + 2].copy_from_slice(&u.to_le_bytes());
-    }
-    dev.write(lba(c_up), &up).unwrap();
-    // Raiz: rótulo, bitmap, up-case.
-    let mut root = vec![0u8; cb as usize];
-    root[0] = 0x83;
-    root[1] = 5;
-    for (i, ch) in "TESTE".encode_utf16().enumerate() {
-        root[2 + i * 2..4 + i * 2].copy_from_slice(&ch.to_le_bytes());
-    }
-    root[32] = 0x81;
-    root[32 + 20..32 + 24].copy_from_slice(&(c_bm as u32).to_le_bytes());
-    root[32 + 24..32 + 32].copy_from_slice(&bm_bytes.to_le_bytes());
-    root[64] = 0x82;
-    root[64 + 20..64 + 24].copy_from_slice(&(c_up as u32).to_le_bytes());
-    root[64 + 24..64 + 32].copy_from_slice(&up_len.to_le_bytes());
-    dev.write(lba(c_root), &root).unwrap();
+    leanos_store::exfat::formatar(dev, base, total, spc_shift, "TESTE").unwrap();
 }
 
 fn novo(total: u64, spc_shift: u32) -> ExFat<Mem> {
@@ -580,4 +509,143 @@ fn cache_da_busca_e_invalidado_por_escritas() {
     assert_eq!(v.buscar("/b").unwrap().unwrap().tam, 9000);
     v.apagar("/b").unwrap();
     assert!(v.buscar("/b").unwrap().is_none());
+}
+
+// ---------------------------------------------------------------- escrita em etapas
+
+/// Grava `tam` bytes do padrão `dados(seed, tam)` em etapas; devolve o maior buffer pedido por etapa.
+fn grava_em_etapas(v: &mut ExFat<Mem>, f: &mut NovoArquivo, seed: u8, tam: usize) -> usize {
+    let mut maior = 0usize;
+    loop {
+        let fim = v
+            .escrever_pedaco(f, &mut |off, buf| {
+                maior = maior.max(buf.len());
+                for (i, b) in buf.iter_mut().enumerate() {
+                    *b = ((off + i) as u8).wrapping_mul(7).wrapping_add(seed);
+                }
+            })
+            .unwrap();
+        if fim {
+            break;
+        }
+    }
+    assert_eq!(f.escrito as usize, tam);
+    maior
+}
+
+#[test]
+fn escrita_em_etapas_numera_e_confere_o_conteudo() {
+    let mut v = novo(16384, 3); // cluster de 4 KiB
+    let (livres0, _) = v.uso().unwrap();
+    let tams = [0usize, 1, 511, 4096, 4097, 70_000, 200_000];
+    for (i, &tam) in tams.iter().enumerate() {
+        let mut f = v.comecar_numerado("capturas", "scr", "bmp", tam as u64).unwrap();
+        assert_eq!(f.numero as usize, i + 1);
+        let maior = grava_em_etapas(&mut v, &mut f, i as u8, tam);
+        assert!(maior <= 64 * 1024, "etapa de {maior} bytes: nao pode guardar o arquivo todo");
+        // Antes de concluir o arquivo ainda não existe no diretório.
+        assert!(v.buscar(&format!("/capturas/scr{:05}.bmp", i + 1)).unwrap().is_none());
+        v.concluir(&f).unwrap();
+        let e = v.buscar(&format!("/capturas/scr{:05}.bmp", i + 1)).unwrap().unwrap();
+        assert_eq!(e.tam as usize, tam);
+        assert_eq!(v.ler_arquivo(&e).unwrap(), dados(i as u8, tam), "tam {tam}");
+    }
+    assert_eq!(v.listar("/capturas").unwrap().len(), tams.len());
+    // Numeração continua do maior existente, mesmo com buracos.
+    v.apagar("/capturas/scr00003.bmp").unwrap();
+    let f = v.comecar_numerado("capturas", "scr", "bmp", 10).unwrap();
+    assert_eq!(f.numero as usize, tams.len() + 1);
+    v.abortar(f).unwrap();
+    // Raiz também funciona.
+    let mut f = v.comecar_numerado("", "x", "txt", 3).unwrap();
+    grava_em_etapas(&mut v, &mut f, 1, 3);
+    v.concluir(&f).unwrap();
+    assert!(v.buscar("/x00001.txt").unwrap().is_some());
+    fsck(&mut v, false);
+    let _ = livres0;
+}
+
+#[test]
+fn escrita_em_etapas_abortar_libera_e_incompleto_nao_conclui() {
+    let mut v = novo(16384, 3);
+    let (livres0, _) = v.uso().unwrap();
+    let mut f = v.comecar_numerado("", "a", "bin", 100_000).unwrap();
+    assert!(v.uso().unwrap().0 < livres0, "reserva os clusters ja no comeco");
+    let fim = v.escrever_pedaco(&mut f, &mut |_, b| b.fill(1)).unwrap();
+    assert!(!fim);
+    assert_eq!(v.concluir(&f), Err(Error::Argumento), "incompleto nao publica");
+    assert!(v.listar("").unwrap().is_empty());
+    v.abortar(f).unwrap();
+    assert_eq!(v.uso().unwrap().0, livres0, "abortar devolve tudo");
+    // Nome que já existe, nome inválido e volume cheio não deixam espaço reservado.
+    v.criar_arquivo("/ja.bin", b"x").unwrap();
+    let antes = v.uso().unwrap().0;
+    assert!(v.comecar("/ja.bin", 5000).is_err());
+    assert!(v.comecar("/ruim:nome", 5000).is_err());
+    assert!(matches!(v.comecar("/grande.bin", 1 << 40), Err(Error::Cheio) | Err(Error::Argumento)));
+    assert_eq!(v.uso().unwrap().0, antes);
+    fsck(&mut v, false);
+}
+
+#[test]
+fn escrita_em_etapas_em_espaco_fragmentado() {
+    let mut v = novo(6144, 3);
+    let mut n = 0usize;
+    while v.criar_arquivo(&format!("/f{n}"), &dados(n as u8, 4096)).is_ok() {
+        n += 1;
+    }
+    for i in (0..n).step_by(2) {
+        v.apagar(&format!("/f{i}")).unwrap();
+    }
+    let (livres, _) = v.uso().unwrap();
+    let tam = 4096 * (livres as usize - 1) + 321;
+    let mut f = v.comecar("/frag.bin", tam as u64).unwrap();
+    let maior = grava_em_etapas(&mut v, &mut f, 5, tam);
+    assert!(maior <= 64 * 1024);
+    v.concluir(&f).unwrap();
+    let e = v.buscar("/frag.bin").unwrap().unwrap();
+    assert!(!e.sem_fat, "fragmentado: cadeia na FAT");
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(5, tam));
+    fsck(&mut v, false);
+}
+
+/// Corte de energia em CADA setor gravado durante escritas em etapas: o volume sempre monta e o arquivo ou
+/// não existe ou está inteiro; os outros arquivos ficam intactos.
+#[test]
+fn queda_de_energia_na_escrita_em_etapas() {
+    let mut base = Mem { n: 4000, ..Default::default() };
+    mkfs(&mut base, 0, 3000, 2);
+    let mut v = ExFat::mount(base, 0).unwrap();
+    v.criar_arquivo("/antes.bin", &dados(60, 3000)).unwrap();
+    let inicial = v.dev().clone();
+    v.dev().grava_hist = true;
+    let tams = [10_000usize, 70_000, 3];
+    for (i, &tam) in tams.iter().enumerate() {
+        let mut f = v.comecar_numerado("capturas", "scr", "bmp", tam as u64).unwrap();
+        grava_em_etapas(&mut v, &mut f, 10 + i as u8, tam);
+        v.concluir(&f).unwrap();
+    }
+    let hist = v.into_dev().hist;
+    assert!(hist.len() > 60, "{}", hist.len());
+    for corte in 0..=hist.len() {
+        let mut d = inicial.clone();
+        for (lba, s) in &hist[..corte] {
+            d.s.insert(*lba, *s);
+        }
+        let mut v = ExFat::mount(d, 0).unwrap_or_else(|e| panic!("nao montou no corte {corte}: {e:?}"));
+        let a = v.buscar("/antes.bin").unwrap().unwrap();
+        assert_eq!(v.ler_arquivo(&a).unwrap(), dados(60, 3000), "corte {corte}");
+        if let Some(_) = v.buscar("/capturas").unwrap() {
+            for e in v.listar("/capturas").unwrap() {
+                let i: usize = e.nome[3..8].parse::<usize>().unwrap() - 1;
+                let lido = v.ler_arquivo(&e).unwrap();
+                assert_eq!(lido, dados(10 + i as u8, tams[i]), "corte {corte}: {} pela metade", e.nome);
+            }
+        }
+        // Continua gravável.
+        let mut f = v.comecar_numerado("capturas", "scr", "bmp", 5000).unwrap();
+        grava_em_etapas(&mut v, &mut f, 99, 5000);
+        v.concluir(&f).unwrap_or_else(|e| panic!("corte {corte}: {e:?}"));
+        fsck(&mut v, true);
+    }
 }

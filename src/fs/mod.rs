@@ -21,7 +21,7 @@ use alloc::string::ToString;
 use fat32::{DirEntry, Fat32};
 use leanos_store::Error as StoreError;
 use leanos_store::block::BlockDev;
-use leanos_store::exfat::ExFat;
+use leanos_store::exfat::{ExFat, NovoArquivo};
 
 /// Qualquer coisa que leia e grave blocos de 512 bytes (cartão SD, ramdisk, USB...).
 pub trait BlockDevice {
@@ -144,8 +144,15 @@ pub fn resumo() -> String {
     }
 }
 
-/// Arquivo novo sendo gravado em etapas (veja `Fat32::begin_file`), com o processo dono.
-static JOB: SpinLock<Option<(u64, fat32::NewFile)>> = SpinLock::new(None);
+/// Arquivo novo sendo gravado em etapas, com o processo dono. Na FAT32 de boot os clusters só são reservados
+/// na memória; no /dados (exFAT) são reservados no bitmap desde o começo (e devolvidos se a gravação for
+/// descartada). Nos dois casos o arquivo só aparece no diretório em `create_finish`.
+enum Job {
+    Fat(fat32::NewFile),
+    Dados(NovoArquivo),
+}
+
+static JOB: SpinLock<Option<(u64, Job)>> = SpinLock::new(None);
 
 /// Dono atual da gravação em etapas (0 = ninguém). Usado só para decidir se um job parado
 /// pertence a um processo que já morreu.
@@ -153,52 +160,108 @@ fn job_owner() -> Option<u64> {
     JOB.lock(|j| j.as_ref().map(|(o, _)| *o))
 }
 
-/// Etapa 1: escolhe o nome (`<prefixo>NNNNN.<ext>`) e reserva espaço para `size` bytes.
-/// Só uma gravação por vez: se outro processo vivo já está gravando, falha.
-pub fn create_begin(owner: u64, prefix: &str, ext: &str, size: usize) -> Result<String, &'static str> {
-    FS.lock(|f| {
-        let fs = f.as_mut().ok_or("sem cartao SD")?;
-        if let Some(o) = job_owner() {
-            if o != owner && matches!(crate::task::wait_status(o), crate::task::WaitStatus::Running) {
-                return Err("outra gravacao em andamento");
-            }
-            // Job do próprio processo (recomeço) ou de quem já saiu: descartado, nada foi ligado à FAT.
+/// Descarta um job parado (do próprio processo recomeçando, ou de quem já saiu); falha se OUTRO processo vivo
+/// está gravando. O job do /dados devolve os clusters reservados. Chame SEM segurar `FS` nem `DADOS`.
+fn descarta_job_antigo(owner: u64) -> Result<(), &'static str> {
+    if let Some(o) = job_owner() {
+        if o != owner && matches!(crate::task::wait_status(o), crate::task::WaitStatus::Running) {
+            return Err("outra gravacao em andamento");
+        }
+        if let Some((_, Job::Dados(f))) = JOB.lock(|j| j.take()) {
+            let _ = com_dados(|v| v.abortar(f));
+        } else {
             JOB.lock(|j| *j = None);
         }
+    }
+    Ok(())
+}
+
+/// Etapa 1: escolhe o nome (`<prefixo>NNNNN.<ext>`) na raiz da FAT de boot e reserva espaço para `size` bytes.
+/// Só uma gravação por vez: se outro processo vivo já está gravando, falha.
+pub fn create_begin(owner: u64, prefix: &str, ext: &str, size: usize) -> Result<String, &'static str> {
+    descarta_job_antigo(owner)?;
+    FS.lock(|f| {
+        let fs = f.as_mut().ok_or("sem cartao SD")?;
         let file = fs.begin_file(prefix, ext, size)?;
         let name = Fat32::<Sdhci>::file_name(&file);
-        JOB.lock(|j| *j = Some((owner, file)));
+        JOB.lock(|j| *j = Some((owner, Job::Fat(file))));
         Ok(name)
     })
 }
 
-/// Etapa 2 (repetir): grava mais um pedaço. Retorna (bytes gravados, total).
+/// Como `create_begin`, mas na pasta `dir`: "/dados/capturas" (criada se faltar) grava no exFAT, SEM guardar o
+/// arquivo na RAM; "" ou "/" é a raiz da FAT de boot. Devolve o nome escolhido.
+pub fn create_begin_in(owner: u64, dir: &str, prefix: &str, ext: &str, size: usize) -> Result<String, &'static str> {
+    if let Some(r) = em_dados(dir) {
+        descarta_job_antigo(owner)?;
+        let f = com_dados(|v| v.comecar_numerado(&r, prefix, ext, size as u64))?;
+        let nome = f.caminho.rsplit('/').next().unwrap_or("").to_string();
+        JOB.lock(|j| *j = Some((owner, Job::Dados(f))));
+        return Ok(nome);
+    }
+    if dir.trim_matches('/').is_empty() {
+        return create_begin(owner, prefix, ext, size);
+    }
+    Err("pasta de gravacao nao suportada")
+}
+
+/// Etapa 2 (repetir): grava mais um pedaço (até 64 KiB). Retorna (bytes gravados, total).
 pub fn create_step(owner: u64, fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<(usize, usize), &'static str> {
+    let no_dados = JOB.lock(|j| matches!(j, Some((o, Job::Dados(_))) if *o == owner));
+    if no_dados {
+        let Some((_, Job::Dados(mut f))) = JOB.lock(|j| j.take()) else { return Err("nenhum arquivo em criacao") };
+        return match com_dados(|v| v.escrever_pedaco(&mut f, fill)) {
+            Ok(_) => {
+                let progress = (f.escrito.min(f.tam) as usize, f.tam as usize);
+                JOB.lock(|j| *j = Some((owner, Job::Dados(f))));
+                Ok(progress)
+            }
+            Err(e) => {
+                let _ = com_dados(|v| v.abortar(f)); // devolve os clusters reservados
+                Err(e)
+            }
+        };
+    }
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem cartao SD")?;
         if job_owner() != Some(owner) {
             return Err("nenhum arquivo em criacao");
         }
-        let (_, mut file) = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
+        let Some((_, Job::Fat(mut file))) = JOB.lock(|j| j.take()) else { return Err("nenhum arquivo em criacao") };
         let result = fs.write_chunk(&mut file, fill);
         let progress = (file.written.min(file.size), file.size);
         // Se deu erro, o arquivo em criação é descartado (nada foi ligado à FAT ainda).
         if result.is_ok() {
-            JOB.lock(|j| *j = Some((owner, file)));
+            JOB.lock(|j| *j = Some((owner, Job::Fat(file))));
         }
         result.map(|_| progress)
     })
 }
 
-/// Etapa 3: liga o arquivo à FAT e ao diretório. Retorna o número do arquivo.
+/// Etapa 3: liga o arquivo ao diretório. Retorna o número do arquivo.
 /// Só conclui se todos os dados foram gravados (senão o arquivo teria lixo do cartão).
 pub fn create_finish(owner: u64) -> Result<u32, &'static str> {
+    let no_dados = JOB.lock(|j| matches!(j, Some((o, Job::Dados(_))) if *o == owner));
+    if no_dados {
+        let Some((_, Job::Dados(f))) = JOB.lock(|j| j.take()) else { return Err("nenhum arquivo em criacao") };
+        if f.escrito < f.tam {
+            let _ = com_dados(|v| v.abortar(f));
+            return Err("gravacao incompleta");
+        }
+        return match com_dados(|v| v.concluir(&f)) {
+            Ok(()) => Ok(f.numero),
+            Err(e) => {
+                let _ = com_dados(|v| v.abortar(f));
+                Err(e)
+            }
+        };
+    }
     FS.lock(|f| {
         let fs = f.as_mut().ok_or("sem cartao SD")?;
         if job_owner() != Some(owner) {
             return Err("nenhum arquivo em criacao");
         }
-        let (_, file) = JOB.lock(|j| j.take()).ok_or("nenhum arquivo em criacao")?;
+        let Some((_, Job::Fat(file))) = JOB.lock(|j| j.take()) else { return Err("nenhum arquivo em criacao") };
         if file.written < file.size {
             // Descarta: nada foi publicado, os clusters reservados continuam livres.
             return Err("gravacao incompleta");
@@ -208,11 +271,15 @@ pub fn create_finish(owner: u64) -> Result<u32, &'static str> {
     })
 }
 
-/// Cancela a gravação em etapas do processo `owner` (se houver).
+/// Cancela a gravação em etapas do processo `owner` (se houver), devolvendo os clusters reservados no /dados.
 #[allow(dead_code)]
 pub fn create_abort(owner: u64) {
     if job_owner() == Some(owner) {
-        JOB.lock(|j| *j = None);
+        if let Some((_, Job::Dados(f))) = JOB.lock(|j| j.take()) {
+            let _ = com_dados(|v| v.abortar(f));
+        } else {
+            JOB.lock(|j| *j = None);
+        }
     }
 }
 
@@ -534,6 +601,19 @@ pub fn usage_kib() -> Result<(u64, u64), &'static str> {
         let kib = fs.bytes_per_cluster() as u64 / 1024;
         Ok((free as u64 * kib, total as u64 * kib))
     })
+}
+
+/// (KiB livres, KiB totais) do volume de `path`: "/dados/..." é o exFAT; o resto é a FAT32 de boot.
+pub fn usage_kib_at(path: &str) -> Result<(u64, u64), &'static str> {
+    if em_dados(path).is_some() {
+        // `uso()` usa o cache de clusters livres: não lê o cartão.
+        return com_dados(|v| {
+            let (livres, total) = v.uso()?;
+            let kib = v.bytes_por_cluster() / 1024;
+            Ok((livres * kib, total * kib))
+        });
+    }
+    usage_kib()
 }
 
 /// Grava `data` em `path` (cria; se já existir, troca o conteúdo).

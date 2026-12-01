@@ -440,7 +440,13 @@ impl Fc {
                 }
             }
         }
-        self.free = match (ulib::fs::free_kib(), ulib::fs::total_kib()) {
+        self.refresh_free();
+    }
+
+    /// Espaço livre do volume do painel ativo ("/dados/..." é o exFAT; o resto, a FAT de boot).
+    fn refresh_free(&mut self) {
+        let vol = self.panels[self.active].path.as_str();
+        self.free = match (ulib::fs::free_kib_at(vol), ulib::fs::total_kib_at(vol)) {
             (Some(f), Some(t)) => Some((f, t)),
             _ => None,
         };
@@ -468,7 +474,10 @@ impl Fc {
             K::PgDn => self.panels[a].move_sel(ROWS as isize - 1),
             K::Home => self.panels[a].move_sel(-(MAXE as isize)),
             K::End => self.panels[a].move_sel(MAXE as isize),
-            K::Tab => self.active ^= 1,
+            K::Tab => {
+                self.active ^= 1;
+                self.refresh_free();
+            }
             K::Enter => self.enter(),
             K::Back | K::Backspace => self.go_up(),
             K::View => self.open_view(false),

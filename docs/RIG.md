@@ -209,6 +209,15 @@ precisa de partição inicial menor, convolução não uniforme com cabeça de 1
 USB e jitter baixo. O passo seguinte de arquitetura, se o piso da Quantum permitir, é rodar o DSP **dentro da
 thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
 
+### 6.1 Presets de parâmetros por board
+
+Cada board lembra os parâmetros movidos por CC (`midi cc N param ...`): trocar de board e voltar mantém o valor. Os valores
+também vão para **`<pacote>/presets.txt`** (no máximo 1 gravação por segundo, mesmo com o knob em movimento) e são
+reaplicados ao ligar. Linhas `board plugin:k parametro valor` (board a partir de 1; `#` é comentário); dá para editar à
+mão. Sem o arquivo valem os valores do `rig.txt`. Para voltar aos do pacote, apague o `presets.txt`. A gravação não é
+segura contra queda de energia (um corte durante a escrita pode perder os presets; o `rig.txt` não é tocado). QEMU: o
+valor lido do arquivo foi aplicado e o arquivo regravado durante a varredura de CC.
+
 ## 8. Boot direto no `rig` (`/autostart`)
 
 Se existir o arquivo **`/autostart`** na raiz do cartão, o LeanOS liga **direto nesse programa** em vez do menu. A

@@ -72,6 +72,17 @@ impl Entrada {
     }
 }
 
+/// Arquivo em criação por etapas (`comecar`/`escrever_pedaco`/`concluir`/`abortar`).
+pub struct NovoArquivo {
+    /// Caminho (sem a barra inicial) e número escolhido por `comecar_numerado`.
+    pub caminho: String,
+    pub numero: u32,
+    pub tam: u64,
+    pub escrito: u64,
+    clusters: Vec<u32>,
+    sem_fat: bool,
+}
+
 pub struct ExFat<D: BlockDev> {
     dev: D,
     base: u64,
@@ -956,6 +967,113 @@ impl<D: BlockDev> ExFat<D> {
         Ok(())
     }
 
+    // ------------------------------------------------------------------ escrita em etapas
+
+    /// Começa um arquivo `<prefixo>NNNNN.<ext>` (NNNNN = o maior número já usado na pasta + 1) com `tam` bytes
+    /// conhecidos de antemão, SEM guardar o arquivo na RAM: reserva os clusters (bitmap) e devolve o estado.
+    /// A pasta (um nível, ex. "capturas") é criada se faltar. O arquivo só aparece no diretório em `concluir`.
+    pub fn comecar_numerado(&mut self, pasta: &str, prefixo: &str, ext: &str, tam: u64) -> Result<NovoArquivo, Error> {
+        self.invalida();
+        let pasta = pasta.trim_matches('/');
+        if !pasta.is_empty() && self.buscar_sem_cache(pasta)?.is_none() {
+            self.criar_pasta(pasta)?;
+        }
+        let dir = if pasta.is_empty() {
+            self.dir_raiz()
+        } else {
+            match self.buscar_sem_cache(pasta)? {
+                Some(e) if e.dir => e.como_dir(),
+                _ => return Err(Error::Argumento),
+            }
+        };
+        let mut maior = 0u32;
+        for e in self.ler_dir(&dir)? {
+            if let Some(resto) = e.nome.strip_prefix(prefixo) {
+                if let Some(num) = resto.strip_suffix(&alloc::format!(".{ext}")) {
+                    if num.len() == 5 && num.bytes().all(|b| b.is_ascii_digit()) {
+                        maior = maior.max(num.parse().unwrap_or(0));
+                    }
+                }
+            }
+        }
+        let numero = maior + 1;
+        let nome = alloc::format!("{prefixo}{numero:05}.{ext}");
+        let caminho = if pasta.is_empty() { nome.clone() } else { alloc::format!("{pasta}/{nome}") };
+        let mut f = self.comecar(&caminho, tam)?;
+        f.numero = numero;
+        Ok(f)
+    }
+
+    /// Começa o arquivo `caminho` (que NÃO pode existir) com `tam` bytes: reserva os clusters.
+    pub fn comecar(&mut self, caminho: &str, tam: u64) -> Result<NovoArquivo, Error> {
+        self.invalida();
+        let (pai, _dono, nome) = self.pai_e_nome(caminho)?;
+        if self.acha_em(&pai, nome)?.is_some() {
+            return Err(Error::Argumento);
+        }
+        // O nome tem de ser válido ANTES de reservar espaço (monta_conjunto confere).
+        self.monta_conjunto(nome, 0, 0, true, 0)?;
+        let n = tam.div_ceil(self.bytes_por_cluster()) as u32;
+        let (primeiro, sem_fat) = self.aloca(n)?;
+        let mut clusters = Vec::with_capacity(n as usize);
+        if n > 0 {
+            if sem_fat {
+                clusters.extend((0..n).map(|k| primeiro + k));
+            } else {
+                let mut c = primeiro;
+                for k in 0..n {
+                    clusters.push(c);
+                    if k + 1 < n {
+                        c = self.proximo(c, false)?.ok_or(Error::Formato)?;
+                    }
+                }
+            }
+        }
+        Ok(NovoArquivo { caminho: String::from(caminho.trim_matches('/')), numero: 0, tam, escrito: 0, clusters, sem_fat })
+    }
+
+    /// Grava o próximo pedaço (até 64 KiB, em clusters seguidos) chamando `fill(deslocamento, buffer)`
+    /// para obter os bytes. Devolve `true` quando o arquivo todo já foi gravado.
+    pub fn escrever_pedaco(&mut self, f: &mut NovoArquivo, fill: &mut dyn FnMut(usize, &mut [u8])) -> Result<bool, Error> {
+        if f.escrito >= f.tam {
+            return Ok(true);
+        }
+        let cb = self.bytes_por_cluster();
+        let primeiro = (f.escrito / cb) as usize;
+        let max_clusters = ((64 * 1024) / cb).max(1) as usize;
+        let mut run = 1usize;
+        while run < max_clusters && primeiro + run < f.clusters.len() && f.clusters[primeiro + run] == f.clusters[primeiro + run - 1] + 1 {
+            run += 1;
+        }
+        let bytes = (run as u64 * cb).min(f.tam - f.escrito) as usize;
+        let mut buf = alloc::vec![0u8; bytes.div_ceil(SETOR) * SETOR];
+        fill(f.escrito as usize, &mut buf[..bytes]);
+        self.dev.write(self.lba_cluster(f.clusters[primeiro]), &buf)?;
+        f.escrito += bytes as u64;
+        Ok(f.escrito >= f.tam)
+    }
+
+    /// Publica o arquivo no diretório (só se todos os bytes foram gravados). Um corte antes disto deixa
+    /// apenas clusters marcados sem dono (o arquivo não existe).
+    pub fn concluir(&mut self, f: &NovoArquivo) -> Result<(), Error> {
+        if f.escrito < f.tam {
+            return Err(Error::Argumento);
+        }
+        self.invalida();
+        let (pai, dono, nome) = self.pai_e_nome(&f.caminho)?;
+        let primeiro = f.clusters.first().copied().unwrap_or(0);
+        let conj = self.monta_conjunto(nome, 0, primeiro, f.sem_fat, f.tam)?;
+        let r = self.insere_conjunto(&pai, dono.as_ref(), &conj);
+        self.invalida();
+        r
+    }
+
+    /// Desiste: libera os clusters reservados (nada foi publicado).
+    pub fn abortar(&mut self, f: NovoArquivo) -> Result<(), Error> {
+        self.invalida();
+        self.libera(f.clusters.first().copied().unwrap_or(0), f.sem_fat, f.tam)
+    }
+
     /// Marca o conjunto de entradas como não usado (bit 7 limpo).
     fn marca_apagada(&mut self, e: &Entrada) -> Result<(), Error> {
         let bytes = self.dir_bytes(&e.pai)?;
@@ -1033,4 +1151,93 @@ fn ultimo_da_cadeia<D: BlockDev>(v: &mut ExFat<D>, primeiro: u32) -> Result<u32,
         c = p;
     }
     Ok(c)
+}
+
+fn alinha(v: u64, a: u64) -> u64 {
+    v.div_ceil(a) * a
+}
+
+/// Formata `total` setores a partir de `base` como exFAT MÍNIMO (512 B/setor, 1 FAT, tabela up-case só ASCII,
+/// sem checksum da região de boot nem cópia de reserva). Serve para testes e para imagens de QEMU; o Windows
+/// não reconhece como volume de produção: no cartão real é o Windows que formata.
+pub fn formatar<D: BlockDev>(dev: &mut D, base: u64, total: u64, spc_shift: u32, rotulo: &str) -> Result<(), Error> {
+    let spc = 1u64 << spc_shift;
+    let fat_off = 24u64;
+    if total < fat_off + 8 * spc || spc_shift > 25 {
+        return Err(Error::Argumento);
+    }
+    let mut heap_off = alinha(fat_off + 8, spc);
+    let mut count = 0u64;
+    for _ in 0..4 {
+        count = total.saturating_sub(heap_off) >> spc_shift;
+        let fat_len = ((count + 2) * 4).div_ceil(512);
+        heap_off = alinha(fat_off + fat_len, spc);
+    }
+    let fat_len = ((count + 2) * 4).div_ceil(512);
+    let cb = spc * 512;
+    let bm_bytes = count.div_ceil(8);
+    let nb = bm_bytes.div_ceil(cb);
+    let (c_bm, c_up, c_root) = (2u64, 2 + nb, 3 + nb);
+    if count < c_root + 2 {
+        return Err(Error::Argumento);
+    }
+    let mut v = [0u8; 512];
+    v[0..3].copy_from_slice(&[0xEB, 0x76, 0x90]);
+    v[3..11].copy_from_slice(b"EXFAT   ");
+    v[64..72].copy_from_slice(&base.to_le_bytes());
+    v[72..80].copy_from_slice(&total.to_le_bytes());
+    v[80..84].copy_from_slice(&(fat_off as u32).to_le_bytes());
+    v[84..88].copy_from_slice(&(fat_len as u32).to_le_bytes());
+    v[88..92].copy_from_slice(&(heap_off as u32).to_le_bytes());
+    v[92..96].copy_from_slice(&(count as u32).to_le_bytes());
+    v[96..100].copy_from_slice(&(c_root as u32).to_le_bytes());
+    v[104..106].copy_from_slice(&0x0100u16.to_le_bytes());
+    v[108] = 9;
+    v[109] = spc_shift as u8;
+    v[110] = 1;
+    v[510] = 0x55;
+    v[511] = 0xAA;
+    dev.write(base, &v)?;
+    // FAT: 0 e 1 reservados; bitmap em cadeia; up-case e raiz de um cluster.
+    let mut fat = alloc::vec![0u8; (fat_len * 512) as usize];
+    let mut set = |c: u64, val: u32| fat[(c * 4) as usize..(c * 4) as usize + 4].copy_from_slice(&val.to_le_bytes());
+    set(0, 0xFFFF_FFF8);
+    set(1, 0xFFFF_FFFF);
+    for i in 0..nb {
+        set(c_bm + i, if i + 1 < nb { (c_bm + i + 1) as u32 } else { 0xFFFF_FFFF });
+    }
+    set(c_up, 0xFFFF_FFFF);
+    set(c_root, 0xFFFF_FFFF);
+    dev.write(base + fat_off, &fat)?;
+    let lba = |c: u64| base + heap_off + (c - 2) * spc;
+    // Bitmap: clusters 2..=c_root usados.
+    let mut bm = alloc::vec![0u8; (nb * cb) as usize];
+    for c in 2..=c_root {
+        let b = c - 2;
+        bm[(b / 8) as usize] |= 1 << (b % 8);
+    }
+    dev.write(lba(c_bm), &bm)?;
+    // Up-case: a-z -> A-Z (só ASCII; o resto é identidade).
+    let mut up = alloc::vec![0u8; cb as usize];
+    for i in 0..128u16 {
+        let u = if (b'a' as u16..=b'z' as u16).contains(&i) { i - 32 } else { i };
+        up[i as usize * 2..i as usize * 2 + 2].copy_from_slice(&u.to_le_bytes());
+    }
+    dev.write(lba(c_up), &up)?;
+    // Raiz: rótulo (até 11 caracteres), bitmap, up-case.
+    let mut root = alloc::vec![0u8; cb as usize];
+    root[0] = 0x83;
+    let lab: Vec<u16> = rotulo.encode_utf16().take(11).collect();
+    root[1] = lab.len() as u8;
+    for (i, ch) in lab.iter().enumerate() {
+        root[2 + i * 2..4 + i * 2].copy_from_slice(&ch.to_le_bytes());
+    }
+    root[32] = 0x81;
+    root[32 + 20..32 + 24].copy_from_slice(&(c_bm as u32).to_le_bytes());
+    root[32 + 24..32 + 32].copy_from_slice(&bm_bytes.to_le_bytes());
+    root[64] = 0x82;
+    root[64 + 20..64 + 24].copy_from_slice(&(c_up as u32).to_le_bytes());
+    root[64 + 24..64 + 32].copy_from_slice(&256u64.to_le_bytes());
+    dev.write(lba(c_root), &root)?;
+    dev.flush()
 }

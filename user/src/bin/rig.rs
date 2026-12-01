@@ -415,6 +415,10 @@ struct Rig {
     demo_last: u64,
     demo_pos: usize,
     demo: Vec<f32>,
+    /// Presets de parametros por board: (board, plugin, k-esima instancia, parametro, valor). Gravados em
+    /// `<pacote>/presets.txt` no maximo 1x por segundo e reaplicados ao ligar.
+    presets: Vec<(usize, String, u8, String, f32)>,
+    presets_dirty_ms: u64,
 }
 
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
@@ -460,7 +464,49 @@ impl Rig {
             demo_last: 0,
             demo_pos: 0,
             demo: test_signal(blk() * 109),
+            presets: Vec::new(),
+            presets_dirty_ms: 0,
         }
+    }
+
+    /// Le `<pacote>/presets.txt` (linhas `board plugin:k parametro valor`, board a partir de 1) e aplica.
+    fn load_presets(&mut self) {
+        let mut buf = vec![0u8; 16 * 1024];
+        let Some(n) = read_file(&join(&self.dir, "presets.txt"), &mut buf) else { return };
+        let text = String::from_utf8_lossy(&buf[..n]).to_string();
+        for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let t: Vec<&str> = line.split_whitespace().collect();
+            if t.len() != 4 {
+                continue;
+            }
+            let (Ok(bd), Ok(v)) = (t[0].parse::<usize>(), t[3].parse::<f32>()) else { continue };
+            let (id, nth) = match t[1].split_once(':') {
+                Some((i, k)) => (i, k.parse::<u8>().unwrap_or(1)),
+                None => (t[1], 1),
+            };
+            if bd >= 1 && self.apply_param_at(bd - 1, id, nth, t[2], v).is_some() {
+                self.remember(bd - 1, id, nth, t[2], v);
+            }
+        }
+        println!("rig: presets lidos ({} valores aplicados)", self.presets.len());
+    }
+
+    fn remember(&mut self, bd: usize, id: &str, nth: u8, name: &str, v: f32) {
+        match self.presets.iter_mut().find(|e| e.0 == bd && e.1 == id && e.2 == nth && e.3 == name) {
+            Some(e) => e.4 = v,
+            None => self.presets.push((bd, id.to_string(), nth, name.to_string(), v)),
+        }
+    }
+
+    fn save_presets(&mut self) {
+        let mut s = String::from("# presets de parametros por board (gerado pelo rig): board plugin:k parametro valor
+");
+        for e in &self.presets {
+            s += &format!("{} {}:{} {} {}
+", e.0 + 1, e.1, e.2, e.3, e.4);
+        }
+        let ok = ulib::fs::write(&join(&self.dir, "presets.txt"), s.as_bytes());
+        println!("rig: presets salvos ({} valores, {})", self.presets.len(), if ok { "ok" } else { "FALHOU" });
     }
 
     /// Vai direto ao board `idx` (0 = o primeiro), se existir e estiver pronto.
@@ -487,7 +533,17 @@ impl Rig {
 
     /// Muda o parametro `name` da `nth`-esima instancia de `plugin` no board atual. `None` se nao existe.
     fn apply_param(&mut self, plugin: &str, nth: u8, name: &str, v: f32) -> Option<()> {
-        let def = self.pkg.boards.get(self.cur)?;
+        let cur = self.cur;
+        self.apply_param_at(cur, plugin, nth, name, v)?;
+        self.remember(cur, plugin, nth, name, v);
+        if self.presets_dirty_ms == 0 {
+            self.presets_dirty_ms = ulib::uptime_ms().max(1); // grava no maximo 1x por segundo, mesmo com o knob em movimento
+        }
+        Some(())
+    }
+
+    fn apply_param_at(&mut self, bd: usize, plugin: &str, nth: u8, name: &str, v: f32) -> Option<()> {
+        let def = self.pkg.boards.get(bd)?;
         let mut count = 0;
         let mut idx = None;
         for (i, st) in def.stages.iter().enumerate() {
@@ -501,7 +557,7 @@ impl Rig {
                 }
             }
         }
-        let board = self.boards.get_mut(self.cur)?.as_mut()?;
+        let board = self.boards.get_mut(bd)?.as_mut()?;
         if let Rt::Plug(inst, names) = board.stages.get_mut(idx?)? {
             let pi = names.iter().position(|n| n == name)?;
             inst.set_param(pi as u32, v).ok()?;
@@ -612,6 +668,10 @@ impl Rig {
 
     fn draw(&mut self) {
         let now = ulib::uptime_ms();
+        if self.presets_dirty_ms != 0 && now.saturating_sub(self.presets_dirty_ms) > 1000 {
+            self.presets_dirty_ms = 0;
+            self.save_presets();
+        }
         if now.saturating_sub(self.last_draw_ms) < 500 {
             return;
         }
@@ -919,6 +979,7 @@ fn main() {
                 return;
             }
             let mut rig = Rig::new(&dir, l, lat_ms);
+            rig.load_presets();
             app::run(&mut rig);
         }
         Err(e) => {

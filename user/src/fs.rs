@@ -44,6 +44,18 @@ pub fn free_kib() -> Option<u64> {
     (r != ERR).then_some(r)
 }
 
+/// Espaço livre, em KiB, do volume de `path` ("/dados/..." = exFAT; o resto = FAT32 de boot).
+pub fn free_kib_at(path: &str) -> Option<u64> {
+    let r = fs3(4, path);
+    (r != ERR).then_some(r)
+}
+
+/// Tamanho total, em KiB, do volume de `path`.
+pub fn total_kib_at(path: &str) -> Option<u64> {
+    let r = fs3(5, path);
+    (r != ERR).then_some(r)
+}
+
 /// Tamanho total do cartão, em KiB.
 pub fn total_kib() -> Option<u64> {
     let r = syscall6(sys::FS, 5, 0, 0, 0, 0, 0);

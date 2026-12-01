@@ -46,7 +46,8 @@ pub const SYS_SCREEN: u64 = 21;
 pub const SYS_DISPLAY: u64 = 22;
 /// fs(op, ...): gerenciador de arquivos. Argumentos em x0..x4 (x0 = op, caminhos = ptr, len):
 /// 0 mkdir(x1,x2); 1 apaga arquivo/diretório vazio (x1,x2); 2 move/renomeia (x1,x2 -> x3,x4);
-/// 3 copia arquivo (x1,x2 -> x3,x4); 4 espaço livre em KiB; 5 espaço total em KiB;
+/// 3 copia arquivo (x1,x2 -> x3,x4); 4 espaço livre em KiB; 5 espaço total em KiB (4 e 5 aceitam um
+/// caminho em x1,x2: o df desse volume, "/dados/..." = exFAT; sem caminho, a FAT32 de boot);
 /// 6 lista com tamanhos (path x1,x2; buf x3,x4): linhas "NOME[/]\tBYTES"; 7 texto do último erro
 /// (buf x1, len x2); 8 existe? (path x1,x2): tamanho | (1 << 60 se for diretório); 9 grava o arquivo
 /// (path x1,x2; dados x3,x4, até 60 KiB): cria ou troca o conteúdo; 10 lê por faixa
@@ -486,10 +487,21 @@ fn sys_fs(f: &TrapFrame) -> u64 {
             (Some(a), Some(b)) => done(if x[0] == 2 { fs::rename(&a, &b) } else { fs::copy_file(&a, &b) }),
             _ => fail("caminho invalido"),
         },
-        4 | 5 => match fs::usage_kib() {
-            Ok((free, total)) => if x[0] == 4 { free } else { total },
-            Err(e) => fail(e),
-        },
+        4 | 5 => {
+            // Com caminho (x1,x2): o volume desse caminho ("/dados/..." = exFAT); sem, a FAT32 de boot.
+            let uso = if x[2] > 0 {
+                match p1 {
+                    Some(p) => fs::usage_kib_at(&p),
+                    None => Err("caminho invalido"),
+                }
+            } else {
+                fs::usage_kib()
+            };
+            match uso {
+                Ok((free, total)) => if x[0] == 4 { free } else { total },
+                Err(e) => fail(e),
+            }
+        }
         6 => {
             let Some(path) = p1 else { return fail("caminho invalido") };
             match fs::list_dir(&path) {

@@ -8,7 +8,7 @@
 //!     (não a tela ao vivo: o texto de status do app não entra no arquivo);
 //!   - a gravação é feita em etapas (`begin`, `step`..., `finish`) para não prender
 //!     as interrupções por segundos: cada etapa grava até 64 KiB.
-//! O arquivo é "scrnnnnn.bmp" na raiz do cartão.
+//! O arquivo é "scrnnnnn.bmp" em /dados/capturas (exFAT) quando o /dados existe; senão, na raiz da FAT de boot.
 
 use crate::sync::SpinLock;
 use crate::{console, fs};
@@ -142,7 +142,12 @@ fn bmp_fill(offset: usize, buf: &mut [u8]) {
 pub fn begin() -> Result<usize, &'static str> {
     let (w, h) = size().ok_or("nao ha tela guardada")?;
     let total = bmp_size(w, h);
-    fs::create_begin(crate::task::current_id(), "scr", "bmp", total).map_err(|e| {
+    let owner = crate::task::current_id();
+    // Prefere o /dados (exFAT, o resto do cartão): /dados/capturas/scrNNNNN.bmp. Sem ele (ou cheio), a raiz da FAT.
+    if fs::create_begin_in(owner, "/dados/capturas", "scr", "bmp", total).is_ok() {
+        return Ok(total);
+    }
+    fs::create_begin(owner, "scr", "bmp", total).map_err(|e| {
         set_error(e);
         e
     })?;
