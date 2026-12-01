@@ -66,7 +66,12 @@ function alteracoes() {
   return git(['status', '--porcelain']).split('\n').filter(Boolean).map(l => ({ st: l.slice(0, 2).trim() || '?', arquivo: l.slice(3).replace(/"/g, '') }));
 }
 
+let _cache=null,_t=0;
 function estado() {
+  if (_cache && Date.now() - _t < 4000) return _cache;
+  _cache = calcula(); _t = Date.now(); return _cache;
+}
+function calcula() {
   const sess = readJson(path.join(ROOT, 'historico', 'sessoes.json'), { atualizado: null, sessoes: [], eventos: [], pendencias: [] });
   const alt = alteracoes();
   const dono = (f) => { for (const s of sess.sessoes) for (const g of (s.arquivos || [])) if (f === g || (g.endsWith('/') && f.startsWith(g))) return s.nome; return null; };
@@ -76,7 +81,7 @@ function estado() {
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, notas: lerNotas(), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce: readJson(path.join(ROOT, 'historico', 'pendencias.json'), sess.voce || []), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -90,7 +95,7 @@ function gravaNota(corpo) {
   const n = lerNotas();
   const nota = { id: Date.now().toString(36), item: String(d.item || 'geral').slice(0, 20), tipo: d.tipo === 'ok' ? 'ok' : 'problema', texto,
     quando: new Date().toISOString(), situacao: 'nova' };
-  n.push(nota);
+  n.push(nota); _cache = null;
   fs.mkdirSync(path.dirname(NOTAS), { recursive: true });
   fs.writeFileSync(NOTAS, JSON.stringify(n, null, 2));
   return nota;
@@ -98,6 +103,29 @@ function gravaNota(corpo) {
 
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/limpar' && req.method === 'POST') {
+    const host = (req.headers.host || '').split(':')[0];
+    if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
+    let corpo = '';
+    req.on('data', c => { corpo += c; if (corpo.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const ids = new Set((JSON.parse(corpo).ids || []).map(String));
+        const pf = path.join(ROOT, 'historico', 'pendencias.json'), ef = path.join(ROOT, 'historico', 'encerradas.json');
+        _cache = null;
+        const grupos = readJson(pf, []), enc = readJson(ef, []), quando = new Date().toISOString();
+        for (const g of grupos) { const fica = [];
+          for (const i of g.itens) { if (ids.has(i.id)) enc.push({ ...i, grupo: g.grupo, encerrada: quando }); else fica.push(i); }
+          g.itens = fica; }
+        fs.writeFileSync(pf, JSON.stringify(grupos.filter(g => g.itens.length), null, 2));
+        fs.writeFileSync(ef, JSON.stringify(enc, null, 2));
+        const notas = lerNotas().map(n => ids.has(n.item) ? { ...n, situacao: 'encerrada' } : n);
+        fs.writeFileSync(NOTAS, JSON.stringify(notas, null, 2));
+        res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ movidas: ids.size }));
+      } catch (e) { res.writeHead(400); res.end(String(e.message)); }
+    });
+    return;
+  }
   if (u.pathname === '/api/nota' && req.method === 'POST') {
     const host = (req.headers.host || '').split(':')[0];
     if ((host !== 'localhost' && host !== '127.0.0.1') || !/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(403); return res.end('negado'); }
