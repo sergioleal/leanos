@@ -33,7 +33,16 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    uma linha por sessão. Cada execução apaga o `resultado.txt` anterior da pasta antes de rodar.
 5. **O `testes-colher.ps1`** (sessão do `/dados`) acha o volume `DADOS` (somente leitura), copia `\testes` para
    `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\`. Nunca escreve no cartão. Cada sessão lê só a sua pasta.
-6. **O que testar:** tudo o que a sessão consegue verificar sem ajuda do usuário (comandos, arquivos, tamanhos, hashes,
+6. **Tudo o que o teste precisa vai no pacote** (decisão do usuário): arquivos de teste, modelos, amostras, scripts auxiliares,
+   apps de apoio. O usuário **não** copia nada à mão para o cartão. Arquivos de apoio vão em
+   `sdcard\files\testes\<sessao>\` (viram `/testes/<sessao>/...` na partição FAT) e o roteiro os copia para `/dados`
+   quando precisar (o `sd-install` não escreve no `/dados`). Arquivos grandes (por exemplo 16 MiB para o `rdbench`) não
+   devem inflar a imagem: o próprio roteiro os **gera** em `/dados/testes/<sessao>/` (e confere o tamanho/CRC), ou o app
+   ganha uma opção de gerar o arquivo. Se um teste só puder rodar com algo que não está no pacote, o roteiro registra
+   `FALHA ou MANUAL nome: falta <arquivo>` e a sessão corrige o pacote. Apps usados pelos testes precisam estar em
+   alguma tecla do estúdio D6 para entrar no pacote (ver `user/APPS.md`): se não couberem, o roteiro usa `test -f` e
+   registra `INFO`.
+7. **O que testar:** tudo o que a sessão consegue verificar sem ajuda do usuário (comandos, arquivos, tamanhos, hashes,
    leitura de volta do que gravou, descritores USB, desempenho com limites, regressões que já pegaram). Um teste que
    falha no Pi mas passa no QEMU é exatamente o que este roteiro existe para mostrar.
 
