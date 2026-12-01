@@ -35,7 +35,7 @@ const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const casa=t=>!filtro||norm(t).includes(norm(filtro));
 const fmt=n=>n>=1048576?(n/1048576).toFixed(1)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
 const rota=()=>{const [a,b]=location.hash.slice(1).split('/');return [abas.some(x=>x[0]===a)?a:'geral',b]};
-const estadoTag=e=>({'em andamento':'ac','aguardando teste':'wn','entregou':'ok'}[e]||'');
+const estadoTag=e=>({'em andamento':'ac','esperando você':'wn','parada':'ok'}[e]||'');const rotEspera=s=>s.estado==='esperando você'?'Espera de você:':'Situação:';
 function nav(){const [a]=rota();$('#nav').innerHTML=abas.map(([k,t])=>`<a href="#${k}" class="${k===a?'on':''}">${t}</a>`).join('')}
 function geral(){
   const sj=S.alteracoes.length;
@@ -44,15 +44,16 @@ function geral(){
   ${card('Imagem local','#'+(S.imagemLocal||'?'),'out\\sdroot (última montada)')}
   ${card('No cartão','#'+(S.noCartao||'nunca gravado'),'última gravação registrada')}
   ${card('Sem commit',sj,sj?'veja a aba Alterações':'árvore limpa')}</div>
-  <h2>Sessões</h2><div class="grid">${S.sessoes.sessoes.filter(s=>casa(s.nome+s.area+s.espera)).map(cardSess).join('')}</div>
+  <h2>Sessões</h2>${legenda()}<div class="grid">${S.sessoes.sessoes.filter(s=>casa(s.nome+s.area+s.espera)).map(cardSess).join('')}</div>
   <h2>Últimos eventos</h2>${S.sessoes.eventos.slice(0,8).map(e=>`<div class="ev"><span class="mut">${esc(e.quando)}</span> ${esc(e.texto)}</div>`).join('')}
   <h2>Últimos commits</h2>${tabelaCommits(S.commits.slice(0,8))}`}
 function cardSess(s){return `<div class="card"><h3>${esc(s.nome)} <span class="tag ${estadoTag(s.estado)}">${esc(s.estado)}</span></h3>
-  <div class="mut">${esc(s.area)}</div><div style="margin-top:8px"><b>Último:</b> ${esc(s.ultimo)}</div><div><b>Espera:</b> ${esc(s.espera)}</div></div>`}
-function sessoes(){return `<div class="grid">${S.sessoes.sessoes.filter(s=>casa(s.nome+s.area+s.espera+s.ultimo)).map(s=>{
+  <div class="mut">${esc(s.area)}</div><div style="margin-top:8px"><b>Último:</b> ${esc(s.ultimo)}</div><div><b>${rotEspera(s)}</b> ${esc(s.espera)}</div></div>`}
+function legenda(){const l=S.sessoes.legenda||{};return `<p class="mut">${Object.keys(l).map(k=>`<span class="tag ${estadoTag(k)}">${esc(k)}</span> ${esc(l[k])}`).join(' &nbsp; ')}</p>`}
+function sessoes(){return legenda()+`<div class="grid">${S.sessoes.sessoes.filter(s=>casa(s.nome+s.area+s.espera+s.ultimo)).map(s=>{
   const alt=S.alteracoes.filter(a=>a.dono===s.nome);
   return `<div class="card"><h3>${esc(s.nome)} <span class="tag ${estadoTag(s.estado)}">${esc(s.estado)}</span></h3><div class="mut">${esc(s.area)}</div>
-  <p><b>Último:</b> ${esc(s.ultimo)}<br><b>Espera:</b> ${esc(s.espera)}</p>
+  <p><b>Último:</b> ${esc(s.ultimo)}<br><b>${rotEspera(s)}</b> ${esc(s.espera)}</p>
   ${s.arquivos.length?`<div class="mut">Arquivos dela: <code>${s.arquivos.map(esc).join('</code> <code>')}</code></div>`:''}
   ${alt.length?`<div class="wn">Sem commit agora: ${alt.map(a=>`<code>${esc(a.arquivo)}</code>`).join(' ')}</div>`:''}
   <div class="mut mono">${esc(s.id)}</div></div>`}).join('')}</div>`}
