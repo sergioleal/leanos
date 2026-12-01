@@ -66,6 +66,33 @@ function alteracoes() {
   return git(['status', '--porcelain']).split('\n').filter(Boolean).map(l => ({ st: l.slice(0, 2).trim() || '?', arquivo: l.slice(3).replace(/"/g, '') }));
 }
 
+// Situacao de cada proposta disparada, calculada a partir do git (recalculada a cada 3 minutos):
+//  enviada -> "em andamento" se a sessao tem arquivos dela modificados; "concluida" se apareceu commit (depois do envio) que casa com todos os padroes.
+let _pc = null, _pt = 0;
+function propostasComStatus(sess, alt) {
+  if (_pc && Date.now() - _pt < 180000) return _pc;
+  const lista = readJson(path.join(ROOT, "historico", "propostas.json"), []);
+  const logs = {};
+  const commitsDe = (repo) => logs[repo] || (logs[repo] = (() => { try { return cp.execFileSync("git", ["-C", repo, "log", "-80", "--format=%h|%ct|%s"], { encoding: "utf8", windowsHide: true }).split(String.fromCharCode(10)).filter(Boolean).map(l => { const [h, t, ...s] = l.split("|"); return { h, t: +t * 1000, s: s.join("|") }; }); } catch { return []; } })());
+  _pc = lista.map(({ mensagem, ...p }) => {
+    if (p.status === "enviada") {
+      const desde = Date.parse(p.enviada || p.pedido || 0);
+      const cs = commitsDe(p.repo || ROOT).filter(c => c.t >= desde - 60000);
+      const achados = (p.concluido_se || []).map(re => cs.find(c => new RegExp(re, "i").test(c.s)));
+      if (achados.length && achados.every(Boolean)) { p.situacao = "concluída"; p.commits = [...new Set(achados.map(c => c.h))]; }
+      else {
+        const s = sess.sessoes.find(x => x.nome === p.sessao), arq = (s && s.arquivos) || [];
+        const mexendo = !p.repo && alt.some(a => arq.some(g => a.arquivo === g || (g.endsWith("/") && a.arquivo.startsWith(g))));
+        const parciais = achados.filter(Boolean);
+        p.situacao = mexendo || parciais.length ? "em andamento" : "enviada, aguardando início";
+        if (parciais.length) p.parcial = [...new Set(parciais.map(c => c.h + " " + c.s))];
+      }
+    } else p.situacao = p.status;
+    return p;
+  });
+  _pt = Date.now();
+  return _pc;
+}
 let _cache=null,_t=0;
 function estado() {
   if (_cache && Date.now() - _t < 4000) return _cache;
@@ -89,7 +116,7 @@ function calcula() {
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
   return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
-    sessoes: sess, voce, propostas: readJson(path.join(ROOT, 'historico', 'propostas.json'), []).map(({ mensagem, ...p }) => p), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
+    sessoes: sess, voce, propostas: propostasComStatus(sess, alt), propostasEm: new Date(_pt).toISOString(), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
