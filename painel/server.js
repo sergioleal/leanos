@@ -112,7 +112,12 @@ function calcula() {
   const stagePk = (/#(\d+)/.exec(readText(path.join(ROOT, 'out', 'sdroot', 'pacote.txt')).split('\n')[0]) || [])[1] || null;
   let noCartao = null;
   for (const p of pk) if (p.gravacoes.length) noCartao = p.id;
-  return { gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
+  // Pacote que o usuario precisa gravar: o da imagem local (out/sdroot). Defasagem = commits do main que ele ainda nao tem.
+  const ult = pk.find(p => p.id === stagePk);
+  let defasagem = null;
+  if (ult && /^[0-9a-f]+$/.test(ult.commit)) { const n = parseInt(git(['rev-list', '--count', ult.commit + '..HEAD', '--', '.', ':(exclude)painel', ':(exclude)docs']).trim(), 10); defasagem = Number.isNaN(n) ? null : n; }
+  const pacoteInfo = { imagemLocal: stagePk, commit: ult ? ult.commit : null, montado: ult ? ult.montado : null, defasagem, noCartao, gravado: !!stagePk && !!noCartao && +noCartao >= +stagePk };
+  return { pacoteInfo, gerado: new Date().toISOString(), ramo: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(), head: git(['rev-parse', '--short', 'HEAD']).trim(),
     sessoes: sess, voce, propostas: propostasComStatus(sess, alt), propostasEm: new Date(_pt).toISOString(), alteracoes: alt, notas: lerNotas(), encerradas: readJson(path.join(ROOT, 'historico', 'encerradas.json'), []), pacotes: pk, imagemLocal: stagePk, noCartao, commits: commits() };
 }
 
