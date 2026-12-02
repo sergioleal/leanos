@@ -1,2 +1,3 @@
-# Plano da rodada (definido pela gestora): SO o mapa das portas USB com o D6 (Quantum desplugada; o usuario pluga o D6 em cada porta fisica e aperta uma tecla; termina quando ele mandar)
-usb_portas limite=900
+# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2) e posicao 1 vazia: fase USB (soak de 6 min alinhado ao microquadro e sem alinhar, de referencia)
+rig_soak_fase_a limite=420
+rig_soak_fase_n limite=420
