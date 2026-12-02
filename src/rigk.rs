@@ -290,6 +290,13 @@ extern "C" fn fake_device(_: usize) {
     }
 }
 
+/// So o aparelho falso (kernel normal com `rigk_fake`, QEMU): apps de audio rodam sem a Quantum.
+#[cfg(feature = "rigk_fake")]
+pub fn start_fake_only() {
+    task::spawn_kernel("fake", fake_device, 0);
+    task::spawn_kernel("audio", crate::drivers::usb::audio_thread, 0);
+}
+
 /// Liga a thread de audio do kernel e a de medida. Chamado no boot do kernel-rig (no lugar do poll de USB/menu).
 pub fn start() {
     #[cfg(not(feature = "rigk_fake"))]

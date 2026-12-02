@@ -406,6 +406,10 @@ struct Rig {
     blocks: u32,
     lost_in: u32,
     lost_out: u32,
+    /// Totais desde o inicio (blocos, tempo de DSP e pior bloco em ticks), para o teste `rig vivo`.
+    tot_blocks: u64,
+    tot_work: u64,
+    tot_worst: u64,
     peak_in: f32,
     peak_out: f32,
     has_input: bool,
@@ -458,6 +462,9 @@ impl Rig {
             blocks: 0,
             lost_in: 0,
             lost_out: 0,
+            tot_blocks: 0,
+            tot_work: 0,
+            tot_worst: 0,
             peak_in: 0.0,
             peak_out: 0.0,
             has_input: true,
@@ -667,6 +674,9 @@ impl Rig {
         self.work += dt;
         self.worst = self.worst.max(dt);
         self.blocks += 1;
+        self.tot_work += dt;
+        self.tot_worst = self.tot_worst.max(dt);
+        self.tot_blocks += 1;
     }
 
     fn draw(&mut self) {
@@ -1423,6 +1433,29 @@ fn lead(out: &str, extra: &[String]) {
             res.info("lead", n);
         }
     }
+    // Hipoteses desta rodada, ditas pelo proprio resultado
+    let run: Vec<_> = lines.iter().filter_map(|l| parse_resumo(l)).collect();
+    if piso {
+        let stable_late: Vec<_> = run.iter().filter(|p| p.1 && p.3).collect();
+        match stable_late.iter().min_by_key(|p| p.0) {
+            Some(b) if b.0 < 500 => res.info("hipotese_piso", &format!("CONFIRMADA: o tardio fica estavel abaixo de 0,5 ms; menor lead estavel desta rodada {} ms (total {} ms)", ms3(b.0), b.4)),
+            Some(b) => res.info("hipotese_piso", &format!("NAO CONFIRMADA: o menor lead estavel e {} ms (0,5 ms ou mais): abaixo disso instavel ou sem retorno", ms3(b.0))),
+            None => res.info("hipotese_piso", "SEM DADO: nenhum passo estavel nesta rodada (sem cabo, sem Quantum ou instavel em todos)"),
+        }
+    }
+    if carga {
+        let late_run: Vec<_> = run.iter().filter(|p| p.1).collect();
+        if late_run.is_empty() {
+            res.info("hipotese_carga", "SEM DADO: nenhum passo tardio rodou");
+        } else {
+            let bad: Vec<String> = late_run.iter().filter(|p| !p.3).map(|p| ms3(p.0)).collect();
+            if bad.is_empty() {
+                res.info("hipotese_carga", "CONFIRMADA: a instabilidade do tardio sob carga SUMIU (todos os passos estaveis com 2 processos de carga)");
+            } else {
+                res.info("hipotese_carga", &format!("NAO CONFIRMADA: o tardio sob carga ainda falha em: {} ms (veja gap_audio nas linhas RESUMO: gap grande = a thread de audio parou)", bad.join(", ")));
+            }
+        }
+    }
     res.manual("kernel_rig", "a medida do kernel-rig exige trocar o config.txt (config-rig.txt) e ligar com a Quantum: resultado em /dados/testes/rig/kernel-rig.txt");
     let verdict = if res.total == 0 {
         "OK"
@@ -1443,6 +1476,92 @@ fn lead(out: &str, extra: &[String]) {
     println!("fim.");
 }
 
+/// Primeiro numero depois de `key` no texto.
+fn num_after_s(text: &str, key: &str) -> u64 {
+    let Some(i) = text.find(key) else { return 0 };
+    text[i + key.len()..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))
+}
+
+/// `rig vivo <pasta> [secs=20] [lat=..] [block=..]`: roda o rig AO VIVO (o mesmo laco do app, sem a tela de teclas) por alguns
+/// segundos, com o pacote de /rig (ou /dados/rig), e conta perdas, erros, underruns, custo por bloco e o maior intervalo da
+/// thread de audio. Com `lat=` padrao (tardio 1,0 ms) isto testa o FLUXO CONTINUO no modo tardio, que a varredura de cliques
+/// nao cobre. Sem aparelho de audio e so INFO (nunca FALHA).
+fn vivo(out: &str, extra: &[String], lat_us: u32) {
+    let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(20u64).clamp(5, 45);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let mut ib = vec![0u8; 2048];
+    let before = ulib::audio_info(&mut ib).to_string();
+    let finish = |res: Res| {
+        let verdict = if res.total == 0 || res.total == res.pass {
+            "OK"
+        } else if res.pass == 0 {
+            "FALHA"
+        } else {
+            "PARCIAL"
+        };
+        let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+        for l in &res.lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        println!("{}", text.trim_end());
+    };
+    if before.contains("nenhuma interface") {
+        res.info("vivo", "sem aparelho de audio USB ativo: o rig ao vivo nao foi testado");
+        finish(res);
+        return;
+    }
+    let dir = find_package();
+    let l = match load_package(&dir) {
+        Ok(l) if l.boards.iter().any(|b| b.is_some()) => l,
+        Ok(_) => {
+            res.info("vivo", &format!("nenhum board pronto em {dir}: nada testado"));
+            finish(res);
+            return;
+        }
+        Err(e) => {
+            res.info("vivo", &format!("pacote de {dir} nao carregou ({e}): nada testado"));
+            finish(res);
+            return;
+        }
+    };
+    let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
+    let mut rig = Rig::new(&dir, l, lat_us);
+    rig.on_start();
+    let mut rd = [0i32; 1024];
+    while let Some(n) = ulib::capture::read(&mut rd) {
+        if n == 0 {
+            break;
+        }
+    }
+    let t0 = ulib::uptime_ms();
+    while ulib::uptime_ms() - t0 < secs * 1000 {
+        rig.on_tick();
+    }
+    // le o estado ANTES de sair (on_exit zera o modo e as estatisticas da thread de audio)
+    let after = ulib::audio_info(&mut ib).to_string();
+    let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
+    rig.on_exit();
+    let f = tick_freq() as f64;
+    let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
+    let gap = num_after_s(&after, "maior intervalo entre voltas ");
+    let big = num_after_s(&after, "acima de 20 ms: ");
+    let budget = blk() as f64 * 1e6 / 48_000.0;
+    let (avg_us, worst_us) = if blocks > 0 { (work as f64 * 1e6 / f / blocks as f64, worst as f64 * 1e6 / f) } else { (0.0, 0.0) };
+    let lat_txt = if lat_us == 0 { "58 ms normal".to_string() } else { format!("{:.3} ms{}", (lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { " atual" }) };
+    res.info("vivo_config", &format!("{secs} s, pacote {dir}, bloco {} amostras, adiantamento {lat_txt}", blk()));
+    res.info("vivo_custo", &format!("{blocks} blocos, medio {avg_us:.1} us ({:.1}% do bloco), pior {worst_us:.1} us ({:.1}%)", 100.0 * avg_us / budget, 100.0 * worst_us / budget));
+    res.info("vivo_gap_audio", &format!("{gap} us (voltas acima de 20 ms: {big})"));
+    let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
+    res.check("vivo_sem_perdas", clean, &format!("perdas entrada {lost_in} saida {lost_out}, erros +{de}, underruns +{du}"));
+    let verdict = if clean { "CONFIRMADA: o fluxo continuo do rig no modo escolhido ficou sem perdas, erros nem underruns" } else { "NAO CONFIRMADA: houve perdas, erros ou underruns no fluxo continuo (veja vivo_sem_perdas e vivo_gap_audio)" };
+    res.info("hipotese_vivo", verdict);
+    finish(res);
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -1458,6 +1577,7 @@ fn main() {
     let mut sim_mode = false;
     let mut selftest_mode = false;
     let mut lead_mode = false;
+    let mut vivo_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -1482,6 +1602,8 @@ fn main() {
             taxas_mode = Some(false);
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
+        } else if t == "vivo" {
+            vivo_mode = true; // `rig vivo <pasta> [secs=20]`: o rig ao vivo por alguns segundos, com contagem de perdas
         } else if t == "lead" {
             lead_mode = true; // `rig lead <pasta> [modo=atual|tardio] [carga]`: varredura do lead sozinha (docs/TESTES.md)
         } else if t == "selftest" {
@@ -1513,6 +1635,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if vivo_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        vivo(&out, &positional[1.min(positional.len())..], lat_us);
         return;
     }
     if lead_mode {

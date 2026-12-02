@@ -14,7 +14,7 @@ mod fs;
 mod gfx;
 mod input;
 mod net;
-#[cfg(feature = "rig_kernel")]
+#[cfg(any(feature = "rig_kernel", feature = "rigk_fake"))]
 mod rigk;
 mod irq;
 mod mm;
@@ -145,6 +145,9 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     // kernel-rig v0: sem poll de teclado/MIDI/D6; so a thread de audio e a de medida (src/rigk.rs).
     #[cfg(feature = "rig_kernel")]
     rigk::start();
+    // so no QEMU: aparelho de audio falso (laco saida -> entrada) para o kernel NORMAL, para testar apps de audio sem a Quantum
+    #[cfg(all(feature = "rigk_fake", not(feature = "rig_kernel")))]
+    rigk::start_fake_only();
     #[cfg(not(feature = "rig_kernel"))]
     if drivers::usb::has_input_devices() {
         task::spawn_kernel("usb", drivers::usb::poll_thread, 0);
