@@ -2435,6 +2435,7 @@ fn inicios(out: &str, extra: &[String]) {
     let arq = extra.iter().any(|a| a == "arq=on");
     let cont = !extra.iter().any(|a| a == "cont=off");
     let carga = !extra.iter().any(|a| a == "carga=off");
+    let boot = extra.iter().any(|a| a == "boot=on"); // anexa a /dados/testes/boots.txt o patamar do 1o inicio deste boot (distribuicao entre boots)
     let porta = extra.iter().any(|a| a == "reset=porta"); // padrao: reinicio LEVE (alt 0 -> alt N, mesma enumeracao); reset=porta faz o reset real da porta
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
@@ -2551,6 +2552,21 @@ fn inicios(out: &str, extra: &[String]) {
                 fb2: kv(&st2, "fb_agora"),
             });
         }
+    }
+    if boot {
+        let f = "/dados/testes/boots.txt";
+        let mut rb = vec![0u8; 16384];
+        let mut old = ulib::read_file(f, &mut rb).map(|k| String::from_utf8_lossy(&rb[..k]).to_string()).unwrap_or_default();
+        let nb = old.lines().filter(|l| l.starts_with("boot ")).count() + 1;
+        let l = match tab.first() {
+            Some(t) => format!("boot {nb}: 1o inicio (sem reinicio) clique p50 {} us, continuo p50 {} us; reinicios leves seguintes: {}", t.pk, t.pc, tab.iter().skip(1).map(|t| format!("{}/{}", t.pk, t.pc)).collect::<Vec<_>>().join(" ")),
+            None => format!("boot {nb}: SEM RETORNO no 1o inicio"),
+        };
+        println!("{l}");
+        res.info("boot", &l);
+        old.push_str(&l);
+        old.push(char::from(10));
+        let _ = ulib::fs::write(f, old.as_bytes());
     }
     // patamares como "degrau inteiro de 125 us + residuo" sobre o minimo de cada metodo
     if !tab.is_empty() {

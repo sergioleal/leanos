@@ -1,2 +1,3 @@
-# Plano curto: onde congela o pedido de reinicio (#0118/#0123)? A tela mostra [reinicio] a/b/c e as etapas do kernel.
-rig_inicios_biss_b limite=200
+# Plano da rodada (#0128): 12 reinicios leves completos (n=12, com continuo e SETTLE) e o 1o inicio deste boot (linha em /dados/testes/boots.txt)
+rig_boot_primeiro limite=200
+rig_soak_inicios limite=1100
