@@ -1060,6 +1060,7 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
 fn selftest(out: &str, extra: &[String]) {
     println!("rig selftest: resultados em {out}");
     let mut r = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut r);
     let mut buf = vec![0u8; 4096];
     if let Ok(n) = read_all("/pacote.txt", &mut buf) {
         r.info("pacote_sd", first_line(&String::from_utf8_lossy(&buf[..n])));
@@ -1429,6 +1430,7 @@ fn lead(out: &str, extra: &[String]) {
         Ok(n) => String::from_utf8_lossy(&buf[..n]).to_string(),
         Err(_) => String::new(),
     };
+    all.push_str(&format!("# topologia_usb: {}\n", topologia()));
     all.push_str(&format!("# rig lead{}{} modo={} cliques={clicks}{}\n", if carga { " carga" } else { "" }, if kernel { " medida=kernel" } else { "" }, if atual && tardio { "todos" } else if atual { "atual" } else { "tardio" }, if cut { " [cortado]" } else { "" }));
     for l in &lines {
         all.push_str(l);
@@ -1446,6 +1448,7 @@ fn lead(out: &str, extra: &[String]) {
     let _ = ulib::fs::write(&path, all.as_bytes());
     // veredito, refeito a partir de tudo que ja esta no lead.txt (varias linhas de plano acumulam)
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
     let parsed: Vec<_> = all.lines().filter_map(parse_resumo).collect();
     for (name, late) in [("atual", false), ("tardio", true)] {
         let mine: Vec<_> = parsed.iter().filter(|p| p.1 == late).collect();
@@ -1533,6 +1536,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
     let mut ib = vec![0u8; 2048];
     let before = ulib::audio_info(&mut ib).to_string();
     let finish = |res: Res| {
@@ -1714,6 +1718,7 @@ fn portas(out: &str, extra: &[String]) {
     let _ = ulib::fs::write(&join(out, "portas.txt"), file.as_bytes());
 
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
     res.info("janela", &format!("{secs} s, {} eventos registrados em portas.txt", events.len()));
     // por (controlador, porta): resumo dos eventos
     let mut keys: Vec<(String, u32)> = Vec::new();
@@ -1805,6 +1810,7 @@ fn soak(out: &str, extra: &[String]) {
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
     let finish = |res: Res| {
         let verdict = if res.total == 0 || res.total == res.pass {
             "OK"
@@ -1844,6 +1850,7 @@ fn soak(out: &str, extra: &[String]) {
     }
     ulib::sleep(500);
     ulib::audio_soak_ctl(0, 200); // 1 clique a cada 200 ms (como o audio lat)
+    let topo = topologia();
     let t0 = ulib::uptime_ms();
     let mut lines: Vec<String> = Vec::new();
     let mut mins_done = 0u64;
@@ -1871,7 +1878,7 @@ fn soak(out: &str, extra: &[String]) {
         lines.push(line);
         // arquivo pequeno, reescrito a cada minuto (sobrevive a queda): so as ultimas 40 linhas
         let keep = lines.len().saturating_sub(40);
-        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# minuto {m} de {mins}\n");
+        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# topologia_usb: {topo}\n# minuto {m} de {mins}\n");
         for l in &lines[keep..] {
             text.push_str(l);
             text.push('\n');
@@ -1940,6 +1947,41 @@ fn measure_kernel(arg: u32, clicks: usize) -> ulib::audio::Measure {
         big_gaps: 0,
         gaps5: kv(&w, "gaps5") as u32,
     }
+}
+
+// ---- topologia USB nos resultados (regra do usuario: sempre registrar em qual xHCI cada dispositivo esta) ----------
+
+/// Todos os dispositivos USB enumerados agora, com controlador (usbN + endereco do xHCI), porta, nome, VID:PID e velocidade:
+/// "usb0 xhci0@0x1f00200000 porta 2 = MIDI #0 Quantum ES 2 (194f:0609) (high-speed); usb1 ... = teclado ...".
+fn topologia() -> String {
+    let mut ub = vec![0u8; 24 * 1024];
+    let usb = ulib::usb_list(&mut ub).to_string();
+    let v: Vec<String> = usb
+        .lines()
+        .filter(|l| l.starts_with("usb") && l.contains("xhci") && !l.contains(" portas: "))
+        .map(|l| l.replacen(": ", " = ", 1))
+        .collect();
+    if v.is_empty() {
+        String::from("nenhum dispositivo USB enumerado")
+    } else {
+        v.join("; ")
+    }
+}
+
+/// Acrescenta `INFO topologia_usb` e, se a topologia mudou desde a ultima vez que um roteiro rig rodou, `MANUAL topologia_mudou`.
+fn topo_info(res: &mut Res) {
+    let t = topologia();
+    res.info("topologia_usb", &t);
+    let path = "/dados/testes/rig_topologia.txt";
+    let mut buf = vec![0u8; 2048];
+    if let Ok(n) = read_all(path, &mut buf) {
+        let prev = String::from_utf8_lossy(&buf[..n]).trim().to_string();
+        if prev != t {
+            res.manual("topologia_mudou", &format!("antes: {prev} | agora: {t}"));
+        }
+    }
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::write(path, t.as_bytes());
 }
 
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.

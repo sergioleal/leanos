@@ -565,7 +565,13 @@ teclado do Pi 500 deixa o Pi sem teclado (o `audio_xhci` só serve com a Quantum
 
 | Rótulo físico | xhci N@endereço, porta P | Reconheceu o D6? | Observação |
 |---|---|---|---|
-| (a medir) | | | |
+| USB mais longe do power (usada para a Quantum) | **usb0 = xhci0@0x1f00200000, porta 2** (Quantum ES 2, 194f:0609, high-speed) | não testado | informado pelo usuário e visto no `usb.txt` colhido |
+| teclado interno do Pi 500 | **usb1 = xhci1@0x1f00300000, porta 2** (2e8a:0010, full-speed) | — | **a Quantum está isolada do teclado** (controladores diferentes), confirmado pelo usuário: "isolamento ok, nada mudou" |
+| demais portas físicas e o D6 | (a medir com `usb_portas`) | | |
+
+**Regra do usuário: sempre registrar em qual xHCI cada dispositivo está.** Todo roteiro `rig` (selftest, `lead`, `vivo`, `soak`, `portas`) grava no `resultado.txt` uma linha
+`INFO topologia_usb: usb0 xhci0@0x1f00200000 porta 2 = <nome> (<VID:PID>) (<velocidade>); usb1 xhci1@0x1f00300000 porta 2 = ...` com **todos** os dispositivos enumerados naquele momento, e `MANUAL topologia_mudou`
+(com antes e agora) se a topologia for diferente da última vez que um roteiro `rig` rodou (guardada em `/dados/testes/rig_topologia.txt`). A mesma linha vai no cabeçalho do `lead.txt` e do `soak.txt`.
 
 ## 15. Terceira rodada real (pacote #0066) e o core de áudio exclusivo
 
