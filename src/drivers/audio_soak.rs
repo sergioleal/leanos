@@ -25,6 +25,17 @@ pub const BUCKET_US: u64 = 25;
 pub const BUCKETS: usize = 320;
 /// Limiar de deteccao (de 8388607; 60 000 = -43 dBFS, como o `audio lat`); o `rig soak` o baixa se o sinal estiver fraco (op 6).
 static THR: AtomicU32 = AtomicU32::new(60_000);
+/// Alinhar a escrita do clique ao INICIO de um microquadro (espera o MFINDEX mudar): remove o jitter de ate 125 us da fase da escrita.
+static ALIGN: AtomicU32 = AtomicU32::new(0);
+/// Faixa do valor de feedback (16.16 amostras por microquadro) vista na janela e no total: mostra se o laco de feedback ainda converge.
+static WIN_FBMIN: AtomicU32 = AtomicU32::new(u32::MAX);
+static WIN_FBMAX: AtomicU32 = AtomicU32::new(0);
+static ALL_FBMIN: AtomicU32 = AtomicU32::new(u32::MAX);
+static ALL_FBMAX: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_align(on: bool) {
+    ALIGN.store(on as u32, Relaxed);
+}
 /// Niveis (contagens de 24 bits no canal 0): pico do clique que VOLTOU (min/max), pico mais alto visto num clique PERDIDO e pico do
 /// ruido de fundo (captura entre cliques, sem clique). Janela e total; a margem sobre o limiar sai daqui.
 static WIN_PKMIN: AtomicU32 = AtomicU32::new(u32::MAX);
@@ -107,9 +118,11 @@ pub fn start(interval_ms: u32) {
     }
     BIG_N.store(0, Relaxed);
     START_US.store(timer::uptime_us(), Relaxed);
-    for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK, &ALL_PKMAX, &ALL_NOISE, &ALL_LOSTPK] {
+    for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK, &ALL_PKMAX, &ALL_NOISE, &ALL_LOSTPK, &WIN_FBMAX, &ALL_FBMAX] {
         v.store(0, Relaxed);
     }
+    WIN_FBMIN.store(u32::MAX, Relaxed);
+    ALL_FBMIN.store(u32::MAX, Relaxed);
     WIN_PKMIN.store(u32::MAX, Relaxed);
     ALL_PKMIN.store(u32::MAX, Relaxed);
     WIN_MIN.store(u32::MAX, Relaxed);
@@ -172,8 +185,9 @@ pub fn text(op: u32) -> alloc::string::String {
             } else {
                 (ALL_PKMIN.load(Relaxed), ALL_PKMAX.load(Relaxed), ALL_NOISE.load(Relaxed), ALL_LOSTPK.load(Relaxed))
             };
+            let (fbmin, fbmax) = if win { (WIN_FBMIN.load(Relaxed), WIN_FBMAX.load(Relaxed)) } else { (ALL_FBMIN.load(Relaxed), ALL_FBMAX.load(Relaxed)) };
             let s = format!(
-                "n={n} perdidos={lost} min={} p50={} p99={} max={} erros={} underruns={} gap_max={gap} gaps5={gaps5} pk_min={} pk_max={pkmax} ruido={noise} perdido_pico={lostpk} limiar={}",
+                "n={n} perdidos={lost} min={} p50={} p99={} max={} erros={} underruns={} gap_max={gap} gaps5={gaps5} pk_min={} pk_max={pkmax} ruido={noise} perdido_pico={lostpk} limiar={} fb_min={} fb_max={}",
                 if n == 0 { 0 } else { mn },
                 percentile(h, n, 500),
                 percentile(h, n, 990),
@@ -182,11 +196,14 @@ pub fn text(op: u32) -> alloc::string::String {
                 u.saturating_sub(u0),
                 if pkmin == u32::MAX { 0 } else { pkmin },
                 THR.load(Relaxed),
+                if fbmin == u32::MAX { 0 } else { fbmin },
+                fbmax,
             );
             if win {
-                for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK] {
+                for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK, &WIN_FBMAX] {
                     v.store(0, Relaxed);
                 }
+                WIN_FBMIN.store(u32::MAX, Relaxed);
                 WIN_PKMIN.store(u32::MAX, Relaxed);
                 // acumula o gap da janela no total e zera a janela
                 ALL_GAP_MAX.fetch_max(ua::MAX_GAP_US.load(Relaxed), Relaxed);
@@ -282,11 +299,12 @@ pub struct SoakEngine {
     det: bool,
     det_at: u64,
     lat_us: u32,
+    last_mf: u32,
 }
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0 }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: 0 }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
@@ -297,7 +315,20 @@ impl SoakEngine {
         }
         let f = timer::frequency().max(1);
         let now = timer::counter();
+        // faixa do feedback (cada volta; leitura de atomico)
+        let fb = ua::FB_VALUE.load(Relaxed);
+        if fb != 0 {
+            WIN_FBMIN.fetch_min(fb, Relaxed);
+            WIN_FBMAX.fetch_max(fb, Relaxed);
+            ALL_FBMIN.fetch_min(fb, Relaxed);
+            ALL_FBMAX.fetch_max(fb, Relaxed);
+        }
         if self.phase == 0 {
+            // sem MFINDEX (QEMU/aparelho falso) o alinhamento nao se aplica
+            let align = ALIGN.load(Relaxed) != 0 && ua::MFINDEX_ADDR.load(Relaxed) != 0;
+            let mf = if align { ua::mfindex() } else { 0 };
+            let boundary = mf != self.last_mf;
+            self.last_mf = mf;
             if now < self.next {
                 // entre cliques: le a captura SEM clique para medir o ruido de fundo (so depois de 20 ms de silencio)
                 let mut rd = [0i32; 256];
@@ -307,6 +338,11 @@ impl SoakEngine {
                         self.noise_acc = self.noise_acc.max(rd[2 * i].abs());
                     }
                 }
+                return;
+            }
+            // alinhado: so escreve logo depois de o MFINDEX mudar (inicio de um microquadro)
+            // espera ate 10 ms por um microquadro novo; se o MFINDEX nao andar, escreve assim mesmo (nao trava a medida)
+            if align && !boundary && now < self.next + f / 100 {
                 return;
             }
             let mut rd = [0i32; 256];

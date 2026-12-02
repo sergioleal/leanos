@@ -773,3 +773,47 @@ thread continua funcionando com o tick desligado no QEMU. **Não achei, por leit
 
 `rig_soak_curto` e `rig_soak_tick` (2 min cada): a pré-verificação mostra o **pico do clique, o ruído e a margem** de cada um e o `soak.txt` traz os mesmos números por minuto. Casos: (1) pico bem acima do limiar nos dois e perde só um: o tick desligado é a regressão;
 (2) pico perto do limiar nos dois (margem < 6 dB): o nível é o problema (suba o ganho ou use o limiar adaptativo) e nenhum kernel mudou; (3) pico baixo no soak e alto no outro: algo no soak (ordem, carga) reduz o sinal.
+
+## 22. As medidas do soak, o veredito contra a meta e a QUANTIZAÇÃO da latência em passos de 125 µs
+
+### 22.1 Medidas reais (só round trip; mediana em µs; fonte `out\testes\ultimo\rig_soak*`)
+
+| Execução | Pacote | Ganho da entrada | p50 | p99 | p99,9 | máx | Perdidos / erros / underruns | gap_audio máx |
+|---|---|---|---|---|---|---|---|---|
+| soak curto (2 min) | #0074 | mínimo | 1562 | — | — | — | 0 / 0 / 0 | — |
+| soak de 30 min, 1ª execução | #0082 | mínimo (pico do clique -39,3 dBFS, ruído -77 dBFS, margem 3,6 dB) | **1812** (constante nos 30 min) | 1887 | 1875 | 1876 | 0 / 0 / 0 (9002 cliques) | 49 µs |
+| soak curto (2 min) | #0085 | subido (pico -21,4 dBFS, ruído -59,9 dBFS) | 1687 | 1762 | 1750 | 1750 | 0 / 0 / 0 | 32 µs |
+| soak de 30 min, 2ª execução (`rig_soak2`) | #0085 | subido (margem 21,4 dB sobre o limiar -42,9 dBFS; 37,4 dB sobre o ruído) | **1687** global (minutos 1 e 2: **1937**) | 1987 (1762 do minuto 3 em diante) | **2000** | **2000** (clique #416, minuto 2) | 0 / 0 / 0 (9002 cliques) | 47 µs |
+
+Topologia em todas: usb0 xhci0@0x1f00200000 = Quantum ES 2; usb1 xhci1@0x1f00300000 = teclado Pi 500. **Os níveis só mudaram o pico do clique, não a latência** (os dois soaks de 30 min com ganhos diferentes têm patamares diferentes, mas o curto de #0085 com o mesmo ganho já deu 1687, igual ao patamar final do soak2).
+
+### 22.2 Veredito contra a meta de aceite (§16)
+
+| Critério | Resultado | |
+|---|---|---|
+| Lead 125 µs (1 pacote, tardio) | 125 µs | **OK** |
+| Round trip mediano < 2 ms, jitter baixo | 1,69 a 1,81 ms; jitter dentro de um minuto = **116 µs (1 microquadro)** | **OK** |
+| Carga: 3 núcleos ocupados (3 `rig spin`), áudio no core 3 exclusivo | 3 spins, medida dentro da thread no core 3 | **OK** |
+| Perdas zero (0 perdas, 0 erros, 0 underruns, gap_audio sem pausas > 5 ms) | 0 / 0 / 0; gap máx 49 µs | **OK** |
+| 30 minutos contínuos | 30 min completos, 9002 cliques, nas 2 execuções | **OK** (x2) |
+| Repetibilidade | patamares 1812 e 1687 µs: diferença de **1 microquadro (125 µs)** entre as duas execuções de 30 min (e 1562 no curto antigo: até 250 µs entre execuções) | **OK dentro de 1 microquadro** |
+| P99,9 | **2000 µs no soak2** (os dois primeiros minutos no patamar 1937 + a variação de 1 microquadro): **no limite de 2,0 ms** | no limite, não abaixo |
+
+### 22.3 O que os dados dizem sobre a quantização
+
+1. **Dentro de um patamar a latência assume só DOIS valores vizinhos** (`min` e `max` do minuto diferem 116 a 119 µs = 1 microquadro; o P50 fica no valor de cima). Isso é a **fase da escrita do clique**: o clique é escrito num instante qualquer
+   dentro de um microquadro de 125 µs e vai para o pacote do slot `done + guarda`, onde `done` tem uma defasagem de até um pacote: metade dos cliques cai num microquadro e metade no seguinte. **Isto é do nosso lado e é eliminável.**
+2. **O patamar em si muda em degraus de 125 µs entre execuções** (1562, 1687, 1812, 1937 µs) **e, no soak2, mudou DENTRO da execução**: minutos 1 e 2 em 1937 (`min` 1884, depois 1634) e a partir do minuto 3 em 1687 (degrau de **250 µs = 2 microquadros**; a transição ocorreu no fim do minuto 2, como mostra o `min` já em 1634 e o `p50` ainda em 1937).
+   O degrau é **descendente e único**, e no soak de 30 min #0082 não houve degrau (1812 constante). Hipótese principal (**não provada**): o patamar é a **ocupação dos buffers internos da Quantum em número inteiro de pacotes** (a fila de saída do aparelho no início do fluxo e o buffer de captura), que depende do instante
+   em que o fluxo começou; o laço de **feedback assíncrono** converge devagar (o aparelho pede mais ou menos amostras por pacote para reaproximar a ocupação alvo) e a ocupação desce de um número inteiro de pacotes quando o erro acumula o suficiente. Isso explica o degrau único nos minutos iniciais, o patamar diferente a cada início e a latência
+   múltipla de 125 µs. Outras hipóteses (não descartadas): alinhamento inicial entre o relógio do host (`CNTPCT`, 54 MHz) e o clock da Quantum (deriva), a posição do primeiro pacote, o início dos 3 `spin`. **A medida que falta** é o valor de feedback ao longo do tempo (o instrumento abaixo).
+3. **O host não tem como "escolher" a fase mais baixa diretamente:** a ocupação do buffer do aparelho é decisão do aparelho (via feedback); forçá-la (enviar um pacote vazio ou a mais) arriscaria underrun e o feedback a desfaria.
+
+### 22.4 O que foi implementado para separar as hipóteses (sem forçar a fase do aparelho)
+
+- **Escrita do clique alinhada ao microquadro** (`rig soak ... alinhar=on`): o motor dentro da thread de áudio lê o **MFINDEX** do xHCI (registrador do índice do microquadro, +1 a cada 125 µs) e só escreve o clique logo depois de ele mudar (espera no máximo 10 ms; se o MFINDEX não andar, escreve assim
+  mesmo). Isso **remove a variação de fase da escrita** (o item 1): se a hipótese estiver certa, o jitter dentro do patamar cai de ~116 µs para poucos µs e o P99,9 fica ~50 µs acima do P50 em vez de ~125. É também a medida **representativa** de um `rig` com DSP por pacote USB (a saída é escrita logo depois de o pacote de entrada chegar, ou seja, alinhada).
+  **Diferença declarada:** a medida alinhada deixa de incluir a espera aleatória (0 a 125 µs) até o próximo microquadro; ela mede o caminho "alinhado".
+- **Faixa do valor de feedback por minuto** (`fb=mín..máx` em amostras por microquadro, nas linhas por minuto e no `RESUMO GLOBAL`): mostra se o laço de feedback ainda se mexe nos minutos em que o patamar muda.
+- **Linhas de plano para o experimento:** `rig_soak_fase_a` (6 min, alinhado) e `rig_soak_fase_n` (6 min, sem alinhar, referência): comparar (a) o jitter dentro do patamar, (b) se o patamar muda nos primeiros minutos e (c) se o `fb` varia no minuto da mudança.
+- **Validado só no QEMU** (sem MFINDEX o alinhamento não se aplica e cai no modo normal; a leitura real do MFINDEX só roda no Pi).

@@ -1854,6 +1854,9 @@ fn soak(out: &str, extra: &[String]) {
     // `tick=on`: mantem o tick ligado no core de audio (experimento: separa o efeito de desligar o tick)
     let keep_tick = extra.iter().any(|a| a == "tick=on");
     let arg = 125 | ulib::audio::LATE_FLAG | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 };
+    // `alinhar=on`: o clique so e escrito logo depois de o MFINDEX do xHCI mudar (inicio de um microquadro): sem o jitter de fase da escrita
+    let alinhar = extra.iter().any(|a| a == "alinhar=on");
+    ulib::audio_soak_ctl(7, alinhar as u64);
     ulib::audio_latency(arg);
     ulib::sleep(500);
     // PRE-VERIFICACAO do loopback (~6 s): 10+ cliques antes de gastar os minutos; distingue "sem retorno por cabo/ganho" de
@@ -1904,7 +1907,7 @@ fn soak(out: &str, extra: &[String]) {
     let peaks = if peaks.is_empty() { String::from("sem sinal de captura") } else { peaks.trim_end().to_string() };
     let (pkmin, pkmax, noise, lostpk) = (kv(&pw, "pk_min") as u32, kv(&pw, "pk_max") as u32, kv(&pw, "ruido") as u32, kv(&pw, "perdido_pico") as u32);
     let db = ulib::audio::dbfs;
-    res.info("soak_preverif", &format!("{pn} cliques voltaram, {plost} perdidos; pacotes de captura +{} (de {pk0} para {pk1}); pico da entrada por canal: {peaks}; tick no core 3: {}", pk1.saturating_sub(pk0), if keep_tick { "LIGADO (tick=on)" } else { "desligado" }));
+    res.info("soak_preverif", &format!("{pn} cliques voltaram, {plost} perdidos; pacotes de captura +{} (de {pk0} para {pk1}); pico da entrada por canal: {peaks}; tick no core 3: {}; escrita do clique {}", pk1.saturating_sub(pk0), if keep_tick { "LIGADO (tick=on)" } else { "desligado" }, if alinhar { "ALINHADA ao microquadro (MFINDEX)" } else { "sem alinhamento" }));
     res.info("soak_nivel", &format!("ruido de fundo max {noise} ({:.1} dBFS); clique que voltou: pico min {pkmin} ({:.1} dBFS) max {pkmax} ({:.1} dBFS); clique perdido: pico max {lostpk} ({:.1} dBFS); limiar {thr} ({:.1} dBFS){}", db(noise), db(pkmin), db(pkmax), db(lostpk), db(thr), if adaptado { " ADAPTADO (sinal fraco): a latencia mede o instante em que o clique passa por este limiar, ate alguns us antes que a -42,9 dBFS" } else { "" }));
     if pn > 0 {
         let margem = db(pkmin) - db(thr);
@@ -1954,13 +1957,15 @@ fn soak(out: &str, extra: &[String]) {
         max_jit = max_jit.max(jit);
         mins_done = m;
         let line = format!(
-            "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ruido={:.1}dBFS",
+            "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ruido={:.1}dBFS fb={:.5}..{:.5}",
             kv(&w, "erros"),
             kv(&w, "underruns"),
             kv(&w, "gap_max"),
             kv(&w, "gaps5"),
             ulib::audio::dbfs(kv(&w, "pk_min") as u32),
-            ulib::audio::dbfs(kv(&w, "ruido") as u32)
+            ulib::audio::dbfs(kv(&w, "ruido") as u32),
+            kv(&w, "fb_min") as f32 / 65536.0,
+            kv(&w, "fb_max") as f32 / 65536.0
         );
         println!("{line}");
         lines.push(line);
@@ -2010,7 +2015,7 @@ fn soak(out: &str, extra: &[String]) {
             text.push('\n');
         }
         let (gpk, gnz) = (kv(&all, "pk_min") as u32, kv(&all, "ruido") as u32);
-        text.push_str(&format!("# RESUMO GLOBAL: n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us p999={p999}us max_global={max_g}us (clique #{max_seq}, minuto {max_min}) acima_3ms={big} erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ({gpk}) ruido_max={:.1}dBFS ({gnz}) limiar={:.1}dBFS ({}) margem={:.1}dB\n", kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"), ulib::audio::dbfs(gpk), ulib::audio::dbfs(gnz), ulib::audio::dbfs(kv(&all, "limiar") as u32), kv(&all, "limiar"), ulib::audio::dbfs(gpk) - ulib::audio::dbfs(kv(&all, "limiar") as u32)));
+        text.push_str(&format!("# RESUMO GLOBAL: n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us p999={p999}us max_global={max_g}us (clique #{max_seq}, minuto {max_min}) acima_3ms={big} erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ({gpk}) ruido_max={:.1}dBFS ({gnz}) limiar={:.1}dBFS ({}) margem={:.1}dB fb={:.5}..{:.5}\n", kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"), ulib::audio::dbfs(gpk), ulib::audio::dbfs(gnz), ulib::audio::dbfs(kv(&all, "limiar") as u32), kv(&all, "limiar"), ulib::audio::dbfs(gpk) - ulib::audio::dbfs(kv(&all, "limiar") as u32), kv(&all, "fb_min") as f32 / 65536.0, kv(&all, "fb_max") as f32 / 65536.0));
         for l in ext.lines().filter(|l| l.starts_with("grande ")) {
             text.push_str(&format!("# {l}\n"));
         }

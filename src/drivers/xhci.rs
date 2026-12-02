@@ -1347,6 +1347,7 @@ impl Xhci {
             write_volatile(erst as *mut u64, ev_base as u64 + self.dma_off);
             write_volatile((erst + 8) as *mut u32, AUDIO_EVT_RING as u32);
         }
+        usb_audio::MFINDEX_ADDR.store(self.rt, core::sync::atomic::Ordering::Relaxed); // MFINDEX = rt + 0
         let ir = self.rt + 0x20 + 0x20 * AUDIO_IR as usize;
         w32(ir + 0x08, 1);
         w64(ir + 0x18, ev_base as u64 + self.dma_off);
