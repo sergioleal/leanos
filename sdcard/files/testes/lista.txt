@@ -1,3 +1,3 @@
-# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1: distribuicao dos patamares por INICIO do fluxo (reset real da porta) e experimento SETTLE; depois o mesmo no modo continuo
-rig_soak_inicios limite=900
-rig_soak_inicios_cont limite=600
+# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1
+# distribuicao dos patamares entre inicios do fluxo (clique alinhado e continuo no MESMO inicio, com a instrumentacao do inicio) + SETTLE
+rig_soak_inicios limite=1100

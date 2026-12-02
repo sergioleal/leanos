@@ -918,7 +918,7 @@ entre inícios, em número inteiro de pacotes. Hipóteses, em ordem de plausibil
 - **Reinício REAL do fluxo (novo no kernel):** `audio_soak` op 9 pede; a thread USB (`Xhci::restart_audio`) desfaz a interface (Disable Slot, como na remoção), faz o **reset real da porta raiz** da Quantum (o aparelho vê um reset de barramento e reinicia o fluxo como se tivesse sido religado) e a enumera de novo pelo mesmo caminho do boot
   (`handle_new_port` -> `attach` -> `setup_audio`). Ele leva ~1 a 3 s. Op 10 devolve `reinicios_ok/falha/ultimo_ms`. Isso também exercita o hotplug da Quantum (nunca tinha sido testado). **Risco:** se o fluxo não voltar, o áudio fica parado até religar o Pi (o roteiro avisa e para a tabela).
 - **`rig_soak_inicios`:** 12 inícios de 40 s, cliques alinhados, 3 spins de carga; o 1º é o estado em que o fluxo já estava (sem reinício) e os outros 11 vêm depois de um reinício; tabela `inicio k: p50 = ... us (...)`, fração em cada patamar de 125 us (`patamar ~N us: c de T`) e o **SETTLE**.
-- **`rig_soak_inicios_cont`:** 8 inícios de 20 s no modo contínuo (sem clique): vê se o contínuo cai nos mesmos degraus.
+- **(substituído pelo §25.6)** a linha `rig_soak_inicios_cont` foi removida: cada início agora mede o clique alinhado E o contínuo.
 - **SETTLE (projeto, medido pelo próprio roteiro):** depois da tabela, o alvo é o MENOR p50 visto; em seguida 6 ensaios: reinicia o fluxo, espera 1,5 s, mede 5 s (cliques alinhados, aquecimento descartado) e, se o p50 > alvo + 60 us, reinicia de novo (máximo 8 tentativas); registra tentativas e tempo de cada ensaio e o resumo (`settle resumo: x/6 chegaram ao mínimo; tentativas médias ...; tempo médio ... ms`).
   Se a distribuição for ~2/3 em 1635 e 1/3 em 1510, a expectativa é ~3 tentativas e ~25 s para chegar ao mínimo: aceitável como "SETTLE de partida" opcional, não para uso normal. A alternativa determinística (item 4 acima) só se tenta depois desta medida.
 
@@ -929,3 +929,15 @@ e os spins recém-iniciados disputando os outros núcleos; qualquer um desses po
 
 ### 25.5 Contínuo
 Cada início do contínuo também é medido (`rig_soak_inicios_cont`); registrar aqui se os patamares do contínuo coincidirem com os do clique (a definição difere em até ~125 us, ver §24.1: comparar os DEGRAUS entre inícios, não o valor absoluto).
+
+### 25.6 Instrumentação do início do fluxo (`rig inicios`, pacote seguinte ao #0113)
+Para CADA início (o primeiro é o estado atual; os demais vêm depois de um reinício real), o roteiro mede **clique alinhado e contínuo no MESMO início** (`seg` = 20 s cada) e registra, vindo do kernel (`audio_soak` op 10, gravado no `start()` do fluxo):
+- (a) **MFINDEX** (microquadro, 14 bits, +1 por 125 us) no toque de campainha da CAPTURA e da REPRODUÇÃO e a diferença saída-captura (módulo 16384, em microquadros); e o MFINDEX do **primeiro evento** de cada fluxo (e a diferença entre eles).
+  Como `start()` e o primeiro `feed()` rodam na mesma volta da thread de áudio, a diferença das campainhas é pequena; a dos primeiros eventos mostra o que o xHC realmente agendou.
+- (b) **ocupação no instante do início:** pacotes de saída enfileirados (`pushed - done` ao tocar a campainha: 32 de silêncio no modo tardio), pacotes de captura pendentes (`CAP_FILL` = 240) e a posição do anel de eventos de áudio.
+- (c) **feedback:** nominal (valor inicial), primeiro valor aceito, ~1,5 s depois e ao fim das duas medidas (em amostras por microquadro).
+- (d) **patamar nos dois métodos** no mesmo início, mais `contínuo - clique`, e a tabela de **degraus inteiros de 125 us + resíduo**: cada patamar é mostrado como `mínimo do método + N degraus de 125 us (resíduo ±x us)`, com o mínimo calculado entre os inícios medidos, separado para o clique e para o contínuo.
+  O deslocamento constante entre os métodos (clique 1510/1635 contra contínuo 1687/2062; ~52 us) sai na linha `deslocamento constante do método`, então a amplitude entre extremos não se confunde com o degrau real.
+**Como distinguir os dois mecanismos:** (1) se o degrau (em 125 us) for o mesmo no clique e no contínuo do mesmo início, e o resíduo for pequeno e constante, é DEGRAU DISCRETO DE OCUPAÇÃO (real); se o resíduo variar entre inícios, é instrumento/sincronização. (2) A seção `saída-captura(campainha) = D microquadros -> degrau do clique N: inícios [...]`
+agrupa os inícios pela diferença de MFINDEX das campainhas: se cada D der sempre o mesmo degrau, o degrau vem do INSTANTE relativo de início (determinístico, controlável pela ordem de início); se um mesmo D der degraus diferentes, a causa é interna da Quantum. (3) `ocupação` e `feedback` iguais em todos os inícios descartam essas hipóteses.
+Observação do gestor registrada: no contínuo os degraus são de 375 us (3 microquadros) e no clique de 125 us.

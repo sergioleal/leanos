@@ -721,6 +721,30 @@ pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
 /// ao inicio de um microquadro na medida (docs/AUDIO.md §22).
 /// Pedido de REINICIO do fluxo (o `rig soak_inicios` o faz pelo syscall `audio_soak` op 9): a thread USB faz o reset REAL da porta da
 /// interface de audio, desfaz o fluxo e o liga de novo pelo mesmo caminho do boot (docs/AUDIO.md §25). Contadores do resultado.
+/// Instrumentacao do INICIO do fluxo (docs/AUDIO.md §25.6): MFINDEX (14 bits, +1 por 125 us) nos toques de campainha da captura e da saida,
+/// ocupacao das filas do host nesse instante, posicao do anel de eventos, feedback inicial e MFINDEX do primeiro evento de cada fluxo.
+pub const ST_MF_CAP_DB: usize = 0;
+pub const ST_MF_OUT_DB: usize = 1;
+pub const ST_OUT_Q: usize = 2;
+pub const ST_CAP_PEND: usize = 3;
+pub const ST_EV_POS: usize = 4;
+pub const ST_FB0: usize = 5;
+pub const ST_FB_FIRST: usize = 6;
+pub const ST_MF_FB_EV1: usize = 7;
+pub const ST_MF_OUT_EV1: usize = 8;
+pub const ST_MF_CAP_EV1: usize = 9;
+/// Bits: 1 = campainha da saida registrada, 2 = 1o evento da saida, 4 = 1o evento da captura, 8 = 1o feedback.
+pub const ST_FLAGS: usize = 10;
+pub static START_INFO: [AtomicU32; 11] = [const { AtomicU32::new(0) }; 11];
+pub fn st_set(i: usize, v: u32) {
+    START_INFO[i].store(v, Relaxed);
+}
+/// Registra `v` em `i` so se o bit `bit` de ST_FLAGS ainda nao estava ligado (primeira vez).
+pub fn st_once(bit: u32, i: usize, v: u32) {
+    if START_INFO[ST_FLAGS].fetch_or(bit, Relaxed) & bit == 0 {
+        START_INFO[i].store(v, Relaxed);
+    }
+}
 pub static RESTART_REQ: AtomicU32 = AtomicU32::new(0);
 pub static RESTART_OK: AtomicU32 = AtomicU32::new(0);
 pub static RESTART_FAIL: AtomicU32 = AtomicU32::new(0);

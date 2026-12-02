@@ -2363,15 +2363,36 @@ fn medir_inicio(secs: u64, arg: u32, continuo: bool) -> (u64, u64, u64, u64, u64
     (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "min"), kv(&all, "max"), warm)
 }
 
-/// `rig inicios <pasta> [inicios=12] [seg=40] [settle=6] [modo=continuo]`: reinicia o fluxo da interface N vezes (reset real da porta) e mede o
-/// patamar (p50) de cada INICIO com o motor dentro da thread de audio (alinhado, ou continuo); tabela `inicio k: p50 = ... us`, fracao
-/// em cada patamar de 125 us e, depois, o experimento SETTLE: reiniciar ate cair no patamar minimo visto (maximo 8 tentativas).
+/// Uma linha de `usb_list`-like da op 10: valor de `chave=` (numerico) do texto de estado do fluxo.
+struct Ini {
+    k: u64,
+    pk: u64,
+    pc: u64,
+    jk: u64,
+    jc: u64,
+    st: String,
+    dmf_db: i64,
+    dmf_ev: i64,
+    fb1: u64,
+    fb2: u64,
+}
+
+/// Diferenca de MFINDEX (14 bits, microquadros) `b - a` no intervalo -8192..8191.
+fn dmf(a: u64, b: u64) -> i64 {
+    let d = (b as i64 - a as i64).rem_euclid(16384);
+    if d >= 8192 { d - 16384 } else { d }
+}
+
+/// `rig inicios <pasta> [inicios=12] [seg=20] [settle=6]`: reinicia o fluxo da interface N vezes (reset real da porta) e, em CADA inicio, mede
+/// o patamar com o clique alinhado E, no mesmo inicio, no modo continuo (`seg` s cada), junto com a instrumentacao do inicio do fluxo
+/// (MFINDEX da captura e da saida, ocupacao das filas, anel de eventos, feedback no inicio e depois). A tabela mostra cada patamar como
+/// degrau inteiro de 125 us + resido sobre o minimo do metodo, e agrupa os degraus por cada variavel de inicio (docs/AUDIO.md §25.6).
+/// Depois roda o SETTLE (reiniciar ate o patamar minimo do clique, maximo 8 tentativas).
 fn inicios(out: &str, extra: &[String]) {
     let geti = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
     let n = geti("inicios=", 12).clamp(2, 40);
-    let seg = geti("seg=", 40).clamp(5, 120);
+    let seg = geti("seg=", 20).clamp(5, 120);
     let m = geti("settle=", 6).min(20);
-    let continuo = extra.iter().any(|a| a == "modo=continuo");
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
@@ -2394,19 +2415,19 @@ fn inicios(out: &str, extra: &[String]) {
     }
     let t_ini = ulib::uptime_ms();
     let arg = 125 | ulib::audio::LATE_FLAG;
-    let total_s = n * (seg + 10) + m * 70 + 60;
-    println!("rig inicios: {n} inicios de {seg} s{}, depois {m} ensaios de SETTLE; 3 processos de carga", if continuo { " (modo continuo)" } else { " (clique alinhado)" });
-    res.info("inicios_config", &format!("{n} inicios de {seg} s, modo {}, settle {m} ensaios, carga 3 spins", if continuo { "continuo" } else { "clique alinhado" }));
+    let total_s = n * (2 * seg + 12) + m * 70 + 60;
+    println!("rig inicios: {n} inicios, em cada um {seg} s de clique alinhado + {seg} s de continuo; depois {m} ensaios de SETTLE; 3 processos de carga");
+    res.info("inicios_config", &format!("{n} inicios; por inicio {seg} s de clique alinhado e {seg} s de continuo; settle {m} ensaios; carga 3 spins"));
     let mut pids = [0u64; 3];
     for p in pids.iter_mut() {
         *p = ulib::spawn("/bin/rig", &format!("spin {total_s}")).unwrap_or(0);
     }
     ulib::sleep(500);
-    let mut tab: Vec<(u64, u64, u64, u64, u64, u64)> = Vec::new(); // (p50, p99, min, max, n, perdidos)
-    let mut txt = format!("# rig inicios: {n} inicios de {seg} s ({})\n", if continuo { "continuo" } else { "clique alinhado" });
+    let mut tab: Vec<Ini> = Vec::new();
+    let mut txt = format!("# rig inicios: {n} inicios; clique alinhado e continuo no MESMO inicio ({seg} s cada)\n");
+    let mut sb = vec![0u8; 512];
     for k in 1..=n {
-        let reinic = if k == 1 { true } else { reiniciar_fluxo() };
-        if !reinic {
+        if k > 1 && !reiniciar_fluxo() {
             let l = format!("inicio {k}: o fluxo NAO voltou depois do reinicio (veja o dmesg); parando a tabela");
             println!("{l}");
             res.info("inicio", &l);
@@ -2415,41 +2436,103 @@ fn inicios(out: &str, extra: &[String]) {
             break;
         }
         ulib::sleep(1500); // deixa o fluxo assentar antes de medir
-        let (cn, lost, p50, p99, mn, mx, warm) = medir_inicio(seg, arg, continuo);
-        let l = if cn == 0 {
-            format!("inicio {k}: SEM RETORNO (perdidos {lost})")
+        let st = ulib::audio_soak_text(10, &mut sb).to_string(); // instrumentacao do inicio + feedback ~1,5 s depois
+        let (cn, lost, pk, p99, mnk, mxk, warm) = medir_inicio(seg, arg, false);
+        let (cn2, lost2, pc, p99c, mnc, mxc, _w) = medir_inicio(seg, arg, true);
+        let st2 = ulib::audio_soak_text(10, &mut sb).to_string();
+        let (mcdb, modb) = (kv(&st, "mf_cap_db"), kv(&st, "mf_out_db"));
+        let (mce, moe) = (kv(&st, "mf_cap_ev1"), kv(&st, "mf_out_ev1"));
+        let fbf = |v: u64| v as f32 / 65536.0;
+        let l = if cn == 0 || cn2 == 0 {
+            format!("inicio {k}: SEM RETORNO (clique n={cn} perdidos {lost}; continuo n={cn2} perdidos {lost2})")
         } else {
             format!(
-                "inicio {k}: p50 = {p50} us (p99 {p99}, min {mn}, max {mx}, jitter {} us, n {cn}, perdidos {lost}; aquecimento {warm}){}",
-                mx.saturating_sub(mn),
-                if k == 1 { " [sem reinicio: o estado em que o fluxo ja estava]" } else { "" }
+                "inicio {k}: clique p50 = {pk} us (p99 {p99}, jitter {}) | continuo p50 = {pc} us (p99 {p99c}, jitter {}) | cont-clique = {} us | aquecimento clique {warm}\n    inicio do fluxo: MFINDEX captura(db) {mcdb}, saida(db) {modb}, saida-captura {} microquadros; 1o evento captura {mce}, saida {moe}, saida-captura {} microquadros; fila de saida {} pacotes, captura pendente {} pacotes, anel de eventos na posicao {}; feedback nominal {:.5}, primeiro {:.5}, ~1,5 s depois {:.5}, ao fim {:.5}",
+                mxk.saturating_sub(mnk),
+                mxc.saturating_sub(mnc),
+                pc as i64 - pk as i64,
+                dmf(mcdb, modb),
+                dmf(mce, moe),
+                kv(&st, "out_q"),
+                kv(&st, "cap_pend"),
+                kv(&st, "ev_pos"),
+                fbf(kv(&st, "fb0")),
+                fbf(kv(&st, "fb_primeiro")),
+                fbf(kv(&st, "fb_agora")),
+                fbf(kv(&st2, "fb_agora"))
             )
         };
         println!("{l}");
-        res.info("inicio", &l);
+        res.info("inicio", &l.replace('\n', " // "));
         txt.push_str(&l);
         txt.push('\n');
         let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
-        if cn > 0 {
-            tab.push((p50, p99, mn, mx, cn, lost));
+        if cn > 0 && cn2 > 0 {
+            tab.push(Ini {
+                k,
+                pk,
+                pc,
+                jk: mxk.saturating_sub(mnk),
+                jc: mxc.saturating_sub(mnc),
+                st: st.clone(),
+                dmf_db: dmf(mcdb, modb),
+                dmf_ev: dmf(mce, moe),
+                fb1: kv(&st, "fb_agora"),
+                fb2: kv(&st2, "fb_agora"),
+            });
         }
     }
-    // distribuicao dos patamares (agrupados em passos de 125 us)
+    // patamares como "degrau inteiro de 125 us + residuo" sobre o minimo de cada metodo
     if !tab.is_empty() {
-        let mut keys: Vec<u64> = tab.iter().map(|t| (t.0 + 62) / 125).collect();
+        let (mk, mc) = (tab.iter().map(|t| t.pk).min().unwrap(), tab.iter().map(|t| t.pc).min().unwrap());
+        let off = tab.iter().map(|t| t.pc as i64 - t.pk as i64).min().unwrap();
+        let l = format!("minimo do clique {mk} us, minimo do continuo {mc} us; deslocamento constante do metodo (continuo - clique, menor) {off} us");
+        println!("{l}");
+        res.info("metodos", &l);
+        txt.push_str(&l);
+        txt.push('\n');
+        let mut grupos_k: Vec<(i64, i64, Vec<u64>)> = Vec::new(); // (dmf_db, degrau do clique)
+        for t in &tab {
+            let dk = (t.pk as i64 - mk as i64 + 62) / 125;
+            let rk = t.pk as i64 - mk as i64 - dk * 125;
+            let dc = (t.pc as i64 - mc as i64 + 62) / 125;
+            let rc = t.pc as i64 - mc as i64 - dc * 125;
+            let l = format!(
+                "inicio {}: clique {} us = minimo + {dk} degrau(s) de 125 us (residuo {rk:+} us); continuo {} us = minimo + {dc} degrau(s) de 125 us (residuo {rc:+} us); saida-captura(campainha) {} mu, (1o evento) {} mu, fb {:.5}->{:.5}",
+                t.k, t.pk, t.pc, t.dmf_db, t.dmf_ev, t.fb1 as f32 / 65536.0, t.fb2 as f32 / 65536.0
+            );
+            println!("{l}");
+            res.info("degrau", &l);
+            txt.push_str(&l);
+            txt.push('\n');
+            match grupos_k.iter_mut().find(|g| g.0 == t.dmf_db && g.1 == dk) {
+                Some(g) => g.2.push(t.k),
+                None => grupos_k.push((t.dmf_db, dk, alloc_vec(t.k))),
+            }
+            let _ = (&t.st, t.jk, t.jc);
+        }
+        // o degrau depende da diferenca de MFINDEX entre os toques de campainha? (se sim, o deslocamento vem do instante do inicio)
+        grupos_k.sort();
+        for (d, dk, ks) in &grupos_k {
+            let l = format!("saida-captura(campainha) = {d} microquadros -> degrau do clique {dk}: inicios {ks:?}");
+            println!("{l}");
+            res.info("degrau_x_campainha", &l);
+            txt.push_str(&l);
+            txt.push('\n');
+        }
+        let mut keys: Vec<u64> = tab.iter().map(|t| (t.pk - mk + 62) / 125).collect();
         keys.sort_unstable();
         keys.dedup();
         for key in &keys {
-            let sel: Vec<&(u64, u64, u64, u64, u64, u64)> = tab.iter().filter(|t| (t.0 + 62) / 125 == *key).collect();
-            let vals: Vec<String> = sel.iter().map(|t| t.0.to_string()).collect();
-            let l = format!("patamar ~{} us: {} de {} inicios ({}%) [p50: {}]", key * 125, sel.len(), tab.len(), 100 * sel.len() / tab.len(), vals.join(" "));
+            let c = tab.iter().filter(|t| (t.pk - mk + 62) / 125 == *key).count();
+            let l = format!("patamar do clique = minimo + {key} degrau(s): {c} de {} inicios ({}%)", tab.len(), 100 * c / tab.len());
             println!("{l}");
             res.info("patamar", &l);
             txt.push_str(&l);
             txt.push('\n');
         }
     }
-    let alvo = tab.iter().map(|t| t.0).min().unwrap_or(0);
+    let alvo = tab.iter().map(|t| t.pk).min().unwrap_or(0);
     // SETTLE: reinicia ate o p50 de uma medida curta ficar no patamar minimo (alvo + 60 us), no maximo 8 tentativas
     if alvo > 0 && m > 0 {
         let (mut ok_n, mut tent_tot, mut tent_max, mut t_tot) = (0u64, 0u64, 0u64, 0u64);
@@ -2458,13 +2541,13 @@ fn inicios(out: &str, extra: &[String]) {
             let mut tries = 0u64;
             let mut last = 0u64;
             let mut got = false;
-            while tries < 8 && ulib::uptime_ms() - t_ini < 800_000 {
+            while tries < 8 && ulib::uptime_ms() - t_ini < 1_000_000 {
                 tries += 1;
                 if !reiniciar_fluxo() {
                     break;
                 }
                 ulib::sleep(1500);
-                let (cn, _lost, p50, _p99, _mn, _mx, _w) = medir_inicio(5, arg, continuo);
+                let (cn, _lost, p50, _p99, _mn, _mx, _w) = medir_inicio(5, arg, false);
                 last = p50;
                 if cn > 0 && p50 <= alvo + 60 {
                     got = true;
@@ -2501,6 +2584,12 @@ fn inicios(out: &str, extra: &[String]) {
     let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
     ulib::audio_latency(0);
     finish(res);
+}
+
+fn alloc_vec(k: u64) -> Vec<u64> {
+    let mut v = Vec::new();
+    v.push(k);
+    v
 }
 
 /// Processo de carga de SD (`rig soak ... sd=on`): em laco, grava um arquivo de 2 MiB em /dados e o le de volta, ate `secs` segundos.

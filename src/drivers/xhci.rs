@@ -386,6 +386,12 @@ impl AudioStream {
     }
 
     fn start(&mut self) {
+        for a in usb_audio::START_INFO.iter() {
+            a.store(0, core::sync::atomic::Ordering::Relaxed);
+        }
+        usb_audio::FB_VALUE.store(0, core::sync::atomic::Ordering::Relaxed);
+        usb_audio::st_set(usb_audio::ST_FB0, self.fb);
+        usb_audio::st_set(usb_audio::ST_EV_POS, self.ev.dequeue as u32);
         for _ in 0..AUDIO_FB_RING - 8 {
             self.queue_fb();
         }
@@ -395,6 +401,8 @@ impl AudioStream {
                 c.queue();
             }
             ring_doorbell(self.db, self.slot, c.dci);
+            usb_audio::st_set(usb_audio::ST_MF_CAP_DB, usb_audio::mfindex());
+            usb_audio::st_set(usb_audio::ST_CAP_PEND, c.pushed as u32);
         }
         self.started = true;
     }
@@ -490,6 +498,10 @@ impl AudioStream {
         usb_audio::LEAD.store((self.pushed - self.done) as u32, core::sync::atomic::Ordering::Relaxed);
         if added {
             ring_doorbell(self.db, self.slot, self.out_dci);
+            usb_audio::st_once(1, usb_audio::ST_MF_OUT_DB, usb_audio::mfindex());
+            if usb_audio::START_INFO[usb_audio::ST_OUT_Q].load(Relaxed) == 0 {
+                usb_audio::st_set(usb_audio::ST_OUT_Q, (self.pushed - self.done) as u32);
+            }
         }
     }
 
@@ -545,6 +557,7 @@ impl AudioStream {
             }
         }
         if dci == self.out_dci {
+            usb_audio::st_once(2, usb_audio::ST_MF_OUT_EV1, usb_audio::mfindex());
             let n = AUDIO_OUT_RING as u64 - 1;
             let pos = ev.param.wrapping_sub(self.out_bus) / 16;
             if self.pushed > 0 && pos < n {
@@ -563,6 +576,10 @@ impl AudioStream {
                 if v > self.nominal - self.nominal / 8 && v < self.nominal + self.nominal / 8 {
                     self.fb = v;
                     usb_audio::FB_VALUE.store(v, Relaxed);
+                    if usb_audio::START_INFO[usb_audio::ST_FLAGS].load(Relaxed) & 8 == 0 {
+                        usb_audio::st_once(8, usb_audio::ST_FB_FIRST, v);
+                        usb_audio::st_set(usb_audio::ST_MF_FB_EV1, usb_audio::mfindex());
+                    }
                 }
                 usb_audio::FB_EVENTS.fetch_add(1, Relaxed);
             }
@@ -582,6 +599,7 @@ impl AudioStream {
         let (db, slot) = (self.db, self.slot);
         let Some(c) = self.cap.as_mut() else { return };
         let pos = ev.param.wrapping_sub(c.bus) / 16;
+        usb_audio::st_once(4, usb_audio::ST_MF_CAP_EV1, usb_audio::mfindex());
         if pos < AUDIO_CAP_RING as u64 - 1 && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
             let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
             usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
