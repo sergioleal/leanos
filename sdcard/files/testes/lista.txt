@@ -1,2 +1,2 @@
-# Plano da rodada (definido pela gestora): mapa das portas USB com o D6 (o usuario pluga o D6 em cada porta fisica durante ~50 s, comecando pela ao lado do power e apertando uma tecla em cada)
-usb_portas
+# Plano da rodada (definido pela gestora): SO o mapa das portas USB com o D6 (Quantum desplugada; o usuario pluga o D6 em cada porta fisica e aperta uma tecla; termina quando ele mandar)
+usb_portas limite=900
