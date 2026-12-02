@@ -40,11 +40,11 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 50] = [
+const BUILTINS: [&str; 51] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
     "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
-    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline",
+    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline", "tplano",
 ];
 
 #[derive(Clone, Copy)]
@@ -1236,6 +1236,33 @@ impl Shell {
             "test" => self.cmd_test(rest),
             "head" | "grep" => self.cmd_text(cmd, rest),
             "tstart" | "ck" | "ckeq" | "tinfo" | "tmanual" | "tend" | "tpass" => self.cmd_t(cmd, rest),
+            "tplano" => {
+                // tplano VAR_LIMITE VAR_RESTO palavras...: tira `limite=SEGUNDOS` (1..7200) das palavras do plano
+                // (VAR_LIMITE só muda se ele existir) e guarda as outras, separadas por espaço, em VAR_RESTO.
+                use core::fmt::Write;
+                let mut it = rest.split_whitespace();
+                if let (Some(lv), Some(rv)) = (it.next(), it.next()) {
+                    let mut left = Text::<64>::new();
+                    for w in it {
+                        if let Some(n) = w.strip_prefix("limite=") {
+                            if let Ok(v) = n.parse::<u64>() {
+                                let mut t = Text::<12>::new();
+                                let _ = write!(t, "{}", v.clamp(1, 7200));
+                                self.set_var(lv, t.as_str());
+                            }
+                            continue;
+                        }
+                        if !left.is_empty() {
+                            left.push_str(" ");
+                        }
+                        left.push_str(w);
+                    }
+                    self.set_var(rv, left.as_str())
+                } else {
+                    println!("uso: tplano VAR_LIMITE VAR_RESTO palavras...");
+                    false
+                }
+            }
             "tedit" => self.cmd_tedit(rest),
             "drain" => {
                 // descarta o que estiver na fila do teclado (os testes do QEMU digitam enquanto um script roda)

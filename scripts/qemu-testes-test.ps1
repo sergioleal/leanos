@@ -15,7 +15,7 @@ Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs alfa beta`ntrava`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`ntrava limite=3`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "echo RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
 $init = @'
@@ -94,8 +94,11 @@ $direto = $res.Substring($res.IndexOf('==DIRETO=='))
 if ($direto -notmatch 'limite 60 s') { Write-Host "  FALTA  um.sh direto (sem TS_LIMITE) deveria usar o padrao 60 s"; $bad++ }
 if ($direto -notmatch '(?m)^RESULTADO naoexiste FALHA 0/0') { Write-Host "  FALTA  um.sh direto: resumo.txt sem a linha da sessao"; $bad++ }
 if ($res -notmatch 'INFO args: alfa beta') { Write-Host "  FALTA  sessao com argumentos (args alfa beta) nao recebeu ""alfa beta"""; $bad++ }
-if ($res -notmatch '(?m)^plano: .*sh naoexiste args alfa beta trava') { Write-Host "  FALTA  plano da rodada no topo do resumo"; $bad++ }
+if ($res -notmatch '(?m)^plano: .*sh naoexiste args limite=30 alfa beta trava limite=3') { Write-Host "  FALTA  plano da rodada no topo do resumo"; $bad++ }
 if ($res -match '(?m)^plano: .*#') { Write-Host "  FALHA  comentario no plano do resumo"; $bad++ }
+if ($res -notmatch '(?m)^RESULTADO trava FALHA 0/0 \| .*limite 3 s \| CORTADO POR TEMPO') { Write-Host "  FALTA  trava limite=3 deveria ser CORTADO POR TEMPO com limite 3 s no resumo"; $bad++ }
+if ($res -notmatch ('(?m)^RESULTADO args OK 1/1 \| .*limite 30 s'+[char]92+'r?$')) { Write-Host "  FALTA  args limite=30: terminou, limite 30 s no resumo e sem CORTADO"; $bad++ }
+if ($res -match 'INFO args: limite') { Write-Host "  FALHA  limite= foi repassado ao teste.sh"; $bad++ }
 if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cortou o roteiro travado"; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."
