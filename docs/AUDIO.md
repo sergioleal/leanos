@@ -612,3 +612,43 @@ Duas coisas no código batem com a assinatura:
 
 `rig_carga2` e `rig_carga3` de novo (o mesmo plano), mais `rig_vivo_carga`. **Se a falha sob carga sumir** (todos os passos tardios estáveis em várias execuções, `gap_audio` pequeno), confirma disputa de
 núcleo/trava; **se continuar**, o problema está em outro ponto (a decisão seguinte é medir a trava do escalonador diretamente e a escrita do clique na fila de PCM). Registrar aqui o resultado.
+
+## 16. Meta de aceite, medida dentro da thread de áudio (core 3) e o teste de resistência `rig soak`
+
+**Meta de aceite definida pelo usuário** (substitui "reduzir mais"; não reduzir além disso agora): lead **125 µs** (1 pacote, tardio); round trip **mediano < 2 ms** com jitter baixo; carga de **três
+núcleos** (`rig spin` nos núcleos 0, 1 e 2; áudio no 3 exclusivo); **zero** perdas, erros e underruns e `gap_audio` sem pausas > 5 ms; **pelo menos 30 minutos** contínuos; **repetibilidade** (mesmo resultado
+em duas execuções seguidas). O objetivo da rodada é **demonstrar determinismo sob carga** (sustentar ~1,7 ms com os três outros núcleos ocupados), não um novo recorde. Nada de mudar interface, taxa ou buffers de DSP.
+
+### 16.1 Arquitetura (variáveis isoladas uma por vez)
+
+1. **Core 3 exclusivo (já entregue, §15.3):** a thread de áudio (transporte USB: polling do xHCI, fila tardia, feedback) fica **sozinha** no core 3, em laço ocupado, sem entrar no escalonador.
+   **Política de escalonamento atualizada:** com o core de áudio ativo, **todo o resto** (rt ou não: os `rig spin`, o `rig soak`, o shell) roda nos cores **0, 1 e 2**; só o core 3 é exclusivo.
+2. **A medida NÃO compete com o transporte:** em vez de um laço de medida num outro núcleo (que sob 3 spins disputaria CPU com eles), a medida é feita **dentro da própria thread de áudio**
+   (`src/drivers/audio_soak.rs`): ela escreve o clique e vigia a captura **sem syscall, sem yield, sem laço separado**. O texto dos resultados é montado **fora do core 3**, no contexto da syscall de quem lê.
+3. **Instrumentação do caminho crítico:** memória **pré-alocada** (anel fixo de 1024 cliques e histogramas de 320 baldes de 25 µs), só **atômicos relaxados**: **sem alocação, sem trava, sem formatar texto, sem escrever
+   em console ou arquivo** na thread. **Relógio:** contador arquitetural (`CNTPCT_EL0`, via `timer::counter`; mesma frequência de 54 MHz do `CNTVCT_EL0` e sem offset de hipervisor aqui).
+4. **Rastreabilidade por clique** (número sequencial; padrão fixo: 48 quadros de 6 000 000 no canal L): `t_escrita`, `t_saida_submetida` (a fila de PCM esvaziou = o clique foi movido para pacotes do xHCI),
+   `t_captura` (instante do último pacote de captura tratado quando o limiar foi visto, uma **aproximação** da chegada do pacote) e `t_deteccao`; o resultado distingue **perdido** (o clique saiu e não voltou em 500 ms)
+   de **ok**. O `rig soak` imprime os 8 últimos cliques (`INFO rastreio`).
+5. **Mesmos pontos de medição e limiar do `audio lat`** (para comparar com 1,71 ms): clique de 48 quadros de 6 000 000, captura drenada antes de cada clique, limiar 60 000 (de 8 388 607) no canal 0, tempo = da escrita até o
+   primeiro quadro acima do limiar, 1 clique a cada 200 ms. **Diferenças declaradas:** (a) relógio = contador arquitetural em vez de `ticks()`; (b) a detecção roda na thread de áudio, **sem** a travessia de syscall e o
+   escalonamento do laço de usuário: pode medir **alguns µs a menos** que o `audio lat`; (c) o `t_captura` é aproximado.
+6. **Duas variantes de medida, para o resultado não depender do laço de medida:** (A) dentro da thread de áudio (`rig soak`, `rig_soak_curto`); (B) no espaço de usuário, `rig lead carga3` (alias `rig_carga3n`, 3 spins; com
+   o escalonador novo o laço de usuário compete com os 3 spins nos cores 0-2, então a variante B tende a medir mais ruído). Se A e B concordam no round trip mediano, a medida não depende do laço.
+
+### 16.2 O teste de resistência `rig soak` (linhas de plano)
+
+- `rig_soak min=30 limite=2000` e `rig_soak2 min=30 limite=2000` (a segunda execução, para a repetibilidade); `rig_soak_curto` (2 min) valida antes; `rig_carga3n` é a variante B.
+- Roda o round trip **contínuo** por `min` minutos (padrão 30) com **3 `rig spin`**, lead 125 µs tardio, e grava **a cada minuto** uma linha em `/dados/testes/<alias>/soak.txt` (arquivo reescrito a cada minuto, só as
+  últimas 40 linhas, pequeno): `n`, `perdidos`, `min`, `p50`, `p99`, `max`, `jitter` (= max − min), `erros`, `underruns`, `gap_max`, `gaps5`. **O soak.txt sobrevive a queda ou travamento** (o último minuto gravado fica).
+- `limite=SEGUNDOS` encurta `min` para caber (margem de 40 s) e avisa em `INFO soak_limite`.
+- **Veredito no `resultado.txt`** (cada critério OK/FALHA): `soak_duracao`, `soak_lead_125us`, `soak_mediana_menor_2ms` (p50 geral e o pior p50 por minuto < 2000 µs), `soak_jitter_baixo` (max − min por minuto ≤ 500 µs),
+  `soak_perdas_zero`, `soak_erros_underruns_zero`, `soak_gap_audio_5ms` (maior gap < 5 ms e 0 voltas acima de 5 ms); `INFO` com **P50, P99, mínimo, máximo e o MAIOR gap_audio**; `MANUAL soak_repetibilidade`.
+  Sem Quantum, só INFO.
+- **Validado só no QEMU** com um aparelho falso (2 minutos, 3 spins, 601 cliques, 0 perdas): a lógica, o arquivo por minuto e o veredito funcionam; os números (p50 ~190 µs, jitter ~0,9 ms) são do aparelho falso e **não valem**.
+  O critério de jitter ≤ 500 µs e o limiar são **escolhas minhas** (o usuário disse só "jitter baixo"): ajustar com os dados reais.
+
+### 16.3 Resultados
+
+*A preencher com as medidas reais do Pi (soak e a medida curta com 3 spins).* O resultado esperado, se o isolamento do core 3 resolver, é: 0 perdas, 0 erros, 0 underruns, `gap_audio` < 5 ms e p50 ~1,7 ms por 30 minutos,
+nas duas execuções.

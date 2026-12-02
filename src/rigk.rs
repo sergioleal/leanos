@@ -265,35 +265,35 @@ extern "C" fn bench_thread(_: usize) {
 }
 
 /// Teste no QEMU (feature `rigk_fake`): um "aparelho" falso fecha o laco saida -> entrada com 3 pacotes de atraso, para
-/// validar a logica da varredura sem a Quantum. NAO mede nada real.
+/// validar a logica da varredura sem a Quantum. NAO mede nada real. Roda DENTRO da thread de audio (`Fake::tick`), como o
+/// hardware real seria servido por ela (duas threads fixadas no mesmo core nunca rodariam juntas).
 #[cfg(feature = "rigk_fake")]
-extern "C" fn fake_device(_: usize) {
-    ua::ACTIVE.store(1, Relaxed);
-    ua::CAP_ACTIVE.store(1, Relaxed);
-    let mut delay: [[i32; 12]; 3] = [[0; 12]; 3];
-    let mut k = 0usize;
-    let mut next = timer::uptime_us();
-    let mut rt_on = false;
-    loop {
-        // Imita a thread de audio real: so e rt (cores reservados) com o modo de baixa latencia ligado; reproduz no QEMU a
-        // migracao entre cores que expunha o defeito de afinidade do escalonador (docs/AUDIO.md §13)
-        let low = ua::low_latency();
-        if low != rt_on {
-            task::kpin_audio(low);
-            rt_on = low;
-        }
-        if timer::uptime_us() >= next {
-            next += 125;
+pub struct Fake {
+    delay: [[i32; 12]; 3],
+    k: usize,
+    next: u64,
+}
+
+#[cfg(feature = "rigk_fake")]
+impl Fake {
+    pub fn new() -> Self {
+        ua::ACTIVE.store(1, Relaxed);
+        ua::CAP_ACTIVE.store(1, Relaxed);
+        Fake { delay: [[0; 12]; 3], k: 0, next: timer::uptime_us() }
+    }
+
+    pub fn tick(&mut self) {
+        if timer::uptime_us() >= self.next {
+            self.next += 125;
             let mut now = [0i32; 12];
             ua::pcm_take(&mut now);
-            let out = delay[k % 3];
-            delay[k % 3] = now;
-            k += 1;
+            let out = self.delay[self.k % 3];
+            self.delay[self.k % 3] = now;
+            self.k += 1;
             for f in 0..6 {
                 ua::cap_push(out[2 * f], out[2 * f + 1]);
             }
-        } else {
-            core::hint::spin_loop();
+            ua::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
         }
     }
 }
@@ -301,15 +301,11 @@ extern "C" fn fake_device(_: usize) {
 /// So o aparelho falso (kernel normal com `rigk_fake`, QEMU): apps de audio rodam sem a Quantum.
 #[cfg(feature = "rigk_fake")]
 pub fn start_fake_only() {
-    task::spawn_kernel("fake", fake_device, 0);
     task::spawn_kernel("audio", crate::drivers::usb::audio_thread, 0);
 }
 
 /// Liga a thread de audio do kernel e a de medida. Chamado no boot do kernel-rig (no lugar do poll de USB/menu).
 pub fn start() {
-    #[cfg(not(feature = "rigk_fake"))]
-    task::spawn_kernel("audio", crate::drivers::usb::audio_thread, 0);
-    #[cfg(feature = "rigk_fake")]
-    task::spawn_kernel("fake", fake_device, 0);
+    task::spawn_kernel("audio", crate::drivers::usb::audio_thread, 0); // com `rigk_fake` o aparelho falso roda dentro dela
     task::spawn_kernel("rig-bench", bench_thread, 0);
 }

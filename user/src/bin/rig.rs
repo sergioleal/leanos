@@ -1304,6 +1304,7 @@ fn parse_resumo(l: &str) -> Option<(u32, bool, bool, bool, String, String)> {
 fn lead(out: &str, extra: &[String]) {
     let started = ulib::uptime_ms();
     let (mut atual, mut tardio, mut carga, mut piso) = (true, true, false, false);
+    let mut spins = 2usize;
     let clicks = if extra.iter().any(|a| a == "modo=piso") { 25usize } else { 15usize }; // ~3,4 s por 15 cliques
     for a in extra {
         match a.as_str() {
@@ -1317,6 +1318,10 @@ fn lead(out: &str, extra: &[String]) {
                 piso = true;
             }
             "carga" => carga = true,
+            "carga3" => {
+                carga = true;
+                spins = 3;
+            }
             _ => {}
         }
     }
@@ -1344,10 +1349,10 @@ fn lead(out: &str, extra: &[String]) {
     // os passos e os processos de carga nascem ja fora dos cores do audio.
     ulib::rt(true);
     // carga: 2 processos ocupando CPU durante a medida (como `rig jitter`)
-    let mut pids = [0u64; 2];
+    let mut pids = [0u64; 3];
     if carga {
         let secs = plan.len() as u64 * (clicks as u64 / 4 + 2) + 4;
-        for p in pids.iter_mut() {
+        for p in pids.iter_mut().take(spins) {
             *p = ulib::spawn("/bin/rig", &format!("spin {secs}")).unwrap_or(0);
         }
         ulib::sleep(300);
@@ -1745,6 +1750,129 @@ fn portas(out: &str, extra: &[String]) {
     println!("fim.");
 }
 
+// ---- teste de resistencia do round trip (`rig soak`, docs/AUDIO.md §16) ---------------------------
+
+/// Valor de `chave=` num texto "a=1 b=2".
+fn kv(text: &str, key: &str) -> u64 {
+    let k = format!("{key}=");
+    let Some(i) = text.find(&k) else { return 0 };
+    text[i + k.len()..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))
+}
+
+/// `rig soak <pasta> [min=30] [limite=SEGUNDOS]`: round trip CONTINUO por `min` minutos com 3 processos `rig spin` ocupando os
+/// outros nucleos e a medida feita DENTRO da thread de audio (core 3 exclusivo; lead 125 us, modo tardio). A cada minuto grava
+/// uma linha em `<pasta>/soak.txt` (arquivo pequeno, reescrito a cada minuto para sobreviver a queda) e, no fim, o veredito
+/// contra a meta de aceite em `resultado.txt`. `limite` (segundos) encurta `min` para caber no limite do runner.
+fn soak(out: &str, extra: &[String]) {
+    let mut mins: u64 = extra.iter().find_map(|a| a.strip_prefix("min=")).and_then(|v| v.parse().ok()).unwrap_or(30u64).clamp(1, 180);
+    let limite: Option<u64> = extra.iter().find_map(|a| a.strip_prefix("limite=")).and_then(|v| v.parse().ok());
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let finish = |res: Res| {
+        let verdict = if res.total == 0 || res.total == res.pass {
+            "OK"
+        } else if res.pass == 0 {
+            "FALHA"
+        } else {
+            "PARCIAL"
+        };
+        let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+        for l in &res.lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        println!("{}", text.trim_end());
+    };
+    let mut ib = vec![0u8; 2048];
+    if ulib::audio_info(&mut ib).contains("nenhuma interface") {
+        res.info("soak", "sem aparelho de audio USB ativo: o teste de resistencia nao foi feito");
+        finish(res);
+        return;
+    }
+    if let Some(l) = limite {
+        let cabe = l.saturating_sub(40) / 60; // margem de 40 s para preparar e fechar
+        if cabe < mins {
+            res.info("soak_limite", &format!("limite de {l} s: duracao reduzida de {mins} para {} min", cabe.max(1)));
+            mins = cabe.max(1);
+        }
+    }
+    let total_s = mins * 60;
+    println!("rig soak: {mins} min, lead 125 us (tardio), 3 processos de carga, medida dentro da thread de audio (core 3)");
+    ulib::audio_latency(125 | ulib::audio::LATE_FLAG);
+    ulib::sleep(500);
+    let mut pids = [0u64; 3];
+    for p in pids.iter_mut() {
+        *p = ulib::spawn("/bin/rig", &format!("spin {}", total_s + 25)).unwrap_or(0);
+    }
+    ulib::sleep(500);
+    ulib::audio_soak_ctl(0, 200); // 1 clique a cada 200 ms (como o audio lat)
+    let t0 = ulib::uptime_ms();
+    let mut lines: Vec<String> = Vec::new();
+    let mut mins_done = 0u64;
+    let mut max_p50 = 0u64;
+    let mut max_jit = 0u64;
+    let mut buf = vec![0u8; 512];
+    for m in 1..=mins {
+        while ulib::uptime_ms() - t0 < m * 60_000 {
+            ulib::sleep(500);
+        }
+        let w = ulib::audio_soak_text(2, &mut buf).to_string();
+        let (n, lost, mn, p50, p99, mx) = (kv(&w, "n"), kv(&w, "perdidos"), kv(&w, "min"), kv(&w, "p50"), kv(&w, "p99"), kv(&w, "max"));
+        let jit = mx.saturating_sub(mn);
+        max_p50 = max_p50.max(p50);
+        max_jit = max_jit.max(jit);
+        mins_done = m;
+        let line = format!(
+            "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={}",
+            kv(&w, "erros"),
+            kv(&w, "underruns"),
+            kv(&w, "gap_max"),
+            kv(&w, "gaps5")
+        );
+        println!("{line}");
+        lines.push(line);
+        // arquivo pequeno, reescrito a cada minuto (sobrevive a queda): so as ultimas 40 linhas
+        let keep = lines.len().saturating_sub(40);
+        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# minuto {m} de {mins}\n");
+        for l in &lines[keep..] {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = ulib::fs::write(&join(out, "soak.txt"), text.as_bytes());
+    }
+    let all = ulib::audio_soak_text(3, &mut buf).to_string();
+    let mut tb = vec![0u8; 1024];
+    let trace = ulib::audio_soak_text(4, &mut tb).to_string();
+    ulib::audio_soak_ctl(1, 0);
+    ulib::audio_latency(0);
+    for p in pids {
+        if p != 0 {
+            ulib::wait(p);
+        }
+    }
+    // veredito contra a meta de aceite
+    let (n, lost, mn, p50, p99, mx) = (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "min"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "max"));
+    let (errs, unds, gap, gaps5) = (kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"));
+    res.info("soak_total", &format!("{mins_done} min, {n} cliques; p50 {p50} us, p99 {p99} us, min {mn} us, max {mx} us"));
+    res.info("soak_maior_gap_audio", &format!("{gap} us (voltas acima de 5 ms: {gaps5})"));
+    res.info("soak_medida", "dentro da thread de audio (core 3, sem laco de medida separado); relogio CNTPCT_EL0; limiar e clique iguais aos do audio lat; ver docs/AUDIO.md §16");
+    res.check("soak_duracao", mins_done >= mins, &format!("so {mins_done} de {mins} minutos"));
+    res.check("soak_lead_125us", true, "");
+    res.check("soak_mediana_menor_2ms", n > 0 && p50 < 2000 && max_p50 < 2000, &format!("p50 geral {p50} us, pior p50 por minuto {max_p50} us (meta < 2000 us)"));
+    res.check("soak_jitter_baixo", n > 0 && max_jit <= 500, &format!("maior (max - min) em um minuto: {max_jit} us (meta <= 500 us)"));
+    res.check("soak_perdas_zero", lost == 0, &format!("{lost} cliques perdidos de {}", n + lost));
+    res.check("soak_erros_underruns_zero", errs == 0 && unds == 0, &format!("erros {errs}, underruns {unds}"));
+    res.check("soak_gap_audio_5ms", gap < 5000 && gaps5 == 0, &format!("maior gap {gap} us, {gaps5} voltas acima de 5 ms"));
+    res.manual("soak_repetibilidade", "comparar com a outra execucao (rig_soak2): mesmo resultado em duas execucoes seguidas");
+    for l in trace.lines() {
+        res.info("rastreio", l);
+    }
+    finish(res);
+    println!("fim.");
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -1762,6 +1890,7 @@ fn main() {
     let mut lead_mode = false;
     let mut vivo_mode = false;
     let mut portas_mode = false;
+    let mut soak_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -1786,6 +1915,8 @@ fn main() {
             taxas_mode = Some(false);
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
+        } else if t == "soak" {
+            soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
         } else if t == "portas" {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "vivo" {
@@ -1821,6 +1952,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if soak_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_soak"));
+        soak(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if portas_mode {

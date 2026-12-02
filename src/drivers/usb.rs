@@ -177,6 +177,10 @@ pub extern "C" fn poll_thread(_: usize) {
 /// (cores 2 e 3 so rodam threads "rt"), cedendo a vez a cada volta ociosa.
 pub extern "C" fn audio_thread(_: usize) {
     let mut pinned = false;
+    // medida do round trip dentro desta thread (docs/AUDIO.md §16); so age quando `audio_soak::start` a liga
+    let mut soak = super::audio_soak::SoakEngine::new();
+    #[cfg(feature = "rigk_fake")]
+    let mut fake = crate::rigk::Fake::new();
     loop {
         // So gira se ha um fluxo de audio ativo: sem Quantum nao ha o que servir e o core fica livre.
         let low = super::usb_audio::low_latency() && super::usb_audio::ACTIVE.load(core::sync::atomic::Ordering::Relaxed) != 0;
@@ -187,7 +191,10 @@ pub extern "C" fn audio_thread(_: usize) {
             pinned = low;
         }
         let did = super::xhci::audio_service();
+        #[cfg(feature = "rigk_fake")]
+        fake.tick();
         if low {
+            soak.tick();
             if !did {
                 core::hint::spin_loop();
             }

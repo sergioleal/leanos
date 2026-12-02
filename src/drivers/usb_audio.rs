@@ -681,6 +681,8 @@ pub static GAPS_5MS: AtomicU32 = AtomicU32::new(0);
 /// Ao trocar o modo (`set_latency`) a thread estava dormindo no modo normal (ksleep de ate 10 ms): a PRIMEIRA volta depois da
 /// troca nao conta como intervalo (era um artefato de 12 a 49 ms nos resultados).
 pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
+/// Instante (contador arquitetural) do ultimo pacote de captura tratado: a medida dentro da thread de audio o le (`audio_soak`).
+pub static CAP_LAST_PUSH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 /// Controlador e porta onde a interface de audio esta ("xhci0@0x1f00200000 porta 2"), para o `audio info` e o `rig portas`.
 pub static PLACE: crate::sync::SpinLock<String> = crate::sync::SpinLock::new(String::new());
 

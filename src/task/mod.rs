@@ -280,7 +280,10 @@ impl Scheduler {
                 && !leaving.contains(&t.id)
                 && match t.pin.filter(|&c| online > c) {
                     Some(c) => core == c,
-                    None => (!reserve || t.rt == (core >= RT_FIRST_CORE)) && !(pin_live && core == AUDIO_CORE),
+                    // core de audio ativo: o resto (rt ou nao) roda nos cores 0..=2; so o core 3 e exclusivo.
+                    // sem ele: reserva antiga (cores 2 e 3 so para rt)
+                    None if pin_live => core != AUDIO_CORE,
+                    None => !reserve || t.rt == (core >= RT_FIRST_CORE),
                 }
         };
         // Afinidade suave: prefere uma thread que já rodou neste core (menos migração e cache quente);

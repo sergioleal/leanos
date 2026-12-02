@@ -62,6 +62,7 @@ pub mod sys {
     pub const AUDIO_INFO: u64 = 27;
     pub const PLUGIN: u64 = 45;
     pub const AUDIO_LAT: u64 = 47;
+    pub const AUDIO_SOAK: u64 = 48;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -396,6 +397,17 @@ pub fn plugin_load(path: &str) -> Option<usize> {
 
 /// Modo de baixa latencia do audio USB: `lead_us` > 0 liga (a thread de audio do kernel roda sem dormir num
 /// core reservado e a saida fica adiantada so `lead_us` us; de 1000 a 5000 e razoavel); 0 desliga.
+/// Liga (`op` 0, `arg` = intervalo em ms) ou desliga (1) a medida do round trip DENTRO da thread de audio do kernel.
+pub fn audio_soak_ctl(op: u64, arg: u64) {
+    syscall(sys::AUDIO_SOAK, op, arg);
+}
+
+/// Texto da medida dentro da thread de audio: `op` 2 = janela desde a ultima leitura (zera), 3 = tudo, 4 = rastreio dos ultimos cliques.
+pub fn audio_soak_text<'a>(op: u64, buf: &'a mut [u8]) -> &'a str {
+    let r = syscall4(sys::AUDIO_SOAK, op, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+    if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
+}
+
 pub fn audio_latency(lead_us: u32) {
     syscall(sys::AUDIO_LAT, lead_us as u64, 0);
 }

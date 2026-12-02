@@ -583,6 +583,7 @@ impl AudioStream {
         if pos < AUDIO_CAP_RING as u64 - 1 && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
             let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
             usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
+            usb_audio::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
             usb_audio::CAP_LAST_LEN.store(got as u32, Relaxed);
             let base = c.buf + pos as usize * c.slot_len;
             for k in 0..(got / 4).min(c.mps / 4) {

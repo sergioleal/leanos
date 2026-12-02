@@ -108,6 +108,9 @@ pub const SYS_PLUGIN: u64 = 45;
 /// audio_lat(lead_us): modo de baixa latencia do audio USB. `lead_us` > 0 liga (a thread de audio passa
 /// a rodar sem dormir num core reservado e a saida fica adiantada so `lead_us` microssegundos); 0 desliga.
 pub const SYS_AUDIO_LAT: u64 = 47;
+/// audio_soak(op, x1, x2): medida do round trip dentro da thread de audio (core 3). op 0 liga (x1 = intervalo em ms), 1 desliga,
+/// 2 texto da janela (x1 = buffer, x2 = tamanho; zera a janela), 3 texto de tudo, 4 rastreio dos ultimos cliques.
+pub const SYS_AUDIO_SOAK: u64 = 48;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -153,6 +156,21 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
         }
         SYS_PLUGIN => f.x[0] = sys_plugin(f),
+        SYS_AUDIO_SOAK => match a[0] {
+            0 => {
+                crate::drivers::audio_soak::start(a[1] as u32);
+                f.x[0] = 0;
+            }
+            1 => {
+                crate::drivers::audio_soak::stop();
+                f.x[0] = 0;
+            }
+            op @ 2..=4 => {
+                let t = crate::drivers::audio_soak::text((op - 2) as u32);
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
+            _ => f.x[0] = ERR,
+        },
         SYS_AUDIO_LAT => {
             crate::drivers::usb_audio::set_latency(a[0] as u32);
             f.x[0] = 0;
