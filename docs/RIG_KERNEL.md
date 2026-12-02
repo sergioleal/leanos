@@ -83,6 +83,7 @@ Acréscimos, nesta ordem (cada um: commit, pacote montado, a mesma varredura, e 
 |---|---|---|
 | v0 | só o caminho de áudio + medida | Linha de base: menor lead estável, total, jitter, perdas |
 | 1 | passa-direto (a entrada vai à saída dentro da thread de áudio) | Total guitarra → fone sem DSP; o lead mínimo muda? |
+| 1b | **blocos alinhados ao pacote USB: 6, 12, 24, 48 amostras** (64 de controle), passa-direto e ganho (`docs/AUDIO.md` §9) | Lead mínimo, round trip, jitter e perdas por tamanho de bloco; custo por bloco do NAM (`nambench`) |
 | 2 | um bloco de DSP simples (ganho) na thread de áudio | Custo por bloco e o efeito no lead/jitter |
 | 3 | NAM (módulo PIE hardfloat, FP só no core de áudio) | Idem; o piso sobe? |
 | 4 | IR (convolução) | Idem |

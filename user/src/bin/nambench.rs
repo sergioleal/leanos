@@ -192,7 +192,8 @@ fn bench(name: &str, model: &Model, f: u64, runs: usize) {
             if !generic && path == "escalar" {
                 continue; // sem NEON: so ha o escalar (impresso na rodada seguinte)
             }
-            for block in [64usize, 128, 256] {
+            // 6/12/24/48 = 1/2/4/8 pacotes USB de 125 us (48 kHz); 64 e o bloco atual do rig (docs/AUDIO.md §9)
+            for block in [6usize, 12, 24, 48, 64, 128, 256] {
                 let (med, p99, worst) = time_blocks(&mut nam, &input, &mut output, block, &mut dt, f);
                 let budget = block as f64 * 1e6 / model.sample_rate as f64;
                 println!(

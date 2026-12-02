@@ -288,3 +288,45 @@ aparelho falso). Preencher com as linhas que o kernel-rig imprime na tela (`lead
 
 Divisão do total em cada linha: **software** (o lead escolhido) × **USB + hardware** (o resto; USB ~0,4 ms e hardware ~1,0 ms
 são estimativas, não medidas).
+
+## 9. Bloco de DSP alinhado ao pacote USB (6 / 12 / 24 / 48 amostras)
+
+Proposta do usuário: a 48 kHz com pacotes de 125 µs são **6 amostras por pacote**; blocos de 6/12/24/48 = 1/2/4/8 pacotes
+(0,125 / 0,25 / 0,5 / 1,0 ms), em vez dos 64 de hoje (1,333 ms = 10,67 pacotes).
+
+**Avaliação (sem medida nova ainda):**
+- **Faz sentido e é a mesma ideia do plano do kernel-rig** (DSP dentro da thread de áudio, por pacote USB;
+  `docs/RIG_KERNEL.md`). Vira uma etapa medida logo depois do passa-direto: blocos 6, 12, 24, 48 (e 64 como controle).
+- **O ganho esperado vem de encolher a coleta de bloco e a folga inicial** (no orçamento de `docs/RIG.md` §7: 1,33 ms de
+  coleta + 1,33 ms de folga com bloco 64; 0,67 + 0,67 com 32), não de "alinhar" em si. Bloco 6 cairia para 0,125 + 0,125 ms.
+- **O lead de 2,5 ms não depende do tamanho do bloco do rig**: é a profundidade da fila de pacotes e a regra de fila/IOC
+  (§6). Só mudaria se o DSP rodar **por pacote** dentro da thread de áudio (kernel-rig); no `rig` de usuário o bloco só
+  mexe na coleta e na folga.
+- **Cuidados:**
+  1. **Custo fixo por chamada do NAM.** Hoje ~91 µs por bloco de 64 (modelo "mesa", medido no Pi). O orçamento por pacote é
+     125 µs; se houver custo fixo grande por chamada, os blocos 6/12/24 estouram e a CPU não acompanha. A medida decide
+     (próximo item).
+  2. **IR de convolução particionada:** os plugins `nam` e `ir` hoje exigem bloco potência de 2 entre 16 e 128
+     (`supports_block`); a convolução com cabeça de 16 não serve a 6/12/48. Opções: agrupar 3 pacotes em 16 amostras (0,33 ms),
+     cabeça de convolução direta pequena, ou fazer o DSP em 16/32 e o resto em anel.
+  3. **Variação de 5 a 7 amostras por pacote** (feedback assíncrono): entre o USB e o DSP precisa de um **anel de
+     adaptação** (o laço do USB entrega/recebe o número de amostras do pacote; o DSP consome blocos fixos). Na Quantum o
+     feedback medido é 6,000 amostras/microquadro (48 001 Hz), então a variação é pequena na prática.
+  4. **Estabilidade e eficiência:** blocos menores gastam mais CPU por amostra (custo fixo por chamada) e deixam menos
+     margem ao jitter; só valem com o critério de aceite da §6.3.
+
+**O que já dá para medir (sem o kernel-rig):** o `nambench` imprime agora, para cada modelo e caminho, o custo por bloco em
+**6, 12, 24, 48, 64, 128 e 256** amostras (antes só 64/128/256), com `% do orçamento` do bloco: é a medida do cuidado 1.
+A engine do NAM já foi validada igual bit a bit para blocos 1, 5, 7 e 13 (`nam/tests/inference.rs`), então 6 e 12 são seguros.
+**Ainda não medido no Pi.**
+
+**O que falta construir:** a etapa no kernel-rig com um bloco de DSP por pacote (passa-direto e ganho, depois NAM, depois
+IR), com o anel de adaptação, e a tabela abaixo preenchida só com o que o usuário medir.
+
+| Bloco (amostras / pacotes / ms) | NAM custo mediana (µs) e % do bloco | Lead mínimo estável | Round trip | Jitter | Perdas | Onde engasgou |
+|---|---|---|---|---|---|---|
+| 6 / 1 / 0,125 | a medir (`nambench`) | a medir (kernel-rig) | | | | |
+| 12 / 2 / 0,25 | a medir | | | | | |
+| 24 / 4 / 0,5 | a medir | | | | | |
+| 48 / 8 / 1,0 | a medir | | | | | |
+| 64 / 10,7 / 1,33 (controle) | ~91 µs (medido, "mesa") | 2,5 ms (kernel normal) | 3,9 ms | 0,2–0,5 ms | 0/20 | |
