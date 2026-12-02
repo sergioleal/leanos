@@ -55,6 +55,10 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
   apaga o `resultado.txt` antigo, roda `timeout $TS_LIMITE source /testes/<nome>/teste.sh /dados/testes/<nome>` (`TS_LIMITE`
   padrão 60 s: o shell corta o roteiro — `sleep`, `for`, programa de `/bin` — e segue) e, se não houver `resultado.txt`,
   grava `RESULTADO <nome> FALHA 0/0` + `FALHA roteiro: roteiro_ausente|nao_gravou_resultado (codigo N, limite S s)`.
+- **Cada execução começa com a pasta da sessão limpa**: o `um.sh` move `/dados/testes/<sessao>` para `/dados/testes/<sessao>.ant` (substitui a
+  anterior) e cria a pasta vazia; os roteiros não precisam limpar restos nem ser tolerantes a eles. O `.ant` serve para comparar com a execução anterior.
+- **Cada sessão roda sozinha**: `source /testes/um.sh <sessao>` funciona direto (o `um.sh` define `TS_LIMITE` = 60 se faltar e cria `/dados/testes`);
+  o `/testes.sh` só repete isso para a lista. O `qemu-testes-test.ps1` confere esse caso.
 - `resumo.txt`: `pacote: <o /pacote.txt>`, `inicio: <hora>`, a **primeira linha** de cada `resultado.txt` e `fim: <hora>`.
 - O shell tem **`$(...)`**, **`$((conta))`**, `head`, `grep`, `timeout` e comandos que montam o `resultado.txt` sem contar na mão
   (`tstart`, `ck`, `ckeq`, `tinfo`, `tmanual`, `tend`; veja `docs/SHELL.md`). Um roteiro pode usá-los ou montar o arquivo à mão

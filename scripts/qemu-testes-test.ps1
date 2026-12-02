@@ -38,6 +38,19 @@ echo ==TRAVA==
 cat /dados/testes/trava/resultado.txt
 echo ==NAOEXISTE==
 cat /dados/testes/naoexiste/resultado.txt
+echo velho > /dados/testes/sh/resto.txt
+R1=$(head 1 /dados/testes/sh/resultado.txt)
+source /testes/um.sh sh
+R2=$(head 1 /dados/testes/sh/resultado.txt)
+echo "==REPETE== [$R1] [$R2]"
+test -e /dados/testes/sh/resto.txt && echo RESTO-FICOU
+test -f /dados/testes/sh.ant/resto.txt && echo ANT-TEM-RESTO
+echo ==DIRETO==
+unset TS_LIMITE
+rm /dados/testes/resumo.txt
+source /testes/um.sh naoexiste
+cat /dados/testes/naoexiste/resultado.txt
+cat /dados/testes/resumo.txt
 echo ==FIM-RESULTADO==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
@@ -67,6 +80,12 @@ if ($res -notmatch '(?m)^RESULTADO sh OK ') { Write-Host "  FALTA  RESULTADO sh 
 if ($res -notmatch '(?s)RESUMO==.*pacote: pacote #TESTE') { Write-Host "  FALTA  /pacote.txt no resumo"; $bad++ }
 if ($res -notmatch '(?m)^RESULTADO trava FALHA 0/0') { Write-Host "  FALTA  roteiro travado deveria dar RESULTADO trava FALHA 0/0"; $bad++ }
 if ($res -notmatch '(?m)^FALHA roteiro: roteiro_ausente') { Write-Host "  FALTA  roteiro ausente deveria ser FALHA roteiro_ausente"; $bad++ }
+if ($res -notmatch ('==REPETE== \[(RESULTADO sh OK \d+/\d+)\] \[' + [char]92 + '1\]')) { Write-Host "  FALTA  2a execucao do sh igual a 1a"; $bad++ }
+if ($res -match 'RESTO-FICOU') { Write-Host "  FALHA  a pasta da sessao nao foi limpa antes da 2a execucao"; $bad++ }
+if ($res -notmatch 'ANT-TEM-RESTO') { Write-Host "  FALTA  execucao anterior guardada em <sessao>.ant"; $bad++ }
+$direto = $res.Substring($res.IndexOf('==DIRETO=='))
+if ($direto -notmatch 'limite 60 s') { Write-Host "  FALTA  um.sh direto (sem TS_LIMITE) deveria usar o padrao 60 s"; $bad++ }
+if ($direto -notmatch '(?m)^RESULTADO naoexiste FALHA 0/0') { Write-Host "  FALTA  um.sh direto: resumo.txt sem a linha da sessao"; $bad++ }
 if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cortou o roteiro travado"; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."
