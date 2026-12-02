@@ -857,3 +857,44 @@ já saíam do mesmo histograma da janela; o `RESUMO GLOBAL` usava o histograma d
 - **Checagem no resultado:** `FALHA soak_coerencia` se `p50 > p99` ou `p99 > p99,9` ou `p99,9 > máx` no total, ou `p50 > p99` / `p99 > máx` em qualquer minuto (a mensagem lista os minutos).
 - **Teste no PC (`audiotest/tests/pct.rs`, 4 testes):** o percentil do histograma de 1 µs é **igual ao da ordenação** (n de 1 a 9002, valores parecidos com os medidos); a ordem dos percentis vale em 200 distribuições aleatórias; **reproduz o defeito antigo** (bin de 25 µs: meio 1887 > máximo 1876, e o teste o **rejeita**); e `percentiles_coherent` rejeita p99 > p99,9, p50 > p99 e p99,9 > máx.
 - Os soaks já feitos **não** são reprocessados (as linhas por minuto e o máximo/mínimo/p99,9 estão corretos; só o p99 e o p50 dos arquivos antigos têm até +12 µs a mais do que o valor exato).
+
+## 24. Dois testes pedidos pela revisão externa: áudio CONTÍNUO sem clique e SD em paralelo com o áudio
+
+### 24.1 Modo contínuo (`rig soak ... modo=continuo`)
+
+**Pergunta:** o alinhamento ao microquadro tira a variação do instante do CLIQUE de teste (determinismo da instrumentação), mas o pipeline contínuo tem a mesma estabilidade?
+**O que o modo faz (dentro da thread de áudio, core 3, `audio_soak.rs::tick_cont`):**
+- Sem clique e sem alinhamento artificial. A cada volta o motor lê os quadros de captura que chegaram e, **para cada quadro lido, escreve um quadro de saída** (como um rig com DSP por pacote: lê o que chegou, escreve o que sai).
+  A saída é um **ruído binário pseudoaleatório (PRBS, xorshift32, ±4 000 000 ≈ -3,5 dBFS, o mesmo nos 2 canais)**, de sequência conhecida.
+- O atraso vem da **correlação cruzada** captura × saída (255 atrasos de 1 a 255 quadros, ~1 500 somas por pacote de 125 µs, sem alocar nem travar), em **janelas de 100 ms** (4 800 quadros a 48 kHz).
+  O pico é refinado por interpolação parabolica (resolução bem abaixo de 1 quadro = 20,8 µs). Se o pico não passa de 8× a média do resto, a janela conta como PERDIDA.
+- Cada janela entra nas MESMAS estatísticas do clique (histograma de 1 µs, percentis exatos, `soak_coerencia`): na saída do `rig soak`, `n`/"cliques" = janelas (600 por minuto), `p50/p99/p99,9/max` = por janela e `jitter` = max - min das janelas do minuto.
+- **Definição da latência (diferente da do clique):** é o atraso em quadros do sinal escrito até aparecer na captura, medido no domínio das AMOSTRAS (atraso × 20,83 µs), não o tempo até a chegada do pacote. Por isso o valor absoluto pode diferir do do clique
+  por até ~1 pacote (125 µs); **compare o jitter e a repetibilidade, não o valor absoluto**. Validado no QEMU com o aparelho falso: atraso constante de 24 quadros, `jitter=0`, 0 perdidas.
+- **Repetibilidade entre inícios:** as linhas `rig_soak_cont1` e `rig_soak_cont2` rodam no mesmo boot (o fluxo isócrono não é reiniciado entre elas, ver §22.6); comparar com `rig_soak_fase_a1/a2/a3`. Entre boots é preciso religar o Pi.
+- **O que concluir:** se o jitter por minuto do contínuo ficar em poucos µs e o patamar igual ao do clique alinhado (± a diferença de definição), o jitter real do pipeline é de poucos µs e o alinhamento era só determinismo da instrumentação. Se o contínuo mostrar degraus de 125 µs (6 quadros)
+  que o clique alinhado escondia, a instabilidade é do pipeline.
+
+### 24.2 SD em paralelo com o áudio (`rig soak ... sd=on`)
+
+**O que faz:** durante o soak (3 `spin` + a medida no core 3) um 4º processo, `rig sdload`, grava um arquivo de 2 MiB em `/dados` em blocos de 64 KiB, lê de volta e apaga, em laço, pelo tempo do soak. Os processos de usuário rodam nos núcleos 0 e 1 (2 e 3 são só de threads "rt"), então o SD compete com
+os 3 spins por esses dois núcleos. O resultado (`INFO soak_sd_resultado`: voltas, MiB escritos/lidos, maior chamada, falhas) vem do `rig_sdload.txt`. A linha `rig_soak_sd` roda isso por 6 min com o clique alinhado; **a referência "sem SD" é `rig_soak_fase_a1/a2/a3`** (mesma medida, mesma topologia).
+Comparar `gap_audio` (maior intervalo da thread de áudio e voltas acima de 5 ms), `jitter`, `perdas` e `erros/underruns`.
+
+**Travas e recursos compartilhados entre o caminho do SD/FS e o do áudio (leitura do código, `sync.rs`, `fs/mod.rs`, `xhci.rs`, `usb_audio.rs`):**
+
+| Recurso | Caminho do SD/FS | Caminho do áudio (core 3) | Interferência? |
+|---|---|---|---|
+| `SD_BUS`, `SD_HANDLE`, `FS`, `DADOS`, `WBUF`, `JOB` (fs/mod.rs) | sim | **não** | não |
+| `SpinLock` desliga as IRQs só do núcleo que o segura (`sync.rs`) | o driver do SD roda com IRQs desligadas no núcleo dele (54,5 ms no CMD25) | o core 3 tem o tick desligado e a thread gira em polling; não depende de IRQ | **não afeta o core 3**; afeta só o núcleo 0/1 que fez a chamada (a thread USB `poll_thread` ali atrasa) |
+| `AUDIO` (`xhci.rs`) | não | sim (`audio_service` a cada volta); `audio_detach`/`setup_audio` também o tomam, mas só em hotplug | não em regime |
+| `PCM` (`usb_audio.rs`) | não | sim (`pcm_write`/`pcm_take`), tomada também por `audio_write` do usuário (curta) | só com app de áudio escrevendo; no soak quem escreve é a própria thread |
+| `CONTROLLERS` (xhci/usb) | não | **não** (o áudio tem anel de eventos e interrupter próprios, `AUDIO_IR`) | não; mas a thread USB (`poll_thread`) a segura com IRQs desligadas e `wait_event` de até 1 s |
+| heap do kernel | sim (Vec no FS) | **não aloca** no laço (motor e `service` sem `Vec`/`format!`/log) | não em regime |
+| console/log (`log_t`, dmesg) | pode logar | não loga no laço | não |
+| trava do escalonador | sim (syscalls bloqueiam/acordam) | o core 3 está fixado e sem tick: não a toma depois de `kpin_audio` | não |
+| barramento/memória | PIO no SDHCI (periférico do SoC) | xHCI do RP1 por PCIe + DMA na RAM | só contenção de RAM/interconexão; **é o que a medida `sd=on` mede** |
+
+**Conclusão por leitura:** não há trava global compartilhada em regime entre o SD/FS e a thread de áudio; a interferência possível é só de hardware (RAM/barramento) ou indireta (o núcleo 0/1 que chama o SD fica preso, e com ele a thread USB de teclado/D6).
+**O que a medida `rig_soak_sd` confirma ou refuta.** Se aparecer gap ou jitter novo com SD, o suspeito é a contenção de memória/barramento, não uma trava. O DMA e o 50 MHz do cartão continuam ADIADOS e a leitura lenta da FAT de boot não foi investigada, como pedido.
+

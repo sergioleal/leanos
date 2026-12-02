@@ -37,6 +37,29 @@ static ALL_FBMAX: AtomicU32 = AtomicU32::new(0);
 pub fn set_align(on: bool) {
     ALIGN.store(on as u32, Relaxed);
 }
+/// Modo CONTINUO (op 8): sem clique. A saida e um ruido binario pseudoaleatorio (PRBS, sequencia conhecida) escrito a cada quadro de
+/// captura recebido (como um rig com DSP por pacote: le o que chegou, escreve o que sai) e a latencia sai da CORRELACAO
+/// captura x saida em janelas de 100 ms (atraso em quadros, com interpolacao parabolica do pico: sub-amostra). Sem alinhamento artificial.
+static CONT: AtomicU32 = AtomicU32::new(0);
+pub fn set_continuous(on: bool) {
+    CONT.store(on as u32, Relaxed);
+}
+const LAGS: usize = 256;
+const CONT_AMP: i32 = 4_000_000;
+
+/// Estado do modo continuo: so a thread de audio mexe (escritor unico), por isso fica fora do `SoakEngine` (que mora na pilha).
+struct ContState {
+    acc: [i64; LAGS],
+    sg: [i8; 512],
+    rng: u32,
+    idx: u64,
+    win_n: u32,
+    peak: i32,
+    active: bool,
+}
+struct ContCell(core::cell::UnsafeCell<ContState>);
+unsafe impl Sync for ContCell {}
+static CONT_ST: ContCell = ContCell(core::cell::UnsafeCell::new(ContState { acc: [0; LAGS], sg: [0; 512], rng: 0x1234_5678, idx: 0, win_n: 0, peak: 0, active: false }));
 /// Niveis (contagens de 24 bits no canal 0): pico do clique que VOLTOU (min/max), pico mais alto visto num clique PERDIDO e pico do
 /// ruido de fundo (captura entre cliques, sem clique). Janela e total; a margem sobre o limiar sai daqui.
 static WIN_PKMIN: AtomicU32 = AtomicU32::new(u32::MAX);
@@ -301,6 +324,7 @@ impl SoakEngine {
     pub fn tick(&mut self) {
         if ON.load(Relaxed) == 0 {
             self.phase = 0;
+            unsafe { (*CONT_ST.0.get()).active = false };
             // sentinela: ao ligar de novo o primeiro MFINDEX lido NAO conta como "mudou" (senao o clique #0 saia sem alinhar)
             self.last_mf = u32::MAX;
             return;
@@ -314,6 +338,10 @@ impl SoakEngine {
             WIN_FBMAX.fetch_max(fb, Relaxed);
             ALL_FBMIN.fetch_min(fb, Relaxed);
             ALL_FBMAX.fetch_max(fb, Relaxed);
+        }
+        if CONT.load(Relaxed) != 0 {
+            self.tick_cont();
+            return;
         }
         if self.phase == 0 {
             // sem MFINDEX (QEMU/aparelho falso) o alinhamento nao se aplica
@@ -391,6 +419,88 @@ impl SoakEngine {
         }
         if !self.det && now - self.t0 > f / 2 {
             self.finish(false, 0);
+        }
+    }
+
+    /// Uma volta do modo continuo: consome os quadros de captura que chegaram, correlaciona cada um com a saida anterior (ate 255 quadros
+    /// atras) e gera um quadro de saida por quadro consumido. A cada 100 ms fecha uma janela e registra a latencia dela (como se fosse um clique).
+    fn tick_cont(&mut self) {
+        let c = unsafe { &mut *CONT_ST.0.get() };
+        let mut rd = [0i32; 256];
+        if !c.active {
+            while ua::cap_read(&mut rd) > 0 {}
+            c.acc = [0; LAGS];
+            c.sg = [0; 512];
+            c.idx = 0;
+            c.win_n = 0;
+            c.peak = 0;
+            c.active = true;
+            return;
+        }
+        let n = ua::cap_read(&mut rd);
+        if n == 0 {
+            return;
+        }
+        let mut out = [0i32; 256];
+        for k in 0..n {
+            let cv = rd[2 * k] as i64;
+            c.peak = c.peak.max(rd[2 * k].abs());
+            let o = c.idx;
+            for lag in 1..LAGS {
+                let s = c.sg[(o.wrapping_sub(lag as u64) & 511) as usize] as i64;
+                c.acc[lag] += s * cv;
+            }
+            // proximo quadro de saida: xorshift32, 1 bit
+            let mut x = c.rng;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            c.rng = x;
+            let s: i8 = if x & 0x8000_0000 != 0 { 1 } else { -1 };
+            c.sg[(o & 511) as usize] = s;
+            out[2 * k] = s as i32 * CONT_AMP;
+            out[2 * k + 1] = s as i32 * CONT_AMP;
+            c.idx += 1;
+            c.win_n += 1;
+        }
+        ua::pcm_write(&out[..2 * n]);
+        let rate = ua::RATE.load(Relaxed).max(8000);
+        if c.win_n >= rate / 10 {
+            // pico da correlacao e confianca (pico contra a media do |resto|)
+            let (mut p, mut y0) = (1usize, i64::MIN);
+            for lag in 1..LAGS {
+                if c.acc[lag] > y0 {
+                    y0 = c.acc[lag];
+                    p = lag;
+                }
+            }
+            let mut sum = 0i64;
+            for lag in 1..LAGS {
+                if lag + 8 < p || lag > p + 8 {
+                    sum += c.acc[lag].abs();
+                }
+            }
+            let mean = sum / (LAGS as i64 - 18).max(1);
+            let ok = y0 > 8 * mean.max(1) && p >= 2 && p + 1 < LAGS;
+            let seq = SEQ.load(Relaxed);
+            self.cur = seq as usize % REC;
+            RECS[self.cur].seq.store(seq, Relaxed);
+            SEQ.store(seq + 1, Relaxed);
+            self.peak = c.peak;
+            self.noise_last = 0;
+            if ok {
+                let (ym, yp) = (c.acc[p - 1], c.acc[p + 1]);
+                let den = ym - 2 * y0 + yp; // < 0 num pico
+                // interpolacao parabolica: deslocamento do pico em milesimos de quadro = 500 * (yp - ym) / (-den)
+                let pos = p as i64 * 1000 + (500 * (yp - ym) / (-den).max(1)).clamp(-500, 500);
+                let us = (pos * 1000 / rate as i64).max(0) as u32;
+                self.finish(true, us);
+            } else {
+                self.finish(false, 0);
+            }
+            c.acc = [0; LAGS];
+            c.win_n = 0;
+            c.peak = 0;
         }
     }
 

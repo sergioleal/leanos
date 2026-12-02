@@ -2042,6 +2042,8 @@ fn soak(out: &str, extra: &[String]) {
     // (docs/AUDIO.md §22). `alinhar=off` volta a medida SEM alinhamento (referencia).
     let alinhar = !extra.iter().any(|a| a == "alinhar=off");
     ulib::audio_soak_ctl(7, alinhar as u64);
+    ulib::audio_soak_ctl(8, 0); // a pre-verificacao usa cliques; o modo continuo so liga depois dela
+    let continuo = extra.iter().any(|a| a == "modo=continuo");
     ulib::audio_latency(arg);
     ulib::sleep(500);
     // PRE-VERIFICACAO do loopback (~6 s): 10+ cliques antes de gastar os minutos; distingue "sem retorno por cabo/ganho" de
@@ -2118,11 +2120,21 @@ fn soak(out: &str, extra: &[String]) {
         return;
     }
     ulib::audio_soak_ctl(6, thr as u64); // o limiar (padrao ou adaptado) vale para o teste inteiro
-    let mut pids = [0u64; 3];
-    for p in pids.iter_mut() {
+    let mut pids = [0u64; 4];
+    for p in pids.iter_mut().take(3) {
         *p = ulib::spawn("/bin/rig", &format!("spin {}", total_s + 25)).unwrap_or(0);
     }
+    // `sd=on`: um 4o processo escreve e le /dados sem parar durante o soak (o SD e lido/escrito por PIO com a CPU presa e IRQs desligadas)
+    let sd_on = extra.iter().any(|a| a == "sd=on");
+    if sd_on {
+        let _ = ulib::fs::remove("/dados/testes/rig_sdload.txt");
+        pids[3] = ulib::spawn("/bin/rig", &format!("sdload {}", total_s + 10)).unwrap_or(0);
+        res.info("soak_sd", &format!("carga de SD ligada: processo {} escreve e le /dados sem parar durante {} s (nucleos 0/1, junto dos 3 spins)", pids[3], total_s + 10));
+    }
     ulib::sleep(500);
+    // `modo=continuo`: sem clique; o motor escreve um ruido binario conhecido a cada quadro recebido e mede o atraso por correlacao
+    ulib::audio_soak_ctl(8, continuo as u64);
+    res.info("soak_modo", if continuo { "CONTINUO: PRBS escrito a cada quadro recebido, atraso por correlacao em janelas de 100 ms (cada janela vale por 1 amostra; 'cliques' = janelas), sem clique e sem alinhamento artificial" } else { "clique discreto (alinhado ao microquadro, salvo alinhar=off)" });
     ulib::audio_soak_ctl(0, 200); // 1 clique a cada 200 ms (como o audio lat)
     let topo = topologia();
     let t0 = ulib::uptime_ms();
@@ -2178,6 +2190,13 @@ fn soak(out: &str, extra: &[String]) {
     for p in pids {
         if p != 0 {
             ulib::wait(p);
+        }
+    }
+    if sd_on {
+        let mut sb = vec![0u8; 512];
+        match read_all("/dados/testes/rig_sdload.txt", &mut sb) {
+            Ok(n) => res.info("soak_sd_resultado", String::from_utf8_lossy(&sb[..n]).trim()),
+            Err(e) => res.info("soak_sd_resultado", &format!("sem resultado da carga de SD ({e})")),
         }
     }
     let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n# audio info NO FIM do soak ({mins_done} min)\n{info_fim}\n").as_bytes());
@@ -2302,6 +2321,55 @@ fn topo_info(res: &mut Res) {
     let _ = ulib::fs::write(path, t.as_bytes());
 }
 
+/// Processo de carga de SD (`rig soak ... sd=on`): em laco, grava um arquivo de 2 MiB em /dados e o le de volta, ate `secs` segundos.
+/// Grava o resumo em /dados/testes/rig_sdload.txt (MiB escritos/lidos e a maior chamada).
+fn sdload(secs: u64) {
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let path = "/dados/testes/rig_sdload.bin";
+    let blk = vec![0xA5u8; 64 * 1024];
+    let mut rb = vec![0u8; 64 * 1024];
+    let end = ulib::uptime_ms() + secs * 1000;
+    let (mut wr, mut rd, mut loops, mut worst, mut fails) = (0u64, 0u64, 0u32, 0u64, 0u32);
+    while ulib::uptime_ms() < end {
+        let _ = ulib::fs::remove(path);
+        let t0 = ulib::uptime_ms();
+        let Some(mut w) = ulib::fs::Writer::begin(path, 2 * 1024 * 1024) else {
+            fails += 1;
+            ulib::sleep(200);
+            continue;
+        };
+        let mut ok = true;
+        for _ in 0..32 {
+            let t = ulib::uptime_ms();
+            ok &= w.write(&blk);
+            worst = worst.max(ulib::uptime_ms() - t);
+            wr += 64;
+        }
+        if !(ok && w.finish()) {
+            fails += 1;
+        }
+        if let Some(mut r) = ulib::fs::Reader::open(path) {
+            loop {
+                let t = ulib::uptime_ms();
+                let n = r.read(&mut rb);
+                worst = worst.max(ulib::uptime_ms() - t);
+                match n {
+                    Some(n) if n > 0 => rd += n as u64 / 1024,
+                    _ => break,
+                }
+            }
+        } else {
+            fails += 1;
+        }
+        loops += 1;
+        let _ = t0;
+    }
+    let _ = ulib::fs::remove(path);
+    let t = format!("sdload: {loops} voltas de 2 MiB, {} MiB escritos, {} MiB lidos, maior chamada {worst} ms, falhas {fails}
+", wr / 1024, rd / 1024);
+    let _ = ulib::fs::write("/dados/testes/rig_sdload.txt", t.as_bytes());
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -2328,12 +2396,17 @@ fn main() {
     let mut lat_us = 1000u32 | ulib::audio::LATE_FLAG;
     let mut jit: Option<u64> = None;
     let mut spin_secs: Option<u64> = None;
+    let mut sdload_secs: Option<u64> = None;
     let mut prev = "";
     for t in args().split(' ').filter(|t| !t.is_empty()) {
         if t == "jitter" {
             jit = Some(5);
         } else if prev == "jitter" && t.parse::<u64>().is_ok() {
             jit = t.parse().ok();
+        } else if t == "sdload" {
+            sdload_secs = Some(10);
+        } else if prev == "sdload" && t.parse::<u64>().is_ok() {
+            sdload_secs = t.parse().ok();
         } else if t == "spin" {
             spin_secs = Some(5);
         } else if prev == "spin" && t.parse::<u64>().is_ok() {
@@ -2377,6 +2450,10 @@ fn main() {
     }
     if let Some(s) = spin_secs {
         spin(s);
+        return;
+    }
+    if let Some(s) = sdload_secs {
+        sdload(s);
         return;
     }
     if let Some(s) = jit {

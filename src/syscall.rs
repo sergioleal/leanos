@@ -175,6 +175,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::set_align(a[1] != 0);
                 f.x[0] = 0;
             }
+            8 => {
+                crate::drivers::audio_soak::set_continuous(a[1] != 0);
+                f.x[0] = 0;
+            }
             op @ 2..=5 => {
                 let t = crate::drivers::audio_soak::text((op - 2) as u32);
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);

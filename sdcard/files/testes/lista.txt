@@ -1,4 +1,8 @@
-# Plano da rodada (definido pela gestora): prioridade 1: repetibilidade do patamar de round trip entre inicios (3 soaks de 6 min alinhados ao microquadro, reiniciando o fluxo; Quantum na posicao 3, posicao 1 vazia, cabo Main 1 -> entrada 1)
+# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1
+# 1) clique ALINHADO 3x (repetibilidade); 2) modo CONTINUO sem clique 2x; 3) clique alinhado com carga de SD em paralelo
 rig_soak_fase_a1 limite=420
 rig_soak_fase_a2 limite=420
 rig_soak_fase_a3 limite=420
+rig_soak_cont1 limite=420
+rig_soak_cont2 limite=420
+rig_soak_sd limite=420
