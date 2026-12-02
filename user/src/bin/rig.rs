@@ -1259,11 +1259,11 @@ fn ms3(us: u32) -> String {
 fn resumo_line(m: &ulib::audio::Measure) -> String {
     let tag = if m.late { " tardio" } else { "" };
     if m.n == 0 {
-        return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}, gap_audio {} us (>20ms: {})", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns, m.max_gap_us, m.big_gaps);
+        return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}, gap_audio {} us (>5ms: {}, >20ms: {})", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns, m.max_gap_us, m.gaps5, m.big_gaps);
     }
     let ms = |us: u32| us as f32 / 1000.0;
     format!(
-        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}, gap_audio {} us (>20ms: {})",
+        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}, gap_audio {} us (>5ms: {}, >20ms: {})",
         ms3(m.eff_us),
         ms(m.med),
         ms(m.min),
@@ -1274,6 +1274,7 @@ fn resumo_line(m: &ulib::audio::Measure) -> String {
         m.errors,
         m.underruns,
         m.max_gap_us,
+        m.gaps5,
         m.big_gaps
     )
 }
@@ -1514,7 +1515,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         finish(res);
         return;
     }
-    let dir = find_package();
+    // `passa`: pacote de passa-direto (so ganho e volume; sem NAM nem IR) para medir apenas o round trip
+    let dir = if extra.iter().any(|a| a == "passa") && ulib::fs::stat("/testes/rig/passa/rig.txt").is_some() { String::from("/testes/rig/passa") } else { find_package() };
     let l = match load_package(&dir) {
         Ok(l) if l.boards.iter().any(|b| b.is_some()) => l,
         Ok(_) => {
@@ -1530,7 +1532,15 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     };
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     let mut rig = Rig::new(&dir, l, lat_us);
-    rig.on_start();
+    rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    let carga = extra.iter().any(|a| a == "carga");
+    let mut pids = [0u64; 2];
+    if carga {
+        for p in pids.iter_mut() {
+            *p = ulib::spawn("/bin/rig", &format!("spin {}", secs + 3)).unwrap_or(0);
+        }
+        ulib::sleep(300);
+    }
     let mut rd = [0i32; 1024];
     while let Some(n) = ulib::capture::read(&mut rd) {
         if n == 0 {
@@ -1545,16 +1555,23 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let after = ulib::audio_info(&mut ib).to_string();
     let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
     rig.on_exit();
+    for p in pids {
+        if p != 0 {
+            ulib::wait(p);
+        }
+    }
     let f = tick_freq() as f64;
     let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
     let gap = num_after_s(&after, "maior intervalo entre voltas ");
     let big = num_after_s(&after, "acima de 20 ms: ");
+    let gaps5 = num_after_s(&after, "acima de 5 ms: ");
     let budget = blk() as f64 * 1e6 / 48_000.0;
     let (avg_us, worst_us) = if blocks > 0 { (work as f64 * 1e6 / f / blocks as f64, worst as f64 * 1e6 / f) } else { (0.0, 0.0) };
     let lat_txt = if lat_us == 0 { "58 ms normal".to_string() } else { format!("{:.3} ms{}", (lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { " atual" }) };
-    res.info("vivo_config", &format!("{secs} s, pacote {dir}, bloco {} amostras, adiantamento {lat_txt}", blk()));
+    res.info("vivo_config", &format!("{secs} s, pacote {dir}, bloco {} amostras, adiantamento {lat_txt}{}", blk(), if carga { ", com 2 processos de carga" } else { "" }));
     res.info("vivo_custo", &format!("{blocks} blocos, medio {avg_us:.1} us ({:.1}% do bloco), pior {worst_us:.1} us ({:.1}%)", 100.0 * avg_us / budget, 100.0 * worst_us / budget));
-    res.info("vivo_gap_audio", &format!("{gap} us (voltas acima de 20 ms: {big})"));
+    res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
+    res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.check("vivo_sem_perdas", clean, &format!("perdas entrada {lost_in} saida {lost_out}, erros +{de}, underruns +{du}"));
     let verdict = if clean { "CONFIRMADA: o fluxo continuo do rig no modo escolhido ficou sem perdas, erros nem underruns" } else { "NAO CONFIRMADA: houve perdas, erros ou underruns no fluxo continuo (veja vivo_sem_perdas e vivo_gap_audio)" };

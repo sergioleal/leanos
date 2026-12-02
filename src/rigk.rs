@@ -273,7 +273,15 @@ extern "C" fn fake_device(_: usize) {
     let mut delay: [[i32; 12]; 3] = [[0; 12]; 3];
     let mut k = 0usize;
     let mut next = timer::uptime_us();
+    let mut rt_on = false;
     loop {
+        // Imita a thread de audio real: so e rt (cores reservados) com o modo de baixa latencia ligado; reproduz no QEMU a
+        // migracao entre cores que expunha o defeito de afinidade do escalonador (docs/AUDIO.md §13)
+        let low = ua::low_latency();
+        if low != rt_on {
+            task::krt(low);
+            rt_on = low;
+        }
         if timer::uptime_us() >= next {
             next += 125;
             let mut now = [0i32; 12];

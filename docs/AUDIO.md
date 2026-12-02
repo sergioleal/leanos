@@ -461,3 +461,61 @@ tardio sob carga ainda falhar, o `gap_audio` diz se foi parada da thread (gap gr
   no Pi** (só o clique); a medida de perdas do `rig` ao vivo (`carga.sh`) precisa ser refeita.
 - **Piso do tardio:** novo `rig lead modo=piso` (0,5 / 0,375 / 0,25 / 0,125 ms, 25 cliques cada); `modo=tardio` ganhou 0,375 / 0,25 / 0,125.
 - **`rig lead` mantém a reserva rt e traz o `gap_audio`** (acima).
+
+## 13. Segunda rodada real (pacote #0061): piso do tardio, paradas da thread e a fome sob carga
+
+Só round trip. Fonte: `out\testes\ultimo\rig_piso`, `rig_piso2`, `rig_carga2`, `rig_carga3`. Todas com 0 erros e 0 underruns.
+
+### 13.1 Piso do modo tardio: confirmado, e o lead deixou de ser o fator
+
+| Lead (ms) | 0,5 | 0,375 | 0,25 | 0,125 (1 pacote) |
+|---|---|---|---|---|
+| Rodada 1: mediana (jitter) | 2,20 (0,19) | 2,06 (0,12) | 1,96 (0,12) | **1,81 (0,12)** |
+| Rodada 2: mediana (jitter) | 1,93 (0,12) | 1,93 (0,12) | 1,82 (0,12) | 1,93 (0,12) |
+
+Estável (0 perdas) até o menor lead possível (1 pacote). **Round trip de ~1,8 a 1,9 ms** (era 3,9 ms no modo atual: **-52%**), praticamente
+**plano** abaixo de 0,5 ms: a guarda de software já não manda; o piso é "fora o lead".
+
+**Decomposição em lead ≈ 0 (1,8 a 1,9 ms), TUDO ESTIMATIVA, nada medido por parte:**
+- **Software (a nossa parte):** a guarda mínima de 1 pacote (0,125 ms) mais a coleta pelo laço de serviço (µs) e a detecção do clique na leitura (polling, µs):
+  **~0,1 a 0,25 ms**.
+- **USB:** um pacote OUT (125 µs) até o aparelho e um pacote IN (125 µs) de volta, mais o evento: **~0,25 a 0,4 ms**.
+- **Hardware da Quantum** (conversores DA e AD, buffers e filtros do aparelho): o resto, **~1,2 a 1,5 ms** (por subtração; é a maior fatia, **não** é nossa).
+- A variação entre rodadas (1,81 contra 1,93 no mesmo lead) é de 1 pacote: a **fase** do fluxo (alinhamento OUT/IN/feedback a cada início) muda o total em
+  ±0,1 ms.
+
+**O que ainda é nosso e dá para cortar:** **quase nada**, no máximo ~0,1 a 0,25 ms. O IOC já é a cada pacote no tardio e a guarda já está no mínimo (1 pacote);
+a detecção por polling custa µs. O que sobra é o aparelho, medido contra o clock dele; para separar de verdade conversor e USB falta medir o conversor
+sem USB (osciloscópio) ou outra interface.
+
+### 13.2 As paradas de 12 a 49 ms "sem carga": artefato da troca de modo (corrigido)
+
+Os `gap_audio` de 12 a 49 ms apareciam em passos sem carga, apesar de 0 perdas dos cliques. Eram um **artefato de medida**: o intervalo era contado entre a última volta
+da thread de áudio no modo anterior e a primeira no novo, e nessa troca a thread estava **dormindo** (`ksleep(5)` do modo normal = até 10 ms, mais acordar e migrar
+para um core reservado). **Corrigido:** a primeira volta depois de `set_latency` não conta (`GAP_SKIP`). **Novo contador** `acima de 5 ms` (parada real da
+thread; `rig vivo` falha com `vivo_sem_gaps_5ms` se houver alguma). Antes da correção isso **não** indicava risco para o áudio contínuo; a medida real do
+contínuo é o `rig vivo` (20 s).
+
+### 13.3 A fome sob carga: causa real achada e corrigida (defeito do escalonador)
+
+O que os dados mostram, nas duas execuções: no passo `atual 2,25` e `tardio 2,5` o `gap_audio` foi **0 us** (a thread de áudio **não rodou nenhuma volta**: nenhum clique
+saiu) e no passo `tardio 1,5` o `gap_audio` foi de **30 s**. Esses 30 s são o tempo de vida dos dois `rig spin` (34 s): a thread de áudio ficou **sem CPU enquanto os `spin`
+existiram** e voltou quando terminaram. Os passos 1,0 e 0,5 vieram depois, com os `spin` já encerrados, e por isso "estáveis".
+
+**Causa:** em `src/task/mod.rs` (`switch`), a preferência de **afinidade** varria as threads de `cur+1` até `cur+n`, e o último candidato é a **própria thread atual**,
+que sempre "já rodou neste core". Um processo que nunca cede a CPU (`rig spin`) ganhava sempre a preferência de afinidade e **nenhuma thread pronta que tivesse
+rodado por último em OUTRO core** era escolhida nesse core: a thread de áudio, ao deixar de ser rt no fim de um passo (`audio_latency(0)`), passa a competir nos cores 0 e 1
+com os `spin`, e como ela rodara por último no core 2 ou 3, **nunca** era escolhida. Fome determinística, que dura enquanto o hog existir.
+
+**Correção:** o laço de afinidade agora vai de `cur+1` a `cur+n-1` (exclui a atual), cai no "qualquer outra pronta" e só então na atual (`src/task/mod.rs`). A thread atual
+passa a ser a **última** opção; a rotação é justa.
+
+**Reprodução e teste de regressão (QEMU, sem hardware):** o aparelho falso do QEMU (`rigk_fake`) ganhou a mesma troca de rt da thread de áudio real; com o escalonador **antigo**
+o `rig lead carga` reproduziu a mesma assinatura (tardio 2,5 e 1,5 `NADA VOLTOU`/perdas, e os últimos passos estáveis) e com o **novo** todos os passos tardios ficaram estáveis.
+Automatizado em **`scripts\qemu-lead-carga-test.ps1`** (imprime PASSOU ou FALHOU; **falha com o escalonador antigo e passa com o novo**; não toca no cartão).
+**Falta confirmar no Pi** (rodar `rig_carga2` de novo). Como o escalonador é compartilhado, a mudança vale para todo o sistema (a rotação passa a ser justa quando há mais
+threads prontas que cores); os testes de outras sessões que dependiam de afinidade devem continuar iguais, mas só o Pi mostra.
+
+### 13.4 Modo atual não monotônico
+
+Sem urgência (o tardio é o padrão): coerente com o limite de profundidade de fila de ~18 a 19 pacotes (§12.1).

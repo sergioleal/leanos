@@ -229,6 +229,8 @@ pub struct Measure {
     /// uma parada longa da thread (descalonada, sem CPU) esvazia a fila e perde cliques sem gerar erro.
     pub max_gap_us: u32,
     pub big_gaps: u32,
+    /// Voltas da thread de audio acima de 5 ms durante a rodada.
+    pub gaps5: u32,
 }
 
 /// Mede `rounds` cliques (como `loopback`) e devolve os numeros. Liga e desliga o modo de baixa latencia sozinho.
@@ -301,6 +303,7 @@ pub fn loopback_measure(arg: u32, rounds: usize, keep_rt: bool) -> Measure {
         let t = audio_info(&mut ibuf);
         m.max_gap_us = num_after(t, "maior intervalo entre voltas ") as u32;
         m.big_gaps = num_after(t, "acima de 20 ms: ") as u32;
+        m.gaps5 = num_after(t, "acima de 5 ms: ") as u32;
         (num_after(t, "erros "), num_after(t, "underruns "))
     };
     audio_latency(0);

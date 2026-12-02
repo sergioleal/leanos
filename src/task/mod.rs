@@ -273,10 +273,15 @@ impl Scheduler {
         };
         // Afinidade suave: prefere uma thread que já rodou neste core (menos migração e cache quente);
         // se não há nenhuma, pega qualquer pronta (um core ocioso nunca deixa thread esperando).
-        let next = (1..=n)
+        // ATENCAO: a thread ATUAL fica por ultimo (1..n exclui `cur`, que e so a ultima opcao). Antes o laco ia ate `n` e a
+        // atual (que sempre "ja rodou neste core") ganhava a preferencia de afinidade: uma thread pronta que ultima rodou em
+        // OUTRO core (ex.: a thread de audio ao deixar de ser rt) nunca era escolhida enquanto um processo que nao cede a CPU
+        // (`rig spin`) ocupasse este core: fome de dezenas de segundos (docs/AUDIO.md §13).
+        let next = (1..n)
             .map(|k| (cur + k) % n)
             .find(|&i| eligible(i) && self.threads[i].last_core == core)
-            .or_else(|| (1..=n).map(|k| (cur + k) % n).find(|&i| eligible(i)))
+            .or_else(|| (1..n).map(|k| (cur + k) % n).find(|&i| eligible(i)))
+            .or_else(|| eligible(cur).then_some(cur))
             .unwrap_or_else(|| {
                 self.threads.iter().position(|t| t.idle_core == Some(core)).expect("core sem idle")
             });

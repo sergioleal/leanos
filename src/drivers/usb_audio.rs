@@ -655,6 +655,8 @@ pub fn set_latency(arg: u32) {
     // as estatisticas de intervalo da thread de audio valem para a rodada que comeca agora (o `audio info` as mostra)
     MAX_GAP_US.store(0, Relaxed);
     BIG_GAPS.store(0, Relaxed);
+    GAPS_5MS.store(0, Relaxed);
+    GAP_SKIP.store(1, Relaxed);
     if lead_us == 0 {
         LEAD_PACKETS.store(464, Relaxed);
         LOW_LAT.store(0, Relaxed);
@@ -674,6 +676,11 @@ pub fn set_latency(arg: u32) {
 }
 pub static MAX_GAP_US: AtomicU32 = AtomicU32::new(0);
 pub static BIG_GAPS: AtomicU32 = AtomicU32::new(0);
+/// Voltas da thread de audio que passaram de 5 ms (parada real da thread; o fluxo continuo nao deveria ter nenhuma).
+pub static GAPS_5MS: AtomicU32 = AtomicU32::new(0);
+/// Ao trocar o modo (`set_latency`) a thread estava dormindo no modo normal (ksleep de ate 10 ms): a PRIMEIRA volta depois da
+/// troca nao conta como intervalo (era um artefato de 12 a 49 ms nos resultados).
+pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
 
 /// Coloca quadros estereo (L, R, L, R...) na fila. Devolve quantos QUADROS coube.
 pub fn pcm_write(src: &[i32]) -> usize {
@@ -727,7 +734,7 @@ pub fn status() -> String {
     }
     let fb = FB_VALUE.load(Relaxed);
     let mut s = format!(
-        "audio: saida ativa a {} Hz, {}\n  quadros tocados {}, de silencio {} (fila vazia)\n  fila: {} quadros livres\n  feedback: {} leituras, ultimo {}.{:03} amostras/microquadro ({} Hz)\n  eventos {}, erros {} (ultimo codigo {}), underruns {}, adiantamento {} pacotes\n  thread USB: maior intervalo entre voltas {} us, voltas acima de 20 ms: {}\n",
+        "audio: saida ativa a {} Hz, {}\n  quadros tocados {}, de silencio {} (fila vazia)\n  fila: {} quadros livres\n  feedback: {} leituras, ultimo {}.{:03} amostras/microquadro ({} Hz)\n  eventos {}, erros {} (ultimo codigo {}), underruns {}, adiantamento {} pacotes\n  thread USB: maior intervalo entre voltas {} us, voltas acima de 20 ms: {}, acima de 5 ms: {}\n",
         RATE.load(Relaxed),
         if low_latency() { format!("BAIXA LATENCIA{} (adiantamento {} us)", if late() { " TARDIA" } else { "" }, lead_packets() * 125) } else { String::from("modo normal (58 ms)") },
         PLAYED.load(Relaxed),
@@ -744,6 +751,7 @@ pub fn status() -> String {
         LEAD.load(Relaxed),
         MAX_GAP_US.load(Relaxed),
         BIG_GAPS.load(Relaxed),
+        GAPS_5MS.load(Relaxed),
     );
     s.push_str(&format!("  taxas aceitas pelo clock: {}\n", rates_text()));
     let md = LATE_MIN_DEPTH.load(Relaxed);

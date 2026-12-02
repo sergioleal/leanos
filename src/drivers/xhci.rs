@@ -458,11 +458,17 @@ impl AudioStream {
         let now = timer::uptime_us();
         if self.last_feed_us != 0 {
             let gap = (now - self.last_feed_us) as u32;
-            if gap > usb_audio::MAX_GAP_US.load(Relaxed) {
-                usb_audio::MAX_GAP_US.store(gap, Relaxed);
-            }
-            if gap > 20_000 {
-                usb_audio::BIG_GAPS.fetch_add(1, Relaxed);
+            // a primeira volta depois de trocar o modo nao conta (a thread acabara de acordar do sono do modo normal)
+            if usb_audio::GAP_SKIP.swap(0, Relaxed) == 0 {
+                if gap > usb_audio::MAX_GAP_US.load(Relaxed) {
+                    usb_audio::MAX_GAP_US.store(gap, Relaxed);
+                }
+                if gap > 20_000 {
+                    usb_audio::BIG_GAPS.fetch_add(1, Relaxed);
+                }
+                if gap > 5_000 {
+                    usb_audio::GAPS_5MS.fetch_add(1, Relaxed);
+                }
             }
         }
         self.last_feed_us = now;
