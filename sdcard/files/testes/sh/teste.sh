@@ -63,6 +63,23 @@ ckeq dados_rm_sumiu 1 "$(test -e $W/a/b/d.txt; echo $?)"
 ck dados_rm_r "rm -r $W/a"
 ckeq dados_rm_r_sumiu 1 "$(test -e $W/a; echo $?)"
 
+# --- rm -r com muitos arquivos de nome longo (a listagem do kernel cabe em ~45 nomes por vez)
+ck dados_muitos_mkdir mkdir $W/many
+for I in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 do echo x > $W/many/arquivo_com_nome_bem_longo_numero_a$I.txt
+for I in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 do echo x > $W/many/arquivo_com_nome_bem_longo_numero_b$I.txt
+ck dados_muitos_criados "test -f $W/many/arquivo_com_nome_bem_longo_numero_b59.txt"
+ck dados_muitos_rm_r "rm -r $W/many"
+ckeq dados_muitos_sumiu 1 "$(test -e $W/many; echo $?)"
+
+# --- mv e cp sobre arquivo existente substituem o destino
+echo A > $W/s1.txt
+echo B > $W/s2.txt
+ck dados_mv_sobre_existente "mv $W/s1.txt $W/s2.txt"
+ckeq dados_mv_substituiu A "$(cat $W/s2.txt)"
+echo C > $W/s3.txt
+ck dados_cp_sobre_existente "cp $W/s3.txt $W/s2.txt"
+ckeq dados_cp_substituiu C "$(cat $W/s2.txt)"
+
 # --- script com argumentos e exit
 write $W/s1.sh 'echo $1-$2-$#'
 ckeq source_argumentos x-y-2 "$(source $W/s1.sh x y)"

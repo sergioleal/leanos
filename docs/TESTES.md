@@ -55,8 +55,9 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
   apaga o `resultado.txt` antigo, roda `timeout $TS_LIMITE source /testes/<nome>/teste.sh /dados/testes/<nome>` (`TS_LIMITE`
   padrão 60 s: o shell corta o roteiro — `sleep`, `for`, programa de `/bin` — e segue) e, se não houver `resultado.txt`,
   grava `RESULTADO <nome> FALHA 0/0` + `FALHA roteiro: roteiro_ausente|nao_gravou_resultado (codigo N, limite S s)`.
+- **A lista é o plano da rodada** (definido pela sessão gestora ao montar o pacote; o usuário sempre roda só `source /testes.sh`): uma sessão por linha, `sessao` ou `sessao args...` (os args vão ao `teste.sh` depois de `$1`, até 7); linhas vazias e `#` são ignoradas. O `resumo.txt` traz no topo `pacote:` e `plano:` (o conteúdo da lista).
 - **Cada execução começa com a pasta da sessão limpa**: o `um.sh` move `/dados/testes/<sessao>` para `/dados/testes/<sessao>.ant` (substitui a
-  anterior) e cria a pasta vazia; os roteiros não precisam limpar restos nem ser tolerantes a eles. O `.ant` serve para comparar com a execução anterior.
+  anterior) e cria a pasta vazia; os roteiros não precisam limpar restos nem ser tolerantes a eles (o `rm -r` do shell repete a listagem até esvaziar: pastas com centenas de arquivos). O `.ant` serve para comparar com a execução anterior.
 - **Cada sessão roda sozinha**: `source /testes/um.sh <sessao>` funciona direto (o `um.sh` define `TS_LIMITE` = 60 se faltar e cria `/dados/testes`);
   o `/testes.sh` só repete isso para a lista. O `qemu-testes-test.ps1` confere esse caso.
 - `resumo.txt`: `pacote: <o /pacote.txt>`, `atualizado: <hora>` e uma linha por sessão da lista que já tem resultado:

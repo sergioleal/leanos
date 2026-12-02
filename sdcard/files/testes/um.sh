@@ -1,4 +1,4 @@
-# /testes/um.sh SESSAO: roda o roteiro de UMA sessao (chamado pelo /testes.sh). Protege contra roteiro ausente ou travado.
+# /testes/um.sh SESSAO [args]: roda o roteiro de UMA sessao (chamado pelo /testes.sh). Protege contra roteiro ausente ou travado.
 # Roda sozinho: source /testes/um.sh <sessao>  (o /testes.sh so chama este script uma vez por sessao da lista)
 test x$TS_LIMITE = x && TS_LIMITE=60
 test -d /dados || echo "ERRO: /dados nao esta montado (particao DADOS)"
@@ -17,7 +17,7 @@ mkdir $TS_DIR
 echo "=== teste: $TS_NOME ==="
 TS_MOTIVO=nao_gravou_resultado
 test -f /testes/$TS_NOME/teste.sh || TS_MOTIVO=roteiro_ausente
-test -f /testes/$TS_NOME/teste.sh && timeout $TS_LIMITE source /testes/$TS_NOME/teste.sh $TS_DIR
+test -f /testes/$TS_NOME/teste.sh && timeout $TS_LIMITE source /testes/$TS_NOME/teste.sh $TS_DIR $2 $3 $4 $5 $6 $7 $8
 TS_RC=$?
 TS_OK=0
 test -f $TS_DIR/resultado.txt && TS_OK=1

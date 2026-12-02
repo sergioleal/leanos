@@ -48,6 +48,7 @@ X=$(cat /pacote.txt)       $(comando) = o que o comando INTERNO imprime (quebras
 N=$((N+1))  $((2+3*4))     contas com inteiros: + - * / % e parênteses; nomes de variável valem o número que guardam
 head [N] ARQ               as N primeiras linhas (padrão 1)
 grep [-c|-q|-v] TEXTO ARQ  linhas que têm o texto (-c conta, -q silencioso, -v as que NÃO têm); sucesso se achou
+eachline VAR ARQ cmd       roda cmd para cada linha útil de ARQ (sem vazias nem #): VAR = 1a palavra, VAR_ARGS = o resto
 timeout S cmd              corta o programa, o script ou o `for` depois de S segundos (aceita 0.5); código 124
 drain                      descarta o que estiver na fila do teclado
 ```

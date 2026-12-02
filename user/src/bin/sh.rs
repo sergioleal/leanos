@@ -40,11 +40,11 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 49] = [
+const BUILTINS: [&str; 50] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
     "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
-    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain",
+    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline",
 ];
 
 #[derive(Clone, Copy)]
@@ -219,7 +219,7 @@ fn redraw_tail(line: &Text<LINE>, pos: usize, extra: usize) {
 
 /// Separa `comando > arquivo` / `comando >> arquivo` (fora de aspas). Retorna (comando, Some((append, arquivo))).
 fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
-    if seg.trim_start().starts_with("for ") {
+    if is_loop(seg) {
         return (seg, None);
     }
     let b = seg.as_bytes();
@@ -312,6 +312,12 @@ fn valid_name(n: &str) -> bool {
         && it.all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
+
+/// `for ...` e `eachline ...` levam a linha inteira (o corpo é expandido a cada volta).
+fn is_loop(s: &str) -> bool {
+    let t = s.trim_start();
+    t.starts_with("for ") || t.starts_with("eachline ")
+}
 
 /// `i` está logo depois de `$(`: devolve a posição depois do `)` que fecha (ou o fim do texto).
 fn skip_paren(b: &[u8], mut i: usize) -> usize {
@@ -407,7 +413,7 @@ fn ar_sum(b: &[u8], i: &mut usize) -> Option<i64> {
 /// Pega o próximo comando simples (até `;`, `&&` ou `||` fora de aspas). Retorna (comando, o que o
 /// liga ao seguinte, resto). Um `for` leva a linha inteira (o corpo dele pode ter `;`).
 fn split_command(s: &str) -> (&str, Op, &str) {
-    if s.trim_start().starts_with("for ") {
+    if is_loop(s) {
         return (s, Op::End, "");
     }
     let b = s.as_bytes();
@@ -950,7 +956,7 @@ impl Shell {
             };
             if run && !seg.trim().is_empty() {
                 // `$(cmd)` e `$((conta))` viram o resultado antes de partir em `>` e de expandir.
-                let seg_s = if seg.contains("$(") && !seg.trim_start().starts_with("for ") {
+                let seg_s = if seg.contains("$(") && !is_loop(seg) {
                     self.subst(seg)
                 } else {
                     Text::<256>::from_str(seg)
@@ -1074,6 +1080,9 @@ impl Shell {
     fn run_simple(&mut self, cmdline: &str, background: bool) -> Flow {
         if cmdline.starts_with("for ") {
             return self.do_for(cmdline);
+        }
+        if cmdline.starts_with("eachline ") {
+            return self.do_eachline(cmdline);
         }
         let x = self.expand(cmdline);
         let line = x.as_str().trim();
@@ -1709,24 +1718,40 @@ impl Shell {
         }
     }
 
-    /// Apaga uma pasta e tudo dentro dela.
+    /// Apaga uma pasta e tudo dentro dela. A listagem cabe em 2 KiB (~45 nomes): repete até esvaziar.
     fn rm_tree(&self, path: &str, depth: usize) -> bool {
         if depth > DEPTH_MAX {
             println!("rm: pastas aninhadas demais");
             return false;
         }
         if let Some((_, true)) = ulib::fs::stat(path) {
-            let mut buf = [0u8; 2048];
-            let Some(list) = ulib::fs::list(path, &mut buf) else { return false };
-            for line in list.lines() {
-                let Some((name, _)) = line.split_once('\t') else { continue };
-                let child = alloc_join(path, name.trim_end_matches('/'));
-                if !self.rm_tree(child.as_str(), depth + 1) {
-                    return false;
+            loop {
+                let mut buf = [0u8; 2048];
+                let Some(list) = ulib::fs::list(path, &mut buf) else { return false };
+                let mut removed = 0;
+                for line in list.lines() {
+                    let Some((name, _)) = line.split_once('\t') else { continue };
+                    if name == "." || name == ".." || name.is_empty() {
+                        continue;
+                    }
+                    let child = alloc_join(path, name.trim_end_matches('/'));
+                    if !self.rm_tree(child.as_str(), depth + 1) {
+                        println!("rm: nao consegui apagar {}", child.as_str());
+                        return false;
+                    }
+                    removed += 1;
+                }
+                if removed == 0 {
+                    break;
                 }
             }
         }
-        ulib::fs::remove(path)
+        let ok = ulib::fs::remove(path);
+        if !ok {
+            let mut e = [0u8; 96];
+            println!("rm: {path}: {}", ulib::fs::error(&mut e));
+        }
+        ok
     }
 
     /// `set` sem argumentos lista as variáveis; `set NOME=valor` cria uma.
@@ -1812,6 +1837,58 @@ impl Shell {
         let mut flow = Flow::Next;
         for w in words.as_str().split_whitespace() {
             self.set_var(var, w);
+            if let Flow::Exit(c) = self.execute_line(body) {
+                flow = Flow::Exit(c);
+                break;
+            }
+        }
+        self.depth -= 1;
+        flow
+    }
+
+    /// `eachline VAR ARQ comando`: roda o comando para cada linha útil de ARQ (sem vazias nem `#`). VAR = a primeira
+    /// palavra da linha e VAR_ARGS = o resto (até 1 KiB de arquivo). O comando é expandido a cada volta.
+    fn do_eachline(&mut self, cmdline: &str) -> Flow {
+        let usage = |sh: &mut Shell| {
+            println!("uso: eachline VAR ARQUIVO comando");
+            sh.status = 1;
+            Flow::Next
+        };
+        let mut it = cmdline[9..].trim_start().splitn(3, ' ');
+        let (Some(var), Some(file), Some(body)) = (it.next(), it.next(), it.next()) else { return usage(self) };
+        if !valid_name(var) || var.len() > 7 {
+            println!("eachline: nome de variavel invalido (ate 7 letras)");
+            self.status = 1;
+            return Flow::Next;
+        }
+        if self.depth >= DEPTH_MAX {
+            println!("eachline: aninhado demais");
+            self.status = 1;
+            return Flow::Next;
+        }
+        let file = self.expand(file);
+        let path = self.resolve(file.as_str());
+        // Um buffer por nível (estático: a pilha do app tem 64 KiB e os scripts aninham até 8 níveis).
+        static mut EACH: [[u8; 1024]; DEPTH_MAX] = [[0; 1024]; DEPTH_MAX];
+        let buf = unsafe { &mut (*(&raw mut EACH))[self.depth] };
+        let Some(n) = ulib::read_file(path.as_str(), buf) else {
+            println!("eachline: {}: arquivo nao encontrado", path.as_str());
+            self.status = 1;
+            return Flow::Next;
+        };
+        let text = core::str::from_utf8(&buf[..n]).unwrap_or("");
+        let mut args_name = Text::<12>::from_str(var);
+        args_name.push_str("_ARGS");
+        self.depth += 1;
+        let mut flow = Flow::Next;
+        for raw in text.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (first, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            self.set_var(var, first);
+            self.set_var(args_name.as_str(), rest.trim());
             if let Flow::Exit(c) = self.execute_line(body) {
                 flow = Flow::Exit(c);
                 break;

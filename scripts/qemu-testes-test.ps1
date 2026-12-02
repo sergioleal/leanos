@@ -15,7 +15,8 @@ Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "sh`nnaoexiste`ntrava`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs alfa beta`ntrava`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "echo RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
 $init = @'
 mkdir /testes
@@ -23,6 +24,8 @@ mkdir /testes/sh
 mkdir /testes/trava
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
+mkdir /testes/args
+cp /x_args.sh /testes/args/teste.sh
 cp /x_resumo.sh /testes/resumo.sh
 cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
@@ -38,6 +41,8 @@ echo ==RESUMO==
 cat /dados/testes/resumo.txt
 echo ==TRAVA==
 cat /dados/testes/trava/resultado.txt
+echo ==ARGS==
+cat /dados/testes/args/resultado.txt
 echo ==NAOEXISTE==
 cat /dados/testes/naoexiste/resultado.txt
 echo velho > /dados/testes/sh/resto.txt
@@ -88,6 +93,9 @@ if ($res -notmatch 'ANT-TEM-RESTO') { Write-Host "  FALTA  execucao anterior gua
 $direto = $res.Substring($res.IndexOf('==DIRETO=='))
 if ($direto -notmatch 'limite 60 s') { Write-Host "  FALTA  um.sh direto (sem TS_LIMITE) deveria usar o padrao 60 s"; $bad++ }
 if ($direto -notmatch '(?m)^RESULTADO naoexiste FALHA 0/0') { Write-Host "  FALTA  um.sh direto: resumo.txt sem a linha da sessao"; $bad++ }
+if ($res -notmatch 'INFO args: alfa beta') { Write-Host "  FALTA  sessao com argumentos (args alfa beta) nao recebeu ""alfa beta"""; $bad++ }
+if ($res -notmatch '(?m)^plano: .*sh naoexiste args alfa beta trava') { Write-Host "  FALTA  plano da rodada no topo do resumo"; $bad++ }
+if ($res -match '(?m)^plano: .*#') { Write-Host "  FALHA  comentario no plano do resumo"; $bad++ }
 if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cortou o roteiro travado"; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."
