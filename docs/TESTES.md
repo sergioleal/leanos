@@ -107,7 +107,8 @@ placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo 
   alguns ms (principalmente em WISP). Por isso o `ping_gateway` é o **mínimo de 4 pings** (`INFO ping_rtts` traz min/max e
   quantas respostas) e dá para medir uma referência numa LAN gigabit: `netdemo selftest $1 ping=IP_DO_PC` grava
   `INFO ping_referencia`. A espera do teste gira com `yield_now` (o `sleep` só acorda a cada tick de 10 ms).
-  **O PC do usuário não serve de referência:** está em outra rede (Wi-Fi, 192.168.0.x por DHCP) e o Pi fica em
-  192.168.1.0/24 atrás do roteador (NAT/WISP); um ping ao PC passaria por roteador, NAT e Wi-Fi e não isola nada. Por isso
-  o `teste.sh` **não** passa `ping=`; a medida útil é o mínimo de 4 pings ao gateway (`ping_rtts`).
+  **Referência (2026-12-02):** o PC do usuário foi ligado por cabo ao MESMO switch gigabit (192.168.1.102, DHCP do roteador,
+  firewall liberando só o ping de 192.168.1.0/24). O plano da rodada põe `rede ping=192.168.1.102` em `/testes/lista.txt`; o
+  `teste.sh` repassa `$2 $3 $4` ao `netdemo selftest`, que grava `INFO ping_referencia` (mín/máx). Se o PC não responder (IP
+  mudou, firewall) é só INFO (0/4 respostas), nunca FALHA. (Antes o PC estava no Wi-Fi, em outra rede, e não servia de referência.)
 - No QEMU `virt` o mesmo roteiro roda com `scripts/qemu-net-test.ps1` (servidor HTTP no PC, `http=10.0.2.2:8089/`).
