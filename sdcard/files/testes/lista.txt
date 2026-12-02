@@ -1,3 +1,2 @@
-# Plano da rodada (definido pela gestora): so round trip: repetibilidade (2a execucao do soak de 30 min) com o ganho da entrada 1 um pouco acima, para margem >= 6 dB sobre o limiar
-rig_soak_curto limite=150
-rig_soak2 min=30 limite=2000
+# Plano da rodada (definido pela gestora): mapa das portas USB com o D6 (o usuario pluga o D6 em cada porta fisica durante ~50 s, comecando pela ao lado do power e apertando uma tecla em cada)
+usb_portas
