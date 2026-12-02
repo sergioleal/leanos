@@ -750,3 +750,26 @@ da thread **funciona com o tick desligado** (o aparelho falso devolve o clique).
 2. **`audio-info.txt` na pasta do soak:** o `audio info` antes e depois da pré-verificação e no fim do teste.
 3. **A/B do tick:** `rig soak ... tick=on` mantém o tick ligado no core 3 (o `audio_latency` ganhou o bit 30). **`rig_soak_tick`** (2 min, tick ligado) contra **`rig_soak_curto`** (2 min, tick desligado) separa B: se o curto sem tick perde todos os cliques com o cabo bom e o curto com tick não, o
    tick desligado é a regressão (e o `tick=on` vira o padrão); se os dois perderem, a causa é cabo/ganho ou outra coisa, e a pré-verificação mostra os picos por canal.
+
+## 21. Regressão do soak de 30 min: o que o código mostra e a instrumentação de NÍVEL (margem sobre o limiar)
+
+**Fato novo (usuário):** no #0079 o cabo Main 1 → entrada 1 estava ligado, o **ganho da entrada estava totalmente no mínimo** (igual ao dos testes que funcionaram), mesma porta USB e nada mexido entre o #0074 e o #0079. A hipótese do cabo está descartada e o ganho no mínimo
+pode deixar o clique de retorno **perto do limiar de detecção (-42,9 dBFS = 60 000 de 8 388 607)**.
+
+**Diff do kernel entre o #0074 (`5f536ec`) e o #0079 (`8ff9440`)** (comando `git diff 5f536ec..8ff9440 -- src`): só `timer.rs` (`tick_off`/`tick_on`), `usb.rs` (as chama ao fixar/soltar o core 3) e contadores do `usb_audio.rs`/`xhci.rs` (eventos de gap, `GAP_SKIP`); **`audio_soak.rs` não mudou** nesse intervalo. Nada toca o anel de captura, o event ring ou o feedback. A medida dentro da
+thread continua funcionando com o tick desligado no QEMU. **Não achei, por leitura, o que quebra o retorno do clique**, e a causa pode estar no **nível** (não no driver): o clique perdido com `escrita->saida_submetida 2 us` sai, e o retorno pode estar abaixo do limiar. Falta o dado de nível; é o que o próximo pacote mede.
+
+### 21.1 O que passa a ser medido (no `rig soak`, `rig lead` e `audio lat`)
+
+- **Pico do clique que voltou** (mínimo e máximo, em contagens de 24 bits e em dBFS; `dBFS = 20·log10(contagem/8 388 607)`, aproximado por log2 com erro < 0,1 dB) e o **ruído de fundo da entrada 1 sem clique** (a captura entre cliques, só 20 ms depois do clique anterior; no `audio lat`/`rig lead`, 10 ms de captura antes de cada clique).
+  Para o clique **perdido**, o maior pico visto na janela de espera (`perdido_pico`): se ele estiver bem acima do ruído mas abaixo do limiar, é **sinal fraco**; se for do tamanho do ruído, é **sem sinal**.
+- **Margem** = pico do clique mais fraco − limiar, em dB (e sobre o ruído). Entra na linha `RESUMO` do `rig lead` e do `audio lat` (`pico a..b dBFS (n..m) ruido X dBFS (n) margem M dB`), nas linhas por minuto do `soak.txt` (`pico_min`, `ruido`) e no `RESUMO GLOBAL` (`pico_min`, `ruido_max`, `limiar`, `margem`).
+- **Pré-verificação do soak (~4 s a 7 s):** imprime o **pico por canal da entrada** e distingue: `FALHA soak_captura_parada` (nenhum pacote de captura novo: regressão do driver), `FALHA soak_deteccao` (pico ≥ 20% mas sem clique detectado), `MANUAL sinal_fraco` (o clique volta mas abaixo do limiar, mesmo adaptado: suba o ganho), `MANUAL cabo` (sem sinal: cabo). Se algum clique volta, `INFO soak_margem`; **se a margem for < 6 dB**, `MANUAL ganho` (suba o ganho da entrada 1; cada +6 dB dobra o nível).
+- **Limiar adaptativo:** se na pré-verificação nenhum clique volta mas o pico visto é > 3× o ruído e < limiar (sinal fraco), o soak **baixa o limiar** para **metade do pico visto (nunca abaixo de 4× o ruído)**, repete a pré-verificação e **registra o limiar usado** (`INFO soak_nivel ... ADAPTADO`). **Diferença declarada:** a latência passa a ser o instante em que o clique cruza esse limiar, alguns µs **antes** do que cruzaria -42,9 dBFS (a subida do clique leva dezenas de µs); por isso o resultado informa o limiar. O limiar padrão continua -42,9 dBFS.
+- **`rig soak ... limiar=N`** força o limiar inicial (teste); `tick=on` mantém o tick no core 3 (A/B, §20).
+- **Validado só no QEMU** (aparelho falso: pico -2,9 dBFS, ruído -120 dBFS; o caminho adaptativo exercitado com `limiar=7000000`: limiar baixado para 3 000 000 e a pré-verificação passou). A função `dbfs` confere (6 000 000 → -2,9 dBFS).
+
+### 21.2 O que a próxima rodada responde
+
+`rig_soak_curto` e `rig_soak_tick` (2 min cada): a pré-verificação mostra o **pico do clique, o ruído e a margem** de cada um e o `soak.txt` traz os mesmos números por minuto. Casos: (1) pico bem acima do limiar nos dois e perde só um: o tick desligado é a regressão;
+(2) pico perto do limiar nos dois (margem < 6 dB): o nível é o problema (suba o ganho ou use o limiar adaptativo) e nenhum kernel mudou; (3) pico baixo no soak e alto no outro: algo no soak (ordem, carga) reduz o sinal.

@@ -1263,8 +1263,13 @@ fn resumo_line(m: &ulib::audio::Measure) -> String {
         return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}, gap_audio {} us (>5ms: {}, >20ms: {})", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns, m.max_gap_us, m.gaps5, m.big_gaps);
     }
     let ms = |us: u32| us as f32 / 1000.0;
+    let nivel = if m.pk_min > 0 || m.noise > 0 {
+        format!(", pico {:.1}..{:.1} dBFS ({}..{}) ruido {:.1} dBFS ({}) margem {:.1} dB sobre o limiar de -42.9 dBFS", ulib::audio::dbfs(m.pk_min), ulib::audio::dbfs(m.pk_max), m.pk_min, m.pk_max, ulib::audio::dbfs(m.noise), m.noise, ulib::audio::dbfs(m.pk_min) - ulib::audio::dbfs(60_000))
+    } else {
+        String::new()
+    };
     format!(
-        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}, gap_audio {} us (>5ms: {}, >20ms: {})",
+        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}, gap_audio {} us (>5ms: {}, >20ms: {}){nivel}",
         ms3(m.eff_us),
         ms(m.med),
         ms(m.min),
@@ -1854,14 +1859,35 @@ fn soak(out: &str, extra: &[String]) {
     // PRE-VERIFICACAO do loopback (~6 s): 10+ cliques antes de gastar os minutos; distingue "sem retorno por cabo/ganho" de
     // "captura parada" e de "deteccao com sinal presente" (regressao)
     let packets = |t: &str| -> u64 { t.find("entrada: ").map(|i| t[i + 9..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))).unwrap_or(0) };
-    let _ = ulib::audio_info(&mut ib); // zera os picos da captura
-    let info0 = ulib::audio_info(&mut ib).to_string();
-    ulib::audio_soak_ctl(0, 100); // 1 clique a cada 100 ms
-    ulib::sleep(3500);
-    let mut pbuf = vec![0u8; 512];
-    let pw = ulib::audio_soak_text(2, &mut pbuf).to_string();
-    let info1 = ulib::audio_info(&mut ib).to_string();
-    ulib::audio_soak_ctl(1, 0);
+    // limiar: 60 000 (-42,9 dBFS, o mesmo do audio lat); se o sinal estiver FRACO (clique perdido mas acima do ruido), o soak o BAIXA
+    // (metade do pico visto, nunca abaixo de 4x o ruido) e diz isso: a margem sobre o limiar importa (ganho da entrada no minimo).
+    // `limiar=N`: limiar inicial em contagens (so para teste: forca o caminho do limiar adaptativo)
+    let mut thr: u32 = extra.iter().find_map(|a| a.strip_prefix("limiar=")).and_then(|v| v.parse().ok()).unwrap_or(60_000u32);
+    let mut adaptado = false;
+    let mut info0 = String::new();
+    let mut info1 = String::new();
+    let mut pw = String::new();
+    for attempt in 0..2 {
+        ulib::audio_soak_ctl(6, thr as u64);
+        let _ = ulib::audio_info(&mut ib); // zera os picos da captura
+        info0 = ulib::audio_info(&mut ib).to_string();
+        ulib::audio_soak_ctl(0, 100); // 1 clique a cada 100 ms
+        ulib::sleep(3500);
+        let mut pbuf = vec![0u8; 512];
+        pw = ulib::audio_soak_text(2, &mut pbuf).to_string();
+        info1 = ulib::audio_info(&mut ib).to_string();
+        ulib::audio_soak_ctl(1, 0);
+        if kv(&pw, "n") > 0 || attempt == 1 {
+            break;
+        }
+        let (lostpk, noise) = (kv(&pw, "perdido_pico"), kv(&pw, "ruido"));
+        if lostpk > noise * 3 && lostpk < thr as u64 {
+            thr = ((lostpk / 2).max(noise * 4).max(200)) as u32;
+            adaptado = true;
+            continue;
+        }
+        break;
+    }
     let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n").as_bytes());
     let (pn, plost) = (kv(&pw, "n"), kv(&pw, "perdidos"));
     let (pk0, pk1) = (packets(&info0), packets(&info1));
@@ -1876,15 +1902,26 @@ fn soak(out: &str, extra: &[String]) {
         }
     }
     let peaks = if peaks.is_empty() { String::from("sem sinal de captura") } else { peaks.trim_end().to_string() };
+    let (pkmin, pkmax, noise, lostpk) = (kv(&pw, "pk_min") as u32, kv(&pw, "pk_max") as u32, kv(&pw, "ruido") as u32, kv(&pw, "perdido_pico") as u32);
+    let db = ulib::audio::dbfs;
     res.info("soak_preverif", &format!("{pn} cliques voltaram, {plost} perdidos; pacotes de captura +{} (de {pk0} para {pk1}); pico da entrada por canal: {peaks}; tick no core 3: {}", pk1.saturating_sub(pk0), if keep_tick { "LIGADO (tick=on)" } else { "desligado" }));
-    if pn == 0 {
+    res.info("soak_nivel", &format!("ruido de fundo max {noise} ({:.1} dBFS); clique que voltou: pico min {pkmin} ({:.1} dBFS) max {pkmax} ({:.1} dBFS); clique perdido: pico max {lostpk} ({:.1} dBFS); limiar {thr} ({:.1} dBFS){}", db(noise), db(pkmin), db(pkmax), db(lostpk), db(thr), if adaptado { " ADAPTADO (sinal fraco): a latencia mede o instante em que o clique passa por este limiar, ate alguns us antes que a -42,9 dBFS" } else { "" }));
+    if pn > 0 {
+        let margem = db(pkmin) - db(thr);
+        res.info("soak_margem", &format!("margem do clique mais fraco sobre o limiar: {margem:.1} dB; sobre o ruido: {:.1} dB", db(pkmin) - db(noise)));
+        if margem < 6.0 {
+            res.manual("ganho", &format!("sinal perto do limiar (margem {margem:.1} dB < 6 dB): suba um pouco o ganho da entrada 1 (cada +6 dB dobra o nivel) ou o volume da saida; o teste segue com limiar {thr}"));
+        }
+    } else {
         let alive = pk1 > pk0 + 50;
         if !alive {
             res.fail("soak_captura_parada", "nenhum pacote de captura novo na pre-verificacao: a captura parou (REGRESSAO do driver/xHCI, nao o cabo)");
         } else if maxpeak >= 20 {
             res.fail("soak_deteccao", &format!("a entrada teve pico de {maxpeak}% mas nenhum clique foi detectado: REGRESSAO da deteccao (limiar/canal)"));
+        } else if lostpk as u64 > noise as u64 * 3 {
+            res.manual("sinal_fraco", &format!("o clique volta MUITO fraco: pico {lostpk} ({:.1} dBFS), {:.1} dB acima do ruido ({noise}, {:.1} dBFS), abaixo do limiar {thr} ({:.1} dBFS) e nem o limiar adaptado detectou: suba o ganho da entrada 1 e o volume da saida", db(lostpk), db(lostpk) - db(noise), db(noise), db(thr)));
         } else {
-            res.manual("cabo", &format!("nenhum clique voltou na pre-verificacao e a entrada ficou sem sinal ({peaks}): confira o cabo Main 1 -> entrada 1, o ganho e o volume (a captura esta VIVA: nao e regressao)"));
+            res.manual("cabo", &format!("nenhum clique voltou e a entrada ficou SEM SINAL (pico do canal 0 {lostpk} = {:.1} dBFS, ruido {noise}; por canal: {peaks}): confira o cabo Main 1 -> entrada 1; a captura esta VIVA, nao e regressao", db(lostpk)));
         }
         res.info("soak", "abortado cedo (pre-verificacao): nenhum minuto foi gasto");
         ulib::audio_latency(0);
@@ -1892,6 +1929,7 @@ fn soak(out: &str, extra: &[String]) {
         println!("fim.");
         return;
     }
+    ulib::audio_soak_ctl(6, thr as u64); // o limiar (padrao ou adaptado) vale para o teste inteiro
     let mut pids = [0u64; 3];
     for p in pids.iter_mut() {
         *p = ulib::spawn("/bin/rig", &format!("spin {}", total_s + 25)).unwrap_or(0);
@@ -1916,11 +1954,13 @@ fn soak(out: &str, extra: &[String]) {
         max_jit = max_jit.max(jit);
         mins_done = m;
         let line = format!(
-            "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={}",
+            "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ruido={:.1}dBFS",
             kv(&w, "erros"),
             kv(&w, "underruns"),
             kv(&w, "gap_max"),
-            kv(&w, "gaps5")
+            kv(&w, "gaps5"),
+            ulib::audio::dbfs(kv(&w, "pk_min") as u32),
+            ulib::audio::dbfs(kv(&w, "ruido") as u32)
         );
         println!("{line}");
         lines.push(line);
@@ -1969,7 +2009,8 @@ fn soak(out: &str, extra: &[String]) {
             text.push_str(l);
             text.push('\n');
         }
-        text.push_str(&format!("# RESUMO GLOBAL: n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us p999={p999}us max_global={max_g}us (clique #{max_seq}, minuto {max_min}) acima_3ms={big} erros={} underruns={} gap_max={}us gaps5={}\n", kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5")));
+        let (gpk, gnz) = (kv(&all, "pk_min") as u32, kv(&all, "ruido") as u32);
+        text.push_str(&format!("# RESUMO GLOBAL: n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us p999={p999}us max_global={max_g}us (clique #{max_seq}, minuto {max_min}) acima_3ms={big} erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ({gpk}) ruido_max={:.1}dBFS ({gnz}) limiar={:.1}dBFS ({}) margem={:.1}dB\n", kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"), ulib::audio::dbfs(gpk), ulib::audio::dbfs(gnz), ulib::audio::dbfs(kv(&all, "limiar") as u32), kv(&all, "limiar"), ulib::audio::dbfs(gpk) - ulib::audio::dbfs(kv(&all, "limiar") as u32)));
         for l in ext.lines().filter(|l| l.starts_with("grande ")) {
             text.push_str(&format!("# {l}\n"));
         }
@@ -2022,6 +2063,9 @@ fn measure_kernel(arg: u32, clicks: usize) -> ulib::audio::Measure {
         max_gap_us: kv(&w, "gap_max") as u32,
         big_gaps: 0,
         gaps5: kv(&w, "gaps5") as u32,
+        pk_min: kv(&w, "pk_min") as u32,
+        pk_max: kv(&w, "pk_max") as u32,
+        noise: kv(&w, "ruido") as u32,
     }
 }
 

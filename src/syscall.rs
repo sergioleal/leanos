@@ -166,6 +166,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::stop();
                 f.x[0] = 0;
             }
+            6 => {
+                crate::drivers::audio_soak::set_threshold(a[1] as u32);
+                f.x[0] = 0;
+            }
             op @ 2..=5 => {
                 let t = crate::drivers::audio_soak::text((op - 2) as u32);
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);

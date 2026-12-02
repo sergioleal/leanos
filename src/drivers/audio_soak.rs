@@ -23,7 +23,22 @@ pub const REC: usize = 1024;
 /// Histograma de latencias: 320 baldes de 25 us (0 a 8 ms; acima disso cai no ultimo).
 pub const BUCKET_US: u64 = 25;
 pub const BUCKETS: usize = 320;
-const THRESHOLD: i32 = 60_000;
+/// Limiar de deteccao (de 8388607; 60 000 = -43 dBFS, como o `audio lat`); o `rig soak` o baixa se o sinal estiver fraco (op 6).
+static THR: AtomicU32 = AtomicU32::new(60_000);
+/// Niveis (contagens de 24 bits no canal 0): pico do clique que VOLTOU (min/max), pico mais alto visto num clique PERDIDO e pico do
+/// ruido de fundo (captura entre cliques, sem clique). Janela e total; a margem sobre o limiar sai daqui.
+static WIN_PKMIN: AtomicU32 = AtomicU32::new(u32::MAX);
+static WIN_PKMAX: AtomicU32 = AtomicU32::new(0);
+static WIN_NOISE: AtomicU32 = AtomicU32::new(0);
+static WIN_LOSTPK: AtomicU32 = AtomicU32::new(0);
+static ALL_PKMIN: AtomicU32 = AtomicU32::new(u32::MAX);
+static ALL_PKMAX: AtomicU32 = AtomicU32::new(0);
+static ALL_NOISE: AtomicU32 = AtomicU32::new(0);
+static ALL_LOSTPK: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_threshold(v: u32) {
+    THR.store(v.clamp(50, 8_388_607), Relaxed);
+}
 
 pub struct Rec {
     seq: AtomicU32,
@@ -92,6 +107,11 @@ pub fn start(interval_ms: u32) {
     }
     BIG_N.store(0, Relaxed);
     START_US.store(timer::uptime_us(), Relaxed);
+    for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK, &ALL_PKMAX, &ALL_NOISE, &ALL_LOSTPK] {
+        v.store(0, Relaxed);
+    }
+    WIN_PKMIN.store(u32::MAX, Relaxed);
+    ALL_PKMIN.store(u32::MAX, Relaxed);
     WIN_MIN.store(u32::MAX, Relaxed);
     ALL_MIN.store(u32::MAX, Relaxed);
     let (e, u) = (ua::ERRORS.load(Relaxed), ua::UNDERRUN.load(Relaxed));
@@ -147,16 +167,27 @@ pub fn text(op: u32) -> alloc::string::String {
             } else {
                 (ALL_GAP_MAX.load(Relaxed), ALL_GAPS5.load(Relaxed))
             };
+            let (pkmin, pkmax, noise, lostpk) = if win {
+                (WIN_PKMIN.load(Relaxed), WIN_PKMAX.load(Relaxed), WIN_NOISE.load(Relaxed), WIN_LOSTPK.load(Relaxed))
+            } else {
+                (ALL_PKMIN.load(Relaxed), ALL_PKMAX.load(Relaxed), ALL_NOISE.load(Relaxed), ALL_LOSTPK.load(Relaxed))
+            };
             let s = format!(
-                "n={n} perdidos={lost} min={} p50={} p99={} max={} erros={} underruns={} gap_max={gap} gaps5={gaps5}",
+                "n={n} perdidos={lost} min={} p50={} p99={} max={} erros={} underruns={} gap_max={gap} gaps5={gaps5} pk_min={} pk_max={pkmax} ruido={noise} perdido_pico={lostpk} limiar={}",
                 if n == 0 { 0 } else { mn },
                 percentile(h, n, 500),
                 percentile(h, n, 990),
                 mx,
                 e.saturating_sub(e0),
                 u.saturating_sub(u0),
+                if pkmin == u32::MAX { 0 } else { pkmin },
+                THR.load(Relaxed),
             );
             if win {
+                for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK] {
+                    v.store(0, Relaxed);
+                }
+                WIN_PKMIN.store(u32::MAX, Relaxed);
                 // acumula o gap da janela no total e zera a janela
                 ALL_GAP_MAX.fetch_max(ua::MAX_GAP_US.load(Relaxed), Relaxed);
                 ALL_GAPS5.fetch_add(ua::GAPS_5MS.load(Relaxed), Relaxed);
@@ -241,11 +272,21 @@ pub struct SoakEngine {
     t0: u64,
     cur: usize,
     submitted: bool,
+    /// Maior |canal 0| visto desde a escrita do clique (a janela inteira de espera, mesmo sem deteccao).
+    peak: i32,
+    /// Ruido de fundo: maior |canal 0| lido entre cliques (a partir de 20 ms depois do fim do clique anterior).
+    noise_acc: i32,
+    noise_last: i32,
+    quiet_from: u64,
+    /// Detectado: instante da deteccao e latencia; o motor segue lendo por 3 ms para achar o PICO do clique.
+    det: bool,
+    det_at: u64,
+    lat_us: u32,
 }
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0 }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
@@ -258,10 +299,20 @@ impl SoakEngine {
         let now = timer::counter();
         if self.phase == 0 {
             if now < self.next {
+                // entre cliques: le a captura SEM clique para medir o ruido de fundo (so depois de 20 ms de silencio)
+                let mut rd = [0i32; 256];
+                let n = ua::cap_read(&mut rd);
+                if now >= self.quiet_from {
+                    for i in 0..n {
+                        self.noise_acc = self.noise_acc.max(rd[2 * i].abs());
+                    }
+                }
                 return;
             }
             let mut rd = [0i32; 256];
             while ua::cap_read(&mut rd) > 0 {} // drena a captura antes do clique (como o audio lat)
+            self.noise_last = self.noise_acc;
+            self.noise_acc = 0;
             let click = [6_000_000i32; 96];
             let seq = SEQ.load(Relaxed);
             self.cur = seq as usize % REC;
@@ -275,6 +326,8 @@ impl SoakEngine {
             r.td.store(0, Relaxed);
             SEQ.store(seq + 1, Relaxed);
             self.next = self.t0 + INTERVAL_US.load(Relaxed) as u64 * f / 1_000_000;
+            self.peak = 0;
+            self.det = false;
             if ua::pcm_write(&click) < 48 {
                 self.finish(false, 0);
                 return;
@@ -288,25 +341,46 @@ impl SoakEngine {
             r.ts.store(timer::counter(), Relaxed);
             self.submitted = true;
         }
+        let thr = THR.load(Relaxed) as i32;
         let mut rd = [0i32; 256];
         let n = ua::cap_read(&mut rd);
         for i in 0..n {
-            if rd[2 * i].abs() > THRESHOLD {
+            let v = rd[2 * i].abs();
+            self.peak = self.peak.max(v);
+            if !self.det && v > thr {
                 let td = timer::counter();
                 r.tc.store(ua::CAP_LAST_PUSH.load(Relaxed), Relaxed);
                 r.td.store(td, Relaxed);
-                let us = (td - self.t0) * 1_000_000 / f;
-                self.finish(true, us as u32);
-                return;
+                self.det = true;
+                self.det_at = td;
+                self.lat_us = ((td - self.t0) * 1_000_000 / f) as u32;
             }
         }
-        if now - self.t0 > f / 2 {
+        // detectado: continua 3 ms so para medir o pico do clique (o clique tem 1 ms); a latencia ja esta fixada
+        if self.det && now - self.det_at > f * 3 / 1000 {
+            self.finish(true, self.lat_us);
+            return;
+        }
+        if !self.det && now - self.t0 > f / 2 {
             self.finish(false, 0);
         }
     }
 
     fn finish(&mut self, ok: bool, us: u32) {
         RECS[self.cur].res.store(if ok { 1 } else { 2 }, Relaxed);
+        self.quiet_from = timer::counter() + timer::frequency().max(1) / 50; // o ruido so conta 20 ms depois
+        let (pk, nz) = (self.peak as u32, self.noise_last as u32);
+        WIN_NOISE.fetch_max(nz, Relaxed);
+        ALL_NOISE.fetch_max(nz, Relaxed);
+        if ok {
+            WIN_PKMIN.fetch_min(pk, Relaxed);
+            ALL_PKMIN.fetch_min(pk, Relaxed);
+            WIN_PKMAX.fetch_max(pk, Relaxed);
+            ALL_PKMAX.fetch_max(pk, Relaxed);
+        } else {
+            WIN_LOSTPK.fetch_max(pk, Relaxed);
+            ALL_LOSTPK.fetch_max(pk, Relaxed);
+        }
         if ok {
             H_WIN[bucket(us as u64)].fetch_add(1, Relaxed);
             H_ALL[bucket(us as u64)].fetch_add(1, Relaxed);
