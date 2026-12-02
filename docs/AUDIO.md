@@ -951,3 +951,7 @@ Observação do gestor registrada: no contínuo os degraus são de 375 us (3 mic
 ### 25.8 Travamento do pacote #0118 e correcao (#0120)
 
 Hipotese principal: depois do reinicio o `setup_audio` reaproveitava os MESMOS blocos de DMA (anel de eventos/ERST da interrupter 1); com o mesmo ERSTBA o xHC nao reinicia o anel de eventos, entao nao chegam eventos de audio e nada sai. Correcoes: (1) `dma::free_owner` agora devolve os blocos com uma geracao de atraso (PENDING -> FREE), de modo que dois `setup_audio` seguidos nunca recebem os mesmos enderecos; (2) a op 10 mostra `etapa=` (1 detach, 2 reset da porta, 3 enumeracao, 4 pronto); (3) `rig inicios` grava `etapa.txt` antes de cada reinicio, espera no maximo 12 s e, se travar, escreve "inicio N: travou em <etapa>" em inicios.txt/resultado.txt e termina limpo. Nao reproduzivel no QEMU (sem Quantum): so compilacao verificada.
+
+### 25.9 Reinicio LEVE do fluxo (padrao do `rig inicios`) — #0123
+
+Decisao do usuario: a Quantum fica plugada, entao reset de porta/hotplug sai da fila (continua disponivel com `reset=porta`). `restart_audio_light` (xhci.rs) reinicia na MESMA enumeracao: Stop Endpoint dos 3 endpoints de audio -> SET_INTERFACE alt 0 -> zera os 3 aneis e Set TR Dequeue Pointer (DCS=1) -> esvazia o anel de eventos 1 -> SET_CUR da taxa -> SET_INTERFACE alt N -> `started=false` (a thread de audio refaz `start()`). Nao aloca nem devolve DMA (o uso do pool deve ficar constante; registrado a cada inicio). Op 9: arg 1 = reset da porta, outro = leve. Nao testado em hardware.

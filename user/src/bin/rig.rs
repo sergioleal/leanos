@@ -2324,11 +2324,11 @@ fn topo_info(res: &mut Res) {
 // ---- distribuicao dos patamares entre INICIOS do fluxo e SETTLE (`rig inicios`, docs/AUDIO.md §25) -------------------------------
 
 /// Pede o reinicio do fluxo (reset real da porta da interface de audio) e espera a interface voltar. `true` se voltou.
-fn reiniciar_fluxo() -> Result<(), String> {
+fn reiniciar_fluxo(porta: bool) -> Result<(), String> {
     let mut b = vec![0u8; 256];
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
     let (ok0, f0) = (kv(&s0, "reinicios_ok"), kv(&s0, "reinicios_falha"));
-    ulib::audio_soak_ctl(9, 0);
+    ulib::audio_soak_ctl(9, porta as u64);
     let t0 = ulib::uptime_ms();
     while ulib::uptime_ms() - t0 < 12_000 {
         ulib::sleep(100);
@@ -2394,7 +2394,7 @@ fn dmf(a: u64, b: u64) -> i64 {
     if d >= 8192 { d - 16384 } else { d }
 }
 
-/// `rig inicios <pasta> [inicios=12] [seg=20] [settle=6]`: reinicia o fluxo da interface N vezes (reset real da porta) e, em CADA inicio, mede
+/// `rig inicios <pasta> [inicios=12] [seg=20] [settle=6]`: reinicia o fluxo da interface N vezes (por padrao reinicio LEVE alt 0 -> alt N; reset=porta faz o reset real) e, em CADA inicio, mede
 /// o patamar com o clique alinhado E, no mesmo inicio, no modo continuo (`seg` s cada), junto com a instrumentacao do inicio do fluxo
 /// (MFINDEX da captura e da saida, ocupacao das filas, anel de eventos, feedback no inicio e depois). A tabela mostra cada patamar como
 /// degrau inteiro de 125 us + resido sobre o minimo do metodo, e agrupa os degraus por cada variavel de inicio (docs/AUDIO.md §25.6).
@@ -2404,6 +2404,7 @@ fn inicios(out: &str, extra: &[String]) {
     let n = geti("inicios=", 12).clamp(2, 40);
     let seg = geti("seg=", 20).clamp(5, 120);
     let m = geti("settle=", 6).min(20);
+    let porta = extra.iter().any(|a| a == "reset=porta"); // padrao: reinicio LEVE (alt 0 -> alt N, mesma enumeracao); reset=porta faz o reset real da porta
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
@@ -2428,7 +2429,7 @@ fn inicios(out: &str, extra: &[String]) {
     let arg = 125 | ulib::audio::LATE_FLAG;
     let total_s = n * (2 * seg + 12) + m * 70 + 60;
     println!("rig inicios: {n} inicios, em cada um {seg} s de clique alinhado + {seg} s de continuo; depois {m} ensaios de SETTLE; 3 processos de carga");
-    res.info("inicios_config", &format!("{n} inicios; por inicio {seg} s de clique alinhado e {seg} s de continuo; settle {m} ensaios; carga 3 spins"));
+    res.info("inicios_config", &format!("{n} inicios; por inicio {seg} s de clique alinhado e {seg} s de continuo; settle {m} ensaios; carga 3 spins; reinicio {}", if porta { "por RESET DA PORTA" } else { "LEVE (alt 0 -> alt N, sem reset)" }));
     let mut pids = [0u64; 3];
     for p in pids.iter_mut() {
         *p = ulib::spawn("/bin/rig", &format!("spin {total_s}")).unwrap_or(0);
@@ -2439,7 +2440,7 @@ fn inicios(out: &str, extra: &[String]) {
     let mut sb = vec![0u8; 512];
     for k in 1..=n {
         let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
-        let rr = if k > 1 { reiniciar_fluxo() } else { Ok(()) };
+        let rr = if k > 1 { reiniciar_fluxo(porta) } else { Ok(()) };
         if let Err(e) = rr {
             let l = format!("inicio {k}: travou em {e}; parando a tabela");
             let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("{l}\n").as_bytes());
@@ -2567,7 +2568,7 @@ fn inicios(out: &str, extra: &[String]) {
             let mut got = false;
             while tries < 8 && ulib::uptime_ms() - t_ini < 1_000_000 {
                 tries += 1;
-                if let Err(er) = reiniciar_fluxo() {
+                if let Err(er) = reiniciar_fluxo(porta) {
                     let l = format!("settle {e}: travou em {er}");
                     println!("{l}");
                     txt.push_str(&l);

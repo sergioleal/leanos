@@ -153,13 +153,14 @@ pub fn has_input_devices() -> bool {
 pub extern "C" fn poll_thread(_: usize) {
     task::spawn_kernel("audio", audio_thread, 0);
     loop {
-        let restart = super::usb_audio::RESTART_REQ.swap(0, core::sync::atomic::Ordering::Relaxed) != 0;
+        let restart_kind = super::usb_audio::RESTART_REQ.swap(0, core::sync::atomic::Ordering::Relaxed); // 1 = reset da porta, 2 = reinicio leve
+        let restart = restart_kind != 0;
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 // pedido do `rig soak_inicios`: reinicia o fluxo de audio (reset real da porta + enumeracao de novo)
                 if restart && x.has_audio_stream() {
                     let t0 = crate::arch::timer::uptime_us();
-                    match x.restart_audio() {
+                    match if restart_kind == 1 { x.restart_audio() } else { x.restart_audio_light() } {
                         Ok(()) => {
                             super::usb_audio::RESTART_OK.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
                         }

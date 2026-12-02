@@ -40,6 +40,8 @@ const TRB_CONFIGURE_EP: u32 = 12;
 const TRB_EVALUATE_CTX: u32 = 13;
 const TRB_DISABLE_SLOT: u32 = 10;
 const TRB_NOOP_CMD: u32 = 23;
+const TRB_STOP_ENDPOINT: u32 = 15;
+const TRB_SET_TR_DEQUEUE: u32 = 16;
 const EV_TRANSFER: u32 = 32;
 const EV_CMD_COMPLETE: u32 = 33;
 
@@ -156,6 +158,15 @@ impl Ring {
             write_volatile(link, Trb { param: base as u64 + dma_off, status: 0, control: (TRB_LINK << 10) | (1 << 1) })
         };
         Self { base, size, enqueue: 0, cycle: 1 }
+    }
+
+    /// Zera a fila e volta ao inicio (so com o endpoint PARADO no xHC): todos os TRBs viram "invalidos" e o ciclo recomeca em 1.
+    fn reset(&mut self, dma_off: u64) {
+        unsafe { core::ptr::write_bytes(self.base as *mut u8, 0, self.size * 16) };
+        let link = (self.base + (self.size - 1) * 16) as *mut Trb;
+        unsafe { write_volatile(link, Trb { param: self.base as u64 + dma_off, status: 0, control: (TRB_LINK << 10) | (1 << 1) }) };
+        self.enqueue = 0;
+        self.cycle = 1;
     }
 
     /// Coloca um TRB na fila. O bit de ciclo é escrito por último: só então a
@@ -367,6 +378,13 @@ struct AudioStream {
     cur_slot: u64,
     cur_off: usize,
     cur_active: bool,
+    /// Para o REINICIO LEVE (`restart_audio_light`): copia do anel do endpoint 0, buffer de controle, clock, taxa e (interface, alt).
+    ep0: Option<Ring>,
+    cbuf: usize,
+    clock_idx: u16,
+    rate: u32,
+    p_alt: (u8, u8),
+    c_alt: Option<(u8, u8)>,
 }
 
 impl AudioStream {
@@ -953,6 +971,94 @@ impl Xhci {
         }
     }
 
+    /// REINICIO LEVE do fluxo, na MESMA enumeracao (sem resetar a porta nem derrubar o dispositivo): para os endpoints de audio no xHC,
+    /// SET_INTERFACE alt 0, zera os aneis e aponta o dequeue de volta ao inicio, refaz a taxa, SET_INTERFACE alt N e deixa a thread de
+    /// audio recomecar do zero (`started = false`). Nao aloca nem devolve nenhum bloco de DMA (uso do pool constante).
+    pub fn restart_audio_light(&mut self) -> Result<(), String> {
+        use core::sync::atomic::Ordering::Relaxed;
+        let db = self.db;
+        let mut s = AUDIO.lock(|a| if a.as_ref().is_some_and(|s| s.db == db) { a.take() } else { None }).ok_or_else(|| String::from("sem fluxo de audio neste controlador"))?;
+        usb_audio::ACTIVE.store(0, Relaxed);
+        usb_audio::RESTART_STEP.store(1, Relaxed);
+        let r = self.restart_light_inner(&mut s);
+        // devolve o fluxo (mesmo se falhou: o proximo pedido tenta de novo)
+        let has_cap = s.cap.is_some();
+        AUDIO.lock(|a| *a = Some(s));
+        usb_audio::ACTIVE.store(1, Relaxed);
+        usb_audio::CAP_ACTIVE.store(has_cap as u32, Relaxed);
+        r?;
+        usb_audio::RESTART_STEP.store(4, Relaxed);
+        Ok(())
+    }
+
+    fn restart_light_inner(&mut self, s: &mut AudioStream) -> Result<(), String> {
+        use core::sync::atomic::Ordering::Relaxed;
+        let slot = s.slot;
+        let mut ep0 = s.ep0.take().ok_or_else(|| String::from("sem copia do endpoint 0 (reinicio leve indisponivel)"))?;
+        let r = (|| -> Result<(), String> {
+            // 1) para os endpoints de audio no xHC (erro "ja parado" e ignorado)
+            let mut dcis = alloc::vec![s.out_dci, s.fb_dci];
+            if let Some(c) = s.cap.as_ref() {
+                dcis.push(c.dci);
+            }
+            for &d in &dcis {
+                let _ = self.command(Trb { control: (TRB_STOP_ENDPOINT << 10) | (d << 16) | (slot << 24), ..Default::default() });
+            }
+            usb_audio::RESTART_STEP.store(2, Relaxed);
+            // 2) o aparelho volta para a alternativa 0 (sem fluxo)
+            let _ = self.control(slot, &mut ep0, 0x01, 0x0B, 0, s.p_alt.0 as u16, 0, 0);
+            if let Some((i, _)) = s.c_alt {
+                let _ = self.control(slot, &mut ep0, 0x01, 0x0B, 0, i as u16, 0, 0);
+            }
+            // 3) zera os aneis e aponta o dequeue para o inicio de cada um (endpoints parados)
+            let off = self.dma_off;
+            s.out_ring.reset(off);
+            s.fb_ring.reset(off);
+            if let Some(c) = s.cap.as_mut() {
+                c.ring.reset(off);
+            }
+            let mut rings: Vec<(u32, u64)> = alloc::vec![(s.out_dci, s.out_bus), (s.fb_dci, s.fb_bus)];
+            if let Some(c) = s.cap.as_ref() {
+                rings.push((c.dci, c.bus));
+            }
+            for (d, bus) in rings {
+                self.command(Trb { param: bus | 1, status: 0, control: (TRB_SET_TR_DEQUEUE << 10) | (d << 16) | (slot << 24) }).map_err(|e| format!("Set TR Dequeue (dci {d}): {e}"))?;
+            }
+            usb_audio::RESTART_STEP.store(3, Relaxed);
+            // 4) esvazia o anel de eventos do audio (restos dos TDs interrompidos) e avisa o xHC
+            while s.ev.pop().is_some() {}
+            w64(s.ir + 0x18, (s.ev.dequeue_addr() + s.dma_off) | (1 << 3));
+            // 5) taxa de novo e alternativa de streaming
+            for (i, b) in s.rate.to_le_bytes().iter().enumerate() {
+                unsafe { write_volatile((s.cbuf + i) as *mut u8, *b) };
+            }
+            let _ = self.control(slot, &mut ep0, 0x21, 0x01, 0x0100, s.clock_idx, s.cbuf, 4);
+            self.control(slot, &mut ep0, 0x01, 0x0B, s.p_alt.1 as u16, s.p_alt.0 as u16, 0, 0).map_err(|e| format!("SET_INTERFACE: {e}"))?;
+            if let Some((i, a)) = s.c_alt {
+                self.control(slot, &mut ep0, 0x01, 0x0B, a as u16, i as u16, 0, 0).map_err(|e| format!("SET_INTERFACE da captura: {e}"))?;
+            }
+            Ok(())
+        })();
+        s.ep0 = Some(ep0);
+        r?;
+        // 6) estado do fluxo do zero: a thread de audio refaz tudo em `start()`
+        s.pushed = 0;
+        s.done = 0;
+        s.fb_pushed = 0;
+        s.fb = s.nominal;
+        s.acc = 0;
+        s.last_feed_us = 0;
+        s.started = false;
+        s.slot_n = [0; AUDIO_OUT_RING];
+        s.cur_slot = 0;
+        s.cur_off = 0;
+        s.cur_active = false;
+        if let Some(c) = s.cap.as_mut() {
+            c.pushed = 0;
+        }
+        Ok(())
+    }
+
     pub fn scan_ports(&mut self) {
         for port in 1..=self.max_ports {
             let reg = self.port_reg(port);
@@ -1229,6 +1335,13 @@ impl Xhci {
                 Err(e) => super::usb::log(format!("audio: nao consegui ligar a saida: {e}")),
             }
             usb_audio::PLACE.lock(|pl| *pl = String::from(place));
+            // guarda uma copia do estado do anel do endpoint 0 para o reinicio leve (o audio nao usa mais o ep0 daqui em diante)
+            let ep0_copy = Ring { base: ep0.base, size: ep0.size, enqueue: ep0.enqueue, cycle: ep0.cycle };
+            AUDIO.lock(|a| {
+                if let Some(s) = a.as_mut().filter(|s| s.slot == slot && s.db == self.db) {
+                    s.ep0 = Some(ep0_copy);
+                }
+            });
             dev.audio_info.push(format!("audio-diag: taxa em uso {} Hz; taxas aceitas pelo clock: {}", usb_audio::RATE.load(core::sync::atomic::Ordering::Relaxed), usb_audio::rates_text()));
         }
         let is_deck = vid == deck_d6::VID && pid == deck_d6::PID;
@@ -1451,6 +1564,12 @@ impl Xhci {
             cur_slot: 0,
             cur_off: 0,
             cur_active: false,
+            ep0: None,
+            cbuf: buf,
+            clock_idx: idx,
+            rate,
+            p_alt: (p.iface, p.alt),
+            c_alt: cap.map(|c| (c.iface, c.alt)),
         };
         if let (Some(c), Some(ring)) = (cap, cap_ring) {
             let slot_len = (c.in_mps as usize + 63) & !63;
