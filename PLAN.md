@@ -416,8 +416,10 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   adaptadores USB, TLS/HTTPS, compartilhar a concessão DHCP entre apps.
   **Resultado no Pi 500 (2026-11-29, só com o switch):** a GEM responde (MID 0x70109, relógio do RP1 já ligado); o PHY
   só respondeu depois de pulsar **ETH_RST_N = GPIO 32 do RP1** (o driver faz isso sozinho); PHY BCM54213PE id
-  0x600d84a2; **link 1000 Mb/s full** com o switch (BMSR 0x796d, GBSR 0x2800). Ainda sem validar: envio/recebimento
-  de quadros e o DHCP (precisa de um servidor DHCP: MR3020 em modo WISP + switch).
+  0x600d84a2; **link 1000 Mb/s full** com o switch (BMSR 0x796d, GBSR 0x2800). 
+  **Pacote #0042 (2026-12-02, com roteador DHCP): VALIDADO de ponta a ponta no Pi 500** — `RESULTADO rede OK 14/14`:
+  DHCP (~7 s, 192.168.1.101/24), tx/rx de quadros, ping no gateway, TCP, UDP, DNS e GET HTTP 200; o roteiro
+  `testes/rede/teste.sh` (`netdemo selftest`) roda sozinho. Falta: 10/100 Mb/s (relógio do RGMII), adaptadores USB, TLS.
 - **R2.13 Shell e fc mais completos, relógio e testes em fases** (2026-11-30, QEMU ok; falta o Pi real): o shell
   edita no meio da linha (cursor sem apagar no console: SO/SI + `\x10`/`\x11`), tem `>`/`>>` para comandos internos
   (`ulib::redirect`), `jobs`/`wait`/`fg` (`ulib::util::try_wait`) e `date`; relógio por software (`src/clock.rs`,

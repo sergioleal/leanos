@@ -93,6 +93,9 @@ placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo 
   `http_get` (internet: sem ela ficam INFO), duração. `MANUAL`: `cabo` (sem link em 10 s) e `servidor_dhcp` (nenhum DHCP em 15 s).
 - **Sem cabo / sem servidor** (por exemplo só o switch): resultado `OK` com INFO/MANUAL, nunca FALHA. Com cabo e DHCP, uma falha em
   `tx_quadros` ou `ping_gateway` mostra problema do driver.
-- **Estado do driver do Pi (2026-12-01):** GEM, PHY e link gigabit confirmados; **envio e recebimento de quadros ainda não
-  foram validados no aparelho** (é isto que o primeiro `tx_quadros`/`rx_quadros`/`dhcp` no Pi vai dizer).
+- **Estado do driver do Pi (2026-12-02): VALIDADO no aparelho** (pacote #0042, `RESULTADO rede OK 14/14`): GEM (MID 0x70109),
+  PHY BCM54213PE (id 0x600d84a2), link 1000 Mb/s full, DHCP (~7 s), envio e recebimento de quadros, ping no gateway, TCP,
+  UDP, DNS e GET HTTP. (A 1ª e a 2ª execuções reais deram falso FALHA/INFO por um bug do texto, cortado em 96 bytes na
+  `/lib/net`; corrigido no #0041. O ping medido em 20 ms era só a granularidade do `sleep(10)` do teste; agora o teste gira
+  com `yield_now` e mede o tempo real.)
 - No QEMU `virt` o mesmo roteiro roda com `scripts/qemu-net-test.ps1` (servidor HTTP no PC, `http=10.0.2.2:8089/`).

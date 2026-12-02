@@ -341,6 +341,8 @@ extern "C" fn info(buf: *mut u8, len: usize) -> usize {
     match s.ip {
         Some(ip) => {
             let _ = writeln!(out, "ip={ip}");
+            // A pilha não tem IP fixo nem de reserva: o endereço só pode vir do DHCP.
+            let _ = writeln!(out, "ip_origem=dhcp");
         }
         None => {
             let _ = writeln!(out, "ip=aguardando DHCP");

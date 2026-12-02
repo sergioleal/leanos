@@ -467,6 +467,21 @@ fn wait_until(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool
     }
 }
 
+/// Como `wait_until`, mas SEM dormir: cede a CPU (`yield_now`) e consulta a pilha o mais rápido possível. Serve
+/// para medir tempos curtos: `sleep(10)` só acorda a cada tick do escalonador (10 ms), e o ping no gateway
+/// aparecia como 20 ms numa LAN gigabit (só granularidade da espera, não latência do driver).
+fn spin_until(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> u64 {
+    let t0 = ulib::uptime_ms();
+    loop {
+        net.poll();
+        let el = ulib::uptime_ms() - t0;
+        if done(net) || el >= max_ms {
+            return el;
+        }
+        ulib::yield_now();
+    }
+}
+
 /// GET HTTP não bloqueante: resolve, conecta, envia e lê. Retorna a linha de status ou o motivo da falha.
 fn http_get(net: &mut Net, host: &str, port: u16, path: &str, out: &mut [u8], got: &mut usize) -> Result<Text<96>, &'static str> {
     let ip = match parse_ipv4(host) {
@@ -622,6 +637,7 @@ fn selftest(dir: &str, http_arg: Option<&str>) {
             let _ = core::fmt::Write::write_fmt(&mut tmp, format_args!("{t_dhcp} ms"));
             r.ok("dhcp", tmp.as_str());
             r.info("ip", kv(info, "ip").unwrap_or("?"));
+            r.info("ip_origem", kv(info, "ip_origem").unwrap_or("?"));
             let mut nb = Text::<24>::new();
             let _ = core::fmt::Write::write_fmt(&mut nb, format_args!("{} bytes", info.len()));
             r.info("info_bytes_dhcp", nb.as_str());
@@ -660,7 +676,7 @@ fn selftest(dir: &str, http_arg: Option<&str>) {
         if let Some(gw) = kv(info, "gw").and_then(parse_ipv4) {
             if let Some(id) = net.ping_start(gw) {
                 let mut res = Ping::Pending;
-                wait_until(&mut net, 3500, |n| {
+                spin_until(&mut net, 3500, |n| {
                     res = n.ping_result(id);
                     res != Ping::Pending
                 });
