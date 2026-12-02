@@ -626,6 +626,13 @@ static LATE: AtomicU32 = AtomicU32::new(0);
 /// Bit 31 do argumento de `set_latency`: modo TARDIO (fila de pacotes sempre cheia de silencio; o audio e escrito
 /// por cima dos pacotes ainda nao enviados, `lead` pacotes depois do ultimo concluido).
 pub const LATE_FLAG: u32 = 0x8000_0000;
+/// Bit 30 do argumento de `set_latency`: MANTER o tick do timer ligado no core de audio (por padrao ele e desligado enquanto a thread
+/// esta fixada; esta opcao existe para separar, em medida, o efeito de desligar o tick: docs/AUDIO.md §20).
+pub const KEEP_TICK_FLAG: u32 = 0x4000_0000;
+static KEEP_TICK: AtomicU32 = AtomicU32::new(0);
+pub fn keep_tick() -> bool {
+    KEEP_TICK.load(Relaxed) != 0
+}
 /// Quantas vezes o cursor do modo tardio teve que pular porque a janela de escrita ja tinha passado (audio atrasado).
 pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
 /// Menor numero de pacotes em fila vistos no modo tardio (a fila nunca deveria esvaziar).
@@ -651,7 +658,8 @@ pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
 /// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
 /// de baixa latencia.
 pub fn set_latency(arg: u32) {
-    let lead_us = arg & !LATE_FLAG;
+    let lead_us = arg & !(LATE_FLAG | KEEP_TICK_FLAG);
+    KEEP_TICK.store((arg & KEEP_TICK_FLAG != 0) as u32, Relaxed);
     // as estatisticas de intervalo da thread de audio valem para a rodada que comeca agora (o `audio info` as mostra)
     MAX_GAP_US.store(0, Relaxed);
     BIG_GAPS.store(0, Relaxed);

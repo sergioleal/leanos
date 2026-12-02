@@ -733,3 +733,20 @@ Em RAM, sem alocação e sem travas no caminho crítico (escritor único: a thre
 - **Cliques acima de 3 ms**: contagem e, para os últimos 16, a latência, o clique, o minuto e o **maior `gap_audio` da janela naquele instante** (o gap do instante exato é aproximado pelo máximo da janela).
 - No `resultado.txt`: `INFO soak_p999`, `soak_max_global`, `soak_acima_3ms`, `soak_clique_grande`, `soak_top`; no **`soak.txt`**, uma linha **`# RESUMO GLOBAL`** ao final (n, perdidos, mín, P50, P99, P99,9, máximo global com clique e minuto, acima de 3 ms, erros,
   underruns, gap máximo) e as linhas dos cliques grandes. A topologia xHCI já vai no cabeçalho. Validado só no QEMU (aparelho falso; números sem valor).
+
+## 20. O soak de 30 min com 3600/3600 cliques perdidos: pré-verificação e o A/B do tick
+
+**O que os dados do #0079 dizem** (`rig_soak`, 30 min completos): **todos** os cliques perdidos (n=0 e 120 perdidos em **cada** minuto, a 2 cliques/s: é o tempo-limite de 500 ms por clique), erros 0, underruns 0, `gap_audio` máx 58 µs, rastreio
+`PERDIDO: escrita->saida_submetida 2 us, ->captura 0 us`. A thread de áudio e o xHCI estavam saudáveis; o clique **saiu** (a fila de PCM esvaziou em 2 µs) e **nada voltou**. O `soak_curto` do #0074 deu 301 cliques a ~5/s.
+
+**Hipótese A (cabo/ganho):** o cabo Main 1 → entrada 1 não estava ligado ou a entrada estava sem ganho. **Hipótese B (regressão):** a única mudança no caminho do áudio entre o #0074 e o #0079 é o **tick desligado no core 3** (`07dc402`; o resto foi
+interface do programa de teste). **Comparação do código:** `git diff b15b6f2..HEAD` no kernel mexe só em `timer.rs` (`tick_off`/`tick_on`), `usb.rs` (chama os dois ao fixar/soltar) e `audio_soak.rs`/`syscall.rs` (estatísticas). Nenhum toca o anel de captura, o event ring ou o feedback. No QEMU a medida dentro
+da thread **funciona com o tick desligado** (o aparelho falso devolve o clique). **Não achei regressão por leitura**, mas também **não dá para descartar B só por leitura**: o hardware real não foi testado com o tick desligado de outro jeito.
+
+**O que foi feito, para o próximo soak decidir sozinho:**
+1. **Pré-verificação do loopback (~6 s) antes dos minutos:** zera os picos da captura, liga a medida a 1 clique a cada 100 ms por 3,5 s e lê o resultado. Se **nenhum** clique voltou, o soak **aborta cedo** (nenhum minuto gasto, sem criar os 3 `spin`) e o resultado
+   **distingue**: `MANUAL cabo` (a captura está **viva**, pacotes novos, mas a entrada ficou **sem sinal**: cabo, ganho ou volume), `FALHA soak_captura_parada` (nenhum pacote de captura novo: **regressão** do driver/xHCI, não o cabo) ou `FALHA soak_deteccao` (a entrada teve pico ≥ 20% e mesmo assim nenhum
+   clique foi detectado: **regressão** da detecção). Registra `INFO soak_preverif` com cliques, perdidos, pacotes de captura (antes e depois) e o **pico da entrada por canal** (`c1=..% .. c6=..%`, ou "sem sinal de captura").
+2. **`audio-info.txt` na pasta do soak:** o `audio info` antes e depois da pré-verificação e no fim do teste.
+3. **A/B do tick:** `rig soak ... tick=on` mantém o tick ligado no core 3 (o `audio_latency` ganhou o bit 30). **`rig_soak_tick`** (2 min, tick ligado) contra **`rig_soak_curto`** (2 min, tick desligado) separa B: se o curto sem tick perde todos os cliques com o cabo bom e o curto com tick não, o
+   tick desligado é a regressão (e o `tick=on` vira o padrão); se os dois perderem, a causa é cabo/ganho ou outra coisa, e a pré-verificação mostra os picos por canal.

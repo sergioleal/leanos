@@ -190,7 +190,7 @@ pub extern "C" fn audio_thread(_: usize) {
             if low {
                 task::kpin_audio(true);
                 // ja no core 3 (a thread so e escalonada la): sem tick, o core nao entra mais no tratador de IRQ nem espera a trava do escalonador
-                if crate::arch::core_id() == 3 {
+                if crate::arch::core_id() == 3 && !super::usb_audio::keep_tick() {
                     crate::arch::timer::tick_off();
                 }
             } else {

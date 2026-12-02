@@ -68,6 +68,8 @@ fn num_after(text: &str, key: &str) -> u64 {
 
 /// Bit 31 do argumento de `audio_latency`: modo TARDIO (ver `usb_audio::LATE_FLAG` no kernel).
 pub const LATE_FLAG: u32 = 0x8000_0000;
+/// Bit 30: manter o tick ligado no core de audio (so para experimento).
+pub const KEEP_TICK_FLAG: u32 = 0x4000_0000;
 
 /// Mede a latencia "escrita -> leitura" com um cabo ligando a saida principal (L) a entrada 1 da
 /// interface: toca um clique, mede quanto tempo ate ele voltar pela captura. `arg` e o adiantamento da

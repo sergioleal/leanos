@@ -1846,8 +1846,52 @@ fn soak(out: &str, extra: &[String]) {
     }
     let total_s = mins * 60;
     println!("rig soak: {mins} min, lead 125 us (tardio), 3 processos de carga, medida dentro da thread de audio (core 3)");
-    ulib::audio_latency(125 | ulib::audio::LATE_FLAG);
+    // `tick=on`: mantem o tick ligado no core de audio (experimento: separa o efeito de desligar o tick)
+    let keep_tick = extra.iter().any(|a| a == "tick=on");
+    let arg = 125 | ulib::audio::LATE_FLAG | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 };
+    ulib::audio_latency(arg);
     ulib::sleep(500);
+    // PRE-VERIFICACAO do loopback (~6 s): 10+ cliques antes de gastar os minutos; distingue "sem retorno por cabo/ganho" de
+    // "captura parada" e de "deteccao com sinal presente" (regressao)
+    let packets = |t: &str| -> u64 { t.find("entrada: ").map(|i| t[i + 9..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))).unwrap_or(0) };
+    let _ = ulib::audio_info(&mut ib); // zera os picos da captura
+    let info0 = ulib::audio_info(&mut ib).to_string();
+    ulib::audio_soak_ctl(0, 100); // 1 clique a cada 100 ms
+    ulib::sleep(3500);
+    let mut pbuf = vec![0u8; 512];
+    let pw = ulib::audio_soak_text(2, &mut pbuf).to_string();
+    let info1 = ulib::audio_info(&mut ib).to_string();
+    ulib::audio_soak_ctl(1, 0);
+    let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n").as_bytes());
+    let (pn, plost) = (kv(&pw, "n"), kv(&pw, "perdidos"));
+    let (pk0, pk1) = (packets(&info0), packets(&info1));
+    let mut peaks = String::new();
+    let mut maxpeak = 0u64;
+    for c in 1..=6 {
+        let k = format!("c{c}=");
+        if let Some(i) = info1.find(&k) {
+            let v: u64 = info1[i + k.len()..].chars().take_while(|ch| ch.is_ascii_digit()).fold(0u64, |a, ch| a * 10 + (ch as u64 - '0' as u64));
+            maxpeak = maxpeak.max(v);
+            peaks.push_str(&format!("c{c}={v}% "));
+        }
+    }
+    let peaks = if peaks.is_empty() { String::from("sem sinal de captura") } else { peaks.trim_end().to_string() };
+    res.info("soak_preverif", &format!("{pn} cliques voltaram, {plost} perdidos; pacotes de captura +{} (de {pk0} para {pk1}); pico da entrada por canal: {peaks}; tick no core 3: {}", pk1.saturating_sub(pk0), if keep_tick { "LIGADO (tick=on)" } else { "desligado" }));
+    if pn == 0 {
+        let alive = pk1 > pk0 + 50;
+        if !alive {
+            res.fail("soak_captura_parada", "nenhum pacote de captura novo na pre-verificacao: a captura parou (REGRESSAO do driver/xHCI, nao o cabo)");
+        } else if maxpeak >= 20 {
+            res.fail("soak_deteccao", &format!("a entrada teve pico de {maxpeak}% mas nenhum clique foi detectado: REGRESSAO da deteccao (limiar/canal)"));
+        } else {
+            res.manual("cabo", &format!("nenhum clique voltou na pre-verificacao e a entrada ficou sem sinal ({peaks}): confira o cabo Main 1 -> entrada 1, o ganho e o volume (a captura esta VIVA: nao e regressao)"));
+        }
+        res.info("soak", "abortado cedo (pre-verificacao): nenhum minuto foi gasto");
+        ulib::audio_latency(0);
+        finish(res);
+        println!("fim.");
+        return;
+    }
     let mut pids = [0u64; 3];
     for p in pids.iter_mut() {
         *p = ulib::spawn("/bin/rig", &format!("spin {}", total_s + 25)).unwrap_or(0);
@@ -1894,6 +1938,7 @@ fn soak(out: &str, extra: &[String]) {
     let trace = ulib::audio_soak_text(4, &mut tb).to_string();
     let mut xb = vec![0u8; 1024];
     let ext = ulib::audio_soak_text(5, &mut xb).to_string(); // extremos globais: P99,9, maior latencia e o minuto, cliques > 3 ms
+    let info_fim = ulib::audio_info(&mut ib).to_string();
     ulib::audio_soak_ctl(1, 0);
     ulib::audio_latency(0);
     for p in pids {
@@ -1901,6 +1946,7 @@ fn soak(out: &str, extra: &[String]) {
             ulib::wait(p);
         }
     }
+    let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n# audio info NO FIM do soak ({mins_done} min)\n{info_fim}\n").as_bytes());
     // veredito contra a meta de aceite
     let (n, lost, mn, p50, p99, mx) = (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "min"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "max"));
     let (errs, unds, gap, gaps5) = (kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"));
