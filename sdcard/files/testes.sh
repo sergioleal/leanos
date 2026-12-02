@@ -4,10 +4,9 @@ test x$TS_LIMITE = x && TS_LIMITE=60
 test -d /dados || echo "ERRO: /dados nao esta montado (particao DADOS)"
 test -d /dados || exit 1
 test -d /dados/testes || mkdir /dados/testes
-echo "pacote: $(cat /pacote.txt)" > /dados/testes/resumo.txt
-echo "inicio: $(date)" >> /dados/testes/resumo.txt
+# o resumo.txt e refeito pelo um.sh a cada sessao (resumo.sh); aqui so garantimos que ele nao fica velho
+source /testes/resumo.sh
 for TS_N in $(cat /testes/lista.txt) do source /testes/um.sh $TS_N
-echo "fim: $(date)" >> /dados/testes/resumo.txt
 echo "=== resumo (/dados/testes/resumo.txt) ==="
 cat /dados/testes/resumo.txt
 exit 0

@@ -13,6 +13,7 @@ New-Item -ItemType Directory $extra | Out-Null
 $files = Join-Path $root 'sdcard\files'
 Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
+Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "sh`nnaoexiste`ntrava`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
@@ -22,6 +23,7 @@ mkdir /testes/sh
 mkdir /testes/trava
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
+cp /x_resumo.sh /testes/resumo.sh
 cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
 cp /x_trava.sh /testes/trava/teste.sh

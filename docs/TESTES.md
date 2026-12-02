@@ -59,7 +59,9 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
   anterior) e cria a pasta vazia; os roteiros não precisam limpar restos nem ser tolerantes a eles. O `.ant` serve para comparar com a execução anterior.
 - **Cada sessão roda sozinha**: `source /testes/um.sh <sessao>` funciona direto (o `um.sh` define `TS_LIMITE` = 60 se faltar e cria `/dados/testes`);
   o `/testes.sh` só repete isso para a lista. O `qemu-testes-test.ps1` confere esse caso.
-- `resumo.txt`: `pacote: <o /pacote.txt>`, `inicio: <hora>`, a **primeira linha** de cada `resultado.txt` e `fim: <hora>`.
+- `resumo.txt`: `pacote: <o /pacote.txt>`, `atualizado: <hora>` e uma linha por sessão da lista que já tem resultado:
+  `<1a linha do resultado.txt> | <hora da execução> | <pacote>`. É **refeito inteiro** (`/testes/resumo.sh`) a cada `um.sh` e a cada `/testes.sh`,
+  então reflete sempre o `resultado.txt` atual de cada sessão, mesmo rodando uma sessão sozinha.
 - O shell tem **`$(...)`**, **`$((conta))`**, `head`, `grep`, `timeout` e comandos que montam o `resultado.txt` sem contar na mão
   (`tstart`, `ck`, `ckeq`, `tinfo`, `tmanual`, `tend`; veja `docs/SHELL.md`). Um roteiro pode usá-los ou montar o arquivo à mão
   como o `gfx` faz; o contrato é só o formato do arquivo. `tend SESSAO ARQ` escreve `OK` se nenhuma verificação falhou, senão `FALHA`.

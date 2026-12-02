@@ -23,5 +23,6 @@ TS_OK=0
 test -f $TS_DIR/resultado.txt && TS_OK=1
 test $TS_OK -eq 1 || echo "RESULTADO $TS_NOME FALHA 0/0" > $TS_DIR/resultado.txt
 test $TS_OK -eq 1 || echo "FALHA roteiro: $TS_MOTIVO (codigo $TS_RC, limite $TS_LIMITE s)" >> $TS_DIR/resultado.txt
-echo "$(head 1 $TS_DIR/resultado.txt)" >> /dados/testes/resumo.txt
+echo "$(date) | $(head 1 /pacote.txt)" > $TS_DIR/quando.txt
+source /testes/resumo.sh
 unset TS_ANT TS_NOME TS_DIR TS_MOTIVO TS_RC TS_OK
