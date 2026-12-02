@@ -1653,6 +1653,45 @@ struct DevSt {
     reports: u32,
 }
 
+/// Posicao fisica numerada pela ORDEM DE CHEGADA do D6 (a ordem em que o usuario o pluga, da porta ao lado do power ate a ponta oposta).
+struct Pos {
+    usb: String,
+    tag: String,
+    port: u32,
+    speed: String,
+    enumerou: bool,
+    reports: u32,
+    repeticoes: u32,
+}
+
+/// Tabela "posicao fisica (ordem do usuario) -> controlador/porta".
+fn mapa_text(order: &[Pos]) -> String {
+    let mut s = String::from("== MAPA: posicao fisica (ordem em que o D6 foi plugado) -> controlador e porta ==
+");
+    if order.is_empty() {
+        s.push_str("(nenhuma posicao ainda: plugue o D6 na porta ao lado do power)
+");
+    }
+    for (i, p) in order.iter().enumerate() {
+        let rep = if p.repeticoes > 0 { format!(" (repetida {}x: mesma porta, nao e posicao nova)", p.repeticoes) } else { String::new() };
+        if p.reports > 0 {
+            s.push_str(&format!("posicao {} -> {} {} porta {}  VID:PID 3142:0007 (D6)  {}  tecla OK ({} relatorios){rep}
+", i + 1, p.usb, p.tag, p.port, p.speed, p.reports));
+        } else if p.enumerou {
+            s.push_str(&format!("posicao {} -> {} {} porta {}  VID:PID 3142:0007 (D6)  {}  sem tecla (conectou em {} porta {}){rep}
+", i + 1, p.usb, p.tag, p.port, p.speed, p.usb, p.port));
+        } else {
+            s.push_str(&format!("posicao {} -> {} {} porta {}  sem enumerar, sem tecla (conectou em {} porta {}){rep}
+", i + 1, p.usb, p.tag, p.port, p.usb, p.port));
+        }
+    }
+    s
+}
+
+fn speed_of(text: &str) -> String {
+    text.split("(PORTSC").next().unwrap_or("").trim().to_string()
+}
+
 fn parse_usb(txt: &str) -> (Vec<PortSt>, Vec<DevSt>) {
     let mut ports = Vec::new();
     let mut devs = Vec::new();
@@ -1718,6 +1757,11 @@ fn portas(out: &str, extra: &[String]) {
     let mut ub = vec![0u8; 24 * 1024];
     let mut ib = vec![0u8; 4096];
     let mut keys = 0u32;
+    let mut order: Vec<Pos> = Vec::new();
+    // portas ja conectadas na primeira leitura e que NAO sao o D6 (teclado, etc.): nunca viram posicao
+    let mut baseline: Vec<(String, u32)> = Vec::new();
+    // (tag, porta, instante em que ficou conectada sem enumerar)
+    let mut pend: Vec<(String, u32, u64)> = Vec::new();
     let done_why;
     loop {
         let now = ulib::uptime_ms() - t0;
@@ -1758,6 +1802,64 @@ fn portas(out: &str, extra: &[String]) {
                 }
             }
         }
+        // posicoes por ordem de chegada
+        let n_before = order.len();
+        let mut changed_map = false;
+        if first {
+            for p in ports.iter().filter(|p| p.conn) {
+                if !devs.iter().any(|d| d.tag == p.tag && d.port == p.port && d.desc.contains("D6")) {
+                    baseline.push((p.tag.clone(), p.port));
+                }
+            }
+        }
+        for d in devs.iter().filter(|d| d.desc.contains("D6")) {
+            let speed = ports.iter().find(|p| p.tag == d.tag && p.port == d.port).map(|p| speed_of(&p.text)).unwrap_or_default();
+            let new_enum = !prev_devs.iter().any(|o| o.tag == d.tag && o.port == d.port);
+            match order.iter_mut().find(|q| q.tag == d.tag && q.port == d.port) {
+                Some(q) => {
+                    if new_enum && !first {
+                        q.repeticoes += 1;
+                        changed_map = true;
+                        new_ev.push(format!("{} {} porta {}: D6 REPLUGADO na mesma porta (repeticao, nao e posicao nova)", d.usb, d.tag, d.port));
+                    }
+                    if !q.enumerou {
+                        q.enumerou = true;
+                        changed_map = true;
+                    }
+                    if d.reports > q.reports {
+                        q.reports = d.reports;
+                        changed_map = true;
+                    }
+                    q.speed = speed;
+                }
+                None => {
+                    order.push(Pos { usb: d.usb.clone(), tag: d.tag.clone(), port: d.port, speed, enumerou: true, reports: d.reports, repeticoes: 0 });
+                    new_ev.push(format!("POSICAO {} = {} {} porta {} (o D6 enumerou aqui)", order.len(), d.usb, d.tag, d.port));
+                }
+            }
+        }
+        // conectou algo que nao enumerou (e nao e o teclado de antes): vira posicao "sem enumerar" depois de 3 s
+        for p in ports.iter().filter(|p| p.conn) {
+            let has_dev = devs.iter().any(|d| d.tag == p.tag && d.port == p.port);
+            let known = order.iter().any(|q| q.tag == p.tag && q.port == p.port) || baseline.iter().any(|(t, n)| *t == p.tag && *n == p.port);
+            if has_dev || known {
+                pend.retain(|(t, n, _)| !(*t == p.tag && *n == p.port));
+                continue;
+            }
+            match pend.iter().find(|(t, n, _)| *t == p.tag && *n == p.port) {
+                None => pend.push((p.tag.clone(), p.port, now)),
+                Some((_, _, since)) if now.saturating_sub(*since) >= 3000 => {
+                    order.push(Pos { usb: p.usb.clone(), tag: p.tag.clone(), port: p.port, speed: speed_of(&p.text), enumerou: false, reports: 0, repeticoes: 0 });
+                    new_ev.push(format!("POSICAO {} = {} {} porta {} (conectou mas NAO enumerou)", order.len(), p.usb, p.tag, p.port));
+                    pend.retain(|(t, n, _)| !(*t == p.tag && *n == p.port));
+                }
+                _ => {}
+            }
+        }
+        pend.retain(|(t, n, _)| ports.iter().any(|p| p.conn && p.tag == *t && p.port == *n));
+        if order.len() != n_before || changed_map {
+            changed_map = true;
+        }
         for o in &prev_devs {
             if !devs.iter().any(|d| d.tag == o.tag && d.port == o.port) {
                 new_ev.push(format!("{} {} porta {}: dispositivo SAIU: {}", o.usb, o.tag, o.port, o.desc));
@@ -1788,8 +1890,12 @@ fn portas(out: &str, extra: &[String]) {
                 };
                 println!("  {} {} porta {}: {}  {}", p.usb, p.tag, p.port, p.text, who);
             }
+            println!("{}", mapa_text(&order).trim_end());
             write_portas_file(out, &events, &ports, &devs, &d6, false);
+            let _ = ulib::fs::write(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
+            let _ = ulib::fs::write("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
         }
+        let _ = changed_map;
         first = false;
         prev_ports = ports;
         prev_devs = devs;
@@ -1805,9 +1911,16 @@ fn portas(out: &str, extra: &[String]) {
     }
     println!("rig portas: {done_why}");
     write_portas_file(out, &events, &prev_ports, &prev_devs, &d6, true);
+    println!("
+{}", mapa_text(&order).trim_end());
+    let _ = ulib::fs::write(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
+    let _ = ulib::fs::write("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
 
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
+    for l in mapa_text(&order).lines().skip(1) {
+        res.info("mapa", l);
+    }
     res.info("fim_da_espera", &format!("{done_why}; {} eventos, {keys} teclas; portas.txt tem tudo", events.len()));
     for (usb, tag, port, n) in &d6 {
         res.info(&format!("d6_{usb}_porta{port}"), &format!("{tag}: {n} relatorio(s) HID do D6 por esta porta (funciona para o D6)"));
