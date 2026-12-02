@@ -757,3 +757,24 @@ fn renomear_sobre_destino_existente() {
     assert!(v.buscar("/f.txt").unwrap().is_none());
     fsck(&mut v, false);
 }
+
+/// `medir_escrita` usa uma área reservada e a devolve: nenhum arquivo é tocado e o espaço livre não muda.
+#[test]
+fn medir_escrita_reserva_e_devolve_a_area() {
+    let mut v = novo(16384, 3); // 4 KiB por cluster: 2 MiB = 512 clusters
+    v.criar_arquivo("/a.bin", &dados(1, 30_000)).unwrap();
+    let (livres0, _) = v.uso().unwrap();
+    let mut t = 0u64;
+    let (unit, alea) = v.medir_escrita(64, &mut || { t += 10; t }).unwrap();
+    assert_eq!((unit.len(), alea.len()), (64, 64));
+    assert!(unit.iter().chain(alea.iter()).all(|&d| d == 10), "cada medida usa o relogio duas vezes");
+    assert_eq!(v.uso().unwrap().0, livres0, "a area foi liberada");
+    let e = v.buscar("/a.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(1, 30_000));
+    fsck(&mut v, false);
+    // Volume sem 2 MiB livres: erro limpo, sem vazar.
+    let mut pequeno = novo(1024, 3);
+    let antes = pequeno.uso().unwrap().0;
+    assert_eq!(pequeno.medir_escrita(8, &mut || 0).err(), Some(Error::Cheio));
+    assert_eq!(pequeno.uso().unwrap().0, antes);
+}

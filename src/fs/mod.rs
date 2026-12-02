@@ -236,6 +236,149 @@ fn autoteste_etapas() {
     println!("ETAPAS fim");
 }
 
+// ------------------------------------------------------------------ sdinfo: identificação e desempenho do cartão
+
+/// Texto `chave=valor` do cartão (SYS_FS op 16): modo 0 = identificação (CID/CSD/OCR/SCR/SD Status/CMD6 consulta, clock,
+/// largura), 1 = estatísticas do driver (tempo por tipo de comando, pico de bloqueio, erros), 2 = zera as estatísticas,
+/// 3 = microbench (CMD17 em 256 setores espalhados, CMD24 e escrita de 4 KiB aleatória em área reservada e devolvida,
+/// FAT de boot: escrita e leitura de 4 MiB). O modo 3 demora alguns segundos.
+pub fn sd_texto(modo: u64) -> String {
+    use crate::drivers::sdhci;
+    match modo {
+        0 => match SD_HANDLE.lock(|h| h.clone()) {
+            Some(sd) => SD_BUS.lock(|_| sd.texto_identificacao()),
+            None => String::from("erro=sem cartao SD\n"),
+        },
+        1 => sdhci::texto_estatisticas(),
+        2 => {
+            sdhci::zera_estatisticas();
+            String::new()
+        }
+        3 => sd_microbench(),
+        _ => String::from("erro=modo desconhecido\n"),
+    }
+}
+
+/// MiB/s com duas casas, em texto ("7.58").
+fn mibs_txt(bytes: u64, us: u64) -> String {
+    if us == 0 {
+        return String::from("0.00");
+    }
+    let x100 = bytes as u128 * 1_000_000 * 100 / us as u128 / (1 << 20);
+    format!("{}.{:02}", x100 / 100, x100 % 100)
+}
+
+fn resume_us(nome: &str, v: &mut Vec<u64>, t: &mut String) {
+    use core::fmt::Write;
+    if v.is_empty() {
+        return;
+    }
+    v.sort_unstable();
+    let n = v.len() as u64;
+    let soma: u64 = v.iter().sum();
+    let p99 = v[(((n * 99).div_ceil(100)) as usize).saturating_sub(1).min(v.len() - 1)];
+    let _ = writeln!(t, "{nome}_n={n}");
+    let _ = writeln!(t, "{nome}_media_us={}", soma / n);
+    let _ = writeln!(t, "{nome}_p50_us={}", v[v.len() / 2]);
+    let _ = writeln!(t, "{nome}_p99_us={p99}");
+    let _ = writeln!(t, "{nome}_max_us={}", v[v.len() - 1]);
+}
+
+fn sd_microbench() -> String {
+    use crate::arch::timer;
+    use crate::drivers::sdhci;
+    use core::fmt::Write;
+    let mut t = String::new();
+    // CMD17: um setor por comando, espalhados pelo cartão inteiro (só leitura: seguro em qualquer endereço).
+    if let Some(mut dev) = SdRaw::novo() {
+        let cap = dev.sectors();
+        let mut v: Vec<u64> = Vec::new();
+        let mut buf = [0u8; 512];
+        for i in 0..256u64 {
+            let lba = (i * (cap / 256) + i * 8) % cap;
+            let t0 = timer::uptime_us();
+            if dev.read(lba, &mut buf).is_ok() {
+                v.push(timer::uptime_us().saturating_sub(t0));
+            }
+        }
+        resume_us("cmd17", &mut v, &mut t);
+    }
+    // CMD24 (1 setor) e escrita de 4 KiB aleatória: numa área do /dados reservada só para isto e devolvida.
+    match com_dados(|v| v.medir_escrita(128, &mut || timer::uptime_us())) {
+        Ok((mut u, mut a)) => {
+            resume_us("cmd24", &mut u, &mut t);
+            resume_us("escrita_4k_aleatoria", &mut a, &mut t);
+        }
+        Err(e) => {
+            let _ = writeln!(t, "escrita_micro_erro={e}");
+        }
+    }
+    // FAT de boot: 4 MiB escritos em etapas pelo caminho do kernel (blocos de 64 KiB) e lidos de volta.
+    if is_mounted() {
+        let tam = 4usize << 20;
+        let owner = 1u64;
+        let (b0, w0) = (sdhci::ocupado_us(), timer::uptime_us());
+        match create_begin(owner, "bnc", "tmp", tam) {
+            Ok(nome) => {
+                let mut ok = true;
+                loop {
+                    match create_step(owner, &mut |off, buf| {
+                        for (i, b) in buf.iter_mut().enumerate() {
+                            *b = ((off + i) as u8) ^ 0x3C;
+                        }
+                    }) {
+                        Ok((feito, total)) if feito >= total => break,
+                        Ok(_) => {}
+                        Err(e) => {
+                            let _ = writeln!(t, "fat_erro=escrita: {e}");
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok {
+                    ok = create_finish(owner).is_ok();
+                }
+                let (b1, w1) = (sdhci::ocupado_us(), timer::uptime_us());
+                if ok {
+                    let wall = w1 - w0;
+                    let _ = writeln!(t, "fat_escrita_mibs={}", mibs_txt(tam as u64, wall));
+                    let _ = writeln!(t, "fat_escrita_ms={}", wall / 1000);
+                    let _ = writeln!(t, "fat_escrita_cpu_driver_pct={}", (b1 - b0) * 100 / wall.max(1));
+                    let caminho = format!("/{nome}");
+                    let (b2, w2) = (sdhci::ocupado_us(), timer::uptime_us());
+                    match read_file_limited(&caminho, tam + 1) {
+                        Ok(d) => {
+                            let (b3, w3) = (sdhci::ocupado_us(), timer::uptime_us());
+                            let wall = w3 - w2;
+                            let bom = d.len() == tam && d.iter().enumerate().all(|(i, &b)| b == (i as u8) ^ 0x3C);
+                            let _ = writeln!(t, "fat_leitura_mibs={}", mibs_txt(tam as u64, wall));
+                            let _ = writeln!(t, "fat_leitura_ms={}", wall / 1000);
+                            let _ = writeln!(t, "fat_leitura_cpu_driver_pct={}", (b3 - b2) * 100 / wall.max(1));
+                            let _ = writeln!(t, "fat_conteudo={}", if bom { "conferido" } else { "DIFERENTE" });
+                        }
+                        Err(e) => {
+                            let _ = writeln!(t, "fat_erro=leitura: {e}");
+                        }
+                    }
+                    if remove(&caminho).is_err() {
+                        let _ = writeln!(t, "fat_erro=nao apagou {caminho}");
+                    }
+                } else {
+                    create_abort(owner);
+                    let _ = writeln!(t, "fat_erro=gravacao incompleta");
+                }
+            }
+            Err(e) => {
+                let _ = writeln!(t, "fat_erro=begin: {e}");
+            }
+        }
+    } else {
+        let _ = writeln!(t, "fat_erro=FAT de boot nao montada");
+    }
+    t
+}
+
 /// O /dados (exFAT) está montado?
 pub fn dados_montado() -> bool {
     DADOS.lock(|d| d.is_some())

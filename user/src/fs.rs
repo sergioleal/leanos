@@ -90,6 +90,17 @@ pub fn read_at(path: &str, offset: u64, buf: &mut [u8]) -> Option<usize> {
     (r != ERR).then_some(r as usize)
 }
 
+/// Identificação e desempenho do cartão SD em texto `chave=valor` (uma por linha): `modo` 0 = identificação (CID, CSD,
+/// OCR, SCR, SD Status, consulta CMD6, clock, largura), 1 = estatísticas do driver (tempo por comando, pico de
+/// bloqueio, erros), 2 = zera as estatísticas, 3 = microbench (comandos isolados e FAT de boot; leva alguns segundos).
+pub fn sdinfo(modo: u64, buf: &mut [u8]) -> Option<&str> {
+    let r = syscall6(sys::FS, 16, buf.as_mut_ptr() as u64, buf.len() as u64, modo, 0, 0);
+    if r == ERR {
+        return None;
+    }
+    core::str::from_utf8(&buf[..r as usize]).ok()
+}
+
 /// Arquivo NOVO em `/dados` gravado em etapas, de qualquer tamanho e sem guardá-lo na RAM (gravações de áudio,
 /// capturas, pacotes grandes). O tamanho total é declarado no começo; o arquivo só aparece na pasta em `finish`
 /// (se a energia cair antes, ele simplesmente não existe). Uma gravação em etapas por vez em todo o sistema.

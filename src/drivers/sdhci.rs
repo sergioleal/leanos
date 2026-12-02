@@ -8,7 +8,11 @@
 //!   -> ACMD6 (barramento de 4 bits) -> CMD17 para ler blocos.
 
 use crate::arch::timer;
+use alloc::format;
+use alloc::string::String;
+use core::fmt::Write;
 use core::ptr::{read_volatile, write_volatile};
+use core::sync::atomic::{AtomicU64, Ordering};
 
 // Registradores
 const BLKSIZECNT: usize = 0x04;
@@ -72,6 +76,159 @@ pub struct Sdhci {
     block_addressing: bool,
     pub capacity_bytes: u64,
     pub version: u32,
+    /// Registradores de identificação lidos no init: CID e CSD (R2) e OCR (resposta do ACMD41).
+    cid: [u32; 4],
+    csd: [u32; 4],
+    ocr: u32,
+    /// Clock de trabalho real (Hz) e largura do barramento.
+    clock_hz: u32,
+    bus_bits: u32,
+}
+
+// ---------------------------------------------------------------- estatísticas por tipo de comando
+//
+// Cada chamada pública que mexe no cartão (CMD17/18/24/25) é cronometrada. A controladora é polling e as
+// chamadas rodam sob a trava do barramento (IRQs desligadas), então a duração de UMA chamada é exatamente o
+// tempo contínuo em que a CPU fica presa no driver (o que pode causar pausas no áudio).
+
+pub struct Classe {
+    n: AtomicU64,
+    total_us: AtomicU64,
+    max_us: AtomicU64,
+    bytes: AtomicU64,
+}
+
+impl Classe {
+    const fn nova() -> Self {
+        Classe { n: AtomicU64::new(0), total_us: AtomicU64::new(0), max_us: AtomicU64::new(0), bytes: AtomicU64::new(0) }
+    }
+}
+
+const CLASSE0: Classe = Classe::nova();
+/// 0 = CMD17 (leitura de 1 bloco), 1 = CMD18 (leitura de vários), 2 = CMD24 (escrita de 1), 3 = CMD25 (vários).
+static CLASSES: [Classe; 4] = [CLASSE0; 4];
+const NOMES: [&str; 4] = ["cmd17", "cmd18", "cmd24", "cmd25"];
+static ERROS: AtomicU64 = AtomicU64::new(0);
+static PICO_US: AtomicU64 = AtomicU64::new(0);
+
+fn registra(classe: usize, t0: u64, bytes: usize, ok: bool) {
+    let dt = timer::uptime_us().saturating_sub(t0);
+    let c = &CLASSES[classe];
+    c.n.fetch_add(1, Ordering::Relaxed);
+    c.total_us.fetch_add(dt, Ordering::Relaxed);
+    c.max_us.fetch_max(dt, Ordering::Relaxed);
+    c.bytes.fetch_add(bytes as u64, Ordering::Relaxed);
+    PICO_US.fetch_max(dt, Ordering::Relaxed);
+    if !ok {
+        ERROS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Tempo total (us) que as chamadas ao cartão passaram dentro do driver, desde o último `zera_estatisticas`.
+pub fn ocupado_us() -> u64 {
+    CLASSES.iter().map(|c| c.total_us.load(Ordering::Relaxed)).sum()
+}
+
+pub fn zera_estatisticas() {
+    for c in CLASSES.iter() {
+        c.n.store(0, Ordering::Relaxed);
+        c.total_us.store(0, Ordering::Relaxed);
+        c.max_us.store(0, Ordering::Relaxed);
+        c.bytes.store(0, Ordering::Relaxed);
+    }
+    ERROS.store(0, Ordering::Relaxed);
+    PICO_US.store(0, Ordering::Relaxed);
+}
+
+/// Estatísticas em texto `chave=valor` (uma por linha).
+pub fn texto_estatisticas() -> String {
+    let mut t = String::new();
+    for (i, c) in CLASSES.iter().enumerate() {
+        let n = c.n.load(Ordering::Relaxed);
+        let tot = c.total_us.load(Ordering::Relaxed);
+        let _ = writeln!(t, "{}_n={n}", NOMES[i]);
+        let _ = writeln!(t, "{}_total_us={tot}", NOMES[i]);
+        let _ = writeln!(t, "{}_media_us={}", NOMES[i], if n > 0 { tot / n } else { 0 });
+        let _ = writeln!(t, "{}_max_us={}", NOMES[i], c.max_us.load(Ordering::Relaxed));
+        let _ = writeln!(t, "{}_bytes={}", NOMES[i], c.bytes.load(Ordering::Relaxed));
+    }
+    let _ = writeln!(t, "ocupado_us={}", ocupado_us());
+    let _ = writeln!(t, "pico_bloqueio_us={}", PICO_US.load(Ordering::Relaxed));
+    let _ = writeln!(t, "erros={}", ERROS.load(Ordering::Relaxed));
+    let _ = writeln!(t, "retentativas=0 (o driver nao retenta: um comando com erro e devolvido ao chamador)");
+    t
+}
+
+/// Os 128 bits de uma resposta R2 (a SDHCI tira o byte de CRC: o valor vem deslocado 8 bits).
+fn r2_u128(r: [u32; 4]) -> u128 {
+    ((((r[3] as u128) << 96) | ((r[2] as u128) << 64) | ((r[1] as u128) << 32) | r[0] as u128) << 8) as u128
+}
+
+/// Bits `hi..=lo` (numeração do cartão, 127 = o mais significativo) de um registrador de 128 bits.
+fn campo(v: u128, hi: u32, lo: u32) -> u64 {
+    ((v >> lo) & ((1u128 << (hi - lo + 1)) - 1)) as u64
+}
+
+/// Bits `hi..=lo` de um bloco recebido (SD Status/CMD6: 512 bits, o bit 511 é o primeiro do primeiro byte).
+fn bits(buf: &[u8], hi: u32, lo: u32) -> u32 {
+    let total = (buf.len() * 8) as u32;
+    let mut v = 0u32;
+    for b in lo..=hi {
+        let idx = ((total - 1 - b) / 8) as usize;
+        let bit = (buf[idx] >> (b % 8)) & 1;
+        v |= (bit as u32) << (b - lo);
+    }
+    v
+}
+
+fn ascii(c: u64) -> char {
+    let b = c as u8;
+    if (0x20..0x7F).contains(&b) { b as char } else { '?' }
+}
+
+fn fabricante(id: u64) -> &'static str {
+    match id {
+        0x01 => "Panasonic",
+        0x02 => "Toshiba/Kioxia",
+        0x03 => "SanDisk",
+        0x06 => "Ritek",
+        0x09 => "ATP",
+        0x13 => "Kingmax",
+        0x1B => "Samsung",
+        0x1D => "ADATA",
+        0x27 => "Phison",
+        0x28 => "Lexar",
+        0x31 => "Silicon Power",
+        0x41 => "Kingston",
+        0x45 => "Longsys/Foresee",
+        0x6F => "STMicroelectronics",
+        0x74 => "Transcend",
+        0x76 => "Patriot",
+        0x82 => "Sony",
+        0x9C => "Angelbird/Hoodman",
+        _ => "desconhecido",
+    }
+}
+
+fn au_kib(c: u32) -> u32 {
+    match c {
+        1 => 16,
+        2 => 32,
+        3 => 64,
+        4 => 128,
+        5 => 256,
+        6 => 512,
+        7 => 1024,
+        8 => 2048,
+        9 => 4096,
+        10 => 8192,
+        11 => 12288,
+        12 => 16384,
+        13 => 24576,
+        14 => 32768,
+        15 => 65536,
+        _ => 0,
+    }
 }
 
 impl Sdhci {
@@ -95,7 +252,7 @@ impl Sdhci {
 
     /// Tenta inicializar o cartão na controladora em `base`.
     pub fn new(base: usize) -> Result<Self, SdError> {
-        let mut sd = Sdhci { base, rca: 0, block_addressing: false, capacity_bytes: 0, version: 0 };
+        let mut sd = Sdhci { base, rca: 0, block_addressing: false, capacity_bytes: 0, version: 0, cid: [0; 4], csd: [0; 4], ocr: 0, clock_hz: 0, bus_bits: 1 };
         sd.version = (sd.r(HOST_VERSION) >> 16) & 0xFF;
 
         // Reset completo da controladora.
@@ -142,10 +299,13 @@ impl Sdhci {
             return Err(SdError::Timeout("ACMD41"));
         }
         sd.block_addressing = ocr & (1 << 30) != 0;
+        sd.ocr = ocr;
 
         sd.cmd(2, RESP_136, 0)?; // ALL_SEND_CID
+        sd.cid = [sd.r(RESP0), sd.r(RESP0 + 4), sd.r(RESP0 + 8), sd.r(RESP0 + 12)];
         sd.rca = sd.cmd(3, RESP_48, 0)? >> 16; // SEND_RELATIVE_ADDR
         sd.cmd(9, RESP_136, sd.rca << 16)?; // SEND_CSD
+        sd.csd = [sd.r(RESP0), sd.r(RESP0 + 4), sd.r(RESP0 + 8), sd.r(RESP0 + 12)];
         sd.capacity_bytes = sd.parse_csd();
         sd.cmd(7, RESP_48_BUSY, sd.rca << 16)?; // SELECT_CARD
 
@@ -154,6 +314,8 @@ impl Sdhci {
         sd.cmd(6, RESP_48, 2)?;
         sd.w(CONTROL0, sd.r(CONTROL0) | (1 << 1));
         sd.set_clock(25_000_000)?;
+        sd.clock_hz = sd.clock_real(25_000_000);
+        sd.bus_bits = 4;
         if !sd.block_addressing {
             sd.cmd(16, RESP_48, 512)?; // SET_BLOCKLEN
         }
@@ -163,6 +325,17 @@ impl Sdhci {
     fn reset_line(&self, bit: u32) {
         self.w(CONTROL1, self.r(CONTROL1) | bit);
         let _ = self.wait("reset de linha", 100_000, || self.r(CONTROL1) & bit == 0);
+    }
+
+    /// Clock que o divisor escolhido por `set_clock(hz)` produz de fato.
+    fn clock_real(&self, hz: u32) -> u32 {
+        let mut base_mhz = (self.r(CAPABILITIES) >> 8) & 0xFF;
+        if base_mhz == 0 {
+            base_mhz = 100;
+        }
+        let base = base_mhz * 1_000_000;
+        let div = base.div_ceil(2 * hz).clamp(1, 0x3FF);
+        base / (2 * div)
     }
 
     fn set_clock(&self, hz: u32) -> Result<(), SdError> {
@@ -235,8 +408,15 @@ impl Sdhci {
         }
     }
 
-    /// Lê um bloco de 512 bytes.
+    /// Lê um bloco de 512 bytes (CMD17).
     pub fn read_block(&self, lba: u64, buf: &mut [u8; 512]) -> Result<(), SdError> {
+        let t0 = timer::uptime_us();
+        let r = self.read_block_i(lba, buf);
+        registra(0, t0, 512, r.is_ok());
+        r
+    }
+
+    fn read_block_i(&self, lba: u64, buf: &mut [u8; 512]) -> Result<(), SdError> {
         let addr = if self.block_addressing { lba } else { lba * 512 };
         let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
         self.w(BLKSIZECNT, (1 << 16) | 512);
@@ -269,6 +449,14 @@ impl Sdhci {
             let b: &mut [u8; 512] = (&mut buf[..]).try_into().unwrap();
             return self.read_block(lba, b);
         }
+        let t0 = timer::uptime_us();
+        let r = self.read_blocks_i(lba, buf);
+        registra(1, t0, buf.len(), r.is_ok());
+        r
+    }
+
+    fn read_blocks_i(&self, lba: u64, buf: &mut [u8]) -> Result<(), SdError> {
+        let n = buf.len() / 512;
         let addr = if self.block_addressing { lba } else { lba * 512 };
         let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
         self.w(BLKSIZECNT, ((n as u32) << 16) | 512);
@@ -306,6 +494,14 @@ impl Sdhci {
         if n == 0 || data.len() % 512 != 0 || n > 0xFFFF {
             return Err(SdError::NotSupported);
         }
+        let t0 = timer::uptime_us();
+        let r = self.write_blocks_i(lba, data);
+        registra(if n == 1 { 2 } else { 3 }, t0, data.len(), r.is_ok());
+        r
+    }
+
+    fn write_blocks_i(&self, lba: u64, data: &[u8]) -> Result<(), SdError> {
+        let n = data.len() / 512;
         let addr = if self.block_addressing { lba } else { lba * 512 };
         let addr = u32::try_from(addr).map_err(|_| SdError::NotSupported)?;
         self.w(BLKSIZECNT, ((n as u32) << 16) | 512);
@@ -335,5 +531,141 @@ impl Sdhci {
         self.w(INTERRUPT, INT_DATA_DONE);
         self.wait("cartao ocupado", 3_000_000, || self.r(STATUS) & ST_DAT_INHIBIT == 0)?;
         Ok(())
+    }
+
+    /// Lê `buf.len()` bytes (8 ou 64) de um comando com fase de dados curta (ACMD51/ACMD13/CMD6 em modo consulta).
+    fn le_bloco_curto(&self, cmd: u32, arg: u32, buf: &mut [u8]) -> Result<(), SdError> {
+        self.w(BLKSIZECNT, (1 << 16) | buf.len() as u32);
+        self.cmd_data(cmd, RESP_48, arg, TM_READ, true)?;
+        self.wait("dados", 500_000, || self.r(INTERRUPT) & (INT_READ_RDY | INT_ERROR) != 0)?;
+        if self.r(INTERRUPT) & INT_ERROR != 0 {
+            let e = self.r(INTERRUPT) >> 16;
+            self.w(INTERRUPT, 0xFFFF_FFFF);
+            self.reset_line(C1_SRST_DATA | C1_SRST_CMD);
+            return Err(SdError::Command(cmd, e));
+        }
+        self.w(INTERRUPT, INT_READ_RDY);
+        for word in buf.chunks_exact_mut(4) {
+            word.copy_from_slice(&self.r(DATA).to_le_bytes());
+        }
+        self.wait("fim da transferencia", 500_000, || self.r(INTERRUPT) & INT_DATA_DONE != 0)?;
+        self.w(INTERRUPT, INT_DATA_DONE);
+        Ok(())
+    }
+
+    /// Identificação do cartão e do modo de barramento em texto `chave=valor` (uma por linha). Lê o SCR (ACMD51),
+    /// o SD Status (ACMD13) e a consulta CMD6 (modo "check": NÃO troca de modo) na hora; chame com a trava do
+    /// barramento SD. O que o driver não consegue ler sai como `*_erro=...`.
+    pub fn texto_identificacao(&self) -> String {
+        let mut t = String::new();
+        // ---- CID
+        let cid = r2_u128(self.cid);
+        let mid = campo(cid, 127, 120);
+        let _ = writeln!(t, "cid_fabricante_id=0x{mid:02X}");
+        let _ = writeln!(t, "cid_fabricante={}", fabricante(mid));
+        let _ = writeln!(t, "cid_oem={}{}", ascii(campo(cid, 119, 112)), ascii(campo(cid, 111, 104)));
+        let mut nome = String::new();
+        for k in 0..5u32 {
+            nome.push(ascii(campo(cid, 103 - 8 * k, 96 - 8 * k)));
+        }
+        let _ = writeln!(t, "cid_produto={nome}");
+        let prv = campo(cid, 63, 56);
+        let _ = writeln!(t, "cid_revisao={}.{}", prv >> 4, prv & 0xF);
+        let _ = writeln!(t, "cid_serie=0x{:08X}", campo(cid, 55, 24));
+        let _ = writeln!(t, "cid_data={}-{:02}", 2000 + campo(cid, 19, 12), campo(cid, 11, 8));
+        let _ = writeln!(t, "cid_bruto={cid:032X}");
+        // ---- CSD
+        let csd = r2_u128(self.csd);
+        let _ = writeln!(t, "csd_versao={}", if campo(csd, 127, 126) == 1 { "2.0 (SDHC/SDXC)" } else { "1.0 (SDSC)" });
+        let tran = campo(csd, 103, 96);
+        let unidade = [100u64, 1000, 10_000, 100_000][(tran & 7).min(3) as usize]; // kbit/s
+        let mult = [0u64, 10, 12, 13, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80][((tran >> 3) & 0xF) as usize];
+        let _ = writeln!(t, "csd_tran_speed=0x{tran:02X} ({} MHz maximo no modo atual)", unidade * mult / 10_000);
+        let _ = writeln!(t, "csd_capacidade_mib={}", self.capacity_bytes >> 20);
+        let _ = writeln!(t, "csd_capacidade_bytes={}", self.capacity_bytes);
+        let _ = writeln!(t, "csd_bruto={csd:032X}");
+        // ---- OCR (resposta do ACMD41)
+        let _ = writeln!(t, "ocr=0x{:08X}", self.ocr);
+        let _ = writeln!(t, "ocr_ccs={} ({})", (self.ocr >> 30) & 1, if self.ocr & (1 << 30) != 0 { "SDHC/SDXC, enderecamento por bloco" } else { "SDSC" });
+        let _ = writeln!(t, "ocr_tensao=janela 2.7-3.6 V: {}", if self.ocr & 0x00FF_8000 == 0x00FF_8000 { "completa" } else { "parcial" });
+        let _ = writeln!(t, "ocr_s18a={} (aceitaria 1.8 V/UHS-I; o driver nao pede a troca de tensao)", (self.ocr >> 24) & 1);
+        // ---- SCR (ACMD51)
+        let mut scr = [0u8; 8];
+        let r = self.cmd(55, RESP_48, self.rca << 16).and_then(|_| self.le_bloco_curto(51, 0, &mut scr));
+        match r {
+            Ok(()) => {
+                let b = |hi: u32, lo: u32| bits(&scr, hi, lo);
+                let spec = b(59, 56);
+                let versao = match (spec, b(47, 47), b(42, 42), b(41, 38)) {
+                    (0, _, _, _) => "1.0/1.01",
+                    (1, _, _, _) => "1.10",
+                    (2, 0, _, _) => "2.00",
+                    (2, 1, 0, _) => "3.0x",
+                    (2, 1, 1, 0) => "4.xx",
+                    (2, 1, 1, x) => if x == 1 { "5.xx" } else { "6.xx ou maior" },
+                    _ => "?",
+                };
+                let _ = writeln!(t, "scr_bruto={:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}", scr[0], scr[1], scr[2], scr[3], scr[4], scr[5], scr[6], scr[7]);
+                let _ = writeln!(t, "scr_versao_sd={versao}");
+                let larg = b(51, 48);
+                let _ = writeln!(t, "scr_larguras={}{}", if larg & 1 != 0 { "1 bit " } else { "" }, if larg & 4 != 0 { "4 bits" } else { "" });
+                let cmds = b(35, 32);
+                let _ = writeln!(t, "scr_comandos=CMD20(speed class){} CMD23(set block count){}", if cmds & 1 != 0 { " sim" } else { " nao" }, if cmds & 2 != 0 { " sim" } else { " nao" });
+            }
+            Err(e) => {
+                let _ = writeln!(t, "scr_erro={e:?}");
+            }
+        }
+        // ---- SD Status (ACMD13)
+        let mut st = [0u8; 64];
+        let r = self.cmd(55, RESP_48, self.rca << 16).and_then(|_| self.le_bloco_curto(13, 0, &mut st));
+        match r {
+            Ok(()) => {
+                let b = |hi: u32, lo: u32| bits(&st, hi, lo);
+                let sc = b(447, 440);
+                let _ = writeln!(t, "status_largura_barramento={} bits", if b(511, 510) == 2 { 4 } else { 1 });
+                let _ = writeln!(t, "status_speed_class={}", match sc { 0 => "nenhuma", 1 => "C2", 2 => "C4", 3 => "C6", 4 => "C10", _ => "?" });
+                let uhs = b(399, 396);
+                let _ = writeln!(t, "status_uhs_speed_grade={}", match uhs { 0 => "nenhum", 1 => "U1 (>=10 MB/s)", 3 => "U3 (>=30 MB/s)", _ => "?" });
+                let vc = b(391, 384);
+                let _ = writeln!(t, "status_video_class={}", if vc == 0 { String::from("nenhuma") } else { format!("V{vc}") });
+                let ap = b(339, 336);
+                let _ = writeln!(t, "status_app_perf_class={}", match ap { 0 => "nenhuma", 1 => "A1", 2 => "A2", _ => "?" });
+                let _ = writeln!(t, "status_au_kib={}", au_kib(b(431, 428)));
+                let _ = writeln!(t, "status_uhs_au_kib={}", au_kib(b(395, 392)));
+                let _ = writeln!(t, "status_erase_size_au={}", b(423, 408));
+                let _ = writeln!(t, "status_tipo_cartao=0x{:04X}", b(495, 480));
+                let _ = writeln!(t, "status_bruto_hex={}", st.iter().take(24).fold(String::new(), |mut a, x| { let _ = write!(a, "{x:02X}"); a }));
+            }
+            Err(e) => {
+                let _ = writeln!(t, "status_erro={e:?}");
+            }
+        }
+        // ---- CMD6 em modo consulta (grupo 1 = velocidade de acesso): só LÊ o que o cartão suporta
+        let mut sw = [0u8; 64];
+        match self.le_bloco_curto(6, 0x00FF_FFFF, &mut sw) {
+            Ok(()) => {
+                let g1 = bits(&sw, 415, 400);
+                let mut lista = String::new();
+                for (bit, nome) in [(0, "SDR12/default"), (1, "SDR25/high-speed (50 MHz)"), (2, "SDR50"), (3, "SDR104"), (4, "DDR50")] {
+                    if g1 & (1 << bit) != 0 {
+                        lista.push_str(nome);
+                        lista.push_str("; ");
+                    }
+                }
+                let _ = writeln!(t, "cmd6_grupo1_suporta={lista}(bits 0x{g1:04X}; SDR50/SDR104/DDR50 so aparecem depois da troca para 1.8 V)");
+                let _ = writeln!(t, "cmd6_corrente_max_ma={}", bits(&sw, 511, 496));
+            }
+            Err(e) => {
+                let _ = writeln!(t, "cmd6_erro={e:?}");
+            }
+        }
+        // ---- modo em uso
+        let _ = writeln!(t, "clock_mhz={}.{:02}", self.clock_hz / 1_000_000, (self.clock_hz % 1_000_000) / 10_000);
+        let _ = writeln!(t, "largura_barramento_em_uso={} bits", self.bus_bits);
+        let _ = writeln!(t, "modo_em_uso=default speed (25 MHz, 3.3 V, polling, sem DMA)");
+        let _ = writeln!(t, "sdhci_versao={}", self.version + 1);
+        let _ = writeln!(t, "enderecamento={}", if self.block_addressing { "por bloco" } else { "por byte" });
+        t
     }
 }

@@ -6,6 +6,7 @@
 # O `home` (o menu) e do sistema e nao entra aqui.
 audiotest|🎧|Teste audio|#f76b15
 calc|🧮|Calc|#0090ff
+cartao|💳|Cartao SD|#3e63dd
 cat|📄|cat|#2b2f38
 dtest|✅|Teste dados|#30a46c
 crash|💥|crash|#e5484d

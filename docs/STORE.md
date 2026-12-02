@@ -131,6 +131,55 @@ Um app que morre no meio deixa o espaço reservado até a próxima gravação em
   `dtest` (`mv_sobrescreve_arquivo`, `mv_sobre_pasta_erra`).
 * Não coberto por script (manual): screenshot em `/dados/capturas` (depende do D6) e corte de energia no meio da gravação.
 
+## Desempenho por cartão (roteiro `cartao`)
+
+O roteiro `cartao` (`sdcard/files/testes/cartao/teste.sh` + app `cartao`, "Cartão SD" no D6) identifica o cartão e mede o
+desempenho; o resultado vai para `/dados/testes/cartao/resultado.txt` (`INFO cartao_modelo:` é a linha da tabela do painel) e
+fica **uma tabela por cartão** aqui, com o modelo. O que ele registra:
+
+* **Identificação** (lida pelo driver SDHCI; `identificacao.txt` tem o texto completo): CID (fabricante, produto, revisão, série,
+  data), CSD (versão, capacidade, `TRAN_SPEED`), OCR (CCS, janela de tensão, S18A), SCR (versão do SD, larguras de barramento,
+  CMD20/CMD23), SD Status (speed class C, UHS U, video class V, application performance class A1/A2, AU), o que o **CMD6 em
+  modo consulta** (sem trocar de modo) diz que o cartão aceita, o clock real, a largura e o modo em uso (default speed, 25 MHz,
+  4 bits, 3,3 V) e a versão do SDHCI.
+* **Velocidade:** escrita e leitura sequencial no `/dados` com pedidos de 4 KiB, 64 KiB e 1 MiB (8 MiB por teste, conteúdo
+  conferido), leitura aleatória de 4 KiB (256 leituras: média, P50, P99, pior), e no kernel: CMD17 (256 setores espalhados),
+  CMD24 (128 gravações de 1 setor) e escrita aleatória de 4 KiB (numa área do `/dados` reservada e devolvida), e a **FAT de boot**
+  (4 MiB escritos e lidos pelo caminho do kernel, blocos de 64 KiB).
+* **CPU:** o driver é polling (a CPU fica presa durante a transferência): `% do tempo dentro do driver` e `ms de CPU por MiB`.
+* **Pico de bloqueio:** a maior chamada contínua ao cartão (as chamadas rodam sob a trava do barramento, com IRQs desligadas:
+  é o que pode causar pausas no áudio) e quantos comandos tiveram erro (o driver não retenta).
+* **O que o cartão aceitaria** (nada disto é ligado; decisão do usuário: ficar com ~10 MiB/s): 50 MHz em modo high-speed (CMD6)
+  dobraria o teto do barramento de 4 bits; SDR50/SDR104/DDR50 (UHS-I) exigem trocar o sinal para 1,8 V.
+
+API: `ulib::fs::sdinfo(modo, buf)` / `SYS_FS` op 16 (modo 0 identificação, 1 estatísticas do driver, 2 zera, 3 microbench).
+
+### Cartão antigo: FAT32 + exFAT de 29,5 GB (pacote #0042, roteiros `dados` e `rdbench`)
+
+| Métrica | Valor |
+|---|---|
+| leitura sequencial 4 KiB / 64 KiB / 1 MiB | 8,14 / 10,74 / 10,61 MiB/s |
+| escrita sequencial (64 KiB) | 7,58 MiB/s |
+| leitura aleatória 4 KiB | média 577 us, pior 926 us |
+| `df` livre | 29 769 888 KiB |
+
+### Cartão novo: SanDisk Extreme GO 128 GB microSDXC UHS-I (V30, A2)
+
+Embalagem: leitura até 240 MB/s, escrita até 120 MB/s (UHS-I SDR104, 1,8 V); no Pi 500 o driver usa 3,3 V, 25 MHz e 4 bits,
+então o teto é o do barramento, não o do cartão. **Valores medidos: a preencher com a primeira colheita do roteiro `cartao`
+(`out\testes\ultimo\cartao\resultado.txt`).**
+
+| Métrica | Antigo | Novo | Ganho |
+|---|---|---|---|
+| leitura sequencial 4 KiB | 8,14 MiB/s | | |
+| leitura sequencial 64 KiB | 10,74 MiB/s | | |
+| leitura sequencial 1 MiB | 10,61 MiB/s | | |
+| escrita sequencial 64 KiB | 7,58 MiB/s | | |
+| leitura aleatória 4 KiB (média / pior) | 577 us / 926 us | | |
+| CMD17 / CMD24 isolados (média) | | | |
+| escrita aleatória 4 KiB (média / P99 / pior) | | | |
+| pico de bloqueio do driver / erros | | | |
+
 ## Medidas no Pi 500 (roteiro `dados`, pacote #0042)
 
 Cartão de 29,5 GB, exFAT com clusters de 32 KiB, mesmo cartão e mesma execução do `dtest` + `rdbench gerar`:

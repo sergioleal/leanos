@@ -967,6 +967,50 @@ impl<D: BlockDev> ExFat<D> {
         Ok(())
     }
 
+    // ------------------------------------------------------------------ medida de gravação (benchmark)
+
+    /// Mede, com o relógio `agora` (em us), gravações pequenas num pedaço do volume que reserva só para isto e
+    /// libera no fim (nenhum arquivo é tocado): devolve (tempos de `n` gravações de UM setor = CMD24, tempos de `n`
+    /// gravações de 4 KiB em posições pseudo-aleatórias alinhadas a 4 KiB = CMD25 de 8 setores). A área de 2 MiB
+    /// fica com lixo (era espaço livre). Erro `Cheio` se não houver 2 MiB livres e contíguos.
+    pub fn medir_escrita(&mut self, n: usize, agora: &mut dyn FnMut() -> u64) -> Result<(Vec<u64>, Vec<u64>), Error> {
+        self.invalida();
+        let cb = self.bytes_por_cluster();
+        let total = (2u64 << 20).max(cb);
+        let nclusters = total.div_ceil(cb) as u32;
+        let (primeiro, sem_fat) = self.aloca(nclusters)?;
+        if !sem_fat {
+            let _ = self.libera(primeiro, false, total);
+            return Err(Error::Cheio);
+        }
+        let base = self.lba_cluster(primeiro);
+        let setores = nclusters as u64 * (cb / SETOR as u64);
+        let buf = [0xA5u8; 4096];
+        let r = (|| -> Result<(Vec<u64>, Vec<u64>), Error> {
+            let mut unitaria = Vec::with_capacity(n);
+            for i in 0..n as u64 {
+                let lba = base + (i * 37 + 11) % setores; // espalhado pela área, sem repetir os primeiros `n`
+                let t0 = agora();
+                self.dev.write(lba, &buf[..SETOR])?;
+                unitaria.push(agora().saturating_sub(t0));
+            }
+            let mut aleatoria = Vec::with_capacity(n);
+            let mut x = 0x2545_F491_4F6C_DD1Du64;
+            for _ in 0..n {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                let lba = base + (x % (setores / 8)) * 8;
+                let t0 = agora();
+                self.dev.write(lba, &buf)?;
+                aleatoria.push(agora().saturating_sub(t0));
+            }
+            Ok((unitaria, aleatoria))
+        })();
+        let _ = self.libera(primeiro, true, total);
+        r
+    }
+
     // ------------------------------------------------------------------ escrita em etapas
 
     /// Começa um arquivo `<prefixo>NNNNN.<ext>` (NNNNN = o maior número já usado na pasta + 1) com `tam` bytes

@@ -56,7 +56,8 @@ pub const SYS_DISPLAY: u64 = 22;
 /// tamanho em 64 bits (bit 60 continua sendo "é diretório", então vale até 1 EiB); GRAVAÇÃO EM ETAPAS de um arquivo
 /// novo em /dados, de qualquer tamanho e sem guardá-lo na RAM (uma por vez): 12 começa (path x1,x2; tamanho total
 /// x3), 13 entrega bytes (ptr x1, len x2; retorna quantos aceitou), 14 conclui (o arquivo só aparece agora; erro se
-/// faltarem bytes), 15 desiste (libera o espaço).
+/// faltarem bytes), 15 desiste (libera o espaço); 16 sdinfo (buffer x1, tamanho x2, modo x3): identificação e
+/// desempenho do cartão em texto `chave=valor` (modo 0 identificação, 1 estatísticas do driver, 2 zera, 3 microbench).
 pub const SYS_FS: u64 = 23;
 /// state(op, ptr, len): estado do app (a chave é o nome do processo). 0 lê (ptr/len = buffer)
 /// e retorna os bytes; 1 guarda (ptr/len = dados); 2 esquece; 3 grava o estado de todos os apps
@@ -588,6 +589,11 @@ fn sys_fs(f: &TrapFrame) -> u64 {
         15 => {
             fs::create_abort(task::current_id());
             0
+        }
+        16 => {
+            // sdinfo(buffer x1, tamanho x2, modo x3): texto `chave=valor` do cartão (veja fs::sd_texto).
+            let texto = fs::sd_texto(x[3]);
+            copy_out(f, texto.as_bytes(), x[1] as usize, x[2] as usize)
         }
         11 => match p1 {
             Some(p) => match fs::stat64(&p) {
