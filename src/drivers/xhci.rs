@@ -931,7 +931,9 @@ impl Xhci {
         let slot = AUDIO.lock(|a| a.as_ref().filter(|s| s.db == self.db).map(|s| s.slot)).ok_or_else(|| String::from("sem fluxo de audio neste controlador"))?;
         let port = self.devices.iter().find(|d| d.slot == slot).map(|d| d.root_port).ok_or_else(|| String::from("porta do audio desconhecida"))?;
         let reg = self.port_reg(port);
+        usb_audio::RESTART_STEP.store(1, core::sync::atomic::Ordering::Relaxed);
         self.detach_port(port);
+        usb_audio::RESTART_STEP.store(2, core::sync::atomic::Ordering::Relaxed);
         // reset real da porta (o aparelho vê um reset de barramento)
         let sc = r32(reg);
         w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
@@ -941,8 +943,10 @@ impl Xhci {
         w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
         timer::delay_us(50_000);
         self.retries[port as usize] = 0;
+        usb_audio::RESTART_STEP.store(3, core::sync::atomic::Ordering::Relaxed);
         self.handle_new_port(port);
         if self.has_audio_stream() {
+            usb_audio::RESTART_STEP.store(4, core::sync::atomic::Ordering::Relaxed);
             Ok(())
         } else {
             Err(format!("o fluxo de audio nao voltou depois do reset da porta {port}"))

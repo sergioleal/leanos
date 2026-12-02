@@ -23,11 +23,15 @@ static NEXT: SpinLock<usize> = SpinLock::new(0);
 static OWNER: AtomicU64 = AtomicU64::new(0);
 /// Blocos alocados com dono, e blocos liberados esperando reuso (mesmo tamanho e alinhamento compativel).
 static REG: SpinLock<Vec<(u64, usize, usize)>> = SpinLock::new(Vec::new());
+/// Blocos liberados: `PENDING` = os da liberacao MAIS RECENTE (ainda NAO reutilizaveis), `FREE` = os de liberacoes anteriores (prontos para reuso).
+/// Reuso adiado de UMA geracao: o re-setup logo depois da remocao recebe enderecos DIFERENTES dos que o controlador acabou de usar (o xHC pode
+/// ignorar um ERSTBA igual ao anterior e continuar o anel de eventos do ponto antigo, e nao deve escrever em memoria ja reaproveitada).
 static FREE: SpinLock<Vec<(usize, usize)>> = SpinLock::new(Vec::new());
+static PENDING: SpinLock<Vec<(usize, usize)>> = SpinLock::new(Vec::new());
 /// Maior uso do pool (bump) e bytes hoje na lista de reuso, para o diagnostico (`audio_soak` op 10).
 pub fn stats() -> (usize, usize, usize) {
     let used = NEXT.lock(|n| *n);
-    let reuse = FREE.lock(|f| f.iter().map(|b| b.1).sum());
+    let reuse = FREE.lock(|f| f.iter().map(|b| b.1).sum::<usize>()) + PENDING.lock(|f| f.iter().map(|b| b.1).sum::<usize>());
     (used, POOL_SIZE, reuse)
 }
 
@@ -46,7 +50,10 @@ pub fn free_owner(owner: u64) -> usize {
         mine
     });
     let n = blocks.iter().map(|b| b.1).sum();
-    FREE.lock(|f| f.extend(blocks));
+    // a liberacao anterior passa a ser reutilizavel; esta fica pendente ate a proxima
+    let old: Vec<(usize, usize)> = PENDING.lock(|p| core::mem::take(p));
+    FREE.lock(|f| f.extend(old));
+    PENDING.lock(|p| p.extend(blocks));
     n
 }
 
