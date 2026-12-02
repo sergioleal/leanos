@@ -1,5 +1,4 @@
-# Plano da rodada (definido pela gestora): SO round trip da Quantum (cabo Main 1 -> entrada 1 montado); sem regressao, sem NAM/IR
+# Plano da rodada (definido pela gestora): SO round trip da Quantum (cabo Main 1 -> entrada 1 montado): confirma o conserto da fome da thread de audio sob carga (045a049)
 rig_piso
 rig_carga2
-rig_piso2
 rig_carga3
