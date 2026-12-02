@@ -13,6 +13,8 @@ test x$2 = xportas && rig portas $1 $3
 test x$2 = xportas && exit 0
 test x$2 = xinicios && rig inicios $1 $3 $4 $5 $6 $7 $8
 test x$2 = xinicios && exit 0
+test x$2 = xdsp && rig dsp $1 $3 $4 $5 $6 $7
+test x$2 = xdsp && exit 0
 test x$2 = xsoak && rig soak $1 $3 $4 $5
 test x$2 = xsoak && exit 0
 rig selftest $1

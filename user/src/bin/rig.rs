@@ -2687,6 +2687,291 @@ fn inicios_parcial(out: &str, res: &Res) {
     let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
 }
 
+// ---- DSP em etapas (`rig dsp`, docs/AUDIO.md §26): custo por bloco + A/B no mesmo boot -------------------------------------------
+
+/// Histograma do custo por bloco (em ticks do contador): classes de 0,25 us ate 512 us; o ultimo recebe o excesso.
+struct Hist {
+    bins: Vec<u32>,
+    n: u64,
+    sum: u64,
+    max: u64,
+}
+
+impl Hist {
+    fn new() -> Self {
+        Hist { bins: vec![0; 2048], n: 0, sum: 0, max: 0 }
+    }
+    fn add(&mut self, dt: u64, f: u64) {
+        let q = (dt.saturating_mul(4_000_000) / f.max(1)) as usize;
+        self.bins[q.min(2047)] += 1;
+        self.n += 1;
+        self.sum += dt;
+        self.max = self.max.max(dt);
+    }
+    fn merge(&mut self, o: &Hist) {
+        for (a, b) in self.bins.iter_mut().zip(&o.bins) {
+            *a += *b;
+        }
+        self.n += o.n;
+        self.sum += o.sum;
+        self.max = self.max.max(o.max);
+    }
+    /// Percentil `p` (0..1) em us, pelo limite superior da classe.
+    fn pct(&self, p: f64) -> f64 {
+        if self.n == 0 {
+            return 0.0;
+        }
+        let alvo = ((self.n as f64 * p) as u64 + 1).min(self.n);
+        let mut cum = 0u64;
+        for (i, b) in self.bins.iter().enumerate() {
+            cum += *b as u64;
+            if cum >= alvo {
+                return (i as f64 + 1.0) * 0.25;
+            }
+        }
+        512.0
+    }
+    fn avg_us(&self, f: u64) -> f64 {
+        if self.n == 0 { 0.0 } else { self.sum as f64 * 1e6 / f as f64 / self.n as f64 }
+    }
+    fn max_us(&self, f: u64) -> f64 {
+        self.max as f64 * 1e6 / f as f64
+    }
+    fn texto(&self, f: u64) -> String {
+        format!("{} blocos, medio {:.2} us, P99 {:.2} us, P99,9 {:.2} us, maximo {:.2} us", self.n, self.avg_us(f), self.pct(0.99), self.pct(0.999), self.max_us(f))
+    }
+}
+
+fn carrega_plugin(id: &str) -> Result<Module, String> {
+    let path = format!("/plugins/{}.plg", id.rsplit('.').next().unwrap_or(id));
+    let entry = ulib::plugin_load(&path).ok_or_else(|| format!("{path}: o kernel nao carregou o modulo (veja dmesg)"))?;
+    let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+    let m = unsafe { Module::from_table(f()) }.map_err(|e| format!("{path}: modulo recusado ({e:?})"))?;
+    if m.desc.id != id {
+        return Err(format!("{path}: e o plugin {}, nao {id}", m.desc.id));
+    }
+    Ok(m)
+}
+
+/// Um segmento do A/B: liga o clique alinhado do kernel (como `medir_inicio`) e, durante `secs` s, um laco de usuario le a captura e processa
+/// blocos com a etapa (`inst`) ou so os copia (sinal puro), MEDINDO cada bloco e DESCARTANDO a saida (sem realimentacao pelo cabo).
+/// Devolve (clique n, perdidos, p50, p99, min, max, blocos perdidos na entrada); `cores` recebe a mascara dos nucleos vistos.
+fn segmento_dsp(secs: u64, arg: u32, mut inst: Option<&mut Instance>, h: &mut Hist, cores: &mut u32) -> (u64, u64, u64, u64, u64, u64, u64) {
+    ulib::audio_soak_ctl(1, 0);
+    ulib::audio_soak_ctl(7, 1);
+    ulib::audio_soak_ctl(8, 0);
+    ulib::audio_latency(arg);
+    ulib::sleep(400);
+    ulib::audio_soak_ctl(6, 60_000);
+    ulib::audio_soak_ctl(8, 0);
+    ulib::audio_soak_ctl(0, 200);
+    let f = tick_freq();
+    let b = blk();
+    let mut rd = [0i32; 1024];
+    while let Some(n) = ulib::capture::read(&mut rd) {
+        if n == 0 {
+            break;
+        }
+    }
+    let mut inq: Vec<f32> = Vec::with_capacity(b * 64);
+    let mut x = vec![0f32; b];
+    let mut y = vec![0f32; b];
+    let mut lost_in = 0u64;
+    let fim = ticks() + secs * f;
+    let mut voltas = 0u32;
+    while ticks() < fim {
+        voltas = voltas.wrapping_add(1);
+        if voltas % 2048 == 1 {
+            *cores |= 1 << (ulib::cpu().min(7) as u32);
+        }
+        match ulib::capture::read(&mut rd) {
+            Some(n) if n > 0 => {
+                for k in 0..n {
+                    if inq.len() < b * 64 {
+                        inq.push(rd[2 * k] as f32 / 8_388_608.0);
+                    } else {
+                        lost_in += 1;
+                    }
+                }
+            }
+            _ => core::hint::spin_loop(),
+        }
+        while inq.len() >= b {
+            x.copy_from_slice(&inq[..b]);
+            inq.drain(..b);
+            let t0 = ticks();
+            match inst.as_mut() {
+                Some(i) => {
+                    i.process(&x, &mut y).unwrap();
+                }
+                None => y.copy_from_slice(&x),
+            }
+            let dt = ticks().wrapping_sub(t0);
+            core::hint::black_box(&y);
+            h.add(dt, f);
+        }
+    }
+    let mut sb = vec![0u8; 1024];
+    let all = ulib::audio_soak_text(3, &mut sb).to_string();
+    ulib::audio_soak_ctl(1, 0);
+    (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "min"), kv(&all, "max"), lost_in)
+}
+
+/// `rig dsp <pasta> [etapa=ganho] [secs=10] [reps=3] [nucleo=2|1] [block=64] [ganho=6]`: A/B no MESMO boot entre o sinal puro e a etapa
+/// (`reps` vezes: puro, etapa, puro, etapa...). Mede em cada segmento a latencia/jitter/perdas do round trip (clique alinhado do kernel, nucleo 3),
+/// o custo por bloco da etapa (media, P99, maximo por histograma) e registra os nucleos do laco. `nucleo=2` marca o processo rt (nucleo 2);
+/// `nucleo=1` o deixa fora da reserva (nucleos 0/1).
+fn dsp(out: &str, extra: &[String]) {
+    let geti = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+    let gets = |k: &str, d: &str| extra.iter().find_map(|a| a.strip_prefix(k)).map(|v| v.to_string()).unwrap_or_else(|| d.to_string());
+    let secs = geti("secs=", 10).clamp(5, 60);
+    let reps = geti("reps=", 3).clamp(1, 10);
+    let nucleo = geti("nucleo=", 2);
+    let block = geti("block=", 64);
+    let etapa = gets("etapa=", "ganho");
+    let ganho_db: f32 = gets("ganho=", "6").parse().unwrap_or(6.0);
+    if ![16, 32, 64, 128].contains(&block) {
+        println!("block deve ser 16, 32, 64 ou 128");
+        return;
+    }
+    BLK.store(block as usize, Ordering::Relaxed);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let finish = |res: Res| {
+        let mut text = String::from("RESULTADO dsp OK 0/0\n");
+        for l in &res.lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        println!("{}", text.trim_end());
+        println!("fim.");
+    };
+    let mut ib = vec![0u8; 2048];
+    if ulib::audio_info(&mut ib).contains("nenhuma interface") {
+        res.info("dsp", "sem aparelho de audio USB ativo: nada medido");
+        finish(res);
+        return;
+    }
+    let f = tick_freq();
+    // a etapa: modulo + instancia (vive ate o fim da funcao)
+    let (modulo, mut inst): (Option<Module>, Option<Instance>) = match etapa.as_str() {
+        "pura" => (None, None),
+        "ganho" => match carrega_plugin("com.leanos.gain") {
+            Ok(m) => match m.instance(&HOST, RATE, block as u32) {
+                Ok(mut i) => {
+                    let _ = i.set_param(0, ganho_db);
+                    (Some(m), Some(i))
+                }
+                Err(e) => {
+                    res.info("dsp", &format!("nao criou a instancia do ganho ({e:?})"));
+                    finish(res);
+                    return;
+                }
+            },
+            Err(e) => {
+                res.info("dsp", &e);
+                finish(res);
+                return;
+            }
+        },
+        outra => {
+            res.info("dsp", &format!("etapa desconhecida \"{outra}\" (use pura ou ganho)"));
+            finish(res);
+            return;
+        }
+    };
+    let memoria = inst.as_ref().map(|i| i.memory()).unwrap_or(0);
+    let _ = &modulo;
+    if nucleo == 2 {
+        ulib::rt(true);
+    }
+    let arg = 125 | ulib::audio::LATE_FLAG;
+    let cfg = format!(
+        "etapa {etapa}{}; {reps} repeticoes de {secs} s por lado (puro, etapa, puro, etapa...); bloco {block} amostras = {:.3} ms; laco de usuario no nucleo {}; memoria da etapa {memoria} bytes; soak alinhado no nucleo 3",
+        if etapa == "ganho" { format!(" ({ganho_db} dB)") } else { String::new() },
+        block as f32 / 48.0,
+        if nucleo == 2 { "reservado (rt, nucleo 2)" } else { "geral (nucleos 0/1, sem reserva)" }
+    );
+    println!("rig dsp: {cfg}");
+    res.info("dsp_config", &cfg);
+    let mut h_puro = Hist::new();
+    let mut h_etapa = Hist::new();
+    let (mut lat_puro, mut lat_etapa): (Vec<u64>, Vec<u64>) = (Vec::new(), Vec::new());
+    let (mut perd_puro, mut perd_etapa) = (0u64, 0u64);
+    let mut cores_tot = 0u32;
+    for r in 1..=reps {
+        for lado in 0..2 {
+            let nome = if lado == 0 { "puro" } else { etapa.as_str() };
+            let usa = lado == 1 && inst.is_some();
+            let before = ulib::audio_info(&mut ib).to_string();
+            let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
+            println!("[dsp] repeticao {r}/{reps}: {nome} ({secs} s)");
+            let mut h = Hist::new();
+            let mut cores = 0u32;
+            let (cn, lost, p50, p99, mn, mx, lost_in) = segmento_dsp(secs, arg, if usa { inst.as_mut() } else { None }, &mut h, &mut cores);
+            let after = ulib::audio_info(&mut ib).to_string();
+            let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
+            let gap = num_after_s(&after, "maior intervalo entre voltas ");
+            let l = format!(
+                "rep {r} {nome}: clique p50 {p50} us (p99 {p99}, jitter {} us, n {cn}, perdidos {lost}); custo por bloco: {}; blocos perdidos na entrada {lost_in}; erros +{de}, underruns +{du}; maior intervalo da thread de audio {gap} us; nucleos vistos {:#06b}",
+                mx.saturating_sub(mn),
+                h.texto(f),
+                cores
+            );
+            println!("{l}");
+            res.info("dsp_seg", &l);
+            cores_tot |= cores;
+            if lado == 0 {
+                h_puro.merge(&h);
+                if cn > 0 {
+                    lat_puro.push(p50);
+                }
+                perd_puro += lost + lost_in + de + du;
+            } else {
+                h_etapa.merge(&h);
+                if cn > 0 {
+                    lat_etapa.push(p50);
+                }
+                perd_etapa += lost + lost_in + de + du;
+            }
+        }
+    }
+    ulib::audio_latency(0);
+    ulib::rt(false);
+    let med = |v: &mut Vec<u64>| {
+        v.sort_unstable();
+        if v.is_empty() { 0 } else { v[v.len() / 2] }
+    };
+    let (mp, me) = (med(&mut lat_puro), med(&mut lat_etapa));
+    let l = format!("RESUMO puro: latencia p50 (mediana das repeticoes) {mp} us {:?}; custo por bloco (so copia): {}; perdas+erros+underruns {perd_puro}", lat_puro, h_puro.texto(f));
+    println!("{l}");
+    res.info("dsp_resumo", &l);
+    let l = format!("RESUMO {etapa}: latencia p50 (mediana) {me} us {:?}; custo por bloco: {}; perdas+erros+underruns {perd_etapa}", lat_etapa, h_etapa.texto(f));
+    println!("{l}");
+    res.info("dsp_resumo", &l);
+    let custo_p99 = h_etapa.pct(0.99);
+    let custo_max = h_etapa.max_us(f);
+    let janela = block as f64 * 1e6 / 48_000.0;
+    let l = format!(
+        "ACRESCIMO de latencia: medido no round trip (etapa - puro) {} us; calculado = coleta do bloco {janela:.1} us + custo P99 {custo_p99:.2} us = {:.1} us (pior caso com o maximo {custo_max:.2} us: {:.1} us); o custo P99 ocupa {:.1}% da janela de {janela:.1} us do bloco ({}), maximo {:.1}%",
+        me as i64 - mp as i64,
+        janela + custo_p99,
+        janela + custo_max,
+        100.0 * custo_p99 / janela,
+        if custo_p99 < janela { "cabe" } else { "NAO cabe: precisa de bloco maior" },
+        100.0 * custo_max / janela
+    );
+    println!("{l}");
+    res.info("dsp_acrescimo", &l);
+    let l = format!("nucleos em que o laco rodou (mascara de bits, 1 = nucleo 0): {:#06b}; o soak/transporte roda no nucleo 3", cores_tot);
+    println!("{l}");
+    res.info("dsp_nucleos", &l);
+    finish(res);
+}
+
 fn alloc_vec(k: u64) -> Vec<u64> {
     let mut v = Vec::new();
     v.push(k);
@@ -2770,12 +3055,15 @@ fn main() {
     let mut spin_secs: Option<u64> = None;
     let mut sdload_secs: Option<u64> = None;
     let mut inicios_mode = false;
+    let mut dsp_mode = false;
     let mut prev = "";
     for t in args().split(' ').filter(|t| !t.is_empty()) {
         if t == "jitter" {
             jit = Some(5);
         } else if prev == "jitter" && t.parse::<u64>().is_ok() {
             jit = t.parse().ok();
+        } else if t == "dsp" {
+            dsp_mode = true; // `rig dsp <pasta> [etapa=ganho] [secs=10] [reps=3] [nucleo=2|1] [block=64]`: A/B puro x etapa (docs/AUDIO.md §26)
         } else if t == "inicios" {
             inicios_mode = true; // `rig inicios <pasta> [inicios=12] [seg=40] [settle=6]`: patamares entre inicios do fluxo e SETTLE (docs/AUDIO.md §25)
         } else if t == "sdload" {
@@ -2833,6 +3121,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if dsp_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_dsp"));
+        dsp(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inicios_mode {

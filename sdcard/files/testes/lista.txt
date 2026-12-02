@@ -1,3 +1,3 @@
-# Plano da rodada (#0128): 12 reinicios leves completos (n=12, com continuo e SETTLE) e o 1o inicio deste boot (linha em /dados/testes/boots.txt)
-rig_boot_primeiro limite=200
-rig_soak_inicios limite=1100
+# Plano P1 do DSP (so vale DEPOIS do #0128): sinal puro x ganho no mesmo boot, laco no nucleo 2 e depois fora da reserva.
+rig_dsp_ganho limite=300
+rig_dsp_ganho_n1 limite=300
