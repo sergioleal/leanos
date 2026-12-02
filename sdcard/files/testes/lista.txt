@@ -1,4 +1,3 @@
-# Plano da rodada (definido pela gestora): SO round trip da Quantum (cabo Main 1 -> entrada 1 montado): confirma o conserto da fome da thread de audio sob carga (045a049)
-rig_piso
-rig_carga2
-rig_carga3
+# Plano da rodada (definido pela gestora): so round trip; valida a medida DENTRO da thread de audio no core 3 (soak curto, 3 spins) e compara com a medida em espaco de usuario (carga3n)
+rig_soak_curto limite=150
+rig_carga3n
