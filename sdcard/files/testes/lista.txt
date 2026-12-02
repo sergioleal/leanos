@@ -1,5 +1,10 @@
-# Plano da rodada (definido pela gestora): so o que precisa ser verificado agora
+# Plano da rodada (definido pela gestora): latencia do software com a Quantum (cabo Main 1 -> entrada 1 montado) mais as verificacoes novas
 dados
 sh
 rede ping=192.168.1.102
 rig
+rig_atual
+rig_tardio
+rig_carga
+rig_atual2
+rig_tardio2
