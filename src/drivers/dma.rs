@@ -7,6 +7,8 @@
 //! cresce, nunca libera (suficiente para drivers que alocam uma vez no início).
 
 use crate::sync::SpinLock;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, Ordering};
 
 pub const POOL_SIZE: usize = 2 << 20;
 
@@ -15,6 +17,38 @@ struct Pool([u8; POOL_SIZE]);
 static mut POOL: Pool = Pool([0; POOL_SIZE]);
 
 static NEXT: SpinLock<usize> = SpinLock::new(0);
+
+/// Dono das proximas alocacoes (0 = ninguem): o driver USB poe aqui o "slot" do dispositivo que esta enumerando, e `free_owner` devolve TUDO
+/// o que ele alocou quando o dispositivo e removido (sem isso o reinicio repetido do fluxo de audio esgotava o pool: 2 MiB, bump sem liberar).
+static OWNER: AtomicU64 = AtomicU64::new(0);
+/// Blocos alocados com dono, e blocos liberados esperando reuso (mesmo tamanho e alinhamento compativel).
+static REG: SpinLock<Vec<(u64, usize, usize)>> = SpinLock::new(Vec::new());
+static FREE: SpinLock<Vec<(usize, usize)>> = SpinLock::new(Vec::new());
+/// Maior uso do pool (bump) e bytes hoje na lista de reuso, para o diagnostico (`audio_soak` op 10).
+pub fn stats() -> (usize, usize, usize) {
+    let used = NEXT.lock(|n| *n);
+    let reuse = FREE.lock(|f| f.iter().map(|b| b.1).sum());
+    (used, POOL_SIZE, reuse)
+}
+
+pub fn owner() -> u64 {
+    OWNER.load(Ordering::Relaxed)
+}
+pub fn set_owner(o: u64) {
+    OWNER.store(o, Ordering::Relaxed);
+}
+
+/// Devolve ao pool tudo o que `owner` alocou (o dispositivo foi removido e o controlador nao usa mais esses blocos).
+pub fn free_owner(owner: u64) -> usize {
+    let blocks: Vec<(usize, usize)> = REG.lock(|r| {
+        let mine: Vec<(usize, usize)> = r.iter().filter(|b| b.0 == owner).map(|b| (b.1, b.2)).collect();
+        r.retain(|b| b.0 != owner);
+        mine
+    });
+    let n = blocks.iter().map(|b| b.1).sum();
+    FREE.lock(|f| f.extend(blocks));
+    n
+}
 
 /// (endereço físico, tamanho) do pool, para a MMU mapear sem cache.
 pub fn region() -> (usize, usize) {
@@ -25,6 +59,16 @@ pub fn region() -> (usize, usize) {
 /// Retorna o endereço físico (= virtual, com mapeamento identidade).
 pub fn alloc(size: usize, align: usize) -> usize {
     let base = &raw mut POOL as usize;
+    let owner = OWNER.load(Ordering::Relaxed);
+    // reaproveita um bloco liberado do MESMO tamanho (e com o alinhamento pedido)
+    let reused = FREE.lock(|f| f.iter().position(|b| b.1 == size && b.0 % align == 0).map(|i| f.swap_remove(i).0));
+    if let Some(addr) = reused {
+        unsafe { core::ptr::write_bytes(addr as *mut u8, 0, size) };
+        if owner != 0 {
+            REG.lock(|r| r.push((owner, addr, size)));
+        }
+        return addr;
+    }
     let off = NEXT.lock(|next| {
         let off = (*next + align - 1) & !(align - 1);
         assert!(off + size <= POOL_SIZE, "pool de DMA esgotado");
@@ -32,5 +76,8 @@ pub fn alloc(size: usize, align: usize) -> usize {
         off
     });
     unsafe { core::ptr::write_bytes((base + off) as *mut u8, 0, size) };
+    if owner != 0 {
+        REG.lock(|r| r.push((owner, base + off, size)));
+    }
     base + off
 }

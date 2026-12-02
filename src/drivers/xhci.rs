@@ -1034,6 +1034,9 @@ impl Xhci {
             }
             let _ = self.command(Trb { control: (TRB_DISABLE_SLOT << 10) | (slot << 24), ..Default::default() });
             unsafe { write_volatile((self.dcbaa + slot as usize * 8) as *mut u64, 0) };
+            // o controlador nao usa mais nada deste slot: devolve ao pool os blocos de DMA dele
+            let freed = dma::free_owner(((self.db as u64) << 8) | slot as u64);
+            super::usb::log_t(format!("{} slot {slot}: {freed} bytes de DMA devolvidos ao pool", self.tag));
         }
         self.devices.retain(|d| d.root_port != port);
         super::usb::log_t(format!("{} porta {port}: dispositivo removido", self.tag));
@@ -1052,11 +1055,19 @@ impl Xhci {
 
     /// Enumera um dispositivo recém-habilitado em `loc` e escolhe seu driver.
     fn attach(&mut self, loc: Location, place: &str) -> Result<(), String> {
+        let prev = dma::owner();
+        let r = self.attach_inner(loc, place);
+        dma::set_owner(prev);
+        r
+    }
+
+    fn attach_inner(&mut self, loc: Location, place: &str) -> Result<(), String> {
         let cs = self.ctx_size;
 
         // 1) Pede um "slot" (identificador do dispositivo na controladora).
         let ev = self.command(Trb { control: TRB_ENABLE_SLOT << 10, ..Default::default() })?;
         let slot = ev.slot();
+        dma::set_owner(((self.db as u64) << 8) | slot as u64); // tudo o que este dispositivo alocar volta ao pool na remocao (dma::free_owner)
 
         // 2) Contextos: o de saída (a controladora mantém) e o de entrada (nós preenchemos).
         let out_ctx = dma::alloc(cs * 32, 64);

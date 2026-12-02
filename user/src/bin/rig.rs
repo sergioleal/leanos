@@ -2462,9 +2462,19 @@ fn inicios(out: &str, extra: &[String]) {
                 fbf(kv(&st2, "fb_agora"))
             )
         };
-        println!("{l}");
+        let dma_l = format!(
+            "    pool de DMA: usado {} de {} KiB, {} KiB em reuso (deve ESTABILIZAR de um inicio para o outro)",
+            kv(&st2, "dma_usado") / 1024,
+            kv(&st2, "dma_total") / 1024,
+            kv(&st2, "dma_reuso") / 1024
+        );
+        println!("{l}\n{dma_l}");
         res.info("inicio", &l.replace('\n', " // "));
+        res.info("dma", dma_l.trim());
+        inicios_parcial(out, &res);
         txt.push_str(&l);
+        txt.push('\n');
+        txt.push_str(&dma_l);
         txt.push('\n');
         let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
         if cn > 0 && cn2 > 0 {
@@ -2584,6 +2594,17 @@ fn inicios(out: &str, extra: &[String]) {
     let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
     ulib::audio_latency(0);
     finish(res);
+}
+
+/// `resultado.txt` PARCIAL (primeira linha `RESULTADO usb_inicios OK 0/0` + o que ja foi medido): regravado a cada inicio, antes do reset
+/// seguinte, para um defeito no meio da rodada nao perder os dados.
+fn inicios_parcial(out: &str, res: &Res) {
+    let mut text = String::from("RESULTADO usb_inicios OK 0/0\nINFO situacao: parcial (regravado a cada inicio)\n");
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
 }
 
 fn alloc_vec(k: u64) -> Vec<u64> {

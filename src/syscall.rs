@@ -192,7 +192,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let u = &crate::drivers::usb_audio::ACTIVE;
                 let si = |i: usize| crate::drivers::usb_audio::START_INFO[i].load(Relaxed);
                 let t = alloc::format!(
-                    "reinicios_ok={} reinicios_falha={} ultimo_ms={} pendente={} ativo={} fb_agora={} mf_agora={} mf_cap_db={} mf_out_db={} out_q={} cap_pend={} ev_pos={} fb0={} fb_primeiro={} mf_fb_ev1={} mf_out_ev1={} mf_cap_ev1={}",
+                    "reinicios_ok={} reinicios_falha={} ultimo_ms={} pendente={} ativo={} fb_agora={} mf_agora={} mf_cap_db={} mf_out_db={} out_q={} cap_pend={} ev_pos={} fb0={} fb_primeiro={} mf_fb_ev1={} mf_out_ev1={} mf_cap_ev1={} dma_usado={} dma_total={} dma_reuso={}",
                     crate::drivers::usb_audio::RESTART_OK.load(Relaxed),
                     crate::drivers::usb_audio::RESTART_FAIL.load(Relaxed),
                     crate::drivers::usb_audio::RESTART_MS.load(Relaxed),
@@ -200,7 +200,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                     u.load(Relaxed),
                     crate::drivers::usb_audio::FB_VALUE.load(Relaxed),
                     crate::drivers::usb_audio::mfindex(),
-                    si(0), si(1), si(2), si(3), si(4), si(5), si(6), si(7), si(8), si(9)
+                    si(0), si(1), si(2), si(3), si(4), si(5), si(6), si(7), si(8), si(9),
+                    crate::drivers::dma::stats().0,
+                    crate::drivers::dma::stats().1,
+                    crate::drivers::dma::stats().2
                 );
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }
