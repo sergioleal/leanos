@@ -20,9 +20,10 @@ use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
 /// Cliques guardados (so os mais recentes), para rastreabilidade.
 pub const REC: usize = 1024;
-/// Histograma de latencias: 320 baldes de 25 us (0 a 8 ms; acima disso cai no ultimo).
-pub const BUCKET_US: u64 = 25;
-pub const BUCKETS: usize = 320;
+/// Histograma de latencias com bins de 1 us (as latencias sao inteiros em us: cada bin e uma contagem EXATA; 0 a 8191 us, acima
+/// disso cai no ultimo). Os percentis saem exatos do mesmo conjunto (o p99 nao pode passar do p99,9 nem do maximo).
+pub const BUCKET_US: u64 = 1;
+pub const BUCKETS: usize = 8192;
 /// Limiar de deteccao (de 8388607; 60 000 = -43 dBFS, como o `audio lat`); o `rig soak` o baixa se o sinal estiver fraco (op 6).
 static THR: AtomicU32 = AtomicU32::new(60_000);
 /// Alinhar a escrita do clique ao INICIO de um microquadro (espera o MFINDEX mudar): remove o jitter de ate 125 us da fase da escrita.
@@ -147,18 +148,7 @@ fn bucket(us: u64) -> usize {
 }
 
 fn percentile(h: &[AtomicU32; BUCKETS], n: u32, per_mille: u32) -> u64 {
-    if n == 0 {
-        return 0;
-    }
-    let target = ((n as u64 * per_mille as u64 + 999) / 1000).max(1);
-    let mut acc = 0u64;
-    for (i, b) in h.iter().enumerate() {
-        acc += b.load(Relaxed) as u64;
-        if acc >= target {
-            return i as u64 * BUCKET_US + BUCKET_US / 2;
-        }
-    }
-    BUCKETS as u64 * BUCKET_US
+    ua::hist_percentile(BUCKETS, |i| h[i].load(Relaxed), n, per_mille) as u64 * BUCKET_US
 }
 
 /// Texto de resultados (montado fora do core 3, no contexto da syscall). `op`: 0 = janela desde a ultima leitura (e zera a
@@ -189,8 +179,8 @@ pub fn text(op: u32) -> alloc::string::String {
             let s = format!(
                 "n={n} perdidos={lost} min={} p50={} p99={} max={} erros={} underruns={} gap_max={gap} gaps5={gaps5} pk_min={} pk_max={pkmax} ruido={noise} perdido_pico={lostpk} limiar={} fb_min={} fb_max={}",
                 if n == 0 { 0 } else { mn },
-                percentile(h, n, 500),
-                percentile(h, n, 990),
+                percentile(h, n, 500).min(mx as u64),
+                percentile(h, n, 990).min(mx as u64),
                 mx,
                 e.saturating_sub(e0),
                 u.saturating_sub(u0),
@@ -231,7 +221,7 @@ pub fn text(op: u32) -> alloc::string::String {
             }
             top.sort_unstable_by(|a, b| b.0.cmp(&a.0));
             let rank = ((n as u64 * 1 + 999) / 1000).max(1) as usize; // posicao (1 = maior) do P99,9: ceil(n * 0,001)
-            let (p999, exato) = if rank <= TOPN { (top[rank - 1].0 as u64, true) } else { (percentile(&H_ALL, n, 999), false) };
+            let (p999, exato) = if rank <= TOPN { (top[rank - 1].0 as u64, true) } else { (percentile(&H_ALL, n, 999).min(top[0].0 as u64), false) };
             let minute = |meta: u64| (meta & 0xFFFF_FFFF) / 60_000 + 1;
             let mut out = format!(
                 "n={n} p999={p999} p999_exato={} max={} max_seq={} max_minuto={} acima_3ms={}\n",

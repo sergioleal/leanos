@@ -408,6 +408,30 @@ impl LateCursor {
     }
 }
 
+/// Percentil EXATO de um histograma (`get(i)` = quantas amostras valem exatamente `i`; as latencias sao inteiros em us, entao cada
+/// bin de 1 us e uma contagem exata, sem arredondar para a borda ou o meio do bin). Devolve o indice (= o valor) da menor
+/// amostra cujo rank acumulado e >= ceil(n * per_mille / 1000): o mesmo que `sorted[ceil(n * pm / 1000) - 1]`. Todos os percentis
+/// de um teste saem do MESMO conjunto, entao p50 <= p99 <= p99,9 <= max sempre.
+pub fn hist_percentile(bins: usize, get: impl Fn(usize) -> u32, n: u32, per_mille: u32) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    let target = ((n as u64 * per_mille as u64 + 999) / 1000).max(1);
+    let mut acc = 0u64;
+    for i in 0..bins {
+        acc += get(i) as u64;
+        if acc >= target {
+            return i;
+        }
+    }
+    bins - 1
+}
+
+/// Os percentis estao coerentes? (p50 <= p99 <= p99,9 <= max). Um resultado incoerente e erro de medida, nao dado.
+pub fn percentiles_coherent(p50: u64, p99: u64, p999: u64, max: u64) -> bool {
+    p50 <= p99 && p99 <= p999 && p999 <= max
+}
+
 // ---------------------------------------------------------------------------------------------
 // Taxas de amostragem: o que o clock do aparelho declara (GET_RANGE) e a taxa escolhida para o boot.
 // ---------------------------------------------------------------------------------------------

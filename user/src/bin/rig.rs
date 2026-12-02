@@ -1945,6 +1945,7 @@ fn soak(out: &str, extra: &[String]) {
     let mut mins_done = 0u64;
     let mut max_p50 = 0u64;
     let mut max_jit = 0u64;
+    let mut bad_min: Vec<u64> = Vec::new(); // minutos com percentis incoerentes (p50 > p99 ou p99 > max)
     let mut buf = vec![0u8; 512];
     for m in 1..=mins {
         while ulib::uptime_ms() - t0 < m * 60_000 {
@@ -1956,6 +1957,9 @@ fn soak(out: &str, extra: &[String]) {
         max_p50 = max_p50.max(p50);
         max_jit = max_jit.max(jit);
         mins_done = m;
+        if !(p50 <= p99 && p99 <= mx) {
+            bad_min.push(m);
+        }
         let line = format!(
             "m{m:02} n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us max={mx}us jitter={jit}us erros={} underruns={} gap_max={}us gaps5={} pico_min={:.1}dBFS ruido={:.1}dBFS fb={:.5}..{:.5}",
             kv(&w, "erros"),
@@ -1971,7 +1975,7 @@ fn soak(out: &str, extra: &[String]) {
         lines.push(line);
         // arquivo pequeno, reescrito a cada minuto (sobrevive a queda): so as ultimas 40 linhas
         let keep = lines.len().saturating_sub(40);
-        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# topologia_usb: {topo}\n# minuto {m} de {mins}\n");
+        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# topologia_usb: {topo}\n# p50/p99/max de cada linha = o MINUTO (exatos, histograma de 1 us); RESUMO GLOBAL = o conjunto inteiro\n# minuto {m} de {mins}\n");
         for l in &lines[keep..] {
             text.push_str(l);
             text.push('\n');
@@ -2023,6 +2027,8 @@ fn soak(out: &str, extra: &[String]) {
     }
     res.info("soak_maior_gap_audio", &format!("{gap} us (voltas acima de 5 ms: {gaps5})"));
     res.info("soak_medida", "dentro da thread de audio (core 3, sem laco de medida separado); relogio CNTPCT_EL0; limiar e clique iguais aos do audio lat; ver docs/AUDIO.md §16");
+    // coerencia: todos os percentis saem do MESMO conjunto (histograma exato de 1 us), entao p50 <= p99 <= p99,9 <= max sempre
+    res.check("soak_coerencia", p50 <= p99 && p99 <= p999 && p999 <= max_g && bad_min.is_empty(), &format!("percentis incoerentes (erro de medida): p50 {p50}, p99 {p99}, p99,9 {p999}, max {max_g}; minutos {:?}", bad_min));
     res.check("soak_duracao", mins_done >= mins, &format!("so {mins_done} de {mins} minutos"));
     res.check("soak_lead_125us", true, "");
     res.check("soak_mediana_menor_2ms", n > 0 && p50 < 2000 && max_p50 < 2000, &format!("p50 geral {p50} us, pior p50 por minuto {max_p50} us (meta < 2000 us)"));

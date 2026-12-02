@@ -817,3 +817,18 @@ Topologia em todas: usb0 xhci0@0x1f00200000 = Quantum ES 2; usb1 xhci1@0x1f00300
 - **Faixa do valor de feedback por minuto** (`fb=mín..máx` em amostras por microquadro, nas linhas por minuto e no `RESUMO GLOBAL`): mostra se o laço de feedback ainda se mexe nos minutos em que o patamar muda.
 - **Linhas de plano para o experimento:** `rig_soak_fase_a` (6 min, alinhado) e `rig_soak_fase_n` (6 min, sem alinhar, referência): comparar (a) o jitter dentro do patamar, (b) se o patamar muda nos primeiros minutos e (c) se o `fb` varia no minuto da mudança.
 - **Validado só no QEMU** (sem MFINDEX o alinhamento não se aplica e cai no modo normal; a leitura real do MFINDEX só roda no Pi).
+
+## 23. Percentis incoerentes no soak (P99 > P99,9 > ... ): causa e correção
+
+**O defeito (confirmado nos dados):** soak #0082: `p99 = 1887`, `p999 = 1875`, `max = 1876`; soak curto #0074: `p99 = 1637`, `p999 = 1630`, `max = 1630`. Em qualquer distribuição `p99 <= p99,9 <= max`; os números violavam isso.
+**Causa:** P50 e P99 saíam de um **histograma de bins de 25 µs reportado pelo MEIO do bin** (`índice × 25 + 12`), enquanto P99,9 e o máximo eram **exatos** (os 32 maiores valores). O máximo 1876 cai no bin [1875, 1900), cujo meio é 1887: o P99 "passava" do máximo. (A agregação por minuto não era a causa: as linhas por minuto
+já saíam do mesmo histograma da janela; o `RESUMO GLOBAL` usava o histograma de tudo.)
+
+**Correção (`src/drivers/audio_soak.rs`, `usb_audio::hist_percentile`):**
+- O histograma passa a ter **bins de 1 µs** (8192 bins, 0 a 8191 µs; acima, o último bin; memória fixa de 64 KB, sem alocação no caminho crítico). **As latências são inteiros em µs, então cada bin é uma contagem exata**: o percentil é o `ceil(n × pm / 1000)`-ésimo menor valor, **idêntico ao
+  de ordenar o vetor inteiro**, sem arredondar ao meio do bin.
+- **Todos os percentis saem do MESMO conjunto** (janela: `H_WIN`; total: `H_ALL`) e são limitados ao máximo exato (`min(..., max)`), então **p50 ≤ p99 ≤ p99,9 ≤ máx sempre**. O P99,9 continua exato pelos 32 maiores (equivale ao do histograma para até 32 000 cliques).
+- **Rótulos:** as linhas por minuto do `soak.txt` são percentis **do minuto** (exatos); o `RESUMO GLOBAL` é o **conjunto inteiro**. O cabeçalho do `soak.txt` diz isso. Não há "pior minuto" misturado: o p99 global é calculado do total.
+- **Checagem no resultado:** `FALHA soak_coerencia` se `p50 > p99` ou `p99 > p99,9` ou `p99,9 > máx` no total, ou `p50 > p99` / `p99 > máx` em qualquer minuto (a mensagem lista os minutos).
+- **Teste no PC (`audiotest/tests/pct.rs`, 4 testes):** o percentil do histograma de 1 µs é **igual ao da ordenação** (n de 1 a 9002, valores parecidos com os medidos); a ordem dos percentis vale em 200 distribuições aleatórias; **reproduz o defeito antigo** (bin de 25 µs: meio 1887 > máximo 1876, e o teste o **rejeita**); e `percentiles_coherent` rejeita p99 > p99,9, p50 > p99 e p99,9 > máx.
+- Os soaks já feitos **não** são reprocessados (as linhas por minuto e o máximo/mínimo/p99,9 estão corretos; só o p99 e o p50 dos arquivos antigos têm até +12 µs a mais do que o valor exato).
