@@ -547,7 +547,7 @@ ERDP do áudio é separado; o IRQ não é usado (polling). Um evento HID não en
 `xHCI em 0x1f00300000` com o **teclado do Pi 500 na porta 2** (full-speed): ou seja, naquela montagem a Quantum e o teclado estavam em controladores **diferentes**; o D6 estava ausente.
 Em qualquer cabeamento novo, o `rig portas` e o `lsusb` dizem a verdade.
 
-**Diagnóstico `rig portas`** (linha de plano `usb_portas`, resultado em `/dados/testes/usb_portas/`, ~50 s): registra em `portas.txt` cada evento com tempo relativo e o par
+**Diagnóstico `rig portas`** (linha de plano `usb_portas limite=900`, resultado em `/dados/testes/usb_portas/`; sem janela de tempo: espera o usuário, termina com `q`/Esc ou no limite): registra em `portas.txt` cada evento com tempo relativo e o par
 **xhci N@endereço, porta P**: conexão/desconexão (velocidade), enumeração (VID:PID, nome, classe) e cada **relatório HID do D6** (a prova de que a tecla chegou por aquela porta, até 5 por
 segundo), além da tabela final do estado atual de cada porta de cada controlador e dos dispositivos enumerados. O resultado traz `INFO audio_controlador` e se o controlador do áudio
 `compartilha` com outros dispositivos ou está `isolado`. Procedimento do usuário: começar pela porta **ao lado do conector de energia (power)**, plugar o D6, apertar **uma tecla**, esperar o
@@ -561,13 +561,20 @@ aparelho de áudio; teclado, D6, MIDI e hubs nas portas desse controlador ficam 
 (o teclado do Pi 500 precisa dele). Para ativar sem digitar: copiar `rig.cfg.exemplo` (vai na imagem) para `rig.cfg` na raiz do cartão, no Windows; sem o arquivo nada muda. **Cuidado:** reservar o controlador do
 teclado do Pi 500 deixa o Pi sem teclado (o `audio_xhci` só serve com a Quantum sozinha ali).
 
-**Mapa físico (porta azul esquerda, azul direita, preta etc.):** *a preencher com o que o usuário medir com `usb_portas`.*
+**Mapa físico MEDIDO (2026-12-02, `usb_portas`, pacote #0098; o usuário plugou o D6 em ordem, do conector de energia até a ponta oposta):**
 
-| Rótulo físico | xhci N@endereço, porta P | Reconheceu o D6? | Observação |
-|---|---|---|---|
-| USB mais longe do power (usada para a Quantum) | **usb0 = xhci0@0x1f00200000, porta 2** (Quantum ES 2, 194f:0609, high-speed) | não testado | informado pelo usuário e visto no `usb.txt` colhido |
-| teclado interno do Pi 500 | **usb1 = xhci1@0x1f00300000, porta 2** (2e8a:0010, full-speed) | — | **a Quantum está isolada do teclado** (controladores diferentes), confirmado pelo usuário: "isolamento ok, nada mudou" |
-| demais portas físicas e o D6 | (a medir com `usb_portas`) | | |
+| Posição física | xhci N@endereço, porta P | Observação |
+|---|---|---|
+| 1 (ao lado do conector de energia) | **usb0 = xhci0@0x1f00200000, porta 1** | o D6 enumerou e mandou tecla (2 relatórios HID) |
+| 2 (meio) | **usb1 = xhci1@0x1f00300000, porta 1** | o D6 enumerou; a tecla não chegou (ver abaixo) |
+| 3 (ponta, a mais longe do power) | **usb0 = xhci0@0x1f00200000, porta 2** | **onde a Quantum fica hoje** (194f:0609, high-speed); o D6 enumerou, sem tecla |
+| teclado interno do Pi 500 | **usb1 = xhci1@0x1f00300000, porta 2** (2e8a:0010, full-speed) | a Quantum está isolada dele (controladores diferentes) |
+
+**Conclusão para o isolamento:** o usb0 serve as posições 1 e 3 e o usb1 serve a posição 2 e o teclado interno. Para a Quantum ficar **sozinha** num controlador: usar a posição 3 e deixar a
+posição **1 VAZIA**, com D6/MIDI/outros na posição 2 (usb1, junto do teclado). O mapa saiu certo na ordem física; o roteiro grava `mapa.txt` e um `resultado.txt` incremental.
+
+**Limite conhecido (decisão do usuário: não investir mais):** o D6 reenumerado numa porta nova **não é reconfigurado**: o hotplug enumera (confirmado nas 3 portas), mas depois da troca os relatórios HID não
+chegam. Já existe a repetição de DIS/brilho/CONNECT por 12 s ao (re)conectar, sem efeito comprovado; para usar o D6, ligue-o antes do boot na porta desejada. A frente foi encerrada.
 
 **Regra do usuário: sempre registrar em qual xHCI cada dispositivo está.** Todo roteiro `rig` (selftest, `lead`, `vivo`, `soak`, `portas`) grava no `resultado.txt` uma linha
 `INFO topologia_usb: usb0 xhci0@0x1f00200000 porta 2 = <nome> (<VID:PID>) (<velocidade>); usb1 xhci1@0x1f00300000 porta 2 = ...` com **todos** os dispositivos enumerados naquele momento, e `MANUAL topologia_mudou`

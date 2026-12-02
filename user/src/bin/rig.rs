@@ -1688,6 +1688,19 @@ fn mapa_text(order: &[Pos]) -> String {
     s
 }
 
+/// `resultado.txt` incremental (primeira linha `RESULTADO usb_portas OK n/n`): vale mesmo se o prazo cortar o roteiro.
+fn write_portas_result(out: &str, order: &[Pos], why: &str) {
+    let n = order.len();
+    let mut t = format!("RESULTADO usb_portas OK {n}/{n}
+INFO situacao: {why}
+");
+    for l in mapa_text(order).lines().skip(1) {
+        t.push_str(&format!("INFO mapa: {l}
+"));
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), t.as_bytes());
+}
+
 fn speed_of(text: &str) -> String {
     text.split("(PORTSC").next().unwrap_or("").trim().to_string()
 }
@@ -1743,6 +1756,7 @@ fn portas(out: &str, extra: &[String]) {
     let limite: u64 = extra.iter().find_map(|a| a.strip_prefix("limite=")).and_then(|v| v.parse().ok()).unwrap_or(900u64).clamp(30, 3600);
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
+    write_portas_result(out, &[], "iniciado, esperando o D6");
     println!("rig portas: mapa das portas USB, ao vivo (sem contagem: o roteiro ESPERA voce)");
     println!("  Plugue o D6 numa porta, comecando pela que fica AO LADO do conector de energia (power); aperte UMA tecla do D6.");
     println!("  A cada mudanca aparece aqui, na hora, o controlador (usb0/usb1), a porta e o que chegou. Depois passe para a proxima porta.");
@@ -1830,7 +1844,9 @@ fn portas(out: &str, extra: &[String]) {
                         q.reports = d.reports;
                         changed_map = true;
                     }
-                    q.speed = speed;
+                    if !speed.starts_with("livre") && !speed.is_empty() {
+                        q.speed = speed;
+                    }
                 }
                 None => {
                     order.push(Pos { usb: d.usb.clone(), tag: d.tag.clone(), port: d.port, speed, enumerou: true, reports: d.reports, repeticoes: 0 });
@@ -1894,6 +1910,7 @@ fn portas(out: &str, extra: &[String]) {
             write_portas_file(out, &events, &ports, &devs, &d6, false);
             let _ = ulib::fs::write(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
             let _ = ulib::fs::write("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
+            write_portas_result(out, &order, "em andamento (regravado a cada evento)");
         }
         let _ = changed_map;
         first = false;
@@ -1936,7 +1953,7 @@ fn portas(out: &str, extra: &[String]) {
         None => res.info("audio_controlador", "nenhuma interface de audio ativa (Quantum desligada, como combinado)"),
     }
     res.manual("rotulos", "anote o rotulo fisico de cada par (usbN porta P) visto acima e informe; com o mapa escolhe-se onde a Quantum fica sozinha");
-    let mut text = String::from("RESULTADO rig OK 0/0\n");
+    let mut text = format!("RESULTADO usb_portas OK {0}/{0}\n", order.len());
     for l in &res.lines {
         text.push_str(l);
         text.push('\n');
@@ -2270,6 +2287,8 @@ fn topologia() -> String {
 fn topo_info(res: &mut Res) {
     let t = topologia();
     res.info("topologia_usb", &t);
+    // mapa fisico medido com o `usb_portas` (docs/AUDIO.md §14); texto fixo, fora da comparacao de topologia
+    res.info("mapa_fisico", "posicao 1 (ao lado do power) = usb0 xhci0@0x1f00200000 porta 1; posicao 2 (meio) = usb1 xhci1@0x1f00300000 porta 1; posicao 3 (ponta, mais longe do power) = usb0 xhci0@0x1f00200000 porta 2; teclado interno do Pi 500 = usb1 xhci1 porta 2; Quantum sozinha no usb0: posicao 3 com a posicao 1 VAZIA");
     let path = "/dados/testes/rig_topologia.txt";
     let mut buf = vec![0u8; 2048];
     if let Ok(n) = read_all(path, &mut buf) {
