@@ -127,7 +127,7 @@ pub fn device_list() -> String {
         let mut s = String::new();
         for (i, x) in c.iter().enumerate() {
             for d in &x.devices {
-                s.push_str(&format!("usb{i} {}\n", d.description));
+                s.push_str(&format!("usb{i} {}{}\n", d.description, if d.description.contains("D6") { format!(" [relatorios HID: {}, erros de escrita: {}]", d.reports, super::deck_d6::write_errors()) } else { String::new() }));
                 for l in &d.audio_info {
                     s.push_str(l);
                     s.push('\n');

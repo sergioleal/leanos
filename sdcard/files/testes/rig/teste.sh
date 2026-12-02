@@ -3,7 +3,7 @@
 # `lead [modo=atual|tardio|piso|todos] [carga]`: varredura do lead com a Quantum e o cabo Main 1 -> entrada 1 deixados montados
 #   (lead.txt com as linhas RESUMO e resultado.txt; ~52 s no maximo; sem Quantum ou sem cabo vira INFO/MANUAL).
 # `soak [min=30] [limite=SEGUNDOS]`: teste de resistencia do round trip (3 spins, medida dentro da thread de audio no core 3; soak.txt a cada minuto).
-# `portas [secs=50]`: mapa das portas USB (eventos de conexao, enumeracao e relatorio HID do D6 por controlador/porta; portas.txt).
+# `portas [limite=900]`: mapa das portas USB (eventos de conexao, enumeracao e relatorio HID do D6 por controlador/porta; portas.txt).
 # `vivo [secs=20] [passa]`: o rig ao vivo por alguns segundos no modo padrao (tardio 1,0 ms); `passa` = pacote de passa-direto (sem NAM/IR); conta perdas, erros, underruns e gaps da thread de audio.
 test x$2 = xlead && rig lead $1 $3 $4 $5
 test x$2 = xlead && exit 0

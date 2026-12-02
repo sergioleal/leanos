@@ -46,6 +46,17 @@ static TX: SpinLock<VecDeque<Vec<u8>>> = SpinLock::new(VecDeque::new());
 static EVENTS: SpinLock<VecDeque<(u8, bool)>> = SpinLock::new(VecDeque::new());
 static LAST_KEEPALIVE_US: AtomicU64 = AtomicU64::new(0);
 static WRITE_ERRORS: AtomicU32 = AtomicU32::new(0);
+/// Instante (us) em que o D6 foi (re)detectado e ultimo reenvio da inicializacao. Depois de um hotplug o aparelho acabou de
+/// ligar: a parte USB responde logo, mas o firmware dos comandos demora a subir e perde o DIS/CONNECT mandados cedo demais.
+/// Por isso a inicializacao (DIS, brilho, CONNECT) e REPETIDA a cada 1 s durante os primeiros 12 s.
+static INIT_SINCE_US: AtomicU64 = AtomicU64::new(0);
+static INIT_LAST_US: AtomicU64 = AtomicU64::new(0);
+const INIT_WINDOW_US: u64 = 12_000_000;
+const INIT_EVERY_US: u64 = 1_000_000;
+
+pub fn write_errors() -> u32 {
+    WRITE_ERRORS.load(Ordering::Relaxed)
+}
 
 pub fn present() -> bool {
     PRESENT.load(Ordering::Relaxed)
@@ -56,6 +67,9 @@ pub fn mark_present() {
     PRESENT.store(true, Ordering::Relaxed);
     command(b"DIS");
     brightness(80);
+    let now = crate::arch::timer::uptime_us();
+    INIT_SINCE_US.store(now, Ordering::Relaxed);
+    INIT_LAST_US.store(now, Ordering::Relaxed);
 }
 
 /// O D6 foi desconectado: esquece a fila de envio e os eventos pendentes.
@@ -130,6 +144,16 @@ pub fn note_write_error() -> bool {
 
 /// Keepalive: chamado com frequência pela thread USB, só age a cada 8 s.
 pub fn keepalive_tick(now_us: u64) {
+    // janela de reinicializacao logo depois de (re)conectar: DIS + brilho + CONNECT a cada 1 s
+    if present() {
+        let since = INIT_SINCE_US.load(Ordering::Relaxed);
+        if now_us.saturating_sub(since) < INIT_WINDOW_US && now_us.saturating_sub(INIT_LAST_US.load(Ordering::Relaxed)) >= INIT_EVERY_US && tx_pending() == 0 {
+            INIT_LAST_US.store(now_us, Ordering::Relaxed);
+            command(b"DIS");
+            brightness(80);
+            command(b"CONNECT");
+        }
+    }
     if present() && now_us.saturating_sub(LAST_KEEPALIVE_US.load(Ordering::Relaxed)) >= KEEPALIVE_US {
         LAST_KEEPALIVE_US.store(now_us, Ordering::Relaxed);
         command(b"CONNECT");

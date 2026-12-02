@@ -611,6 +611,8 @@ pub struct Device {
     slot: u32,
     /// Ultimo log de relatorio HID do D6 (us), para nao inundar o log.
     last_hid_log_us: u64,
+    /// Relatorios HID recebidos (o `rig portas` mostra o contador ao vivo).
+    pub reports: u32,
     /// Porta raiz onde ele (ou o hub dele) está ligado.
     root_port: u32,
     input: Option<InputEndpoint>,
@@ -887,16 +889,16 @@ impl Xhci {
 
     /// Estado ATUAL de cada porta raiz (le o PORTSC agora): "p1=livre p2=high-speed ...".
     pub fn port_table(&self) -> String {
-        let mut s = String::new();
+        let mut v: Vec<String> = Vec::new();
         for port in 1..=self.max_ports {
             let sc = r32(self.port_reg(port));
             if sc & PORT_CCS == 0 {
-                s.push_str(&format!("p{port}=livre "));
+                v.push(format!("p{port}=livre(PORTSC {sc:#x})"));
             } else {
-                s.push_str(&format!("p{port}={}{} ", speed_name((sc >> 10) & 0xF), if sc & PORT_PED == 0 { " (nao habilitada)" } else { "" }));
+                v.push(format!("p{port}={}{}(PORTSC {sc:#x})", speed_name((sc >> 10) & 0xF), if sc & PORT_PED == 0 { " nao habilitada" } else { "" }));
             }
         }
-        String::from(s.trim_end())
+        v.join(" | ")
     }
 
     pub fn scan_ports(&mut self) {
@@ -909,6 +911,7 @@ impl Xhci {
                 if known {
                     self.detach_port(port);
                 }
+                self.retries[port as usize] = 0;
                 if sc & PORT_CHANGE_BITS != 0 {
                     w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
                 }
@@ -964,7 +967,7 @@ impl Xhci {
             Ok(()) => self.known_ports.push(port),
             Err(e) => {
                 super::usb::log_t(format!("{} porta {port}: {e} (tentativa {})", self.tag, *tries));
-                if *tries >= 3 {
+                if *tries >= 6 {
                     self.known_ports.push(port); // desiste até desconectar e conectar de novo
                 }
             }
@@ -1137,7 +1140,7 @@ impl Xhci {
         } else if vid == 0x1235 {
             super::usb::log(format!("audio-diag: {vid:04x}:{pid:04x} Focusrite SEM interface de audio no descritor (modo Easy Start/armazenamento? veja docs/SCARLETT.md)"));
         }
-        let mut dev = Device { slot, last_hid_log_us: 0, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
+        let mut dev = Device { slot, last_hid_log_us: 0, reports: 0, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
             super::usb::log(dev.description.clone());
@@ -1727,6 +1730,7 @@ impl Xhci {
                     Some(Class::Midi { index }) => usb_midi::receive(*index, &data),
                     Some(Class::Deck) => {
                         deck_d6::parse_report(&data);
+                        dev.reports = dev.reports.wrapping_add(1);
                         // registra (no maximo 5 por segundo) de qual controlador/porta chegou o relatorio HID do D6
                         let now = timer::uptime_us();
                         if now.saturating_sub(dev.last_hid_log_us) > 200_000 {
