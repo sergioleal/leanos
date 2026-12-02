@@ -294,13 +294,15 @@ pub struct SoakEngine {
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: 0 }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
     pub fn tick(&mut self) {
         if ON.load(Relaxed) == 0 {
             self.phase = 0;
+            // sentinela: ao ligar de novo o primeiro MFINDEX lido NAO conta como "mudou" (senao o clique #0 saia sem alinhar)
+            self.last_mf = u32::MAX;
             return;
         }
         let f = timer::frequency().max(1);
@@ -317,7 +319,7 @@ impl SoakEngine {
             // sem MFINDEX (QEMU/aparelho falso) o alinhamento nao se aplica
             let align = ALIGN.load(Relaxed) != 0 && ua::MFINDEX_ADDR.load(Relaxed) != 0;
             let mf = if align { ua::mfindex() } else { 0 };
-            let boundary = mf != self.last_mf;
+            let boundary = self.last_mf != u32::MAX && mf != self.last_mf;
             self.last_mf = mf;
             if now < self.next {
                 // entre cliques: le a captura SEM clique para medir o ruido de fundo (so depois de 20 ms de silencio)

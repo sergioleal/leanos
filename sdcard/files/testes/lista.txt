@@ -1,4 +1,4 @@
-# Plano da rodada (definido pela gestora): medicao do cartao novo (SanDisk Extreme GO 128 GB) e depois a fase USB da Quantum (posicao 3, usb0 porta 2; posicao 1 vazia; cabo Main 1 -> entrada 1)
-cartao limite=120
-rig_soak_fase_a limite=420
-rig_soak_fase_n limite=420
+# Plano da rodada (definido pela gestora): so round trip. Soak ALINHADO ao microquadro (padrao) 3 vezes seguidas, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1
+rig_soak_fase_a1 limite=420
+rig_soak_fase_a2 limite=420
+rig_soak_fase_a3 limite=420

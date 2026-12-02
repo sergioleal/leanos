@@ -818,12 +818,30 @@ Topologia em todas: usb0 xhci0@0x1f00200000 = Quantum ES 2; usb1 xhci1@0x1f00300
 
 ### 22.4 O que foi implementado para separar as hipóteses (sem forçar a fase do aparelho)
 
-- **Escrita do clique alinhada ao microquadro** (`rig soak ... alinhar=on`): o motor dentro da thread de áudio lê o **MFINDEX** do xHCI (registrador do índice do microquadro, +1 a cada 125 µs) e só escreve o clique logo depois de ele mudar (espera no máximo 10 ms; se o MFINDEX não andar, escreve assim
+- **Escrita do clique alinhada ao microquadro** (`rig soak ... alinhar=off` desliga; desde o §22.6 o alinhado é o padrão): o motor dentro da thread de áudio lê o **MFINDEX** do xHCI (registrador do índice do microquadro, +1 a cada 125 µs) e só escreve o clique logo depois de ele mudar (espera no máximo 10 ms; se o MFINDEX não andar, escreve assim
   mesmo). Isso **remove a variação de fase da escrita** (o item 1): se a hipótese estiver certa, o jitter dentro do patamar cai de ~116 µs para poucos µs e o P99,9 fica ~50 µs acima do P50 em vez de ~125. É também a medida **representativa** de um `rig` com DSP por pacote USB (a saída é escrita logo depois de o pacote de entrada chegar, ou seja, alinhada).
   **Diferença declarada:** a medida alinhada deixa de incluir a espera aleatória (0 a 125 µs) até o próximo microquadro; ela mede o caminho "alinhado".
 - **Faixa do valor de feedback por minuto** (`fb=mín..máx` em amostras por microquadro, nas linhas por minuto e no `RESUMO GLOBAL`): mostra se o laço de feedback ainda se mexe nos minutos em que o patamar muda.
 - **Linhas de plano para o experimento:** `rig_soak_fase_a` (6 min, alinhado) e `rig_soak_fase_n` (6 min, sem alinhar, referência): comparar (a) o jitter dentro do patamar, (b) se o patamar muda nos primeiros minutos e (c) se o `fb` varia no minuto da mudança.
 - **Validado só no QEMU** (sem MFINDEX o alinhamento não se aplica e cai no modo normal; a leitura real do MFINDEX só roda no Pi).
+
+### 22.5 Resultado real da fase USB (pacote #0102, 2026-12-02; Quantum na posição 3 = usb0 xhci0 porta 2, posição 1 vazia, teclado usb1 porta 2)
+
+| Medida (6 min) | p50 | p99 | p99,9 | mín | máx | jitter por minuto | perdas/erros | gap máx | fb (amostras/µframe) |
+|---|---|---|---|---|---|---|---|---|---|
+| `rig_soak_fase_a` (ALINHADO ao microquadro) | 1635 µs | 1636 | 1640 | 1634 | 1694 (só o clique #0) | 2 a 6 µs (minuto 1: 60 µs) | 0 / 0 | 46 µs | 6,00012..6,00024 |
+| `rig_soak_fase_n` (sem alinhar, referência) | 1819 µs | 1875 | 1875 | 1757 | — | 116 a 118 µs | 0 / 0 | 44 µs | 6,00012..6,00024 |
+
+1. **O alinhamento elimina o jitter de ~116 µs** (hipótese confirmada): o jitter dentro do patamar era a fase da escrita do clique dentro do microquadro. A latência alinhada é **1635 µs**; a diferença de 184 µs para a não alinhada é a espera aleatória de 0 a 125 µs até o próximo microquadro mais ~60 µs.
+2. **O feedback NÃO variou** (`fb` praticamente constante e idêntico nas duas): os degraus de 250 µs entre execuções/minutos **não** vêm da convergência do laço de feedback. Restam o instante inicial do fluxo / ocupação dos buffers da Quantum e o início dos spins.
+3. **Nível:** no alinhado o pico do clique que volta varia de -35,9 a -23,5 dBFS (margem mínima 7,0 dB), contra -21,4 dBFS fixo no não alinhado: o nível depende da fase da amostragem do clique (clique curto de 48 quadros contra o filtro do conversor). A margem mínima de 7 dB basta, mas não é para reduzir o ganho da entrada.
+4. **Clique #0 (1694 µs, +60 µs):** era um **defeito do motor, não da Quantum**. O motor decidia "começou um microquadro novo" comparando o MFINDEX atual com o da volta anterior; ao ligar a medida o valor guardado era velho (ou 0), então a PRIMEIRA volta sempre via "mudou" e escrevia o clique #0 SEM alinhar (fase aleatória de 0 a 125 µs; saiu +60 µs). Correção: ao desligar a medida o motor guarda um sentinela e o primeiro MFINDEX lido só é gravado, sem contar como fronteira; o clique #0 espera o próximo microquadro de verdade. Deve sumir o pico do minuto 1.
+
+### 22.6 Decisões depois da medida
+
+- **O modo ALINHADO é o padrão do soak** (`rig soak`, e todos os `rig_soak*`); `alinhar=off` mantém a referência não alinhada (`rig_soak_fase_n`). O `audio lat` do usuário não usa o motor do kernel e continua como antes (inclui a espera de 0 a 125 µs).
+- **Repetibilidade:** o plano `rig_soak_fase_a1/a2/a3` roda o alinhado 3 vezes seguidas **no mesmo boot**: testa se o patamar (1635 µs) se repete entre rodadas com o motor rearmado e os spins reiniciados. **O fluxo isócrono da Quantum NÃO é reiniciado entre elas** (o `set_latency` não derruba o fluxo; ele roda desde o boot). Para saber se o patamar se repete entre INÍCIOS de fluxo é preciso religar o Pi e repetir (um boot por medida); reiniciar o fluxo por software (SET_INTERFACE alt 0/1 e rearmar os anéis) é invasivo e não foi feito.
+- **O que fixa o patamar** (hipóteses que sobram, em ordem): ocupação inicial dos buffers da Quantum no começo do fluxo (decisão do aparelho, via feedback) > posição do primeiro pacote > início dos spins. Se a1/a2/a3 vierem iguais e a medida de outro boot vier diferente, o patamar é decidido no início do fluxo (boot), não pela carga.
 
 ## 23. Percentis incoerentes no soak (P99 > P99,9 > ... ): causa e correção
 

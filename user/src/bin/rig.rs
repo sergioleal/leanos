@@ -2038,8 +2038,9 @@ fn soak(out: &str, extra: &[String]) {
     // `tick=on`: mantem o tick ligado no core de audio (experimento: separa o efeito de desligar o tick)
     let keep_tick = extra.iter().any(|a| a == "tick=on");
     let arg = 125 | ulib::audio::LATE_FLAG | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 };
-    // `alinhar=on`: o clique so e escrito logo depois de o MFINDEX do xHCI mudar (inicio de um microquadro): sem o jitter de fase da escrita
-    let alinhar = extra.iter().any(|a| a == "alinhar=on");
+    // PADRAO: o clique so e escrito logo depois de o MFINDEX do xHCI mudar (inicio de um microquadro): sem o jitter de fase da escrita
+    // (docs/AUDIO.md §22). `alinhar=off` volta a medida SEM alinhamento (referencia).
+    let alinhar = !extra.iter().any(|a| a == "alinhar=off");
     ulib::audio_soak_ctl(7, alinhar as u64);
     ulib::audio_latency(arg);
     ulib::sleep(500);
