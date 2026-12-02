@@ -706,3 +706,30 @@ O micro SD **não** passa pela USB: é o controlador SDHCI do SoC, lido por PIO 
   Risco: se a thread de áudio morrer fixada com o tick desligado, o core 3 não volta a escalonar até o reinício (ela religa o tick ao sair do modo de baixa latência).
 
 **Como verificar na próxima rodada:** `rig_piso` (4 passos, agora sem impressão entre eles), `rig_carga_k1`, `rig_carga_k2` e `rig_soak_curto`: o `gap_audio` deve ficar em dezenas a centenas de µs, sem `>5ms`. Se ainda aparecer `>5ms`, o `lead.txt` traz os instantes (`# passo N ... t=` e `gap_audio gaps>5ms ...`) para ver o que coincide.
+
+## 19. Evolução do round trip, e o que o `rig soak` passa a registrar (próxima versão; o #0078 não muda)
+
+### 19.1 Evolução (mediana; números dados pela gestão a partir das rodadas, exceto onde marcado)
+
+| Marco | Round trip | Como foi medido |
+|---|---|---|
+| Original (modo atual, lead 2,5 ms) | **3,98 ms** | `audio lat`, laço de usuário |
+| Modo tardio com o piso do lead | **2,08 ms** | `rig lead`, laço de usuário (rodada #0057) |
+| Sem carga, após o conserto do escalonador (#0066) | **1,71 ms** | `rig lead`, laço de usuário |
+| Sob carga (#0074) | **1,56 ms** | medida **dentro da thread de áudio** (`rig lead ... kernel`) |
+
+**Diferença entre as duas medidas** (os pontos de instrumentação mudaram): o **laço de usuário** escreve o clique por **syscall** (`audio_write`), lê a captura por **syscall** em polling e só vê o quadro **depois** de a syscall copiar
+e devolver (o kernel aloca um vetor temporário a cada leitura); o instante final é o da volta da syscall. A medida **dentro da thread de áudio** escreve direto na fila de PCM e olha o anel de captura no **mesmo laço que serve o xHCI**,
+a cada volta de microssegundos, sem syscall, sem escalonamento e sem alocação. Ela, portanto, **omite** o custo de entrada e saída de syscall e o atraso do escalonamento do laço de usuário. A diferença 1,71 contra 1,56 ms (**0,15 ms ≈ 1 pacote de 125 µs**)
+é maior do que a sobrecarga esperada de uma syscall (dezenas de µs), e a **fase** do fluxo (OUT/IN/feedback) já varia ±0,1 ms entre rodadas: com os dados que tenho **não dá para separar** instrumento de fase. Além disso, são **cargas e rodadas
+diferentes** (sem carga contra sob carga). A comparação direta, na **mesma** execução, é o par `rig_piso`/`rig lead ... kernel`.
+
+### 19.2 O que o `rig soak` registra a mais (versão seguinte, sem alterar a configuração do teste de 30 min)
+
+Em RAM, sem alocação e sem travas no caminho crítico (escritor único: a thread de áudio):
+- **P99,9 exato**: guarda-se os **32 maiores** latências do teste inteiro (valor, número do clique e instante); com ~9 000 cliques, o P99,9 é o 9º maior (ordem `ceil(n × 0,001)`), exato para até 32 000 cliques; acima disso, aproximado pelo
+  histograma de 25 µs.
+- **Latência máxima GLOBAL** com o **clique e o minuto** em que ocorreu, e os 5 maiores.
+- **Cliques acima de 3 ms**: contagem e, para os últimos 16, a latência, o clique, o minuto e o **maior `gap_audio` da janela naquele instante** (o gap do instante exato é aproximado pelo máximo da janela).
+- No `resultado.txt`: `INFO soak_p999`, `soak_max_global`, `soak_acima_3ms`, `soak_clique_grande`, `soak_top`; no **`soak.txt`**, uma linha **`# RESUMO GLOBAL`** ao final (n, perdidos, mín, P50, P99, P99,9, máximo global com clique e minuto, acima de 3 ms, erros,
+  underruns, gap máximo) e as linhas dos cliques grandes. A topologia xHCI já vai no cabeçalho. Validado só no QEMU (aparelho falso; números sem valor).

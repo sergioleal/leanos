@@ -1892,6 +1892,8 @@ fn soak(out: &str, extra: &[String]) {
     let all = ulib::audio_soak_text(3, &mut buf).to_string();
     let mut tb = vec![0u8; 1024];
     let trace = ulib::audio_soak_text(4, &mut tb).to_string();
+    let mut xb = vec![0u8; 1024];
+    let ext = ulib::audio_soak_text(5, &mut xb).to_string(); // extremos globais: P99,9, maior latencia e o minuto, cliques > 3 ms
     ulib::audio_soak_ctl(1, 0);
     ulib::audio_latency(0);
     for p in pids {
@@ -1903,6 +1905,30 @@ fn soak(out: &str, extra: &[String]) {
     let (n, lost, mn, p50, p99, mx) = (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "min"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "max"));
     let (errs, unds, gap, gaps5) = (kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"));
     res.info("soak_total", &format!("{mins_done} min, {n} cliques; p50 {p50} us, p99 {p99} us, min {mn} us, max {mx} us"));
+    let (p999, exato, max_g, max_seq, max_min, big) = (kv(&ext, "p999"), kv(&ext, "p999_exato") == 1, kv(&ext, "max"), kv(&ext, "max_seq"), kv(&ext, "max_minuto"), kv(&ext, "acima_3ms"));
+    res.info("soak_p999", &format!("{p999} us ({})", if exato { "exato: o clique de ordem ceil(n x 0,001) entre os maiores" } else { "aproximado pelo histograma de 25 us" }));
+    res.info("soak_max_global", &format!("{max_g} us no clique #{max_seq}, minuto {max_min}"));
+    res.info("soak_acima_3ms", &format!("{big} cliques acima de 3 ms"));
+    for l in ext.lines().filter(|l| l.starts_with("grande ")) {
+        res.info("soak_clique_grande", l);
+    }
+    for l in ext.lines().filter(|l| l.starts_with("top ")) {
+        res.info("soak_top", l);
+    }
+    // linha de resumo GLOBAL ao final do soak.txt (alem das linhas por minuto)
+    {
+        let keep = lines.len().saturating_sub(40);
+        let mut text = format!("# rig soak: {mins} min, lead 125 us tardio, 3 spins; medida dentro da thread de audio (core 3), CNTPCT_EL0\n# topologia_usb: {topo}\n# FIM: {mins_done} min completos\n");
+        for l in &lines[keep..] {
+            text.push_str(l);
+            text.push('\n');
+        }
+        text.push_str(&format!("# RESUMO GLOBAL: n={n} perdidos={lost} min={mn}us p50={p50}us p99={p99}us p999={p999}us max_global={max_g}us (clique #{max_seq}, minuto {max_min}) acima_3ms={big} erros={} underruns={} gap_max={}us gaps5={}\n", kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5")));
+        for l in ext.lines().filter(|l| l.starts_with("grande ")) {
+            text.push_str(&format!("# {l}\n"));
+        }
+        let _ = ulib::fs::write(&join(out, "soak.txt"), text.as_bytes());
+    }
     res.info("soak_maior_gap_audio", &format!("{gap} us (voltas acima de 5 ms: {gaps5})"));
     res.info("soak_medida", "dentro da thread de audio (core 3, sem laco de medida separado); relogio CNTPCT_EL0; limiar e clique iguais aos do audio lat; ver docs/AUDIO.md §16");
     res.check("soak_duracao", mins_done >= mins, &format!("so {mins_done} de {mins} minutos"));

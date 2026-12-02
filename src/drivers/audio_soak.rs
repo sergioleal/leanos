@@ -36,6 +36,7 @@ pub struct Rec {
 
 const REC0: Rec = Rec { seq: AtomicU32::new(0), res: AtomicU32::new(0), tw: AtomicU64::new(0), ts: AtomicU64::new(0), tc: AtomicU64::new(0), td: AtomicU64::new(0) };
 const Z32: AtomicU32 = AtomicU32::new(0);
+const Z64: AtomicU64 = AtomicU64::new(0);
 static RECS: [Rec; REC] = [REC0; REC];
 static H_WIN: [AtomicU32; BUCKETS] = [Z32; BUCKETS];
 static H_ALL: [AtomicU32; BUCKETS] = [Z32; BUCKETS];
@@ -59,6 +60,18 @@ static ALL_U0: AtomicU32 = AtomicU32::new(0);
 /// Maior intervalo entre voltas de `feed()` em tudo (a janela usa o `MAX_GAP_US` do `usb_audio`, zerado a cada leitura).
 static ALL_GAP_MAX: AtomicU32 = AtomicU32::new(0);
 static ALL_GAPS5: AtomicU32 = AtomicU32::new(0);
+/// Os `TOPN` MAIORES latencias do teste inteiro (exatas, em us) com o clique (seq) e o instante (ms desde `start`): daqui saem o
+/// P99,9 exato (para ate 32 000 cliques) e a latencia maxima GLOBAL com o minuto em que ocorreu. Escritor unico (a thread de audio).
+const TOPN: usize = 32;
+static TOP_LAT: [AtomicU32; TOPN] = [Z32; TOPN];
+static TOP_META: [AtomicU64; TOPN] = [Z64; TOPN];
+/// Os ultimos 16 cliques acima de 3 ms: latencia, (seq << 32 | ms desde `start`) e o maior gap da thread de audio naquele momento.
+const BIGN: usize = 16;
+static BIG_LAT: [AtomicU32; BIGN] = [Z32; BIGN];
+static BIG_META: [AtomicU64; BIGN] = [Z64; BIGN];
+static BIG_GAP: [AtomicU32; BIGN] = [Z32; BIGN];
+static BIG_N: AtomicU32 = AtomicU32::new(0);
+static START_US: AtomicU64 = AtomicU64::new(0);
 
 /// Liga (intervalo em ms) a medida e zera tudo.
 pub fn start(interval_ms: u32) {
@@ -68,6 +81,17 @@ pub fn start(interval_ms: u32) {
     for v in [&SEQ, &WIN_N, &WIN_LOST, &ALL_N, &ALL_LOST, &ALL_GAP_MAX, &ALL_GAPS5, &WIN_MAX, &ALL_MAX] {
         v.store(0, Relaxed);
     }
+    for k in 0..TOPN {
+        TOP_LAT[k].store(0, Relaxed);
+        TOP_META[k].store(0, Relaxed);
+    }
+    for k in 0..BIGN {
+        BIG_LAT[k].store(0, Relaxed);
+        BIG_META[k].store(0, Relaxed);
+        BIG_GAP[k].store(0, Relaxed);
+    }
+    BIG_N.store(0, Relaxed);
+    START_US.store(timer::uptime_us(), Relaxed);
     WIN_MIN.store(u32::MAX, Relaxed);
     ALL_MIN.store(u32::MAX, Relaxed);
     let (e, u) = (ua::ERRORS.load(Relaxed), ua::UNDERRUN.load(Relaxed));
@@ -149,6 +173,41 @@ pub fn text(op: u32) -> alloc::string::String {
                 WIN_U0.store(u, Relaxed);
             }
             s
+        }
+        3 => {
+            // extremos GLOBAIS: P99,9 exato (pelo top-N) e a maior latencia com o minuto; cliques acima de 3 ms
+            let n = ALL_N.load(Relaxed);
+            let mut top: [(u32, u64); TOPN] = [(0, 0); TOPN];
+            for k in 0..TOPN {
+                top[k] = (TOP_LAT[k].load(Relaxed), TOP_META[k].load(Relaxed));
+            }
+            top.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+            let rank = ((n as u64 * 1 + 999) / 1000).max(1) as usize; // posicao (1 = maior) do P99,9: ceil(n * 0,001)
+            let (p999, exato) = if rank <= TOPN { (top[rank - 1].0 as u64, true) } else { (percentile(&H_ALL, n, 999), false) };
+            let minute = |meta: u64| (meta & 0xFFFF_FFFF) / 60_000 + 1;
+            let mut out = format!(
+                "n={n} p999={p999} p999_exato={} max={} max_seq={} max_minuto={} acima_3ms={}\n",
+                exato as u32,
+                top[0].0,
+                top[0].1 >> 32,
+                minute(top[0].1),
+                BIG_N.load(Relaxed)
+            );
+            for t in top.iter().take(5) {
+                out.push_str(&format!("top lat={} seq={} minuto={}\n", t.0, t.1 >> 32, minute(t.1)));
+            }
+            let nb = BIG_N.load(Relaxed) as usize;
+            for k in nb.saturating_sub(BIGN)..nb {
+                let i = k % BIGN;
+                out.push_str(&format!(
+                    "grande lat={} seq={} minuto={} gap_us={}\n",
+                    BIG_LAT[i].load(Relaxed),
+                    BIG_META[i].load(Relaxed) >> 32,
+                    minute(BIG_META[i].load(Relaxed)),
+                    BIG_GAP[i].load(Relaxed)
+                ));
+            }
+            out
         }
         _ => {
             let f = timer::frequency().max(1);
@@ -257,6 +316,27 @@ impl SoakEngine {
             ALL_MIN.fetch_min(us, Relaxed);
             WIN_MAX.fetch_max(us, Relaxed);
             ALL_MAX.fetch_max(us, Relaxed);
+            // top-N das maiores latencias (substitui a menor delas se esta for maior): sem alocar, sem travar
+            let t_ms = (timer::uptime_us().saturating_sub(START_US.load(Relaxed)) / 1000) as u32;
+            let seq = SEQ.load(Relaxed).wrapping_sub(1);
+            let (mut mi, mut mv) = (0usize, u32::MAX);
+            for k in 0..TOPN {
+                let v = TOP_LAT[k].load(Relaxed);
+                if v < mv {
+                    mv = v;
+                    mi = k;
+                }
+            }
+            if us > mv {
+                TOP_LAT[mi].store(us, Relaxed);
+                TOP_META[mi].store(((seq as u64) << 32) | t_ms as u64, Relaxed);
+            }
+            if us > 3000 {
+                let k = BIG_N.fetch_add(1, Relaxed) as usize % BIGN;
+                BIG_LAT[k].store(us, Relaxed);
+                BIG_META[k].store(((seq as u64) << 32) | t_ms as u64, Relaxed);
+                BIG_GAP[k].store(ua::MAX_GAP_US.load(Relaxed), Relaxed);
+            }
         } else {
             WIN_LOST.fetch_add(1, Relaxed);
             ALL_LOST.fetch_add(1, Relaxed);

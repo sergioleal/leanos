@@ -109,7 +109,8 @@ pub const SYS_PLUGIN: u64 = 45;
 /// a rodar sem dormir num core reservado e a saida fica adiantada so `lead_us` microssegundos); 0 desliga.
 pub const SYS_AUDIO_LAT: u64 = 47;
 /// audio_soak(op, x1, x2): medida do round trip dentro da thread de audio (core 3). op 0 liga (x1 = intervalo em ms), 1 desliga,
-/// 2 texto da janela (x1 = buffer, x2 = tamanho; zera a janela), 3 texto de tudo, 4 rastreio dos ultimos cliques.
+/// 2 texto da janela (x1 = buffer, x2 = tamanho; zera a janela), 3 texto de tudo, 4 rastreio dos ultimos cliques,
+/// 5 extremos globais (P99,9, maior latencia e o minuto, cliques acima de 3 ms).
 pub const SYS_AUDIO_SOAK: u64 = 48;
 
 const ERR: u64 = u64::MAX;
@@ -165,7 +166,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::stop();
                 f.x[0] = 0;
             }
-            op @ 2..=4 => {
+            op @ 2..=5 => {
                 let t = crate::drivers::audio_soak::text((op - 2) as u32);
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }
