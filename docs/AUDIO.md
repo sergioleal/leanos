@@ -378,3 +378,30 @@ de amostras dobra, o custo **por segundo** dobra; por pacote, o custo é o do bl
 | 96 kHz | 12 | a medir | | | | | bloco 12 | |
 | 176,4 kHz | 22 | a medir | | | | | bloco 24 | |
 | 192 kHz | 24 | a medir | | | | | bloco 24 | |
+
+## 11. Varredura do lead automática no plano da rodada (`rig lead`)
+
+Para o usuário só rodar `source /testes.sh` (docs/TESTES.md) com a Quantum ligada e o cabo Main 1 → entrada 1 deixado montado:
+o roteiro `rig` aceita uma **linha de plano com argumentos** (`rig lead ...`, que o `/testes.sh` passa ao `teste.sh` depois de `$1`).
+O `rig lead` é um subcomando do próprio `rig`: faz a varredura (a mesma do `lead.sh`/`lead_t.sh`), **sem digitar nada**.
+
+| Linha de plano | O que mede | Tempo |
+|---|---|---|
+| `rig lead modo=atual` | Modo atual: lead 3,0 / 2,5 / 2,375 / 2,25 / 2,125 / 2,0 ms (15 cliques cada) | ~21 s |
+| `rig lead modo=tardio` | Modo tardio: 2,5 / 2,0 / 1,75 / 1,5 / 1,25 / 1,0 / 0,75 / 0,5 ms | ~28 s |
+| `rig lead carga` | Os dois modos com 2 processos ocupando a CPU (`rig spin`): atual 2,5 / 2,25 e tardio 2,5 / 1,5 / 1,0 / 0,5 | ~25 s |
+| `rig lead` (sem modo) | atual e tardio juntos (corta em ~52 s para caber no TS_LIMITE de 60 s) | ~50 s |
+
+Repetir a mesma linha duas vezes no plano dá as "2 rodadas". **Saída** em `/dados/testes/rig/`:
+- `lead.txt`: as linhas `RESUMO lead X[ tardio]: mediana, min, max, jitter, perdas k/15, erros +N, underruns +N` (acumula entre as linhas
+  do plano e entre rodadas; guarda os últimos ~14 KiB).
+- `resultado.txt` (refeito a partir de tudo o que está no `lead.txt`): `RESULTADO rig OK|PARCIAL|FALHA p/t`, `OK lead_estavel_<modo>`
+  e `INFO menor_lead_estavel_<modo>: X ms (mediana, jitter)` (menor lead com 0 perdas, 0 erros e 0 underruns) e
+  `INFO limite_<modo>` (de onde para baixo nada volta). **Sem Quantum, ou com o clique não voltando, é INFO/MANUAL, nunca FALHA**
+  (o primeiro passo sem retorno aborta o resto para não gastar tempo); só dá **FALHA** se o clique volta mas nenhum passo fica
+  estável.
+- A medida do **kernel-rig** não cabe num único boot do plano (exige trocar o kernel): aparece como `MANUAL kernel_rig` no
+  resultado; o usuário liga o `config-rig.txt` e o resultado vem em `/dados/testes/rig/kernel-rig.txt`.
+
+Corrigido junto: `rig selftest` lia `presets.txt` e `/pacote.txt` com um buffer vazio e nunca os via (`INFO ... ausente`); agora lê de verdade.
+**Ainda sem medida no Pi** (validado no QEMU só o dispatch do plano e a leitura/veredito a partir de linhas `RESUMO` de exemplo).

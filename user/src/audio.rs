@@ -204,3 +204,106 @@ impl core::fmt::Display for Ms {
         write!(f, "{}.{:03}", self.0 / 1000, self.0 % 1000)
     }
 }
+
+/// Resultado de uma rodada de loopback (sem imprimir nada), para quem monta o proprio relatorio (`rig lead`).
+#[derive(Clone, Copy, Default)]
+pub struct Measure {
+    /// Adiantamento efetivo em us (ja arredondado a pacotes de 125 us e com o minimo do modo).
+    pub eff_us: u32,
+    pub late: bool,
+    pub rounds: u32,
+    pub lost: u32,
+    /// Erros e underruns ocorridos DURANTE a rodada (diferenca).
+    pub errors: u32,
+    pub underruns: u32,
+    /// Maior amostra vista na entrada 1 (diagnostico quando nada volta).
+    pub peak: i32,
+    /// Medidas validas (us); `med`/`min`/`max` so valem se `n > 0`.
+    pub n: u32,
+    pub med: u32,
+    pub min: u32,
+    pub max: u32,
+    /// A captura nao existe (Quantum desligada ou sem alternativa de entrada): nada foi medido.
+    pub no_input: bool,
+}
+
+/// Mede `rounds` cliques (como `loopback`) e devolve os numeros. Liga e desliga o modo de baixa latencia sozinho.
+pub fn loopback_measure(arg: u32, rounds: usize) -> Measure {
+    use crate::util::{tick_freq, ticks};
+    let late = arg & LATE_FLAG != 0;
+    let lead_us = arg & !LATE_FLAG;
+    let eff_us = if lead_us == 0 { 0 } else { (lead_us / 125).clamp(if late { 1 } else { 8 }, 464) * 125 };
+    let mut m = Measure { eff_us, late, ..Default::default() };
+    let rounds = rounds.clamp(1, 64);
+    m.rounds = rounds as u32;
+    crate::rt(true);
+    let mut ibuf = [0u8; 1024];
+    let (e0, u0) = {
+        let t = audio_info(&mut ibuf);
+        (num_after(t, "erros "), num_after(t, "underruns "))
+    };
+    audio_latency(arg);
+    let f = tick_freq();
+    let mut rd = [0i32; 2048];
+    let mut click = [0i32; 96];
+    for v in click.iter_mut() {
+        *v = 6_000_000;
+    }
+    let mut res = [0u32; 64];
+    let mut n_res = 0usize;
+    'rounds: for _ in 0..rounds {
+        sleep(200);
+        while let Some(n) = crate::capture::read(&mut rd) {
+            if n == 0 {
+                break;
+            }
+        }
+        let t0 = ticks();
+        if audio_write(&click) < 48 {
+            m.lost += 1;
+            continue;
+        }
+        let limit = t0 + f / 2;
+        let mut found = false;
+        'wait: while ticks() < limit {
+            match crate::capture::read(&mut rd) {
+                Some(n) if n > 0 => {
+                    for i in 0..n {
+                        m.peak = m.peak.max(rd[2 * i].abs());
+                        if rd[2 * i].abs() > 60_000 {
+                            res[n_res] = ((ticks() - t0) * 1_000_000 / f) as u32;
+                            n_res += 1;
+                            found = true;
+                            break 'wait;
+                        }
+                    }
+                }
+                Some(_) => crate::yield_now(),
+                None => {
+                    m.no_input = true;
+                    break 'rounds;
+                }
+            }
+        }
+        if !found {
+            m.lost += 1;
+        }
+    }
+    let (e1, u1) = {
+        let t = audio_info(&mut ibuf);
+        (num_after(t, "erros "), num_after(t, "underruns "))
+    };
+    audio_latency(0);
+    crate::rt(false);
+    m.errors = e1.saturating_sub(e0) as u32;
+    m.underruns = u1.saturating_sub(u0) as u32;
+    let res = &mut res[..n_res];
+    if !res.is_empty() {
+        res.sort_unstable();
+        m.n = res.len() as u32;
+        m.med = res[res.len() / 2];
+        m.min = res[0];
+        m.max = res[res.len() - 1];
+    }
+    m
+}

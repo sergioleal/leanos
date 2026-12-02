@@ -954,7 +954,7 @@ fn first_line(s: &str) -> &str {
 
 /// Valida `<dir>/presets.txt` (formato de `Rig::load_presets`) contra o pacote: board, plugin e valor.
 fn check_presets(r: &mut Res, tag: &str, path: &str, pkg: &Package) {
-    let mut buf = Vec::new();
+    let mut buf = vec![0u8; 24 * 1024];
     let Ok(n) = read_all(path, &mut buf) else {
         r.info(&format!("presets_{tag}"), "ausente (vale o rig.txt)");
         return;
@@ -1050,7 +1050,7 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
 fn selftest(out: &str, extra: &[String]) {
     println!("rig selftest: resultados em {out}");
     let mut r = Res { lines: Vec::new(), pass: 0, total: 0 };
-    let mut buf = Vec::new();
+    let mut buf = vec![0u8; 4096];
     if let Ok(n) = read_all("/pacote.txt", &mut buf) {
         r.info("pacote_sd", first_line(&String::from_utf8_lossy(&buf[..n])));
     }
@@ -1239,6 +1239,192 @@ fn taxas(limpa: bool) {
     println!("MANUAL taxas: depois colha {TAXAS_DIR}/taxas.txt e volte o config-normal.txt (o kernel normal ignora a taxa pedida e fica em 48 kHz)");
 }
 
+// ---- varredura do lead sozinha (`rig lead`, docs/AUDIO.md §6 e docs/TESTES.md) ---------------------
+
+fn ms3(us: u32) -> String {
+    format!("{}.{:03}", us / 1000, us % 1000)
+}
+
+/// Uma linha RESUMO (mesmo formato do `audio lat`).
+fn resumo_line(m: &ulib::audio::Measure) -> String {
+    let tag = if m.late { " tardio" } else { "" };
+    if m.n == 0 {
+        return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns);
+    }
+    let ms = |us: u32| us as f32 / 1000.0;
+    format!(
+        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}",
+        ms3(m.eff_us),
+        ms(m.med),
+        ms(m.min),
+        ms(m.max),
+        ms(m.max - m.min),
+        m.lost,
+        m.rounds,
+        m.errors,
+        m.underruns
+    )
+}
+
+/// Uma linha RESUMO lida de volta: (lead em us, tardio?, voltou?, estavel?, mediana em texto, jitter em texto).
+fn parse_resumo(l: &str) -> Option<(u32, bool, bool, bool, String, String)> {
+    let t: Vec<&str> = l.split_whitespace().collect();
+    if t.len() < 5 || t[0] != "RESUMO" || t[1] != "lead" {
+        return None;
+    }
+    let lead: f32 = t[2].trim_end_matches(':').parse().ok()?;
+    let late = t[3] == "tardio:";
+    let back = !l.contains("NADA VOLTOU");
+    let val = |key: &str| t.iter().position(|x| *x == key).and_then(|i| t.get(i + 1)).map(|v| v.trim_end_matches(',').to_string());
+    let stable = back
+        && val("perdas").map_or(false, |v| v.starts_with("0/"))
+        && val("erros").map_or(false, |v| v == "+0")
+        && val("underruns").map_or(false, |v| v == "+0");
+    let med = val("mediana").unwrap_or_default();
+    let jit = val("jitter").unwrap_or_default();
+    Some(((lead * 1000.0 + 0.5) as u32, late, back, stable, med, jit))
+}
+
+/// `rig lead <pasta> [modo=atual|tardio|todos] [carga] [n=<cliques>]`: varre o lead (passos de 125 us) com o cabo Main 1 ->
+/// entrada 1 e grava as linhas RESUMO em `<pasta>/lead.txt` (acrescenta) e o veredito em `<pasta>/resultado.txt`. Sem Quantum
+/// ou sem o clique voltando, so INFO/MANUAL (nunca FALHA). Para em ~52 s para caber no TS_LIMITE de 60 s.
+fn lead(out: &str, extra: &[String]) {
+    let started = ulib::uptime_ms();
+    let (mut atual, mut tardio, mut carga) = (true, true, false);
+    let clicks = 15usize; // cliques por passo (3,4 s por passo; 14 passos cabem em ~52 s)
+    for a in extra {
+        match a.as_str() {
+            "modo=atual" => tardio = false,
+            "modo=tardio" => atual = false,
+            "modo=todos" => {}
+            "carga" => carga = true,
+            _ => {}
+        }
+    }
+    let lat_steps: &[u32] = if carga { &[2500, 2250] } else { &[3000, 2500, 2375, 2250, 2125, 2000] };
+    let late_steps: &[u32] = if carga { &[2500, 1500, 1000, 500] } else { &[2500, 2000, 1750, 1500, 1250, 1000, 750, 500] };
+    let mut plan: Vec<u32> = Vec::new();
+    if atual {
+        plan.extend_from_slice(lat_steps);
+    }
+    if tardio {
+        plan.extend(late_steps.iter().map(|x| x | ulib::audio::LATE_FLAG));
+    }
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut lines: Vec<String> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let mut cut = false;
+    // carga: 2 processos ocupando CPU durante a medida (como `rig jitter`)
+    let mut pids = [0u64; 2];
+    if carga {
+        let secs = plan.len() as u64 * (clicks as u64 / 4 + 2) + 4;
+        for p in pids.iter_mut() {
+            *p = ulib::spawn("/bin/rig", &format!("spin {secs}")).unwrap_or(0);
+        }
+        ulib::sleep(300);
+    }
+    println!("rig lead: {} passos, {clicks} cliques cada{}", plan.len(), if carga { ", com carga de CPU" } else { "" });
+    for (k, arg) in plan.iter().enumerate() {
+        if ulib::uptime_ms() - started > 52_000 {
+            cut = true;
+            notes.push(format!("cortado por tempo apos {k} de {} passos (TS_LIMITE)", plan.len()));
+            break;
+        }
+        let m = ulib::audio::loopback_measure(*arg, clicks);
+        if m.no_input {
+            notes.push(String::from("INFO lead: sem entrada de audio (Quantum desligada ou sem alternativa de captura): nada medido"));
+            lines.clear();
+            break;
+        }
+        let line = resumo_line(&m);
+        println!("{line}");
+        // primeiro passo (o mais folgado) sem retorno: o cabo nao esta ligado; os demais passos so gastariam tempo
+        if k == 0 && m.n == 0 && m.peak < 60_000 && atual && (*arg & !ulib::audio::LATE_FLAG) >= 2500 {
+            lines.push(line);
+            notes.push(String::from("MANUAL lead: o clique nao voltou nem no lead mais folgado: confira o cabo Main 1 -> entrada 1 (ganho no minimo, entrada de linha)"));
+            break;
+        }
+        lines.push(line);
+    }
+    for p in pids {
+        if p != 0 {
+            ulib::wait(p);
+        }
+    }
+    // acrescenta ao lead.txt
+    let path = join(out, "lead.txt");
+    let mut buf = vec![0u8; 24 * 1024];
+    let mut all = match read_all(&path, &mut buf) {
+        Ok(n) => String::from_utf8_lossy(&buf[..n]).to_string(),
+        Err(_) => String::new(),
+    };
+    all.push_str(&format!("# rig lead{} modo={} cliques={clicks}{}\n", if carga { " carga" } else { "" }, if atual && tardio { "todos" } else if atual { "atual" } else { "tardio" }, if cut { " [cortado]" } else { "" }));
+    for l in &lines {
+        all.push_str(l);
+        all.push('\n');
+    }
+    for n in &notes {
+        all.push_str(&format!("# {n}\n"));
+    }
+    if all.len() > 20_000 {
+        // o arquivo de texto cresce ate 24 KiB: guarda so o final (em limite de linha)
+        let cut = all.len() - 14_000;
+        let nl = all[cut..].find('\n').map_or(cut, |i| cut + i + 1);
+        all = all[nl..].to_string();
+    }
+    let _ = ulib::fs::write(&path, all.as_bytes());
+    // veredito, refeito a partir de tudo que ja esta no lead.txt (varias linhas de plano acumulam)
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let parsed: Vec<_> = all.lines().filter_map(parse_resumo).collect();
+    for (name, late) in [("atual", false), ("tardio", true)] {
+        let mine: Vec<_> = parsed.iter().filter(|p| p.1 == late).collect();
+        if mine.is_empty() {
+            continue;
+        }
+        let back_any = mine.iter().any(|p| p.2);
+        let stable: Vec<_> = mine.iter().filter(|p| p.3).collect();
+        match stable.iter().min_by_key(|p| p.0) {
+            Some(b) => {
+                res.ok(&format!("lead_estavel_{name}"));
+                res.info(&format!("menor_lead_estavel_{name}"), &format!("{} ms (mediana {} ms, jitter {} ms)", ms3(b.0), b.4, b.5));
+            }
+            None if back_any => res.fail(&format!("lead_estavel_{name}"), "o clique volta, mas nenhum passo ficou sem perdas, erros e underruns (veja lead.txt)"),
+            None => res.info(&format!("lead_{name}"), "o clique nao voltou em nenhum passo (sem cabo ou sem Quantum): nada a avaliar"),
+        }
+        if let Some(first_bad) = mine.iter().filter(|p| !p.2).max_by_key(|p| p.0) {
+            res.info(&format!("limite_{name}"), &format!("nada volta a partir de {} ms para baixo", ms3(first_bad.0)));
+        }
+    }
+    for n in &notes {
+        if let Some(rest) = n.strip_prefix("MANUAL lead: ") {
+            res.manual("lead", rest);
+        } else if let Some(rest) = n.strip_prefix("INFO lead: ") {
+            res.info("lead", rest);
+        } else {
+            res.info("lead", n);
+        }
+    }
+    res.manual("kernel_rig", "a medida do kernel-rig exige trocar o config.txt (config-rig.txt) e ligar com a Quantum: resultado em /dados/testes/rig/kernel-rig.txt");
+    let verdict = if res.total == 0 {
+        "OK"
+    } else if res.total == res.pass {
+        "OK"
+    } else if res.pass == 0 {
+        "FALHA"
+    } else {
+        "PARCIAL"
+    };
+    let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+    println!("fim.");
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -1253,6 +1439,7 @@ fn spin(secs: u64) {
 fn main() {
     let mut sim_mode = false;
     let mut selftest_mode = false;
+    let mut lead_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -1276,6 +1463,8 @@ fn main() {
             taxas_mode = Some(false);
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
+        } else if t == "lead" {
+            lead_mode = true; // `rig lead <pasta> [modo=atual|tardio] [carga]`: varredura do lead sozinha (docs/TESTES.md)
         } else if t == "selftest" {
             selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("n=") {
@@ -1303,6 +1492,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if lead_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        lead(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if let Some(limpa) = taxas_mode {
