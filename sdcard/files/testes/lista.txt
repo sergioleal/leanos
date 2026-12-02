@@ -1,3 +1,5 @@
-# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1
-# distribuicao dos patamares entre inicios do fluxo (clique alinhado e continuo no MESMO inicio, com a instrumentacao do inicio) + SETTLE
+# Plano da rodada: bisseccao do travamento no fim do inicio 1 (#0118/#0123), depois o teste completo. Cada passo mostra [inicio k] fase na tela.
+rig_inicios_biss_a limite=200
+rig_inicios_biss_b limite=200
+rig_inicios_biss_c limite=200
 rig_soak_inicios limite=1100

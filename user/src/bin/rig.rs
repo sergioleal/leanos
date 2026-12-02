@@ -2324,7 +2324,7 @@ fn topo_info(res: &mut Res) {
 // ---- distribuicao dos patamares entre INICIOS do fluxo e SETTLE (`rig inicios`, docs/AUDIO.md §25) -------------------------------
 
 /// Pede o reinicio do fluxo (reset real da porta da interface de audio) e espera a interface voltar. `true` se voltou.
-fn reiniciar_fluxo(porta: bool, trace: &str) -> Result<(), String> {
+fn reiniciar_fluxo(porta: bool, trace: String) -> Result<(), String> {
     let mut b = vec![0u8; 256];
     let mut ult_etapa = u64::MAX;
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
@@ -2335,10 +2335,10 @@ fn reiniciar_fluxo(porta: bool, trace: &str) -> Result<(), String> {
         ulib::sleep(100);
         let s = ulib::audio_soak_text(10, &mut b).to_string();
         let et = kv(&s, "etapa");
-        if et != ult_etapa {
+        if et != ult_etapa && !trace.is_empty() {
             // a etapa vai para o arquivo a cada mudanca: se o sistema congelar, o ultimo valor mostra onde
             ult_etapa = et;
-            let _ = ulib::fs::write(trace, format!("{} (etapa {et}) a {} ms do pedido
+            let _ = ulib::fs::write(&trace, format!("{} (etapa {et}) a {} ms do pedido
 ", etapa_nome(et), ulib::uptime_ms() - t0).as_bytes());
         }
         if kv(&s, "reinicios_falha") > f0 {
@@ -2421,6 +2421,11 @@ fn inicios(out: &str, extra: &[String]) {
     let n = geti("inicios=", 12).clamp(2, 40);
     let seg = geti("seg=", 20).clamp(5, 120);
     let m = geti("settle=", 6).min(20);
+    // bisseccao do travamento do #0118/#0123 (docs/AUDIO.md §25.10): arq=on grava arquivos DURANTE a tabela (padrao: so no fim);
+    // cont=off pula o continuo; carga=off sem os 3 spins
+    let arq = extra.iter().any(|a| a == "arq=on");
+    let cont = !extra.iter().any(|a| a == "cont=off");
+    let carga = !extra.iter().any(|a| a == "carga=off");
     let porta = extra.iter().any(|a| a == "reset=porta"); // padrao: reinicio LEVE (alt 0 -> alt N, mesma enumeracao); reset=porta faz o reset real da porta
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
@@ -2448,7 +2453,7 @@ fn inicios(out: &str, extra: &[String]) {
     println!("rig inicios: {n} inicios, em cada um {seg} s de clique alinhado + {seg} s de continuo; depois {m} ensaios de SETTLE; 3 processos de carga");
     res.info("inicios_config", &format!("{n} inicios; por inicio {seg} s de clique alinhado e {seg} s de continuo; settle {m} ensaios; carga 3 spins; reinicio {}", if porta { "por RESET DA PORTA" } else { "LEVE (alt 0 -> alt N, sem reset)" }));
     let mut pids = [0u64; 3];
-    for p in pids.iter_mut() {
+    for p in pids.iter_mut().filter(|_| carga) {
         *p = ulib::spawn("/bin/rig", &format!("spin {total_s}")).unwrap_or(0);
     }
     ulib::sleep(500);
@@ -2456,11 +2461,14 @@ fn inicios(out: &str, extra: &[String]) {
     let mut txt = format!("# rig inicios: {n} inicios; clique alinhado e continuo no MESMO inicio ({seg} s cada)\n");
     let mut sb = vec![0u8; 512];
     for k in 1..=n {
-        let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
-        let rr = if k > 1 { reiniciar_fluxo(porta, &join(out, "etapa.txt")) } else { Ok(()) };
+        println!("[inicio {k}] reiniciando o fluxo");
+        if arq {
+            let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
+        }
+        let rr = if k > 1 { reiniciar_fluxo(porta, if arq { join(out, "etapa.txt") } else { String::new() }) } else { Ok(()) };
+        println!("[inicio {k}] reinicio concluido; assentando 1,5 s");
         if let Err(e) = rr {
             let l = format!("inicio {k}: travou em {e}; parando a tabela");
-            let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("{l}\n").as_bytes());
             println!("{l}");
             res.info("inicio", &l);
             txt.push_str(&l);
@@ -2469,8 +2477,15 @@ fn inicios(out: &str, extra: &[String]) {
         }
         ulib::sleep(1500); // deixa o fluxo assentar antes de medir
         let st = ulib::audio_soak_text(10, &mut sb).to_string(); // instrumentacao do inicio + feedback ~1,5 s depois
+        println!("[inicio {k}] medindo o clique alinhado ({seg} s)");
         let (cn, lost, pk, p99, mnk, mxk, warm) = medir_inicio(seg, arg, false);
-        let (cn2, lost2, pc, p99c, mnc, mxc, _w) = medir_inicio(seg, arg, true);
+        let (cn2, lost2, pc, p99c, mnc, mxc, _w) = if cont {
+            println!("[inicio {k}] medindo o continuo ({seg} s)");
+            medir_inicio(seg, arg, true)
+        } else {
+            (cn, lost, pk, p99, mnk, mxk, String::new())
+        };
+        println!("[inicio {k}] medidas prontas");
         let st2 = ulib::audio_soak_text(10, &mut sb).to_string();
         let (mcdb, modb) = (kv(&st, "mf_cap_db"), kv(&st, "mf_out_db"));
         let (mce, moe) = (kv(&st, "mf_cap_ev1"), kv(&st, "mf_out_ev1"));
@@ -2503,12 +2518,16 @@ fn inicios(out: &str, extra: &[String]) {
         println!("{l}\n{dma_l}");
         res.info("inicio", &l.replace('\n', " // "));
         res.info("dma", dma_l.trim());
-        inicios_parcial(out, &res);
         txt.push_str(&l);
         txt.push('\n');
         txt.push_str(&dma_l);
         txt.push('\n');
-        let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+        if arq {
+            println!("[inicio {k}] gravando resultado.txt e inicios.txt parciais");
+            inicios_parcial(out, &res);
+            let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+            println!("[inicio {k}] gravado");
+        }
         if cn > 0 && cn2 > 0 {
             tab.push(Ini {
                 k,
@@ -2585,7 +2604,7 @@ fn inicios(out: &str, extra: &[String]) {
             let mut got = false;
             while tries < 8 && ulib::uptime_ms() - t_ini < 1_000_000 {
                 tries += 1;
-                if let Err(er) = reiniciar_fluxo(porta, &join(out, "etapa.txt")) {
+                if let Err(er) = reiniciar_fluxo(porta, String::new()) {
                     let l = format!("settle {e}: travou em {er}");
                     println!("{l}");
                     txt.push_str(&l);
