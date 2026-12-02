@@ -168,6 +168,7 @@ fn main() {
     if montado {
         let _ = fs::mkdir(pasta); // normalmente o /testes.sh já criou
         let tmp = caminho(pasta, "tmp");
+        limpa_tmp(tmp.as_str()); // idempotente: sobras de uma execução interrompida não atrapalham
         let _ = fs::mkdir(tmp.as_str());
         corpo(s, pasta, tmp.as_str(), mb);
     }
@@ -222,6 +223,37 @@ fn ms(tk: u64) -> u64 {
     tk * 1000 / tick_freq()
 }
 
+/// Apaga o que um `dtest` anterior (interrompido) pode ter deixado em `<pasta>/tmp`. Não falha se não existir.
+fn limpa_tmp(tmp: &str) {
+    if fs::stat64(tmp).is_none() {
+        return;
+    }
+    for nome in [
+        "pequeno.bin", "etapas.bin", "aborta.bin", "incompleto.bin", "demais.bin", "copia.bin", "movido.bin",
+        "Caixa.txt", "caixa.txt", "velocidade.bin", "m1.txt", "m2.txt", "mf.txt", "mp/x.txt",
+    ] {
+        let p = caminho(tmp, nome);
+        let _ = fs::remove(p.as_str());
+    }
+    let mut longo = Text::<96>::new();
+    let _ = write!(longo, "{tmp}/");
+    for _ in 0..60 {
+        let _ = longo.write_char('n');
+    }
+    let _ = longo.write_str(".txt");
+    let _ = fs::remove(longo.as_str());
+    for i in 0..60u32 {
+        let mut n = Text::<96>::new();
+        let _ = write!(n, "{tmp}/muitos/arquivo-com-nome-comprido-{i:03}.txt");
+        let _ = fs::remove(n.as_str());
+    }
+    for dir in ["muitos", "cheia/f.txt", "cheia", "mp"] {
+        let p = caminho(tmp, dir);
+        let _ = fs::remove(p.as_str());
+    }
+    let _ = fs::remove(tmp);
+}
+
 fn corpo(s: &mut Saida, pasta: &str, tmp: &str, mb: u64) {
     // ------------------------------------------------------------------ o que o SHELL deixou em <pasta>/sh
     let sh = caminho(pasta, "sh");
@@ -239,6 +271,20 @@ fn corpo(s: &mut Saida, pasta: &str, tmp: &str, mb: u64) {
         s.confere("sh_write", ve(w == Some(b"texto via write\n"), "w.txt nao tem 'texto via write' + quebra de linha"));
         let p = caminho(sh.as_str(), "fundo/mais/f.txt");
         s.confere("sh_mkdir_aninhado", ve(le_pequeno(p.as_str()) == Some(b"x\n"), "fundo/mais/f.txt ausente ou diferente"));
+        // Idempotência: só estes quatro nomes podem existir em sh/ (o teste.sh apaga a pasta antes de começar).
+        let mut lista = [0u8; 512];
+        let mut extras = Text::<96>::new();
+        let mut n_itens = 0;
+        if let Some(t) = fs::list(sh.as_str(), &mut lista) {
+            for linha in t.lines() {
+                let nome = linha.split('\t').next().unwrap_or("").trim_end_matches('/');
+                n_itens += 1;
+                if !matches!(nome, "c.txt" | "w.txt" | "fundo" | "cresce.txt") {
+                    let _ = write!(extras, " {nome}");
+                }
+            }
+        }
+        s.confere("sh_sem_sobras", ve(extras.is_empty() && n_itens == 4, if extras.is_empty() { "faltam itens em sh/" } else { extras.as_str() }));
         let p = caminho(sh.as_str(), "cresce.txt");
         let cresce = le_pequeno(p.as_str());
         let bom = cresce.map_or(false, |c| {
@@ -338,6 +384,16 @@ fn corpo(s: &mut Saida, pasta: &str, tmp: &str, mb: u64) {
     let mv = caminho(tmp, "movido.bin");
     s.confere("mv", ve(fs::rename(cp.as_str(), mv.as_str()) && fs::stat64(cp.as_str()).is_none() && confere_padrao(mv.as_str(), 2, 300_000, 65536).is_ok(), "rename falhou ou o conteudo mudou"));
     s.confere("rm", ve(fs::remove(mv.as_str()) && fs::stat64(mv.as_str()).is_none(), "remove falhou"));
+    // mv sobre um destino que já existe (como no Unix): arquivo sobre arquivo substitui; pasta em um dos lados é erro.
+    let (m1, m2) = (caminho(tmp, "m1.txt"), caminho(tmp, "m2.txt"));
+    let ok_mv = fs::write(m1.as_str(), b"origem") && fs::write(m2.as_str(), b"destino-antigo") && fs::rename(m1.as_str(), m2.as_str()) && le_pequeno(m2.as_str()) == Some(b"origem") && fs::stat64(m1.as_str()).is_none();
+    s.confere("mv_sobrescreve_arquivo", ve(ok_mv, "mv de arquivo sobre arquivo existente deveria substituir o destino"));
+    let (mf, mp) = (caminho(tmp, "mf.txt"), caminho(tmp, "mp"));
+    let ok_dir = fs::write(mf.as_str(), b"f") && fs::mkdir(mp.as_str()) && !fs::rename(mf.as_str(), mp.as_str()) && fs::stat64(mf.as_str()).is_some() && matches!(fs::stat64(mp.as_str()), Some((_, true)));
+    s.confere("mv_sobre_pasta_erra", ve(ok_dir, "mv de arquivo sobre pasta deveria falhar sem mudar nada"));
+    let _ = fs::remove(m2.as_str());
+    let _ = fs::remove(mf.as_str());
+    let _ = fs::remove(mp.as_str());
     s.info("df_apos_rm", format_args!("{} KiB livres", fs::free_kib_at("/dados").unwrap_or(0)));
 
     // ------------------------------------------------------------------ nomes: caixa e comprimento

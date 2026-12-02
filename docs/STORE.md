@@ -121,7 +121,29 @@ Um app que morre no meio deixa o espaço reservado até a próxima gravação em
   remoção, pasta não vazia não apaga, velocidade de escrita e de leitura com conferência (2 MiB por padrão, `dtest <pasta> <mb>`),
   e limpa o que criou. Escreve `<pasta>/resultado.txt` (`RESULTADO dados OK|PARCIAL|FALHA passou/total`, `OK`/`FALHA`/`INFO`).
   Sem o `dtest` no cartão, o `teste.sh` grava `RESULTADO dados FALHA 0/0` com o motivo.
+* **Idempotente** (o roteiro roda várias vezes na mesma pasta do cartão): o `teste.sh` apaga a própria área (`sh/`,
+  `rdbench.txt`) antes de começar e o `dtest` limpa as sobras de uma execução interrompida (`tmp/`) e confere que `sh/` só
+  tem o que o roteiro cria (`sh_sem_sobras`). A primeira execução no Pi (pacote #0039/#0040) deu 33/33; a segunda deu
+  31/33 porque o roteiro herdou `b.txt` e `cresce.txt` da primeira (falha do roteiro, não do driver); corrigido.
+* **`mv` sobre um destino que já existe** (decisão: como o `mv` do Unix): arquivo sobre arquivo **substitui** o destino (e
+  libera o espaço dele); arquivo sobre pasta, pasta sobre arquivo e pasta sobre pasta são **erro** (nada muda); o mesmo nome
+  não faz nada. `cp` sobre um arquivo existente também substitui. Testado no host (`renomear_sobre_destino_existente`) e no
+  `dtest` (`mv_sobrescreve_arquivo`, `mv_sobre_pasta_erra`).
 * Não coberto por script (manual): screenshot em `/dados/capturas` (depende do D6) e corte de energia no meio da gravação.
+
+## Medidas no Pi 500 (roteiro `dados`, pacote #0042)
+
+Cartão de 29,5 GB, exFAT com clusters de 32 KiB, mesmo cartão e mesma execução do `dtest` + `rdbench gerar`:
+
+| Medida | Valor |
+|---|---|
+| escrita em etapas (`Writer`), 2 MiB, blocos de 64 KiB | **7,58 MiB/s** |
+| leitura com conferência byte a byte, pedidos de 64 KiB | **10,03 MiB/s** |
+| `rdbench` sequencial, pedidos de 4 KiB / 64 KiB / 1 MiB | 8,14 / 10,74 / 10,61 MiB/s |
+| `rdbench` aleatório, 64 leituras de 4 KiB | média 577 us, pior 926 us |
+| `df` livre no `/dados` | 29 769 888 KiB |
+
+Leitura em ~10,7 MiB/s é o teto de 25 MHz em 4 bits com polling (veja "Próximos passos", item 2: 50 MHz e DMA ficam como opção futura); a escrita fica ~30% abaixo.
 
 ## Corte de energia durante uma gravação
 

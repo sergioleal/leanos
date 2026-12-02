@@ -4,6 +4,9 @@
 # Antes dele roda o rdbench, que GERA o proprio arquivo de teste (4 MiB), mede a leitura e o apaga: nada depende de arquivo
 # copiado a mao para o cartao. O dtest incorpora o resultado do rdbench (rdbench.txt) ao resultado.txt.
 # Precisa do app "Teste dados" (dtest) numa tecla do estudio; sem ele grava RESULTADO dados FALHA.
+# IDEMPOTENTE: apaga a propria area de trabalho antes (uma segunda execucao na mesma pasta nao pode herdar a primeira).
+test -e $1/sh && rm -r $1/sh
+test -e $1/rdbench.txt && rm $1/rdbench.txt
 mkdir $1/sh
 echo primeira > $1/sh/a.txt
 echo segunda >> $1/sh/a.txt

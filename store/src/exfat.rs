@@ -1128,14 +1128,22 @@ impl<D: BlockDev> ExFat<D> {
     fn renomear_i(&mut self, origem: &str, destino: &str) -> Result<(), Error> {
         let Some(e) = self.buscar(origem)? else { return Err(Error::Argumento) };
         let (pai, dono, nome) = self.pai_e_nome(destino)?;
-        if self.acha_em(&pai, nome)?.is_some() {
-            return Err(Error::Argumento);
-        }
         // Não dá para mover uma pasta para dentro dela mesma.
         let o = origem.trim_matches('/');
         let d = destino.trim_matches('/');
         if e.dir && d.starts_with(&alloc::format!("{o}/")) {
             return Err(Error::Argumento);
+        }
+        // Destino que já existe (como o `mv` do Unix): um ARQUIVO sobre outro arquivo substitui o destino; pasta em
+        // qualquer dos lados é erro. O mesmo nome (origem == destino) não faz nada.
+        if let Some(dest) = self.acha_em(&pai, nome)? {
+            if dest.pai == e.pai && dest.idx == e.idx {
+                return Ok(());
+            }
+            if dest.dir || e.dir {
+                return Err(Error::Argumento);
+            }
+            self.remove_entrada(&dest)?;
         }
         let conj = self.monta_conjunto(nome, e.attr, e.primeiro, e.sem_fat, e.tam)?;
         self.insere_conjunto(&pai, dono.as_ref(), &conj)?;

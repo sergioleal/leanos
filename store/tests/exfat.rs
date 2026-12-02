@@ -223,7 +223,10 @@ fn renomeia_e_move() {
     assert!(v.buscar("/c/g.bin").unwrap().is_some());
     assert!(v.renomear("/c", "/c/dentro").is_err());
     v.criar_arquivo("/x", b"1").unwrap();
-    assert!(v.renomear("/x", "/c/g.bin").is_err(), "destino existe");
+    v.renomear("/x", "/c/g.bin").unwrap(); // destino existe: um arquivo substitui o outro (como o mv do Unix)
+    let e = v.buscar("/c/g.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), b"1");
+    assert!(v.buscar("/x").unwrap().is_none());
     fsck(&mut v, false);
 }
 
@@ -718,4 +721,39 @@ fn mkdir_aninhado_e_arquivo_que_cresce_por_anexos() {
     let mut v2 = ExFat::mount(dev, 0).unwrap();
     let e = v2.buscar("/testes/dados/resultado.txt").unwrap().unwrap();
     assert_eq!(v2.ler_arquivo(&e).unwrap(), conteudo);
+}
+
+/// `mv` sobre um destino que já existe, como no Unix: arquivo sobre arquivo substitui (e libera o espaço do destino
+/// antigo); pasta em qualquer dos lados é erro; mesmo nome não faz nada.
+#[test]
+fn renomear_sobre_destino_existente() {
+    let mut v = novo(16384, 3);
+    let (livres0, _) = v.uso().unwrap();
+    v.criar_arquivo("/a.bin", &dados(1, 9000)).unwrap();
+    v.criar_arquivo("/b.bin", &dados(2, 20_000)).unwrap();
+    v.renomear("/a.bin", "/b.bin").unwrap(); // substitui
+    assert!(v.buscar("/a.bin").unwrap().is_none());
+    let e = v.buscar("/b.bin").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), dados(1, 9000), "o destino ficou com o conteudo da origem");
+    assert_eq!(v.listar("").unwrap().len(), 1);
+    let (livres, _) = v.uso().unwrap();
+    assert_eq!(livres0 - livres, 3, "o espaco do destino antigo foi liberado (so os 3 clusters de 9000 bytes ficam)");
+    // Mesmo nome: nada acontece.
+    v.renomear("/b.bin", "/b.bin").unwrap();
+    assert_eq!(v.buscar("/b.bin").unwrap().unwrap().tam, 9000);
+    // Pasta em um dos lados: erro, nada muda.
+    v.criar_pasta("/p").unwrap();
+    v.criar_arquivo("/f.txt", b"f").unwrap();
+    assert!(v.renomear("/f.txt", "/p").is_err(), "arquivo sobre pasta");
+    assert!(v.renomear("/p", "/f.txt").is_err(), "pasta sobre arquivo");
+    v.criar_pasta("/q").unwrap();
+    assert!(v.renomear("/p", "/q").is_err(), "pasta sobre pasta");
+    assert!(v.buscar("/f.txt").unwrap().is_some() && v.buscar("/p").unwrap().is_some() && v.buscar("/q").unwrap().is_some());
+    // Para dentro de outra pasta, substituindo.
+    v.criar_arquivo("/p/f.txt", b"velho").unwrap();
+    v.renomear("/f.txt", "/p/f.txt").unwrap();
+    let e = v.buscar("/p/f.txt").unwrap().unwrap();
+    assert_eq!(v.ler_arquivo(&e).unwrap(), b"f");
+    assert!(v.buscar("/f.txt").unwrap().is_none());
+    fsck(&mut v, false);
 }
