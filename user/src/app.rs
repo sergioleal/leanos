@@ -267,23 +267,38 @@ pub fn selftest_file() -> Option<&'static str> {
     (it.next() == Some("teste")).then(|| it.next()).flatten()
 }
 
-/// Duração do autoteste (ms).
+/// Duração padrão do autoteste (ms); `ms=N` na linha de comando troca.
 const SELFTEST_MS: u64 = 4000;
 
 #[path = "gfxsuite.rs"]
 mod gfxsuite;
+#[path = "memsuite.rs"]
+mod memsuite;
 
 /// Roda o app até apertarem Menu no D6 (ou `q` no teclado).
 pub fn run(app: &mut impl App) {
     // `<app> suite <pasta>`: roteiro de testes da sessão gfx (veja gfxsuite.rs); não abre o app.
     let mut words = crate::args().split_whitespace();
-    if words.next() == Some("suite") {
-        if let Some(dir) = words.next() {
-            gfxsuite::run(dir);
+    match words.next() {
+        Some("suite") => {
+            if let Some(dir) = words.next() {
+                gfxsuite::run(dir);
+            }
         }
+        Some("memsuite") => {
+            if let Some(dir) = words.next() {
+                memsuite::run(dir);
+            }
+        }
+        _ => {}
     }
     let test_file = selftest_file();
     let want_gfx = crate::args().split_whitespace().any(|w| w == "gfx");
+    let test_ms = crate::args()
+        .split_whitespace()
+        .find_map(|w| w.strip_prefix("ms="))
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(SELFTEST_MS);
     if test_file.is_some() {
         TESTING.store(true, core::sync::atomic::Ordering::Relaxed);
     }
@@ -325,7 +340,7 @@ pub fn run(app: &mut impl App) {
         busy |= tick_busy;
         if test_file.is_some() {
             busy_ticks += tick_busy as u32;
-            if uptime_ms().saturating_sub(t_start) >= SELFTEST_MS {
+            if uptime_ms().saturating_sub(t_start) >= test_ms {
                 break;
             }
         }
