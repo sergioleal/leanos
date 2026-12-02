@@ -652,3 +652,35 @@ em duas execuções seguidas). O objetivo da rodada é **demonstrar determinismo
 
 *A preencher com as medidas reais do Pi (soak e a medida curta com 3 spins).* O resultado esperado, se o isolamento do core 3 resolver, é: 0 perdas, 0 erros, 0 underruns, `gap_audio` < 5 ms e p50 ~1,7 ms por 30 minutos,
 nas duas execuções.
+
+## 17. Quarta rodada real (pacote #0069) e o experimento que separa "laço de medida" de "tardio com guarda 20/12"
+
+### 17.1 Resultados reais (só round trip)
+
+**Sem carga (`rig_piso`):** tardio estável até 0,125 ms, 0 perdas: mediana **2,18 / 1,95 / 1,93 / 1,94 ms** (leads 0,5 / 0,375 / 0,25 / 0,125), mínimo 1,71 ms. **Mas** o `gap_audio` > 20 ms reapareceu (28,4 / 28,6 /
+28,8 ms, `>20ms: 1`) nos passos 0,375, 0,25 e 0,125 (no #0066 era 88 a 222 µs).
+
+**Sob carga com o core 3 exclusivo (`rig_carga2` e `rig_carga3`, 2 spins):** padrão **idêntico nas duas execuções** (determinístico e independente do core da thread de áudio): atual 2,5 OK (4,22 / 4,07), atual 2,25 NADA VOLTOU;
+tardio 2,5 NADA VOLTOU (gap 0); tardio 1,5 => 13/15 perdidos (mediana 129,74 e 162,07 ms; gap 19,8 e 17,4 ms); tardio 1,0 OK (2,54 / 2,72) e 0,5 OK (1,94 / 2,20). **A hipótese "disputa de core da thread de ÁUDIO" fica descartada como causa única.**
+
+### 17.2 O que isso deixa em aberto, e o experimento
+
+Os passos que falham (3º e 4º da lista: tardio 2,5 e 1,5) **não dá para separar** de duas coisas, porque a ordem da lista é fixa: (a) a **posição/fase** do passo na varredura (o laço de **medida no espaço de usuário**
+competindo com os `rig spin`, escalonado de novo só depois de alguns quanta de 10 ms: atrasos de 130 a 160 ms e "nada volta" são típicos disso) e (b) o **valor do lead** (guarda de 20 e 12 pacotes falha sob carga, 8 e 4 passam: um erro do tardio
+que depende da profundidade). O experimento da próxima rodada isola as duas:
+
+| Linha de plano | O que varia | Se os passos 2,5 e 1,5 tardio PASSAREM | Se FALHAREM |
+|---|---|---|---|
+| `rig_carga2` / `rig_carga3` (variante antiga) | medida no laço de usuário, 2 spins | referência (falha) | |
+| **`rig_carga_k1`** (`rig lead carga3 kernel`) | **medida DENTRO da thread de áudio** (core 3), 3 spins nos cores 0-2, ordem normal | o problema era o **laço de medida** (artefato do instrumento) | o problema é do **tardio** (ou da posição); ver `rig_carga_k2` |
+| **`rig_carga_k2`** (`... kernel inversa`) | idem, passos tardios em **ordem inversa** (0,5 → 1,0 → 1,5 → 2,5) | — | se as falhas **seguirem a posição** (3º e 4º passos, agora 1,5 e 1,0) => fase/escalonamento; se **seguirem o lead** (2,5 e 1,5 falham de novo) => **bug do tardio com guarda 20/12**: olhar o anel (wrap, cycle bit, ER dequeue) com esses valores |
+
+As duas variantes ficam lado a lado no `lead.txt` (a nova traz `medida=kernel` no fim de cada linha). A variante nova mede **dentro da thread de áudio** (§16): a resolução da mediana é a do histograma (balde de 25 µs, ±12 µs); mínimo e máximo
+são exatos. Um passo da variante nova leva ~4 s (clique a cada 200 ms durante ~3,3 s), então a varredura de 6 passos cabe em ~25 s.
+
+### 17.3 O gap > 20 ms sem carga: instrumento novo
+
+A primeira volta depois de `set_latency` já não conta (§13.2), então estes 28 ms **não** são o artefato de troca de modo (nos passos 0,375 / 0,25 / 0,125 o modo não muda: tardio → tardio). **Ainda não há causa.** Hipóteses a separar: algo que segura o
+core 3 por ~3 ticks (a trava global do escalonador num `println` ou syscall de outro core, uma IRQ roteada ao core 3) ou o próprio `sleep` do laço. Instrumento: a thread de áudio guarda os **últimos 16 intervalos > 5 ms com o instante** (ms desde o boot), mostrados no
+`audio info` (`gaps>5ms (ms_desde_boot:gap_us)`), e o `rig lead` escreve no `lead.txt` o marcador `# passo N ... inicio t=... ms` de cada passo e uma linha `# gap_audio gaps>5ms ...` no fim: coincidência de instante com o início de um passo
+ou com a escrita de uma linha pelo programa aponta o culpado.

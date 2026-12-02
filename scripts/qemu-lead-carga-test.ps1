@@ -1,4 +1,4 @@
-# Teste de regressao (QEMU raspi4b) da FOME DE THREAD sob carga: o `rig lead carga` com um aparelho de audio FALSO
+# Teste de regressao (QEMU raspi4b) da FOME DE THREAD sob carga (duas variantes de medida: laco de usuario e dentro da thread de audio): o `rig lead carga` com um aparelho de audio FALSO
 # (feature rigk_fake: laco saida -> entrada, thread rt como a de audio real) tem de manter TODOS os passos do modo tardio
 # estaveis com 2 processos `rig spin` ocupando a CPU. Com o escalonador antigo (afinidade que deixava a thread atual
 # ganhar sempre) os passos tardios depois da transicao ficavam NADA VOLTOU (docs/AUDIO.md §13).
@@ -27,7 +27,10 @@ Copy-Item (Join-Path $root 'sdcard\files\testes\rig\teste.sh') (Join-Path $extra
 @'
 mkdir /rt
 source /rteste.sh /rt lead carga
+mkdir /rt2
+source /rteste.sh /rt2 lead carga3 kernel
 cat /rt/lead.txt
+cat /rt2/lead.txt
 echo FIM-TESTE
 '@ | Set-Content (Join-Path $extra 'init.sh') -Encoding ASCII
 'sh' | Set-Content (Join-Path $extra 'autostart') -Encoding ASCII
@@ -54,9 +57,9 @@ while (((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
 if (-not $p.HasExited) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null }
 Start-Sleep -Seconds 1
 $text = Get-Content $serial -ErrorAction SilentlyContinue -Raw
-$lines = @($text -split "`n" | Where-Object { $_ -match '^RESUMO lead .* tardio' } | Select-Object -First 4)
+$lines = @($text -split "`n" | Where-Object { $_ -match '^RESUMO lead .* tardio' } | Select-Object -First 8)
 $lines | ForEach-Object { Write-Host $_ }
 $bad = @($lines | Where-Object { $_ -match 'NADA VOLTOU' -or $_ -notmatch 'perdas 0/' })
-if ($lines.Count -ge 4 -and $bad.Count -eq 0) { Write-Host 'PASSOU: todos os passos tardios sob carga ficaram estaveis'; exit 0 }
+if ($lines.Count -ge 8 -and $bad.Count -eq 0) { Write-Host 'PASSOU: os passos tardios sob carga ficaram estaveis nas DUAS variantes de medida (laco de usuario e dentro da thread de audio)'; exit 0 }
 Write-Host ("FALHOU: {0} passos tardios lidos, {1} instaveis (fome da thread de audio sob carga?)" -f $lines.Count, $bad.Count)
 exit 1

@@ -1305,6 +1305,8 @@ fn lead(out: &str, extra: &[String]) {
     let started = ulib::uptime_ms();
     let (mut atual, mut tardio, mut carga, mut piso) = (true, true, false, false);
     let mut spins = 2usize;
+    let mut inversa = false;
+    let mut kernel = false; // medida dentro da thread de audio (core 3) em vez do laco de usuario
     let clicks = if extra.iter().any(|a| a == "modo=piso") { 25usize } else { 15usize }; // ~3,4 s por 15 cliques
     for a in extra {
         match a.as_str() {
@@ -1318,6 +1320,9 @@ fn lead(out: &str, extra: &[String]) {
                 piso = true;
             }
             "carga" => carga = true,
+            "kernel" => kernel = true,
+            // ordem dos passos tardios invertida (do menor lead para o maior): separa "posicao na varredura" de "valor do lead"
+            "inversa" => inversa = true,
             "carga3" => {
                 carga = true;
                 spins = 3;
@@ -1338,7 +1343,11 @@ fn lead(out: &str, extra: &[String]) {
         plan.extend_from_slice(lat_steps);
     }
     if tardio {
-        plan.extend(late_steps.iter().map(|x| x | ulib::audio::LATE_FLAG));
+        if inversa {
+            plan.extend(late_steps.iter().rev().map(|x| x | ulib::audio::LATE_FLAG));
+        } else {
+            plan.extend(late_steps.iter().map(|x| x | ulib::audio::LATE_FLAG));
+        }
     }
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
@@ -1364,13 +1373,29 @@ fn lead(out: &str, extra: &[String]) {
             notes.push(format!("cortado por tempo apos {k} de {} passos (TS_LIMITE)", plan.len()));
             break;
         }
-        let m = ulib::audio::loopback_measure(*arg, clicks, true);
+        lines.push(format!("# passo {} (lead {} us{}) inicio t={} ms", k + 1, arg & !ulib::audio::LATE_FLAG, if arg & ulib::audio::LATE_FLAG != 0 { " tardio" } else { "" }, ulib::uptime_ms()));
+        let mut m = if kernel {
+            let mut ib = vec![0u8; 2048];
+            if ulib::audio_info(&mut ib).contains("nenhuma interface") {
+                ulib::audio::Measure { no_input: true, ..Default::default() }
+            } else {
+                measure_kernel(*arg, clicks)
+            }
+        } else {
+            ulib::audio::loopback_measure(*arg, clicks, true)
+        };
+        if kernel {
+            m.rounds = m.rounds.max(1);
+        }
         if m.no_input {
             notes.push(String::from("INFO lead: sem entrada de audio (Quantum desligada ou sem alternativa de captura): nada medido"));
             lines.clear();
             break;
         }
-        let line = resumo_line(&m);
+        let mut line = resumo_line(&m);
+        if kernel {
+            line.push_str(" medida=kernel");
+        }
         println!("{line}");
         // primeiro passo (o mais folgado) sem retorno: o cabo nao esta ligado; os demais passos so gastariam tempo
         if k == 0 && m.n == 0 && m.peak < 60_000 && atual && (*arg & !ulib::audio::LATE_FLAG) >= 2500 {
@@ -1379,6 +1404,17 @@ fn lead(out: &str, extra: &[String]) {
             break;
         }
         lines.push(line);
+    }
+    {
+        // os ultimos intervalos > 5 ms da thread de audio (instante em ms desde o boot), para comparar com os `# passo ... t=` acima
+        let mut ib = vec![0u8; 2048];
+        let t = ulib::audio_info(&mut ib).to_string();
+        if let Some(l) = t.lines().find(|l| l.contains("gaps>5ms")) {
+            notes.push(format!("gap_audio {}", l.trim()));
+        }
+    }
+    if kernel {
+        ulib::audio_latency(0);
     }
     ulib::rt(false);
     for p in pids {
@@ -1393,7 +1429,7 @@ fn lead(out: &str, extra: &[String]) {
         Ok(n) => String::from_utf8_lossy(&buf[..n]).to_string(),
         Err(_) => String::new(),
     };
-    all.push_str(&format!("# rig lead{} modo={} cliques={clicks}{}\n", if carga { " carga" } else { "" }, if atual && tardio { "todos" } else if atual { "atual" } else { "tardio" }, if cut { " [cortado]" } else { "" }));
+    all.push_str(&format!("# rig lead{}{} modo={} cliques={clicks}{}\n", if carga { " carga" } else { "" }, if kernel { " medida=kernel" } else { "" }, if atual && tardio { "todos" } else if atual { "atual" } else { "tardio" }, if cut { " [cortado]" } else { "" }));
     for l in &lines {
         all.push_str(l);
         all.push('\n');
@@ -1871,6 +1907,39 @@ fn soak(out: &str, extra: &[String]) {
     }
     finish(res);
     println!("fim.");
+}
+
+/// Variante nova da varredura: a medida roda DENTRO da thread de audio (core 3), sem laco de medida no espaco de usuario
+/// (docs/AUDIO.md §16/§17). Este programa so troca o lead, espera e le o resultado.
+fn measure_kernel(arg: u32, clicks: usize) -> ulib::audio::Measure {
+    let late = arg & ulib::audio::LATE_FLAG != 0;
+    let lead_us = arg & !ulib::audio::LATE_FLAG;
+    let eff_us = if lead_us == 0 { 0 } else { (lead_us / 125).clamp(if late { 1 } else { 8 }, 464) * 125 };
+    ulib::audio_latency(arg);
+    ulib::sleep(300);
+    ulib::audio_soak_ctl(0, 200);
+    ulib::sleep(clicks as u64 * 200 + 300);
+    let mut buf = vec![0u8; 512];
+    let w = ulib::audio_soak_text(2, &mut buf).to_string();
+    ulib::audio_soak_ctl(1, 0);
+    let (n, lost) = (kv(&w, "n") as u32, kv(&w, "perdidos") as u32);
+    ulib::audio::Measure {
+        eff_us,
+        late,
+        rounds: n + lost,
+        lost,
+        errors: kv(&w, "erros") as u32,
+        underruns: kv(&w, "underruns") as u32,
+        peak: 0,
+        n,
+        med: kv(&w, "p50") as u32,
+        min: kv(&w, "min") as u32,
+        max: kv(&w, "max") as u32,
+        no_input: false,
+        max_gap_us: kv(&w, "gap_max") as u32,
+        big_gaps: 0,
+        gaps5: kv(&w, "gaps5") as u32,
+    }
 }
 
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.

@@ -468,6 +468,8 @@ impl AudioStream {
                 }
                 if gap > 5_000 {
                     usb_audio::GAPS_5MS.fetch_add(1, Relaxed);
+                    let k = usb_audio::GAP_EVENT_N.fetch_add(1, Relaxed) as usize;
+                    usb_audio::GAP_EVENTS[k % 16].store(((now / 1000) << 32) | gap as u64, Relaxed);
                 }
             }
         }

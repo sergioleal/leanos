@@ -678,6 +678,10 @@ pub static MAX_GAP_US: AtomicU32 = AtomicU32::new(0);
 pub static BIG_GAPS: AtomicU32 = AtomicU32::new(0);
 /// Voltas da thread de audio que passaram de 5 ms (parada real da thread; o fluxo continuo nao deveria ter nenhuma).
 pub static GAPS_5MS: AtomicU32 = AtomicU32::new(0);
+/// Os ultimos 16 intervalos > 5 ms da thread de audio: (instante em ms desde o boot << 32) | tamanho em us. Para ver se coincidem
+/// com a troca de passo da medida, com um `println` do programa ou com outra coisa (docs/AUDIO.md §17).
+pub static GAP_EVENTS: [core::sync::atomic::AtomicU64; 16] = [const { core::sync::atomic::AtomicU64::new(0) }; 16];
+pub static GAP_EVENT_N: AtomicU32 = AtomicU32::new(0);
 /// Ao trocar o modo (`set_latency`) a thread estava dormindo no modo normal (ksleep de ate 10 ms): a PRIMEIRA volta depois da
 /// troca nao conta como intervalo (era um artefato de 12 a 49 ms nos resultados).
 pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
@@ -758,6 +762,15 @@ pub fn status() -> String {
         GAPS_5MS.load(Relaxed),
     );
     s.push_str(&format!("  taxas aceitas pelo clock: {}\n", rates_text()));
+    let ne = GAP_EVENT_N.load(Relaxed) as usize;
+    if ne > 0 {
+        s.push_str("  gaps>5ms (ms_desde_boot:gap_us):");
+        for k in ne.saturating_sub(16)..ne {
+            let e = GAP_EVENTS[k % 16].load(Relaxed);
+            s.push_str(&format!(" {}:{}", e >> 32, e & 0xFFFF_FFFF));
+        }
+        s.push('\n');
+    }
     let place = PLACE.lock(|p| p.clone());
     if !place.is_empty() {
         s.push_str(&format!("  controlador: {place}
