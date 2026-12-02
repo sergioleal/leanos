@@ -844,6 +844,9 @@ impl Xhci {
                 if ev.kind() == EV_TRANSFER && self.pending.len() < 256 {
                     self.pending.push_back(ev);
                 }
+                if timer::uptime_us() > deadline {
+                    return Err(String::from("tempo esgotado (fluxo de eventos sem o esperado)"));
+                }
             } else if timer::uptime_us() > deadline {
                 return Err(String::from("tempo esgotado"));
             }
@@ -1001,11 +1004,12 @@ impl Xhci {
             if let Some(c) = s.cap.as_ref() {
                 dcis.push(c.dci);
             }
-            for &d in &dcis {
+            for (i, &d) in dcis.iter().enumerate() {
+                usb_audio::RESTART_STEP.store(10 + i as u32, Relaxed);
                 let _ = self.command(Trb { control: (TRB_STOP_ENDPOINT << 10) | (d << 16) | (slot << 24), ..Default::default() });
             }
-            usb_audio::RESTART_STEP.store(2, Relaxed);
             // 2) o aparelho volta para a alternativa 0 (sem fluxo)
+            usb_audio::RESTART_STEP.store(2, Relaxed);
             let _ = self.control(slot, &mut ep0, 0x01, 0x0B, 0, s.p_alt.0 as u16, 0, 0);
             if let Some((i, _)) = s.c_alt {
                 let _ = self.control(slot, &mut ep0, 0x01, 0x0B, 0, i as u16, 0, 0);
@@ -1021,20 +1025,28 @@ impl Xhci {
             if let Some(c) = s.cap.as_ref() {
                 rings.push((c.dci, c.bus));
             }
-            for (d, bus) in rings {
+            for (i, (d, bus)) in rings.into_iter().enumerate() {
+                usb_audio::RESTART_STEP.store(20 + i as u32, Relaxed);
                 self.command(Trb { param: bus | 1, status: 0, control: (TRB_SET_TR_DEQUEUE << 10) | (d << 16) | (slot << 24) }).map_err(|e| format!("Set TR Dequeue (dci {d}): {e}"))?;
             }
             usb_audio::RESTART_STEP.store(3, Relaxed);
             // 4) esvazia o anel de eventos do audio (restos dos TDs interrompidos) e avisa o xHC
-            while s.ev.pop().is_some() {}
+            for _ in 0..4096 {
+                if s.ev.pop().is_none() {
+                    break;
+                }
+            }
             w64(s.ir + 0x18, (s.ev.dequeue_addr() + s.dma_off) | (1 << 3));
             // 5) taxa de novo e alternativa de streaming
             for (i, b) in s.rate.to_le_bytes().iter().enumerate() {
                 unsafe { write_volatile((s.cbuf + i) as *mut u8, *b) };
             }
+            usb_audio::RESTART_STEP.store(31, Relaxed);
             let _ = self.control(slot, &mut ep0, 0x21, 0x01, 0x0100, s.clock_idx, s.cbuf, 4);
+            usb_audio::RESTART_STEP.store(32, Relaxed);
             self.control(slot, &mut ep0, 0x01, 0x0B, s.p_alt.1 as u16, s.p_alt.0 as u16, 0, 0).map_err(|e| format!("SET_INTERFACE: {e}"))?;
             if let Some((i, a)) = s.c_alt {
+                usb_audio::RESTART_STEP.store(33, Relaxed);
                 self.control(slot, &mut ep0, 0x01, 0x0B, a as u16, i as u16, 0, 0).map_err(|e| format!("SET_INTERFACE da captura: {e}"))?;
             }
             Ok(())

@@ -2324,8 +2324,9 @@ fn topo_info(res: &mut Res) {
 // ---- distribuicao dos patamares entre INICIOS do fluxo e SETTLE (`rig inicios`, docs/AUDIO.md §25) -------------------------------
 
 /// Pede o reinicio do fluxo (reset real da porta da interface de audio) e espera a interface voltar. `true` se voltou.
-fn reiniciar_fluxo(porta: bool) -> Result<(), String> {
+fn reiniciar_fluxo(porta: bool, trace: &str) -> Result<(), String> {
     let mut b = vec![0u8; 256];
+    let mut ult_etapa = u64::MAX;
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
     let (ok0, f0) = (kv(&s0, "reinicios_ok"), kv(&s0, "reinicios_falha"));
     ulib::audio_soak_ctl(9, porta as u64);
@@ -2333,6 +2334,13 @@ fn reiniciar_fluxo(porta: bool) -> Result<(), String> {
     while ulib::uptime_ms() - t0 < 12_000 {
         ulib::sleep(100);
         let s = ulib::audio_soak_text(10, &mut b).to_string();
+        let et = kv(&s, "etapa");
+        if et != ult_etapa {
+            // a etapa vai para o arquivo a cada mudanca: se o sistema congelar, o ultimo valor mostra onde
+            ult_etapa = et;
+            let _ = ulib::fs::write(trace, format!("{} (etapa {et}) a {} ms do pedido
+", etapa_nome(et), ulib::uptime_ms() - t0).as_bytes());
+        }
         if kv(&s, "reinicios_falha") > f0 {
             return Err(format!("o kernel reportou FALHA no reinicio (etapa {})", etapa_nome(kv(&s, "etapa"))));
         }
@@ -2346,8 +2354,17 @@ fn reiniciar_fluxo(porta: bool) -> Result<(), String> {
 
 fn etapa_nome(e: u64) -> &'static str {
     match e {
+        10 => "Stop Endpoint da saida (comando ao xHC)",
+        11 => "Stop Endpoint do feedback",
+        12 => "Stop Endpoint da captura",
+        20 => "Set TR Dequeue da saida",
+        21 => "Set TR Dequeue do feedback",
+        22 => "Set TR Dequeue da captura",
+        31 => "SET_CUR da taxa",
+        32 => "SET_INTERFACE alt N da saida",
+        33 => "SET_INTERFACE alt N da captura",
         1 => "desfazendo o dispositivo (detach)",
-        2 => "reset da porta",
+        2 => "SET_INTERFACE alt 0 / reset da porta",
         3 => "enumerando/ligando o audio",
         4 => "pronto (o fluxo voltou, mas sem confirmar)",
         _ => "antes de comecar (a thread USB nao pegou o pedido)",
@@ -2440,7 +2457,7 @@ fn inicios(out: &str, extra: &[String]) {
     let mut sb = vec![0u8; 512];
     for k in 1..=n {
         let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
-        let rr = if k > 1 { reiniciar_fluxo(porta) } else { Ok(()) };
+        let rr = if k > 1 { reiniciar_fluxo(porta, &join(out, "etapa.txt")) } else { Ok(()) };
         if let Err(e) = rr {
             let l = format!("inicio {k}: travou em {e}; parando a tabela");
             let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("{l}\n").as_bytes());
@@ -2568,7 +2585,7 @@ fn inicios(out: &str, extra: &[String]) {
             let mut got = false;
             while tries < 8 && ulib::uptime_ms() - t_ini < 1_000_000 {
                 tries += 1;
-                if let Err(er) = reiniciar_fluxo(porta) {
+                if let Err(er) = reiniciar_fluxo(porta, &join(out, "etapa.txt")) {
                     let l = format!("settle {e}: travou em {er}");
                     println!("{l}");
                     txt.push_str(&l);
