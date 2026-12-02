@@ -41,6 +41,20 @@ pub fn init() {
     }
 }
 
+/// Desliga o timer DESTE core (nenhuma IRQ de tick nele): usado pelo core de audio exclusivo, para que a thread de audio nunca
+/// espere pela trava global do escalonador dentro do tratador de IRQ (docs/AUDIO.md §18). So chamar no proprio core.
+pub fn tick_off() {
+    unsafe { asm!("msr cntp_ctl_el0, {}", in(reg) 0u64) }; // ENABLE=0
+}
+
+/// Religa o timer deste core (o tick volta a escalonar).
+pub fn tick_on() {
+    unsafe {
+        asm!("msr cntp_tval_el0, {}", in(reg) INTERVAL.load(Ordering::Relaxed));
+        asm!("msr cntp_ctl_el0, {}", in(reg) 1u64);
+    }
+}
+
 /// Chamado pelo tratador de IRQ. Cada core tem seu próprio timer (para o
 /// escalonador dele), mas só o core 0 avança o relógio global.
 pub fn handle_irq() {

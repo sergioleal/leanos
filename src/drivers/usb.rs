@@ -187,7 +187,18 @@ pub extern "C" fn audio_thread(_: usize) {
         if low != pinned {
             // Baixa latencia: a thread e FIXADA no core 3, exclusivo dela (nada mais e escalonado la), e gira em laco ocupado SEM
             // entrar no escalonador (sem kyield: o laco antigo martelava a trava global do escalonador). docs/AUDIO.md §15.
-            task::kpin_audio(low);
+            if low {
+                task::kpin_audio(true);
+                // ja no core 3 (a thread so e escalonada la): sem tick, o core nao entra mais no tratador de IRQ nem espera a trava do escalonador
+                if crate::arch::core_id() == 3 {
+                    crate::arch::timer::tick_off();
+                }
+            } else {
+                if crate::arch::core_id() == 3 {
+                    crate::arch::timer::tick_on(); // antes de soltar o core: ele volta a escalonar normalmente
+                }
+                task::kpin_audio(false);
+            }
             pinned = low;
         }
         let did = super::xhci::audio_service();

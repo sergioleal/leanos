@@ -1397,7 +1397,8 @@ fn lead(out: &str, extra: &[String]) {
         if kernel {
             line.push_str(" medida=kernel");
         }
-        println!("{line}");
+        // NADA e impresso na tela durante a varredura (rolar o console e caro): as linhas saem todas no fim
+
         // primeiro passo (o mais folgado) sem retorno: o cabo nao esta ligado; os demais passos so gastariam tempo
         if k == 0 && m.n == 0 && m.peak < 60_000 && atual && (*arg & !ulib::audio::LATE_FLAG) >= 2500 {
             lines.push(line);
@@ -1422,6 +1423,9 @@ fn lead(out: &str, extra: &[String]) {
         if p != 0 {
             ulib::wait(p);
         }
+    }
+    for l in lines.iter().filter(|l| l.starts_with("RESUMO")) {
+        println!("{l}");
     }
     // acrescenta ao lead.txt
     let path = join(out, "lead.txt");
