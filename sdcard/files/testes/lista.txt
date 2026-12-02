@@ -1,2 +1,3 @@
-# Plano da rodada (definido pela gestora): so round trip: teste de resistencia de 30 min (lead 125 us, 3 spins, medida dentro da thread de audio no core 3; tick desligado no core 3)
+# Plano da rodada (definido pela gestora): so round trip: confirma o sinal com o volume Main subido (soak curto de 2 min) e roda o soak de 30 min (lead 125 us, 3 spins, medida dentro da thread de audio no core 3)
+rig_soak_curto limite=150
 rig_soak min=30 limite=2000
