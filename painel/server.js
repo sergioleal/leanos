@@ -123,7 +123,9 @@ function calcula() {
   const voce = readJson(path.join(ROOT, "historico", "pendencias.json"), sess.voce || []);
   const abertas = voce.flatMap(g => g.itens);
   for (const x of sess.sessoes) {
-    x.pendentes = abertas.filter(i => i.sessao === x.nome).map(i => ({ id: i.id, titulo: i.titulo }));
+    // "esperando voce" so quando a sessao esta PARADA por depender do usuario: item aberto com bloqueia:true.
+    // Tarefas do usuario que nao seguram a sessao (testes, gravar pacote para validar depois) nao mudam o estado.
+    x.pendentes = abertas.filter(i => i.sessao === x.nome && i.bloqueia === true).map(i => ({ id: i.id, titulo: i.titulo }));
     if (x.pendentes.length) x.estado = "esperando você";
     else if (x.estado === "esperando você") x.estado = "parada";
   }
