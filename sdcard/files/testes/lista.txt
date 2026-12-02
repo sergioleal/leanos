@@ -1,4 +1,3 @@
-# Plano da rodada (definido pela gestora): so as medidas NOVAS de round trip (Quantum na posicao 3 = usb0 porta 2, posicao 1 vazia, cabo Main 1 -> entrada 1): modo continuo sem clique 2x e clique alinhado com carga de SD em paralelo
-rig_soak_cont1 limite=420
-rig_soak_cont2 limite=420
-rig_soak_sd limite=420
+# Plano da rodada (definido pela gestora): so round trip, Quantum na posicao 3 (usb0 porta 2), posicao 1 vazia, cabo Main 1 -> entrada 1: distribuicao dos patamares por INICIO do fluxo (reset real da porta) e experimento SETTLE; depois o mesmo no modo continuo
+rig_soak_inicios limite=900
+rig_soak_inicios_cont limite=600
