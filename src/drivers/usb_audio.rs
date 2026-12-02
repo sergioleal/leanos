@@ -43,6 +43,7 @@ pub fn describe(cfg: &[u8]) -> Vec<String> {
             break;
         }
         let d = &cfg[i..i + len];
+        let g = |k: usize| d.get(k).copied().unwrap_or(0); // leitura segura de campo
         match d[1] {
             // Interface: so as de audio (classe 1) interessam; MIDI (3) fica de fora.
             4 if len >= 9 => {
@@ -53,6 +54,7 @@ pub fn describe(cfg: &[u8]) -> Vec<String> {
                     let kind = if sub == 1 { "controle" } else { "streaming" };
                     let ver = match proto {
                         0x20 => "UAC2",
+                        0x30 => "UAC3 (nao suportado)",
                         0 => "UAC1",
                         _ => "UAC?",
                     };
@@ -63,32 +65,34 @@ pub fn describe(cfg: &[u8]) -> Vec<String> {
             }
             // Descritores especificos da classe (0x24): dependem da subclasse e do subtipo.
             0x24 if sub == 1 && proto == 0x20 && len >= 4 => match d[2] {
-                0x01 => out.push(format!("    controle: UAC2 versao {:x}.{:02x}", d[4], d[3])),
-                0x0A => out.push(format!("    fonte de clock id {}: attr {:#04x} ({})", d[3], d[4], match d[4] & 3 {
+                0x01 => out.push(format!("    controle: UAC2 versao {:x}.{:02x}", g(4), g(3))),
+                0x0A => out.push(format!("    fonte de clock id {}: attr {:#04x} ({}), controles {:#04x}", g(3), g(4), match g(4) & 3 {
                     0 => "externo",
                     1 => "interno fixo",
                     2 => "interno variavel",
                     _ => "interno programavel",
-                })),
-                0x0B => out.push(format!("    seletor de clock id {}: {} entradas", d[3], d[4])),
-                0x02 => out.push(format!("    terminal de ENTRADA id {}: tipo {:#06x}, {} canais, clock {}", d[3], u16le(d, 4), d.get(8).copied().unwrap_or(0), d.get(7).copied().unwrap_or(0))),
-                0x03 => out.push(format!("    terminal de SAIDA id {}: tipo {:#06x}, fonte {}, clock {}", d[3], u16le(d, 4), d.get(7).copied().unwrap_or(0), d.get(8).copied().unwrap_or(0))),
-                0x06 => out.push(format!("    feature unit id {} (fonte {})", d[3], d[4])),
+                }, g(5))),
+                0x0B => out.push(format!("    seletor de clock id {}: {} entradas", g(3), g(4))),
+                0x0C => out.push(format!("    multiplicador de clock id {} (fonte {})", g(3), g(4))),
+                0x02 => out.push(format!("    terminal de ENTRADA id {}: tipo {:#06x}, {} canais, clock {}", g(3), u16le(d, 4), d.get(8).copied().unwrap_or(0), d.get(7).copied().unwrap_or(0))),
+                0x03 => out.push(format!("    terminal de SAIDA id {}: tipo {:#06x}, fonte {}, clock {}", g(3), u16le(d, 4), d.get(7).copied().unwrap_or(0), d.get(8).copied().unwrap_or(0))),
+                0x06 => out.push(format!("    feature unit id {} (fonte {})", g(3), g(4))),
                 t => out.push(format!("    controle: subtipo {t:#04x} ({len} B)")),
             },
             0x24 if sub == 2 && proto == 0x20 && len >= 4 => match d[2] {
                 0x01 => out.push(format!(
                     "    AS_GENERAL: terminal {}, {} canais, formatos {:#x}",
-                    d[3],
+                    g(3),
                     d.get(10).copied().unwrap_or(0),
                     u32le(d, 6)
                 )),
-                0x02 => out.push(format!("    formato tipo {}: {} B por amostra, {} bits", d[3], d.get(4).copied().unwrap_or(0), d.get(5).copied().unwrap_or(0))),
+                0x02 => out.push(format!("    formato tipo {}: {} B por amostra, {} bits", g(3), d.get(4).copied().unwrap_or(0), d.get(5).copied().unwrap_or(0))),
                 t => out.push(format!("    streaming: subtipo {t:#04x}")),
             },
+            0x24 if sub != 0 && proto != 0 && len >= 4 => out.push(format!("    descritor de classe subtipo {:#04x} ({len} B) de protocolo {proto:#04x}: nao interpretado (so UAC2 e suportado)", d[2])),
             0x24 if sub != 0 && len >= 4 => match (sub, d[2]) {
-                (1, 0x01) => out.push(format!("    controle: UAC1 versao {:x}.{:02x}", d[4], d[3])),
-                (2, 0x01) => out.push(format!("    AS_GENERAL UAC1: terminal {}, formato {:#06x}", d[3], u16le(d, 5))),
+                (1, 0x01) => out.push(format!("    controle: UAC1 versao {:x}.{:02x}", g(4), g(3))),
+                (2, 0x01) => out.push(format!("    AS_GENERAL UAC1: terminal {}, formato {:#06x}", g(3), u16le(d, 5))),
                 (2, 0x02) => out.push(format!("    formato UAC1: {} canais, {} B, {} bits", d.get(4).copied().unwrap_or(0), d.get(5).copied().unwrap_or(0), d.get(6).copied().unwrap_or(0))),
                 (_, t) => out.push(format!("    subtipo {t:#04x} ({len} B)")),
             },
@@ -145,6 +149,35 @@ pub fn known_device(vid: u16, pid: u16) -> Option<&'static str> {
     }
 }
 
+/// Entidades de clock do AudioControl UAC2: (ids das fontes de clock, numero de seletores, numero de multiplicadores).
+fn clock_entities(cfg: &[u8]) -> (Vec<u8>, usize, usize) {
+    let (mut src, mut sel, mut mul) = (Vec::new(), 0, 0);
+    let (mut sub, mut proto) = (0u8, 0u8);
+    let mut i = 0;
+    while i + 1 < cfg.len() {
+        let len = cfg[i] as usize;
+        if len < 2 || i + len > cfg.len() {
+            break;
+        }
+        let d = &cfg[i..i + len];
+        match d[1] {
+            4 if len >= 9 => {
+                sub = if d[5] == 1 { d[6] } else { 0 };
+                proto = d[7];
+            }
+            0x24 if sub == 1 && proto == 0x20 && len >= 4 => match d[2] {
+                0x0A => src.push(d.get(3).copied().unwrap_or(0)),
+                0x0B => sel += 1,
+                0x0C => mul += 1,
+                _ => {}
+            },
+            _ => {}
+        }
+        i += len;
+    }
+    (src, sel, mul)
+}
+
 /// Uma alternativa de streaming (interface, alt) com o que declara, para o diagnostico.
 struct Alt {
     iface: u8,
@@ -153,6 +186,8 @@ struct Alt {
     channels: u8,
     subslot: u8,
     bits: u8,
+    /// AS_GENERAL: bFormatType == 1 (Type I) e bmFormats com o bit de PCM.
+    fmt_ok: bool,
     // (endereco, atributos, tamanho de pacote, intervalo) dos endpoints
     eps: Vec<(u8, u8, u32, u8)>,
 }
@@ -176,14 +211,17 @@ fn alts(cfg: &[u8]) -> Vec<Alt> {
                 sub = if d[5] == 1 { d[6] } else { 0 };
                 proto = d[7];
                 if sub == 2 && d[3] != 0 {
-                    cur = Some(Alt { iface: d[2], alt: d[3], proto, channels: 0, subslot: 0, bits: 0, eps: Vec::new() });
+                    cur = Some(Alt { iface: d[2], alt: d[3], proto, channels: 0, subslot: 0, bits: 0, fmt_ok: false, eps: Vec::new() });
                 }
             }
-            0x24 if sub == 2 => {
+            0x24 if sub == 2 && len >= 3 => {
                 if let Some(a) = cur.as_mut() {
                     if proto == 0x20 {
                         match d[2] {
-                            1 if len >= 11 => a.channels = d[10],
+                            1 if len >= 11 => {
+                                a.channels = d[10];
+                                a.fmt_ok = d[5] == 1 && u32le(d, 6) & 1 == 1;
+                            }
                             2 if len >= 6 => (a.subslot, a.bits) = (d[4], d[5]),
                             _ => {}
                         }
@@ -212,6 +250,13 @@ fn alts(cfg: &[u8]) -> Vec<Alt> {
 /// de saida e de entrada. E o que o usuario cola para eu ver, sem hardware, por que um aparelho novo nao funciona.
 pub fn diagnose(cfg: &[u8]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
+    let (sources, selectors, multipliers) = clock_entities(cfg);
+    if sources.len() > 1 || selectors > 0 || multipliers > 0 {
+        out.push(format!(
+            "audio-diag: AVISO: {} fonte(s) de clock {sources:?}, {selectors} seletor(es), {multipliers} multiplicador(es); o driver usa a PRIMEIRA fonte de clock e nao segue o clock do terminal",
+            sources.len()
+        ));
+    }
     let all = alts(cfg);
     if all.is_empty() {
         out.push(String::from("audio-diag: nenhuma interface de streaming (alt != 0) neste dispositivo"));
@@ -232,6 +277,8 @@ pub fn diagnose(cfg: &[u8]) -> Vec<String> {
             "UAC2"
         } else if a.proto == 0 {
             "UAC1"
+        } else if a.proto == 0x30 {
+            "UAC3"
         } else {
             "UAC?"
         };
@@ -244,6 +291,14 @@ pub fn diagnose(cfg: &[u8]) -> Vec<String> {
         }
         if a.channels == 0 {
             why.push(String::from("numero de canais nao lido"));
+        }
+        if a.proto == 0x20 && !a.fmt_ok {
+            why.push(String::from("AS_GENERAL sem bFormatType 1 (Type I) e bmFormats com PCM (bit 0)"));
+        }
+        if let Some(e) = iso_out.or(iso_in_data) {
+            if e.3 != 1 {
+                why.push(format!("bInterval {} no endpoint de dados (o driver assume 1 pacote por microquadro, bInterval 1)", e.3));
+            }
         }
         match dir {
             "SAIDA" if fb.is_none() => why.push(String::from(
@@ -437,6 +492,8 @@ pub struct Playback {
     pub fb_ep: u8,
     pub fb_mps: u32,
     pub fb_ival: u8,
+    /// AS_GENERAL: Type I com PCM.
+    pub fmt_ok: bool,
 }
 
 /// Procura no descritor de configuracao a alternativa de reproducao: isocrona OUT + feedback IN,
@@ -457,7 +514,7 @@ pub fn find_playback(cfg: &[u8]) -> Option<Playback> {
         match d[1] {
             4 if len >= 9 => {
                 if let Some(c) = cur.take() {
-                    if c.out_ep != 0 && c.fb_ep != 0 && c.subslot == 4 && good.is_none() {
+                    if c.out_ep != 0 && c.fb_ep != 0 && c.subslot == 4 && c.fmt_ok && c.out_ival == 1 && good.is_none() {
                         good = Some(c);
                     }
                 }
@@ -481,6 +538,7 @@ pub fn find_playback(cfg: &[u8]) -> Option<Playback> {
                         fb_ep: 0,
                         fb_mps: 0,
                         fb_ival: 0,
+                        fmt_ok: false,
                     });
                 }
             }
@@ -488,7 +546,10 @@ pub fn find_playback(cfg: &[u8]) -> Option<Playback> {
             0x24 if sub == 2 && len >= 6 => {
                 if let Some(c) = cur.as_mut() {
                     match d[2] {
-                        1 if len >= 11 => c.channels = d[10],
+                        1 if len >= 11 => {
+                            c.channels = d[10];
+                            c.fmt_ok = d[5] == 1 && u32le(d, 6) & 1 == 1;
+                        }
                         2 => {
                             c.subslot = d[4];
                             c.bits = d[5];
@@ -515,7 +576,7 @@ pub fn find_playback(cfg: &[u8]) -> Option<Playback> {
         i += len;
     }
     if let Some(c) = cur.take() {
-        if c.out_ep != 0 && c.fb_ep != 0 && c.subslot == 4 && good.is_none() {
+        if c.out_ep != 0 && c.fb_ep != 0 && c.subslot == 4 && c.fmt_ok && c.out_ival == 1 && good.is_none() {
             good = Some(c);
         }
     }
@@ -705,6 +766,7 @@ pub struct Capture {
     pub in_ep: u8,
     pub in_mps: u32,
     pub in_ival: u8,
+    pub fmt_ok: bool,
 }
 
 /// Procura a alternativa de captura: isocrona IN de dados (ou com feedback implicito), PCM de 4 B.
@@ -713,7 +775,7 @@ pub fn find_capture(cfg: &[u8]) -> Option<Capture> {
     let mut good: Option<Capture> = None;
     let mut sub = 0u8;
     let mut i = 0;
-    let ok = |c: &Capture| c.in_ep != 0 && c.subslot == 4 && c.channels > 0;
+    let ok = |c: &Capture| c.in_ep != 0 && c.subslot == 4 && c.channels > 0 && c.fmt_ok && c.in_ival == 1;
     while i + 1 < cfg.len() {
         let len = cfg[i] as usize;
         if len < 2 || i + len > cfg.len() {
@@ -729,13 +791,16 @@ pub fn find_capture(cfg: &[u8]) -> Option<Capture> {
                 }
                 sub = if d[5] == 1 { d[6] } else { 0 };
                 if sub == 2 && d[7] == 0x20 && d[3] != 0 {
-                    cur = Some(Capture { iface: d[2], alt: d[3], channels: 0, subslot: 0, in_ep: 0, in_mps: 0, in_ival: 0 });
+                    cur = Some(Capture { iface: d[2], alt: d[3], channels: 0, subslot: 0, in_ep: 0, in_mps: 0, in_ival: 0, fmt_ok: false });
                 }
             }
             0x24 if sub == 2 && len >= 6 => {
                 if let Some(c) = cur.as_mut() {
                     match d[2] {
-                        1 if len >= 11 => c.channels = d[10],
+                        1 if len >= 11 => {
+                            c.channels = d[10];
+                            c.fmt_ok = d[5] == 1 && u32le(d, 6) & 1 == 1;
+                        }
                         2 => c.subslot = d[4],
                         _ => {}
                     }
