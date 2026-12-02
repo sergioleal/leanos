@@ -82,7 +82,7 @@ fn step(lead_us: u32, late: bool) -> Step {
                 }
             }
             if n == 0 {
-                task::kyield();
+                core::hint::spin_loop(); // sem entrar no escalonador
             }
         }
         if !found {
@@ -279,7 +279,7 @@ extern "C" fn fake_device(_: usize) {
         // migracao entre cores que expunha o defeito de afinidade do escalonador (docs/AUDIO.md §13)
         let low = ua::low_latency();
         if low != rt_on {
-            task::krt(low);
+            task::kpin_audio(low);
             rt_on = low;
         }
         if timer::uptime_us() >= next {
@@ -293,7 +293,7 @@ extern "C" fn fake_device(_: usize) {
                 ua::cap_push(out[2 * f], out[2 * f + 1]);
             }
         } else {
-            task::kyield();
+            core::hint::spin_loop();
         }
     }
 }

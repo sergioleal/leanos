@@ -774,7 +774,7 @@ impl App for Rig {
         let spin = self.f / 2000;
         loop {
             if !self.pump() {
-                ulib::yield_now();
+                core::hint::spin_loop(); // sem syscall: o yield martelava a trava do escalonador
             }
             if ticks().wrapping_sub(t0) > spin {
                 break;

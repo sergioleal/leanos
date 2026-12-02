@@ -176,18 +176,20 @@ pub extern "C" fn poll_thread(_: usize) {
 /// ~10 ms; no modo de baixa latencia (`usb_audio::set_latency`) roda sem dormir num core reservado
 /// (cores 2 e 3 so rodam threads "rt"), cedendo a vez a cada volta ociosa.
 pub extern "C" fn audio_thread(_: usize) {
-    let mut rt_on = false;
+    let mut pinned = false;
     loop {
         // So gira se ha um fluxo de audio ativo: sem Quantum nao ha o que servir e o core fica livre.
         let low = super::usb_audio::low_latency() && super::usb_audio::ACTIVE.load(core::sync::atomic::Ordering::Relaxed) != 0;
-        if low != rt_on {
-            task::krt(low);
-            rt_on = low;
+        if low != pinned {
+            // Baixa latencia: a thread e FIXADA no core 3, exclusivo dela (nada mais e escalonado la), e gira em laco ocupado SEM
+            // entrar no escalonador (sem kyield: o laco antigo martelava a trava global do escalonador). docs/AUDIO.md §15.
+            task::kpin_audio(low);
+            pinned = low;
         }
         let did = super::xhci::audio_service();
         if low {
             if !did {
-                task::kyield();
+                core::hint::spin_loop();
             }
         } else {
             task::ksleep(5);

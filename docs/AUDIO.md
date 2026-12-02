@@ -566,3 +566,49 @@ teclado do Pi 500 deixa o Pi sem teclado (o `audio_xhci` só serve com a Quantum
 | Rótulo físico | xhci N@endereço, porta P | Reconheceu o D6? | Observação |
 |---|---|---|---|
 | (a medir) | | | |
+
+## 15. Terceira rodada real (pacote #0066) e o core de áudio exclusivo
+
+### 15.1 Resultados reais (só round trip)
+
+**Sem carga (`rig_piso`): o conserto do escalonador e do artefato de gap funcionaram.** Tardio estável até 0,125 ms, 0 perdas: mediana **2,07 / 1,95 / 1,81 / 1,71 ms** (leads 0,5 / 0,375 / 0,25 / 0,125),
+mínimo 1,52 ms; `gap_audio` de **88 a 222 µs** com `>5 ms: 0, >20 ms: 0` em todos os passos (antes 12 a 49 ms): as pausas sem carga sumiram. **Melhor round trip: 1,71 ms** (era 3,9 ms no modo atual).
+
+**Sob carga (2 `rig spin`): melhorou, mas NÃO resolvido e NÃO determinístico entre execuções.**
+
+| Passo | `rig_carga2` | `rig_carga3` (minutos depois, mesmo plano) |
+|---|---|---|
+| atual 2,5 | 3,77 OK | 4,02 OK |
+| atual 2,25 | 3,63 OK (antes não voltava) | **NADA VOLTOU**, gap 0 |
+| tardio 2,5 | 3,95 OK | **NADA VOLTOU**, gap 0 |
+| tardio 1,5 | 2,95 OK | **13/15 perdidos** (mediana 143,96 ms; gap 25,8 ms) |
+| tardio 1,0 | **NADA VOLTOU**, gap 0 | 2,69 OK (gap 27,8 ms) |
+| tardio 0,5 | **NADA VOLTOU**, gap 0 | 2,20 OK (gap 28,7 ms) |
+
+`gap_audio` = 0 µs significa que a thread de áudio **não completou nenhuma volta** no passo (não houve duas chamadas de `feed()` depois da troca de modo): ela **não rodou**. Os passos que falham mudam
+de uma execução para outra e não seguem o lead; então a falha é de **escalonamento/contenção**, não de capacidade nem do anel.
+
+### 15.2 Hipótese de trabalho (não provada)
+
+Duas coisas no código batem com a assinatura:
+1. **Quem acorda os dorminhocos é só o core 0.** No tick, **apenas o core 0** troca `Sleeping` por `Ready` (`on_tick`, `if core == 0`). A thread de áudio no modo normal dorme (`ksleep(5)`) e a de medida dorme (`sleep(200)`).
+2. **Dois laços quentes martelavam a trava global do escalonador** (`SCHED`, um spinlock sem fila, com IRQ desligada): o laço da thread de áudio (`kyield()` a cada volta ociosa) e o laço de leitura da captura (`yield_now()`
+   por iteração, 500 ms por clique). Se a trava é disputada o tempo todo pelos cores 2 e 3, o `on_tick` do core 0 pode demorar a entrar e **os sorteios de acordar atrasam**, e quando a thread de áudio não produz, o laço
+   de medida gira mais: realimentação positiva que explica a falha não determinística e passos "dentro de uma janela ruim".
+
+### 15.3 A arquitetura implementada (core 3 exclusivo; etapas 1 e 2; medidas ainda por fazer)
+
+- **Fixação (`pin`) da thread de áudio no core 3** enquanto o modo de baixa latência estiver ligado (`task::kpin_audio`, `src/task/mod.rs`): **nada mais é escalonado no core 3** (nem threads rt comuns: o `rig`, o
+  `rig lead` e o laço de medida ficam rt só no **core 2**), e os `rig spin` e o resto ficam nos cores 0 e 1 (a reserva continua valendo). Fora do modo de baixa latência o core 3 volta a ser comum.
+- **Busy polling sem escalonador:** a thread de áudio gira em laço ocupado (`spin_loop`) sobre o event ring do xHCI e a fila de saída, **sem `kyield`/`ksleep`**; o laço de leitura da captura da medida
+  (`audio lat`, `rig lead`, `rig vivo`) e o laço quente do `rig` também trocaram `yield_now()` por `spin_loop`. Resultado: o caminho quente **não entra mais no escalonador** (sem a trava global).
+- **Fora desta etapa:** mascarar o tick/IRQ no core 3 (o tick segue a cada 10 ms e escolhe de novo a mesma thread, o único elegível), filas lock-free SPSC (a fila de PCM e a de captura continuam com `SpinLock`
+  de IRQ desligada, curtos) e roteamento de IRQ do xHCI (o áudio usa polling no interrupter 1, sem IRQ). O kernel-rig herda tudo (mesma `audio_thread`).
+- **Riscos:** o core 3 fica 100% ocupado **enquanto** o fluxo de baixa latência existe (calor/consumo, aceitável); aplicativos de vários núcleos (por exemplo `nambench`) com a Quantum ativa em baixa latência
+  perdem o core 3; a troca de modo custa até um tick (10 ms) para a thread chegar ao core 3. **No QEMU** as latências saem infladas (10 a 15 ms) porque os vCPUs do TCG se revezam e um laço ocupado segura os demais;
+  isso **não** vale para o Pi. O teste `scripts\qemu-lead-carga-test.ps1` segue passando (todos os passos estáveis).
+
+### 15.4 Como medir (só round trip)
+
+`rig_carga2` e `rig_carga3` de novo (o mesmo plano), mais `rig_vivo_carga`. **Se a falha sob carga sumir** (todos os passos tardios estáveis em várias execuções, `gap_audio` pequeno), confirma disputa de
+núcleo/trava; **se continuar**, o problema está em outro ponto (a decisão seguinte é medir a trava do escalonador diretamente e a escrita do clique na fila de PCM). Registrar aqui o resultado.

@@ -44,6 +44,9 @@ unsafe extern "C" {
 /// sistema tiver 4 cores, os cores `RT_FIRST_CORE..` so rodam threads `rt` e as demais (kernel,
 /// interface, USB...) ficam nos cores abaixo: o audio deixa de ser interrompido por elas.
 const RT_FIRST_CORE: usize = 2;
+/// Core EXCLUSIVO do transporte de audio USB: enquanto existir uma thread fixada (`pin`) nele, mais nada e escalonado la
+/// (threads rt comuns ficam so no core 2), e a thread de audio fica la em laco ocupado, sem entrar no escalonador.
+const AUDIO_CORE: usize = 3;
 
 const KSTACK_PAGES: usize = 4; // 16 KiB de pilha de kernel por thread
 const USER_STACK_PAGES: usize = 16; // 64 KiB de pilha de usuário
@@ -81,6 +84,8 @@ pub struct Thread {
     fp: Option<Box<FpState>>,
     /// Thread de tempo real (audio): roda so nos cores reservados quando a reserva esta ativa.
     rt: bool,
+    /// Fixada num core (so a thread de audio no modo de baixa latencia: `AUDIO_CORE`, exclusivo dela; docs/AUDIO.md §15).
+    pin: Option<usize>,
 }
 
 // SAFETY: os ponteiros brutos só são usados com a trava do escalonador.
@@ -132,6 +137,7 @@ fn new_thread(id: u64, name: String, state: State) -> Thread {
         kill_pending: false,
         fp: None,
         rt: false,
+        pin: None,
     }
 }
 
@@ -264,12 +270,18 @@ impl Scheduler {
         let reserve = crate::smp::online() > RT_FIRST_CORE
             && self.threads.iter().any(|t| t.rt && !matches!(t.state, State::Dead { .. }));
         let leaving = self.leaving;
+        // Core de audio exclusivo: ativo enquanto houver uma thread fixada nele (e o core existir).
+        let online = crate::smp::online();
+        let pin_live = online > AUDIO_CORE && self.threads.iter().any(|t| t.pin == Some(AUDIO_CORE) && !matches!(t.state, State::Dead { .. }));
         let eligible = |i: usize| {
             let t = &self.threads[i];
             t.state == State::Ready
                 && t.idle_core.is_none()
                 && !leaving.contains(&t.id)
-                && (!reserve || t.rt == (core >= RT_FIRST_CORE))
+                && match t.pin.filter(|&c| online > c) {
+                    Some(c) => core == c,
+                    None => (!reserve || t.rt == (core >= RT_FIRST_CORE)) && !(pin_live && core == AUDIO_CORE),
+                }
         };
         // Afinidade suave: prefere uma thread que já rodou neste core (menos migração e cache quente);
         // se não há nenhuma, pega qualquer pronta (um core ocioso nunca deixa thread esperando).
@@ -366,11 +378,13 @@ pub fn on_tick(frame: *mut TrapFrame) -> *mut TrapFrame {
 
 /// Liga/desliga a marca de tempo real da thread atual (syscall `rt`). Retorna 0 em x0 e troca de
 /// thread na hora: se a reserva passou a valer, esta thread migra para um core reservado.
-pub fn set_rt(frame: *mut TrapFrame, on: bool) -> *mut TrapFrame {
+/// `mode`: 0 desliga; 1 rt; 2 + N = rt FIXADA no core N (so o core de audio).
+pub fn set_rt(frame: *mut TrapFrame, mode: u64) -> *mut TrapFrame {
     let core = arch::core_id();
     SCHED.lock(|s| {
         let cur = s.current_index(core);
-        s.threads[cur].rt = on;
+        s.threads[cur].rt = mode != 0;
+        s.threads[cur].pin = if mode >= 2 { Some((mode - 2) as usize) } else { None };
         unsafe { (*frame).x[0] = 0 };
         s.switch(core, frame)
     })
@@ -604,6 +618,12 @@ pub fn kyield() {
 }
 
 /// Liga/desliga a marca "tempo real" desta thread de kernel (cores 2 e 3 reservados; veja `set_rt`).
+/// Fixa esta thread de kernel no core de audio exclusivo (rt + pin), ou a solta (`false`).
+pub fn kpin_audio(on: bool) {
+    let mode: u64 = if on { 2 + AUDIO_CORE as u64 } else { 0 };
+    unsafe { core::arch::asm!("svc #0", inout("x0") mode => _, in("x8") crate::syscall::SYS_RT) };
+}
+
 pub fn krt(on: bool) {
     unsafe { core::arch::asm!("svc #0", inout("x0") on as u64 => _, in("x8") crate::syscall::SYS_RT) };
 }

@@ -142,7 +142,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
     match f.x[8] {
         SYS_EXIT => return task::exit_current(frame, a[0] as i64),
         SYS_YIELD => return task::yield_now(frame),
-        SYS_RT => return task::set_rt(frame, a[0] != 0),
+        SYS_RT => return task::set_rt(frame, if a[0] > 1 && !f.from_user() { a[0] as u64 } else { (a[0] != 0) as u64 }),
         SYS_AUDIO_WRITE => {
             let frames = a[1].min(2048);
             if !user_ok(f, a[0], frames * 8, false) {

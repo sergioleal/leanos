@@ -138,7 +138,7 @@ pub fn loopback(arg: u32, rounds: usize, quiet: bool) {
                         }
                     }
                 }
-                Some(_) => crate::yield_now(),
+                Some(_) => core::hint::spin_loop(), // sem syscall: yield_now martelava a trava do escalonador
                 None => {
                     println!("  sem entrada de audio (Quantum ligada?)");
                     audio_latency(0);
@@ -288,7 +288,7 @@ pub fn loopback_measure(arg: u32, rounds: usize, keep_rt: bool) -> Measure {
                         }
                     }
                 }
-                Some(_) => crate::yield_now(),
+                Some(_) => core::hint::spin_loop(), // sem syscall: yield_now martelava a trava do escalonador
                 None => {
                     m.no_input = true;
                     break 'rounds;
