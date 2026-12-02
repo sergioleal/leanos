@@ -901,6 +901,36 @@ impl Xhci {
         v.join(" | ")
     }
 
+    /// Este controlador tem o fluxo de audio?
+    pub fn has_audio_stream(&self) -> bool {
+        AUDIO.lock(|a| a.as_ref().is_some_and(|s| s.db == self.db))
+    }
+
+    /// REINICIA o fluxo de audio: desfaz tudo da interface (como na remocao), faz o RESET REAL da porta raiz (o aparelho reinicia seu fluxo
+    /// como se tivesse sido religado) e a enumera de novo pelo mesmo caminho do boot (`handle_new_port` -> `attach` -> `setup_audio`).
+    /// Usado so pelo `rig soak_inicios` (docs/AUDIO.md §25). Roda na thread USB, sob `CONTROLLERS`.
+    pub fn restart_audio(&mut self) -> Result<(), String> {
+        let slot = AUDIO.lock(|a| a.as_ref().filter(|s| s.db == self.db).map(|s| s.slot)).ok_or_else(|| String::from("sem fluxo de audio neste controlador"))?;
+        let port = self.devices.iter().find(|d| d.slot == slot).map(|d| d.root_port).ok_or_else(|| String::from("porta do audio desconhecida"))?;
+        let reg = self.port_reg(port);
+        self.detach_port(port);
+        // reset real da porta (o aparelho vê um reset de barramento)
+        let sc = r32(reg);
+        w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+        w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PR);
+        let deadline = timer::uptime_us() + 500_000;
+        while r32(reg) & PORT_PRC == 0 && timer::uptime_us() < deadline {}
+        w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+        timer::delay_us(50_000);
+        self.retries[port as usize] = 0;
+        self.handle_new_port(port);
+        if self.has_audio_stream() {
+            Ok(())
+        } else {
+            Err(format!("o fluxo de audio nao voltou depois do reset da porta {port}"))
+        }
+    }
+
     pub fn scan_ports(&mut self) {
         for port in 1..=self.max_ports {
             let reg = self.port_reg(port);

@@ -179,6 +179,27 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::set_continuous(a[1] != 0);
                 f.x[0] = 0;
             }
+            11 => {
+                crate::drivers::audio_soak::set_warmup(a[1] as u32);
+                f.x[0] = 0;
+            }
+            9 => {
+                crate::drivers::usb_audio::RESTART_REQ.store(1, core::sync::atomic::Ordering::Relaxed);
+                f.x[0] = 0;
+            }
+            10 => {
+                use core::sync::atomic::Ordering::Relaxed;
+                let u = &crate::drivers::usb_audio::ACTIVE;
+                let t = alloc::format!(
+                    "reinicios_ok={} reinicios_falha={} ultimo_ms={} pendente={} ativo={}",
+                    crate::drivers::usb_audio::RESTART_OK.load(Relaxed),
+                    crate::drivers::usb_audio::RESTART_FAIL.load(Relaxed),
+                    crate::drivers::usb_audio::RESTART_MS.load(Relaxed),
+                    crate::drivers::usb_audio::RESTART_REQ.load(Relaxed),
+                    u.load(Relaxed)
+                );
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             op @ 2..=5 => {
                 let t = crate::drivers::audio_soak::text((op - 2) as u32);
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);

@@ -153,8 +153,23 @@ pub fn has_input_devices() -> bool {
 pub extern "C" fn poll_thread(_: usize) {
     task::spawn_kernel("audio", audio_thread, 0);
     loop {
+        let restart = super::usb_audio::RESTART_REQ.swap(0, core::sync::atomic::Ordering::Relaxed) != 0;
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
+                // pedido do `rig soak_inicios`: reinicia o fluxo de audio (reset real da porta + enumeracao de novo)
+                if restart && x.has_audio_stream() {
+                    let t0 = crate::arch::timer::uptime_us();
+                    match x.restart_audio() {
+                        Ok(()) => {
+                            super::usb_audio::RESTART_OK.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                        }
+                        Err(e) => {
+                            super::usb_audio::RESTART_FAIL.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                            log_t(format!("audio: reinicio do fluxo FALHOU: {e}"));
+                        }
+                    }
+                    super::usb_audio::RESTART_MS.store(((crate::arch::timer::uptime_us() - t0) / 1000) as u32, core::sync::atomic::Ordering::Relaxed);
+                }
                 x.poll(&mut |ch| input::push(ch));
                 // Dispositivos conectados ou removidos depois do boot.
                 x.scan_tick(crate::arch::timer::uptime_us());

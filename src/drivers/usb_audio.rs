@@ -719,6 +719,13 @@ pub static GAP_EVENT_N: AtomicU32 = AtomicU32::new(0);
 pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
 /// Endereco do registrador MFINDEX do xHCI (indice do microquadro, 14 bits, +1 a cada 125 us): serve para alinhar a escrita do clique
 /// ao inicio de um microquadro na medida (docs/AUDIO.md §22).
+/// Pedido de REINICIO do fluxo (o `rig soak_inicios` o faz pelo syscall `audio_soak` op 9): a thread USB faz o reset REAL da porta da
+/// interface de audio, desfaz o fluxo e o liga de novo pelo mesmo caminho do boot (docs/AUDIO.md §25). Contadores do resultado.
+pub static RESTART_REQ: AtomicU32 = AtomicU32::new(0);
+pub static RESTART_OK: AtomicU32 = AtomicU32::new(0);
+pub static RESTART_FAIL: AtomicU32 = AtomicU32::new(0);
+/// Duracao (ms) do ultimo reinicio.
+pub static RESTART_MS: AtomicU32 = AtomicU32::new(0);
 pub static MFINDEX_ADDR: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 pub fn mfindex() -> u32 {

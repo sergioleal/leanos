@@ -41,6 +41,12 @@ pub fn set_align(on: bool) {
 /// captura recebido (como um rig com DSP por pacote: le o que chegou, escreve o que sai) e a latencia sai da CORRELACAO
 /// captura x saida em janelas de 100 ms (atraso em quadros, com interpolacao parabolica do pico: sub-amostra). Sem alinhamento artificial.
 static CONT: AtomicU32 = AtomicU32::new(0);
+/// Quantas das primeiras medidas depois de ligar ficam FORA das estatisticas (aquecimento) e as suas latencias.
+static WARMUP: AtomicU32 = AtomicU32::new(3);
+static WARM_US: [AtomicU32; 8] = [Z32; 8];
+pub fn set_warmup(n: u32) {
+    WARMUP.store(n.min(8), Relaxed);
+}
 pub fn set_continuous(on: bool) {
     CONT.store(on as u32, Relaxed);
 }
@@ -142,6 +148,9 @@ pub fn start(interval_ms: u32) {
     }
     BIG_N.store(0, Relaxed);
     START_US.store(timer::uptime_us(), Relaxed);
+    for w in WARM_US.iter() {
+        w.store(0, Relaxed);
+    }
     for v in [&WIN_PKMAX, &WIN_NOISE, &WIN_LOSTPK, &ALL_PKMAX, &ALL_NOISE, &ALL_LOSTPK, &WIN_FBMAX, &ALL_FBMAX] {
         v.store(0, Relaxed);
     }
@@ -254,6 +263,8 @@ pub fn text(op: u32) -> alloc::string::String {
                 minute(top[0].1),
                 BIG_N.load(Relaxed)
             );
+            out.push_str(&format!("aquecimento descartado (us, 0 = perdido): {}
+", (0..WARMUP.load(Relaxed).min(8) as usize).map(|k| alloc::format!("{}", WARM_US[k].load(Relaxed))).collect::<alloc::vec::Vec<_>>().join(" ")));
             for t in top.iter().take(5) {
                 out.push_str(&format!("top lat={} seq={} minuto={}\n", t.0, t.1 >> 32, minute(t.1)));
             }
@@ -506,6 +517,15 @@ impl SoakEngine {
 
     fn finish(&mut self, ok: bool, us: u32) {
         RECS[self.cur].res.store(if ok { 1 } else { 2 }, Relaxed);
+        // AQUECIMENTO: as primeiras medidas depois de ligar (clique #0 do minuto 1: 1713 e 1629 us contra 1635 e 1510 no resto) NAO entram
+        // nas estatisticas; ficam em WARM_US para serem mostradas
+        let seq0 = SEQ.load(Relaxed).wrapping_sub(1);
+        if (seq0 as usize) < WARMUP.load(Relaxed) as usize && (seq0 as usize) < WARM_US.len() {
+            WARM_US[seq0 as usize].store(if ok { us } else { 0 }, Relaxed);
+            self.quiet_from = timer::counter() + timer::frequency().max(1) / 50;
+            self.phase = 0;
+            return;
+        }
         self.quiet_from = timer::counter() + timer::frequency().max(1) / 50; // o ruido so conta 20 ms depois
         let (pk, nz) = (self.peak as u32, self.noise_last as u32);
         WIN_NOISE.fetch_max(nz, Relaxed);

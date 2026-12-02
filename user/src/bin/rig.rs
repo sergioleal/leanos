@@ -2321,6 +2321,188 @@ fn topo_info(res: &mut Res) {
     let _ = ulib::fs::write(path, t.as_bytes());
 }
 
+// ---- distribuicao dos patamares entre INICIOS do fluxo e SETTLE (`rig inicios`, docs/AUDIO.md §25) -------------------------------
+
+/// Pede o reinicio do fluxo (reset real da porta da interface de audio) e espera a interface voltar. `true` se voltou.
+fn reiniciar_fluxo() -> bool {
+    let mut b = vec![0u8; 256];
+    let s0 = ulib::audio_soak_text(10, &mut b).to_string();
+    let (ok0, f0) = (kv(&s0, "reinicios_ok"), kv(&s0, "reinicios_falha"));
+    ulib::audio_soak_ctl(9, 0);
+    let t0 = ulib::uptime_ms();
+    while ulib::uptime_ms() - t0 < 12_000 {
+        ulib::sleep(100);
+        let s = ulib::audio_soak_text(10, &mut b).to_string();
+        if kv(&s, "reinicios_falha") > f0 {
+            return false;
+        }
+        if kv(&s, "reinicios_ok") > ok0 && kv(&s, "pendente") == 0 && kv(&s, "ativo") == 1 {
+            return true;
+        }
+    }
+    false
+}
+
+/// Mede `secs` segundos (cliques alinhados a cada 200 ms, ou o modo continuo): `(n, perdidos, p50, p99, min, max, aquecimento)`.
+fn medir_inicio(secs: u64, arg: u32, continuo: bool) -> (u64, u64, u64, u64, u64, u64, String) {
+    ulib::audio_soak_ctl(1, 0);
+    ulib::audio_soak_ctl(7, 1);
+    ulib::audio_soak_ctl(8, 0);
+    ulib::audio_latency(arg);
+    ulib::sleep(400);
+    ulib::audio_soak_ctl(6, 60_000);
+    ulib::audio_soak_ctl(8, continuo as u64);
+    ulib::audio_soak_ctl(0, 200);
+    ulib::sleep(secs * 1000);
+    let mut b = vec![0u8; 1024];
+    let all = ulib::audio_soak_text(3, &mut b).to_string();
+    let mut xb = vec![0u8; 1024];
+    let ext = ulib::audio_soak_text(5, &mut xb).to_string();
+    ulib::audio_soak_ctl(1, 0);
+    let warm = ext.lines().find(|l| l.starts_with("aquecimento")).map(|l| l.split(": ").nth(1).unwrap_or("").to_string()).unwrap_or_default();
+    (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "min"), kv(&all, "max"), warm)
+}
+
+/// `rig inicios <pasta> [inicios=12] [seg=40] [settle=6] [modo=continuo]`: reinicia o fluxo da interface N vezes (reset real da porta) e mede o
+/// patamar (p50) de cada INICIO com o motor dentro da thread de audio (alinhado, ou continuo); tabela `inicio k: p50 = ... us`, fracao
+/// em cada patamar de 125 us e, depois, o experimento SETTLE: reiniciar ate cair no patamar minimo visto (maximo 8 tentativas).
+fn inicios(out: &str, extra: &[String]) {
+    let geti = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+    let n = geti("inicios=", 12).clamp(2, 40);
+    let seg = geti("seg=", 40).clamp(5, 120);
+    let m = geti("settle=", 6).min(20);
+    let continuo = extra.iter().any(|a| a == "modo=continuo");
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let finish = |res: Res| {
+        let mut text = String::from("RESULTADO usb_inicios OK 0/0\n");
+        for l in &res.lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        println!("{}", text.trim_end());
+        println!("fim.");
+    };
+    let mut ib = vec![0u8; 2048];
+    if ulib::audio_info(&mut ib).contains("nenhuma interface") {
+        res.info("inicios", "sem aparelho de audio USB ativo: nada medido");
+        finish(res);
+        return;
+    }
+    let t_ini = ulib::uptime_ms();
+    let arg = 125 | ulib::audio::LATE_FLAG;
+    let total_s = n * (seg + 10) + m * 70 + 60;
+    println!("rig inicios: {n} inicios de {seg} s{}, depois {m} ensaios de SETTLE; 3 processos de carga", if continuo { " (modo continuo)" } else { " (clique alinhado)" });
+    res.info("inicios_config", &format!("{n} inicios de {seg} s, modo {}, settle {m} ensaios, carga 3 spins", if continuo { "continuo" } else { "clique alinhado" }));
+    let mut pids = [0u64; 3];
+    for p in pids.iter_mut() {
+        *p = ulib::spawn("/bin/rig", &format!("spin {total_s}")).unwrap_or(0);
+    }
+    ulib::sleep(500);
+    let mut tab: Vec<(u64, u64, u64, u64, u64, u64)> = Vec::new(); // (p50, p99, min, max, n, perdidos)
+    let mut txt = format!("# rig inicios: {n} inicios de {seg} s ({})\n", if continuo { "continuo" } else { "clique alinhado" });
+    for k in 1..=n {
+        let reinic = if k == 1 { true } else { reiniciar_fluxo() };
+        if !reinic {
+            let l = format!("inicio {k}: o fluxo NAO voltou depois do reinicio (veja o dmesg); parando a tabela");
+            println!("{l}");
+            res.info("inicio", &l);
+            txt.push_str(&l);
+            txt.push('\n');
+            break;
+        }
+        ulib::sleep(1500); // deixa o fluxo assentar antes de medir
+        let (cn, lost, p50, p99, mn, mx, warm) = medir_inicio(seg, arg, continuo);
+        let l = if cn == 0 {
+            format!("inicio {k}: SEM RETORNO (perdidos {lost})")
+        } else {
+            format!(
+                "inicio {k}: p50 = {p50} us (p99 {p99}, min {mn}, max {mx}, jitter {} us, n {cn}, perdidos {lost}; aquecimento {warm}){}",
+                mx.saturating_sub(mn),
+                if k == 1 { " [sem reinicio: o estado em que o fluxo ja estava]" } else { "" }
+            )
+        };
+        println!("{l}");
+        res.info("inicio", &l);
+        txt.push_str(&l);
+        txt.push('\n');
+        let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+        if cn > 0 {
+            tab.push((p50, p99, mn, mx, cn, lost));
+        }
+    }
+    // distribuicao dos patamares (agrupados em passos de 125 us)
+    if !tab.is_empty() {
+        let mut keys: Vec<u64> = tab.iter().map(|t| (t.0 + 62) / 125).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        for key in &keys {
+            let sel: Vec<&(u64, u64, u64, u64, u64, u64)> = tab.iter().filter(|t| (t.0 + 62) / 125 == *key).collect();
+            let vals: Vec<String> = sel.iter().map(|t| t.0.to_string()).collect();
+            let l = format!("patamar ~{} us: {} de {} inicios ({}%) [p50: {}]", key * 125, sel.len(), tab.len(), 100 * sel.len() / tab.len(), vals.join(" "));
+            println!("{l}");
+            res.info("patamar", &l);
+            txt.push_str(&l);
+            txt.push('\n');
+        }
+    }
+    let alvo = tab.iter().map(|t| t.0).min().unwrap_or(0);
+    // SETTLE: reinicia ate o p50 de uma medida curta ficar no patamar minimo (alvo + 60 us), no maximo 8 tentativas
+    if alvo > 0 && m > 0 {
+        let (mut ok_n, mut tent_tot, mut tent_max, mut t_tot) = (0u64, 0u64, 0u64, 0u64);
+        for e in 1..=m {
+            let t0 = ulib::uptime_ms();
+            let mut tries = 0u64;
+            let mut last = 0u64;
+            let mut got = false;
+            while tries < 8 && ulib::uptime_ms() - t_ini < 800_000 {
+                tries += 1;
+                if !reiniciar_fluxo() {
+                    break;
+                }
+                ulib::sleep(1500);
+                let (cn, _lost, p50, _p99, _mn, _mx, _w) = medir_inicio(5, arg, continuo);
+                last = p50;
+                if cn > 0 && p50 <= alvo + 60 {
+                    got = true;
+                    break;
+                }
+            }
+            let dt = ulib::uptime_ms() - t0;
+            let l = format!(
+                "settle {e}: {} em {tries} tentativa(s), {dt} ms, ultimo p50 {last} us (alvo {alvo} us)",
+                if got { "CHEGOU ao patamar minimo" } else { "NAO chegou" }
+            );
+            println!("{l}");
+            res.info("settle", &l);
+            txt.push_str(&l);
+            txt.push('\n');
+            if got {
+                ok_n += 1;
+            }
+            tent_tot += tries;
+            tent_max = tent_max.max(tries);
+            t_tot += dt;
+        }
+        let l = format!("settle resumo: {ok_n}/{m} chegaram ao minimo; tentativas medias {:.1}, maximo {tent_max}; tempo medio {} ms", tent_tot as f32 / m as f32, t_tot / m);
+        println!("{l}");
+        res.info("settle_resumo", &l);
+        txt.push_str(&l);
+        txt.push('\n');
+    }
+    for p in pids {
+        if p != 0 {
+            ulib::wait(p);
+        }
+    }
+    let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+    ulib::audio_latency(0);
+    finish(res);
+}
+
 /// Processo de carga de SD (`rig soak ... sd=on`): em laco, grava um arquivo de 2 MiB em /dados e o le de volta, ate `secs` segundos.
 /// Grava o resumo em /dados/testes/rig_sdload.txt (MiB escritos/lidos e a maior chamada).
 fn sdload(secs: u64) {
@@ -2397,12 +2579,15 @@ fn main() {
     let mut jit: Option<u64> = None;
     let mut spin_secs: Option<u64> = None;
     let mut sdload_secs: Option<u64> = None;
+    let mut inicios_mode = false;
     let mut prev = "";
     for t in args().split(' ').filter(|t| !t.is_empty()) {
         if t == "jitter" {
             jit = Some(5);
         } else if prev == "jitter" && t.parse::<u64>().is_ok() {
             jit = t.parse().ok();
+        } else if t == "inicios" {
+            inicios_mode = true; // `rig inicios <pasta> [inicios=12] [seg=40] [settle=6]`: patamares entre inicios do fluxo e SETTLE (docs/AUDIO.md §25)
         } else if t == "sdload" {
             sdload_secs = Some(10);
         } else if prev == "sdload" && t.parse::<u64>().is_ok() {
@@ -2458,6 +2643,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if inicios_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_inicios"));
+        inicios(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if soak_mode {

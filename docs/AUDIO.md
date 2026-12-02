@@ -898,3 +898,34 @@ Comparar `gap_audio` (maior intervalo da thread de áudio e voltas acima de 5 ms
 **Conclusão por leitura:** não há trava global compartilhada em regime entre o SD/FS e a thread de áudio; a interferência possível é só de hardware (RAM/barramento) ou indireta (o núcleo 0/1 que chama o SD fica preso, e com ele a thread USB de teclado/D6).
 **O que a medida `rig_soak_sd` confirma ou refuta.** Se aparecer gap ou jitter novo com SD, o suspeito é a contenção de memória/barramento, não uma trava. O DMA e o 50 MHz do cartão continuam ADIADOS e a leitura lenta da FAT de boot não foi investigada, como pedido.
 
+
+## 25. Patamar entre inícios do fluxo: distribuição, o que o decide e o SETTLE
+
+### 25.1 Dado (pacote #0105, `rig_soak_fase_a1/a2/a3`, alinhado, 6 min cada)
+a1 p50 1635 us, a2 **1510 us**, a3 1635 us; dentro de cada execução o jitter é de 3 a 6 us; entre execuções o patamar muda em passos de UM microquadro (125 us); `fb` constante (6,00012..6,00024) nas três; 0 perdas.
+Ou seja: há um patamar mais baixo (1,510 ms) que o fluxo às vezes pega ao começar e que seria desejável fixar.
+
+### 25.2 O que decide o patamar (leitura do código; nada disso foi medido ainda)
+O round trip alinhado é: lead da escrita (`lead_max` = 1 pacote) + o tempo do pacote até a Quantum + o atraso interno da Quantum (DAC -> ADC -> pacote de entrada) + a espera pelo pacote de captura. Só a parte INTERNA da Quantum e a fase entre os agendamentos OUT e IN do xHCI podem variar
+entre inícios, em número inteiro de pacotes. Hipóteses, em ordem de plausibilidade (todas decididas no INÍCIO do fluxo, nenhuma pelo `fb`, que ficou constante):
+1. **Ocupação inicial do buffer interno da Quantum** (inteiro de pacotes): o aparelho decide quantos pacotes OUT acumula antes de começar a tocar, a partir do primeiro pacote que recebe e do feedback inicial.
+2. **Fase relativa OUT x IN no xHCI:** `start()` enfileira o feedback e a captura (`CAP_FILL` = 240 pacotes) e só depois a saída (`feed()` na mesma volta, `LATE_DEPTH` = 32 pacotes de silêncio): o primeiro TD OUT e o primeiro TD IN são agendados pelo xHC em microquadros que dependem do instante exato dos toques
+   de campainha (doorbell). Uma diferença de 1 microquadro entre eles muda o patamar em 125 us.
+3. **Pré-carga de silêncio de saída (32 pacotes, 4 ms) e o `lead`/guarda de partida:** são constantes entre inícios, então não explicam a diferença sozinhos, mas definem onde a ocupação (1) se acomoda.
+4. **Ordem iniciar captura x saída:** hoje o feedback e a captura são iniciados antes da saída (mesma volta); mudar a ordem é a alavanca determinística, mas só vale tentá-la depois de medir a distribuição.
+
+### 25.3 Instrumento novo: `rig inicios` (linhas de plano `rig_soak_inicios` e `rig_soak_inicios_cont`)
+- **Reinício REAL do fluxo (novo no kernel):** `audio_soak` op 9 pede; a thread USB (`Xhci::restart_audio`) desfaz a interface (Disable Slot, como na remoção), faz o **reset real da porta raiz** da Quantum (o aparelho vê um reset de barramento e reinicia o fluxo como se tivesse sido religado) e a enumera de novo pelo mesmo caminho do boot
+  (`handle_new_port` -> `attach` -> `setup_audio`). Ele leva ~1 a 3 s. Op 10 devolve `reinicios_ok/falha/ultimo_ms`. Isso também exercita o hotplug da Quantum (nunca tinha sido testado). **Risco:** se o fluxo não voltar, o áudio fica parado até religar o Pi (o roteiro avisa e para a tabela).
+- **`rig_soak_inicios`:** 12 inícios de 40 s, cliques alinhados, 3 spins de carga; o 1º é o estado em que o fluxo já estava (sem reinício) e os outros 11 vêm depois de um reinício; tabela `inicio k: p50 = ... us (...)`, fração em cada patamar de 125 us (`patamar ~N us: c de T`) e o **SETTLE**.
+- **`rig_soak_inicios_cont`:** 8 inícios de 20 s no modo contínuo (sem clique): vê se o contínuo cai nos mesmos degraus.
+- **SETTLE (projeto, medido pelo próprio roteiro):** depois da tabela, o alvo é o MENOR p50 visto; em seguida 6 ensaios: reinicia o fluxo, espera 1,5 s, mede 5 s (cliques alinhados, aquecimento descartado) e, se o p50 > alvo + 60 us, reinicia de novo (máximo 8 tentativas); registra tentativas e tempo de cada ensaio e o resumo (`settle resumo: x/6 chegaram ao mínimo; tentativas médias ...; tempo médio ... ms`).
+  Se a distribuição for ~2/3 em 1635 e 1/3 em 1510, a expectativa é ~3 tentativas e ~25 s para chegar ao mínimo: aceitável como "SETTLE de partida" opcional, não para uso normal. A alternativa determinística (item 4 acima) só se tenta depois desta medida.
+
+### 25.4 Clique #0 do minuto 1 (1713 e 1629 us contra 1635 e 1510 no resto)
+O erro de alinhamento do clique #0 (MFINDEX velho) já estava corrigido no #0105, então **não é ele**. O que sobra: a primeira medida logo depois de ligar o motor acontece com a captura recém-drenada, o cursor do modo tardio ainda no estado da pré-verificação (a pré-verificação roda cliques a cada 100 ms e é parada 500 ms antes)
+e os spins recém-iniciados disputando os outros núcleos; qualquer um desses pode deslocar o primeiro clique de até 1 pacote. **Não foi isolado por medida.** Decisão: as **3 primeiras medidas depois de ligar são DESCARTADAS** das estatísticas (aquecimento, `WARMUP` = 3, op 11 muda) e mostradas à parte
+(`aquecimento descartado (us, 0 = perdido): a b c` no texto dos extremos e em cada linha `inicio k`), então o max e o jitter do minuto 1 deixam de carregar o clique #0 sem esconder que ele existiu. Se nas medidas reais o aquecimento seguir 60 a 120 us acima, a causa é de partida do motor (e não do pipeline).
+
+### 25.5 Contínuo
+Cada início do contínuo também é medido (`rig_soak_inicios_cont`); registrar aqui se os patamares do contínuo coincidirem com os do clique (a definição difere em até ~125 us, ver §24.1: comparar os DEGRAUS entre inícios, não o valor absoluto).
