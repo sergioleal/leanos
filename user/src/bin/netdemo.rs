@@ -4,7 +4,7 @@
 //! pingar o gateway e um GET HTTP simples (porta 80) no endereço escolhido, mostrando o começo da
 //! resposta. D6: GET | DNS | Ping | Info; teclado: g, d, p, i e `t` para digitar outro endereço
 //! (`host[:porta][/caminho]`). Com os argumentos `auto <host[:porta]> <caminho>` ele faz o GET sozinho e
-//! sai. Com `selftest <pasta> [http=host[:porta]/caminho]` roda o AUTOTESTE (docs/TESTES.md): verifica a
+//! sai. Com `selftest <pasta> [http=host[:porta]/caminho] [ping=IP]` roda o AUTOTESTE (docs/TESTES.md): verifica a
 //! biblioteca, a placa/driver, o link, o DHCP, ping, TCP, UDP, DNS e um GET HTTP em até ~45 s, sem ninguém
 //! (o que depende de cabo ou servidor ausente vira INFO/MANUAL, nunca FALHA) e grava `resultado.txt` e
 //! `info.txt` na pasta (`/testes/rede/teste.sh` chama `netdemo selftest $1`).
@@ -482,6 +482,26 @@ fn spin_until(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool
     }
 }
 
+/// `n` pings seguidos em `ip`, esperando girando (sem dormir). Retorna (respostas, mínimo, máximo) em µs.
+fn ping_n(net: &mut Net, ip: [u8; 4], n: u32) -> (u32, u64, u64) {
+    let (mut got, mut min, mut max) = (0u32, u64::MAX, 0u64);
+    for _ in 0..n {
+        let Some(id) = net.ping_start(ip) else { break };
+        let mut res = Ping::Pending;
+        spin_until(net, 3500, |nn| {
+            res = nn.ping_result(id);
+            res != Ping::Pending
+        });
+        if let Ping::Rtt(us) = res {
+            got += 1;
+            min = min.min(us);
+            max = max.max(us);
+        }
+        ulib::sleep(30);
+    }
+    (got, if got > 0 { min } else { 0 }, max)
+}
+
 /// GET HTTP não bloqueante: resolve, conecta, envia e lê. Retorna a linha de status ou o motivo da falha.
 fn http_get(net: &mut Net, host: &str, port: u16, path: &str, out: &mut [u8], got: &mut usize) -> Result<Text<96>, &'static str> {
     let ip = match parse_ipv4(host) {
@@ -537,7 +557,7 @@ fn http_get(net: &mut Net, host: &str, port: u16, path: &str, out: &mut [u8], go
     if line.as_str().starts_with("HTTP/") { Ok(line) } else { Err("a resposta nao parece HTTP") }
 }
 
-fn selftest(dir: &str, http_arg: Option<&str>) {
+fn selftest(dir: &str, http_arg: Option<&str>, ref_ping: Option<[u8; 4]>) {
     let mut r = Report { body: Text::new(), pass: 0, fail: 0 };
     let t0 = ulib::uptime_ms();
     let late = |t0: u64| ulib::uptime_ms() - t0 > 45_000;
@@ -674,22 +694,26 @@ fn selftest(dir: &str, http_arg: Option<&str>) {
 
         // 5) ARP + ICMP: ping no gateway.
         if let Some(gw) = kv(info, "gw").and_then(parse_ipv4) {
-            if let Some(id) = net.ping_start(gw) {
-                let mut res = Ping::Pending;
-                spin_until(&mut net, 3500, |n| {
-                    res = n.ping_result(id);
-                    res != Ping::Pending
-                });
-                match res {
-                    Ping::Rtt(us) => {
-                        let mut d = Text::<24>::new();
-                        let _ = core::fmt::Write::write_fmt(&mut d, format_args!("{us} us"));
-                        r.ok("ping_gateway", d.as_str());
-                    }
-                    _ => r.fail("ping_gateway", "sem resposta do gateway em 3 s (ARP/ICMP)"),
-                }
+            // 4 pings: o MÍNIMO é o tempo do caminho (o resto é o roteador/o tick do escalonador).
+            let (got, min, max) = ping_n(&mut net, gw, 4);
+            if got > 0 {
+                let mut d = Text::<40>::new();
+                let _ = core::fmt::Write::write_fmt(&mut d, format_args!("{min} us"));
+                r.ok("ping_gateway", d.as_str());
+                let mut d2 = Text::<64>::new();
+                let _ = core::fmt::Write::write_fmt(&mut d2, format_args!("{got}/4 respostas, min {min} us, max {max} us"));
+                r.info("ping_rtts", d2.as_str());
             } else {
-                r.fail("ping_gateway", "nao foi possivel enviar o ping");
+                r.fail("ping_gateway", "sem resposta do gateway em 3 s (ARP/ICMP)");
+            }
+            if let Some(refip) = ref_ping {
+                let (g2, mn2, mx2) = ping_n(&mut net, refip, 4);
+                let mut d3 = Text::<80>::new();
+                let _ = core::fmt::Write::write_fmt(
+                    &mut d3,
+                    format_args!("{}: {g2}/4 respostas, min {mn2} us, max {mx2} us", ip_text(refip).as_str()),
+                );
+                r.info("ping_referencia", d3.as_str());
             }
             // 6) TCP: abre uma conexão na porta 80 do gateway. Conectar OU receber o RST prova a pilha TCP.
             if !late(t0) {
@@ -803,8 +827,15 @@ fn main() {
     let mut it = args.split(' ').filter(|t| !t.is_empty());
     if it.next() == Some("selftest") {
         let dir = it.next().unwrap_or("/dados/testes/rede");
-        let http = it.next().and_then(|t| t.strip_prefix("http="));
-        selftest(dir, http);
+        let (mut http, mut refp) = (None, None);
+        for t in it {
+            if let Some(v) = t.strip_prefix("http=") {
+                http = Some(v);
+            } else if let Some(v) = t.strip_prefix("ping=") {
+                refp = parse_ipv4(v);
+            }
+        }
+        selftest(dir, http, refp);
         return;
     }
     app::run(&mut Demo::new());

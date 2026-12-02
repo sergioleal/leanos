@@ -98,4 +98,9 @@ placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo 
   UDP, DNS e GET HTTP. (A 1ª e a 2ª execuções reais deram falso FALHA/INFO por um bug do texto, cortado em 96 bytes na
   `/lib/net`; corrigido no #0041. O ping medido em 20 ms era só a granularidade do `sleep(10)` do teste; agora o teste gira
   com `yield_now` e mede o tempo real.)
+- **Topologia dos testes reais (2026-12-02):** Pi 500 → **switch gigabit** (LS1005G) → **roteador 10/100** (o MR3020 em modo
+  WISP ou outro, não gigabit) → internet. O link de 1000 Mb/s do Pi é com o switch; o roteador é 100 Mb/s e pode somar
+  alguns ms (principalmente em WISP). Por isso o `ping_gateway` é o **mínimo de 4 pings** (`INFO ping_rtts` traz min/max e
+  quantas respostas) e dá para medir uma referência numa LAN gigabit: `netdemo selftest $1 ping=IP_DO_PC` grava
+  `INFO ping_referencia`. A espera do teste gira com `yield_now` (o `sleep` só acorda a cada tick de 10 ms).
 - No QEMU `virt` o mesmo roteiro roda com `scripts/qemu-net-test.ps1` (servidor HTTP no PC, `http=10.0.2.2:8089/`).
