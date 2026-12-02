@@ -16,6 +16,17 @@ pub fn log(msg: String) {
     crate::println!("USB        : {msg}");
 }
 
+/// Como `log`, com o instante do kernel em ms (`[1234 ms]`): eventos de porta/enumeracao, para `rig portas` ordenar e medir
+/// o tempo relativo a partir do `dmesg`.
+pub fn log_t(msg: String) {
+    crate::println!("USB        : [{} ms] {msg}", crate::arch::timer::uptime_us() / 1000);
+}
+
+/// Politica de ISOLAMENTO (docs/AUDIO.md §14): indice do controlador xHCI reservado ao audio (`audio_xhci=N` em `/rig.cfg`);
+/// nele so se configura aparelho de AUDIO (os demais ficam enderecados, sem driver). -1 = sem reserva.
+pub static ISOLATE_XHCI: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(-1);
+
+
 /// A controladora USB do RP1 (Pi 5/500) é uma Synopsys DWC3. Além dos
 /// registradores xHCI padrão, ela tem registradores "globais" próprios a
 /// partir de 0xC100; o GSNPSID identifica o bloco. Só lemos, para diagnóstico.
@@ -76,6 +87,14 @@ pub fn init() {
         log(String::from("nenhuma controladora nesta placa"));
         return;
     }
+    // /rig.cfg (raiz do cartao): `audio_xhci=N` reserva o controlador N ao audio
+    if let Ok(d) = crate::fs::read_file("/rig.cfg") {
+        let text = alloc::string::String::from_utf8_lossy(&d).into_owned();
+        if let Some(n) = text.lines().map(str::trim).filter(|l| !l.starts_with('#')).find_map(|l| l.strip_prefix("audio_xhci=")).and_then(|v| v.trim().parse::<i32>().ok()) {
+            ISOLATE_XHCI.store(n, core::sync::atomic::Ordering::Relaxed);
+            log(format!("isolamento: o controlador xhci{n} fica reservado ao audio (/rig.cfg)"));
+        }
+    }
     for base in bases {
         if board::XHCI_DWC3 && !dwc3_check(base) {
             continue;
@@ -84,6 +103,7 @@ pub fn init() {
         for &off in board::DMA_OFFSETS {
             match Xhci::new(base, off) {
                 Ok(mut x) => {
+                    x.tag = format!("xhci{}@{base:#x}", CONTROLLERS.lock(|c| c.len()));
                     x.scan_ports();
                     // Estado bruto de cada porta: mostra o que o hardware enxerga,
                     // mesmo quando nenhum dispositivo foi encontrado.
@@ -113,6 +133,8 @@ pub fn device_list() -> String {
                     s.push('\n');
                 }
             }
+            // estado atual de cada porta fisica deste controlador (para `rig portas`)
+            s.push_str(&format!("usb{i} {} portas: {}\n", x.tag, x.port_table()));
         }
         if s.is_empty() {
             s.push_str("nenhum dispositivo USB\n");

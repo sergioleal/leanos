@@ -681,6 +681,8 @@ pub static GAPS_5MS: AtomicU32 = AtomicU32::new(0);
 /// Ao trocar o modo (`set_latency`) a thread estava dormindo no modo normal (ksleep de ate 10 ms): a PRIMEIRA volta depois da
 /// troca nao conta como intervalo (era um artefato de 12 a 49 ms nos resultados).
 pub static GAP_SKIP: AtomicU32 = AtomicU32::new(0);
+/// Controlador e porta onde a interface de audio esta ("xhci0@0x1f00200000 porta 2"), para o `audio info` e o `rig portas`.
+pub static PLACE: crate::sync::SpinLock<String> = crate::sync::SpinLock::new(String::new());
 
 /// Coloca quadros estereo (L, R, L, R...) na fila. Devolve quantos QUADROS coube.
 pub fn pcm_write(src: &[i32]) -> usize {
@@ -754,6 +756,11 @@ pub fn status() -> String {
         GAPS_5MS.load(Relaxed),
     );
     s.push_str(&format!("  taxas aceitas pelo clock: {}\n", rates_text()));
+    let place = PLACE.lock(|p| p.clone());
+    if !place.is_empty() {
+        s.push_str(&format!("  controlador: {place}
+"));
+    }
     let md = LATE_MIN_DEPTH.load(Relaxed);
     if md != u32::MAX {
         s.push_str(&format!("  tardio (ultima vez): fila minima {md} pacotes, pulos da janela {}

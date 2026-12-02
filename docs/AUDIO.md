@@ -519,3 +519,50 @@ threads prontas que cores); os testes de outras sessões que dependiam de afinid
 ### 13.4 Modo atual não monotônico
 
 Sem urgência (o tardio é o padrão): coerente com o limite de profundidade de fila de ~18 a 19 pacotes (§12.1).
+
+## 13.5 As suspeitas do usuário para a "pausa de 30 s": o que os dados e o código dizem
+
+O raciocínio do usuário está certo: falta de capacidade esperaria dificuldade com leads **menores**, e o que se viu foi o inverso, então é **implementação**. A causa (§13.3)
+é o escalonador, e ela explica o "inverso": os passos que falharam não dependem do **valor** do lead, e sim da **posição** na varredura (os passos logo depois da troca de modo, com
+os `rig spin` ainda vivos); os que "passaram" vieram depois de os `spin` terminarem. Ponto a ponto:
+
+1. **Bloqueio na thread de áudio:** **sim**, mas por **não ser escalonada**, não por esperar em lock/sleep: `gap_audio` = 0 µs nos dois passos que falharam significa que o `feed()` **nunca
+   rodou** nesses passos (se a thread estivesse presa em lock ou em espera, ela teria rodado antes e depois); a fila de pacotes era a de 32 e o clique ficou na fila de PCM, sem ser movido.
+2. **Anel de transferência / event ring (wrap, cycle bit, ER dequeue):** **sem evidência.** Um defeito do anel geraria erros ou eventos estranhos e `gap_audio` normal; aqui
+   `erros +0`, `underruns +0` e o laço nem chegou a rodar. Os valores 20 e 12 pacotes (leads 2,5 e 1,5) não são bordas do anel (511 TRBs de saída, fila de 32 no tardio, 464 no normal).
+3. **Corrida submissão/conclusão:** sem evidência pelo mesmo motivo (nenhuma submissão aconteceu nos passos que falharam).
+4. **Os 30,4 s do `gap_audio`:** não vêm de timeout nem de watchdog: são o tempo de vida dos dois `rig spin` (34 s, calculado pelo `rig lead carga` como `passos × 5 + 4`); o `gap_audio` do
+   passo seguinte contou desde a última volta antes do estancamento até a primeira depois de os `spin` terminarem. Não há recuperador envolvido (nada falhou no anel).
+5. **Disputa pelo núcleo:** **é a causa.** Sob a reserva rt (cores 2 e 3 só para rt), a thread de áudio, quando deixa de ser rt (fim de cada passo, `audio_latency(0)`), vai para os cores 0 e 1 junto
+   com os `spin`; a preferência de afinidade do escalonador favorecia sempre a thread atual (um `spin`) sobre uma pronta que rodara por último em outro core, então a de áudio **nunca** era escolhida.
+   Corrigido em `src/task/mod.rs` e provado no QEMU (reproduz com o escalonador antigo, passa com o novo).
+
+**Sobre o isolamento lógico do anel (hipótese do usuário):** o áudio **já tem** interrupter e event ring **próprios** (interrupter 1; o do teclado/D6/MIDI/hub é o 0), e o endereço do
+ERDP do áudio é separado; o IRQ não é usado (polling). Um evento HID não entra no event ring do áudio. O que as duas coisas **compartilham** é o controlador (comandos, doorbell,
+`CONTROLLERS.lock` na thread USB, que roda nos cores 0 e 1).
+
+## 14. Mapa das portas USB e isolamento da Quantum
+
+**Estado atual (do `dmesg` do dia 2026-12-01, fotografado pelo usuário; não confere o cabeamento de agora):** `xHCI em 0x1f00200000` com a **Quantum na porta 2** (high-speed) e
+`xHCI em 0x1f00300000` com o **teclado do Pi 500 na porta 2** (full-speed): ou seja, naquela montagem a Quantum e o teclado estavam em controladores **diferentes**; o D6 estava ausente.
+Em qualquer cabeamento novo, o `rig portas` e o `lsusb` dizem a verdade.
+
+**Diagnóstico `rig portas`** (linha de plano `usb_portas`, resultado em `/dados/testes/usb_portas/`, ~50 s): registra em `portas.txt` cada evento com tempo relativo e o par
+**xhci N@endereço, porta P**: conexão/desconexão (velocidade), enumeração (VID:PID, nome, classe) e cada **relatório HID do D6** (a prova de que a tecla chegou por aquela porta, até 5 por
+segundo), além da tabela final do estado atual de cada porta de cada controlador e dos dispositivos enumerados. O resultado traz `INFO audio_controlador` e se o controlador do áudio
+`compartilha` com outros dispositivos ou está `isolado`. Procedimento do usuário: começar pela porta **ao lado do conector de energia (power)**, plugar o D6, apertar **uma tecla**, esperar o
+aviso na tela, passar para a próxima porta; depois informar o rótulo físico de cada par (xhci N porta P). **Sem plugar nada termina OK com a tabela atual** (nunca FALHA por falta de evento).
+
+**Diagnóstico persistente (todos os kernels):** `dmesg` e `lsusb` passam a mostrar `xhciN@endereço porta P` em cada dispositivo e em cada evento (`[N ms]` do kernel); o `lsusb` traz também
+uma linha por controlador com o estado atual de cada porta; o `audio info` mostra `controlador: xhciN@... porta P` da interface de áudio.
+
+**Política de isolamento (kernel normal e kernel-rig):** o arquivo `/rig.cfg` na raiz do cartão, lido no boot, com `audio_xhci=N` **reserva o controlador xhciN ao áudio**: nele só se configura
+aparelho de áudio; teclado, D6, MIDI e hubs nas portas desse controlador ficam **só endereçados, sem driver** (aparece `ISOLAMENTO: dispositivo ... ignorado`). **Não** desliga o outro controlador
+(o teclado do Pi 500 precisa dele). Para ativar sem digitar: copiar `rig.cfg.exemplo` (vai na imagem) para `rig.cfg` na raiz do cartão, no Windows; sem o arquivo nada muda. **Cuidado:** reservar o controlador do
+teclado do Pi 500 deixa o Pi sem teclado (o `audio_xhci` só serve com a Quantum sozinha ali).
+
+**Mapa físico (porta azul esquerda, azul direita, preta etc.):** *a preencher com o que o usuário medir com `usb_portas`.*
+
+| Rótulo físico | xhci N@endereço, porta P | Reconheceu o D6? | Observação |
+|---|---|---|---|
+| (a medir) | | | |

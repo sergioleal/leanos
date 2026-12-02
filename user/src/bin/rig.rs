@@ -1579,6 +1579,172 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     finish(res);
 }
 
+// ---- mapa das portas USB (`rig portas`, docs/AUDIO.md §14) -------------------------------------
+
+/// Instante `[N ms]` de uma linha do dmesg com `log_t`, e o texto depois dele.
+fn split_ts(line: &str) -> Option<(u64, &str)> {
+    let i = line.find("[")?;
+    let j = line[i..].find(" ms] ")? + i;
+    let ts: u64 = line[i + 1..j].trim().parse().ok()?;
+    Some((ts, &line[j + " ms] ".len()..]))
+}
+
+/// "xhci0@0x1f00200000 porta 2: ..." -> ("xhci0@0x1f00200000", 2)
+fn tag_port(text: &str) -> Option<(String, u32)> {
+    let i = text.find("xhci")?;
+    let rest = &text[i..];
+    let sp = rest.find(' ')?;
+    let tag = rest[..sp].to_string();
+    let after = rest[sp..].trim_start().strip_prefix("porta ")?;
+    let port: u32 = after.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?;
+    Some((tag, port))
+}
+
+/// `rig portas <pasta> [secs=50]`: observa as portas USB e registra em `<pasta>/portas.txt` cada evento (conectou, desconectou,
+/// enumerou, relatorio HID do D6) com o controlador (xhci N@endereco), a porta e o tempo relativo, mais a tabela final do estado
+/// atual de cada porta. Sem evento nenhum termina OK com a tabela (nunca FALHA por falta de evento).
+fn portas(out: &str, extra: &[String]) {
+    let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(50u64).clamp(10, 55);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    println!("rig portas: observando as portas USB por {secs} s");
+    println!("  Passo a passo: comece pela porta 1 = a que fica AO LADO do conector de energia (power).");
+    println!("  1) plugue o D6 nessa porta  2) aperte UMA tecla do D6  3) espere o aviso 'D6 enviou relatorio' aparecer na tela");
+    println!("  4) tire o D6 e passe para a proxima porta, na ordem que preferir; anote o rotulo fisico de cada uma.");
+    println!("  (Se nao plugar nada o roteiro termina OK com a tabela do estado atual.)");
+    let t0 = ulib::uptime_ms();
+    let mut events: Vec<(u64, String)> = Vec::new();
+    let mut last_ts = t0;
+    let mut seen_at_last: Vec<String> = Vec::new();
+    let mut db = vec![0u8; 48 * 1024];
+    let mut next_count = 5u64;
+    while ulib::uptime_ms() - t0 < secs * 1000 {
+        let text = ulib::dmesg(&mut db, 200).to_string();
+        for line in text.lines() {
+            let Some((ts, rest)) = split_ts(line) else { continue };
+            if ts < last_ts || (ts == last_ts && seen_at_last.iter().any(|s| s == rest)) {
+                continue;
+            }
+            if ts > last_ts {
+                last_ts = ts;
+                seen_at_last.clear();
+            }
+            seen_at_last.push(rest.to_string());
+            if rest.contains("xhci") || rest.contains("ISOLAMENTO") || rest.contains("audio:") {
+                let rel = ts.saturating_sub(t0);
+                println!("  +{}.{:01} s  {rest}", rel / 1000, (rel % 1000) / 100);
+                events.push((rel, rest.to_string()));
+            }
+        }
+        let left = secs.saturating_sub((ulib::uptime_ms() - t0) / 1000);
+        if left <= secs.saturating_sub(next_count) && next_count <= secs {
+            println!("  ... restam {left} s ({} eventos)", events.len());
+            next_count += 5;
+        }
+        ulib::sleep(100);
+    }
+    // estado atual: o `usb_list` traz uma linha por dispositivo e uma por controlador com o estado de cada porta
+    let mut ub = vec![0u8; 24 * 1024];
+    let usb = ulib::usb_list(&mut ub).to_string();
+    let mut ib = vec![0u8; 4096];
+    let info = ulib::audio_info(&mut ib).to_string();
+    let place = info.lines().find_map(|l| l.trim().strip_prefix("controlador: ")).map(|s| s.to_string());
+
+    let mut file = format!("# rig portas: janela de {secs} s (tempo relativo ao inicio)\n\n== eventos ==\n");
+    if events.is_empty() {
+        file.push_str("(nenhum evento: nada foi plugado ou desplugado na janela)\n");
+    }
+    for (rel, e) in &events {
+        file.push_str(&format!("+{}.{:03} s  {e}\n", rel / 1000, rel % 1000));
+    }
+    file.push_str("\n== estado atual de cada porta de cada controlador ==\n");
+    for l in usb.lines().filter(|l| l.contains(" portas: ")) {
+        file.push_str(l);
+        file.push('\n');
+    }
+    file.push_str("\n== dispositivos enumerados (controlador, porta) ==\n");
+    for l in usb.lines().filter(|l| l.contains("xhci") && !l.contains(" portas: ")) {
+        file.push_str(l);
+        file.push('\n');
+    }
+    if let Some(p) = &place {
+        file.push_str(&format!("\n== interface de audio ==\nem {p}\n"));
+    }
+    let _ = ulib::fs::write(&join(out, "portas.txt"), file.as_bytes());
+
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    res.info("janela", &format!("{secs} s, {} eventos registrados em portas.txt", events.len()));
+    // por (controlador, porta): resumo dos eventos
+    let mut keys: Vec<(String, u32)> = Vec::new();
+    for (_, e) in &events {
+        if let Some(k) = tag_port(e) {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
+    for (tag, port) in &keys {
+        let mut what: Vec<String> = Vec::new();
+        for (rel, e) in &events {
+            if tag_port(e).as_ref() == Some(&(tag.clone(), *port)) {
+                let short: String = e.splitn(2, ": ").nth(1).unwrap_or(e).chars().take(70).collect();
+                what.push(format!("+{}.{}s {short}", rel / 1000, (rel % 1000) / 100));
+            }
+        }
+        res.info(&format!("porta_{tag}_p{port}"), &what.join(" | "));
+    }
+    // D6: relatorios HID por controlador/porta
+    let mut d6: Vec<((String, u32), u32)> = Vec::new();
+    for (_, e) in &events {
+        if e.contains("D6 enviou relatorio") {
+            if let Some(k) = tag_port(e) {
+                match d6.iter_mut().find(|(kk, _)| *kk == k) {
+                    Some((_, n)) => *n += 1,
+                    None => d6.push((k, 1)),
+                }
+            }
+        }
+    }
+    for ((tag, port), n) in &d6 {
+        res.info(&format!("d6_{tag}_p{port}"), &format!("{n} relatorio(s) HID recebido(s): a porta funciona para o D6"));
+    }
+    if d6.is_empty() {
+        res.manual("d6", "nenhum relatorio HID do D6 foi recebido na janela (nao plugou, ou a porta so da energia/USB 2): se plugou, anote a porta");
+    }
+    let unrec = events.iter().filter(|(_, e)| e.contains("sem driver") || e.contains("nao habilitou")).count();
+    if unrec > 0 {
+        res.info("nao_reconhecido", &format!("{unrec} evento(s) de dispositivo sem driver ou que nao habilitou: veja portas.txt"));
+    }
+    // Quantum: controlador e com quem divide
+    match &place {
+        Some(p) => {
+            res.info("audio_controlador", p);
+            let tag = p.split(' ').next().unwrap_or("");
+            let others: Vec<String> = usb
+                .lines()
+                .filter(|l| l.contains(tag) && !l.contains(" portas: ") && !l.contains("audio-diag") && !l.starts_with("  "))
+                .filter(|l| !l.contains(p.as_str()))
+                .map(|l| l.splitn(2, tag).nth(1).unwrap_or(l).trim().chars().take(60).collect::<String>())
+                .collect();
+            if others.is_empty() {
+                res.info("audio_isolado", "a interface de audio e o unico dispositivo enumerado neste controlador");
+            } else {
+                res.info("audio_compartilha", &format!("o controlador do audio tambem tem: {}", others.join(" ; ")));
+            }
+        }
+        None => res.info("audio_controlador", "nenhuma interface de audio ativa (Quantum desligada?)"),
+    }
+    res.manual("rotulos", "anote o rotulo fisico de cada par (xhci N porta P) visto acima e informe; com o mapa escolhe-se onde a Quantum fica sozinha");
+    let mut text = String::from("RESULTADO rig OK 0/0\n");
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+    println!("fim.");
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -1595,6 +1761,7 @@ fn main() {
     let mut selftest_mode = false;
     let mut lead_mode = false;
     let mut vivo_mode = false;
+    let mut portas_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -1619,6 +1786,8 @@ fn main() {
             taxas_mode = Some(false);
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
+        } else if t == "portas" {
+            portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "vivo" {
             vivo_mode = true; // `rig vivo <pasta> [secs=20]`: o rig ao vivo por alguns segundos, com contagem de perdas
         } else if t == "lead" {
@@ -1652,6 +1821,11 @@ fn main() {
     }
     if let Some(s) = jit {
         jitter(s.clamp(1, 60));
+        return;
+    }
+    if portas_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/usb_portas"));
+        portas(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if vivo_mode {

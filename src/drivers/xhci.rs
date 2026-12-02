@@ -606,6 +606,8 @@ impl AudioStream {
 
 pub struct Device {
     slot: u32,
+    /// Ultimo log de relatorio HID do D6 (us), para nao inundar o log.
+    last_hid_log_us: u64,
     /// Porta raiz onde ele (ou o hub dele) está ligado.
     root_port: u32,
     input: Option<InputEndpoint>,
@@ -643,6 +645,8 @@ pub struct Xhci {
     pub devices: Vec<Device>,
     /// Quantos interrupters (aneis de eventos) a controladora tem; o audio precisa de 2.
     max_intrs: u32,
+    /// "xhci0@0x1f00200000": indice e endereco desta controladora, nos logs e no `lsusb`.
+    pub tag: String,
 }
 
 impl Xhci {
@@ -742,6 +746,7 @@ impl Xhci {
             last_port_state: alloc::vec![u32::MAX; max_ports as usize + 1],
             devices: Vec::new(),
             max_intrs: (hcs1 >> 8) & 0x7FF,
+            tag: String::new(),
         };
 
         // Teste do caminho de DMA: a controladora precisa LER o comando da nossa
@@ -864,15 +869,31 @@ impl Xhci {
         let last = self.last_port_state[port as usize];
         self.last_port_state[port as usize] = state;
         if last != u32::MAX && last != state {
-            super::usb::log(format!(
-                "porta {port}: conectado={} habilitada={} energia={} SOBRECORRENTE={} vel={} (PORTSC {sc:#x})",
+            super::usb::log_t(format!(
+                "{} porta {port}: conectado={} habilitada={} energia={} SOBRECORRENTE={} vel={} ({}) (PORTSC {sc:#x})",
+                self.tag,
                 sc & 1,
                 (sc >> 1) & 1,
                 (sc >> 9) & 1,
                 (sc >> 3) & 1,
-                (sc >> 10) & 0xF
+                (sc >> 10) & 0xF,
+                speed_name((sc >> 10) & 0xF)
             ));
         }
+    }
+
+    /// Estado ATUAL de cada porta raiz (le o PORTSC agora): "p1=livre p2=high-speed ...".
+    pub fn port_table(&self) -> String {
+        let mut s = String::new();
+        for port in 1..=self.max_ports {
+            let sc = r32(self.port_reg(port));
+            if sc & PORT_CCS == 0 {
+                s.push_str(&format!("p{port}=livre "));
+            } else {
+                s.push_str(&format!("p{port}={}{} ", speed_name((sc >> 10) & 0xF), if sc & PORT_PED == 0 { " (nao habilitada)" } else { "" }));
+            }
+        }
+        String::from(s.trim_end())
     }
 
     pub fn scan_ports(&mut self) {
@@ -931,7 +952,7 @@ impl Xhci {
             Err(format!("dispositivo nao habilitou (PORTSC {sc:#010x})"))
         } else {
             let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
-            self.attach(loc, &format!("porta {port}"))
+            self.attach(loc, &format!("{} porta {port}", self.tag))
         };
         // Falhou? Tenta de novo nas próximas varreduras (até 3 vezes no total).
         let tries = &mut self.retries[port as usize];
@@ -939,7 +960,7 @@ impl Xhci {
         match result {
             Ok(()) => self.known_ports.push(port),
             Err(e) => {
-                super::usb::log(format!("porta {port}: {e} (tentativa {})", *tries));
+                super::usb::log_t(format!("{} porta {port}: {e} (tentativa {})", self.tag, *tries));
                 if *tries >= 3 {
                     self.known_ports.push(port); // desiste até desconectar e conectar de novo
                 }
@@ -961,7 +982,7 @@ impl Xhci {
             unsafe { write_volatile((self.dcbaa + slot as usize * 8) as *mut u64, 0) };
         }
         self.devices.retain(|d| d.root_port != port);
-        super::usb::log(format!("porta {port}: dispositivo removido"));
+        super::usb::log_t(format!("{} porta {port}: dispositivo removido", self.tag));
     }
 
     /// Escreve o contexto do slot (onde está o dispositivo) no contexto de entrada.
@@ -1090,6 +1111,12 @@ impl Xhci {
             i += len;
         }
 
+        // Isolamento (/rig.cfg `audio_xhci=N`): neste controlador so se configura aparelho de AUDIO; os outros ficam so enderecados.
+        let iso = super::usb::ISOLATE_XHCI.load(core::sync::atomic::Ordering::Relaxed);
+        if iso >= 0 && self.tag.starts_with(&format!("xhci{iso}@")) && !usb_audio::has_audio(cfg_bytes.as_slice()) {
+            super::usb::log_t(format!("{place}: ISOLAMENTO: dispositivo {vid:04x}:{pid:04x} ignorado (este controlador esta reservado ao audio)"));
+            return Ok(());
+        }
         // 6) Ativa a configuração.
         self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
 
@@ -1107,7 +1134,7 @@ impl Xhci {
         } else if vid == 0x1235 {
             super::usb::log(format!("audio-diag: {vid:04x}:{pid:04x} Focusrite SEM interface de audio no descritor (modo Easy Start/armazenamento? veja docs/SCARLETT.md)"));
         }
-        let mut dev = Device { slot, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
+        let mut dev = Device { slot, last_hid_log_us: 0, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
         if is_hub {
             dev.description = format!("{place}: hub {label} ({})", speed_name(loc.speed));
             super::usb::log(dev.description.clone());
@@ -1117,7 +1144,7 @@ impl Xhci {
         if let Some(p) = usb_audio::find_playback(&cfg_bytes) {
             let cap = usb_audio::find_capture(&cfg_bytes);
             match self.setup_audio(slot, &mut ep0, in_ctx, &loc, &p, cap.as_ref(), buf) {
-                Ok(()) => super::usb::log(format!(
+                Ok(()) => super::usb::log_t(format!(
                     "audio: saida ativa ({} canais, {} bits, EP {:#04x} {} B, feedback EP {:#04x}), {} Hz; entrada: {}",
                     p.channels,
                     p.bits,
@@ -1132,6 +1159,7 @@ impl Xhci {
                 )),
                 Err(e) => super::usb::log(format!("audio: nao consegui ligar a saida: {e}")),
             }
+            usb_audio::PLACE.lock(|pl| *pl = String::from(place));
             dev.audio_info.push(format!("audio-diag: taxa em uso {} Hz; taxas aceitas pelo clock: {}", usb_audio::RATE.load(core::sync::atomic::Ordering::Relaxed), usb_audio::rates_text()));
         }
         let is_deck = vid == deck_d6::VID && pid == deck_d6::PID;
@@ -1189,7 +1217,7 @@ impl Xhci {
         } else {
             dev.description = format!("{place}: {label} ({}) sem driver ainda", speed_name(loc.speed));
         }
-        super::usb::log(dev.description.clone());
+        super::usb::log_t(dev.description.clone());
         for l in &dev.audio_info {
             super::usb::log(l.clone());
         }
@@ -1693,7 +1721,15 @@ impl Xhci {
                         }
                     }
                     Some(Class::Midi { index }) => usb_midi::receive(*index, &data),
-                    Some(Class::Deck) => deck_d6::parse_report(&data),
+                    Some(Class::Deck) => {
+                        deck_d6::parse_report(&data);
+                        // registra (no maximo 5 por segundo) de qual controlador/porta chegou o relatorio HID do D6
+                        let now = timer::uptime_us();
+                        if now.saturating_sub(dev.last_hid_log_us) > 200_000 {
+                            dev.last_hid_log_us = now;
+                            super::usb::log_t(format!("{} porta {}: D6 enviou relatorio HID ({} B)", self.tag, dev.root_port, data.len()));
+                        }
+                    }
                     None => {}
                 }
             }

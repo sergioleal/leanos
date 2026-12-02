@@ -1,0 +1,5 @@
+# Exemplo de /rig.cfg (docs/AUDIO.md §14). Para ATIVAR, copie este arquivo para a RAIZ do cartao com o nome rig.cfg.
+# audio_xhci=N reserva o controlador xhciN ao audio: nele so se configura aparelho de AUDIO (a Quantum); teclado, D6, MIDI e hubs
+# ligados nas portas desse controlador ficam so enderecados, sem driver. NAO reserve o controlador onde esta o teclado do Pi 500.
+# Descubra quem esta em qual controlador com a linha de plano `usb_portas` (rig portas).
+audio_xhci=0
