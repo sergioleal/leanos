@@ -225,10 +225,16 @@ pub struct Measure {
     pub max: u32,
     /// A captura nao existe (Quantum desligada ou sem alternativa de entrada): nada foi medido.
     pub no_input: bool,
+    /// Maior intervalo entre voltas da thread de audio do kernel durante a rodada (us) e quantas voltas passaram de 20 ms:
+    /// uma parada longa da thread (descalonada, sem CPU) esvazia a fila e perde cliques sem gerar erro.
+    pub max_gap_us: u32,
+    pub big_gaps: u32,
 }
 
 /// Mede `rounds` cliques (como `loopback`) e devolve os numeros. Liga e desliga o modo de baixa latencia sozinho.
-pub fn loopback_measure(arg: u32, rounds: usize) -> Measure {
+/// `keep_rt`: o chamador ja esta (e continua) como thread rt durante toda a varredura; assim a reserva dos cores 2 e 3 nao oscila
+/// entre os passos (processos de carga nao entram nos cores do audio entre um passo e outro).
+pub fn loopback_measure(arg: u32, rounds: usize, keep_rt: bool) -> Measure {
     use crate::util::{tick_freq, ticks};
     let late = arg & LATE_FLAG != 0;
     let lead_us = arg & !LATE_FLAG;
@@ -236,8 +242,10 @@ pub fn loopback_measure(arg: u32, rounds: usize) -> Measure {
     let mut m = Measure { eff_us, late, ..Default::default() };
     let rounds = rounds.clamp(1, 64);
     m.rounds = rounds as u32;
-    crate::rt(true);
-    let mut ibuf = [0u8; 1024];
+    if !keep_rt {
+        crate::rt(true);
+    }
+    let mut ibuf = [0u8; 2048];
     let (e0, u0) = {
         let t = audio_info(&mut ibuf);
         (num_after(t, "erros "), num_after(t, "underruns "))
@@ -291,10 +299,14 @@ pub fn loopback_measure(arg: u32, rounds: usize) -> Measure {
     }
     let (e1, u1) = {
         let t = audio_info(&mut ibuf);
+        m.max_gap_us = num_after(t, "maior intervalo entre voltas ") as u32;
+        m.big_gaps = num_after(t, "acima de 20 ms: ") as u32;
         (num_after(t, "erros "), num_after(t, "underruns "))
     };
     audio_latency(0);
-    crate::rt(false);
+    if !keep_rt {
+        crate::rt(false);
+    }
     m.errors = e1.saturating_sub(e0) as u32;
     m.underruns = u1.saturating_sub(u0) as u32;
     let res = &mut res[..n_res];

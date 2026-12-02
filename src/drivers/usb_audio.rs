@@ -652,6 +652,9 @@ pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
 /// de baixa latencia.
 pub fn set_latency(arg: u32) {
     let lead_us = arg & !LATE_FLAG;
+    // as estatisticas de intervalo da thread de audio valem para a rodada que comeca agora (o `audio info` as mostra)
+    MAX_GAP_US.store(0, Relaxed);
+    BIG_GAPS.store(0, Relaxed);
     if lead_us == 0 {
         LEAD_PACKETS.store(464, Relaxed);
         LOW_LAT.store(0, Relaxed);

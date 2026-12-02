@@ -218,7 +218,7 @@ lead que passa em todos esses critérios; é ele que vira o `lat=` padrão do `r
 
 ### 6.4 Resultados
 
-*Nenhum ainda.* Preencher aqui, por passo, com as linhas `RESUMO` coladas pelo usuário (e a data), separando modo atual,
+*Primeiros resultados reais em §12 (pacote #0057).* Preencher aqui mais, por passo, com as linhas `RESUMO` coladas pelo usuário (e a data), separando modo atual,
 tardio e sob carga.
 
 ## 7. Metas e orçamento da latência (software × USB × hardware)
@@ -405,3 +405,59 @@ Repetir a mesma linha duas vezes no plano dá as "2 rodadas". **Saída** em `/da
 
 Corrigido junto: `rig selftest` lia `presets.txt` e `/pacote.txt` com um buffer vazio e nunca os via (`INFO ... ausente`); agora lê de verdade.
 **Ainda sem medida no Pi** (validado no QEMU só o dispatch do plano e a leitura/veredito a partir de linhas `RESUMO` de exemplo).
+
+## 12. Primeiros resultados reais da varredura do lead (pacote #0057, Quantum no Pi, 2026-12-02)
+
+Medidos pelo usuário com `rig lead` (15 cliques por passo, cabo Main 1 → entrada 1), todos com **0 erros e 0 underruns**; o que está
+marcado *hipótese* não foi medido. Fonte: `out\testes\ultimo\rig_atual`, `rig_tardio`, `rig_carga`, `rig_atual2`, `rig_tardio2`.
+
+**Modo tardio, sem carga (mediana em ms; rodada 1 / rodada 2; jitter 0,12 ms, exceto 1,25 ms na rodada 1: 0,35):**
+
+| Lead | 2,5 | 2,0 | 1,75 | 1,5 | 1,25 | 1,0 | 0,75 | **0,5** |
+|---|---|---|---|---|---|---|---|---|
+| Total | 4,20 / 4,19 | 3,70 / 3,82 | 3,32 / 3,57 | 3,20 / 3,31 | 2,95 / 3,07 | 2,62 / 2,69 | 2,44 / 2,44 | **2,08 / 2,31** |
+| Total − lead | 1,70 / 1,69 | 1,70 / 1,82 | 1,57 / 1,82 | 1,70 / 1,81 | 1,70 / 1,82 | 1,62 / 1,69 | 1,69 / 1,69 | 1,58 / 1,81 |
+
+Estável (0 perdas) em **todos** os leads testados, até o menor (0,5 ms). **Round trip de ~3,9 ms (modo atual) para ~2,1 a 2,3 ms (-42%).**
+
+**Modo atual (mediana; perdidos = nada voltou):** rodada 1: 3,0 → 4,44; 2,5 → 3,98; 2,375 perdido; 2,25 → 3,65; 2,125 e 2,0 perdidos.
+Rodada 2: 3,0 → 4,70; 2,5 → 4,19; 2,375 → 3,94; 2,25, 2,125 e 2,0 perdidos.
+
+**Decomposição software × USB × hardware com estes dados** (lead 0,5 ms, total 2,08 a 2,31 ms): software = 0,5 ms (**22 a 24%**); o resto, **1,6 a 1,8 ms
+(76 a 78%)**, é USB + hardware + fase. As estimativas anteriores (USB ~0,4 ms, hardware ~1,0 ms) somam 1,4 ms: os 0,2 a 0,4 ms restantes não têm
+dono medido. **Comparação com os ~1,4 ms "fora o lead" antigos:** nesta mesma rodada o modo atual deu "total − lead" de 1,40 a 1,70 ms e o tardio
+1,57 a 1,82 ms; a diferença entre os modos (~0,1 ms) é menor que a variação **entre rodadas** do mesmo modo (0,12 a 0,23 ms, 1 a 2 pacotes), então
+**não é significativa**: o "fora o lead" é ~1,4 a 1,8 ms conforme a fase do fluxo, não um valor fixo. *(Hipótese para a fase: o alinhamento
+entre os pacotes OUT/IN e o feedback de 1 ms muda a cada início de fluxo; não verificado.)*
+
+### 12.1 A anomalia do modo atual (nada volta em valores alternados)
+
+No modo atual o lead é **também a profundidade da fila**: com IOC a cada 2 pacotes a fila oscila entre `lead − 1` e `lead` pacotes. Os leads que
+falham (2,375 = 19 pacotes na rodada 1; 2,25, 2,125 e 2,0 = 18, 17 e 16 na rodada 2) e os que passam (2,25 = 18 na rodada 1; 2,375 = 19 na
+rodada 2) **trocam de lado entre rodadas**: o limite está entre 18 e 19 pacotes e depende da fase do fluxo naquele instante. É coerente com a
+**hipótese 1 da §6.1** (o controlador precisa de uma fila mínima de ~18 TDs em voo), e o modo tardio a **confirma de forma forte**: com fila fixa de
+32 pacotes, a guarda (o atraso do áudio) desce a 0,5 ms (4 pacotes) sem perder nada. Isso **enfraquece a hipótese 2** (prefetch do buffer de dados
+antes da guarda): o dado é lido a ≤ 3 pacotes do envio. **Conclusão (não provada por medida direta da profundidade):** o piso de 2,3 a 2,5 ms do modo
+atual era a profundidade mínima da fila, não o atraso do áudio.
+
+### 12.2 Sob carga (2 processos `rig spin`)
+
+| Passo | Atual 2,5 | Atual 2,25 | Tardio 2,5 | Tardio 1,5 | Tardio 1,0 | Tardio 0,5 |
+|---|---|---|---|---|---|---|
+| Resultado | 4,06 ms OK | **perdido** | **perdido** | **mediana 140,57 ms, min 3,03, perdas 13/15 (jitter 137 ms)** | 2,57 ms OK | 2,20 ms OK |
+
+O 140,57 ms é um clique que saiu **140 ms depois** de escrito: a fila de PCM ficou parada porque a thread de áudio do kernel **não rodou** por
+esse tempo (sem erros nem underruns, porque a fila de 32 pacotes esvaziou sem evento). **Hipótese (não medida):** entre os passos a reserva dos
+cores 2 e 3 **oscila** (a thread de medida e a thread de áudio deixam de ser rt no fim de cada passo), os processos de carga entram nesses cores e
+a thread de áudio volta a competir com eles no passo seguinte. **Correção feita (sem medida):** o `rig lead` agora fica rt **a varredura inteira** e
+só cria a carga **depois** disso (os `spin` nascem fora dos cores do audio e a reserva não cai entre os passos). **Instrumento novo:** cada linha
+`RESUMO` traz `gap_audio X us (>20ms: K)`, o maior intervalo entre voltas da thread de áudio do kernel durante o passo (zerado a cada passo): se o
+tardio sob carga ainda falhar, o `gap_audio` diz se foi parada da thread (gap grande) ou outra causa (gap normal).
+
+### 12.3 Mudanças desta versão (pacote seguinte)
+
+- **Modo tardio é o padrão:** `audio lat X` e o `rig` (`lat=`, padrão 1,0 ms tardio). O **modo atual continua como fallback**: `audio lat 2.5 a` e `rig lat=2.5a`
+  (os scripts `lat.sh`, `lead.sh` e `lead_carga.sh` passaram a usar `a` para seguir medindo o modo atual). **O fluxo contínuo do `rig` em modo tardio ainda não foi testado
+  no Pi** (só o clique); a medida de perdas do `rig` ao vivo (`carga.sh`) precisa ser refeita.
+- **Piso do tardio:** novo `rig lead modo=piso` (0,5 / 0,375 / 0,25 / 0,125 ms, 25 cliques cada); `modo=tardio` ganhou 0,375 / 0,25 / 0,125.
+- **`rig lead` mantém a reserva rt e traz o `gap_audio`** (acima).

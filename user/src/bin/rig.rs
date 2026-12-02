@@ -1249,11 +1249,11 @@ fn ms3(us: u32) -> String {
 fn resumo_line(m: &ulib::audio::Measure) -> String {
     let tag = if m.late { " tardio" } else { "" };
     if m.n == 0 {
-        return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns);
+        return format!("RESUMO lead {}{tag}: NADA VOLTOU ({}/{} perdidos), erros +{}, underruns +{}, gap_audio {} us (>20ms: {})", ms3(m.eff_us), m.lost, m.rounds, m.errors, m.underruns, m.max_gap_us, m.big_gaps);
     }
     let ms = |us: u32| us as f32 / 1000.0;
     format!(
-        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}",
+        "RESUMO lead {}{tag}: mediana {:.2} min {:.2} max {:.2} jitter {:.2} ms, perdas {}/{}, erros +{}, underruns +{}, gap_audio {} us (>20ms: {})",
         ms3(m.eff_us),
         ms(m.med),
         ms(m.min),
@@ -1262,7 +1262,9 @@ fn resumo_line(m: &ulib::audio::Measure) -> String {
         m.lost,
         m.rounds,
         m.errors,
-        m.underruns
+        m.underruns,
+        m.max_gap_us,
+        m.big_gaps
     )
 }
 
@@ -1290,19 +1292,31 @@ fn parse_resumo(l: &str) -> Option<(u32, bool, bool, bool, String, String)> {
 /// ou sem o clique voltando, so INFO/MANUAL (nunca FALHA). Para em ~52 s para caber no TS_LIMITE de 60 s.
 fn lead(out: &str, extra: &[String]) {
     let started = ulib::uptime_ms();
-    let (mut atual, mut tardio, mut carga) = (true, true, false);
-    let clicks = 15usize; // cliques por passo (3,4 s por passo; 14 passos cabem em ~52 s)
+    let (mut atual, mut tardio, mut carga, mut piso) = (true, true, false, false);
+    let clicks = if extra.iter().any(|a| a == "modo=piso") { 25usize } else { 15usize }; // ~3,4 s por 15 cliques
     for a in extra {
         match a.as_str() {
             "modo=atual" => tardio = false,
             "modo=tardio" => atual = false,
             "modo=todos" => {}
+            // explora o piso do tardio abaixo de 0,5 ms (mais cliques por passo)
+            "modo=piso" => {
+                atual = false;
+                tardio = true;
+                piso = true;
+            }
             "carga" => carga = true,
             _ => {}
         }
     }
     let lat_steps: &[u32] = if carga { &[2500, 2250] } else { &[3000, 2500, 2375, 2250, 2125, 2000] };
-    let late_steps: &[u32] = if carga { &[2500, 1500, 1000, 500] } else { &[2500, 2000, 1750, 1500, 1250, 1000, 750, 500] };
+    let late_steps: &[u32] = if piso {
+        &[500, 375, 250, 125]
+    } else if carga {
+        &[2500, 1500, 1000, 500]
+    } else {
+        &[2500, 2000, 1500, 1000, 750, 500, 375, 250, 125]
+    };
     let mut plan: Vec<u32> = Vec::new();
     if atual {
         plan.extend_from_slice(lat_steps);
@@ -1315,6 +1329,9 @@ fn lead(out: &str, extra: &[String]) {
     let mut lines: Vec<String> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
     let mut cut = false;
+    // Esta thread fica rt (cores 2 e 3 reservados) A VARREDURA TODA e ANTES de criar a carga: assim a reserva nao oscila entre
+    // os passos e os processos de carga nascem ja fora dos cores do audio.
+    ulib::rt(true);
     // carga: 2 processos ocupando CPU durante a medida (como `rig jitter`)
     let mut pids = [0u64; 2];
     if carga {
@@ -1331,7 +1348,7 @@ fn lead(out: &str, extra: &[String]) {
             notes.push(format!("cortado por tempo apos {k} de {} passos (TS_LIMITE)", plan.len()));
             break;
         }
-        let m = ulib::audio::loopback_measure(*arg, clicks);
+        let m = ulib::audio::loopback_measure(*arg, clicks, true);
         if m.no_input {
             notes.push(String::from("INFO lead: sem entrada de audio (Quantum desligada ou sem alternativa de captura): nada medido"));
             lines.clear();
@@ -1347,6 +1364,7 @@ fn lead(out: &str, extra: &[String]) {
         }
         lines.push(line);
     }
+    ulib::rt(false);
     for p in pids {
         if p != 0 {
             ulib::wait(p);
@@ -1444,7 +1462,8 @@ fn main() {
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
-    let mut lat_us = 3000u32;
+    // Padrao: modo TARDIO com guarda de 1,0 ms (docs/AUDIO.md §11: estavel sem carga ate 0,5 ms). `lat=2.5a` = modo atual (fallback).
+    let mut lat_us = 1000u32 | ulib::audio::LATE_FLAG;
     let mut jit: Option<u64> = None;
     let mut spin_secs: Option<u64> = None;
     let mut prev = "";
@@ -1475,11 +1494,13 @@ fn main() {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {
             // aceita decimais (lat=2.5); sufixo `t` (lat=2.5t) liga o modo TARDIO (fila de silencio, audio escrito por cima)
-            let (num, late) = match v.strip_suffix('t') {
-                Some(n) => (n, true),
-                None => (v, false),
+            let (num, late) = match (v.strip_suffix('a'), v.strip_suffix('t')) {
+                (Some(n), _) => (n, false), // `a` = modo atual
+                (_, Some(n)) => (n, true),
+                _ => (v, true), // sem sufixo: tardio (padrao)
             };
-            lat_us = (num.parse::<f32>().unwrap_or(3.0).clamp(0.0, 58.0) * 1000.0) as u32 | if late { ulib::audio::LATE_FLAG } else { 0 };
+            let us = (num.parse::<f32>().unwrap_or(1.0).clamp(0.0, 58.0) * 1000.0) as u32;
+            lat_us = if us == 0 { 0 } else { us | if late { ulib::audio::LATE_FLAG } else { 0 } };
         } else {
             dir = Some(t.to_string());
             positional.push(t.to_string());

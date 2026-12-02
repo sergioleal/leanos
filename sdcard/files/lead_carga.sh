@@ -4,19 +4,19 @@ test -f /bin/rig || echo FALTA /bin/rig: o rig precisa estar numa tecla do D6, e
 echo lead_carga.sh: modo ATUAL com 2 processos de carga rig spin
 rig spin 6 &
 rig spin 6 &
-audio lat 3.0 q
+audio lat 3.0 a q
 rig spin 6 &
 rig spin 6 &
-audio lat 2.5 q
+audio lat 2.5 a q
 rig spin 6 &
 rig spin 6 &
-audio lat 2.25 q
+audio lat 2.25 a q
 rig spin 6 &
 rig spin 6 &
-audio lat 2.0 q
+audio lat 2.0 a q
 rig spin 6 &
 rig spin 6 &
-audio lat 1.5 q
+audio lat 1.5 a q
 echo lead_carga.sh: modo TARDIO com 2 spin de carga
 rig spin 6 &
 rig spin 6 &

@@ -1185,10 +1185,11 @@ impl Shell {
                         // aceita decimais: `audio lat 2.5` = 2500 us de adiantamento
                         let ms = it.next().and_then(|t| t.parse::<f32>().ok()).unwrap_or(3.0);
                         // `audio lat 2.5 t` = modo TARDIO (fila sempre cheia de silencio, audio escrito por cima)
-                        let (mut late, mut quiet) = (false, false);
+                        let (mut late, mut quiet) = (true, false); // padrao: modo TARDIO; `a` = modo atual (fallback)
                         for t in it.by_ref() {
                             match t {
                                 "t" => late = true,
+                                "a" => late = false,
                                 "q" => quiet = true, // so as linhas RESUMO (para a varredura lead.sh)
                                 _ => {}
                             }
