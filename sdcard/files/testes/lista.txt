@@ -1,5 +1,2 @@
-# Plano da rodada: bisseccao do travamento no fim do inicio 1 (#0118/#0123), depois o teste completo. Cada passo mostra [inicio k] fase na tela.
-rig_inicios_biss_a limite=200
+# Plano curto: onde congela o pedido de reinicio (#0118/#0123)? A tela mostra [reinicio] a/b/c e as etapas do kernel.
 rig_inicios_biss_b limite=200
-rig_inicios_biss_c limite=200
-rig_soak_inicios limite=1100

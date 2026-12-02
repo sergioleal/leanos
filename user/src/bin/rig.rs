@@ -2327,19 +2327,28 @@ fn topo_info(res: &mut Res) {
 fn reiniciar_fluxo(porta: bool, trace: String) -> Result<(), String> {
     let mut b = vec![0u8; 256];
     let mut ult_etapa = u64::MAX;
+    println!("  [reinicio] a: lendo o estado (op 10)");
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
+    println!("  [reinicio] b: pedindo o reinicio ao kernel (op 9)");
     let (ok0, f0) = (kv(&s0, "reinicios_ok"), kv(&s0, "reinicios_falha"));
     ulib::audio_soak_ctl(9, porta as u64);
+    println!("  [reinicio] c: pedido aceito; esperando a thread USB");
     let t0 = ulib::uptime_ms();
     while ulib::uptime_ms() - t0 < 12_000 {
         ulib::sleep(100);
         let s = ulib::audio_soak_text(10, &mut b).to_string();
         let et = kv(&s, "etapa");
-        if et != ult_etapa && !trace.is_empty() {
+        let nova = et != ult_etapa;
+        if nova {
+            println!("  [reinicio] etapa {et}: {} ({} ms)", etapa_nome(et), ulib::uptime_ms() - t0);
+        }
+        if nova && !trace.is_empty() {
             // a etapa vai para o arquivo a cada mudanca: se o sistema congelar, o ultimo valor mostra onde
-            ult_etapa = et;
             let _ = ulib::fs::write(&trace, format!("{} (etapa {et}) a {} ms do pedido
 ", etapa_nome(et), ulib::uptime_ms() - t0).as_bytes());
+        }
+        if nova {
+            ult_etapa = et;
         }
         if kv(&s, "reinicios_falha") > f0 {
             return Err(format!("o kernel reportou FALHA no reinicio (etapa {})", etapa_nome(kv(&s, "etapa"))));
