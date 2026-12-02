@@ -1,3 +1,2 @@
-# Plano da rodada (definido pela gestora): so round trip; valida a medida DENTRO da thread de audio no core 3 (soak curto, 3 spins) e compara com a medida em espaco de usuario (carga3n)
-rig_soak_curto limite=150
-rig_carga3n
+# Plano da rodada (definido pela gestora): so round trip: teste de resistencia de 30 min (lead 125 us, 3 spins, medida dentro da thread de audio no core 3; tick desligado no core 3)
+rig_soak min=30 limite=2000

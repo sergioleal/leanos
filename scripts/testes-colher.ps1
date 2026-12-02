@@ -56,11 +56,13 @@ if ($arquivos.Count -eq 0) { Falha "a pasta \testes de $rotulo esta vazia: nada 
 
 # 'ultimo' = copia da colheita atual (apaga o 'ultimo' antigo; so mexe dentro de out\testes).
 $ultimo = Join-Path $Destino 'ultimo'
-if ((Test-Path -LiteralPath $ultimo) -and ((Split-Path -Leaf $ultimo) -eq 'ultimo') -and ((Split-Path -Parent $ultimo) -eq $Destino)) {
-    Remove-Item -LiteralPath $ultimo -Recurse -Force
-}
+if (((Split-Path -Leaf $ultimo) -ne 'ultimo') -or ((Split-Path -Parent $ultimo) -ne $Destino)) { Falha "caminho inesperado para 'ultimo': $ultimo" }
 New-Item -ItemType Directory -Force $ultimo | Out-Null
-Copy-Item -Path (Join-Path $pasta '*') -Destination $ultimo -Recurse -Force
+# Espelha a colheita em 'ultimo' com robocopy /MIR: apaga o que sobrou do anterior SEM remover a pasta em si, entao nao falha
+# quando outro processo (um terminal parado em out\testes\ultimo\<sessao>) a esta usando. So mexe dentro de out\testes.
+& robocopy $pasta $ultimo /MIR /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
+if ($LASTEXITCODE -ge 8) { Falha "nao consegui atualizar $ultimo (robocopy codigo $LASTEXITCODE)" }
+$global:LASTEXITCODE = 0
 
 # ---------------------------------------------------------------- resumo curto
 Write-Host ("Colhido de {0}: {1} arquivos -> {2}" -f $rotulo, $arquivos.Count, $pasta)
