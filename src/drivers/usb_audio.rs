@@ -354,6 +354,70 @@ impl LateCursor {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Taxas de amostragem: o que o clock do aparelho declara (GET_RANGE) e a taxa escolhida para o boot.
+// ---------------------------------------------------------------------------------------------
+
+/// Faixas de taxa que a fonte de clock declarou (GET_RANGE, UAC2): (minimo, maximo, passo) em Hz. Vazio = desconhecido.
+pub static RATES: crate::sync::SpinLock<Vec<(u32, u32, u32)>> = crate::sync::SpinLock::new(Vec::new());
+
+/// Taxas padrao que o diagnostico testa contra as faixas.
+pub const STD_RATES: [u32; 11] = [8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000];
+
+/// Decodifica a resposta de GET_RANGE do clock: `wNumSubRanges` (2 B) e, para cada faixa, MIN, MAX e RES (4 B cada).
+pub fn parse_range(b: &[u8]) -> Vec<(u32, u32, u32)> {
+    let n = u16le(b, 0) as usize;
+    let mut v = Vec::new();
+    for k in 0..n.min(16) {
+        let o = 2 + 12 * k;
+        if o + 12 > b.len() {
+            break;
+        }
+        v.push((u32le(b, o), u32le(b, o + 4), u32le(b, o + 8)));
+    }
+    v
+}
+
+/// A faixa aceita esta taxa? (passo 0 = valor unico `min == max`).
+pub fn range_accepts(r: &[(u32, u32, u32)], rate: u32) -> bool {
+    r.iter().any(|&(lo, hi, res)| rate >= lo && rate <= hi && (res == 0 || (rate - lo) % res == 0))
+}
+
+/// As taxas padrao (`STD_RATES`) que as faixas aceitam, em ordem crescente.
+pub fn std_rates_accepted(r: &[(u32, u32, u32)]) -> Vec<u32> {
+    STD_RATES.iter().copied().filter(|&x| range_accepts(r, x)).collect()
+}
+
+/// "44100 48000 96000 (faixas: 44100-44100/0 ...)" ou "desconhecidas".
+pub fn rates_text() -> String {
+    let r = RATES.lock(|r| r.clone());
+    if r.is_empty() {
+        return String::from("desconhecidas (GET_RANGE do clock nao respondeu)");
+    }
+    let std: Vec<String> = std_rates_accepted(&r).iter().map(|x| format!("{x}")).collect();
+    let raw: Vec<String> = r.iter().map(|&(a, b, c)| format!("{a}-{b}/{c}")).collect();
+    format!("{} (faixas {})", std.join(" "), raw.join(" "))
+}
+
+/// Taxa pedida no texto de configuracao (`rate=96000`, primeira linha util), ou `None`.
+pub fn requested_rate(cfg: &str) -> Option<u32> {
+    cfg.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).find_map(|l| l.strip_prefix("rate=")).and_then(|v| v.trim().parse().ok())
+}
+
+/// Lista de taxas pendentes no arquivo de estado (`pendentes: 44100 96000`), em ordem.
+pub fn parse_pending(s: &str) -> Vec<u32> {
+    s.lines().find_map(|l| l.trim().strip_prefix("pendentes:")).map(|v| v.split_whitespace().filter_map(|t| t.parse().ok()).collect()).unwrap_or_default()
+}
+
+pub fn fmt_pending(v: &[u32]) -> String {
+    let mut s = String::from("pendentes:");
+    for r in v {
+        s.push_str(&format!(" {r}"));
+    }
+    s.push('\n');
+    s
+}
+
+// ---------------------------------------------------------------------------------------------
 // Reproducao (saida): o que o driver isocrono do xHCI precisa saber da interface de streaming.
 // ---------------------------------------------------------------------------------------------
 
@@ -617,6 +681,7 @@ pub fn status() -> String {
         MAX_GAP_US.load(Relaxed),
         BIG_GAPS.load(Relaxed),
     );
+    s.push_str(&format!("  taxas aceitas pelo clock: {}\n", rates_text()));
     let md = LATE_MIN_DEPTH.load(Relaxed);
     if md != u32::MAX {
         s.push_str(&format!("  tardio (ultima vez): fila minima {md} pacotes, pulos da janela {}

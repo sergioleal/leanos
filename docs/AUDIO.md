@@ -330,3 +330,51 @@ IR), com o anel de adaptação, e a tabela abaixo preenchida só com o que o usu
 | 24 / 4 / 0,5 | a medir | | | | | |
 | 48 / 8 / 1,0 | a medir | | | | | |
 | 64 / 10,7 / 1,33 (controle) | ~91 µs (medido, "mesa") | 2,5 ms (kernel normal) | 3,9 ms | 0,2–0,5 ms | 0/20 | |
+
+## 10. Taxas de amostragem acima de 48 kHz
+
+O driver sempre usou 48 kHz fixo e não sabia quais taxas o aparelho aceita. Agora:
+
+**Diagnóstico (todos os kernels).** No boot, antes de escolher a taxa, o driver faz **GET_RANGE** do clock source UAC2
+(só leitura) e registra as taxas declaradas: linha `audio-diag: taxas aceitas pelo clock: ...` no `dmesg`/`lsusb`, linha
+`taxas aceitas pelo clock: ...` no `audio info`, e `INFO taxas_aceitas: [...] Hz (em uso: N Hz)` no `resultado.txt` do roteiro
+`rig`. Lista as taxas padrão (44,1 / 48 / 88,2 / 96 / 176,4 / 192 kHz etc.) que as faixas do aparelho aceitam e, entre
+parênteses, as faixas brutas `mín-máx/passo`. O que a Quantum declara de verdade **só o Pi mostra** (nada aqui é suposição).
+
+**Taxa selecionável (só no KERNEL-RIG).** O kernel-rig lê `/dados/testes/rig/audio.cfg` (`rate=96000`) no boot, confere que
+o clock aceita essa taxa e que o pacote cabe no endpoint, faz o `SET_CUR`/`GET_CUR` e ajusta o nominal do feedback; se algo
+não servir, **fica em 48 kHz** e registra o motivo. **O kernel normal ignora o arquivo e sempre usa 48 kHz** (a regressão do
+roteiro `rig` e do `lead.sh` não muda). Amostras por pacote de 125 µs: 44,1 kHz = 5,5125 (5 ou 6, o acumulador fracionário já
+trata), 48 kHz = 6, 88,2 = 11,025, 96 kHz = 12, 176,4 = 22,05, 192 kHz = 24. O limite do código é 32 por microquadro e, na
+Quantum, os endpoints de 400 B (saída, 4 canais) e 600 B (entrada, 6 canais) comportam 25 amostras por pacote: servem até
+192 kHz. Foi corrigido um estouro de `u32` no nominal do feedback (`rate << 16` passava de 4,29e9 acima de 65535 Hz).
+O `rig` (player) recusa taxa diferente de 48 kHz com uma mensagem.
+
+**Medida (por que não é uma troca de taxa ao vivo).** Trocar a taxa com o aparelho ligado exigiria parar os endpoints e
+reenumerar; o pool de DMA do kernel não libera memória (cada nova enumeração gasta ~0,5 MB de 2 MB). Por isso a taxa é
+escolhida **no boot** e o kernel-rig reinicia uma vez por taxa:
+
+1. O roteiro `rig` (kernel normal, `source /testes.sh`) executa **`rig taxas`**: lê as taxas aceitas, grava o plano em
+   `/dados/testes/rig/taxas.go` (`pendentes: ...`), a primeira taxa em `audio.cfg` e o cabeçalho de `taxas.txt`. Sem aparelho,
+   escreve só `INFO` (nunca FALHA). `rig taxas limpa` cancela.
+2. O usuário liga o **kernel-rig** (`config-rig.txt`) com a Quantum e o cabo Main 1 → entrada 1. Para cada taxa pendente ele mede
+   4 passos (lead 2,5 ms no modo atual, e 2,5 / 1,5 / 1,0 ms no tardio, 20 cliques cada), **acrescenta** um bloco a
+   `/dados/testes/rig/taxas.txt` (taxa, amostras por pacote, linhas `lead X: total ... jitter ... | soft + usb/hw | perdas erros
+   underruns` e o menor lead tardio estável), grava a próxima taxa em `audio.cfg` e **reinicia sozinho**. Na última, remove
+   `audio.cfg` e `taxas.go` (o boot seguinte volta a 48 kHz). Se não conseguir gravar o estado, **não reinicia** (evita laço).
+3. No Windows, `testes-colher.ps1` traz `taxas.txt`. A decomposição software × USB × hardware usa as mesmas estimativas
+   (USB ~0,4 ms, hardware ~1,0 ms) só para 48 kHz; **em outras taxas esses dois números não foram medidos**.
+
+**Custo de DSP por taxa (hipótese do dobro a 96 kHz).** O custo de DSP é por pacote: a 96 kHz o pacote tem 12 amostras e a
+192 kHz, 24. O `nambench` já mede o NAM por bloco de 6/12/24/48: as linhas **12** (96 kHz) e **24** (192 kHz) são o custo por
+pacote nessas taxas, contra o orçamento de 125 µs (o mesmo orçamento em qualquer taxa, porque o pacote é de 125 µs). Como a taxa
+de amostras dobra, o custo **por segundo** dobra; por pacote, o custo é o do bloco de 12 ou 24. Não medido.
+
+| Taxa | Amostras/pacote | Aceita pelo clock (Pi) | Lead tardio mínimo estável | Round trip (mediana) | Jitter | Perdas/erros | NAM custo por pacote (nambench) | Onde engasgou |
+|---|---|---|---|---|---|---|---|---|
+| 44,1 kHz | 5,5 | a medir | a medir | | | | bloco 6 | |
+| 48 kHz (padrão) | 6 | a medir | 2,5 ms (kernel normal, medido) | 3,9 ms | 0,2–0,5 ms | 0 | bloco 6 | |
+| 88,2 kHz | 11 | a medir | | | | | bloco 12 | |
+| 96 kHz | 12 | a medir | | | | | bloco 12 | |
+| 176,4 kHz | 22 | a medir | | | | | bloco 24 | |
+| 192 kHz | 24 | a medir | | | | | bloco 24 | |

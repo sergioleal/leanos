@@ -140,7 +140,68 @@ fn pacote() -> String {
     }
 }
 
+
+const RATES_GO: &str = "/dados/testes/rig/taxas.go";
+const RATES_OUT: &str = "/dados/testes/rig/taxas.txt";
+const RATES_CFG: &str = "/dados/testes/rig/audio.cfg";
+/// Passos por taxa: (lead em us, tardio?). Os tres leads pedidos (2,5 / 1,5 / 1,0 ms) e o modo atual a 2,5 como controle.
+const RATE_STEPS: [(u32, bool); 4] = [(2500, false), (2500, true), (1500, true), (1000, true)];
+
+/// Mede a taxa em uso, anota em taxas.txt e prepara a proxima (arquivo de estado + audio.cfg) ou termina.
+/// Roda quando existe `taxas.go` (criado por `rig taxas` no kernel normal). So reinicia se conseguiu gravar o estado.
+fn rates_run(pend: Vec<u32>) {
+    let rate = ua::RATE.load(Relaxed);
+    let spp = rate.div_ceil(8000);
+    let want = pend.first().copied().unwrap_or(rate);
+    crate::println!("[rig-kernel] TAXAS: medindo {rate} Hz ({spp} amostras por pacote de 125 us); pendentes {:?}", pend);
+    let mut block = alloc::format!("TAXA {rate} Hz ({spp} amostras por pacote de 125 us){}", if want != rate { alloc::format!(" [FALLBACK: pedida {want} Hz, o aparelho ficou em {rate}]") } else { String::new() });
+    block.push('\n');
+    let mut best: Option<Step> = None;
+    for (lead, late) in RATE_STEPS {
+        let s = step(lead, late);
+        crate::println!("  {}", s.line);
+        block.push_str(&s.line);
+        block.push('\n');
+        if s.stable && s.late && best.as_ref().map_or(true, |b| s.eff_us < b.eff_us) {
+            best = Some(s);
+        }
+    }
+    let summ = match &best {
+        Some(b) => alloc::format!("lead minimo estavel (tardio) entre os testados: {} ms, total {} ms", ms(b.eff_us), ms(b.med_us)),
+        None => String::from("nenhum lead tardio testado passou (perdas/erros/underruns)"),
+    };
+    block.push_str(&summ);
+    block.push_str("\nsoft = lead escolhido; usb/hw = total - lead (estimativas: usb ~0.4, hw ~1.0 ms a 48 kHz; em outras taxas nao medido)\n\n");
+    crate::println!("[rig-kernel] {summ}");
+    let _ = crate::fs::mkdir("/dados/testes");
+    let _ = crate::fs::mkdir("/dados/testes/rig");
+    let mut all = crate::fs::read_file(RATES_OUT).map(|d| String::from_utf8_lossy(&d).into_owned()).unwrap_or_default();
+    all.push_str(&block);
+    let wrote = crate::fs::write_file(RATES_OUT, all.as_bytes()).is_ok();
+    let rest: Vec<u32> = pend.iter().copied().skip(1).collect();
+    if !wrote {
+        crate::println!("[rig-kernel] nao consegui gravar {RATES_OUT}: nao reinicio (evita laco); resultado so na tela");
+        return;
+    }
+    if let Some(&next) = rest.first() {
+        let ok = crate::fs::write_file(RATES_GO, ua::fmt_pending(&rest).as_bytes()).is_ok()
+            && crate::fs::write_file(RATES_CFG, alloc::format!("rate={next}\n").as_bytes()).is_ok();
+        if !ok {
+            crate::println!("[rig-kernel] nao consegui gravar o estado das taxas: nao reinicio");
+            return;
+        }
+        crate::println!("[rig-kernel] proxima taxa: {next} Hz. Reiniciando em 5 s ...");
+        task::ksleep(5000);
+        crate::board::reboot();
+    }
+    // acabou: volta ao padrao (48 kHz) e limpa o estado
+    let _ = crate::fs::remove(RATES_CFG);
+    let _ = crate::fs::remove(RATES_GO);
+    crate::println!("[rig-kernel] TAXAS: fim. Resultado em {RATES_OUT} (colher com testes-colher.ps1). audio.cfg removido: o proximo boot volta a 48 kHz.");
+}
+
 extern "C" fn bench_thread(_: usize) {
+    let mut rates_done = false;
     let mut cycle = 0u32;
     let mut history: Vec<String> = Vec::new();
     loop {
@@ -152,6 +213,16 @@ extern "C" fn bench_thread(_: usize) {
             }
             waited += 1;
             task::ksleep(1000);
+        }
+        // Modo taxas: `rig taxas` (kernel normal) deixou /dados/testes/rig/taxas.go com as taxas pendentes.
+        if !rates_done {
+            rates_done = true;
+            if let Ok(d) = crate::fs::read_file(RATES_GO) {
+                let pend = ua::parse_pending(&String::from_utf8_lossy(&d));
+                if !pend.is_empty() {
+                    rates_run(pend);
+                }
+            }
         }
         cycle += 1;
         crate::println!();

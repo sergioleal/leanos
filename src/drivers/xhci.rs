@@ -1112,12 +1112,13 @@ impl Xhci {
             let cap = usb_audio::find_capture(&cfg_bytes);
             match self.setup_audio(slot, &mut ep0, in_ctx, &loc, &p, cap.as_ref(), buf) {
                 Ok(()) => super::usb::log(format!(
-                    "audio: saida ativa ({} canais, {} bits, EP {:#04x} {} B, feedback EP {:#04x}), 48000 Hz; entrada: {}",
+                    "audio: saida ativa ({} canais, {} bits, EP {:#04x} {} B, feedback EP {:#04x}), {} Hz; entrada: {}",
                     p.channels,
                     p.bits,
                     p.out_ep,
                     p.out_mps,
                     p.fb_ep,
+                    usb_audio::RATE.load(core::sync::atomic::Ordering::Relaxed),
                     match cap {
                         Some(c) => format!("{} canais, EP {:#04x} {} B", c.channels, c.in_ep, c.in_mps),
                         None => String::from("nao achei"),
@@ -1125,6 +1126,7 @@ impl Xhci {
                 )),
                 Err(e) => super::usb::log(format!("audio: nao consegui ligar a saida: {e}")),
             }
+            dev.audio_info.push(format!("audio-diag: taxa em uso {} Hz; taxas aceitas pelo clock: {}", usb_audio::RATE.load(core::sync::atomic::Ordering::Relaxed), usb_audio::rates_text()));
         }
         let is_deck = vid == deck_d6::VID && pid == deck_d6::PID;
         if is_deck && hid_ifaces.iter().any(|h| h.in_ep.is_some()) {
@@ -1210,12 +1212,46 @@ impl Xhci {
         if loc.speed != SPEED_HIGH {
             return Err(format!("so high-speed por enquanto (este e {})", speed_name(loc.speed)));
         }
-        let rate: u32 = 48000;
+        // GET_RANGE do clock (CS_SAM_FREQ_CONTROL = 1, bRequest RANGE = 2): as taxas que o aparelho declara. Primeiro 2 bytes
+        // (quantas faixas), depois a resposta inteira. So le: nao muda nada no aparelho.
+        let idx = ((p.clock as u16) << 8) | p.ac_iface as u16;
+        let ranges: Vec<(u32, u32, u32)> = if self.control(slot, ep0, 0xA1, 0x02, 0x0100, idx, buf, 2).is_ok() {
+            let n = unsafe { read_volatile(buf as *const u16) } as usize;
+            if n == 0 || n > 16 {
+                Vec::new()
+            } else {
+                let len = 2 + 12 * n;
+                match self.control(slot, ep0, 0xA1, 0x02, 0x0100, idx, buf, len as u16) {
+                    Ok(()) => {
+                        let bytes: Vec<u8> = (0..len).map(|i| unsafe { read_volatile((buf + i) as *const u8) }).collect();
+                        usb_audio::parse_range(&bytes)
+                    }
+                    Err(_) => Vec::new(),
+                }
+            }
+        } else {
+            Vec::new()
+        };
+        usb_audio::RATES.lock(|r| *r = ranges.clone());
+        super::usb::log(format!("audio-diag: taxas aceitas pelo clock: {}", usb_audio::rates_text()));
+        // Taxa: 48 kHz por padrao. SO NO KERNEL-RIG (feature rig_kernel) o arquivo /dados/testes/rig/audio.cfg ("rate=96000")
+        // escolhe outra no boot; o kernel normal sempre usa 48 kHz.
+        let mut rate: u32 = 48000;
+        #[cfg(feature = "rig_kernel")]
+        if let Some(want) = crate::fs::read_file("/dados/testes/rig/audio.cfg").ok().and_then(|d| usb_audio::requested_rate(&String::from_utf8_lossy(&d))) {
+            let per_packet = (want as usize).div_ceil(8000);
+            let fits = per_packet <= p.out_mps as usize / (p.channels.max(1) as usize * 4) && per_packet <= 32 && cap.map_or(true, |c| per_packet <= c.in_mps as usize / (c.channels.max(1) as usize * 4));
+            if (ranges.is_empty() || usb_audio::range_accepts(&ranges, want)) && fits {
+                rate = want;
+                super::usb::log(format!("audio: taxa {want} Hz pedida em /dados/testes/rig/audio.cfg ({per_packet} amostras por pacote de 125 us)"));
+            } else {
+                super::usb::log(format!("audio: taxa {want} Hz pedida mas NAO serve (clock ou tamanho de pacote): ficando em 48000 Hz"));
+            }
+        }
         for (i, b) in rate.to_le_bytes().iter().enumerate() {
             unsafe { write_volatile((buf + i) as *mut u8, *b) };
         }
-        // SET_CUR da frequencia (CS_SAM_FREQ_CONTROL = 1) na fonte de clock; GET_CUR para conferir.
-        let idx = ((p.clock as u16) << 8) | p.ac_iface as u16;
+        // SET_CUR da frequencia na fonte de clock; GET_CUR para conferir.
         self.control(slot, ep0, 0x21, 0x01, 0x0100, idx, buf, 4).map_err(|e| format!("SET_CUR da taxa: {e}"))?;
         unsafe { core::ptr::write_bytes(buf as *mut u8, 0, 4) };
         self.control(slot, ep0, 0xA1, 0x01, 0x0100, idx, buf, 4).map_err(|e| format!("GET_CUR da taxa: {e}"))?;
@@ -1266,7 +1302,7 @@ impl Xhci {
         let slot_len = (p.out_mps as usize + 63) & !63;
         let out_buf = dma::alloc(AUDIO_OUT_RING * slot_len, 64);
         let fb_buf = dma::alloc(AUDIO_FB_RING * FB_SLOT, 64);
-        let nominal = (rate << 16) / 8000;
+        let nominal = (((rate as u64) << 16) / 8000) as u32; // u64: rate << 16 estoura u32 acima de 65535 Hz
         // Anel de eventos proprio do audio (interrupter 1): ERSTSZ, ERDP e por ultimo ERSTBA.
         let ev_base = dma::alloc(AUDIO_EVT_RING * 16, 64);
         let erst = dma::alloc(16, 64);

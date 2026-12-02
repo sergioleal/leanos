@@ -1103,6 +1103,10 @@ fn selftest(out: &str, extra: &[String]) {
         let mut ib = vec![0u8; 2048];
         let info = ulib::audio_info(&mut ib).to_string();
         let _ = ulib::fs::write(&join(out, "audio-info.txt"), info.as_bytes());
+        match accepted_rates(&info) {
+            Some(v) => r.info("taxas_aceitas", &format!("{v:?} Hz (em uso: {} Hz)", current_rate(&info).unwrap_or(0))),
+            None => r.info("taxas_aceitas", "desconhecidas (GET_RANGE do clock nao respondeu)"),
+        }
         r.check("audio_ativo", !info.contains("nenhuma interface"), "aparelho presente mas a saida nao ficou ativa (veja audio-info.txt)");
         if !info.contains("nenhuma interface") {
             let num = |key: &str| {
@@ -1175,6 +1179,66 @@ fn selftest(out: &str, extra: &[String]) {
     println!("fim.");
 }
 
+// ---- taxas de amostragem (docs/AUDIO.md §10) ---------------------------------------------------
+
+const TAXAS_DIR: &str = "/dados/testes/rig";
+
+/// Taxas que o clock do aparelho declara (do `audio info`): so os numeros padrao, em ordem. `None` = sem aparelho/sem dado.
+fn accepted_rates(info: &str) -> Option<Vec<u32>> {
+    let line = info.lines().find(|l| l.contains("taxas aceitas pelo clock:"))?;
+    let after = line.split("clock:").nth(1)?.trim();
+    let list = after.split('(').next().unwrap_or("");
+    let v: Vec<u32> = list.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+    if v.is_empty() { None } else { Some(v) }
+}
+
+/// Taxa em uso da saida ("audio: saida ativa a N Hz"), se houver.
+fn current_rate(info: &str) -> Option<u32> {
+    let i = info.find("saida ativa a ")?;
+    info[i + "saida ativa a ".len()..].split_whitespace().next()?.parse().ok()
+}
+
+/// `rig taxas`: prepara a medida de todas as taxas aceitas. O kernel NORMAL fica sempre em 48 kHz; quem muda a taxa e mede
+/// e o KERNEL-RIG (reinicia uma vez por taxa). Aqui so se grava o plano em /dados/testes/rig. `rig taxas limpa` cancela.
+fn taxas(limpa: bool) {
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(TAXAS_DIR);
+    let go = format!("{TAXAS_DIR}/taxas.go");
+    let cfg = format!("{TAXAS_DIR}/audio.cfg");
+    if limpa {
+        ulib::fs::remove(&go);
+        ulib::fs::remove(&cfg);
+        println!("rig taxas: plano cancelado (taxas.go e audio.cfg removidos); o proximo boot volta a 48 kHz");
+        return;
+    }
+    let mut ib = vec![0u8; 4096];
+    let info = ulib::audio_info(&mut ib).to_string();
+    let Some(rates) = accepted_rates(&info) else {
+        println!("INFO taxas: sem aparelho de audio USB ativo (ou o clock nao declarou as taxas): nada a preparar");
+        return;
+    };
+    println!("rig taxas: o aparelho aceita: {rates:?} Hz");
+    let pend: Vec<u32> = rates.iter().copied().filter(|r| matches!(*r, 44100 | 48000 | 88200 | 96000 | 176400 | 192000)).collect();
+    if pend.is_empty() {
+        println!("INFO taxas: nenhuma taxa de 44,1 a 192 kHz declarada");
+        return;
+    }
+    let mut state = String::from("pendentes:");
+    for r in &pend {
+        state.push_str(&format!(" {r}"));
+    }
+    state.push('\n');
+    let header = format!("# taxas medidas pelo kernel-rig (uma por boot); plano: {pend:?}\n");
+    let ok = ulib::fs::write(&go, state.as_bytes()) && ulib::fs::write(&cfg, format!("rate={}\n", pend[0]).as_bytes()) && ulib::fs::write(&format!("{TAXAS_DIR}/taxas.txt"), header.as_bytes());
+    if !ok {
+        println!("FALHA taxas: nao consegui gravar o plano em {TAXAS_DIR}");
+        return;
+    }
+    println!("OK taxas_plano: {pend:?} Hz gravado em {TAXAS_DIR}/taxas.go (primeira taxa: {} Hz)", pend[0]);
+    println!("MANUAL taxas: ligue o KERNEL-RIG (config-rig.txt) com a Quantum e o cabo Main 1 -> entrada 1; ele mede cada taxa sozinho e reinicia ate acabar");
+    println!("MANUAL taxas: depois colha {TAXAS_DIR}/taxas.txt e volte o config-normal.txt (o kernel normal ignora a taxa pedida e fica em 48 kHz)");
+}
+
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.
 fn spin(secs: u64) {
     let end = ulib::uptime_ms() + secs * 1000;
@@ -1189,6 +1253,7 @@ fn spin(secs: u64) {
 fn main() {
     let mut sim_mode = false;
     let mut selftest_mode = false;
+    let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
@@ -1207,6 +1272,10 @@ fn main() {
             spin_secs = t.parse().ok();
         } else if t == "sim" {
             sim_mode = true;
+        } else if t == "taxas" {
+            taxas_mode = Some(false);
+        } else if t == "limpa" && taxas_mode.is_some() {
+            taxas_mode = Some(true);
         } else if t == "selftest" {
             selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("n=") {
@@ -1236,6 +1305,10 @@ fn main() {
         jitter(s.clamp(1, 60));
         return;
     }
+    if let Some(limpa) = taxas_mode {
+        taxas(limpa);
+        return;
+    }
     if selftest_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
         selftest(&out, &positional[1.min(positional.len())..]);
@@ -1258,6 +1331,16 @@ fn main() {
                 }
                 ulib::sleep(4000);
                 return;
+            }
+            {
+                let mut ib = vec![0u8; 4096];
+                if let Some(rt) = current_rate(ulib::audio_info(&mut ib)) {
+                    if rt != 48000 {
+                        println!("rig: a interface esta a {rt} Hz e o rig so processa 48000 Hz (o kernel normal sempre usa 48 kHz)");
+                        ulib::sleep(4000);
+                        return;
+                    }
+                }
             }
             let mut rig = Rig::new(&dir, l, lat_us);
             rig.load_presets();
