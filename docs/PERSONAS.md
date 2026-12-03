@@ -25,8 +25,8 @@ uma linha, prova só medida, passos em verbos (ver, entender, fazer, aprofundar)
 |---|---|---|
 | Ida e volta de áudio (loopback, cabo Main 1 → entrada 1) com a PreSonus Quantum ES 2, USB, num Pi 500 | entre 1,5 e 2 ms; patamares entre partidas 1,51 / 1,64 / 1,76 ms | `AUDIO.md` §19, §22, §25 |
 | Teste de resistência | 2 execuções de 30 min, 0 perdas, 0 erros, 0 underruns; P99,9 em 2000 µs ("no limite, não abaixo") | `AUDIO.md` §22.2 |
-| Custo do NAM por bloco de 64 amostras | NAM Full ≈ 68 µs, NAM Lite ≈ 24 µs; orçamento de 125 µs por pacote USB | `RIG.md` §5, `AUDIO.md` §9 |
-| IR no mesmo bloco | caixa de 4 mil taps ≈ 10 µs; sala de 2 s ≈ 9 µs | `RIG.md` §5 |
+| Custo do NAM por bloco de 64 amostras | NAM Full ≈ 68 µs, NAM Lite ≈ 24 µs; orçamento de 125 µs por pacote USB | `RIG.md` §4 (item 5), `AUDIO.md` §9 |
+| IR no mesmo bloco | caixa de 4 mil taps ≈ 10 µs; sala de 2 s ≈ 9 µs | `RIG.md` §4 (item 5) |
 | NAM e IR como plugins LOPS | saída igual bit a bit em 600 blocos; sobrecusto ≈ +0,9% | `PLUGINS.md` P3 |
 | Fases 1 a 8 do kernel | rodam no Pi 500 real | `PLAN.md` |
 
