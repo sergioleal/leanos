@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baixa latência — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../zero/">Do zero</a><a href="../latencia/" class="on">Baixa latência</a><a href="../aberto/">Aberto</a><a href="../trilhas/">Trilhas</a><a href="../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../">Início</a><span>/</span><a href="../latencia/">Baixa latência</a>
+      <ol class="steps4"><li class="cur"><a href="../latencia/"><b>1</b> Visão geral</a></li><li><a href="../latencia/como-funciona/"><b>2</b> Como funciona</a></li><li><a href="../latencia/medidas/"><b>3</b> Medições e dados</a></li><li><a href="../docs/#latencia"><b>4</b> Docs e código</a></li></ol></div>
+<main class="wrap page">
+
+
+<h1>Foco em baixa latência</h1>
+<p class="lead">Áudio ao vivo não perdoa atraso. O LeanOS põe a thread de áudio sozinha em um núcleo e fala USB direto com a interface, sem pilha de sistema no meio.</p>
+<div class="stats">
+  <div><b>1,56 ms</b><span>ida e volta sob carga, medida dentro da thread de áudio <span class="tag m">medido</span></span></div>
+  <div><b>1,71 ms</b><span>ida e volta sem carga, medida por um programa <span class="tag m">medido</span></span></div>
+  <div><b>0 perdas</b><span>em dois testes de 30 min, 9002 cliques cada <span class="tag m">medido</span></span></div>
+</div>
+<p class="note">A ida e volta é do som saindo da interface por cabo e voltando à entrada. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>
+<h2>E além do áudio?</h2>
+<p>As mesmas ideias (um núcleo reservado, nada entre o programa e o dispositivo) servem para vídeo, robótica e outras tarefas de tempo real. <b>Isso é direção, não resultado:</b> por enquanto só o áudio tem medição.</p>
+<p class="next"><a class="btn" href="../latencia/como-funciona/">Como funciona →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>

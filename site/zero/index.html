@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do zero, para hardware pequeno — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../zero/" class="on">Do zero</a><a href="../latencia/">Baixa latência</a><a href="../aberto/">Aberto</a><a href="../trilhas/">Trilhas</a><a href="../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../">Início</a><span>/</span><a href="../zero/">Do zero, para hardware pequeno</a>
+      <ol class="steps4"><li class="cur"><a href="../zero/"><b>1</b> Visão geral</a></li><li><a href="../zero/como-funciona/"><b>2</b> Como funciona</a></li><li><a href="../zero/medidas/"><b>3</b> Medições e dados</a></li><li><a href="../docs/#zero"><b>4</b> Docs e código</a></li></ol></div>
+<main class="wrap page">
+
+
+<h1>Feito do zero, para hardware pequeno</h1>
+<p class="lead">Quase todo sistema moderno herda décadas de código. O LeanOS faz o contrário: um kernel escrito em Rust, só com o que o Raspberry Pi 500 precisa, sem Linux, sem U-Boot e sem UEFI.</p>
+<div class="grid">
+  <article class="card"><h3>Sem herança</h3><p>O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, interrupções, quatro núcleos, cartão SD, USB e teclado.</p></article>
+  <article class="card"><h3>Pequeno de propósito</h3><p>Kernel monolítico simples, em modo texto, com shell e programas em Rust. Cabe na cabeça de uma pessoa.</p></article>
+  <article class="card"><h3>Roda no hardware real</h3><p>As 8 fases do Release 1 foram testadas no Pi 500, não só no emulador. <span class="tag m">medido</span></p></article>
+</div>
+<p class="next"><a class="btn" href="../zero/como-funciona/">Como funciona →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>

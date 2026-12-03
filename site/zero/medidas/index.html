@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do zero: medições e status — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../../zero/" class="on">Do zero</a><a href="../../latencia/">Baixa latência</a><a href="../../aberto/">Aberto</a><a href="../../trilhas/">Trilhas</a><a href="../../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../../">Início</a><span>/</span><a href="../../zero/">Do zero, para hardware pequeno</a>
+      <ol class="steps4"><li><a href="../../zero/"><b>1</b> Visão geral</a></li><li><a href="../../zero/como-funciona/"><b>2</b> Como funciona</a></li><li class="cur"><a href="../../zero/medidas/"><b>3</b> Medições e dados</a></li><li><a href="../../docs/#zero"><b>4</b> Docs e código</a></li></ol></div>
+<main class="wrap page">
+<p class="draft">Esboço: esta camada ainda será aprofundada. O que está escrito já é verificável.</p>
+
+<h1>Medições e status</h1>
+<p class="lead">O que foi confirmado no Pi 500 real, fase por fase, e uma medição curiosa.</p>
+<table><thead><tr><th>Fase</th><th>Situação</th><th>Testado em</th></tr></thead><tbody>
+<tr><td>1. Boot + HDMI</td><td>pronta</td><td>QEMU raspi4b e Pi 500</td></tr>
+<tr><td>2. Exceções, GIC, timer</td><td>pronta</td><td>QEMU raspi4b e Pi 500</td></tr>
+<tr><td>3. Memória</td><td>pronta (sem <i>higher half</i>)</td><td>QEMU raspi4b e Pi 500</td></tr>
+<tr><td>4. Processos</td><td>pronta</td><td>QEMU raspi4b e Pi 500</td></tr>
+<tr><td>5. Multicore</td><td>pronta</td><td>QEMU e Pi 500 (PSCI)</td></tr>
+<tr><td>6. Cartão SD e FAT32</td><td>pronta; escrita foi sendo adicionada depois</td><td>QEMU raspi4b e Pi 500</td></tr>
+<tr><td>7. Teclado USB</td><td>pronta</td><td>QEMU virt e Pi 500</td></tr>
+<tr><td>8. Shell e userland</td><td>pronta</td><td>QEMU virt e Pi 500</td></tr></tbody></table>
+<p class="note">Fonte: <a href="https://github.com/sergioleal/leanos/blob/main/PLAN.md">PLAN.md</a>, status de 2026-11-28 (Release 1 completo).</p>
+<h2>Cache faz diferença</h2>
+<p>No Pi real, o mesmo laço de leitura levou 183.834 µs sem cache e 438 µs com MMU e cache ligados, cerca de 420 vezes mais rápido. <span class="tag m">medido</span></p>
+<p class="next"><a class="btn" href="../../docs/#zero">Docs e código →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>

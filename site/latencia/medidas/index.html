@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baixa latência: medições — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../../zero/">Do zero</a><a href="../../latencia/" class="on">Baixa latência</a><a href="../../aberto/">Aberto</a><a href="../../trilhas/">Trilhas</a><a href="../../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../../">Início</a><span>/</span><a href="../../latencia/">Baixa latência</a>
+      <ol class="steps4"><li><a href="../../latencia/"><b>1</b> Visão geral</a></li><li><a href="../../latencia/como-funciona/"><b>2</b> Como funciona</a></li><li class="cur"><a href="../../latencia/medidas/"><b>3</b> Medições e dados</a></li><li><a href="../../docs/#latencia"><b>4</b> Docs e código</a></li></ol></div>
+<main class="wrap page">
+
+
+<h1>Medições e metas</h1>
+<p class="lead">Cada linha diz se o número foi medido, estimado ou é só uma meta. Interface usada nos testes: Quantum ES 2, no Pi 500.</p>
+<h2>Evolução da ida e volta (mediana)</h2>
+<table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
+<tr><td>Original (lead 2,5 ms)</td><td><b>3,98 ms</b> <span class="tag m">medido</span></td><td>programa de usuário (<code>audio lat</code>)</td></tr>
+<tr><td>Modo tardio</td><td><b>2,08 ms</b> <span class="tag m">medido</span></td><td>programa de usuário (<code>rig lead</code>)</td></tr>
+<tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> <span class="tag m">medido</span></td><td>programa de usuário</td></tr>
+<tr><td>Sob carga</td><td><b>1,56 ms</b> <span class="tag m">medido</span></td><td>dentro da thread de áudio</td></tr></tbody></table>
+<p class="note">As duas últimas linhas usam pontos de medição diferentes e cargas diferentes; a diferença de 0,15 ms (cerca de um pacote) não dá para atribuir só ao instrumento. Detalhes em <a href="https://github.com/sergioleal/leanos/blob/main/docs/AUDIO.md">AUDIO.md</a> §19 e §22.</p>
+<h2>Teste de resistência (<code>rig soak</code>, 30 minutos)</h2>
+<table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>Lead</td><td>125 µs (1 pacote) <span class="tag m">medido</span></td></tr>
+<tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms <span class="tag m">medido</span></td></tr>
+<tr><td>Jitter dentro de um minuto</td><td>116 µs <span class="tag m">medido</span></td></tr>
+<tr><td>Perdas, erros e underruns</td><td>0 em duas execuções de 30 min <span class="tag m">medido</span></td></tr>
+<tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo <span class="tag m">medido</span></td></tr></tbody></table>
+<h2>O que ainda é estimativa ou meta</h2>
+<table><thead><tr><th>Item</th><th>Valor</th><th></th></tr></thead><tbody>
+<tr><td>Parte do hardware da interface (conversores e buffers)</td><td>~1,5 ms por extrapolação (faixa 1,4 a 1,65)</td><td><span class="tag e">estimado</span></td></tr>
+<tr><td>Custo do NAM por bloco de 64 amostras (modelo "mesa")</td><td>~91 µs, para um orçamento de 125 µs por pacote</td><td><span class="tag m">medido</span></td></tr>
+<tr><td>Loopback completo</td><td>≤ 2,5 ms</td><td><span class="tag g">meta</span></td></tr>
+<tr><td>Guitarra → fone, bloco de 16 a 32</td><td>≤ 3 ms</td><td><span class="tag g">meta</span></td></tr></tbody></table>
+<p class="note">Vídeo e robótica: nenhuma medição ainda.</p>
+<p class="next"><a class="btn" href="../../docs/#latencia">Docs e código →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>

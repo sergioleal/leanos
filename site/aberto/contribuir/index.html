@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como contribuir — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../../zero/">Do zero</a><a href="../../latencia/">Baixa latência</a><a href="../../aberto/" class="on">Aberto</a><a href="../../trilhas/">Trilhas</a><a href="../../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../../">Início</a><span>/</span><a href="../../aberto/">Aberto e gratuito</a>
+      <ol class="steps4"><li><a href="../../aberto/"><b>1</b> Visão geral</a></li><li class="cur"><a href="../../aberto/contribuir/"><b>2</b> Como contribuir</a></li><li><a href="../../zero/medidas/"><b>3</b> Status das fases</a></li><li><a href="https://github.com/sergioleal/leanos"><b>4</b> Código</a></li></ol></div>
+<main class="wrap page">
+
+
+<h1>Como contribuir</h1>
+<p class="lead">Windows + PowerShell, com <code>rustup</code> instalado. O <code>rust-toolchain.toml</code> baixa o Rust e o alvo AArch64 sozinho.</p>
+<div class="steps">
+  <div><h3>1 · Compilar</h3><pre>git clone https://github.com/sergioleal/leanos.git
+cd leanos
+.\scripts\build.ps1</pre><p class="note">Gera <code>out\leanos.img</code> para o Pi 500.</p></div>
+<div><h3>2 · Rodar no QEMU</h3><pre>winget install SoftwareFreedomConservancy.QEMU</pre><p class="note">As instruções de execução (placas <code>raspi4b</code> e <code>virt</code>) estão no <a href="https://github.com/sergioleal/leanos/blob/main/README.md">README</a>.</p></div>
+<div><h3>3 · Montar o cartão</h3><pre>.\scripts\sd-stage.ps1 -Build</pre><p class="note">Monta a imagem em <code>out\sdroot</code>. Gravar no cartão é outro script e sempre pede confirmação.</p></div>
+</div>
+<h2>Regras da casa</h2>
+<ul class="list">
+<li>Nomes de arquivo e caminhos do sistema em minúsculas (o FAT32 do kernel diferencia a caixa).</li>
+<li>Todo app em <code>user/src/bin</code> precisa de uma linha em <code>user/app_icons.txt</code>.</li>
+<li>Comentários e documentação em português.</li>
+</ul>
+<p class="next"><a class="btn" href="../../zero/medidas/">Status das fases →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>

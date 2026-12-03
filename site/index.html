@@ -3,97 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LeanOS — um sistema operacional do zero para o Raspberry Pi 500</title>
-<meta name="description" content="LeanOS: kernel monolítico em Rust que roda direto no hardware do Raspberry Pi 500, sem Linux, sem U-Boot, sem UEFI. Feito para aprender e, no Release 2, para áudio e MIDI.">
-<meta property="og:title" content="LeanOS">
-<meta property="og:description" content="Um SO do zero em Rust para o Raspberry Pi 500.">
-<meta property="og:url" content="https://leanos.dev/">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<title>Um sistema operacional do zero — LeanOS</title>
+<meta name="description" content="Kernel em Rust para o Raspberry Pi 500: feito do zero, focado em baixa latência, aberto e gratuito.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header class="nav">
-  <div class="wrap nav-in">
-    <a class="logo" href="#"><span class="dot"></span>LeanOS</a>
-    <nav>
-      <a href="#fases">Fases</a>
-      <a href="#hardware">Hardware</a>
-      <a href="#audio">Áudio</a>
-      <a href="#comecar">Começar</a>
-      <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a>
-    </nav>
-  </div>
-</header>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="./"><span class="dot"></span>LeanOS</a>
+  <nav><a href="./zero/">Do zero</a><a href="./latencia/">Baixa latência</a><a href="./aberto/">Aberto</a><a href="./trilhas/">Trilhas</a><a href="./docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
 
-<main>
-<section class="hero wrap">
-  <p class="kicker">kernel em Rust · bare metal · Raspberry Pi 500</p>
-  <h1>Um sistema operacional<br>escrito <em>do zero</em>.</h1>
-  <p class="lead">Sem Linux, sem U-Boot, sem UEFI. O LeanOS é um kernel monolítico simples, em modo texto, que o firmware do Pi carrega e que fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado.</p>
-  <div class="cta">
-    <a class="btn" href="#comecar">Rodar no QEMU</a>
-    <a class="btn ghost" href="https://github.com/sergioleal/leanos">Ver o código</a>
-  </div>
-  <pre class="term" aria-label="Exemplo de terminal"><span class="p">PS&gt;</span> .\scripts\build.ps1
-<span class="ok">ok</span>  kernel8.img  (aarch64-unknown-none)
-<span class="p">PS&gt;</span> .\scripts\sd-stage.ps1 -Build
-<span class="ok">ok</span>  out\sdroot pronta · pacote #0012</pre>
+<main class="wrap page">
+
+
+<section class="hero">
+  <p class="kicker">kernel em Rust · Raspberry Pi 500</p>
+  <h1>Um sistema operacional <em>do zero</em>, para tempo real.</h1>
+  <p class="lead">O LeanOS é um kernel próprio que roda direto no hardware do Raspberry Pi 500, sem Linux por baixo. Escolha o que te interessa e vá se aprofundando, camada por camada.</p>
 </section>
-
-<section class="wrap" id="fases">
-  <h2>Do boot ao shell</h2>
-  <p class="sub">As oito fases do Release 1 rodam no Pi 500 de verdade, não só no emulador.</p>
-  <div class="grid">
-    <article class="card"><span class="n">1</span><h3>Boot + HDMI</h3><p>Framebuffer pelo mailbox, texto na tela. Aprendemos que o firmware entrega 16 bpp por padrão e o kernel passou a perguntar a profundidade real.</p></article>
-    <article class="card"><span class="n">2</span><h3>Exceções, GIC, timer</h3><p>Vetores de exceção e interrupções com o GIC-400 do BCM2712.</p></article>
-    <article class="card"><span class="n">3</span><h3>Memória</h3><p>DTB, alocador de frames, MMU e heap. Os 8 GB do Pi são lidos do device tree.</p></article>
-    <article class="card"><span class="n">4</span><h3>Processos</h3><p>Threads, programas em EL0, syscalls e carregador ELF.</p></article>
-    <article class="card"><span class="n">5</span><h3>Multicore</h3><p>Os quatro núcleos ligados por PSCI no hardware real.</p></article>
-    <article class="card"><span class="n">6</span><h3>Cartão SD + FAT32</h3><p>SDHCI próprio, FAT32 com nomes longos (VFAT) e caminhos minúsculos, como no Unix.</p></article>
-    <article class="card"><span class="n">7</span><h3>Teclado USB</h3><p>Kernel configura sozinho o PCIe e o RP1, e fala xHCI com o teclado interno do Pi 500.</p></article>
-    <article class="card"><span class="n">8</span><h3>Shell e userland</h3><p>Shell, utilitários e apps em Rust, com bibliotecas compartilhadas carregadas do cartão.</p></article>
+<section class="doors">
+  <a class="door" href="./zero/"><span class="n">1</span><h3>Do zero, para hardware pequeno</h3><p>Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.</p><span class="go">Começar por aqui →</span></a>
+  <a class="door" href="./latencia/"><span class="n">2</span><h3>Baixa latência</h3><p>Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta de áudio medida em 1,56 a 1,71 ms; o DSP vem em etapas.</p><span class="go">Começar por aqui →</span></a>
+  <a class="door" href="./aberto/"><span class="n">3</span><h3>Aberto e gratuito</h3><p>Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.</p><span class="go">Começar por aqui →</span></a>
+</section>
+<section class="layers">
+  <h2>Como o site está organizado</h2>
+  <ol class="legend">
+    <li><b>1</b> Visão geral<br><span>em linguagem simples</span></li>
+    <li><b>2</b> Como funciona<br><span>a ideia por dentro</span></li>
+    <li><b>3</b> Medições e dados<br><span>o que foi medido e o que é meta</span></li>
+    <li><b>4</b> Docs e código<br><span>os documentos técnicos reais</span></li>
+  </ol>
+</section>
+<section>
+  <h2>Ou comece pelo seu perfil</h2>
+  <div class="chips">
+    <a href="./trilhas/#audio">🎸 Áudio e música</a>
+    <a href="./trilhas/#video">🎬 Vídeo</a>
+    <a href="./trilhas/#robotica">🤖 Robótica</a>
+    <a href="./trilhas/#kernel">🧠 Entender o kernel</a>
+    <a href="./trilhas/#contribuir">🤝 Contribuir</a>
   </div>
 </section>
-
-<section class="wrap split" id="hardware">
-  <div>
-    <h2>Três placas, um código</h2>
-    <p>O mesmo código compila para o alvo real e para dois modelos de QEMU. Isso permite desenvolver no Windows e só então levar ao Pi.</p>
-  </div>
-  <table>
-    <thead><tr><th>Placa</th><th>Para quê</th></tr></thead>
-    <tbody>
-      <tr><td>Raspberry Pi 500</td><td>O alvo real</td></tr>
-      <tr><td>QEMU <code>raspi4b</code></td><td>Mailbox, SDHCI, spin table</td></tr>
-      <tr><td>QEMU <code>virt</code></td><td>PCIe, xHCI, teclado USB</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<section class="wrap" id="audio">
-  <div class="band">
-    <p class="kicker">Release 2</p>
-    <h2>Um equipamento de áudio e MIDI</h2>
-    <p>O próximo passo é transformar o Pi 500 em um processador de áudio de baixa latência: interface USB, MIDI, e uma cadeia de plugins (ganho, modelos NAM, respostas de impulso) rodando em núcleos dedicados, medida etapa por etapa. O plano de cada peça está em <code>docs/AUDIO.md</code>, <code>docs/RIG.md</code> e <code>docs/PLUGINS.md</code>.</p>
-  </div>
-</section>
-
-<section class="wrap" id="comecar">
-  <h2>Começar</h2>
-  <p class="sub">Windows + PowerShell, toolchain Rust fixada em <code>rust-toolchain.toml</code>.</p>
-  <div class="steps">
-    <div><h3>1 · Compilar</h3><pre>.\scripts\build.ps1</pre></div>
-    <div><h3>2 · Montar a imagem do cartão</h3><pre>.\scripts\sd-stage.ps1 -Build</pre></div>
-    <div><h3>3 · Gravar no cartão</h3><pre>.\scripts\sd-install.ps1 -Drive D: -DryRun</pre><p class="note">Use <code>-DryRun</code> antes para ver o que muda.</p></div>
+<section>
+  <h2>Em números</h2>
+  <p class="sub">Cada número diz se foi medido ou se é só uma meta. O quadro completo está na camada 3 da baixa latência.</p>
+  <div class="stats">
+    <div><b>1,56–1,71 ms</b><span>ida e volta de áudio, saída → entrada por cabo <span class="tag m">medido</span></span></div>
+    <div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real <span class="tag m">medido</span></span></div>
+    <div><b>≤ 2,5 ms</b><span>meta do loopback completo <span class="tag g">meta</span></span></div>
   </div>
 </section>
 </main>
-
-<footer>
-  <div class="wrap foot">
-    <span>© LeanOS · <a href="https://leanos.dev">leanos.dev</a></span>
-    <a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a>
-  </div>
-</footer>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="./aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
 </body>
 </html>

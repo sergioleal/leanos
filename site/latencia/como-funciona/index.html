@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baixa latência: como funciona — LeanOS</title>
+<meta name="description" content="LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="logo" href="../../"><span class="dot"></span>LeanOS</a>
+  <nav><a href="../../zero/">Do zero</a><a href="../../latencia/" class="on">Baixa latência</a><a href="../../aberto/">Aberto</a><a href="../../trilhas/">Trilhas</a><a href="../../docs/">Docs</a>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+</div></header>
+<div class="wrap crumbs"><a href="../../">Início</a><span>/</span><a href="../../latencia/">Baixa latência</a>
+      <ol class="steps4"><li><a href="../../latencia/"><b>1</b> Visão geral</a></li><li class="cur"><a href="../../latencia/como-funciona/"><b>2</b> Como funciona</a></li><li><a href="../../latencia/medidas/"><b>3</b> Medições e dados</a></li><li><a href="../../docs/#latencia"><b>4</b> Docs e código</a></li></ol></div>
+<main class="wrap page">
+<p class="draft">Esboço: esta camada ainda será aprofundada. O que está escrito já é verificável.</p>
+
+<h1>Como funciona</h1>
+<h2>O caminho do som</h2>
+<p>O programa escreve amostras numa fila de PCM. O driver xHCI do kernel as envia à interface USB em <b>um pacote a cada 125 µs</b> (um microquadro). A captura volta pelo mesmo caminho.</p>
+<h2>Um núcleo só para o áudio</h2>
+<p>O core 3 roda a thread de áudio, que gira sem dormir e atende o xHCI. Os outros núcleos ficam para o resto do sistema. Nos testes de carga, três núcleos ocupados com <code>rig spin</code> não afetaram o áudio. <span class="tag m">medido</span></p>
+<h2>O que é "lead"</h2>
+<p>É a fila de pacotes que o áudio espera antes de sair. Era de 2,5 ms; o modo tardio chegou a 125 µs, um pacote.</p>
+<h2>Plugins LOPS</h2>
+<p><b>LOPS</b> (Low-latency Optimized Plugin Standard) é o formato de plugin do LeanOS. Existem plugins de ganho, de resposta de impulso (IR) e de modelos NAM (Neural Amp Modeler). O <code>rig</code> toca pacotes de boards gerados no PluginBoard.</p>
+<p class="next"><a class="btn" href="../../latencia/medidas/">Medições e dados →</a></p>
+</main>
+<footer><div class="wrap foot">
+  <span>LeanOS · <a href="../../aberto/">Apache License 2.0</a></span>
+  <span><a href="https://github.com/sergioleal/leanos">github.com/sergioleal/leanos</a></span>
+</div></footer>
+</body>
+</html>
