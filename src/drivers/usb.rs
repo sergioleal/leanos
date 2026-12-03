@@ -155,11 +155,16 @@ pub extern "C" fn poll_thread(_: usize) {
     loop {
         let restart_kind = super::usb_audio::RESTART_REQ.swap(0, core::sync::atomic::Ordering::Relaxed); // 1 = reset da porta, 2 = reinicio leve
         let restart = restart_kind != 0;
+        let t_req = crate::arch::timer::uptime_us();
+        if restart {
+            super::xhci::audio_hold(true); // a thread de audio solta a trava AUDIO enquanto reiniciamos
+        }
         CONTROLLERS.lock(|c| {
             for x in c.iter_mut() {
                 // pedido do `rig soak_inicios`: reinicia o fluxo de audio (reset real da porta + enumeracao de novo)
                 if restart && x.has_audio_stream() {
                     let t0 = crate::arch::timer::uptime_us();
+                    super::usb_audio::RESTART_WAIT_US.store((t0 - t_req) as u32, core::sync::atomic::Ordering::Relaxed);
                     match if restart_kind == 1 { x.restart_audio() } else { x.restart_audio_light() } {
                         Ok(()) => {
                             super::usb_audio::RESTART_OK.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
@@ -179,6 +184,9 @@ pub extern "C" fn poll_thread(_: usize) {
                 x.deck_flush(8);
             }
         });
+        if restart {
+            super::xhci::audio_hold(false);
+        }
         #[cfg(feature = "demo_deck")]
         super::deck_d6::demo_flush();
         super::deck_d6::keepalive_tick(crate::arch::timer::uptime_us());

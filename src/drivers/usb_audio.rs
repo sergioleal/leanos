@@ -751,6 +751,8 @@ pub static RESTART_FAIL: AtomicU32 = AtomicU32::new(0);
 /// Duracao (ms) do ultimo reinicio.
 /// Etapa do reinicio em curso: 1 desfazendo, 2 reset da porta, 3 enumerando/setup, 4 pronto, 0 nenhum (aparece no `rig inicios` se travar).
 pub static RESTART_STEP: AtomicU32 = AtomicU32::new(0);
+/// Quanto a poll_thread esperou (us) desde o pedido ate pegar a trava do audio no ultimo reinicio.
+pub static RESTART_WAIT_US: AtomicU32 = AtomicU32::new(0);
 pub static RESTART_MS: AtomicU32 = AtomicU32::new(0);
 pub static MFINDEX_ADDR: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 

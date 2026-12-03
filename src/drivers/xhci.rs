@@ -288,7 +288,19 @@ const AUDIO_EVT_RING: usize = 1024;
 static AUDIO: SpinLock<Option<AudioStream>> = SpinLock::new(None);
 
 /// Uma volta de servico do audio (anel de eventos 1 + alimentar a saida). `true` se houve evento.
+/// Pedido da poll_thread para a thread de audio PARAR de pegar a trava `AUDIO` durante um reinicio: a trava e um spinlock sem fila
+/// e a thread de audio (laco ocupado no nucleo 3) a toma de novo logo depois de soltar, entao a poll_thread (com interrupcoes
+/// mascaradas no nucleo 0) podia ficar ~180 s sem conseguir (docs/AUDIO.md §26.1).
+static AUDIO_HOLD: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+pub fn audio_hold(on: bool) {
+    AUDIO_HOLD.store(on, core::sync::atomic::Ordering::SeqCst);
+}
+
 pub fn audio_service() -> bool {
+    if AUDIO_HOLD.load(core::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
     AUDIO.lock(|a| a.as_mut().is_some_and(|s| s.service()))
 }
 

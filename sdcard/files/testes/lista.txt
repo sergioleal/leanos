@@ -1,3 +1,3 @@
-# Plano (#0132): 12 inicios leves curtos (seg=10, settle=3, ~8 min, sem arquivos durante a tabela) e depois 6 inicios com arq=on
+# Plano (#0135): reinicio leve SEM carga primeiro (rapido) e depois COM carga (confere se a correcao da trava AUDIO tirou a espera de minutos)
+rig_inicios_semcarga limite=900
 rig_soak_inicios limite=1500
-rig_soak_inicios_arq limite=600

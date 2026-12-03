@@ -2360,7 +2360,7 @@ fn reiniciar_fluxo(porta: bool, trace: String) -> Result<(), String> {
         if kv(&s, "reinicios_ok") > ok0 && kv(&s, "pendente") == 0 && kv(&s, "ativo") == 1 {
             REST_MS.store(ulib::uptime_ms() - t0, Ordering::Relaxed);
             REST_KMS.store(kv(&s, "ultimo_ms"), Ordering::Relaxed);
-            println!("  [reinicio] concluido em {} ms (kernel {} ms)", ulib::uptime_ms() - t0, kv(&s, "ultimo_ms"));
+            println!("  [reinicio] concluido em {} ms (kernel {} ms; espera da trava do audio {} us)", ulib::uptime_ms() - t0, kv(&s, "ultimo_ms"), kv(&s, "espera_us"));
             return Ok(());
         }
     }
