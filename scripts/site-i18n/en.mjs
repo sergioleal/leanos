@@ -11,7 +11,7 @@ export default {
   ui: {
     devbar: 'Draft · not published',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
-    nav: { rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
+    nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
     also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: built from scratch, for low latency',
     descHome: 'LeanOS: an own kernel in Rust, written from scratch, that runs directly on the Raspberry Pi 500. The whole of LeanOS fits on a micro SD card.',
@@ -21,10 +21,11 @@ export default {
     l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'Own kernel, not derived from Linux or BSD: the whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it.',
   },
   home: {
+    spot: { h: 'PreSonus Quantum ES 2: 1.514 ms', lead: 'USB audio round trip on the Pi 500, measured by LeanOS, next to the values published by third parties for the same interface.', big: '1.514 ms', bigT: 'round trip, direct transport, no DSP chain; 1.639 ms plateau after restarts. Quantum ES 2, USB, loopback, 48 kHz {m}', src: 'Sources and methodology in the case study.', cta: 'Read the case study' },
     numbers: { h: 'Numbers', items: [
       { n: '1.5 to 2 ms', t: 'pure-audio round trip, Quantum ES 2, USB, loopback {m}' },
       { n: '3 to 6 µs', t: 'jitter per minute within a run, Quantum ES 2 {m}' },
-      { n: '~68 µs', t: 'NAM Full per 64-sample block; NAM Lite ~24 µs; IR ~10 µs {m}' },
+      { n: '~68 µs', t: 'NAM Full per 64-sample block on the Pi 500 (NAM A2); NAM Lite ~24 µs; 4,000-tap cabinet IR ~10 µs {m}' },
       { n: '2 × 30 min', t: 'with no drops, errors or underruns {m}' } ],
       not: 'Not measured yet: latency with NAM and IR in the chain, other interfaces, external analog latency, video and robotics.' },
     steps: { h: 'In three steps', items: [
@@ -60,7 +61,7 @@ export default {
       proof: [
         { n: '1.5 to 2 ms', t: `round trip, pure audio, ${SCOPE} {m}` },
         { n: '2 × 30 min', t: 'without a single drop, error or underrun {m}' },
-        { n: '~68 µs', t: 'cost of NAM Full per 64-sample block; cabinet IR ~10 µs {m}' },
+        { n: '~68 µs', t: 'cost of NAM A2 Full per 64-sample block on the Pi 500; 4,000-tap cabinet IR ~10 µs {m}' },
       ],
       sections: [
         { h: 'See the measurement', html: `<table><thead><tr><th>Milestone</th><th>Round trip</th></tr></thead><tbody>
@@ -88,9 +89,9 @@ export default {
       title: 'Plugins in microseconds',
       promise: 'LOPS: an audio block goes in, a block comes out, and the cost is measured on the Pi.',
       proof: [
-        { n: '~68 µs', t: 'NAM Full per 64-sample block, on the Pi 500 {m}' },
+        { n: '~68 µs', t: 'NAM Full per 64-sample block; NAM Lite ~24 µs; 4,000-tap cabinet IR ~10 µs; on the Pi 500, NAM A2 {m}' },
         { n: '600 blocks', t: 'with output bit-identical to the native code {m}' },
-        { n: '+0.9%', t: 'overhead of running NAM as a plugin (1 chain) {m}' },
+        { n: '+0.9%', t: 'overhead of running NAM as a plugin, 1 chain, on the Pi 500 {m}' },
       ],
       sections: [
         { h: 'See a whole plugin', html: `<p>The gain plugin is the smallest complete example: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. The IR and NAM plugins sit next to it.</p>` },
@@ -186,7 +187,7 @@ export default {
   pages: {
     latencia: { title: 'Audio latency', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured and what has not been yet.', html: `
 <p class="lead">The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
-<div class="stats"><div><b>1.5 to 2 ms</b><span>pure-audio round trip; plateaus between starts from 1.51 to 1.76 ms {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full per 64-sample block {m}</span></div></div>
+<div class="stats"><div><b>1.5 to 2 ms</b><span>pure-audio round trip; plateaus between starts from 1.51 to 1.76 ms {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full per 64-sample block, on the Pi 500 {m}</span></div></div>
 <h2 class="verb">From the start to today</h2>
 <table><thead><tr><th>Milestone</th><th>Round trip</th><th>How</th></tr></thead><tbody>
 <tr><td>Original (2.5 ms lead)</td><td><b>3.98 ms</b> {m}</td><td>user program</td></tr>

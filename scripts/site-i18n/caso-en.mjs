@@ -43,12 +43,12 @@ export default {
   },
   sections: [
     { h: 'The problem', html: `<p>Write samples on a Raspberry Pi 500, send them through a USB Audio Class 2 interface and read them back: main output 1 wired to input 1, in loopback. The time between writing and reading is the round trip.</p>` },
-    { h: 'What made the difference', html: `<ul class="list">
+    { h: 'What LeanOS does on this path', html: `<ul class="list">
 <li><b>Core 3 reserved.</b> Only the audio thread runs there; the rest of the system uses the other three.</li>
 <li><b>Tick off on that core</b> while the low-latency mode is on.</li>
 <li><b>Polling.</b> The thread spins on the xHCI event ring, without sleeping and without going through the scheduler.</li>
 <li><b>125 µs packets.</b> The lead is one packet, one USB microframe.</li>
-<li><b>Write aligned to the microframe.</b> The output is written right after the input packet arrives; this removed the 116 µs of phase jitter measured without the alignment.</li></ul>` },
+<li><b>Write aligned to the microframe.</b> The output is written right after the input packet arrives; this without this alignment, the measured phase jitter is 116 µs.</li></ul>` },
     { h: 'How we measure', html: `<p>Two instruments, on the same stream start. The <b>aligned click</b>: the kernel writes a short click on the microframe and measures when it comes back, on core 3. The <b>continuous signal</b>: 600 windows per minute, to compare repeatability. The offset between the two (153 to 237 µs) changes from start to start and is only reported.</p>
 <p>Result: jitter of <b>3 to 6 µs per minute</b> within a run (1 to 3 µs in 10 s windows in the start rounds). Between runs the plateau moves in <b>125 µs steps</b>: 1513 to 1763 µs, and 1888 µs once; after restarts, 1638 and 1639 µs.</p>`, steps: true },
     { h: 'Stability', html: `<p>Two <b>30-minute</b> runs with no drops, errors or underruns; P99.9 at 2000 µs, at the 2.0 ms limit and not below.</p>

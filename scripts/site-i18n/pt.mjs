@@ -11,7 +11,7 @@ export default {
   ui: {
     devbar: 'Esboço · não publicado',
     langhint: 'This site is also in English.', langhintGo: 'Read in English',
-    nav: { rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
+    nav: { caso: 'Estudo de caso', rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
     also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: feito do zero, para baixa latência',
     descHome: 'LeanOS: kernel próprio em Rust, escrito do zero, que roda direto no Raspberry Pi 500. O LeanOS inteiro cabe num cartão micro SD.',
@@ -21,10 +21,11 @@ export default {
     l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
   },
   home: {
+    spot: { h: 'PreSonus Quantum ES 2: 1,514 ms', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '1,514 ms', bigT: 'ida e volta, transporte direto, sem cadeia DSP; patamar de 1,639 ms nos reinícios. Quantum ES 2, USB, loopback, 48 kHz {m}', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
     numbers: { h: 'Números', items: [
       { n: '1,5 a 2 ms', t: 'ida e volta de áudio puro, Quantum ES 2, USB, loopback {m}' },
       { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },
-      { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras; NAM Lite ~24 µs; IR ~10 µs {m}' },
+      { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras no Pi 500 (NAM A2); NAM Lite ~24 µs; IR de caixa de 4 mil taps ~10 µs {m}' },
       { n: '2 × 30 min', t: 'sem perda, erro nem underrun {m}' } ],
       not: 'Ainda sem medida: latência com NAM e IR na cadeia, outras interfaces, latência analógica externa, vídeo e robótica.' },
     steps: { h: 'Em três passos', items: [
@@ -60,7 +61,7 @@ export default {
       proof: [
         { n: '1,5 a 2 ms', t: `ida e volta de áudio puro, ${SCOPE} {m}` },
         { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
-        { n: '~68 µs', t: 'custo do NAM Full por bloco de 64 amostras; IR de caixa ~10 µs {m}' },
+        { n: '~68 µs', t: 'custo do NAM A2 Full por bloco de 64 amostras no Pi 500; IR de caixa de 4 mil taps ~10 µs {m}' },
       ],
       sections: [
         { h: 'Veja a medição', html: `<table><thead><tr><th>Marco</th><th>Ida e volta</th></tr></thead><tbody>
@@ -88,9 +89,9 @@ export default {
       title: 'Plugins em microssegundos',
       promise: 'LOPS: um bloco de áudio entra, um bloco sai, e o custo se mede no Pi.',
       proof: [
-        { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras; NAM Lite ~24 µs; IR de caixa ~10 µs, no Pi 500 {m}' },
+        { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras; NAM Lite ~24 µs; IR de caixa de 4 mil taps ~10 µs; no Pi 500, NAM A2 {m}' },
         { n: '600 blocos', t: 'com a saída idêntica, bit a bit, ao código nativo {m}' },
-        { n: '+0,9%', t: 'sobrecusto de rodar o NAM como plugin (1 cadeia) {m}' },
+        { n: '+0,9%', t: 'sobrecusto de rodar o NAM como plugin, 1 cadeia, no Pi 500 {m}' },
       ],
       sections: [
         { h: 'Veja um plugin inteiro', html: `<p>O plugin de ganho é o menor exemplo completo: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. Os plugins de IR e NAM estão ao lado.</p>` },
@@ -186,7 +187,7 @@ export default {
   pages: {
     latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
 <p class="lead">Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
-<div class="stats"><div><b>1,5 a 2 ms</b><span>ida e volta de áudio puro; patamares entre partidas de 1,51 a 1,76 ms {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full por bloco de 64 amostras {m}</span></div></div>
+<div class="stats"><div><b>1,5 a 2 ms</b><span>ida e volta de áudio puro; patamares entre partidas de 1,51 a 1,76 ms {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
 <h2 class="verb">Do início ao estado atual</h2>
 <table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
 <tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td><td>programa de usuário</td></tr>

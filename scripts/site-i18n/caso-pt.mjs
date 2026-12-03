@@ -43,12 +43,12 @@ export default {
   },
   sections: [
     { h: 'O problema', html: `<p>Escrever amostras num Raspberry Pi 500, fazê-las passar por uma interface USB Audio Class 2 e lê-las de volta: saída principal 1 ligada à entrada 1, em loopback. O tempo entre escrever e ler é a ida e volta.</p>` },
-    { h: 'O que fez diferença', html: `<ul class="list">
-<li><b>Núcleo 3 exclusivo.</b> Só a thread de áudio roda ali; o resto do sistema usa os outros três.</li>
+    { h: 'O que o LeanOS faz neste caminho', html: `<ul class="list">
+<li><b>Núcleo 3 reservado.</b> Só a thread de áudio roda ali; o resto do sistema usa os outros três.</li>
 <li><b>Tick desligado nesse núcleo</b> enquanto o modo de baixa latência está ligado.</li>
 <li><b>Polling.</b> A thread gira sobre o anel de eventos do xHCI, sem dormir e sem passar pelo escalonador.</li>
 <li><b>Pacotes de 125 µs.</b> O lead é de um pacote, um microquadro USB.</li>
-<li><b>Escrita alinhada ao microquadro.</b> A saída é escrita logo depois de chegar o pacote de entrada; isso removeu o jitter de fase de 116 µs medido sem o alinhamento.</li></ul>` },
+<li><b>Escrita alinhada ao microquadro.</b> A saída é escrita logo depois de chegar o pacote de entrada; isso sem esse alinhamento, o jitter de fase medido é de 116 µs.</li></ul>` },
     { h: 'Como medimos', html: `<p>Dois instrumentos, no mesmo início do fluxo. O <b>clique alinhado</b>: o kernel escreve um clique curto no microquadro e mede quando ele volta, no núcleo 3. O <b>sinal contínuo</b>: janelas de 600 por minuto, para comparar repetibilidade. O deslocamento entre os dois (153 a 237 µs) muda de início para início e é só reportado.</p>
 <p>Resultado: jitter de <b>3 a 6 µs por minuto</b> dentro de uma partida (1 a 3 µs em janelas de 10 s nas rodadas de inícios). Entre partidas o patamar muda em <b>passos de 125 µs</b>: de 1513 a 1763 µs, e 1888 µs em um caso; nos reinícios, 1638 e 1639 µs.</p>`, steps: true },
     { h: 'Estabilidade', html: `<p>Dois testes de <b>30 minutos</b> sem perda, erro ou underrun; P99,9 em 2000 µs, no limite de 2,0 ms e não abaixo.</p>

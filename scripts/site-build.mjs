@@ -70,7 +70,7 @@ function shell(L, path, { title, desc, body, bar = true }) {
   const O = L.code === 'pt' ? en : pt;
   const r = (p) => rel(from, full(L, p));
   const otherHref = rel(from, full(O, path));
-  const nav = `<a href="${r('musico/#monte')}">${L.ui.nav.rig}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
+  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('musico/#monte')}">${L.ui.nav.rig}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
   const script = `<script>try{var o='${O.code}',c='${L.code}',h=document.getElementById('langhint');
@@ -107,7 +107,12 @@ function port(L, from, p) {
 const lk = (L, from, h) => h.startsWith('DOC:') ? `${GH}/blob/main/docs/${h.slice(4)}` : /^https?:/.test(h) ? h : fx(`href="${h}"`, L, from).slice(6, -1);
 function homeSections(L, from) {
   const H = L.home; const f = (x) => fx(x, L, from);
-  return `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
+  const SP = H.spot; const CS = CASO[L.code];
+  const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
+<div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span></div><div>${barsHtml(L, CS.chart, 1, 7)}</div></div>
+<p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
+`;
+  return spot + `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
 <div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
 <p class="note">${H.numbers.not}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p></section>
 <section class="hs"><h2 class="verb">${H.steps.h}</h2>
