@@ -1,0 +1,29 @@
+LeanOS
+Copyright 2026 sergioleal (titular: preencher com o nome completo, se desejado)
+
+Este produto e licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
+
+Componentes de terceiros usados na compilacao (baixados do crates.io; nao estao
+copiados no repositorio). Licencas conforme o campo `license` de cada crate:
+
+  smoltcp                0BSD
+  managed                0BSD
+  bitflags               MIT OR Apache-2.0
+  cfg-if                 MIT OR Apache-2.0
+  hash32                 MIT OR Apache-2.0
+  heapless               MIT OR Apache-2.0
+  linked_list_allocator  Apache-2.0/MIT
+  stable_deref_trait     MIT OR Apache-2.0
+  byteorder              Unlicense OR MIT
+  font8x8                MIT   (Copyright (c) 2017 Joaquin Rosales)
+  fdt                    MPL-2.0 (usado sem modificacao, como dependencia)
+
+Quem redistribuir binarios do LeanOS deve manter os avisos acima (MIT exige o
+aviso de copyright; MPL-2.0 exige indicar onde obter o codigo-fonte do `fdt`:
+https://crates.io/crates/fdt).
+
+Fora do repositorio (nao cobertos por este NOTICE nem pela licenca do LeanOS):
+  - sdcard/firmware (firmware do Raspberry Pi): licenca Broadcom em
+    LICENCE.broadcom, copiada junto com o firmware.
+  - models/ (modelos NAM e respostas de impulso): capturas de terceiros, cada
+    uma com a licenca de quem a publicou; confira antes de redistribuir.
