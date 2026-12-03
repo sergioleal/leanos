@@ -996,3 +996,12 @@ Experimento B (`reinicio=ep`, op 9 arg 3; `reinicio=anel+ep` = arg 4): depois do
 Offset cont-clique em amostras de 48 kHz (20,83 us): 153/154 = 7, 173 = 8, 194/195 = 9, 215 = 10, 237 = 11 amostras; modulo 6 (amostras por microquadro) = 1..5: compativel com a fase da amostra dentro do pacote, mas NAO demonstrado (o rig ainda nao registra a fase em amostras); com a fase da campainha (saida-captura) so 153/154 aparecem sempre com 0, enquanto 173/194/215 aparecem todos com 1.
 
 Resultado do B (#0144): `reinicio=ep` nao ajudou (9/12 em 1638/39, 3/12 em 1763/64; nenhum 1514). Pacote #0147: plano `rig_inicios_anel` (C), `rig_inicios_atual`, `rig_pb`; cada inicio passa a registrar a fase da amostra (latencia do clique e do continuo em amostras de 48 kHz, modulo 6, microsegundos dentro do microquadro e diferenca cont-clique em amostras), so aritmetica sobre as medidas existentes.
+
+### 26.5 Resultados: B e C negativos (#0144, #0147); decisao de producao pendente
+
+- **B** (`reinicio=ep`, #0144): 9/12 em 1638/39, 3/12 em 1763/64 (inicios 7 a 9 seguidos), nenhum 1514. Reinicio de 3 ms no kernel.
+- **C** (`reinicio=anel`, #0147): 7/12 em 1639, 4/12 em 1764, 1/12 em 1888; o 1o inicio do boot foi 1888. Atual no mesmo boot: 9/12 em 1638/39 e 3/12 em 1763/64. Nenhum 1514.
+- 1os inicios por boot ate agora: 1513, 1514, 1639, 1763, 1639, 1888. A taxa de reinicios em +1 degrau varia por boot (0 a 9% no #0136, 9% no #0141, 25% a 33% no #0147): nao e constante, o que reforca estado persistente fora das camadas B e C.
+- Fase da amostra: o clique e sempre multiplo exato de microquadro (79 amostras no patamar 1639, 85 no 1764: +6 por degrau); cont-clique = 7 amostras (153 us) na maioria e 9 (194 us) as vezes; sem padrao com a fase da campainha.
+- Camadas D (xHCI completo), E (nova enumeracao) e F (Quantum religada) exigem reset pesado ou acao fisica e ficam paradas ate o usuario decidir.
+- Sugestao para o settle: aceitar 1639 como alvo (nao exigir 1514); reiniciar ate medir <= 1639 e, se apos N (por exemplo 4) tentativas ainda der 1764 ou mais, parar, manter o fluxo atual e sinalizar "patamar +1 degrau" em vez de insistir (cada tentativa custa 7 a 14 s).
