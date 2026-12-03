@@ -435,8 +435,14 @@ struct Rig {
     /// Clique de medida (48 quadros de 6 000 000) escrito na PROPRIA fila de saida do rig, de 200 em 200 ms: quadros que faltam e
     /// proximo instante (ms); depois da escrita do 1o bloco do clique avisa o motor do kernel (`audio_soak_ctl(14)`).
     click_left: usize,
+    /// Quadros de silencio antes do inicio do clique no 1o bloco (fase aleatoria 0..N-1: o clique cai em pontos diferentes do bloco).
+    click_skip: usize,
+    click_rng: u32,
     click_next_ms: u64,
     click_mark: bool,
+    /// Instantes do rig (us do contador) por clique: (bloco com o 1o retorno visto antes da cadeia, escrita da saida desse bloco concluida).
+    click_log: Vec<(u64, u64)>,
+    open_us: u64,
     /// Custo por bloco (histograma de 0,25 us) e blocos que estouraram a janela do bloco (violacao de deadline).
     hist: Hist,
     viol: u64,
@@ -503,8 +509,12 @@ impl Rig {
             gate_open: 0,
             gate_cool: 0,
             click_left: 0,
+            click_skip: 0,
+            click_rng: 0x2545_F491,
             click_next_ms: 0,
             click_mark: false,
+            click_log: Vec::new(),
+            open_us: 0,
             hist: Hist::new(),
             viol: 0,
             pre_peak: 0.0,
@@ -906,6 +916,7 @@ impl Rig {
                     }
                 } else if pk > 0.0072 {
                     self.gate_open = (96 + blk() - 1) / blk();
+                    self.open_us = ticks() * 1_000_000 / self.f;
                 } else {
                     gate_pass = false;
                 }
@@ -936,9 +947,14 @@ impl Rig {
                 if self.click_left == 0 && now >= self.click_next_ms {
                     self.click_left = 48;
                     self.click_mark = true;
+                    self.click_rng = self.click_rng.wrapping_mul(1664525).wrapping_add(1013904223);
+                    self.click_skip = (self.click_rng >> 8) as usize % blk();
                     self.click_next_ms = now + 200;
                 }
                 for k in 0..blk() {
+                    if k < self.click_skip {
+                        continue;
+                    }
                     if self.click_left > 0 {
                         self.wr[2 * k] = 6_000_000;
                         self.wr[2 * k + 1] = 6_000_000;
@@ -950,9 +966,16 @@ impl Rig {
             if self.has_input && ulib::audio_write(&self.wr) < blk() {
                 self.lost_out += 1;
             }
+            if self.open_us != 0 {
+                if self.click_log.len() < 4096 {
+                    self.click_log.push((self.open_us, ticks() * 1_000_000 / self.f));
+                }
+                self.open_us = 0;
+            }
             if self.click_mark {
                 self.click_mark = false;
-                ulib::audio_soak_ctl(14, 0); // o clique acabou de entrar na fila de saida: t0 da medida
+                ulib::audio_soak_ctl(14, self.click_skip as u64); // o clique acabou de entrar na fila de saida: t0 = agora + a fase dentro do bloco
+                self.click_skip = 0;
             }
             did = true;
         }
@@ -1815,15 +1838,26 @@ fn serie_txt(v: &[u32]) -> String {
 
 /// Analisa os pares (T1 direto, T2 pela cadeia) do motor do kernel e registra as linhas e os checks do modo MALHA.
 /// `viol`: blocos acima da janela; `perdas`: entrada+saida+erros+underruns.
-fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, perdas: u64, modo: &str) {
+fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, perdas: u64, modo: &str, log: &[(u64, u64)]) {
     let mut t1: Vec<u32> = Vec::new();
     let mut t2: Vec<u32> = Vec::new();
     let mut acr: Vec<u32> = Vec::new(); // so com o clique valido nos dois retornos
     let (mut sem_cadeia, mut sem_direto) = (0usize, 0usize);
+    let (mut pick, mut saida, mut retorno): (Vec<u32>, Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new(), Vec::new());
     for par in pairs.split(';').filter(|p| !p.is_empty()) {
         let mut it = par.split(',');
         let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
         let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let tabs: u64 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        // decomposicao: o rig que viu o 1o retorno logo depois do instante do kernel (0..20 ms)
+        if a != 0 && b != 0 && tabs != 0 {
+            if let Some(&(o, w)) = log.iter().find(|&&(o, _)| o + 300 >= tabs && o < tabs + 20_000) {
+                let (p, s) = ((o as i64 - tabs as i64).max(0) as u32, (w as i64 - tabs as i64).max(0) as u32);
+                pick.push(p);
+                saida.push(s);
+                retorno.push(b.saturating_sub(s));
+            }
+        }
         if a == 0 {
             sem_direto += 1;
             continue;
@@ -1841,6 +1875,15 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
     res.info("malha_direto", &format!("round trip DIRETO medido (escrita -> 1o retorno; com a fila de saida do rig ligado): {}", serie_txt(&t1)));
     res.info("malha_cadeia", &format!("round trip PELA CADEIA medido (1o retorno -> clique que voltou depois de captura, cadeia, saida e malha): {}", serie_txt(&t2)));
     res.info("malha_acrescimo", &format!("ACRESCIMO medido da cadeia (T_cadeia - T_direto, por clique): {}", serie_txt(&acr)));
+    let med = |v: &[u32]| -> String {
+        if v.is_empty() {
+            return String::from("N/A");
+        }
+        let mut s = v.to_vec();
+        s.sort_unstable();
+        format!("p50 {} (min {} max {})", pct_exato(&s, 0.5), s[0], s[s.len() - 1])
+    };
+    res.info("malha_decomposicao", &format!("por clique ({} casados com o log do rig): do 1o retorno (kernel) ate o rig ver o bloco: {} us; ate a escrita da saida concluida: {} us; da escrita ate o 2o retorno (fila de saida + malha): {} us (compare com o direto: o mesmo caminho de saida)", pick.len(), med(&pick), med(&saida), med(&retorno)));
     let med_acr = if acr.is_empty() {
         0
     } else {
@@ -1848,6 +1891,10 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
         s.sort_unstable();
         pct_exato(&s, 0.5)
     };
+    // fase do clique no bloco e aleatoria: o acrescimo esperado vai de ~custo (clique chega no fim do bloco) a N/48 + custo (chega logo apos o inicio)
+    let limite = janela + hist.max_us(f) + 250.0; // + 2 degraus de microquadro
+    let acima = acr.iter().filter(|&&x| x as f64 > limite).count();
+    res.info("malha_limite", &format!("limite do acrescimo = N/48 {janela:.1} + custo maximo {:.1} + 250 us = {limite:.0} us; cliques acima do limite: {acima} de {} (acima = o clique foi detectado por outro criterio ou ha atraso alem do bloco)", hist.max_us(f), acr.len()));
     let calc = janela + hist.avg_us(f);
     res.info("malha_calculado", &format!("acrescimo CALCULADO (nao medido) = coleta do bloco {janela:.1} us + custo medio {:.2} us = {calc:.1} us; medido (mediana) {med_acr} us", hist.avg_us(f)));
     res.info("malha_custo", &format!("custo por bloco MEDIDO: {}; blocos acima da janela de {janela:.1} us (violacoes de deadline): {viol}", hist.texto(f)));
@@ -2022,6 +2069,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let pre_peak = rig.pre_peak;
     let (clip, out_samples) = (rig.clip, rig.out_samples);
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
+    let click_log = core::mem::take(&mut rig.click_log);
     rig.on_exit();
     for p in pids {
         if p != 0 {
@@ -2053,7 +2101,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
     if malha {
-        malha_analise(&mut res, &pares, &hist, tick_freq(), viol, (lost_in + lost_out) as u64 + de + du, if dir == "/pb" { "pb" } else { "passa" });
+        malha_analise(&mut res, &pares, &hist, tick_freq(), viol, (lost_in + lost_out) as u64 + de + du, if dir == "/pb" { "pb" } else { "passa" }, &click_log);
     }
     res.check("vivo_sem_perdas", clean, &format!("perdas entrada {lost_in} saida {lost_out}, erros +{de}, underruns +{du}"));
     let verdict = if clean { "CONFIRMADA: o fluxo continuo do rig no modo escolhido ficou sem perdas, erros nem underruns" } else { "NAO CONFIRMADA: houve perdas, erros ou underruns no fluxo continuo (veja vivo_sem_perdas e vivo_gap_audio)" };

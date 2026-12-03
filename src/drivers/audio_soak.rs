@@ -104,15 +104,19 @@ static MALHA: AtomicU32 = AtomicU32::new(0);
 pub const PAIRN: usize = 2048;
 static PAIR1: [AtomicU32; PAIRN] = [Z32; PAIRN];
 static PAIR2: [AtomicU32; PAIRN] = [Z32; PAIRN];
+/// Instante absoluto (us do contador) do 1o retorno de cada clique: o rig casa com os instantes dele (decomposicao do acrescimo).
+static PAIR_T: [AtomicU64; PAIRN] = [Z64; PAIRN];
 static PAIR_N: AtomicU32 = AtomicU32::new(0);
 
 /// Instante (contador) em que o rig terminou de escrever o clique na saida; o motor o consome (0 = nenhum).
 static MARK_T0: AtomicU64 = AtomicU64::new(0);
 
 /// O rig avisa que acabou de escrever o inicio do clique na fila de saida (so no modo MALHA).
-pub fn mark() {
+/// `off` = quadros entre o inicio do bloco escrito e o 1o quadro do clique (fase aleatoria dentro do bloco do rig): t0 = agora + off/48 kHz.
+pub fn mark(off: u32) {
     if MALHA.load(Relaxed) != 0 {
-        MARK_T0.store(timer::counter().max(1), Relaxed);
+        let add = off.min(4096) as u64 * timer::frequency().max(1) / 48_000;
+        MARK_T0.store((timer::counter() + add).max(1), Relaxed);
     }
 }
 
@@ -140,7 +144,7 @@ pub fn pairs_text() -> alloc::string::String {
     let n = PAIR_N.load(Relaxed) as usize;
     let mut out = alloc::string::String::new();
     for k in n.saturating_sub(PAIRN)..n {
-        out.push_str(&format!("{},{};", PAIR1[k % PAIRN].load(Relaxed), PAIR2[k % PAIRN].load(Relaxed)));
+        out.push_str(&format!("{},{},{};", PAIR1[k % PAIRN].load(Relaxed), PAIR2[k % PAIRN].load(Relaxed), PAIR_T[k % PAIRN].load(Relaxed)));
     }
     out
 }
@@ -419,7 +423,7 @@ impl SoakEngine {
                     while crd(&mut rd) > 0 {}
                     return;
                 }
-                if now.wrapping_sub(m) > f / 20 {
+                if now > m && now - m > f / 20 {
                     return; // marca velha (o motor estava ocupado): descarta
                 }
             }
@@ -535,7 +539,7 @@ impl SoakEngine {
             self.finish(true, self.lat_us);
             return;
         }
-        if !self.det && now - self.t0 > f / 2 {
+        if !self.det && now.saturating_sub(self.t0) > f / 2 {
             self.finish(false, 0);
         }
     }
@@ -638,6 +642,7 @@ impl SoakEngine {
             let i = PAIR_N.fetch_add(1, Relaxed) as usize % PAIRN;
             PAIR1[i].store(if ok { us } else { 0 }, Relaxed);
             PAIR2[i].store(self.lat2, Relaxed);
+            PAIR_T[i].store(self.det_at * 1_000_000 / timer::frequency().max(1), Relaxed);
         }
         let (pk, nz) = (self.peak as u32, self.noise_last as u32);
         WIN_NOISE.fetch_max(nz, Relaxed);
