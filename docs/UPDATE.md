@@ -31,7 +31,7 @@ update apply stage=-                                     dry-run: baixa e confer
 Decisão do usuário: o LeanOS **não disponibiliza** modelos NAM (`.nbn`/`.nam`/`.zip` de origem) nem respostas ao impulso
 (`.nbi`/`.wav`) para download; cada pessoa traz os seus. Por isso:
 - `pkg_publish.py` **exclui** do pacote: as extensões `.nbn .nbi .nam .wav .zip`; qualquer pasta `models/` ou `ir/` (em qualquer
-  nível, sem distinguir maiúsculas); e a pasta `pb/` da raiz (pacote de demonstração com modelos, `sdcardiles\pb`).
+  nível, sem distinguir maiúsculas); e a pasta `pb/` da raiz (pacote de demonstração com modelos, `sdcard\files\pb`).
   Lista explícita em `EXCLUIR_EXT`, `EXCLUIR_DIRS` e `EXCLUIR_RAIZ`.
 - Rede de segurança: depois de montar o manifesto, `checar_sem_modelos` **falha a publicação** (e o `-Verify`) se algum
   arquivo proibido aparecer nele. Teste: `python -I scripts/test_pkg_publish.py`.
