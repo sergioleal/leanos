@@ -52,6 +52,26 @@ try {
     $blob = Get-ChildItem (Join-Path $www 'blobs') | Where-Object { $_.Length -eq 5000 } | Select-Object -First 1
     $b = [IO.File]::ReadAllBytes($blob.FullName); $b[100] = $b[100] -bxor 0xFF; [IO.File]::WriteAllBytes($blob.FullName, $b)
     Rodar 'arquivo corrompido' @('FALHA bin/hello: tamanho ou SHA-256 diferente do manifesto', 'FALHA update:') @('RESULTADO update: pacote')
+
+    # relatorio de problema (so mostra/salva em arquivo; NUNCA usa a rede): confere o formato e que nada pessoal vaza.
+    # O QEMU virt nao tem disco, entao o `salvar` tem de falhar com mensagem clara (e nao enviar nada).
+    Write-Host '== relatorio de problema'
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_relatorio -Net -Seconds 25 | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+    $m = [regex]::Match($serial, '(?s)----- relatorio \(este e o texto exato\) -----(.*?)----- fim -----')
+    if (-not $m.Success) { Write-Host '  FALTA  bloco do relatorio na serial'; $bad++ }
+    else {
+        $rel = $m.Groups[1].Value
+        foreach ($e in @('leanos-relatorio 1', 'pacote: desconhecido', 'hardware:', 'usb:', 'ultimo_update: (nenhum registrado)', 'nota: teste QEMU <ip> <mac>', 'log (ultimas linhas do kernel, filtradas):')) {
+            if ($rel.Contains($e)) { Write-Host "  ok     $e" } else { Write-Host "  FALTA  $e"; $bad++ }
+        }
+        foreach ($p in @('10.0.2.15', 'dc:a6:32', '/dados', '/state', 'serial', 'numero de serie')) {
+            if ($rel -match [regex]::Escape($p)) { Write-Host "  VAZOU  $p"; $bad++ } else { Write-Host "  ok     sem '$p'" }
+        }
+    }
+    if ($serial -match 'FALHA relatorio: nao consegui salvar') { Write-Host '  ok     salvar sem disco falha com mensagem clara' } else { Write-Host '  FALTA  mensagem de falha ao salvar sem disco'; $bad++ }
+    if ($serial -match 'RESULTADO relatorio: salvo') { Write-Host '  ERRO   disse que salvou sem disco'; $bad++ }
+    if ($serial -match 'panic') { Write-Host '  FALHA  panic'; $bad++ }
 } finally {
     Stop-Process $server -Force -ErrorAction SilentlyContinue
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

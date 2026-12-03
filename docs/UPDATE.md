@@ -62,6 +62,31 @@ dos apps), modelos/IR/presets/pacotes do usuário, arquivos que ele criou em qua
 - Testes: `python -I scripts	est_pkg_publish.py` e `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`
   (`so_o_sistema_lista_de_permissao`: manifesto com `dados/…`, `state/…`, Linux, caminho fora da lista etc. é recusado).
 
+## Relatório de problema (`update report-problema`)
+Ação **manual e explícita**; nada é automático e **nenhum dado sai do aparelho** (o envio pela rede ainda não existe).
+```
+update report-problema [salvar] [nota=texto livre até o fim da linha]
+```
+Sem `salvar` só **mostra** o texto exato na tela (e diz que nada foi gravado). Com `salvar` grava em
+`/dados/relatorios/AAAAMMDD-HHMMSS.txt` (partição DADOS), para a pessoa anexar onde quiser (por exemplo uma issue no GitHub).
+Campos, exatamente estes:
+```
+leanos-relatorio 1
+gerado: AAAA-MM-DD HH:MM:SS           hora do relógio do sistema
+pacote: #0141 (commit f7ef02f)        de /pacote.txt ("desconhecido" se não houver)
+hardware:                             o `info` do sistema: placa (Pi 500), CPU, RAM, tela, firmware
+usb:                                  dispositivos USB detectados (nome e IDs), um por linha
+ultimo_update: RESULTADO update: ...  a última execução do `update` (guardada em <stage>/ultimo.txt)
+nota: <texto digitado pela pessoa, até 200 caracteres>
+log (ultimas linhas do kernel, filtradas):   até 40 linhas do dmesg
+```
+Privacidade (`updcore::redigir`, com teste): **nunca** entram modelos, IR, gravações nem nada de `/dados` e `/state` (linhas que os
+citam são descartadas), número de série (linhas com "serial", "serie" ou "s/n" são descartadas), nem endereços MAC e IPv4 (viram
+`<mac>`/`<ip>`, também na nota). Teste: `cargo test` do updcore (`relatorio_nao_vaza_identificadores`) e a seção "relatorio de
+problema" do `qemu-update-test.ps1` (confere o formato e que `salvar` sem disco falha com mensagem clara e não envia nada).
+O envio ao bucket (Worker com HMAC) e o report de status da atualização (**desligado por padrão**, só com `report=on` no
+`/update.cfg`, enviando apenas número do pacote, resultado e versão do protocolo) ficam para a fase 4.
+
 ## Formato no bucket
 ```
 blobs/<sha256>                     cada arquivo do pacote (por conteúdo: o que não mudou não é reenviado)

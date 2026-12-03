@@ -17,7 +17,7 @@
 use core::fmt::Write;
 use ulib::net::{parse_ipv4, Dns, Net, Tcp};
 use ulib::text::Text;
-use ulib::{println, uptime_ms};
+use ulib::{print, println, uptime_ms};
 use updcore::{hex_encode, parse_head, Entry, Manifest, Sha256};
 
 ulib::entry!(main);
@@ -296,6 +296,128 @@ struct Opts<'a> {
     pub_hex: &'a str,
 }
 
+/// Imprime a linha de resultado e a guarda em `<stage>/ultimo.txt` (o relatorio de problema a le). Sem disco (`stage=-`)
+/// ou sem pasta, so imprime.
+fn resultado(o: &Opts, a: core::fmt::Arguments) {
+    let mut t = Text::<240>::new();
+    let _ = t.write_fmt(a);
+    println!("RESULTADO update: {}", t.as_str());
+    guarda_ultimo(o, "RESULTADO update: ", t.as_str());
+}
+
+fn guarda_ultimo(o: &Opts, prefixo: &str, texto: &str) {
+    if o.stage == "-" {
+        return;
+    }
+    let mut t = Text::<280>::new();
+    let _ = write!(t, "{prefixo}{texto}\n");
+    ulib::fs::mkdir(o.stage);
+    let p = path(format_args!("{}/ultimo.txt", o.stage));
+    ulib::fs::remove(p.as_str());
+    ulib::fs::write(p.as_str(), t.as_str().as_bytes());
+}
+
+static mut RELATORIO: [u8; 12288] = [0; 12288];
+static mut TMP: [u8; 4096] = [0; 4096];
+
+#[allow(static_mut_refs)]
+fn relatorio_buf() -> &'static mut [u8; 12288] {
+    unsafe { &mut RELATORIO }
+}
+#[allow(static_mut_refs)]
+fn tmp_buf() -> &'static mut [u8; 4096] {
+    unsafe { &mut TMP }
+}
+
+/// `update report-problema [salvar] [nota=texto livre ate o fim da linha]`: monta um relatorio curto, MOSTRA o texto exato na
+/// tela e, so com `salvar`, grava em /dados/relatorios/AAAAMMDD-HHMMSS.txt. NUNCA usa a rede, nao envia nada. Sem modelos, IR,
+/// gravacoes, /dados, /state nem identificadores (MAC, IP, numero de serie sao removidos). Formato: docs/UPDATE.md.
+fn relatorio_problema(o: &Opts, salvar: bool, nota: &str) -> Res<()> {
+    let buf = relatorio_buf();
+    let mut w = updcore::BufW::new(&mut buf[..]);
+    let pacote = {
+        let mut b = [0u8; 256];
+        match ulib::read_file("/pacote.txt", &mut b) {
+            Some(n) => {
+                let t = core::str::from_utf8(&b[..n]).unwrap_or("");
+                let mut s = Text::<120>::new();
+                let primeira = t.lines().next().unwrap_or("?");
+                let commit = t.lines().find_map(|l| l.strip_prefix("commit:")).unwrap_or("?").trim();
+                let _ = write!(s, "{} (commit {})", primeira.trim_start_matches("pacote "), commit.split(' ').next().unwrap_or("?"));
+                s
+            }
+            None => {
+                let mut s = Text::<120>::new();
+                s.push_str("desconhecido (sem /pacote.txt)");
+                s
+            }
+        }
+    };
+    let (y, mo, d, h, mi, se) = ulib::clock::civil(ulib::clock::now());
+    let _ = write!(w, "leanos-relatorio 1\ngerado: {y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{se:02}\npacote: {}\n", pacote.as_str());
+    let _ = write!(w, "hardware:\n");
+    updcore::redigir(ulib::sysinfo(&mut tmp_buf()[..1024]), &mut Indent::new(&mut w));
+    let _ = write!(w, "usb:\n");
+    updcore::redigir(ulib::usb_list(&mut tmp_buf()[..1024]), &mut Indent::new(&mut w));
+    // ultimo update (guardado em <stage>/ultimo.txt)
+    let ult = path(format_args!("{}/ultimo.txt", o.stage));
+    let mut b = [0u8; 300];
+    let ultimo = if o.stage == "-" { None } else { ulib::read_file(ult.as_str(), &mut b) };
+    let _ = write!(w, "ultimo_update: ");
+    match ultimo {
+        Some(n) => updcore::limpar_nota(core::str::from_utf8(&b[..n]).unwrap_or(""), 280, &mut w),
+        None => {
+            let _ = write!(w, "(nenhum registrado)");
+        }
+    }
+    let _ = write!(w, "\nnota: ");
+    updcore::limpar_nota(nota, 200, &mut w);
+    let _ = write!(w, "\nlog (ultimas linhas do kernel, filtradas):\n");
+    updcore::redigir(ulib::dmesg(&mut tmp_buf()[..], 40), &mut Indent::new(&mut w));
+    let texto = w.as_str();
+    println!("----- relatorio (este e o texto exato) -----");
+    print!("{texto}");
+    println!("----- fim -----");
+    if !salvar {
+        println!("RESULTADO relatorio: so mostrado; nada foi gravado nem enviado. Para salvar: update report-problema salvar [nota=...]");
+        return Ok(());
+    }
+    let (y, mo, d, h, mi, se) = ulib::clock::civil(ulib::clock::now());
+    ulib::fs::mkdir("/dados/relatorios");
+    let dest = path(format_args!("/dados/relatorios/{y:04}{mo:02}{d:02}-{h:02}{mi:02}{se:02}.txt"));
+    if !ulib::fs::write(dest.as_str(), texto.as_bytes()) {
+        return Err("nao consegui salvar em /dados/relatorios (a particao DADOS esta montada?)");
+    }
+    println!("RESULTADO relatorio: salvo em {} (nada foi enviado pela rede)", dest.as_str());
+    Ok(())
+}
+
+/// Escritor que recua cada linha com dois espacos (blocos `hardware:`, `usb:`, `log:`).
+struct Indent<'a, 'b>(&'a mut updcore::BufW<'b>, bool);
+impl<'a, 'b> Indent<'a, 'b> {
+    fn new(w: &'a mut updcore::BufW<'b>) -> Self {
+        Indent(w, true)
+    }
+}
+impl core::fmt::Write for Indent<'_, '_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        for (i, parte) in s.split('\n').enumerate() {
+            if i > 0 {
+                self.0.write_str("\n")?;
+                self.1 = true;
+            }
+            if !parte.is_empty() {
+                if self.1 {
+                    self.0.write_str("  ")?;
+                    self.1 = false;
+                }
+                self.0.write_str(parte)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 fn run(cmd: &str, o: &Opts) -> Res<()> {
     if !ulib::net::nic_present() {
         return Err("este sistema nao tem placa de rede");
@@ -310,13 +432,13 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
     println!("OK assinatura: manifesto do pacote #{:04} (commit {}, {} arquivos) confere com a chave publica", m.pacote, m.commit, m.count);
     println!("INFO instalado: #{:04}", atual);
     if m.pacote <= atual {
-        println!("RESULTADO update: em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual);
+        resultado(o, format_args!("em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual));
         return Ok(());
     }
     if cmd == "check" {
         let p = plan(&m, |_| Ok(()))?;
         println!("INFO mudancas: {} novos, {} alterados, {} iguais; {} bytes a baixar", p.new, p.changed, p.same, p.bytes);
-        println!("RESULTADO update: ha o pacote #{:04}; rode `update apply` para baixar", m.pacote);
+        resultado(o, format_args!("ha o pacote #{:04}; rode `update apply` para baixar", m.pacote));
         return Ok(());
     }
     // apply: staging em o.stage (NAO mexe no cartao)
@@ -379,7 +501,7 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
         let ms = uptime_ms() - t0;
         println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
         println!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
-        println!("RESULTADO update: pacote #{:04} baixado e conferido (dry-run: nada foi gravado)", m.pacote);
+        resultado(o, format_args!("pacote #{:04} baixado e conferido (dry-run: nada foi gravado)", m.pacote));
         return Ok(());
     }
     ulib::fs::remove(path(format_args!("{}/manifest.txt", o.stage)).as_str());
@@ -396,12 +518,17 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
     let ms = uptime_ms() - t0;
     println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
     println!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
-    println!("RESULTADO update: pacote #{:04} baixado e conferido em {} (o cartao NAO foi alterado; a troca e a fase 3)", m.pacote, o.stage);
+    resultado(o, format_args!("pacote #{:04} baixado e conferido em {} (o cartao NAO foi alterado; a troca e a fase 3)", m.pacote, o.stage));
     Ok(())
 }
 
 fn main() {
-    let args = ulib::args();
+    let args_all = ulib::args();
+    // `nota=` leva o resto da linha (texto livre da pessoa)
+    let (args, nota) = match args_all.find("nota=") {
+        Some(i) => (&args_all[..i], &args_all[i + 5..]),
+        None => (args_all, ""),
+    };
     let mut it = args.split(' ').filter(|t| !t.is_empty());
     let cmd = it.next().unwrap_or("");
     let mut o = Opts { url: Text::new(), stage: DEFAULT_STAGE, pub_hex: PUB_HEX };
@@ -415,8 +542,17 @@ fn main() {
             o.pub_hex = v;
         }
     }
+    if cmd == "report-problema" {
+        let salvar = args.split(' ').any(|t| t == "salvar");
+        if let Err(e) = relatorio_problema(&o, salvar, nota) {
+            println!("FALHA relatorio: {e}");
+            ulib::exit(1);
+        }
+        return;
+    }
     if cmd != "check" && cmd != "apply" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update]");
+        println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
         ulib::exit(2);
     }
     if o.url.as_str().is_empty() {
@@ -434,6 +570,7 @@ fn main() {
     }
     if let Err(e) = run(cmd, &o) {
         println!("FALHA update: {e}");
+        guarda_ultimo(&o, "FALHA update: ", e);
         ulib::exit(1);
     }
 }

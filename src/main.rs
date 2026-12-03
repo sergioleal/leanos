@@ -216,7 +216,7 @@ enum Front {
 /// Le o `/autostart`: primeira linha util, "programa [argumentos]" (sem `/`, o programa e `/bin/<nome>`).
 /// Devolve (caminho, nome, argumentos).
 fn read_autostart() -> Option<(String, String, String)> {
-    if cfg!(any(feature = "demo_nambench", feature = "demo_net", feature = "demo_update")) {
+    if cfg!(any(feature = "demo_nambench", feature = "demo_net", feature = "demo_update", feature = "demo_update_relatorio")) {
         return None;
     }
     // kernel-rig: sem /autostart o padrao e o rig (sempre liga nele).
@@ -257,7 +257,7 @@ impl Front {
             // demo_net: o app de rede roda sozinho no lugar do menu (testa a pilha no QEMU virt).
             Front::Menu if cfg!(feature = "demo_net") => ("/bin/netdemo", "netdemo"),
             // demo_update: o app de atualizacao roda sozinho no lugar do menu (QEMU virt, servidor no PC).
-            Front::Menu if cfg!(feature = "demo_update") => ("/bin/update", "update"),
+            Front::Menu if cfg!(any(feature = "demo_update", feature = "demo_update_relatorio")) => ("/bin/update", "update"),
             Front::Menu | Front::Auto => ("/bin/home", "home"),
             Front::Shell => ("/bin/sh", "sh"),
         }
@@ -284,6 +284,8 @@ fn start_front(front: &mut Front) -> Option<u64> {
             b"n=20 nowait"
         } else if cfg!(feature = "demo_net") {
             b"selftest /dados/testes/rede http=10.0.2.2:8089/"
+        } else if cfg!(feature = "demo_update_relatorio") {
+            b"report-problema salvar nota=teste QEMU 10.0.2.15 dc:a6:32:12:ab:cd"
         } else if cfg!(feature = "demo_update") {
             b"apply url=10.0.2.2:8090 stage=-"
         } else {

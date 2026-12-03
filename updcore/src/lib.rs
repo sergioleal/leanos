@@ -272,6 +272,109 @@ pub fn sistema(path: &str) -> bool {
     }
 }
 
+// ------------------------------------------------------------------ relatorio de problema (privacidade)
+/// Escritor em buffer fixo (trunca em vez de falhar). `as_str` devolve o que coube.
+pub struct BufW<'a> {
+    b: &'a mut [u8],
+    pub n: usize,
+}
+
+impl<'a> BufW<'a> {
+    pub fn new(b: &'a mut [u8]) -> Self {
+        BufW { b, n: 0 }
+    }
+    pub fn as_str(&self) -> &str {
+        core::str::from_utf8(&self.b[..self.n]).unwrap_or("")
+    }
+}
+
+impl core::fmt::Write for BufW<'_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        for ch in s.chars() {
+            let mut t = [0u8; 4];
+            let e = ch.encode_utf8(&mut t).as_bytes();
+            if self.n + e.len() > self.b.len() {
+                break;
+            }
+            self.b[self.n..self.n + e.len()].copy_from_slice(e);
+            self.n += e.len();
+        }
+        Ok(())
+    }
+}
+
+fn contem_ci(h: &str, agulha: &str) -> bool {
+    let (h, a) = (h.as_bytes(), agulha.as_bytes());
+    h.len() >= a.len() && h.windows(a.len()).any(|w| w.eq_ignore_ascii_case(a))
+}
+
+/// `true` se a linha nao pode entrar num relatorio: fala de /dados ou /state, ou de numero de serie.
+pub fn linha_proibida(l: &str) -> bool {
+    contem_ci(l, "/dados") || contem_ci(l, "/state") || contem_ci(l, "serial") || contem_ci(l, "serie") || contem_ci(l, "s/n")
+}
+
+/// Classifica uma sequencia de [0-9a-fA-F:.]: MAC (6 pares com `:`) ou IPv4 (4 numeros com `.`).
+fn identificador(tok: &str) -> Option<&'static str> {
+    let b = tok.as_bytes();
+    if b.len() == 17 && b.iter().enumerate().all(|(i, &c)| if i % 3 == 2 { c == b':' } else { c.is_ascii_hexdigit() }) {
+        return Some("<mac>");
+    }
+    let mut n = 0;
+    for p in tok.split('.') {
+        n += 1;
+        if p.is_empty() || p.len() > 3 || !p.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+    }
+    (n == 4).then_some("<ip>")
+}
+
+/// Copia `texto` para `w` sem as linhas proibidas e com MAC e IPv4 trocados por `<mac>`/`<ip>`. Cada linha termina em `\n`.
+pub fn redigir(texto: &str, w: &mut impl core::fmt::Write) {
+    for l in texto.lines() {
+        if linha_proibida(l) {
+            continue;
+        }
+        let mut resto = l;
+        while !resto.is_empty() {
+            let fim_normal = resto.find(|c: char| c.is_ascii_hexdigit() || c == ':' || c == '.').unwrap_or(resto.len());
+            let _ = w.write_str(&resto[..fim_normal]);
+            resto = &resto[fim_normal..];
+            let fim = resto.find(|c: char| !(c.is_ascii_hexdigit() || c == ':' || c == '.')).unwrap_or(resto.len());
+            let tok = &resto[..fim];
+            // o ponto final de uma frase nao faz parte do endereco
+            let t = tok.trim_end_matches(['.', ':']);
+            match identificador(t) {
+                Some(r) => {
+                    let _ = w.write_str(r);
+                    let _ = w.write_str(&tok[t.len()..]);
+                }
+                None => {
+                    let _ = w.write_str(tok);
+                }
+            }
+            resto = &resto[fim..];
+        }
+        let _ = w.write_char('\n');
+    }
+}
+
+/// Limpa uma nota digitada pela pessoa: so caracteres imprimiveis, ate `max` bytes, MAC/IP trocados.
+pub fn limpar_nota(n: &str, max: usize, w: &mut impl core::fmt::Write) {
+    let mut tmp = [0u8; 400];
+    let mut b = BufW::new(&mut tmp[..max.min(400)]);
+    for c in n.chars() {
+        let _ = b.write_char(if c.is_control() { ' ' } else { c });
+    }
+    let s = b.as_str();
+    let mut bw2 = [0u8; 440];
+    let mut o = BufW::new(&mut bw2);
+    redigir(s, &mut o);
+    let _ = w.write_str(o.as_str().trim_end());
+}
+
+use core::fmt::Write as _;
+
 /// Numero do pacote em `/pacote.txt` (`pacote #0136`); 0 se nao der para ler.
 pub fn pacote_instalado(pacote_txt: &str) -> u32 {
     pacote_txt.lines().next().and_then(|l| l.strip_prefix("pacote #")).and_then(|v| v.split(|c: char| !c.is_ascii_digit()).next()).and_then(|v| v.parse().ok()).unwrap_or(0)
@@ -434,6 +537,28 @@ mod tests {
         }
         // modelos continuam fora mesmo em pastas do sistema
         assert!(!sistema("bin/x.nbn") && !sistema("testes/models/a.txt") && !sistema("plugins/a.nam"));
+    }
+
+    #[test]
+    fn relatorio_nao_vaza_identificadores() {
+        let log = "boot ok\nDHCP: 192.168.1.50/24 gw 192.168.1.1.\nmac=dc:a6:32:12:ab:cd phy ok\nmontou /dados com 10 GB\n\
+                   lendo /STATE/rig.bin\nSerial number: 10000000abcd\nnumero de serie 77\nversao 1.2.3 do usb 0xdead\nip 10.0.2.15\n";
+        let mut buf = [0u8; 1024];
+        let mut w = BufW::new(&mut buf);
+        redigir(log, &mut w);
+        let s = w.as_str();
+        assert!(s.contains("boot ok\n"));
+        assert!(s.contains("DHCP: <ip>/24 gw <ip>.\n"), "{s}");
+        assert!(s.contains("mac=<mac> phy ok\n"), "{s}");
+        assert!(s.contains("ip <ip>\n"));
+        assert!(s.contains("versao 1.2.3 do usb 0xdead\n"), "{s}"); // 3 numeros e hexa nao sao IP nem MAC
+        for ruim in ["/dados", "/STATE", "Serial", "serie", "192.168", "dc:a6", "10.0.2"] {
+            assert!(!s.contains(ruim), "vazou {ruim}: {s}");
+        }
+        let mut b2 = [0u8; 300];
+        let mut w2 = BufW::new(&mut b2);
+        limpar_nota("ola\x07 meu pc 10.0.0.9", 200, &mut w2);
+        assert_eq!(w2.as_str(), "ola  meu pc <ip>");
     }
 
     #[test]
