@@ -1,4 +1,4 @@
-# Atualização do Pi pela nuvem (bucket Cloudflare R2)
+# Atualização do Pi pela nuvem (Worker estático `leanos-pkg`; o bucket R2 é o plano B)
 
 Alternativa ao `sd-install` para levar o LeanOS ao cartão: o PC **publica** um pacote assinado num bucket R2; o Pi
 (app `update`, fases 2–4) baixa, confere, aplica, reinicia, roda `/testes.sh` e sobe o report.
@@ -125,6 +125,10 @@ um pacote de número **maior** que o de `/pacote.txt` (evita downgrade por repet
 `MANIFEST.txt` (legível) fica fora do pacote.
 
 ## Uso no PC
+> Caminho atual: `.\scripts\pkg-publish.ps1 -Site` (exporta com poda e faz `wrangler deploy` do Worker estático `leanos-pkg`, HTTP puro em workers.dev). O envio ao bucket R2 abaixo é o plano B (o R2 não está ativo na conta).
+
+> **Estado de validação:** o `update` foi testado só em QEMU contra o servidor real (`qemu-update-test.ps1`); **nunca no Pi**. A rede do Pi (driver gem-rp1 + `/lib/net`, DHCP, ping) está validada desde o pacote #0042 (`docs/TESTES.md`, sessão `rede`); falta rodar `update check`/`update apply` no aparelho.
+
 ```
 .\scripts\sd-stage.ps1 -Build            # monta out\sdroot (como sempre)
 .\scripts\pkg-publish.ps1 -Keygen        # uma vez: chave privada em %USERPROFILE%\.leanos\pkg-sign.key (fora do git)
