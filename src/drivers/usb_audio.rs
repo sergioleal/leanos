@@ -736,6 +736,38 @@ pub const ST_MF_CAP_EV1: usize = 9;
 /// Bits: 1 = campainha da saida registrada, 2 = 1o evento da saida, 4 = 1o evento da captura, 8 = 1o feedback.
 pub const ST_FLAGS: usize = 10;
 pub static START_INFO: [AtomicU32; 11] = [const { AtomicU32::new(0) }; 11];
+/// Estado do xHC e dos aneis, no INICIO do fluxo (`ini_*`, gravado em `start()`) e ao vivo (`ag_*`, regravado a cada ~1024 voltas da
+/// thread de audio). Estados de endpoint: 0 desabilitado, 1 rodando, 2 parado, 3 erro, 4 parado (com TD). Docs/AUDIO.md §26.2.
+pub const DG_INI_EP: usize = 0; // +0 saida, +1 feedback, +2 captura
+pub const DG_INI_EV_POS: usize = 3;
+pub const DG_INI_EV_CYC: usize = 4;
+pub const DG_INI_RING: usize = 5; // +0..5: enqueue/ciclo da saida, feedback, captura
+pub const DG_AG_EP: usize = 11; // +0 saida, +1 feedback, +2 captura
+pub const DG_AG_EV_POS: usize = 14;
+pub const DG_AG_EV_CYC: usize = 15;
+pub const DG_AG_PUSHED: usize = 16;
+pub const DG_AG_DONE: usize = 17;
+pub const DG_AG_SLOT: usize = 18;
+pub static DIAG: [AtomicU32; 19] = [const { AtomicU32::new(0) }; 19];
+pub fn dg_set(i: usize, v: u32) {
+    DIAG[i].store(v, Relaxed);
+}
+/// Dono (grupo do processo) do modo de audio (baixa latencia/tardio/soak): `owner_gone` desfaz tudo se ele morrer (Ctrl+C, kill).
+pub static AUDIO_OWNER: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub fn set_owner(group: u64) {
+    AUDIO_OWNER.store(group, Relaxed);
+}
+/// O processo `group` morreu: se era o dono do modo de audio, volta ao modo normal (atomos so: chamada com a trava do escalonador presa).
+/// A thread de audio do kernel destrava o core 3 e religa o tick sozinha quando `low_latency()` vira falso.
+pub fn owner_gone(group: u64) {
+    if group != 0 && AUDIO_OWNER.load(Relaxed) == group {
+        AUDIO_OWNER.store(0, Relaxed);
+        set_latency(0);
+        super::audio_soak::stop();
+        super::audio_soak::set_continuous(false);
+        super::audio_soak::set_align(false);
+    }
+}
 pub fn st_set(i: usize, v: u32) {
     START_INFO[i].store(v, Relaxed);
 }

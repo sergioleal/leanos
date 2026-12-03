@@ -363,6 +363,7 @@ pub fn on_tick(frame: *mut TrapFrame) -> *mut TrapFrame {
         if s.threads[cur].kill_pending {
             s.threads[cur].state = State::Dead { code: -9 };
             crate::gfx::owner_gone(s.threads[cur].id);
+            crate::drivers::usb_audio::owner_gone(s.threads[cur].group);
         }
         if core == 0 {
             let now = timer::ticks();
@@ -420,6 +421,7 @@ pub fn exit_current(frame: *mut TrapFrame, code: i64) -> *mut TrapFrame {
             kill_group_locked(s, group, Some(me));
             s.threads[cur].state = State::Dead { code };
             crate::gfx::owner_gone(group);
+            crate::drivers::usb_audio::owner_gone(group);
         }
         s.switch(core, frame)
     })
@@ -529,6 +531,7 @@ pub fn kill(id: u64) -> bool {
         kill_group_locked(s, group, None);
         if leader_idle {
             crate::gfx::owner_gone(group); // a principal não estava rodando: já morreu aqui
+            crate::drivers::usb_audio::owner_gone(group);
         }
         true
     })

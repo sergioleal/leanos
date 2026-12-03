@@ -1994,6 +1994,15 @@ fn write_portas_file(out: &str, events: &[(u64, String)], ports: &[PortSt], devs
 // ---- teste de resistencia do round trip (`rig soak`, docs/AUDIO.md §16) ---------------------------
 
 /// Valor de `chave=` num texto "a=1 b=2".
+/// Valor textual de `chave=` (ate o proximo espaco), p.ex. `ini_ep=1,1,1`.
+fn kvs(text: &str, key: &str) -> String {
+    let k = format!("{key}=");
+    match text.find(&k) {
+        Some(i) => text[i + k.len()..].split_whitespace().next().unwrap_or("").to_string(),
+        None => String::from("?"),
+    }
+}
+
 fn kv(text: &str, key: &str) -> u64 {
     let k = format!("{key}=");
     let Some(i) = text.find(&k) else { return 0 };
@@ -2335,8 +2344,13 @@ fn topo_info(res: &mut Res) {
 static REST_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static REST_KMS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
-fn reiniciar_fluxo(porta: bool, trace: String) -> Result<(), String> {
-    let mut b = vec![0u8; 256];
+fn reiniciar_fluxo(porta: bool, trace: String, normal: bool) -> Result<(), String> {
+    if normal {
+        // volta ao modo do BOOT (normal, fila de 464 pacotes) antes de reiniciar: o novo fluxo nasce nas mesmas condicoes do 1o inicio
+        ulib::audio_latency(0);
+        ulib::sleep(300);
+    }
+    let mut b = vec![0u8; 1024];
     let mut ult_etapa = u64::MAX;
     println!("  [reinicio] a: lendo o estado (op 10)");
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
@@ -2450,6 +2464,7 @@ fn inicios(out: &str, extra: &[String]) {
     let cont = !extra.iter().any(|a| a == "cont=off");
     let carga = !extra.iter().any(|a| a == "carga=off");
     let boot = extra.iter().any(|a| a == "boot=on"); // anexa a /dados/testes/boots.txt o patamar do 1o inicio deste boot (distribuicao entre boots)
+    let normal = extra.iter().any(|a| a == "reinicio=normal"); // reinicia no modo normal (como o boot) e so depois liga o modo tardio para medir
     let porta = extra.iter().any(|a| a == "reset=porta"); // padrao: reinicio LEVE (alt 0 -> alt N, mesma enumeracao); reset=porta faz o reset real da porta
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
@@ -2483,13 +2498,17 @@ fn inicios(out: &str, extra: &[String]) {
     ulib::sleep(500);
     let mut tab: Vec<Ini> = Vec::new();
     let mut txt = format!("# rig inicios: {n} inicios; clique alinhado e continuo no MESMO inicio ({seg} s cada)\n");
-    let mut sb = vec![0u8; 512];
+    let mut sb = vec![0u8; 2048];
+    let mut pre = String::new();
     for k in 1..=n {
         println!("[{}s] [inicio {k}] reiniciando o fluxo", (ulib::uptime_ms() - t_ini) / 1000);
         if arq {
             let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
         }
-        let rr = if k > 1 { reiniciar_fluxo(porta, if arq { join(out, "etapa.txt") } else { String::new() }) } else { Ok(()) };
+        if k > 1 {
+            pre = ulib::audio_soak_text(10, &mut sb).to_string(); // estado do fluxo ANTES do reinicio
+        }
+        let rr = if k > 1 { reiniciar_fluxo(porta, if arq { join(out, "etapa.txt") } else { String::new() }, normal) } else { Ok(()) };
         println!("[{}s] [inicio {k}] reinicio concluido; assentando 1,5 s", (ulib::uptime_ms() - t_ini) / 1000);
         if k > 1 && rr.is_ok() {
             let rl = format!("inicio {k}: reinicio leve levou {} ms (relogio do rig), {} ms (medido pelo kernel); {} s desde o comeco do teste", REST_MS.load(Ordering::Relaxed), REST_KMS.load(Ordering::Relaxed), (ulib::uptime_ms() - t_ini) / 1000);
@@ -2545,12 +2564,31 @@ fn inicios(out: &str, extra: &[String]) {
             kv(&st2, "dma_total") / 1024,
             kv(&st2, "dma_reuso") / 1024
         );
-        println!("{l}\n{dma_l}");
+        let est_l = format!(
+            "    estado: ANTES do reinicio ep(saida,fb,cap)={} anel de eventos(pos,ciclo)={} pushed={} done={}; NO INICIO ep={} anel de eventos={} aneis enq,ciclo (saida,fb,cap)={}; ~1,5 s depois ep={} ev={} slot={}; ao fim ep={} ev={} slot={}",
+            kvs(&pre, "ag_ep"),
+            kvs(&pre, "ag_ev"),
+            kvs(&pre, "ag_pushed"),
+            kvs(&pre, "ag_done"),
+            kvs(&st, "ini_ep"),
+            kvs(&st, "ini_ev"),
+            kvs(&st, "ini_aneis"),
+            kvs(&st, "ag_ep"),
+            kvs(&st, "ag_ev"),
+            kvs(&st, "ag_slot"),
+            kvs(&st2, "ag_ep"),
+            kvs(&st2, "ag_ev"),
+            kvs(&st2, "ag_slot")
+        );
+        println!("{l}\n{dma_l}\n{est_l}");
+        res.info("estado", est_l.trim());
         res.info("inicio", &l.replace('\n', " // "));
         res.info("dma", dma_l.trim());
         txt.push_str(&l);
         txt.push('\n');
         txt.push_str(&dma_l);
+        txt.push('\n');
+        txt.push_str(&est_l);
         txt.push('\n');
         if arq {
             println!("[{}s] [inicio {k}] gravando resultado.txt e inicios.txt parciais", (ulib::uptime_ms() - t_ini) / 1000);
@@ -2592,7 +2630,15 @@ fn inicios(out: &str, extra: &[String]) {
     if !tab.is_empty() {
         let (mk, mc) = (tab.iter().map(|t| t.pk).min().unwrap(), tab.iter().map(|t| t.pc).min().unwrap());
         let off = tab.iter().map(|t| t.pc as i64 - t.pk as i64).min().unwrap();
-        let l = format!("minimo do clique {mk} us, minimo do continuo {mc} us; deslocamento constante do metodo (continuo - clique, menor) {off} us");
+        let offs_re: Vec<i64> = tab.iter().filter(|t| t.k > 1).map(|t| t.pc as i64 - t.pk as i64).collect();
+        let off1 = tab.iter().find(|t| t.k == 1).map(|t| t.pc as i64 - t.pk as i64);
+        let l = format!(
+            "minimo do clique {mk} us, minimo do continuo {mc} us; diferenca continuo - clique: menor {off} us; no 1o inicio {:?} us; nos reinicios {:?} (min {:?}, max {:?}): NAO e constante entre os instrumentos, so reportada",
+            off1,
+            offs_re,
+            offs_re.iter().min(),
+            offs_re.iter().max()
+        );
         println!("{l}");
         res.info("metodos", &l);
         txt.push_str(&l);
@@ -2649,7 +2695,7 @@ fn inicios(out: &str, extra: &[String]) {
             let mut got = false;
             while tries < 4 && ulib::uptime_ms() - t_ini < 1_000_000 {
                 tries += 1;
-                if let Err(er) = reiniciar_fluxo(porta, String::new()) {
+                if let Err(er) = reiniciar_fluxo(porta, String::new(), normal) {
                     let l = format!("settle {e}: travou em {er}");
                     println!("{l}");
                     txt.push_str(&l);

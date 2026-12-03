@@ -397,6 +397,10 @@ struct AudioStream {
     rate: u32,
     p_alt: (u8, u8),
     c_alt: Option<(u8, u8)>,
+    /// Contexto de SAIDA do dispositivo (o xHC mantem) e o tamanho do contexto: para ler o estado dos endpoints (diagnostico).
+    devctx: usize,
+    cs: usize,
+    snap_n: u32,
 }
 
 impl AudioStream {
@@ -412,12 +416,55 @@ impl AudioStream {
             w64(self.ir + 0x18, (self.ev.dequeue_addr() + self.dma_off) | (1 << 3));
         }
         self.feed();
+        self.snap_n = self.snap_n.wrapping_add(1);
+        if self.snap_n & 1023 == 0 {
+            self.publish();
+        }
         did
+    }
+
+    /// Estado de um endpoint no contexto de saida do xHC (bits 2:0 do 1o dword do contexto do endpoint; 0xF = sem endpoint).
+    fn ep_state(&self, dci: u32) -> u32 {
+        if dci == 0 || self.devctx == 0 {
+            return 0xF;
+        }
+        unsafe { read_volatile((self.devctx + dci as usize * self.cs) as *const u32) & 7 }
+    }
+
+    /// Publica o estado atual (endpoints, aneis, contadores) em `usb_audio::DIAG` (`ag_*`).
+    fn publish(&self) {
+        let cap_dci = self.cap.as_ref().map_or(0, |c| c.dci);
+        usb_audio::dg_set(usb_audio::DG_AG_EP, self.ep_state(self.out_dci));
+        usb_audio::dg_set(usb_audio::DG_AG_EP + 1, self.ep_state(self.fb_dci));
+        usb_audio::dg_set(usb_audio::DG_AG_EP + 2, self.ep_state(cap_dci));
+        usb_audio::dg_set(usb_audio::DG_AG_EV_POS, self.ev.dequeue as u32);
+        usb_audio::dg_set(usb_audio::DG_AG_EV_CYC, self.ev.cycle);
+        usb_audio::dg_set(usb_audio::DG_AG_PUSHED, self.pushed as u32);
+        usb_audio::dg_set(usb_audio::DG_AG_DONE, self.done as u32);
+        if self.devctx != 0 {
+            usb_audio::dg_set(usb_audio::DG_AG_SLOT, unsafe { read_volatile((self.devctx + 12) as *const u32) } >> 27);
+        }
     }
 
     fn start(&mut self) {
         for a in usb_audio::START_INFO.iter() {
             a.store(0, core::sync::atomic::Ordering::Relaxed);
+        }
+        {
+            // estado do xHC e dos aneis no instante do inicio (antes das campainhas)
+            let cap_dci = self.cap.as_ref().map_or(0, |c| c.dci);
+            usb_audio::dg_set(usb_audio::DG_INI_EP, self.ep_state(self.out_dci));
+            usb_audio::dg_set(usb_audio::DG_INI_EP + 1, self.ep_state(self.fb_dci));
+            usb_audio::dg_set(usb_audio::DG_INI_EP + 2, self.ep_state(cap_dci));
+            usb_audio::dg_set(usb_audio::DG_INI_EV_POS, self.ev.dequeue as u32);
+            usb_audio::dg_set(usb_audio::DG_INI_EV_CYC, self.ev.cycle);
+            usb_audio::dg_set(usb_audio::DG_INI_RING, self.out_ring.enqueue as u32);
+            usb_audio::dg_set(usb_audio::DG_INI_RING + 1, self.out_ring.cycle);
+            usb_audio::dg_set(usb_audio::DG_INI_RING + 2, self.fb_ring.enqueue as u32);
+            usb_audio::dg_set(usb_audio::DG_INI_RING + 3, self.fb_ring.cycle);
+            let (ce, cc) = self.cap.as_ref().map_or((0, 0), |c| (c.ring.enqueue as u32, c.ring.cycle));
+            usb_audio::dg_set(usb_audio::DG_INI_RING + 4, ce);
+            usb_audio::dg_set(usb_audio::DG_INI_RING + 5, cc);
         }
         usb_audio::FB_VALUE.store(0, core::sync::atomic::Ordering::Relaxed);
         usb_audio::st_set(usb_audio::ST_FB0, self.fb);
@@ -1594,6 +1641,9 @@ impl Xhci {
             rate,
             p_alt: (p.iface, p.alt),
             c_alt: cap.map(|c| (c.iface, c.alt)),
+            devctx: (unsafe { read_volatile((self.dcbaa + slot as usize * 8) as *const u64) }.wrapping_sub(self.dma_off)) as usize,
+            cs,
+            snap_n: 0,
         };
         if let (Some(c), Some(ring)) = (cap, cap_ring) {
             let slot_len = (c.in_mps as usize + 63) & !63;
