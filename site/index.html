@@ -24,15 +24,13 @@
 
 <section class="hero">
   <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
-  <div class="bignum"><span class="num">1,56</span><span class="unit">ms</span></div>
-  <p class="bigcap">Ida e volta do som em loopback, medida com a PreSonus Quantum ES 2 (USB) num Pi 500. <span class="tag m">medido</span></p>
-  <h1>Um sistema operacional escrito do zero.</h1>
-  <p class="lead">Kernel próprio, só com o que o hardware pequeno precisa, feito para tempo real. Aberto e gratuito.</p>
-  <div class="cta"><a class="btn" href="./latencia/medidas/">Ver as medições</a><a class="btn alt" href="./zero/">Como nasceu</a></div>
+  <h1>Feito do zero.<br><em>Para hardware pequeno.</em></h1>
+  <p class="lead">Um sistema operacional em Rust, sem Linux por baixo. Baixa latência para áudio, vídeo e robótica. Aberto e gratuito.</p>
+  <div class="cta"><a class="btn" href="./zero/">Como nasceu</a><a class="btn alt" href="./latencia/medidas/">Ver as medições</a></div>
 </section>
 <section class="doors">
   <a class="door" href="./zero/"><span class="n">1</span><h3>Do zero, para hardware pequeno</h3><p>Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.</p><span class="go">Começar por aqui →</span></a>
-  <a class="door" href="./latencia/"><span class="n">2</span><h3>Baixa latência</h3><p>Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms (PreSonus Quantum ES 2, USB, loopback); o DSP vem em etapas.</p><span class="go">Começar por aqui →</span></a>
+  <a class="door" href="./latencia/"><span class="n">2</span><h3>Baixa latência</h3><p>Pensado para áudio, e depois vídeo, robótica e afins. Medido até agora só no áudio, com uma interface USB; o DSP vem em etapas.</p><span class="go">Começar por aqui →</span></a>
   <a class="door" href="./aberto/"><span class="n">3</span><h3>Aberto e gratuito</h3><p>Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.</p><span class="go">Começar por aqui →</span></a>
 </section>
 <section class="layers">
@@ -55,10 +53,10 @@
   </div>
 </section>
 <section>
-  <h2>Em números</h2>
-  <p class="sub">Cada número diz se foi medido ou se é só uma meta. O quadro completo está na camada 3 da baixa latência.</p>
+  <h2>Medições</h2>
+  <p class="sub">Cada número diz se foi medido ou se é só uma meta. A medida de latência abaixo vale só para a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1): não é latência analógica externa e não vale para outras interfaces. O quadro completo está na <a href="./latencia/medidas/">camada 3 da baixa latência</a>.</p>
   <div class="stats">
-    <div><b>1,56–1,71 ms</b><span>ida e volta em loopback (Main 1 → entrada 1), PreSonus Quantum ES 2, USB <span class="tag m">medido</span></span></div>
+    <div><b>1,5 a 2 ms</b><span>ida e volta em loopback, medida com a PreSonus Quantum ES 2, USB; patamares entre partidas de 1,51 a 1,76 ms <span class="tag m">medido</span></span></div>
     <div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real <span class="tag m">medido</span></span></div>
     <div><b>≤ 2,5 ms</b><span>meta do loopback completo <span class="tag g">meta</span></span></div>
   </div>

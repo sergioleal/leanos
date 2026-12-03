@@ -57,11 +57,8 @@ p{margin:0 0 16px}
 
 /* herói da home */
 .hero{padding:64px 0 20px;border-bottom:var(--bw) solid var(--text)}
-.bignum{display:flex;align-items:baseline;gap:18px;line-height:.8;margin:6px 0 10px}
-.bignum .num{font:900 clamp(120px,27vw,330px)/.8 var(--head);color:var(--accent);letter-spacing:-.02em}
-.bignum .unit{font:900 clamp(48px,10vw,120px)/1 var(--head);text-transform:uppercase}
-.bigcap{font:800 clamp(18px,2.2vw,26px)/1.3 var(--mono);text-transform:uppercase;max-width:900px;margin:0 0 34px}
-.hero h1{font-size:clamp(40px,6.5vw,84px);max-width:1000px;margin:0 0 22px}
+.hero h1{font-size:clamp(52px,10vw,132px);max-width:1100px;margin:0 0 26px}
+.hero h1 em{font-style:normal;color:var(--accent)}
 .hero .lead{margin-bottom:34px}
 .cta{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 44px}
 .btn.alt{background:transparent;color:var(--text)!important;border-color:var(--text)}

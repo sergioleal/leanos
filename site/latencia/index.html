@@ -26,8 +26,7 @@
 <h1>Foco em baixa latência</h1>
 <p class="lead">Áudio ao vivo não perdoa atraso. O LeanOS põe a thread de áudio sozinha em um núcleo e fala USB direto com a interface, sem pilha de sistema no meio.</p>
 <div class="stats">
-  <div><b>1,56 ms</b><span>ida e volta sob carga, medida dentro da thread de áudio <span class="tag m">medido</span></span></div>
-  <div><b>1,71 ms</b><span>ida e volta sem carga, medida por um programa <span class="tag m">medido</span></span></div>
+  <div><b>1,5 a 2 ms</b><span>ida e volta em loopback, com a PreSonus Quantum ES 2, USB, num Pi 500 <span class="tag m">medido</span></span></div>
   <div><b>0 perdas</b><span>em dois testes de 30 min, 9002 cliques cada <span class="tag m">medido</span></span></div>
 </div>
 <p class="note">Medido com a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1). Não é latência analógica externa e não vale para outras interfaces. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>

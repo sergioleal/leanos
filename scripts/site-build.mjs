@@ -85,15 +85,13 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
   return `
 <section class="hero">
   <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
-  <div class="bignum"><span class="num">1,56</span><span class="unit">ms</span></div>
-  <p class="bigcap">Ida e volta do som em loopback, medida com a PreSonus Quantum ES 2 (USB) num Pi 500. ${M}</p>
-  <h1>Um sistema operacional escrito do zero.</h1>
-  <p class="lead">Kernel próprio, só com o que o hardware pequeno precisa, feito para tempo real. Aberto e gratuito.</p>
-  <div class="cta"><a class="btn" href="${rel(p, '/latencia/medidas/')}">Ver as medições</a><a class="btn alt" href="${rel(p, '/zero/')}">Como nasceu</a></div>
+  <h1>Feito do zero.<br><em>Para hardware pequeno.</em></h1>
+  <p class="lead">Um sistema operacional em Rust, sem Linux por baixo. Baixa latência para áudio, vídeo e robótica. Aberto e gratuito.</p>
+  <div class="cta"><a class="btn" href="${rel(p, '/zero/')}">Como nasceu</a><a class="btn alt" href="${rel(p, '/latencia/medidas/')}">Ver as medições</a></div>
 </section>
 <section class="doors">
   ${door('zero', 'Do zero, para hardware pequeno', 'Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.')}
-  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms (PreSonus Quantum ES 2, USB, loopback); o DSP vem em etapas.')}
+  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Medido até agora só no áudio, com uma interface USB; o DSP vem em etapas.')}
   ${door('aberto', 'Aberto e gratuito', 'Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.')}
 </section>
 <section class="layers">
@@ -116,10 +114,10 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
   </div>
 </section>
 <section>
-  <h2>Em números</h2>
-  <p class="sub">Cada número diz se foi medido ou se é só uma meta. O quadro completo está na camada 3 da baixa latência.</p>
+  <h2>Medições</h2>
+  <p class="sub">Cada número diz se foi medido ou se é só uma meta. A medida de latência abaixo vale só para a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1): não é latência analógica externa e não vale para outras interfaces. O quadro completo está na <a href="${rel(p, '/latencia/medidas/')}">camada 3 da baixa latência</a>.</p>
   <div class="stats">
-    <div><b>1,56–1,71 ms</b><span>ida e volta em loopback (Main 1 → entrada 1), PreSonus Quantum ES 2, USB ${M}</span></div>
+    <div><b>1,5 a 2 ms</b><span>ida e volta em loopback, medida com a PreSonus Quantum ES 2, USB; patamares entre partidas de 1,51 a 1,76 ms ${M}</span></div>
     <div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real ${M}</span></div>
     <div><b>≤ 2,5 ms</b><span>meta do loopback completo ${G}</span></div>
   </div>
@@ -179,8 +177,7 @@ add('latencia', { title: 'Baixa latência', door: 'latencia', layer: 1, body: `
 <h1>Foco em baixa latência</h1>
 <p class="lead">Áudio ao vivo não perdoa atraso. O LeanOS põe a thread de áudio sozinha em um núcleo e fala USB direto com a interface, sem pilha de sistema no meio.</p>
 <div class="stats">
-  <div><b>1,56 ms</b><span>ida e volta sob carga, medida dentro da thread de áudio ${M}</span></div>
-  <div><b>1,71 ms</b><span>ida e volta sem carga, medida por um programa ${M}</span></div>
+  <div><b>1,5 a 2 ms</b><span>ida e volta em loopback, com a PreSonus Quantum ES 2, USB, num Pi 500 ${M}</span></div>
   <div><b>0 perdas</b><span>em dois testes de 30 min, 9002 cliques cada ${M}</span></div>
 </div>
 <p class="note">Medido com a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1). Não é latência analógica externa e não vale para outras interfaces. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>
