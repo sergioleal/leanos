@@ -7,7 +7,12 @@ que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI
 
 ---
 
-## Status (2026-11-28)
+## Status (2026-11-28; atualizado em 2026-12-03)
+
+> **Atualização de 2026-12-03:** o Release 1 (fases 1–8) está completo e o Release 2 está bem adiantado: áudio USB
+> com round trip de ~1,64 ms, rig e plugins (NAM, IR, ganho), pilha de rede e driver do Pi, `/dados` (exFAT), atualização
+> pela nuvem e site. O estado vigente de cada área está em `docs/` (veja `docs/CONFORMIDADE.md`); a tabela abaixo e as
+> seções antigas deste arquivo são o histórico da fase em que foram escritas. Onde houver conflito, vale o código.
 
 | Fase | Situação | Testado em |
 |---|---|---|
@@ -16,7 +21,7 @@ que roda direto no hardware do Raspberry Pi 500 (sem Linux, sem U-Boot, sem UEFI
 | 3. Memória (DTB, frames, MMU, heap) | ✅ pronta (sem *higher half*) | QEMU raspi4b + **Pi 500** (8 GB lidos do DTB) |
 | 4. Processos (threads, EL0, syscalls, ELF) | ✅ pronta | QEMU raspi4b + **Pi 500** |
 | 5. Multicore (4 cores) | ✅ pronta | QEMU (spin table) + **Pi 500 (PSCI)** |
-| 6. Cartão SD + FAT32 | ✅ leitura pronta (escrita pendente) | QEMU raspi4b + **Pi 500** |
+| 6. Cartão SD + FAT32 | ✅ pronta (leitura e escrita, VFAT) | QEMU raspi4b + **Pi 500** |
 | 7. Teclado USB (PCIe + xHCI + HID) | ✅ pronta | QEMU virt + **Pi 500 (teclado interno)** |
 | 8. Shell e userland | ✅ pronta | QEMU virt + **Pi 500** |
 
@@ -71,13 +76,13 @@ usb0) digitou no programa `eco`. Como chegamos lá:
 ### Pendências conhecidas (anotadas para fases futuras)
 - Kernel no *higher half*: hoje o kernel usa mapeamento identidade, e os processos ficam no GiB
   `0x40_0000_0000` com as entradas do kernel copiadas, protegidas como "só EL1".
-- FAT32: só leitura, só nomes 8.3 (nomes longos/VFAT são ignorados). Cartões formatados no Windows
-  terão os arquivos acessíveis pelo nome curto (ex.: `LEIAME~1.TXT`).
+- FAT32 (limitação da fase 6, **resolvida depois**: hoje o kernel lê e grava nomes longos VFAT, com caixa preservada;
+  veja R2 mais abaixo).
 - SD: polling com IRQs desligadas e um bloco por comando, ou seja, lento e bloqueia o core. Melhorias:
   CMD18 (vários blocos), DMA e interrupção.
 - Syscalls de arquivo sem descritores (`readfile`/`readdir` inteiros); `open/read/close` na fase 8.
-- Kernel e programas sem ponto flutuante (`softfloat`). Para DSP de áudio no Release 2 será preciso
-  salvar/restaurar os registradores de FP na troca de contexto.
+- Kernel e programas sem ponto flutuante (`softfloat`) na fase 4. No Release 2 a feature `fp` e `src/arch/fp.s` salvam
+  e restauram q0–q31 na troca de contexto (usado pelo `nambench` e pelo DSP).
 
 ---
 
@@ -135,21 +140,23 @@ os/
 ├── .cargo/config.toml      alvo padrão do build
 ├── linker.ld               mapa de memória (kernel em 0x80000)
 ├── src/
-│   ├── boot.s              _start: estaciona cores, EL2→EL1, pilha, BSS
 │   ├── main.rs             kernel_main + panic handler
-│   ├── board.rs            endereços por placa (pi500 / qemu)
-│   ├── mailbox.rs          conversa com o firmware (VideoCore)
-│   ├── framebuffer.rs      pixels no HDMI
-│   ├── console.rs          terminal de texto + print!/println!
-│   ├── uart.rs             PL011 (útil no QEMU)
-│   └── sync.rs             "lock" de core único (até termos MMU)
+│   ├── board.rs            endereços por placa (pi500 / qemu / virt)
+│   ├── console.rs, gfx.rs, screenshot.rs   texto, gráficos e capturas
+│   ├── arch/               boot.s, vectors.s, fp.s, exception.rs, mmu.rs, timer.rs
+│   ├── drivers/            uart, mailbox, framebuffer, gic, sdhci, pcie_brcm, xhci, usb*, dma...
+│   ├── mm/                 frame, heap, vm, memmap
+│   ├── fs/                 fat32 (VFAT, escrita), initramfs, /dados (exFAT)
+│   ├── task/               escalonador, ELF, threads
+│   ├── net/                nic, rp1_gem, virtio (a pilha TCP/IP é a /lib/net)
+│   └── syscall.rs, shlib.rs, state.rs, storage.rs, rigk.rs, sync.rs, irq.rs, input.rs, smp.rs, clock.rs
 ├── sdcard/config.txt       config do firmware para o Pi 500
 └── scripts/                build.ps1, qemu.ps1
 ```
 
 Regra de arquitetura (vai crescer a partir da fase 3):
-- `arch/aarch64/`: só depende da CPU (exceções, MMU, troca de contexto, timer).
-- `board/`: só depende da placa (endereços, drivers de periféricos).
+- `src/arch/`: só depende da CPU (exceções, MMU, troca de contexto, timer).
+- `src/board.rs` e `src/drivers/`: dependem da placa (endereços, periféricos).
 - O resto do kernel não sabe em que placa está rodando.
 
 Por que o alvo **`aarch64-unknown-none-softfloat`**: o kernel não usa registradores de ponto
@@ -228,7 +235,7 @@ num loop infinito não trava o sistema.
 
 ### Fase 6: cartão SD e arquivos (3–4 semanas) ✅ (leitura)
 - [x] Driver SDHCI (modo de polling, sem DMA)
-- [x] Ler a tabela de partições MBR + sistema de arquivos FAT32 (só leitura; escrita pendente)
+- [x] Ler a tabela de partições MBR + sistema de arquivos FAT32 (leitura na fase 6; a escrita e os nomes longos VFAT vieram no Release 2)
 - [x] Syscalls `readfile`, `readdir`, `spawn` (VFS com descritores fica para a fase 8)
 - [x] Carregar programas de usuário do cartão (sem cartão, usa os embutidos)
 
@@ -250,11 +257,11 @@ num loop infinito não trava o sistema.
 ### Fase 8: userland e shell (2–4 semanas) ✅
 - [x] "libc" mínima em Rust para os programas de usuário (`ulib`), com argumentos (`ulib::args()`)
 - [x] Shell `sh` (`user/src/bin/sh.rs`): `help`, `ls`, `cd`, `pwd`, `cat`, `echo`, `ps`, `kill`,
-      `info`, `uptime`, `clear`, `reboot`, `poweroff`, `exit`; roda `/BIN/<NOME>`; `&` = segundo plano;
+      `info`, `uptime`, `clear`, `reboot`, `poweroff`, `exit`; roda `/bin/<nome>`; `&` = segundo plano;
       histórico com setas, Ctrl+C, Ctrl+L
 - [x] Syscalls `wait`, `ps`, `kill`, `sysinfo`, `reboot` (PSCI no Pi 500 e na virt, watchdog no raspi4b)
 - [x] O kernel age como "init": inicia o shell e o reabre se ele terminar
-- [x] "initramfs": programas embutidos no kernel aparecem em `/BIN` sem cartão (QEMU virt)
+- [x] "initramfs": programas embutidos no kernel aparecem em `/bin` sem cartão (QEMU virt)
 - [ ] Descritores de arquivo (`open`/`read`/`close`), escrita no FAT32, pipes (`|`), argumentos múltiplos (argv)
 
 **Marco final:** liga o Pi 500, aparece um prompt, você digita comandos. Um SO de verdade, seu.
@@ -390,8 +397,8 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   (roteiro `DEMO_SCRIPT`: menu, calc, shot, midimon, shell) — passa.
   Teclado vale SEMPRE, com ou sem D6 (menu em hexa, `q` volta ao menu, Enter captura, `exit` no shell);
   confirmado no Pi 500 (menu e D6 funcionam juntos). Falta no Pi: screenshot/BMP, midimon, shell, calc.
-- **R2.10 Biblioteca gráfica compartilhada (`/LIB/GFX`)** (2026-11-29, QEMU ok; falta o Pi real): primeira
-  biblioteca **dinâmica** do LeanOS. O kernel carrega o ELF `/LIB/<NOME>` uma vez (`src/shlib.rs`) e o mapeia
+- **R2.10 Biblioteca gráfica compartilhada (`/lib/gfx`)** (2026-11-29, QEMU ok; falta o Pi real): primeira
+  biblioteca **dinâmica** do LeanOS. O kernel carrega o ELF `/lib/<nome>` uma vez (`src/shlib.rs`) e o mapeia
   em cada app que a pede (syscall `lib`, 40): código/constantes = as mesmas páginas na RAM, `.data/.bss`
   privados. `gfx` (`user/lib/gfx.rs`, cliente `ulib::gfx::Gfx`): back buffer 1920x1080, formas, texto 8x8,
   blit, BMP e `present` só das linhas alteradas; modo gráfico da tela principal (`src/gfx.rs`, syscall `gfx`,
@@ -399,9 +406,9 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
-- **R2.10 Pilha de rede TCP/IP compartilhada (`/LIB/NET`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
+- **R2.10 Pilha de rede TCP/IP compartilhada (`/lib/net`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
   apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
-  heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/LIB/GFX`: só entra no kernel e no
+  heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/lib/gfx`: só entra no kernel e no
   cartão se um app escolhido declara `//@ usa: net`. O kernel só fornece a placa crua (syscall `nic`, 30; posse
   exclusiva por processo; `src/net`) com o driver virtio-net do QEMU virt; cliente `ulib::net`; exemplo
   `netdemo`. `scripts/qemu-net-test.ps1`: DHCP, GET HTTP num servidor do PC e o gating (passa). Corrigido junto:
@@ -440,7 +447,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   `/dados` e seu up-case).
 - **R2.9 Estado dos apps** (2026-11-29, QEMU ok; falta o Pi real): o framework oferece `state_version`/
   `save_state`/`load_state` no trait `App` (`ulib::state`: `StateWriter`/`StateReader`, versão + CRC). O kernel
-  guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/STATE/<NOME>.BIN`
+  guarda o bloco por programa na RAM (`src/state.rs`, syscall `state`, 24) e o menu o grava em `/state/<nome>.bin`
   ao reiniciar/desligar; depois do boot o primeiro `get` lê do cartão. calc, fc, shell e midimon migrados:
   trocar de app pelo menu ou reiniciar não perde calculadora (memória/fita), pastas do fc, histórico do shell.
   `qemu-apps-test.ps1` confere guardar/restaurar na RAM e, num segundo boot com o mesmo cartão, do cartão.
@@ -449,8 +456,8 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   criar pasta e apagar, inclusive pastas inteiras (recursivo); D6 (14 teclas + Menu) e teclado (F1-F10).
   Kernel: escrita no FAT32 (`src/fs/fat32.rs`: criar arquivo/pasta em qualquer diretório, apagar,
   mover sem copiar dados, espaço livre), syscall `fs` (23), teclas F1-F10/Home/End/PgUp/PgDn/Del/Ins
-  no teclado USB e vídeo reverso no console (SO/SI). Só nomes 8.3 (entradas VFAT de arquivos movidos
-  ou apagados são removidas junto); data/hora ainda fixas. Verificação: `scripts/fat-check.py` confere
+  no teclado USB e vídeo reverso no console (SO/SI). Nesta etapa só nomes 8.3 (depois vieram os nomes longos VFAT e o
+  relógio por software com data real; entradas VFAT de arquivos movidos ou apagados são removidas junto). Verificação: `scripts/fat-check.py` confere
   o FAT32 (correntes, cruzamentos, perdidos, FSInfo) e o `qemu-apps-test.ps1` roda o roteiro no QEMU.
   Confirmado no Pi 500: painéis, D6/teclado e as operações de escrita no cartão físico funcionam.
 
