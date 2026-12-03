@@ -1,7 +1,8 @@
 // Gera as paginas estaticas de site/ (leanos.dev). Uso: node scripts/site-build.mjs
 // O CSS (site/style.css), o favicon e o CNAME ficam em site/; as paginas HTML sao geradas aqui.
 // Regra de conteudo: so numeros que existem em docs/AUDIO.md e docs/RIG.md; "medido" x "meta" sempre separados.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +10,9 @@ const OUT = fileURLToPath(new URL('../site/', import.meta.url));
 const GH = 'https://github.com/sergioleal/leanos';
 // Visual unico: tema A (aco e laranja). SITE_PREVIEW=1 volta a mostrar o botao A/B (exige theme-b.css).
 const PREVIEW = process.env.SITE_PREVIEW === '1';
+// Versao do CSS na URL (?v=hash): quem tem um CSS velho no cache do navegador baixa o novo sozinho.
+const ver = (f) => createHash('md5').update(readFileSync(new URL(`../site/${f}`, import.meta.url))).digest('hex').slice(0, 8);
+const V_STYLE = ver('style.css'), V_THEME = ver('theme-a.css');
 const doc = (f) => `${GH}/blob/main/docs/${f}`;
 
 // ---- as 3 portas e suas 4 camadas ------------------------------------------------------------
@@ -48,8 +52,8 @@ function shell({ path, title, door, layer, esboco, body, desc }) {
 <link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@700&display=swap">
-<link rel="stylesheet" href="${r('/style.css')}">
-<link id="theme" rel="stylesheet" href="${r('/theme-a.css')}">
+<link rel="stylesheet" href="${r('/style.css')}?v=${V_STYLE}">
+<link id="theme" rel="stylesheet" href="${r('/theme-a.css')}?v=${V_THEME}">
 ${PREVIEW ? `<script>try{var v=new URLSearchParams(location.search).get('v')||localStorage.getItem('leanos-visual')||'a';v=v==='b'?'b':'a';localStorage.setItem('leanos-visual',v);document.getElementById('theme').href=document.getElementById('theme').href.replace(/theme-[ab]\\.css/,'theme-'+v+'.css')}catch(e){}</script>` : ''}
 </head>
 <body>
