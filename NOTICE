@@ -27,3 +27,7 @@ Fora do repositorio (nao cobertos por este NOTICE nem pela licenca do LeanOS):
     LICENCE.broadcom, copiada junto com o firmware.
   - models/ (modelos NAM e respostas de impulso): capturas de terceiros, cada
     uma com a licenca de quem a publicou; confira antes de redistribuir.
+
+Os icones do deck (user/deck_assets) foram gerados pelo estudio D6 com emojis
+renderizados da fonte do sistema (Segoe UI Emoji, Microsoft); sao imagens
+renderizadas, nao a fonte.
