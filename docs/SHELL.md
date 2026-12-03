@@ -26,7 +26,7 @@ read NOME [prompt]    lê uma linha do teclado para a variável
 
 Especiais: `$?` (código do último comando), `$#` (nº de argumentos do script), `$0..$9` (o script e os
 argumentos), `$PWD`. Já existem `PATH=/bin` (pastas separadas por `:`, onde o shell procura programas e
-`nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 24 variáveis;
+`nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 28 variáveis;
 valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sair do shell e a reiniciar.
 
 ## Interromper um programa
@@ -61,6 +61,7 @@ tplano VAR_LIMITE VAR_RESTO palavras...   separa `limite=SEGUNDOS` (1..7200) das
 eachline VAR ARQ cmd       roda cmd para cada linha útil de ARQ (sem vazias nem #): VAR = 1a palavra, VAR_ARGS = o resto
 timeout S cmd              corta o programa, o script ou o `for` depois de S segundos (aceita 0.5); código 124
 drain                      descarta o que estiver na fila do teclado
+tpass                      condição (`if tpass ...`): verdadeira se nenhum `ck`/`ckeq` falhou até agora
 ```
 
 `$(...)` só captura comandos internos (programas de `/bin` escrevem direto na tela) e vale em `for V in $(cat lista) do ...`.
@@ -112,7 +113,7 @@ for V in a b c do cmd $V    repete cmd (tudo numa linha; o corpo pode ter ; && |
 
 ## Scripts
 
-Um script é um arquivo de texto com um comando por linha (até 4 KiB), por exemplo `setup.sh`:
+Um script é um arquivo de texto com um comando por linha (até 12 KiB), por exemplo `setup.sh`:
 
 ```
 # monta o ambiente de áudio
@@ -123,7 +124,7 @@ for f in audio midimon do echo achei $f
 
 - `source ARQ args` (ou `. ARQ args`) roda o script; `arq.sh` ou apenas `arq` (se achar `arq.sh` em
   `$PATH`) também. `exit [N]` termina só o script e deixa `N` em `$?`.
-- Scripts podem chamar scripts (até 4 níveis).
+- Scripts podem chamar scripts (até 8 níveis).
 - Na **primeira abertura do shell depois do boot** (quando ainda não há estado guardado) o shell roda
   `/init.sh`, se existir. Para rodar de novo: `source /init.sh`.
 
