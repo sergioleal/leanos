@@ -269,12 +269,17 @@ fn load_package(dir: &str) -> Result<Loaded, String> {
     if ov != 0 {
         pkg.block = ov as u32;
     }
-    if matches!(pkg.block, 16 | 32 | 64 | 128) {
+    // blocos fora do contrato (48, 256, 512) so por `block=` na linha de comando (campanha de latencia, docs/RIG.md 13.2): o contrato do rig.txt segue 16/32/64/128
+    let extra_blk = ov != 0 && matches!(pkg.block, 48 | 256 | 512);
+    if matches!(pkg.block, 16 | 32 | 64 | 128) || extra_blk {
         BLK.store(pkg.block as usize, Ordering::Relaxed);
     }
     let issues = rigpkg::check(&pkg);
     let mut bad_board = vec![false; pkg.boards.len()];
     for i in &issues {
+        if extra_blk && i.severity == rigpkg::Severity::Error && i.msg.starts_with("block ") {
+            continue;
+        }
         let tag = if i.severity == rigpkg::Severity::Error { "erro" } else { "aviso" };
         problems.push(format!("{tag}: {}", i.msg));
         if i.severity == rigpkg::Severity::Error {
@@ -1990,6 +1995,14 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             RIG_ALT.store(e, Ordering::Relaxed);
         }
     }
+    // /pb completo (ou com a IR) so existe em 16/32/64/128: a IR particiona em potencia de 2 (16..128). Em 48/256/512 diz N/A explicito.
+    let ov_blk = BLK_OVERRIDE.load(Ordering::Relaxed);
+    let alt_e = RIG_ALT.load(Ordering::Relaxed);
+    if extra.iter().any(|a| a == "malha") && dir == "/pb" && alt_e != 1 && matches!(ov_blk, 48 | 256 | 512) {
+        res.info("malha_tabela", &format!("modo=pb N={ov_blk} N/A: a IR so aceita 16/32/64/128 (o NAM sozinho sai como modo=pb-nam)"));
+        finish(res);
+        return;
+    }
     let l = match load_package(&dir) {
         Ok(l) if l.boards.iter().any(|b| b.is_some()) => l,
         Ok(_) => {
@@ -2101,7 +2114,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
     if malha {
-        malha_analise(&mut res, &pares, &hist, tick_freq(), viol, (lost_in + lost_out) as u64 + de + du, if dir == "/pb" { "pb" } else { "passa" }, &click_log);
+        malha_analise(&mut res, &pares, &hist, tick_freq(), viol, (lost_in + lost_out) as u64 + de + du, if dir != "/pb" { "passa" } else if alt_e == 1 { "pb-nam" } else if alt_e == 2 { "pb-nam+caixa" } else { "pb" }, &click_log);
     }
     res.check("vivo_sem_perdas", clean, &format!("perdas entrada {lost_in} saida {lost_out}, erros +{de}, underruns +{du}"));
     let verdict = if clean { "CONFIRMADA: o fluxo continuo do rig no modo escolhido ficou sem perdas, erros nem underruns" } else { "NAO CONFIRMADA: houve perdas, erros ou underruns no fluxo continuo (veja vivo_sem_perdas e vivo_gap_audio)" };

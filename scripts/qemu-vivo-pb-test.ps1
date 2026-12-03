@@ -46,6 +46,7 @@ mkdir /pb
 mkdir /pb/models
 mkdir /pb/ir
 cp /pb_rig.txt /pb/rig.txt
+cp /pb_rig.txt /pb/rig_e1.txt
 cp /pb_mesa.nbn /pb/models/mesa.nbn
 cp /pb_cab.nbi /pb/ir/cab.nbi
 cp /pb_room.nbi /pb/ir/room.nbi

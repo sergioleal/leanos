@@ -301,3 +301,11 @@ Fase 1 da campanha do Player (decisao da gestora de 2026-12-03): medir a latenci
 - **Jitter do direto no rig** (pior 455 us no `/pb`, 5 us no `passa`): o t0 do clique e o fim do `audio_write` do rig no laco do usuario (cores 0-2), com a fila "tardia" e a saida em pacotes de 125 us; a fase de escrita varia com o escalonamento e a carga do NAM+IR, ao contrario do transporte puro medido na thread do core 3 com a escrita alinhada ao microquadro. Quando os patamares se encostam, o agrupamento (> 62 us) os funde e o "dentro do patamar" passa a incluir varios degraus.
 - **Pastas de resultado.** O teste usava `n$2_$3` e o shell leu `$2_` como variavel vazia: todas as rodadas gravaram em `npassa`/`npb` (so a ultima, N=128, sobreviveu). Agora `$3$2` (passa16, pb64...). As linhas do resumo (tabela por N) estavam corretas.
 - **Lead**: `rig_malha_lead` mede N=32 com lat=1.0/0.5/0.25 ms (tardio), passa e `/pb`, para achar o menor adiantamento estavel com cadeia.
+
+### 13.2 Fase 2: N = 48, 256 e 512 (so na campanha de latencia)
+
+- `block=48|256|512` na linha de comando do `rig vivo` (nao no `rig.txt`: o contrato segue 16/32/64/128; o `rigpkg::check` continua recusando esses blocos no arquivo). O `rig` aceita esses blocos so com o override.
+- **passa** (ganho + EQ do host, sem plugins): N = 16/32/48/64/128/256/512.
+- **pb completo** (NAM + 2 IR): 16/32/64/128. Em 48/256/512 a linha sai `modo=pb N=.. N/A: a IR so aceita 16/32/64/128` (a convolucao particiona em potencia de 2 entre 16 e 128).
+- **pb-nam** (`estagio=1`, so o NAM): 48/256/512. O plugin NAM passou a aceitar 48/256/512 (o `nam` ja processava qualquer bloco; `nambench` mede 6..256).
+- Tabela unica: uma linha `malha_tabela` por N e modo, com N/A explicito onde nao existe. Rotulos: `passa` = "passa-direto, sem plugins"; `pb-nam` = "NAM sem IR".
