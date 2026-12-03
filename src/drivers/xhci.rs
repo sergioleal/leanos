@@ -612,6 +612,11 @@ impl AudioStream {
                 }
             },
         );
+        if usb_audio::pcm_frames() == 0 {
+            // sonda (so medida): quanto audio ja esta posto a frente do ultimo pacote concluido
+            let pk = cur.slot.saturating_sub(self.done);
+            usb_audio::q_probe((pk * 125 + cur.off as u64 * 1_000_000 / 48_000) as u32);
+        }
         self.cur_slot = cur.slot;
         self.cur_off = cur.off;
         self.cur_active = cur.active;

@@ -188,6 +188,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::set_malha(a[1] != 0);
                 f.x[0] = 0;
             }
+            15 => {
+                let t = crate::drivers::usb_audio::q_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             14 => {
                 crate::drivers::audio_soak::mark(a[1] as u32);
                 f.x[0] = 0;

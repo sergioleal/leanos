@@ -662,6 +662,30 @@ pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
 /// Menor numero de pacotes em fila vistos no modo tardio (a fila nunca deveria esvaziar).
 pub static LATE_MIN_DEPTH: AtomicU32 = AtomicU32::new(u32::MAX);
 
+/// Sonda da fila do modo TARDIO (so medida): quanto audio ja esta posto a frente do ultimo pacote concluido, em us, lido toda vez que a fila PCM
+/// esta vazia (o audio acabou de ser posto): o MINIMO e a profundidade logo antes do proximo bloco do rig (o que o audio espera ate sair).
+pub static Q_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static Q_MAX: AtomicU32 = AtomicU32::new(0);
+pub static Q_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static Q_N: AtomicU32 = AtomicU32::new(0);
+
+pub fn q_probe(us: u32) {
+    Q_MIN.fetch_min(us, Relaxed);
+    Q_MAX.fetch_max(us, Relaxed);
+    Q_SUM.fetch_add(us as u64, Relaxed);
+    Q_N.fetch_add(1, Relaxed);
+}
+
+/// Texto da sonda (e zera): "q_min=.. q_med=.. q_max=.. q_n=.." em us.
+pub fn q_text() -> String {
+    let n = Q_N.swap(0, Relaxed);
+    let (mn, mx, sum) = (Q_MIN.swap(u32::MAX, Relaxed), Q_MAX.swap(0, Relaxed), Q_SUM.swap(0, Relaxed));
+    if n == 0 {
+        return String::from("q_min=0 q_med=0 q_max=0 q_n=0");
+    }
+    format!("q_min={mn} q_med={} q_max={mx} q_n={n}", sum / n as u64)
+}
+
 pub fn lead_packets() -> u32 {
     LEAD_PACKETS.load(Relaxed)
 }

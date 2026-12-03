@@ -446,8 +446,10 @@ struct Rig {
     click_next_ms: u64,
     click_mark: bool,
     /// Instantes do rig (us do contador) por clique: (bloco com o 1o retorno visto antes da cadeia, escrita da saida desse bloco concluida).
-    click_log: Vec<(u64, u64)>,
+    click_log: Vec<(u64, u64, u64, u32)>,
     open_us: u64,
+    after_us: u64,
+    open_k0: usize,
     /// Custo por bloco (histograma de 0,25 us) e blocos que estouraram a janela do bloco (violacao de deadline).
     hist: Hist,
     viol: u64,
@@ -520,6 +522,8 @@ impl Rig {
             click_mark: false,
             click_log: Vec::new(),
             open_us: 0,
+            after_us: 0,
+            open_k0: 0,
             hist: Hist::new(),
             viol: 0,
             pre_peak: 0.0,
@@ -922,6 +926,8 @@ impl Rig {
                 } else if pk > 0.0072 {
                     self.gate_open = (96 + blk() - 1) / blk();
                     self.open_us = ticks() * 1_000_000 / self.f;
+                    self.open_k0 = x.iter().position(|v| v.abs() > 0.0072).unwrap_or(0);
+                    self.after_us = 0;
                 } else {
                     gate_pass = false;
                 }
@@ -931,6 +937,9 @@ impl Rig {
             self.process_block(&x);
             WD_WHERE.store(13, Ordering::Relaxed);
             self.master.process(&mut self.o_new);
+            if self.open_us != 0 && self.after_us == 0 {
+                self.after_us = ticks() * 1_000_000 / self.f;
+            }
             for k in 0..blk() {
                 let a = self.o_new[k].abs();
                 self.pre_peak = self.pre_peak.max(a);
@@ -973,7 +982,7 @@ impl Rig {
             }
             if self.open_us != 0 {
                 if self.click_log.len() < 4096 {
-                    self.click_log.push((self.open_us, ticks() * 1_000_000 / self.f));
+                    self.click_log.push((self.open_us, self.after_us.max(self.open_us), ticks() * 1_000_000 / self.f, self.open_k0 as u32));
                 }
                 self.open_us = 0;
             }
@@ -1841,28 +1850,89 @@ fn serie_txt(v: &[u32]) -> String {
     )
 }
 
-/// Analisa os pares (T1 direto, T2 pela cadeia) do motor do kernel e registra as linhas e os checks do modo MALHA.
-/// `viol`: blocos acima da janela; `perdas`: entrada+saida+erros+underruns.
-fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, perdas: u64, modo: &str, log: &[(u64, u64)]) {
-    let mut t1: Vec<u32> = Vec::new();
-    let mut t2: Vec<u32> = Vec::new();
-    let mut acr: Vec<u32> = Vec::new(); // so com o clique valido nos dois retornos
-    let (mut sem_cadeia, mut sem_direto) = (0usize, 0usize);
-    let (mut pick, mut saida, mut retorno): (Vec<u32>, Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new(), Vec::new());
+/// Decomposicao MEDIDA do round trip pela cadeia (por clique, em us). Todos os instantes vem do mesmo contador (o kernel exporta o do 1o retorno e
+/// o do 2o; o rig registra os dele). Parcelas: `pick` = 1o retorno (kernel) ate o rig comecar o bloco; `coleta` = espera do bloco pela POSICAO da amostra
+/// (N - k0 quadros, resolucao do pacote de 125 us); `sw` = pick - coleta (software do laco do rig: leitura da captura, escalonamento);
+/// `proc_` = cadeia + ganhos do bloco; `wrt` = a chamada de escrita; `saida` = da escrita concluida ate o 2o retorno (fila de saida + USB + hardware + volta).
+#[derive(Default)]
+struct Decomp {
+    pick: Vec<u32>,
+    coleta: Vec<u32>,
+    sw: Vec<u32>,
+    proc_: Vec<u32>,
+    wrt: Vec<u32>,
+    saida: Vec<u32>,
+    total: Vec<u32>,
+}
+
+fn decompor(pairs: &str, log: &[(u64, u64, u64, u32)], n: usize) -> Decomp {
+    let mut d = Decomp::default();
     for par in pairs.split(';').filter(|p| !p.is_empty()) {
         let mut it = par.split(',');
         let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
         let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
         let tabs: u64 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-        // decomposicao: o rig que viu o 1o retorno logo depois do instante do kernel (0..20 ms)
-        if a != 0 && b != 0 && tabs != 0 {
-            if let Some(&(o, w)) = log.iter().find(|&&(o, _)| o + 300 >= tabs && o < tabs + 20_000) {
-                let (p, s) = ((o as i64 - tabs as i64).max(0) as u32, (w as i64 - tabs as i64).max(0) as u32);
-                pick.push(p);
-                saida.push(s);
-                retorno.push(b.saturating_sub(s));
-            }
+        if a == 0 || b == 0 || tabs == 0 {
+            continue;
         }
+        // o rig que viu o 1o retorno logo depois do instante do kernel (0..20 ms)
+        let Some(&(o, af, w, k0)) = log.iter().find(|&&(o, _, _, _)| o + 300 >= tabs && o < tabs + 20_000) else { continue };
+        let pick = (o as i64 - tabs as i64).max(0) as u32;
+        let coleta = ((n as u32).saturating_sub(k0)) * 1_000_000 / 48_000;
+        d.pick.push(pick);
+        d.coleta.push(coleta);
+        d.sw.push(pick.saturating_sub(coleta));
+        d.proc_.push(af.saturating_sub(o) as u32);
+        d.wrt.push(w.saturating_sub(af) as u32);
+        d.saida.push(b.saturating_sub((w as i64 - tabs as i64).max(0) as u32));
+        d.total.push(b);
+    }
+    d
+}
+
+fn med_txt(v: &[u32]) -> String {
+    if v.is_empty() {
+        return String::from("N/A");
+    }
+    let mut s = v.to_vec();
+    s.sort_unstable();
+    format!("p50 {} (min {} max {})", pct_exato(&s, 0.5), s[0], s[s.len() - 1])
+}
+
+fn med_val(v: &[u32]) -> Option<u32> {
+    if v.is_empty() {
+        return None;
+    }
+    let mut s = v.to_vec();
+    s.sort_unstable();
+    Some(pct_exato(&s, 0.5))
+}
+
+fn decomp_txt(d: &Decomp) -> String {
+    format!(
+        "{} cliques casados com o log do rig: [1] 1o retorno -> rig inicia o bloco {} us = [1a] espera do bloco (por posicao da amostra) {} us + [1b] software do laco {} us; [2] cadeia+ganhos {} us; [3] chamada de escrita {} us; [4] escrita -> 2o retorno (fila de saida + USB + hardware + volta) {} us; TOTAL {} us",
+        d.total.len(),
+        med_txt(&d.pick),
+        med_txt(&d.coleta),
+        med_txt(&d.sw),
+        med_txt(&d.proc_),
+        med_txt(&d.wrt),
+        med_txt(&d.saida),
+        med_txt(&d.total)
+    )
+}
+
+/// Analisa os pares (T1 direto, T2 pela cadeia) do motor do kernel e registra as linhas e os checks do modo MALHA.
+/// `viol`: blocos acima da janela; `perdas`: entrada+saida+erros+underruns.
+fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, perdas: u64, modo: &str, log: &[(u64, u64, u64, u32)]) {
+    let mut t1: Vec<u32> = Vec::new();
+    let mut t2: Vec<u32> = Vec::new();
+    let mut acr: Vec<u32> = Vec::new(); // so com o clique valido nos dois retornos
+    let (mut sem_cadeia, mut sem_direto) = (0usize, 0usize);
+    for par in pairs.split(';').filter(|p| !p.is_empty()) {
+        let mut it = par.split(',');
+        let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
         if a == 0 {
             sem_direto += 1;
             continue;
@@ -1880,15 +1950,8 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
     res.info("malha_direto", &format!("round trip DIRETO medido (escrita -> 1o retorno; com a fila de saida do rig ligado): {}", serie_txt(&t1)));
     res.info("malha_cadeia", &format!("round trip PELA CADEIA medido (1o retorno -> clique que voltou depois de captura, cadeia, saida e malha): {}", serie_txt(&t2)));
     res.info("malha_acrescimo", &format!("ACRESCIMO medido da cadeia (T_cadeia - T_direto, por clique): {}", serie_txt(&acr)));
-    let med = |v: &[u32]| -> String {
-        if v.is_empty() {
-            return String::from("N/A");
-        }
-        let mut s = v.to_vec();
-        s.sort_unstable();
-        format!("p50 {} (min {} max {})", pct_exato(&s, 0.5), s[0], s[s.len() - 1])
-    };
-    res.info("malha_decomposicao", &format!("por clique ({} casados com o log do rig): do 1o retorno (kernel) ate o rig ver o bloco: {} us; ate a escrita da saida concluida: {} us; da escrita ate o 2o retorno (fila de saida + malha): {} us (compare com o direto: o mesmo caminho de saida)", pick.len(), med(&pick), med(&saida), med(&retorno)));
+    let dec = decompor(pairs, log, blk());
+    res.info("malha_decomposicao", &decomp_txt(&dec));
     let med_acr = if acr.is_empty() {
         0
     } else {
@@ -1963,6 +2026,8 @@ struct PassoLead {
     acr_p50: u32,
     jit_dentro: u32,
     trans: usize,
+    dec: Decomp,
+    fila: String,
 }
 
 /// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
@@ -1999,6 +2064,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
         rig.viol = 0;
         rig.click_log.clear();
         rig.open_us = 0;
+        rig.after_us = 0;
         rig.gate_open = 0;
         rig.gate_cool = 0;
         rig.click_left = 0;
@@ -2016,6 +2082,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
         ulib::audio_soak_ctl(1, 0);
         let mut pb = vec![0u8; 32768];
         let pares = ulib::audio_soak_text(13, &mut pb).to_string();
+        let mut qb = vec![0u8; 256];
+        let fila = ulib::audio_soak_text(15, &mut qb).to_string();
         ulib::audio_soak_ctl(12, 0);
         let after = ulib::audio_info(&mut ib).to_string();
         let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
@@ -2061,9 +2129,13 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
             rig.viol,
             if ok { "ESTAVEL" } else { "INSTAVEL" }
         );
+        let dec = decompor(&pares, &rig.click_log, n as usize);
+        let dtxt = decomp_txt(&dec);
         res.info("varre", &texto);
-        println!("{texto}");
-        let p = PassoLead { lat, eff, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
+        res.info("varre_decomp", &format!("lead {lat} us: {dtxt}; fila de saida (us, na escrita): {fila}"));
+        println!("{texto}
+  {dtxt}; fila {fila}");
+        let p = PassoLead { lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
         let stop = !ok;
         out.push(p);
         if stop {
@@ -2087,6 +2159,30 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
             );
         }
         None => res.info("varre_piso", &format!("modo={modo} N={n}: NENHUM lead estavel desde {ini} us (primeiro passo ja instavel)")),
+    }
+    if let Some(p) = piso {
+        // a resposta em uma frase: minimo com a cadeia, e quanto dele e a cadeia (acrescimo medido contra o direto no mesmo lead)
+        let d = &p.dec;
+        let (pk, co, sw, pr_, wr, sa) = (med_val(&d.pick), med_val(&d.coleta), med_val(&d.sw), med_val(&d.proc_), med_val(&d.wrt), med_val(&d.saida));
+        let f1 = |v: Option<u32>| v.map_or(String::from("N/A"), |x| x.to_string());
+        res.info(
+            "varre_resposta",
+            &format!(
+                "modo={modo} N={n}: com a cadeia o minimo estavel e {:.2} ms (p50; p99 {:.2} ms; lead {} us); direto no mesmo lead {:.2} ms; acrescimo {:.2} ms = coleta do bloco {} us + software do laco {} us + cadeia {} us + escrita {} us + (fila de saida na volta {} us, idem no direto)",
+                p.t2_p50 as f64 / 1000.0,
+                p.t2_p99 as f64 / 1000.0,
+                p.lat,
+                p.t1_p50 as f64 / 1000.0,
+                p.acr_p50 as f64 / 1000.0,
+                f1(co),
+                f1(sw),
+                f1(pr_),
+                f1(wr),
+                f1(sa)
+            ),
+        );
+        let _ = pk;
+        res.info("varre_evitavel", &format!("sondagem da fila de saida no piso: {}; o lead minimo estavel ({} us) vs 1 pacote (125 us) e o que ainda se pode espremer", p.fila, p.lat));
     }
     res.check("varre_piso_achado", piso.is_some(), &format!("nenhum passo estavel a partir de {ini} us: o ponto de partida ja falha"));
     out
