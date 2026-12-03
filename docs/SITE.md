@@ -63,4 +63,5 @@ etapas de construção nem "Release 1". As fases ficam só nos docs técnicos (`
 `/estudo-de-caso/quantum/` (EN `/en/case-study/quantum/`): narrativa de engenharia com a PreSonus Quantum ES 2, gráficos de barras e
 contexto de terceiros. Textos em `scripts/site-i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
 (rmmedia.ru/threads/72423, página 22) e PiPedal (github.com/rerdavies/pipedal/discussions/329) foram conferidos; os valores de macOS
-(Gearspace) e DAWbench **não** foram confirmados e não entram na página até serem. Fica sem ranking de sistemas nem manchete percentual.
+(Gearspace) e DAWbench **não** foram confirmados (403 / PDF não localizado). DAWbench **conferido** (PDF https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf, p. 15: 32=4,444; 64=5,147; 128=7,574; 256=12,494; 512=22,313, RTL calculado pelo utilitário; o PDF não informa taxa nem tem 16/48). macOS/Gearspace: só 32=6,583 e 64=7,917 (demais omitidos até haver fonte acessível). Sem medição própria no Windows. O comparativo tem 5 camadas (tabela por buffer, gráfico de linhas, conta 2N/48, o que mudaria, xrun).
+Fica sem ranking de sistemas nem manchete percentual.

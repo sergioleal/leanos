@@ -125,12 +125,12 @@ function barsHtml(L, spec, dec, max) {
   return `<div class="bars" role="img" aria-label="${esc(spec.alt)}">${spec.bars.map((b) => `<div class="bar${b.hl ? ' hl' : ''}"><span class="bl">${esc(b.label)}</span><span class="bt"><i style="width:${(b.v / max * 100).toFixed(1)}%"></i>${b.mark ? `<em style="left:${(b.mark / max * 100).toFixed(1)}%"></em>` : ''}</span><b>${fmt(b.v)}</b>${b.markText ? `<small>${esc(b.markText)}</small>` : ''}</div>`).join('')}</div>`;
 }
 
-const SRCURL = { win: 'https://rmmedia.ru/threads/72423/page-22', daw: 'https://dawbench.com/', pi: 'https://github.com/rerdavies/pipedal/discussions/329', mac: 'https://gearspace.com/threads/audio-interface-low-latency-performance-data-base.618474/' };
+const SRCURL = { win: 'https://rmmedia.ru/threads/72423/page-22', daw: 'https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf', pi: 'https://github.com/rerdavies/pipedal/discussions/329', mac: 'https://gearspace.com/threads/audio-interface-low-latency-performance-data-base.618474/' };
 const DATA = {
   win: { 16: 4.00, 32: 4.20, 64: 4.87, 128: 7.20, 256: 11.87 },
   daw: { 32: 4.444, 64: 5.147, 128: 7.574, 256: 12.494, 512: 22.313 },
   pi: { 16: 'xrun', 32: 6.00, 48: 5.60, 64: 5.80, 128: 7.10 },
-  mac: { 16: 5.917, 32: 6.583, 64: 7.917, 128: 10.583, 256: 15.917 },
+  mac: { 32: 6.583, 64: 7.917 },
 };
 const BUF = [16, 32, 48, 64, 128, 256, 512];
 const KEYS = ['win', 'daw', 'pi', 'mac'];
@@ -160,7 +160,7 @@ function compareHtml(L, X) {
   const swatch = (k) => `<svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''}/></svg>`;
   const leg = `<ul class="legend">${KEYS.map((k) => `<li>${swatch(k)}${X.leg[k]}</li>`).join('')}<li><svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="var(--accent)" stroke-width="5"/></svg>${X.leg.leanos}</li></ul>`;
   // conta do buffer
-  const calc = [['win', 32], ['win', 64], ['win', 128], ['daw', 64], ['daw', 128], ['mac', 32], ['mac', 64], ['mac', 128]]
+  const calc = [['win', 32], ['win', 64], ['win', 128], ['daw', 64], ['daw', 128], ['mac', 32], ['mac', 64]]
     .map(([k, b]) => { const two = 2 * b / 48; const tot = DATA[k][b]; return `<tr><td>${X.leg[k]}</td><td>${b}</td><td>${nf(two, 2)}</td><td>${cell(tot, k)}</td><td>${nf(tot - two, 2)}</td></tr>`; }).join('');
   const table3 = `<div class="tbl"><table><thead><tr>${X.th3.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${calc}</tbody></table></div>`;
   return `<p>${X.intro}</p>
