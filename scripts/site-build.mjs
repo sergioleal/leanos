@@ -183,7 +183,7 @@ function casoPage(L) {
     return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, C.traj, 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
   }).join('\n');
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
-<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, C.chart, 1, 6.5)}<p class="note">${C.chart.caption}</p></section>
+<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, C.chart, 1, 7)}<p class="note">${C.chart.caption}</p></section>
 ${secs}`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
