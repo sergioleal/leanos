@@ -198,6 +198,9 @@ impl<'a> Manifest<'a> {
             if !safe_path(e.path) {
                 return Err("manifesto: caminho inseguro");
             }
+            if proibido(e.path) {
+                return Err("manifesto: lista modelo/IR (nao distribuidos): recusado");
+            }
         }
         Ok(m)
     }
@@ -224,6 +227,26 @@ pub fn safe_path(p: &str) -> bool {
         && !p.contains(' ')
         && p.bytes().all(|b| (0x21..0x7f).contains(&b))
         && p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+/// LICENCAS: o LeanOS nao distribui modelos NAM nem respostas ao impulso (cada pessoa traz os seus). O app `update` nunca
+/// baixa um arquivo assim, mesmo que um manifesto assinado o listasse. Mesma regra do `scripts/pkg_publish.py`.
+pub fn proibido(path: &str) -> bool {
+    let mut partes = path.split('/').map(|s| s.as_bytes());
+    let primeira = partes.next().unwrap_or(&[]);
+    let eq = |a: &[u8], b: &str| a.eq_ignore_ascii_case(b.as_bytes());
+    if eq(primeira, "pb") {
+        return true;
+    }
+    let nome = path.rsplit('/').next().unwrap_or("");
+    let pastas = path.rsplit_once('/').map_or("", |x| x.0);
+    if pastas.split('/').any(|d| d.eq_ignore_ascii_case("models") || d.eq_ignore_ascii_case("ir")) {
+        return true;
+    }
+    match nome.rsplit_once('.') {
+        Some((_, ext)) => ["nbn", "nbi", "nam", "wav", "zip"].iter().any(|e| ext.eq_ignore_ascii_case(e)),
+        None => false,
+    }
 }
 
 /// Numero do pacote em `/pacote.txt` (`pacote #0136`); 0 se nao der para ler.
@@ -347,6 +370,20 @@ mod tests {
         assert!(Manifest::parse(ruim).is_err());
         let contagem = "leanos-pkg 1\npacote 1\ncommit x\narquivos 2\narquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 a\n";
         assert!(Manifest::parse(contagem).is_err());
+    }
+
+    #[test]
+    fn modelos_e_irs_nunca_sao_aceitos() {
+        for p in ["jcm800.nbn", "cab.nbi", "x/y.NAM", "a/b.wav", "models/nam/x.zip", "pb/rig.txt", "rig/ir/cab.nbi", "rig/models/mesa.nbn", "X/IR/y.bin", "o.ZIP"] {
+            assert!(proibido(p), "{p}");
+            let m = std::format!(
+                "leanos-pkg 1\npacote 1\ncommit x\narquivos 1\narquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 {p}\n"
+            );
+            assert!(Manifest::parse(&m).is_err(), "{p}");
+        }
+        for p in ["leanos.img", "bin/rig", "plugins/gain.plg", "rig/rig.txt", "testes/rig/teste.sh", "irmao/x.txt", "bin/zip"] {
+            assert!(!proibido(p), "{p}");
+        }
     }
 
     #[test]

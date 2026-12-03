@@ -30,6 +30,28 @@ PUB_FILE = ROOT / "cloud" / "pkg-sign.pub"
 CFG_FILE = HOME / "cloud.json"
 IGNORAR = {"MANIFEST.txt"}  # o MANIFEST.txt local e so para humanos
 
+# LICENCAS (decisao do usuario): o LeanOS NAO distribui modelos NAM nem respostas ao impulso; cada pessoa traz os seus.
+# O cartao local do usuario continua levando os dele (sd-stage/sd-install); so o PACOTE da nuvem os exclui.
+# Lista de exclusao explicita + verificacao que FALHA a publicacao se algum aparecer no manifesto.
+EXCLUIR_EXT = {".nbn", ".nbi", ".nam", ".wav", ".zip"}      # modelo NAM, IR, originais de captura
+EXCLUIR_DIRS = {"models", "ir"}                              # qualquer pasta com esse nome, em qualquer nivel
+EXCLUIR_RAIZ = {"pb"}                                        # pacote de demonstracao com modelos (sdcard/files/pb)
+
+
+def proibido(rel):
+    """True se `rel` (caminho com barras, relativo a raiz do cartao) e modelo/IR ou fica em pasta de modelos."""
+    partes = rel.lower().split("/")
+    if partes[0] in EXCLUIR_RAIZ or any(d in EXCLUIR_DIRS for d in partes[:-1]):
+        return True
+    return os.path.splitext(partes[-1])[1] in EXCLUIR_EXT
+
+
+def checar_sem_modelos(texto_manifesto):
+    """Falha (SystemExit) se o texto do manifesto tem algum arquivo proibido (rede de seguranca do filtro)."""
+    ruins = [l.split(" ", 3)[3] for l in texto_manifesto.splitlines() if l.startswith("arquivo ") and proibido(l.split(" ", 3)[3])]
+    if ruins:
+        sys.exit("PUBLICACAO RECUSADA: o manifesto contem modelo/IR (licencas, nao distribuimos): " + ", ".join(ruins))
+
 
 def sha256_file(p):
     h = hashlib.sha256()
@@ -75,9 +97,13 @@ def build(out):
         sys.exit("out/sdroot nao existe: rode .\\scripts\\sd-stage.ps1 -Build")
     num, commit = info_pacote()
     arqs = []
+    excluidos = 0
     for p in sorted(SDROOT.rglob("*")):
         if p.is_file() and p.name not in IGNORAR:
             rel = p.relative_to(SDROOT).as_posix()
+            if proibido(rel):
+                excluidos += 1
+                continue
             arqs.append((rel, p, p.stat().st_size, sha256_file(p)))
     linhas = ["leanos-pkg 1", f"pacote {num}", f"commit {commit}",
               "data " + datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -87,18 +113,20 @@ def build(out):
             sys.exit(f"nome com espaco nao suportado no manifesto: {rel}")
         linhas.append(f"arquivo {h} {tam} {rel}")
     texto = ("\n".join(linhas) + "\n").encode()
+    checar_sem_modelos(texto.decode())
     sig = load_priv().sign(texto).hex()
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.txt").write_bytes(texto)
     (out / "manifest.sig").write_text(sig + "\n")
     total = sum(a[2] for a in arqs)
-    print(f"pacote #{num:04d} commit {commit}: {len(arqs)} arquivos, {total:,} bytes -> {out}")
+    print(f"pacote #{num:04d} commit {commit}: {len(arqs)} arquivos, {total:,} bytes -> {out} ({excluidos} de modelo/IR excluidos por licenca)")
     return num, arqs, texto, sig
 
 
 def verify(d):
     d = Path(d)
     texto = (d / "manifest.txt").read_bytes()
+    checar_sem_modelos(texto.decode())
     sig = bytes.fromhex((d / "manifest.sig").read_text().strip())
     try:
         load_pub().verify(sig, texto)

@@ -27,6 +27,19 @@ update apply stage=-                                     dry-run: baixa e confer
 - Para o app ir ao cartão precisa estar numa tecla do estúdio D6 (`d6-leanos-app.ps1 -App update` já pôs na página Testes 3) e o
   layout ser exportado por "Montar imagem" no painel.
 
+## Regra de licenças: nenhum modelo NAM nem IR na nuvem
+Decisão do usuário: o LeanOS **não disponibiliza** modelos NAM (`.nbn`/`.nam`/`.zip` de origem) nem respostas ao impulso
+(`.nbi`/`.wav`) para download; cada pessoa traz os seus. Por isso:
+- `pkg_publish.py` **exclui** do pacote: as extensões `.nbn .nbi .nam .wav .zip`; qualquer pasta `models/` ou `ir/` (em qualquer
+  nível, sem distinguir maiúsculas); e a pasta `pb/` da raiz (pacote de demonstração com modelos, `sdcardiles\pb`).
+  Lista explícita em `EXCLUIR_EXT`, `EXCLUIR_DIRS` e `EXCLUIR_RAIZ`.
+- Rede de segurança: depois de montar o manifesto, `checar_sem_modelos` **falha a publicação** (e o `-Verify`) se algum
+  arquivo proibido aparecer nele. Teste: `python -I scripts	est_pkg_publish.py`.
+- O app `update` repete a regra (`updcore::proibido`): recusa um manifesto que liste modelo/IR, mesmo assinado, e nunca baixa um.
+- O cartão **local** do usuário continua levando os modelos dele pelo `sd-stage`/`sd-install` (cópia própria, não distribuição);
+  só o pacote da nuvem os exclui. Quem atualiza pelo `update` mantém os modelos que já tem no cartão (o app não os apaga: a
+  fase 3 só troca o que está no manifesto).
+
 ## Formato no bucket
 ```
 blobs/<sha256>                     cada arquivo do pacote (por conteúdo: o que não mudou não é reenviado)
