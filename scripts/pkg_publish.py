@@ -46,6 +46,38 @@ def proibido(rel):
     return os.path.splitext(partes[-1])[1] in EXCLUIR_EXT
 
 
+# SO O SISTEMA (decisao do usuario): a atualizacao pela nuvem mexe apenas no LeanOS e NUNCA em dados: nem /dados (exFAT),
+# nem /state, nem modelos/IR/presets/pacotes do usuario, nem arquivos que ele criou, nem o Linux preservado no cartao.
+# LISTA DE PERMISSAO (nao de exclusao): so o que casa aqui entra no pacote; o app `update` repete a regra (updcore::sistema).
+SISTEMA_EXATOS = {"leanos.img", "leanos-rig.img", "config.txt", "pacote.txt", "leiame.txt", "testes.sh"}
+SISTEMA_PASTAS_PLANAS = {"bin", "lib"}                      # bin/<nome>, lib/<nome> (um nivel)
+SISTEMA_PLUGINS = ("plugins", ".plg")                      # plugins/<nome>.plg (um nivel; so o codigo dos plugins LOPS)
+SISTEMA_ARVORES = {"testes"}                                # roteiros de teste do sistema (testes/**); resultados vao a /dados
+
+
+def sistema(rel):
+    """True se `rel` esta na lista de permissao do que a nuvem pode instalar/atualizar (e nao e modelo/IR)."""
+    if proibido(rel):
+        return False
+    p = rel.split("/")
+    if any(x in ("", ".", "..") for x in p) or "\\" in rel or " " in rel:
+        return False
+    if rel in SISTEMA_EXATOS:
+        return True
+    if len(p) == 2 and p[0] in SISTEMA_PASTAS_PLANAS:
+        return True
+    if len(p) == 2 and p[0] == SISTEMA_PLUGINS[0] and p[1].endswith(SISTEMA_PLUGINS[1]) and len(p[1]) > 4:
+        return True
+    return len(p) >= 2 and p[0] in SISTEMA_ARVORES
+
+
+def checar_so_sistema(texto_manifesto):
+    """Falha (SystemExit) se o manifesto lista algo fora da lista de permissao do sistema."""
+    ruins = [c for c in (l.split(" ", 3)[3] for l in texto_manifesto.splitlines() if l.startswith("arquivo ")) if not sistema(c)]
+    if ruins:
+        sys.exit("PUBLICACAO RECUSADA: o manifesto lista arquivo fora da lista do sistema (nao mexemos em dados): " + ", ".join(ruins))
+
+
 def checar_sem_modelos(texto_manifesto):
     """Falha (SystemExit) se o texto do manifesto tem algum arquivo proibido (rede de seguranca do filtro)."""
     ruins = [l.split(" ", 3)[3] for l in texto_manifesto.splitlines() if l.startswith("arquivo ") and proibido(l.split(" ", 3)[3])]
@@ -98,11 +130,15 @@ def build(out):
     num, commit = info_pacote()
     arqs = []
     excluidos = 0
+    fora = []  # nao e modelo, mas tambem nao e "sistema": fica so no cartao local
     for p in sorted(SDROOT.rglob("*")):
         if p.is_file() and p.name not in IGNORAR:
             rel = p.relative_to(SDROOT).as_posix()
             if proibido(rel):
                 excluidos += 1
+                continue
+            if not sistema(rel):
+                fora.append(rel)
                 continue
             arqs.append((rel, p, p.stat().st_size, sha256_file(p)))
     linhas = ["leanos-pkg 1", f"pacote {num}", f"commit {commit}",
@@ -114,12 +150,15 @@ def build(out):
         linhas.append(f"arquivo {h} {tam} {rel}")
     texto = ("\n".join(linhas) + "\n").encode()
     checar_sem_modelos(texto.decode())
+    checar_so_sistema(texto.decode())
     sig = load_priv().sign(texto).hex()
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.txt").write_bytes(texto)
     (out / "manifest.sig").write_text(sig + "\n")
     total = sum(a[2] for a in arqs)
     print(f"pacote #{num:04d} commit {commit}: {len(arqs)} arquivos, {total:,} bytes -> {out} ({excluidos} de modelo/IR excluidos por licenca)")
+    if fora:
+        print(f"  fora da lista do sistema (ficam so no cartao local, nao vao a nuvem): {len(fora)}: " + ", ".join(fora[:12]) + (" ..." if len(fora) > 12 else ""))
     return num, arqs, texto, sig
 
 
@@ -127,6 +166,7 @@ def verify(d):
     d = Path(d)
     texto = (d / "manifest.txt").read_bytes()
     checar_sem_modelos(texto.decode())
+    checar_so_sistema(texto.decode())
     sig = bytes.fromhex((d / "manifest.sig").read_text().strip())
     try:
         load_pub().verify(sig, texto)

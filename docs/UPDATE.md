@@ -40,6 +40,28 @@ Decisão do usuário: o LeanOS **não disponibiliza** modelos NAM (`.nbn`/`.nam`
   só o pacote da nuvem os exclui. Quem atualiza pelo `update` mantém os modelos que já tem no cartão (o app não os apaga: a
   fase 3 só troca o que está no manifesto).
 
+## Regra: a nuvem atualiza SÓ o sistema, nunca dados
+Decisão do usuário. Nunca criar, alterar, apagar nem sobrescrever: a partição exFAT `/dados` (testes, gravações), `/state` (estado
+dos apps), modelos/IR/presets/pacotes do usuário, arquivos que ele criou em qualquer pasta, nem o Linux preservado no cartão.
+**Lista de permissão** (não de exclusão), a mesma em `pkg_publish.py` (`sistema`) e no app (`updcore::sistema`):
+
+| Caminho (relativo à raiz da FAT, minúsculo e exato) | O que é |
+|---|---|
+| `leanos.img`, `leanos-rig.img`, `config.txt`, `pacote.txt`, `leiame.txt`, `testes.sh` | kernel, boot e documentação do sistema |
+| `bin/<nome>`, `lib/<nome>` (um nível) | apps e bibliotecas compartilhadas |
+| `plugins/<nome>.plg` (um nível) | código dos plugins LOPS |
+| `testes/**` | roteiros de teste do sistema (os resultados vão para `/dados`, que a nuvem não toca) |
+
+- Qualquer entrada fora dela é **recusada**, mesmo com manifesto assinado: o `pkg_publish.py` não a põe no pacote (e a publicação
+  falha se ela aparecer no manifesto) e o `update` recusa o manifesto inteiro (`Manifest::parse`). Ficam fora, só no cartão local:
+  `rig/rig.txt`, `rig.cfg.exemplo` e os `*.sh` soltos da raiz (`carga.sh`, `lat.sh`, `lead*.sh`).
+- `/dados/**`, `/state/**`, `autostart`, `update.cfg`, `init.sh`, o firmware/Linux (`start4.elf`, `*.dtb`, `config-linux.txt`, `cmdline.txt`,
+  `overlays/`) e modelos/IR nunca casam. Para ampliar a lista é preciso editar os DOIS lados e os testes.
+- **Remoção (fase 3):** só de arquivo de `bin/` ou `lib/` que um manifesto assinado anterior instalou e o novo não lista (o `update`
+  guardará o manifesto instalado); nunca de arquivo que ninguém da nuvem instalou (um app que o usuário pôs em `bin/` fica).
+- Testes: `python -I scripts	est_pkg_publish.py` e `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`
+  (`so_o_sistema_lista_de_permissao`: manifesto com `dados/…`, `state/…`, Linux, caminho fora da lista etc. é recusado).
+
 ## Formato no bucket
 ```
 blobs/<sha256>                     cada arquivo do pacote (por conteúdo: o que não mudou não é reenviado)

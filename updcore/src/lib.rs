@@ -201,6 +201,9 @@ impl<'a> Manifest<'a> {
             if proibido(e.path) {
                 return Err("manifesto: lista modelo/IR (nao distribuidos): recusado");
             }
+            if !sistema(e.path) {
+                return Err("manifesto: entrada fora da lista do sistema (a nuvem nao mexe em dados): recusado");
+            }
         }
         Ok(m)
     }
@@ -246,6 +249,26 @@ pub fn proibido(path: &str) -> bool {
     match nome.rsplit_once('.') {
         Some((_, ext)) => ["nbn", "nbi", "nam", "wav", "zip"].iter().any(|e| ext.eq_ignore_ascii_case(e)),
         None => false,
+    }
+}
+
+/// SO O SISTEMA (decisao do usuario): a nuvem atualiza apenas o LeanOS e NUNCA mexe em dados (/dados, /state, modelos, IR,
+/// presets, pacotes e arquivos do usuario, o Linux preservado no cartao). LISTA DE PERMISSAO: qualquer entrada do manifesto
+/// fora dela e recusada, mesmo assinada. Mesma regra do `scripts/pkg_publish.py` (`sistema`). Caminhos em minusculas, exatos.
+pub fn sistema(path: &str) -> bool {
+    if proibido(path) || !safe_path(path) {
+        return false;
+    }
+    if matches!(path, "leanos.img" | "leanos-rig.img" | "config.txt" | "pacote.txt" | "leiame.txt" | "testes.sh") {
+        return true;
+    }
+    let mut it = path.split('/');
+    let (a, b, c) = (it.next(), it.next(), it.next());
+    match (a, b, c) {
+        (Some("bin" | "lib"), Some(_), None) => true,
+        (Some("plugins"), Some(n), None) => n.len() > 4 && n.ends_with(".plg"),
+        (Some("testes"), Some(_), _) => true,
+        _ => false,
     }
 }
 
@@ -384,6 +407,33 @@ mod tests {
         for p in ["leanos.img", "bin/rig", "plugins/gain.plg", "rig/rig.txt", "testes/rig/teste.sh", "irmao/x.txt", "bin/zip"] {
             assert!(!proibido(p), "{p}");
         }
+    }
+
+    fn manifesto_com(p: &str) -> std::string::String {
+        std::format!("leanos-pkg 1\npacote 1\ncommit x\narquivos 1\narquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 {p}\n")
+    }
+
+    #[test]
+    fn so_o_sistema_lista_de_permissao() {
+        // dados, estado, Linux preservado, arquivos do usuario e tudo fora da lista: recusado (mesmo assinado)
+        for p in [
+            "dados/testes/rig/resultado.txt", "dados/x", "state/rig.bin", "rig/rig.txt", "rig.cfg.exemplo", "carga.sh", "lead.sh",
+            "autostart", "update.cfg", "init.sh", "start4.elf", "bcm2712-rpi-500.dtb", "config-linux.txt", "cmdline.txt",
+            "kernel_2712.img", "overlays/x.dtbo", "linux/vmlinuz", "meus/arquivos.txt", "bin/sub/x", "lib/a/b", "plugins/x.txt",
+            "plugins/.plg", "plugins/sub/x.plg", "BIN/cat", "Leanos.img", "testes", "bin",
+        ] {
+            assert!(!sistema(p), "{p} deveria ser recusado");
+            assert!(Manifest::parse(&manifesto_com(p)).is_err(), "{p} deveria ser recusado pelo manifesto");
+        }
+        for p in [
+            "leanos.img", "leanos-rig.img", "config.txt", "pacote.txt", "leiame.txt", "testes.sh", "bin/rig", "bin/update", "lib/net",
+            "plugins/gain.plg", "testes/lista.txt", "testes/rig/teste.sh", "testes/rig_dsp_ganho/teste.sh",
+        ] {
+            assert!(sistema(p), "{p} deveria ser aceito");
+            assert!(Manifest::parse(&manifesto_com(p)).is_ok(), "{p} deveria passar no manifesto");
+        }
+        // modelos continuam fora mesmo em pastas do sistema
+        assert!(!sistema("bin/x.nbn") && !sistema("testes/models/a.txt") && !sistema("plugins/a.nam"));
     }
 
     #[test]

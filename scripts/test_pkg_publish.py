@@ -25,7 +25,7 @@ class Filtro(unittest.TestCase):
     def test_build_exclui_modelos_de_um_cartao_de_mentira(self):
         with tempfile.TemporaryDirectory() as t:
             sd = Path(t) / "sd"
-            for rel in ["leanos.img", "bin/rig", "jcm800.nbn", "pb/rig.txt", "rig/ir/cab.nbi", "rig/rig.txt", "x.wav"]:
+            for rel in ["leanos.img", "bin/rig", "jcm800.nbn", "pb/rig.txt", "rig/ir/cab.nbi", "rig/rig.txt", "x.wav", "carga.sh", "dados/x.txt", "state/a.bin", "start4.elf", "plugins/gain.plg"]:
                 (sd / rel).parent.mkdir(parents=True, exist_ok=True)
                 (sd / rel).write_bytes(b"x")
             (sd / "pacote.txt").write_text("pacote #0001\ncommit: t\n")
@@ -37,7 +37,23 @@ class Filtro(unittest.TestCase):
             P.build(Path(t) / "out")
             m = (Path(t) / "out" / "manifest.txt").read_text()
             caminhos = [l.split(" ", 3)[3] for l in m.splitlines() if l.startswith("arquivo ")]
-            self.assertEqual(sorted(caminhos), ["bin/rig", "leanos.img", "pacote.txt", "rig/rig.txt"])
+            self.assertEqual(sorted(caminhos), ["bin/rig", "leanos.img", "pacote.txt", "plugins/gain.plg"])
+
+    def test_lista_de_permissao_do_sistema(self):
+        for rel in ["dados/testes/rig/resultado.txt", "state/rig.bin", "rig/rig.txt", "carga.sh", "autostart", "update.cfg", "start4.elf",
+                    "config-linux.txt", "overlays/x.dtbo", "bin/sub/x", "plugins/x.txt", "plugins/.plg", "Leanos.img", "bin", "testes", "bin/x.nbn"]:
+            self.assertFalse(P.sistema(rel), rel)
+        for rel in ["leanos.img", "leanos-rig.img", "config.txt", "pacote.txt", "leiame.txt", "testes.sh", "bin/rig", "lib/net",
+                    "plugins/gain.plg", "testes/lista.txt", "testes/rig/teste.sh"]:
+            self.assertTrue(P.sistema(rel), rel)
+
+    def test_manifesto_fora_da_lista_falha_a_publicacao(self):
+        h = "0" * 64
+        nl = chr(10)
+        P.checar_so_sistema("leanos-pkg 1" + nl + f"arquivo {h} 1 bin/rig" + nl)
+        for ruim in ["dados/x", "state/y", "rig/rig.txt", "start4.elf"]:
+            with self.assertRaises(SystemExit):
+                P.checar_so_sistema("leanos-pkg 1" + nl + f"arquivo {h} 1 bin/rig" + nl + f"arquivo {h} 1 {ruim}" + nl)
 
 
 if __name__ == "__main__":

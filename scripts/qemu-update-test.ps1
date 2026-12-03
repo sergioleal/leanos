@@ -13,12 +13,12 @@ Set-Location $root
 $py = Join-Path $PSScriptRoot 'pkg_publish.py'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('leanos-upd-' + (Get-Random))
 $sd = Join-Path $tmp 'sdroot'; $www = Join-Path $tmp 'www'; $outp = Join-Path $tmp 'pkg'
-New-Item -ItemType Directory -Force "$sd\bin" | Out-Null
+New-Item -ItemType Directory -Force "$sd\bin", "$sd\lib" | Out-Null
 $rng = New-Object Random 42
 function Rand([int]$n) { $b = New-Object byte[] $n; $rng.NextBytes($b); $b }
 [IO.File]::WriteAllText("$sd\pacote.txt", "pacote #0900`ncommit: teste1`n")
 [IO.File]::WriteAllBytes("$sd\bin\hello", (Rand 5000))
-[IO.File]::WriteAllBytes("$sd\dados.bin", (Rand 3145728))
+[IO.File]::WriteAllBytes("$sd\lib\dados", (Rand 3145728))
 [IO.File]::WriteAllBytes("$sd\leanos.img", (Rand 1000000))
 & python $py --sdroot $sd export --www $www --out $outp
 if ($LASTEXITCODE -ne 0) { throw 'falha ao exportar o pacote de teste (existe ~\.leanos\pkg-sign.key? rode pkg-publish.ps1 -Keygen)' }
@@ -40,7 +40,7 @@ function Rodar([string]$titulo, [string[]]$esperado, [string[]]$proibido) {
     if ($bad -gt 0) { ($serial -split "`n" | Where-Object { $_ -match 'update|FALHA|OK |INFO ' } | Select-Object -Last 15) -join "`n" | Write-Host }
 }
 try {
-    Rodar 'pacote bom' @('OK assinatura: manifesto do pacote #0900', 'OK baixado bin/hello (5000 bytes)', 'OK baixado dados.bin (3145728 bytes)', 'OK baixado leanos.img (1000000 bytes)', 'RESULTADO update: pacote #0900 baixado e conferido (dry-run: nada foi gravado)') @('FALHA')
+    Rodar 'pacote bom' @('OK assinatura: manifesto do pacote #0900', 'OK baixado bin/hello (5000 bytes)', 'OK baixado lib/dados (3145728 bytes)', 'OK baixado leanos.img (1000000 bytes)', 'RESULTADO update: pacote #0900 baixado e conferido (dry-run: nada foi gravado)') @('FALHA')
 
     # manifesto adulterado: troca o commit; a assinatura nao pode bater
     $m = Join-Path $www 'latest\manifest.txt'
