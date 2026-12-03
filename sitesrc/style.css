@@ -1,8 +1,4 @@
-<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ESBOÇO da nova home (não publicado)</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@500;700;800&display=swap">
-<style>/* LeanOS: estrutura comum. As cores e as fontes vêm de theme-a.css ou theme-b.css. */
+/* LeanOS: estrutura comum. As cores e as fontes vêm de theme-a.css ou theme-b.css. */
 :root{
   --bg:#0a0a0b;--bg2:#141416;--text:#f4f4f1;--mute:#b4b4ae;--line:#3a3a3e;
   --accent:#ff5a00;--on-accent:#0a0a0b;--ok:#2bd96b;--warn:#ffc400;--info:#4da3ff;
@@ -135,7 +131,6 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
   .page{padding-top:36px}
   .page table{display:block;overflow-x:auto}
 }
-
 /* Direção A: AÇO E LARANJA. Preto, laranja de segurança, fonte condensada pesada. */
 :root{
   --bg:#0a0a0b;--bg2:#161618;--text:#f6f6f2;--mute:#b9b9b2;--line:#3d3d42;
@@ -143,58 +138,60 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
   --head:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
   --body:"Barlow",system-ui,"Segoe UI",sans-serif;
 }
-</style>
-<style>
-.stamp{background:#ffc400;color:#000;font:800 14px/1 var(--mono);text-transform:uppercase;padding:10px 24px;text-align:center}
-.grp{font:800 15px/1 var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--mute);margin:56px 0 14px}
-.grp b{color:var(--accent)}
-.d2{display:grid;grid-template-columns:1fr 1fr;border:var(--bw) solid var(--text)}
-.d2 .door{min-height:300px}
-.d2 .door:nth-child(2){border-right:0}
-.d2 .door .n{font-size:20px;font:800 15px/1 var(--mono);color:var(--accent);margin-bottom:18px;text-transform:uppercase;letter-spacing:.1em}
-.big{border:var(--bw) solid var(--accent);padding:34px 30px;display:grid;grid-template-columns:1.3fr 1fr;gap:30px;margin-top:34px}
-.big h2{margin:0 0 12px}
-.proof{border-left:6px solid var(--accent);padding-left:20px;align-self:center}
-.proof b{display:block;font:900 64px/.9 var(--head);color:var(--accent)}
-.others{display:grid;grid-template-columns:repeat(4,1fr);border:var(--bw) solid var(--text)}
-.others a{padding:22px 20px;border-right:2px solid var(--line);color:var(--text);display:block}
-.others a:last-child{border-right:0}
-.others a:hover{background:var(--bg2);text-decoration:none}
-.others h3{font-size:26px}
-.others p{font-size:16px;color:var(--mute);margin:0}
-@media(max-width:860px){.d2,.big,.others{grid-template-columns:1fr}}
-</style></head>
-<body>
-<div class="stamp">Esboço de proposta · não publicado · números só os medidos</div>
-<header class="nav"><div class="wrap nav-in"><a class="logo" href="#"><span class="dot"></span>LeanOS</a>
-<nav><a href="#">Músicos</a><a href="#">Plugins</a><a href="#">Baixa latência</a><a href="#">Outras trilhas</a><a href="#">Docs</a><a class="btn small" href="#">GitHub</a></nav></div></header>
-<main class="wrap page">
-<section class="hero" style="border-bottom:0">
-  <p class="kicker">para quem toca · kernel em Rust · Raspberry Pi 500</p>
-  <h1>Seu rig de guitarra<br><em>numa caixa.</em></h1>
-  <p class="lead">Liga e toca, sem computador no meio. Latência medida, não prometida: de 1,5 a 2 ms de ida e volta com a PreSonus Quantum ES 2, USB, em loopback. <span class="tag m">medido</span> Você traz os seus modelos NAM e IRs.</p>
-  <div class="cta"><a class="btn" href="#">Montar meu rig</a><a class="btn alt" href="#">Ver as medições</a></div>
-</section>
 
-<p class="grp"><b>Grupo 1</b> · para quem toca</p>
-<div class="big">
-  <div><p class="kicker">/musicos/</p><h2>Seu rig, sem computador no meio</h2><p class="lead" style="font-size:21px">Ver, entender, montar. Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</p><a class="btn" href="#">Monte seu rig →</a></div>
-  <div class="proof"><b>1,5 a 2 ms</b><span>ida e volta, loopback, Quantum ES 2, USB <span class="tag m">medido</span></span></div>
-</div>
-
-<p class="grp"><b>Grupo 2</b> · plugins e coisas de música</p>
-<div class="d2">
-  <a class="door" href="#"><span class="n">/plugins/</span><h3>Faça o seu efeito ou instrumento</h3><p>LOPS: formato de plugin com orçamento de 125 µs por pacote. NAM Full ≈ 68 µs por bloco de 64. <span class="tag m">medido</span></p><span class="go">Escrever meu primeiro plugin →</span></a>
-  <a class="door" href="#"><span class="n">/latencia/</span><h3>A prova, em números</h3><p>O quadro completo: o que foi medido, o que é estimativa e o que ainda é meta.</p><span class="go">Ver as medições →</span></a>
-</div>
-
-<p class="grp"><b>Grupo 3</b> · outras trilhas</p>
-<div class="others">
-  <a href="#"><h3>Maker de Pi</h3><p>O cartão liga direto no seu programa.</p></a>
-  <a href="#"><h3>Robótica</h3><p>Direção, sem medição ainda.</p></a>
-  <a href="#"><h3>Estudante de SO</h3><p>Um kernel que dá para ler, do boot ao shell.</p></a>
-  <a href="#"><h3>Dev Rust embarcado</h3><p>Drivers do Pi 500 em <code>no_std</code>.</p></a>
-</div>
-</main>
-<footer><div class="wrap foot"><span>© 2026 Sergio Leal · LeanOS · Apache License 2.0</span><span>github.com/sergioleal/leanos</span></div></footer>
-</body></html>
+/* ---- v2: herói com portas, trilhas, idioma, banner de rascunho ---- */
+.devbar{background:var(--warn);color:#000;font:800 14px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:10px 16px;text-align:center}
+.lang{display:flex;gap:0;margin-left:10px;border:2px solid var(--text)}
+.lang a,.lang span{font:800 14px/1 var(--mono);padding:8px 10px;color:var(--text)}
+.lang span{background:var(--text);color:var(--bg)}
+.lang a:hover{background:var(--bg2);text-decoration:none}
+.langhint{background:var(--bg2);border-bottom:2px solid var(--line);padding:10px 24px;font:600 15px/1.3 var(--mono);text-align:center;display:none}
+.langhint a{margin-left:8px}
+.top{padding:26px 0 18px}
+.top h1{font-size:clamp(38px,5.6vw,76px);margin:0 0 12px;max-width:1200px}
+.top h1 em{font-style:normal;color:var(--accent)}
+.top .lead{font-size:clamp(17px,1.6vw,20px);max-width:900px;margin-bottom:0}
+.ports{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:var(--bw) solid var(--text);margin-bottom:8px}
+.port{display:flex;flex-direction:column;padding:18px 20px;color:var(--text);border-right:2px solid var(--line);border-bottom:2px solid var(--line);background:var(--bg);min-height:150px;grid-column:span 2}
+.port:hover{text-decoration:none;background:var(--bg2)}
+.port .ic{font-size:30px;line-height:1;margin-bottom:12px}
+.port h3{font-size:clamp(22px,2vw,27px);line-height:1;margin-bottom:12px;text-transform:uppercase}
+.port .go{margin-top:auto;font:900 19px/1 var(--head);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.port.main{grid-column:span 4;background:var(--accent);color:var(--on-accent);border-color:var(--text);padding:22px 26px}
+.port.main:hover{background:#ff7a2e}
+.port.main h3{font-size:clamp(30px,3vw,44px)}
+.port.main .go{color:var(--on-accent);font-size:23px}
+.port.main .big{font:900 clamp(54px,6vw,86px)/.9 var(--head);margin:4px 0 6px}
+.port.main .big small{font:700 17px/1.3 var(--body);text-transform:none;display:block;margin-top:8px}
+.port.second{grid-column:span 2}
+.port.sm{grid-column:span 2}
+.ports .port:nth-child(3n){border-right:0}
+.port.main + .port.second{border-right:0}
+.tag.onacc{background:#000;color:var(--ok)}
+.trailtop{padding:50px 0 10px}
+.trailtop h1{font-size:clamp(42px,7vw,96px);margin-bottom:16px}
+.trailtop .lead{margin-bottom:26px}
+.page h2.verb{font-size:clamp(28px,3.6vw,44px);margin:52px 0 16px;border-top:var(--bw) solid var(--text);padding-top:18px}
+.steps-n{list-style:none;padding:0;margin:14px 0;counter-reset:s}
+.steps-n li{counter-increment:s;border-left:6px solid var(--accent);padding:6px 0 6px 20px;margin:12px 0}
+.steps-n li::before{content:counter(s);font:900 30px/1 var(--head);color:var(--accent);margin-right:12px}
+.final{background:var(--accent);color:var(--on-accent);padding:34px 30px;margin:48px 0 10px}
+.final h2{margin:0 0 10px;color:var(--on-accent)}
+.final p{color:var(--on-accent);font-weight:600}
+.final .btn{background:#000;border-color:#000;color:#fff!important}
+.final .btn:hover{background:#fff;color:#000!important;border-color:#fff}
+.also{margin-top:56px;border-top:var(--bw) solid var(--text);padding-top:8px}
+.also .ports{margin-top:14px}
+@media(max-width:980px){
+  .ports{grid-template-columns:1fr 1fr}
+  .port,.port.second,.port.sm{grid-column:span 1;min-height:0}
+  .port.main{grid-column:span 2}
+  .ports .port:nth-child(3n){border-right:2px solid var(--line)}
+  .ports .port:nth-child(even){border-right:0}
+}
+@media(max-width:640px){
+  .ports{grid-template-columns:1fr}
+  .port,.port.main,.port.second,.port.sm{grid-column:span 1;border-right:0}
+  .top{padding-top:28px}
+  .lang{margin-left:0}
+}

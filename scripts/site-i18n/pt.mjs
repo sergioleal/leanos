@@ -1,0 +1,215 @@
+// Textos do site em português (idioma da raiz). Marcadores: {m} {e} {g} = selos medido/estimado/meta;
+// href="@/caminho/" = link interno (o gerador resolve idioma e profundidade).
+// Regra de conteúdo: só o medido; vídeo e robótica sem medição; o LeanOS não distribui modelos NAM/IR.
+const GH = 'https://github.com/sergioleal/leanos';
+const doc = (f) => `${GH}/blob/main/docs/${f}`;
+const SCOPE = 'PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1)';
+
+export default {
+  lang: 'pt-BR', code: 'pt', other: 'EN',
+  tags: { m: 'medido', e: 'estimado', g: 'meta' },
+  ui: {
+    devbar: 'Esboço · não publicado',
+    langhint: 'This site is also in English.', langhintGo: 'Read in English',
+    nav: { rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
+    also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
+    titleHome: 'Seu rig de guitarra num micro SD',
+    descHome: 'LeanOS: sistema operacional em Rust que roda direto no Raspberry Pi 500, sem Linux por baixo. O LeanOS inteiro cabe num cartão micro SD.',
+    scope: SCOPE,
+  },
+  hero: {
+    kicker: 'Kernel em Rust · Raspberry Pi 500 · código aberto',
+    l1: 'Seu rig de guitarra', l2: 'num micro SD.',
+    sub: 'O LeanOS inteiro cabe num cartão micro SD e o Pi 500 liga direto nele, sem Linux por baixo. Você traz os seus modelos NAM e IRs; o LeanOS não distribui nenhum.',
+  },
+  panels: [
+    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Seus modelos NAM e suas IRs, num cartão no bolso', big: '1,5 a 2 ms', bigsub: `ida e volta de áudio puro · ${SCOPE} {m}`, cta: 'Monte seu rig' },
+    { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Escreva um plugin que roda em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
+    { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Seu Pi 500 liga direto no seu programa, sem Linux no meio', cta: 'Monte um aparelho' },
+    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'Um núcleo reservado e jitter medido; a robótica é o próximo passo', cta: 'Veja o que foi medido' },
+    { slug: 'estudante', ic: '📖', kind: 'sm', hook: 'Um kernel que você lê do boot ao shell', cta: 'Leia o kernel' },
+    { slug: 'privacidade', ic: '🔒', kind: 'sm', hook: 'Seus dados ficam no seu cartão', cta: 'Veja o que fica onde' },
+    { slug: 'rust', ic: '🦀', kind: 'sm', hook: 'Drivers do Pi 500 em Rust no_std, sem herdar nada', cta: 'Leia os drivers' },
+  ],
+  trails: {
+    musico: {
+      title: 'Seu rig de guitarra num micro SD',
+      promise: 'O LeanOS inteiro cabe num cartão micro SD e o Pi 500 liga direto nele. Você traz os seus modelos NAM e IRs.',
+      proof: [
+        { n: '1,5 a 2 ms', t: `ida e volta de áudio puro, ${SCOPE} {m}` },
+        { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
+        { n: '~68 µs', t: 'custo do NAM Full por bloco de 64 amostras; IR de caixa ~10 µs {m}' },
+      ],
+      sections: [
+        { h: 'Veja a medição', html: `<table><thead><tr><th>Marco</th><th>Ida e volta</th></tr></thead><tbody>
+<tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td></tr>
+<tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td></tr>
+<tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td></tr>
+<tr><td>Sob carga, medido dentro da thread de áudio</td><td><b>1,56 ms</b> {m}</td></tr></tbody></table>
+<p class="note">Medido só com a ${SCOPE}. Não é latência analógica externa e não vale para outras interfaces. A latência com NAM e IR na cadeia ainda não foi medida.</p>` },
+        { h: 'Entenda o caminho do som', html: `<p>O programa escreve amostras numa fila e o driver USB do kernel as envia à interface <b>a cada 125 µs</b>. A thread de áudio roda sozinha em um núcleo (o 3), sem dormir; o resto do sistema usa os outros três.</p>
+<p>No computador, o PluginBoard (Windows) só edita o rig e gera o pacote. O que executa fica no cartão.</p>` },
+        { h: 'Monte seu rig', id: 'monte', html: `<ol class="steps-n">
+<li><b>Traga o seu modelo NAM (<code>.nam</code>) e a sua IR (<code>.wav</code>).</b> O LeanOS não distribui nenhum; a licença de cada um é de quem o criou.</li>
+<li><b>Converta</b> com os scripts do repositório: <code>scripts/nam2nbn.py</code> gera o <code>.nbn</code> e <code>scripts/ir2nbi.py</code> gera o <code>.nbi</code>.</li>
+<li><b>Monte o pacote:</b> uma pasta com <code>rig.txt</code>, <code>models/</code> e <code>ir/</code> (formato em <a href="${doc('RIG.md')}">RIG.md</a>).</li>
+<li><b>Copie para o cartão</b> em <code>/dados/&lt;pacote&gt;</code>.</li>
+<li><b>Ligue direto no rig:</b> um arquivo <code>/autostart</code> na raiz do cartão faz o Pi abrir o <code>rig</code> em vez do menu.</li></ol>
+<p class="note">Hoje o cartão é montado pelos scripts do repositório; ainda não há instalador pronto.</p>` },
+        { h: 'Seus dados ficam com você', html: `<p>Modelos, IRs e gravações vivem no cartão, em <code>/dados</code>. Nada sai pela rede: o Pi 500 ainda não tem driver de rede no LeanOS. <a href="@/privacidade/">Veja o que fica onde</a>.</p>` },
+        { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: USB, latência medida, rodadas de teste</li><li><a href="${doc('RIG.md')}">RIG.md</a>: o player de boards e o pacote</li><li><a href="${doc('LOPS.md')}">LOPS.md</a>: o formato dos plugins</li></ul>` },
+      ],
+      falta: ['Latência com NAM e IR na cadeia (hoje a medida é de áudio puro).', 'Demonstração em áudio.', 'Outras interfaces além da Quantum ES 2.', 'Um instalador (hoje o cartão sai dos scripts).'],
+      final: { h: 'Monte seu rig', p: 'Traga o seu modelo e a sua IR e siga o passo a passo.', label: 'Abrir o guia do rig', href: doc('RIG.md') },
+    },
+    plugins: {
+      title: 'Escreva um plugin que roda em microssegundos',
+      promise: 'LOPS é o formato de plugin do LeanOS: um bloco de áudio entra, um bloco sai, e o custo você mede no Pi.',
+      proof: [
+        { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras, no Pi 500 {m}' },
+        { n: '600 blocos', t: 'com a saída idêntica, bit a bit, ao código nativo {m}' },
+        { n: '+0,9%', t: 'sobrecusto de rodar o NAM como plugin (1 cadeia) {m}' },
+      ],
+      sections: [
+        { h: 'Veja um plugin inteiro', html: `<p>O plugin de ganho é o menor exemplo completo: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. Os plugins de IR e NAM estão ao lado.</p>` },
+        { h: 'Entenda o formato', html: `<p>O módulo é um ELF carregado pelo host. A ABI versão 1 está em <a href="${doc('LOPS.md')}">LOPS.md</a> e em <code>lops/include/lops.h</code>. NEON e ponto flutuante valem no espaço de usuário. NAM e IR aceitam blocos de 16, 32, 64 e 128 amostras.</p>` },
+        { h: 'Escreva o seu primeiro plugin', id: 'primeiro', html: `<ol class="steps-n">
+<li><b>Clone</b> o repositório e abra <code>plugins/gain</code> como modelo.</li>
+<li><b>Compile</b> com <code>.\\scripts\\build-plugins.ps1</code>: gera os <code>.plg</code> em <code>out\\plugins</code>.</li>
+<li><b>Teste no PC</b> com os testes da pasta do plugin.</li>
+<li><b>Leve ao cartão:</b> o <code>sd-stage.ps1</code> copia os <code>.plg</code> para <code>/plugins</code>; toque com o <code>nambench</code> ou o <code>rig</code>.</li></ol>` },
+        { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('LOPS.md')}">LOPS.md</a>: a especificação</li><li><a href="${doc('PLUGINS.md')}">PLUGINS.md</a>: plano e arquitetura</li><li><a href="${doc('RIG.md')}">RIG.md</a>: como o rig toca os plugins</li></ul>` },
+      ],
+      falta: ['Um tutorial completo, passo a passo.', 'A medida do plugin de ganho no ciclo completo (em andamento).', 'O cabeçalho <code>lops.h</code> como pacote.'],
+      final: { h: 'Escreva seu primeiro plugin', p: 'Comece pelo plugin de ganho e meça o seu no Pi.', label: 'Abrir o plugin de ganho', href: `${GH}/tree/main/plugins/gain` },
+    },
+    maker: {
+      title: 'Seu Pi 500 liga direto no seu programa',
+      promise: 'Sem Linux no meio: um arquivo no cartão faz o Pi abrir o programa que você escolher.',
+      proof: [
+        { n: '8 de 8', t: 'fases do kernel rodando no Pi 500 real {m}' },
+        { n: 'FAT32 + exFAT', t: 'um cartão de boot e uma partição <code>/dados</code> para os seus arquivos' },
+      ],
+      sections: [
+        { h: 'Entenda como liga', html: `<p>Se existir o arquivo <code>/autostart</code> na raiz do cartão, o LeanOS abre direto no programa indicado nele. Sem o arquivo, abre o menu. Seus arquivos ficam em <code>/dados</code>, e a atualização do sistema não os toca.</p>` },
+        { h: 'Monte o seu cartão', id: 'cartao', html: `<ol class="steps-n"><li><b>Compile:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Monte a imagem:</b> <code>.\\scripts\\sd-stage.ps1 -Build</code>.</li><li><b>Veja o que muda no cartão:</b> <code>.\\scripts\\sd-install.ps1 -Drive D: -DryRun</code>, e só então grave.</li><li><b>Escolha o programa</b> com um <code>/autostart</code>.</li></ol>` },
+        { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('STORE.md')}">STORE.md</a>: o armazenamento em <code>/dados</code></li><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a>: o roteiro do kernel</li></ul>` },
+      ],
+      falta: ['O tempo de boot ainda não foi medido.', 'Hoje o alvo é só o Pi 500.', 'Faltam fotos e um guia de montagem.'],
+      final: { h: 'Monte o seu cartão', p: 'Compile, monte a imagem e grave com o passo a passo do repositório.', label: 'Abrir o README', href: `${GH}/blob/main/README.md` },
+    },
+    integrador: {
+      title: 'Um núcleo reservado para o seu laço de tempo real',
+      promise: 'Hoje o núcleo reservado roda áudio, e só o áudio foi medido. A robótica é o próximo passo, sem número ainda.',
+      proof: [
+        { n: '116 µs', t: 'de jitter dentro de um minuto (1 microquadro USB), no áudio {m}' },
+        { n: '3 núcleos', t: 'ocupados por carga sem perder um pacote de áudio no núcleo reservado {m}' },
+      ],
+      sections: [
+        { h: 'Entenda o núcleo reservado', html: `<p>A thread de áudio roda sozinha no núcleo 3 e gira sem dormir. O comando <code>rig jitter</code> mede o piso de jitter do sistema com e sem a reserva. Detalhes em <a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>.</p>` },
+        { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: as rodadas de medida</li><li><a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>: o kernel enxuto do rig</li></ul>` },
+      ],
+      falta: ['Toda a medição de robótica: GPIO, I2C, SPI e PWM ainda não têm driver nem teste.', 'Um caso real de uso.'],
+      final: { h: 'Diga o que você precisa', p: 'Conte o seu caso: ele decide o que o LeanOS mede e implementa primeiro.', label: 'Abrir uma issue', href: `${GH}/issues/new` },
+    },
+    estudante: {
+      title: 'Um kernel que você lê do boot ao shell',
+      promise: 'Oito fases, cada uma testada no Pi 500 de verdade, com a documentação em português.',
+      proof: [
+        { n: '8 de 8', t: 'fases rodando no Pi 500 real {m}' },
+        { n: '~420×', t: 'o mesmo laço de leitura: 183.834 µs sem cache, 438 µs com cache {m}' },
+      ],
+      sections: [
+        { h: 'Entenda as oito fases', html: `<ol class="phases"><li><b>Boot e HDMI.</b> O framebuffer vem do firmware pelo mailbox.</li><li><b>Exceções, GIC e timer.</b></li><li><b>Memória:</b> DTB, quadros, MMU e heap.</li><li><b>Processos:</b> threads, EL0, syscalls e ELF.</li><li><b>Multicore:</b> os 4 núcleos por PSCI.</li><li><b>Cartão SD e FAT32.</b></li><li><b>Teclado USB:</b> PCIe, RP1 e xHCI.</li><li><b>Shell e programas.</b></li></ol>
+<table><thead><tr><th>Placa</th><th>Para quê</th></tr></thead><tbody><tr><td>Raspberry Pi 500</td><td>O alvo real</td></tr><tr><td>QEMU <code>raspi4b</code></td><td>Mailbox, SDHCI, spin table</td></tr><tr><td>QEMU <code>virt</code></td><td>PCIe, xHCI, teclado USB</td></tr></tbody></table>` },
+        { h: 'Rode no QEMU', id: 'qemu', html: `<ol class="steps-n"><li><b>Compile:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Instale o QEMU:</b> <code>winget install SoftwareFreedomConservancy.QEMU</code>.</li><li><b>Siga o README</b> para escolher a placa (<code>raspi4b</code> ou <code>virt</code>).</li></ol>` },
+        { h: 'Vá fundo', html: `<ul class="list"><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a></li><li><a href="${doc('MEMORIA.md')}">MEMORIA.md</a></li><li><a href="${doc('SHELL.md')}">SHELL.md</a></li></ul>` },
+      ],
+      falta: ['Um roteiro de estudo e exercícios.', 'Imagens da tela do Pi em cada fase.'],
+      final: { h: 'Leia o kernel', p: 'Comece pelo roteiro e rode a fase 1 no QEMU.', label: 'Abrir o PLAN.md', href: `${GH}/blob/main/PLAN.md` },
+    },
+    privacidade: {
+      title: 'Seus dados ficam no seu cartão',
+      promise: 'Modelos, IRs e gravações vivem no cartão. O que roda no Pi não fala com a internet.',
+      proof: [
+        { n: 'Sem rede', t: 'o Pi 500 ainda não tem driver de rede no LeanOS: nada sai por ele' },
+        { n: 'Sem telemetria', t: 'nenhum serviço em segundo plano e nenhuma coleta de uso' },
+      ],
+      sections: [
+        { h: 'Entenda o que fica onde', html: `<ul class="list">
+<li><b>No cartão (<code>/dados</code>):</b> os seus modelos, IRs e gravações. A atualização do sistema, que ainda não está pronta no Pi, foi desenhada para não tocar nessa partição.</li>
+<li><b>No computador:</b> o PluginBoard, no Windows, guarda os projetos de edição. O que executa fica no cartão.</li>
+<li><b>Regra do projeto:</b> o LeanOS não envia nada para a nuvem sem você ligar. O relatório de status da atualização fica desligado por padrão.</li>
+<li><b>Reportar um problema:</b> está planejado como uma ação sua: você vê o texto exato e decide se envia ou salva em arquivo. Ainda não está pronto; hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>.</li></ul>` },
+        { h: 'Confira você mesmo', html: `<p>O código do LeanOS é aberto (Apache-2.0): dá para ler e compilar. O firmware do Raspberry Pi (Broadcom e VideoCore) é fechado e o projeto não o distribui, então não prometemos um sistema 100% auditável.</p>` },
+      ],
+      falta: ['A atualização pela rede ainda não está pronta no Pi, e o driver de rede também não.', 'O envio de relatório de problemas (opt-in) é só um plano.'],
+      final: { h: 'Leia o código', p: 'Tudo o que roda no Pi está no repositório.', label: 'Abrir o repositório', href: GH },
+    },
+    rust: {
+      title: 'Drivers do Pi 500 em Rust no_std, sem herdar nada',
+      promise: 'PCIe do BCM2712, RP1, xHCI, SDHCI e GIC, escritos para este hardware.',
+      proof: [
+        { n: 'Apache-2.0', t: 'código público: dá para ler, compilar e reaproveitar' },
+        { n: 'PCIe + RP1', t: 'o kernel configura sozinho e fala xHCI com o teclado e a interface de áudio {m}' },
+      ],
+      sections: [
+        { h: 'Leia os drivers', html: `<ul class="list"><li><a href="${GH}/blob/main/src/drivers/pcie_brcm.rs"><code>pcie_brcm.rs</code></a>: PCIe do BCM2712 e RP1</li><li><a href="${GH}/blob/main/src/drivers/xhci.rs"><code>xhci.rs</code></a>: USB xHCI</li><li><a href="${GH}/blob/main/src/drivers/usb_audio.rs"><code>usb_audio.rs</code></a>: áudio USB</li><li><a href="${GH}/blob/main/src/drivers/sdhci.rs"><code>sdhci.rs</code></a>: cartão SD</li><li><a href="${GH}/blob/main/src/drivers/gic.rs"><code>gic.rs</code></a>: interrupções</li></ul>` },
+        { h: 'Compile', id: 'compile', html: `<p>Com <code>rustup</code>, o <code>rust-toolchain.toml</code> baixa o Rust e o alvo AArch64. Rode <code>.\\scripts\\build.ps1</code>. O firmware do Pi é fechado e não faz parte do projeto.</p>` },
+      ],
+      falta: ['Um índice dos drivers com a explicação de cada um.', 'Um guia de contribuição formal.'],
+      final: { h: 'Leia os drivers', p: 'Comece pelo PCIe: é onde o Pi 500 mais difere do resto.', label: 'Abrir src/drivers', href: `${GH}/tree/main/src/drivers` },
+    },
+  },
+  pages: {
+    latencia: { title: 'Latência medida, não prometida', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido, o que é estimativa e o que é meta.', html: `
+<p class="lead">Cada número diz se foi medido, estimado ou se é só uma meta. Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
+<div class="stats"><div><b>1,5 a 2 ms</b><span>ida e volta de áudio puro; patamares entre partidas de 1,51 a 1,76 ms {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full por bloco de 64 amostras {m}</span></div></div>
+<h2 class="verb">Da primeira medida à atual</h2>
+<table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
+<tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td><td>programa de usuário</td></tr>
+<tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td><td>programa de usuário</td></tr>
+<tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário</td></tr>
+<tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr></tbody></table>
+<p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms (cerca de um pacote) não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
+<h2 class="verb">Teste de 30 minutos</h2>
+<table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter dentro de um minuto</td><td>116 µs {m}</td></tr>
+<tr><td>Perdas, erros e underruns</td><td>0, em duas execuções {m}</td></tr><tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo {m}</td></tr></tbody></table>
+<h2 class="verb">O que ainda não está medido</h2>
+<table><thead><tr><th>Item</th><th>Valor</th><th></th></tr></thead><tbody>
+<tr><td>Hardware da interface (conversores e buffers)</td><td>~1,5 ms por extrapolação</td><td>{e}</td></tr>
+<tr><td>Loopback completo</td><td>≤ 2,5 ms</td><td>{g}</td></tr>
+<tr><td>Guitarra → fone, bloco de 16 a 32</td><td>≤ 3 ms</td><td>{g}</td></tr>
+<tr><td>Latência com NAM e IR na cadeia</td><td>sem medida</td><td></td></tr>
+<tr><td>Vídeo e robótica</td><td>sem medida</td><td></td></tr></tbody></table>
+<p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
+<p class="next"><a class="btn" href="@/musico/">Monte seu rig</a></p>` },
+    zero: { title: 'Do zero, direto no hardware', desc: 'Um kernel em Rust escrito do zero para o Raspberry Pi 500, sem Linux, sem U-Boot e sem UEFI.', html: `
+<p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Sem Linux, sem U-Boot, sem UEFI.</p>
+<div class="stats"><div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real {m}</span></div><div><b>~420×</b><span>mais rápido o mesmo laço com cache ligado: 183.834 µs contra 438 µs {m}</span></div></div>
+<h2 class="verb">Do boot ao shell</h2>
+<ol class="phases"><li><b>Boot e HDMI.</b> O firmware entrega 16 bpp por padrão; o kernel passou a perguntar a profundidade real.</li><li><b>Exceções, GIC e timer.</b></li><li><b>Memória:</b> DTB, quadros, MMU e heap. Os 8 GB do Pi são lidos do device tree.</li><li><b>Processos:</b> threads, EL0, syscalls e ELF.</li><li><b>Multicore:</b> os 4 núcleos por PSCI.</li><li><b>Cartão SD e FAT32</b> com nomes longos e caminhos em minúsculas.</li><li><b>Teclado USB:</b> o kernel configura sozinho o PCIe e o RP1 e fala xHCI.</li><li><b>Shell e programas</b> em Rust.</li></ol>
+<h2 class="verb">Três placas, um código</h2>
+<table><thead><tr><th>Placa</th><th>Para quê</th></tr></thead><tbody><tr><td>Raspberry Pi 500</td><td>O alvo real</td></tr><tr><td>QEMU <code>raspi4b</code></td><td>Mailbox, SDHCI, spin table</td></tr><tr><td>QEMU <code>virt</code></td><td>PCIe, xHCI, teclado USB</td></tr></tbody></table>
+<p class="next"><a class="btn" href="@/estudante/">Leia o kernel</a></p>` },
+    aberto: { title: 'Aberto e gratuito', desc: 'O código do LeanOS é público sob a Apache License 2.0.', html: `
+<p class="lead">O código do LeanOS é público e está sob a <b>Apache License 2.0</b>: você pode usar, estudar, modificar e redistribuir, inclusive em projetos comerciais, mantendo os avisos.</p>
+<div class="grid"><article class="card"><h3>Licença</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>, só para o código do LeanOS. Os componentes de terceiros estão no <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
+<article class="card"><h3>Código</h3><p>Kernel, programas, plugins e scripts em <a href="${GH}">github.com/sergioleal/leanos</a>.</p></article></div>
+<h2 class="verb">Modelos NAM e IRs</h2>
+<p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada um é de quem o criou. Modelos e IRs de terceiros não fazem parte do projeto e não são cobertos pela Apache License 2.0.</p>
+<h2 class="verb">Compile e contribua</h2>
+<ol class="steps-n"><li><code>git clone ${GH}.git</code></li><li><code>.\\scripts\\build.ps1</code> gera <code>out\\leanos.img</code>.</li><li>Rode no QEMU (veja o <a href="${GH}/blob/main/README.md">README</a>).</li></ol>
+<ul class="list"><li>Nomes de arquivo e caminhos do sistema em minúsculas.</li><li>Todo app em <code>user/src/bin</code> precisa de uma linha em <code>user/app_icons.txt</code>.</li><li>Comentários e documentação em português.</li></ul>
+<h2 class="verb">Reportar um problema</h2>
+<p>Hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>. Um relatório dentro do próprio LeanOS está planejado como uma ação sua, com o texto exato à vista e envio só se você confirmar; ainda não está pronto.</p>
+<p class="next"><a class="btn" href="${GH}">Abrir o repositório</a></p>` },
+    docs: { title: 'Documentação técnica', desc: 'Os documentos técnicos do LeanOS no repositório.', html: `
+<p class="lead">Os documentos técnicos ficam no repositório, no GitHub.</p>
+<h2 class="verb">Rig, latência e plugins</h2>
+<ul class="list"><li><a href="${doc('AUDIO.md')}"><code>AUDIO.md</code></a>: áudio USB, latência medida, rodadas de teste</li><li><a href="${doc('RIG.md')}"><code>RIG.md</code></a>: o player de boards e o pacote</li><li><a href="${doc('RIG_KERNEL.md')}"><code>RIG_KERNEL.md</code></a>: o kernel enxuto do rig</li><li><a href="${doc('LOPS.md')}"><code>LOPS.md</code></a>: a especificação dos plugins</li><li><a href="${doc('PLUGINS.md')}"><code>PLUGINS.md</code></a>: plano e arquitetura dos plugins</li><li><a href="${doc('UAC.md')}"><code>UAC.md</code></a>: USB Audio Class</li></ul>
+<h2 class="verb">Kernel</h2>
+<ul class="list"><li><a href="${GH}/blob/main/PLAN.md"><code>PLAN.md</code></a>: roteiro e status das fases</li><li><a href="${doc('SHELL.md')}"><code>SHELL.md</code></a>: o shell</li><li><a href="${doc('STORE.md')}"><code>STORE.md</code></a>: armazenamento em /dados</li><li><a href="${doc('MEMORIA.md')}"><code>MEMORIA.md</code></a>: memória</li><li><a href="${doc('TESTES.md')}"><code>TESTES.md</code></a>: testes</li></ul>` },
+  },
+};
