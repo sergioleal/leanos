@@ -28,7 +28,7 @@ Já feito (sem hardware):
   *suposta*). Hoje só rotula o log; é o gancho onde cada quirk entra.
 - `usb_audio::diagnose(cfg)`: para cada alternativa de streaming diz **SERVE** ou **recusada: motivo**, e o veredito
   final de saída e de entrada. As linhas `audio-diag:` saem no `dmesg` e no `lsusb`.
-- Teste no PC (`audiotest/`, `cargo test --release --target x86_64-pc-windows-msvc`): 6 testes com descritores
+- Teste no PC (`audiotest/`, `cargo test --release --target x86_64-pc-windows-msvc`): 24 testes no total (`desc` 6, `uac` 6, `late` 3, `pct` 4, `rates` 5) com descritores
   **sintéticos** (a Quantum como o `lsusb` dela mostrou, mais hipóteses de aparelhos que seriam recusados).
 
 Quirks previstos (só se os descritores mostrarem a necessidade; **nenhum implementado**):
@@ -63,15 +63,15 @@ o primeiro candidato).
    quirk entra (a primeira coisa a procurar é a linha `audio-diag: ... SAIDA usara ...` ou `NENHUMA alternativa de SAIDA`).
 7. Se a saída/entrada **serviu** (linha `audio: saida ativa ...`): cabo **Line Out/saída 1 → entrada de linha** (a
    Solo tem as saídas L/R em RCA e as entradas na frente: confira qual jack é linha e use cabo/adaptador; ganho no
-   mínimo, **48V e Air desligados**), e rode `audio lat 2.5`, `audio lat 3`, `audio lat 4`, 3 vezes cada
+   mínimo, **48V e Air desligados**), e rode `audio lat 2.5 a`, `audio lat 3 a`, `audio lat 4 a` (modo antigo, para comparar com a coluna da Quantum abaixo; sem o sufixo `a`, ou com `t`, liga o modo tardio), 3 vezes cada
    (`source /lat.sh` repete a Quantum; o mesmo roteiro serve).
 
 ## 4. O que vamos medir e comparar com a Quantum
 
 | Métrica | Quantum (hoje) | Scarlett |
 |---|---|---|
-| Menor adiantamento (`audio lat X`) que devolve o clique sem perdas | 2,3 ms (2,2 falha) | a medir |
-| Escrita → leitura no mínimo estável | ~3,9 ms | a medir |
+| Menor adiantamento (`audio lat X a`, modo antigo) que devolve o clique sem perdas | 2,3 ms (2,2 falha) | a medir |
+| Escrita → leitura no mínimo estável | ~3,9 ms (modo antigo); **~1,64 ms** no modo tardio de produção (`AUDIO.md` §26.6) | a medir nos dois modos |
 | Jitter (máx − mín das 20 medidas) | 0,2 a 0,3 ms | a medir |
 | Perdas e underruns (`audio info`) | 0 / 0 | a medir |
 | Taxas e formatos oferecidos | 48 kHz, 24 em 32 | ler dos descritores |
