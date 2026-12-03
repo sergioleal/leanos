@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const OUT = fileURLToPath(new URL('../site/', import.meta.url));
 const GH = 'https://github.com/sergioleal/leanos';
+// Previa: mostra o botao "visual A/B". Para publicar um visual so: SITE_PREVIEW=0 node scripts/site-build.mjs (usa theme-a.css).
+const PREVIEW = process.env.SITE_PREVIEW !== '0';
 const doc = (f) => `${GH}/blob/main/docs/${f}`;
 
 // ---- as 3 portas e suas 4 camadas ------------------------------------------------------------
@@ -44,13 +46,17 @@ function shell({ path, title, door, layer, esboco, body, desc }) {
 <title>${title} — LeanOS</title>
 <meta name="description" content="${desc || 'LeanOS: sistema operacional do zero em Rust para o Raspberry Pi 500, com foco em baixa latência.'}">
 <link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="${r('/style.css')}">
+<link id="theme" rel="stylesheet" href="${r('/theme-a.css')}">
+${PREVIEW ? `<script>try{var v=new URLSearchParams(location.search).get('v')||localStorage.getItem('leanos-visual')||'a';v=v==='b'?'b':'a';localStorage.setItem('leanos-visual',v);document.getElementById('theme').href=document.getElementById('theme').href.replace(/theme-[ab]\\.css/,'theme-'+v+'.css')}catch(e){}</script>` : ''}
 </head>
 <body>
 <header class="nav"><div class="wrap nav-in">
   <a class="logo" href="${r('/')}"><span class="dot"></span>LeanOS</a>
   <nav>${nav}<a href="${r('/trilhas/')}"${door === 'trilhas' ? ' class="on"' : ''}>Trilhas</a><a href="${r('/docs/')}"${door === 'docs' ? ' class="on"' : ''}>Docs</a>
-  <a class="btn small" href="${GH}">GitHub</a></nav>
+  <a class="btn small" href="${GH}">GitHub</a>${PREVIEW ? '<button class="vswitch" type="button" onclick="var v=localStorage.getItem(\'leanos-visual\')===\'b\'?\'a\':\'b\';localStorage.setItem(\'leanos-visual\',v);location.reload()">visual A/B</button>' : ''}</nav>
 </div></header>
 ${stepper}
 <main class="wrap page">
@@ -78,13 +84,16 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
   const door = (k, hook, txt) => `<a class="door" href="${rel(p, DOORS[k].url)}"><span class="n">${DOORS[k].n}</span><h3>${hook}</h3><p>${txt}</p><span class="go">Começar por aqui →</span></a>`;
   return `
 <section class="hero">
-  <p class="kicker">kernel em Rust · Raspberry Pi 500</p>
-  <h1>Um sistema operacional <em>do zero</em>, para tempo real.</h1>
-  <p class="lead">O LeanOS é um kernel próprio que roda direto no hardware do Raspberry Pi 500, sem Linux por baixo. Escolha o que te interessa e vá se aprofundando, camada por camada.</p>
+  <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
+  <div class="bignum"><span class="num">1,56</span><span class="unit">ms</span></div>
+  <p class="bigcap">Ida e volta do som, medida no Pi 500. ${M}</p>
+  <h1>Um sistema operacional escrito do zero.</h1>
+  <p class="lead">Kernel próprio, só com o que o hardware pequeno precisa, feito para tempo real. Aberto e gratuito.</p>
+  <div class="cta"><a class="btn" href="${rel(p, '/latencia/medidas/')}">Ver as medições</a><a class="btn alt" href="${rel(p, '/zero/')}">Como nasceu</a></div>
 </section>
 <section class="doors">
   ${door('zero', 'Do zero, para hardware pequeno', 'Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.')}
-  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta de áudio medida em 1,56 a 1,71 ms; o DSP vem em etapas.')}
+  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms; o DSP vem em etapas.')}
   ${door('aberto', 'Aberto e gratuito', 'Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.')}
 </section>
 <section class="layers">

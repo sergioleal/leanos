@@ -6,26 +6,33 @@
 <title>Um sistema operacional do zero — LeanOS</title>
 <meta name="description" content="Kernel em Rust para o Raspberry Pi 500: feito do zero, focado em baixa latência, aberto e gratuito.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="./style.css">
+<link id="theme" rel="stylesheet" href="./theme-a.css">
+<script>try{var v=new URLSearchParams(location.search).get('v')||localStorage.getItem('leanos-visual')||'a';v=v==='b'?'b':'a';localStorage.setItem('leanos-visual',v);document.getElementById('theme').href=document.getElementById('theme').href.replace(/theme-[ab]\.css/,'theme-'+v+'.css')}catch(e){}</script>
 </head>
 <body>
 <header class="nav"><div class="wrap nav-in">
   <a class="logo" href="./"><span class="dot"></span>LeanOS</a>
   <nav><a href="./zero/">Do zero</a><a href="./latencia/">Baixa latência</a><a href="./aberto/">Aberto</a><a href="./trilhas/">Trilhas</a><a href="./docs/">Docs</a>
-  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a></nav>
+  <a class="btn small" href="https://github.com/sergioleal/leanos">GitHub</a><button class="vswitch" type="button" onclick="var v=localStorage.getItem('leanos-visual')==='b'?'a':'b';localStorage.setItem('leanos-visual',v);location.reload()">visual A/B</button></nav>
 </div></header>
 
 <main class="wrap page">
 
 
 <section class="hero">
-  <p class="kicker">kernel em Rust · Raspberry Pi 500</p>
-  <h1>Um sistema operacional <em>do zero</em>, para tempo real.</h1>
-  <p class="lead">O LeanOS é um kernel próprio que roda direto no hardware do Raspberry Pi 500, sem Linux por baixo. Escolha o que te interessa e vá se aprofundando, camada por camada.</p>
+  <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
+  <div class="bignum"><span class="num">1,56</span><span class="unit">ms</span></div>
+  <p class="bigcap">Ida e volta do som, medida no Pi 500. <span class="tag m">medido</span></p>
+  <h1>Um sistema operacional escrito do zero.</h1>
+  <p class="lead">Kernel próprio, só com o que o hardware pequeno precisa, feito para tempo real. Aberto e gratuito.</p>
+  <div class="cta"><a class="btn" href="./latencia/medidas/">Ver as medições</a><a class="btn alt" href="./zero/">Como nasceu</a></div>
 </section>
 <section class="doors">
   <a class="door" href="./zero/"><span class="n">1</span><h3>Do zero, para hardware pequeno</h3><p>Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.</p><span class="go">Começar por aqui →</span></a>
-  <a class="door" href="./latencia/"><span class="n">2</span><h3>Baixa latência</h3><p>Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta de áudio medida em 1,56 a 1,71 ms; o DSP vem em etapas.</p><span class="go">Começar por aqui →</span></a>
+  <a class="door" href="./latencia/"><span class="n">2</span><h3>Baixa latência</h3><p>Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms; o DSP vem em etapas.</p><span class="go">Começar por aqui →</span></a>
   <a class="door" href="./aberto/"><span class="n">3</span><h3>Aberto e gratuito</h3><p>Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.</p><span class="go">Começar por aqui →</span></a>
 </section>
 <section class="layers">
