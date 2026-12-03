@@ -2078,7 +2078,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let mut lat = ini;
     while lat >= minimo {
         // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
-        WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
+        let passo_t0 = ulib::uptime_ms();
+        WD_T3.store(passo_t0 as usize, Ordering::Relaxed);
         WD_SECS.store(seg as usize + 30, Ordering::Relaxed);
         let arg = lat as u32 | ulib::audio::LATE_FLAG;
         ulib::audio_latency(arg);
@@ -2158,10 +2159,16 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let perdas = rig.lost_in as u64 + rig.lost_out as u64;
         let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5;
         let texto = format!(
-            "lead {lat} us (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto p50 {}; pela cadeia p50 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas} => {}",
+            "lead {lat} us (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms => {}",
             t2.len(),
+            pr(&t1, 0.0),
             pr(&t1, 0.5),
+            pr(&t1, 0.95),
+            pr(&t1, 0.99),
+            pr(&t1, 1.0),
+            pr(&t2, 0.0),
             pr(&t2, 0.5),
+            pr(&t2, 0.95),
             pr(&t2, 0.99),
             pr(&t2, 0.999),
             pr(&t2, 1.0),
@@ -2170,6 +2177,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             rig.hist.pct(0.999),
             rig.hist.max_us(f),
             rig.viol,
+            ulib::uptime_ms().saturating_sub(passo_t0),
             if ok { "ESTAVEL" } else { "INSTAVEL" }
         );
         let dec = decompor(&pares, &rig.click_log, n as usize);
@@ -2192,7 +2200,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         println!("{texto}
   {dtxt}; fila {fila}");
         let p = PassoLead { lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
-        let stop = !ok;
+        let stop = !ok && !extra.iter().any(|a| a == "continua");
         out.push(p);
         if stop {
             break;
@@ -2203,10 +2211,20 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         lat -= passo;
     }
     let janela = n as f64 * 1e6 / 48_000.0;
-    let piso = out.iter().rev().find(|p| p.ok);
+    // piso = ultimo passo estavel ANTES do primeiro instavel (descendo); com `continua` os passos abaixo da falha tambem rodam e sao listados
+    let first_bad = out.iter().position(|p| !p.ok);
+    let piso = match first_bad {
+        Some(0) => None,
+        Some(i) => out.get(i - 1),
+        None => out.last(),
+    };
+    if let Some(i) = first_bad {
+        let abaixo: Vec<String> = out[i..].iter().map(|p| format!("{} us {}", p.lat, if p.ok { "estavel" } else { "instavel" })).collect();
+        res.info("varre_quebra", &format!("modo={modo} N={n}: primeiro passo instavel em {} us; daqui para baixo: {}", out[i].lat, abaixo.join(", ")));
+    }
     match piso {
         Some(p) => {
-            let falha = out.last().filter(|q| !q.ok).map(|q| q.lat);
+            let falha = first_bad.map(|i| out[i].lat);
             let margem = falha.map_or(String::from("N/A (a varredura chegou ao minimo sem falhar)"), |l| format!("{} us acima do primeiro passo instavel ({l} us)", p.lat - l));
             res.info("varre_piso", &format!("modo={modo} N={n}: menor lead ESTAVEL {} us (efetivo {}); margem {margem}; N/48 = {janela:.0} us", p.lat, p.eff));
             res.info(

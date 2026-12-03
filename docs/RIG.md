@@ -372,3 +372,11 @@ ainda andando (o "travou em ler captura" era o vigia, nao um laco preso); agora 
 `varre_parcial.txt` na hora. (2) /pb N=64/128 no lead 2,5 ms: direto 88 ms / 68 ms e nenhum clique pela cadeia: acumulo na entrada
 do rig (4096 quadros = 64 blocos de 64 = 85 ms, o teto da fila de entrada) que nunca se recupera; agora medido por passo e, no
 rearme entre passos, o excesso acima de 1 bloco e descartado (informado).
+
+### 13.8 Bloco = 1 microframe, sem folgas (pacote rig_microframe)
+
+Pedido do usuario: 6 execucoes, 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma com (a) round trip direto do kernel (S0, `rig lead ... modo=piso kernel`,
+guarda 0,5 a 0,125 ms) e (b) pelo rig com a cadeia vazia sem folgas (S1: `cadeia=vazia prime=0 fila=1`, guarda de 1,0 ms a 125 us, `continua` =
+nao para no primeiro passo instavel e registra `varre_quebra`). Linhas da varredura agora trazem min/p50/p95/p99/max do direto e da cadeia e a
+duracao de cada passo. 96 e 192 kHz ficam N/A neste pacote: o kernel normal abre o fluxo so a 48 kHz (a taxa so e escolhida no kernel-rig, com
+audio.cfg e reinicio) e o rig e a medida (soak/malha) assumem 48 kHz. A descoberta grava as taxas declaradas pelo clock (GET_RANGE).
