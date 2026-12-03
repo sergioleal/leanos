@@ -1,7 +1,9 @@
 # LOPS: Low-latency Optimized Plugin Standard
 
-Status: **plano e arquitetura** (atualizado em 2026-11-30 com as decisões do usuário). Nenhum código de
-plugin no repositório ainda; o rascunho de um trait estático ficou fora do repositório e é só referência.
+Status: **plano e arquitetura** (atualizado em 2026-11-30 com as decisões do usuário). As fases P1 a P3 estão
+prontas (veja a tabela de fases): `lops/`, `plugins/gain`, `plugins/ir` e `plugins/nam` existem no repositório, e o
+contrato vigente é o de `docs/LOPS.md`. As partes de PluginBoard, `manifest.toml`, `boards/*` e `setlist` (seção 7) são
+plano: o que existe é o `rig` com `rig.txt` (`docs/RIG.md`).
 
 ## 1. Objetivo e decisões
 
@@ -37,7 +39,7 @@ na v1.
   fino para autores de plugin. É a única coisa que o SO e os plugins compartilham.
 - **Host** (o processo de áudio, hoje o `nambench`/futuro app de rig): lê o preset, carrega os módulos,
   cria as instâncias, liga os parâmetros ao MIDI/D6 e chama `process` a cada bloco.
-- **Plugin**: um módulo ELF em `/plugins/<nome>.plg` (nomes 8.3 enquanto o FAT do LeanOS só tratar 8.3).
+- **Plugin**: um módulo ELF em `/plugins/<nome>.plg` (nomes minúsculos; o FAT do LeanOS lê e grava nomes longos VFAT, com caixa preservada).
   Fica fora da imagem do SO e do `MANIFEST` do kernel; só vai ao cartão o que o preset usa.
 - **Gate, EQ e ganho** continuam como estágios internos do host por enquanto (são pequenos e fixos); podem
   virar plugins depois sem mudar a ABI.
@@ -45,17 +47,17 @@ na v1.
 ### 2.2 A ABI (C, estável, versionada)
 
 Um plugin exporta uma única função de entrada que devolve a tabela de funções (o mesmo padrão das
-bibliotecas `/LIB`, `extern "C"`). Esboço do conteúdo:
+bibliotecas `/lib`, `extern "C"`). Esboço do conteúdo:
 
 | Item | Função |
 |---|---|
 | `abi_version` | Versão do LOPS; o host recusa versão que não conhece |
 | `descriptor()` | id (`com.autor.nome`), nome, versão, autor, **licença**, parâmetros (nome, unidade, mín., máx., padrão, passo/enum), **assets** que aceita (ex.: `model` `.nbn`, `ir` `.nbi`), tamanho de bloco exigido (0 = qualquer até 256) e latência em amostras |
-| `create(host_api, fs, max_block)` / `destroy` | Cria e destrói uma **instância** (várias por módulo: 8 NAM = 8 instâncias do mesmo código) |
+| `create(host, sample_rate, max_block)` / `destroy` | Cria e destrói uma **instância** (várias por módulo: 8 NAM = 8 instâncias do mesmo código) |
 | `set_param(i, v)` / `get_param(i)` | `v` em unidades reais, já limitado a `mín..=máx` pelo host |
 | `load_asset(i, bytes)` | Entrega os dados (modelo NAM, IR) já lidos pelo host; devolve erro se inválidos |
 | `reset(inst)` | Zera o estado (caudas), mantém parâmetros |
-| `process(inst, in, out, n)` | Mono, `n` amostras; `in` e `out` podem ser o mesmo buffer |
+| `process(inst, in, out, n)` | Mono, `n` amostras; `in` e `out` **nunca se sobrepõem** (o host valida; `docs/LOPS.md` seção 2) |
 | `memory_bytes(inst)` | Memória usada (o host soma e mostra) |
 
 **API do host** (`host_api`, ponteiro de funções que o plugin recebe): `alloc`/`free` (o plugin é
@@ -71,7 +73,7 @@ da ABI.
 
 ### 2.3 Carregamento de módulos (trabalho no kernel)
 
-Hoje o LeanOS já carrega **bibliotecas compartilhadas** de `/LIB` (`src/shlib.rs`): ELF ligado num endereço
+Hoje o LeanOS já carrega **bibliotecas compartilhadas** de `/lib` (`src/shlib.rs`): ELF ligado num endereço
 fixo na janela `0x4020000000..0x4030000000`, código compartilhado entre processos, `.data`/`.bss` por
 processo. Plugins precisam de algo parecido, mas **sem endereço fixo**: vários autores compilam
 separadamente e não podem disputar a mesma faixa. Duas opções:
@@ -90,8 +92,8 @@ endereçamento); é aceitável, o plugin é código que o próprio usuário esco
 
 | Plugin | Parâmetros | Assets | Observação |
 |---|---|---|---|
-| **NAM** (`com.leanos.nam`) | `size` 0..1 (Lite a Full) | `model` (`.nbn`) | O núcleo NEON atual vira o módulo, sem mudar o algoritmo. Bloco fixo de 64 |
-| **IR** (`com.leanos.ir`) | `mix` 0..100 %, `level` dB, `mode` (0 = substitui: caixa; 1 = soma: sala em paralelo), `normalize` | `ir` (`.nbi`) | Contém o convolver uniforme e o não uniforme (escolhe pelo tamanho); a normalização L2 da sala passa a ser do plugin. Bloco fixo de 64 |
+| **NAM** (`com.leanos.nam`) | `size` 0..1 (Lite a Full) | `model` (`.nbn`) | O núcleo NEON atual vira o módulo, sem mudar o algoritmo. Bloco escolhido pelo plugin em `create` (`block_from_create`: 16, 32, 64 ou 128) |
+| **IR** (`com.leanos.ir`) | `level` dB, `mode` (0 = substitui: caixa; 1 = soma: sala em paralelo). *(`mix` e `normalize` do plano original não existem: `plugins/ir/src/lib.rs` só expõe `mode` e `level`.)* | `ir` (`.nbi`) | Contém o convolver uniforme e o não uniforme (escolhe pelo tamanho); a normalização L2 da sala passa a ser do plugin. Bloco escolhido em `create` (16 a 128) |
 
 Critérios de aceitação da migração (iguais aos medidos hoje, para não perder nada):
 - **Resultado idêntico:** a saída bate bit a bit com a do código atual nos testes do PC e a soma de
@@ -135,10 +137,10 @@ wrapper pequeno, que abre os amps do **Guitarix**; **x42** e **LSP** caso a caso
 | Fase | Entrega | Depende de |
 |---|---|---|
 | **P0** | Este plano e as decisões (feito) | |
-| **P1** ✅ | Especificação LOPS (`docs/LOPS.md`, ABI v1), cabeçalho C (`lops/include/lops.h`) e crate `lops` (tipos, trait `Plugin`, macro `export_plugin!`, alocador do host, wrapper `lops::host`); 10 testes no PC com plugins de teste (ganho, bloco fixo com asset) | P0 |
+| **P1** ✅ | Especificação LOPS (`docs/LOPS.md`, ABI v1), cabeçalho C (`lops/include/lops.h`) e crate `lops` (tipos, trait `Plugin`, macro `export_plugin!`, alocador do host, wrapper `lops::host`); 11 testes no PC com plugins de teste (ganho, bloco fixo com asset) | P0 |
 | **P2** ✅ | Loader de módulos no kernel (opção B: PIE + relocações `R_AARCH64_RELATIVE`, janela de plugins, syscall `plugin` 45); módulo `gain.plg` carregado de `/plugins` e testado no QEMU | P1 |
 | **P3** ✅ (medida no Pi 500) | **NAM e IR migrados para plugins** (seção 2.4): módulos `nam.plg` e `ir.plg` em `plugins/`; o `nambench` (tecla 5) é o host: carrega os módulos, confere a saída contra a cadeia nativa e mede o sobrecusto. Testes bit a bit no PC passam (inclusive com o modelo, a caixa e a sala reais). No Pi (2026-11-30): saída **igual bit a bit** em 600 blocos e sobrecusto de cerca de +0,9% (1 cadeia) e 0,0% (4 cadeias) na mediana, dentro do critério de 2% (no QEMU a comparação não vale: o NAM NEON nativo já difere de si mesmo entre instâncias) | P2 |
-| **P4** | **PluginBoard em modo LeanOS e o player `rig`** (seção 7): o PluginBoard (Windows) edita boards e setlists só com o que roda no Pi e gera o pacote; o `rig` (LeanOS) toca o pacote. Subfases P4a a P4e | P3, R2.3 |
+| **P4** | **PluginBoard em modo LOPS (antes "modo LeanOS") e o player `rig`** *(o `rig` e o `rigpkg` existem; o PluginBoard é plano)* (seção 7): o PluginBoard (Windows) edita boards e setlists só com o que roda no Pi e gera o pacote; o `rig` (LeanOS) toca o pacote. Subfases P4a a P4e | P3, R2.3 |
 | **P5** | Portes de efeitos (lote 1: Airwindows; depois Faust/Guitarix), cada um com teste de referência e custo medido | P3 |
 | **P6** | Estéreo e grafo configurável; gate/EQ como plugins | P4 |
 
@@ -150,7 +152,7 @@ O uso ao vivo depende do R2.3 (entrada e saída de áudio com latência baixa); 
   medida na P3 e é o critério de parada.
 - **Loader com relocações:** é código novo no kernel; por isso a P2 só tem um plugin trivial e testes no
   QEMU antes de mexer no NAM.
-- **Nomes 8.3:** `nam.plg` cabe, mas ids longos não; o id real vem do descritor, o nome do arquivo é só o
+- **Nomes de arquivo:** hoje o FAT aceita nomes longos (VFAT, minúsculas); no plano original, só 8.3: `nam.plg` cabia, mas ids longos não; o id real vem do descritor, o nome do arquivo é só o
   endereço. Conferir se o kernel lê nomes longos (VFAT) antes de depender deles.
 - **Sem isolamento:** plugin defeituoso derruba o processo de áudio (não o kernel). Aceitável na v1.
 - **Escopo:** portar sob demanda, só o que o usuário usa no rig.
@@ -164,7 +166,7 @@ Todos confirmados pelo usuário, nas versões recomendadas:
 2. **Módulo independente de posição (opção B)** em vez de faixas fixas por plugin (opção A). Recomendo B.
 3. **Onde ficam as fontes dos plugins:** numa pasta `plugins/` do mesmo repositório (fora do build do
    kernel e fora da imagem) ou já num repositório separado. Recomendo a pasta agora e separar depois.
-4. **Extensão do arquivo:** `.plg` em `/plugins` (cabe em 8.3).
+4. **Extensão do arquivo:** `.plg` em `/plugins` (minúsculas, em `/plugins`).
 
 ## 7. PluginBoard em modo LeanOS e o player `rig` (P4)
 
@@ -182,7 +184,7 @@ Esta seção é só plano; nenhum código do PluginBoard foi alterado (é outro 
 - **`leanos-store`** (`store/`): modelo `show` (Board, Setlist, nós `Plugin`, `Mixer`, `Delay`, `Octave`,
   `Gm`, `Mute`), formatos compactos `LBRD`/`LSET`, pacote `LPKG` e o importador `vstboard` (lê os `.toml` do
   VSTBoard). Hoje só importa e nada disso é usado no boot.
-- **`/DADOS` exFAT** no cartão (`docs/STORE.md`): onde o pacote mora, legível no Windows como uma letra.
+- **`/dados` exFAT** no cartão (`docs/STORE.md`): onde o pacote mora, legível no Windows como uma letra.
 
 ### 7.2 Ideia central: um só DSP, dois hosts
 
@@ -222,7 +224,7 @@ zero erros.
 
 ### 7.4 O pacote
 
-Uma pasta (copiada para `/DADOS` pelo Windows, como arrastar arquivos) com tudo que o `rig` precisa:
+Uma pasta (copiada para `/dados` pelo Windows, como arrastar arquivos) com tudo que o `rig` precisa:
 
 - `manifest.toml`: versão do formato, data, hash de cada arquivo, ids e versões dos plugins usados, custo
   estimado por board;
