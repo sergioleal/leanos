@@ -86,14 +86,14 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
 <section class="hero">
   <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
   <div class="bignum"><span class="num">1,56</span><span class="unit">ms</span></div>
-  <p class="bigcap">Ida e volta do som, medida no Pi 500. ${M}</p>
+  <p class="bigcap">Ida e volta do som em loopback, medida com a PreSonus Quantum ES 2 (USB) num Pi 500. ${M}</p>
   <h1>Um sistema operacional escrito do zero.</h1>
   <p class="lead">Kernel próprio, só com o que o hardware pequeno precisa, feito para tempo real. Aberto e gratuito.</p>
   <div class="cta"><a class="btn" href="${rel(p, '/latencia/medidas/')}">Ver as medições</a><a class="btn alt" href="${rel(p, '/zero/')}">Como nasceu</a></div>
 </section>
 <section class="doors">
   ${door('zero', 'Do zero, para hardware pequeno', 'Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.')}
-  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms; o DSP vem em etapas.')}
+  ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Ida e volta medida em 1,56 a 1,71 ms (PreSonus Quantum ES 2, USB, loopback); o DSP vem em etapas.')}
   ${door('aberto', 'Aberto e gratuito', 'Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.')}
 </section>
 <section class="layers">
@@ -119,7 +119,7 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
   <h2>Em números</h2>
   <p class="sub">Cada número diz se foi medido ou se é só uma meta. O quadro completo está na camada 3 da baixa latência.</p>
   <div class="stats">
-    <div><b>1,56–1,71 ms</b><span>ida e volta de áudio, saída → entrada por cabo ${M}</span></div>
+    <div><b>1,56–1,71 ms</b><span>ida e volta em loopback (Main 1 → entrada 1), PreSonus Quantum ES 2, USB ${M}</span></div>
     <div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real ${M}</span></div>
     <div><b>≤ 2,5 ms</b><span>meta do loopback completo ${G}</span></div>
   </div>
@@ -183,7 +183,7 @@ add('latencia', { title: 'Baixa latência', door: 'latencia', layer: 1, body: `
   <div><b>1,71 ms</b><span>ida e volta sem carga, medida por um programa ${M}</span></div>
   <div><b>0 perdas</b><span>em dois testes de 30 min, 9002 cliques cada ${M}</span></div>
 </div>
-<p class="note">A ida e volta é do som saindo da interface por cabo e voltando à entrada. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>
+<p class="note">Medido com a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1). Não é latência analógica externa e não vale para outras interfaces. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>
 <h2>Seus modelos, sua licença</h2>
 <p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada modelo ou IR é de quem o criou.</p>
 <h2>E além do áudio?</h2>
@@ -205,7 +205,7 @@ ${next('latencia/como-funciona', 'Medições e dados', '/latencia/medidas/')}` }
 
 add('latencia/medidas', { title: 'Baixa latência: medições', door: 'latencia', layer: 3, body: `
 <h1>Medições e metas</h1>
-<p class="lead">Cada linha diz se o número foi medido, estimado ou é só uma meta. Interface usada nos testes: Quantum ES 2, no Pi 500.</p>
+<p class="lead">Cada linha diz se o número foi medido, estimado ou é só uma meta. Medido com a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1). Não é latência analógica externa e não vale para outras interfaces.</p>
 <h2>Evolução da ida e volta (mediana)</h2>
 <table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
 <tr><td>Original (lead 2,5 ms)</td><td><b>3,98 ms</b> ${M}</td><td>programa de usuário (<code>audio lat</code>)</td></tr>
@@ -217,6 +217,7 @@ add('latencia/medidas', { title: 'Baixa latência: medições', door: 'latencia'
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 pacote) ${M}</td></tr>
 <tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms ${M}</td></tr>
+<tr><td>Patamar entre partidas do fluxo</td><td>cerca de 1,51, 1,64 e 1,76 ms; muda em passos de 125 µs conforme o instante em que o fluxo começa ${M}</td></tr>
 <tr><td>Jitter dentro de um minuto</td><td>116 µs ${M}</td></tr>
 <tr><td>Perdas, erros e underruns</td><td>0 em duas execuções de 30 min ${M}</td></tr>
 <tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo ${M}</td></tr></tbody></table>

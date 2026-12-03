@@ -24,7 +24,7 @@
 
 
 <h1>Medições e metas</h1>
-<p class="lead">Cada linha diz se o número foi medido, estimado ou é só uma meta. Interface usada nos testes: Quantum ES 2, no Pi 500.</p>
+<p class="lead">Cada linha diz se o número foi medido, estimado ou é só uma meta. Medido com a PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1). Não é latência analógica externa e não vale para outras interfaces.</p>
 <h2>Evolução da ida e volta (mediana)</h2>
 <table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
 <tr><td>Original (lead 2,5 ms)</td><td><b>3,98 ms</b> <span class="tag m">medido</span></td><td>programa de usuário (<code>audio lat</code>)</td></tr>
@@ -36,6 +36,7 @@
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 pacote) <span class="tag m">medido</span></td></tr>
 <tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms <span class="tag m">medido</span></td></tr>
+<tr><td>Patamar entre partidas do fluxo</td><td>cerca de 1,51, 1,64 e 1,76 ms; muda em passos de 125 µs conforme o instante em que o fluxo começa <span class="tag m">medido</span></td></tr>
 <tr><td>Jitter dentro de um minuto</td><td>116 µs <span class="tag m">medido</span></td></tr>
 <tr><td>Perdas, erros e underruns</td><td>0 em duas execuções de 30 min <span class="tag m">medido</span></td></tr>
 <tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo <span class="tag m">medido</span></td></tr></tbody></table>
