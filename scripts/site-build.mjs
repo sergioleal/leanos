@@ -100,7 +100,7 @@ ${script}
 // Painel de uma trilha (usado na home, no indice e em "outras trilhas").
 function port(L, from, p) {
   const href = rel(from, full(L, p.slug + '/'));
-  return `<a class="port${p.kind === 'main' ? ' main' : ''}" href="${href}"><span class="ic">${p.ic}</span><span class="ey">${esc(p.ey)}</span><h3>${esc(p.hook)}</h3><p>${fx(esc(p.sub), L, from)}</p><span class="go">${esc(p.cta)} →</span></a>`;
+  return `<a class="port${p.kind === 'main' ? ' main' : ''}" href="${href}"><span class="ey">${esc(p.ey)}</span><h3>${esc(p.hook)}</h3><p>${fx(esc(p.sub), L, from)}</p><span class="go">${esc(p.cta)} →</span></a>`;
 }
 
 
@@ -124,14 +124,60 @@ function barsHtml(L, spec, dec, max) {
   const fmt = (v) => v.toFixed(dec).replace('.', L.code === 'pt' ? ',' : '.') + ' ' + spec.unit;
   return `<div class="bars" role="img" aria-label="${esc(spec.alt)}">${spec.bars.map((b) => `<div class="bar${b.hl ? ' hl' : ''}"><span class="bl">${esc(b.label)}</span><span class="bt"><i style="width:${(b.v / max * 100).toFixed(1)}%"></i>${b.mark ? `<em style="left:${(b.mark / max * 100).toFixed(1)}%"></em>` : ''}</span><b>${fmt(b.v)}</b>${b.markText ? `<small>${esc(b.markText)}</small>` : ''}</div>`).join('')}</div>`;
 }
+
+const SRCURL = { win: 'https://rmmedia.ru/threads/72423/page-22', daw: 'https://dawbench.com/', pi: 'https://github.com/rerdavies/pipedal/discussions/329', mac: 'https://gearspace.com/threads/audio-interface-low-latency-performance-data-base.618474/' };
+const DATA = {
+  win: { 16: 4.00, 32: 4.20, 64: 4.87, 128: 7.20, 256: 11.87 },
+  daw: { 32: 4.444, 64: 5.147, 128: 7.574, 256: 12.494, 512: 22.313 },
+  pi: { 16: 'xrun', 32: 6.00, 48: 5.60, 64: 5.80, 128: 7.10 },
+  mac: { 16: 5.917, 32: 6.583, 64: 7.917, 128: 10.583, 256: 15.917 },
+};
+const BUF = [16, 32, 48, 64, 128, 256, 512];
+const KEYS = ['win', 'daw', 'pi', 'mac'];
+function compareHtml(L, X) {
+  const nf = (v, d = 2) => v.toFixed(d).replace('.', L.code === 'pt' ? ',' : '.');
+  const DEC = { win: 2, daw: 3, pi: 2, mac: 3 };
+  const cell = (v, k) => (v === undefined ? '' : v === 'xrun' ? 'xrun' : nf(v, DEC[k]));
+  const head = `<tr>${X.colHead.map((h, i) => `<th>${h}${i ? `<br><a href="${SRCURL[KEYS[i - 1]]}">${X.colSrc[i - 1]}</a>` : ''}</th>`).join('')}</tr>`;
+  const rows = BUF.map((b) => `<tr><td><b>${b}</b></td>${KEYS.map((k) => `<td>${cell(DATA[k][b], k)}</td>`).join('')}</tr>`).join('');
+  const table1 = `<div class="tbl"><table><thead>${head}</thead><tbody>${rows}<tr class="lean"><td colspan="5">${X.leanosRow}</td></tr></tbody></table></div>`;
+  // grafico de linhas
+  const W = 480, H = 320, ml = 44, mr = 14, mt = 14, mb = 40, ymax = 24;
+  const px = (i) => ml + (W - ml - mr) * i / (BUF.length - 1);
+  const py = (v) => mt + (H - mt - mb) * (1 - v / ymax);
+  const sty = { win: ['var(--text)', ''], daw: ['#bdbdbd', '9 5'], pi: ['#8a8a8a', '2 5'], mac: ['#d9d9d9', '14 4 3 4'] };
+  let svg = `<svg class="lines" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(X.chartAlt)}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 4, 8, 12, 16, 20, 24]) svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(t)}" y2="${py(t)}" stroke="var(--line)" stroke-width="1"/><text x="${ml - 6}" y="${py(t) + 5}" text-anchor="end" font-size="14" fill="var(--mute)">${t}</text>`;
+  BUF.forEach((b, i) => { svg += `<text x="${px(i)}" y="${H - 14}" text-anchor="middle" font-size="14" fill="var(--mute)">${b}</text>`; });
+  svg += `<text x="${ml}" y="${H - 1}" font-size="12" fill="var(--mute)">buffer →</text><text x="${W - mr}" y="${H - 1}" text-anchor="end" font-size="12" fill="var(--mute)">ms ↑</text>`;
+  for (const k of KEYS) {
+    const pts = BUF.map((b, i) => [i, DATA[k][b]]).filter(([, v]) => typeof v === 'number');
+    svg += `<polyline fill="none" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''} points="${pts.map(([i, v]) => `${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(' ')}"/>`;
+    for (const [i, v] of pts) svg += `<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="4" fill="${sty[k][0]}"/>`;
+  }
+  svg += `<text x="${px(0) + 8}" y="${py(3.1)}" font-size="12" fill="var(--mute)">xrun: Pi 5, 16</text>`;
+  svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(1.514)}" y2="${py(1.514)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(1.514) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">LeanOS ${nf(1.514, 1)} ms</text></svg>`;
+  const swatch = (k) => `<svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''}/></svg>`;
+  const leg = `<ul class="legend">${KEYS.map((k) => `<li>${swatch(k)}${X.leg[k]}</li>`).join('')}<li><svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="var(--accent)" stroke-width="5"/></svg>${X.leg.leanos}</li></ul>`;
+  // conta do buffer
+  const calc = [['win', 32], ['win', 64], ['win', 128], ['daw', 64], ['daw', 128], ['mac', 32], ['mac', 64], ['mac', 128]]
+    .map(([k, b]) => { const two = 2 * b / 48; const tot = DATA[k][b]; return `<tr><td>${X.leg[k]}</td><td>${b}</td><td>${nf(two, 2)}</td><td>${cell(tot, k)}</td><td>${nf(tot - two, 2)}</td></tr>`; }).join('');
+  const table3 = `<div class="tbl"><table><thead><tr>${X.th3.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${calc}</tbody></table></div>`;
+  return `<p>${X.intro}</p>
+<h3>${X.t1}</h3>${table1}<p class="note">${X.caption}</p>
+<h3>${X.t2}</h3>${svg}${leg}<p class="note">${X.chartCap}</p>
+<h3>${X.t3}</h3><p>${X.explain}</p>${table3}<p class="note">${X.hyp}</p><p>${X.leanosExp}</p><p>${X.order}</p>
+<h3>${X.t4}</h3><ul class="list">${X.changes.map((t) => `<li>${t}</li>`).join('')}</ul>
+<h3>${X.t5}</h3><p>${X.stab}</p>`;
+}
+
 function casoPage(L) {
   const C = CASO[L.code]; const from = full(L, 'caso-quantum/');
   const ctxT = C.ctx;
-  const table = `<table><thead><tr>${ctxT.cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${ctxT.rows.map((r) => (r.slice(2).every((c) => c === '') ? `<tr><td>${r[0]}</td><td colspan="6">${r[1]}</td></tr>` : `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)).join('')}</tbody></table>`;
   const secs = C.sections.map((x, i) => {
     let inner = x.html || '';
     if (x.steps) inner += barsHtml(L, C.steps, 3, 2.0);
-    if (x.ctx) inner = `<p>${ctxT.intro}</p>${table}<p class="note">${ctxT.caption}</p><p>${ctxT.order}</p><h3>${ctxT.missing.h}</h3><ul class="list">${ctxT.missing.items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+    if (x.ctx) inner = compareHtml(L, ctxT);
     const out = `<section class="hs"><h2 class="verb">${x.h}</h2>${inner}</section>`;
     // a trajetoria entra logo depois do problema
     return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, C.traj, 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
@@ -180,7 +226,7 @@ ${homeSections(L, from)}`;
     const me = L.panels.find((p) => p.slug === slug);
     const first = tr.sections.find((x) => x.id) || { id: 'inicio' };
     const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;
-    const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}"><span>${p.ic}</span>${p.cta}</a>`).join('')}</nav>`;
+    const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}">${p.cta}</a>`).join('')}</nav>`;
     const body = `${strip}
 <section class="trailtop"><p class="ey">${me.ey}</p><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
 ${secs}

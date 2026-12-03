@@ -307,3 +307,16 @@ a.card h3{margin:0 0 6px}a.card p{margin:0;color:var(--mute)}
 }
 .bar{grid-template-columns:minmax(120px,210px) 1fr 112px}
 @media(max-width:640px){.bar{grid-template-columns:1fr auto}}
+
+.tbl{overflow-x:auto;margin:10px 0}
+.tbl table{min-width:560px}
+.tbl th a{font:600 12px/1.2 var(--body);text-transform:none;letter-spacing:0;color:var(--accent)}
+.tbl tr.lean td{background:var(--bg2);font-weight:700}
+svg.lines{display:block;width:100%;height:auto;max-width:760px;margin:14px 0 6px;background:var(--bg2)}
+.legend{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.legend li{display:flex;align-items:center;gap:10px;font-size:15px}
+.legend .sw{display:inline-block;width:38px;flex:none}
+h3{margin:26px 0 8px}
+.legend li{font:600 15px/1.2 var(--body);text-transform:none}
+.legend{border:0}
+.legend li svg{flex:none}
