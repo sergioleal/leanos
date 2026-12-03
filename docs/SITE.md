@@ -48,3 +48,19 @@ Rust". Onde a ideia é "nada entre você e o hardware", "direto no hardware", se
 Cada porta, cada herói de trilha e cada cartão da seção "O que há dentro" leva um minitítulo curto com o nome do **assunto** (Guitarra,
 Plugins, Aparelhos, Tempo real, Kernel, Privacidade, Rust; EN: Guitar, Plugins, Devices, Real time, Kernel, Privacy, Rust). Nunca
 rótulos de público ("para músicos", "grupo", "perfil").
+
+## Selo "medido" e número só se medido
+Não há selo verde "medido" em nenhuma página: todo número exibido é, por padrão, medição de verdade, com o escopo em texto curto onde
+muda o significado (ex.: "1,5 a 2 ms, ida e volta, Quantum ES 2, USB, loopback"). **Nunca** mostrar como número algo não medido; metas e
+estimativas ficam fora da home e das portas e, em `/latencia/`, levam o rótulo em texto ("meta", "estimado"), nunca um selo verde.
+A fonte dos números fica nos docs (`docs/AUDIO.md`).
+
+## Sem "fases" de construção
+As páginas de apresentação falam de **capacidades** (o que roda hoje: boot, 4 núcleos, cartão SD, USB, áudio e shell), não de fases,
+etapas de construção nem "Release 1". As fases ficam só nos docs técnicos (`PLAN.md`).
+
+## Estudo de caso
+`/estudo-de-caso/quantum/` (EN `/en/case-study/quantum/`): narrativa de engenharia com a PreSonus Quantum ES 2, gráficos de barras e
+contexto de terceiros. Textos em `scripts/site-i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
+(rmmedia.ru/threads/72423, página 22) e PiPedal (github.com/rerdavies/pipedal/discussions/329) foram conferidos; os valores de macOS
+(Gearspace) e DAWbench **não** foram confirmados e não entram na página até serem. Fica sem ranking de sistemas nem manchete percentual.

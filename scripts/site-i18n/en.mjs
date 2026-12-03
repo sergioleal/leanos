@@ -21,10 +21,9 @@ export default {
     l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'Own kernel, not derived from Linux or BSD: the whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it.',
   },
   home: {
-    numbers: { h: 'Measured numbers', items: [
+    numbers: { h: 'Numbers', items: [
       { n: '1.5 to 2 ms', t: 'pure-audio round trip, Quantum ES 2, USB, loopback {m}' },
       { n: '3 to 6 µs', t: 'jitter per minute within a run, Quantum ES 2 {m}' },
-      { n: '8 of 8', t: 'kernel phases running on a real Pi 500 {m}' },
       { n: '~68 µs', t: 'NAM Full per 64-sample block; NAM Lite ~24 µs; IR ~10 µs {m}' },
       { n: '2 × 30 min', t: 'with no drops, errors or underruns {m}' } ],
       not: 'Not measured yet: latency with NAM and IR in the chain, other interfaces, external analog latency, video and robotics.' },
@@ -34,7 +33,7 @@ export default {
       '<b>Play.</b> The <code>/autostart</code> file opens <code>rig</code> directly.' ],
       note: 'Today the card comes from scripts; there is no installer.', cta: 'See the step by step', href: '@/musico/#monte' },
     inside: { h: 'What is inside', cards: [
-      { ey: 'Kernel', h: 'Rust kernel', p: 'From boot to shell, in eight phases, straight on the hardware.', href: '@/estudante/' },
+      { ey: 'Kernel', h: 'Rust kernel', p: 'From boot to shell, straight on the hardware.', href: '@/estudante/' },
       { ey: 'Audio', h: 'Low-latency USB and audio', p: 'xHCI and USB Audio Class: 1.5 to 2 ms round trip {m}', href: '@/latencia/' },
       { ey: 'Plugins', h: 'LOPS', p: 'Plugins per audio block; NAM Full ~68 µs {m}', href: '@/plugins/' },
       { ey: 'Rig', h: 'Rig', p: 'Plays NAM and IR packages and boots straight into them.', href: '@/musico/' },
@@ -49,8 +48,8 @@ export default {
     { slug: 'musico', ey: 'Guitar', ic: '🎸', kind: 'main', hook: 'Guitar rig on a micro SD', sub: '1.5 to 2 ms round trip, pure audio (Quantum ES 2, USB, loopback) {m}', cta: 'Build your rig' },
     { slug: 'plugins', ey: 'Plugins', ic: '🧩', kind: 'second', hook: 'Plugins in microseconds', sub: 'NAM Full: ~68 µs per 64-sample block {m}', cta: 'Write a plugin' },
     { slug: 'maker', ey: 'Devices', ic: '🔌', kind: 'sm', hook: 'Dedicated device, straight on the hardware', sub: 'The /autostart file opens the program', cta: 'Build a device' },
-    { slug: 'integrador', ey: 'Real time', ic: '⚙️', kind: 'sm', hook: 'Real-time loop on a reserved core', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See what was measured' },
-    { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Readable kernel, boot to shell', sub: '8 of 8 phases on a real Pi 500 {m}', cta: 'Read the kernel' },
+    { slug: 'integrador', ey: 'Real time', ic: '⚙️', kind: 'sm', hook: 'Real-time loop on a reserved core', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See the measurements' },
+    { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Readable kernel, boot to shell', sub: 'Boot, 4 cores, SD, USB, audio and shell on the Pi 500', cta: 'Read the kernel' },
     { slug: 'privacidade', ey: 'Privacy', ic: '🔒', kind: 'half', hook: 'Data only on the card', sub: 'No network, no telemetry', cta: 'See what lives where' },
     { slug: 'rust', ey: 'Rust', ic: '🦀', kind: 'half', hook: 'Pi 500 drivers in Rust', sub: 'Open source, Apache-2.0', cta: 'Read the drivers' },
   ],
@@ -68,8 +67,8 @@ export default {
 <tr><td>Original (2.5 ms lead)</td><td><b>3.98 ms</b> {m}</td></tr>
 <tr><td>Late mode</td><td><b>2.08 ms</b> {m}</td></tr>
 <tr><td>No load, scheduler fixed</td><td><b>1.71 ms</b> {m}</td></tr>
-<tr><td>Under load, measured inside the audio thread</td><td><b>1.56 ms</b> {m}</td></tr></tbody></table>
-<p class="note">Measured only with the ${SCOPE}. This is not external analog latency and does not apply to other interfaces. Latency with NAM and IR in the chain has not been measured yet.</p>` },
+<tr><td>Under load, inside the audio thread</td><td><b>1.56 ms</b> {m}</td></tr></tbody></table>
+<p class="note">Values only with the ${SCOPE}. This is not external analog latency and does not apply to other interfaces. Latency with NAM and IR in the chain has not been measured yet.</p>` },
         { h: 'Understand the signal path', html: `<p>The program writes samples to a queue and the kernel's USB driver sends them to the interface <b>every 125 µs</b>. The audio thread runs alone on one core (core 3) and never sleeps; the rest of the system uses the other three.</p>
 <p>On your computer, PluginBoard (Windows) only edits the rig and builds the package. What runs lives on the card.</p>` },
         { h: 'Build your rig', id: 'monte', html: `<ol class="steps-n">
@@ -110,7 +109,7 @@ export default {
       title: 'Dedicated device, straight on the hardware',
       promise: 'A file on the card makes the Pi open the chosen program directly.',
       proof: [
-        { n: '8 of 8', t: 'kernel phases running on a real Pi 500 {m}' },
+        { n: 'Pi 500', t: 'boot, 4 cores, SD card, USB, audio and shell running on the real hardware' },
         { n: 'FAT32 + exFAT', t: 'a boot card plus a <code>/dados</code> partition for your files' },
       ],
       sections: [
@@ -123,10 +122,10 @@ export default {
     },
     integrador: {
       title: 'Real-time loop on a reserved core',
-      promise: 'A core reserved for audio, measured only in audio. Robotics is the next step, with no number yet.',
+      promise: 'A core reserved for audio; only audio has numbers. Robotics is the next step, with no number yet.',
       proof: [
         { n: '3 to 6 µs', t: 'of jitter per minute within a run, with the click aligned to the microframe; the plateau changes in 125 µs steps between runs (Quantum ES 2, USB) {m}' },
-        { n: '0 drops', t: 'with processes keeping the other cores busy (<code>rig spin</code>), in audio {m}' },
+        { n: '2 × 30 min', t: 'with no drops, errors or underruns, in audio (Quantum ES 2, USB)' },
       ],
       sections: [
         { h: 'Understand the reserved core', html: `<p>The audio thread runs alone on core 3 and spins without sleeping. The <code>rig jitter</code> command measures the system's jitter floor with and without the reservation. Details in <a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>${PTDOC}.</p>` },
@@ -137,19 +136,19 @@ export default {
     },
     estudante: {
       title: 'Readable kernel, boot to shell',
-      promise: 'Eight phases, each tested on a real Pi 500 and documented in Portuguese.',
+      promise: 'From boot to shell, readable and commented, with documentation in Portuguese.',
       proof: [
-        { n: '8 of 8', t: 'phases running on a real Pi 500 {m}' },
+        { n: 'Pi 500', t: 'boot, 4 cores, SD card, USB, audio and shell running on the real hardware' },
         { n: '~420×', t: 'the same read loop: 183,834 µs without cache, 438 µs with cache {m}' },
       ],
       sections: [
-        { h: 'Understand the eight phases', html: `<ol class="phases"><li><b>Boot and HDMI.</b> The framebuffer comes from the firmware via the mailbox.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32.</b></li><li><b>USB keyboard:</b> PCIe, RP1 and xHCI.</li><li><b>Shell and programs.</b></li></ol>
+        { h: 'Understand the path from boot to shell', html: `<ol class="phases"><li><b>Boot and HDMI.</b> The framebuffer comes from the firmware via the mailbox.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32.</b></li><li><b>USB keyboard:</b> PCIe, RP1 and xHCI.</li><li><b>Shell and programs.</b></li></ol>
 <table><thead><tr><th>Board</th><th>Used for</th></tr></thead><tbody><tr><td>Raspberry Pi 500</td><td>The real target</td></tr><tr><td>QEMU <code>raspi4b</code></td><td>Mailbox, SDHCI, spin table</td></tr><tr><td>QEMU <code>virt</code></td><td>PCIe, xHCI, USB keyboard</td></tr></tbody></table>` },
         { h: 'Run it on QEMU', id: 'qemu', html: `<ol class="steps-n"><li><b>Build:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Install QEMU:</b> <code>winget install SoftwareFreedomConservancy.QEMU</code>.</li><li><b>Follow the README</b> to pick the board (<code>raspi4b</code> or <code>virt</code>).</li></ol>` },
         { h: 'Go deeper', html: `<ul class="list"><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a></li><li><a href="${doc('MEMORIA.md')}">MEMORIA.md</a></li><li><a href="${doc('SHELL.md')}">SHELL.md</a></li></ul>` },
       ],
-      falta: ['A study path and exercises.', 'Screenshots of the Pi at each phase.'],
-      final: { h: 'Read the kernel', p: 'Start with the roadmap and run phase 1 on QEMU.', label: 'Open PLAN.md', href: `${GH}/blob/main/PLAN.md` },
+      falta: ['A study path and exercises.', 'Screenshots of the Pi at each step.'],
+      final: { h: 'Read the kernel', p: 'Start with the roadmap and run the boot on QEMU.', label: 'Open PLAN.md', href: `${GH}/blob/main/PLAN.md` },
     },
     privacidade: {
       title: 'Data only on the card',
@@ -185,10 +184,10 @@ export default {
     },
   },
   pages: {
-    latencia: { title: 'Latency measured, not promised', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured, what is an estimate and what is a target.', html: `
-<p class="lead">Every number says whether it was measured, estimated or just a target. The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
+    latencia: { title: 'Audio latency', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured, what is an estimate and what is a target.', html: `
+<p class="lead">The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
 <div class="stats"><div><b>1.5 to 2 ms</b><span>pure-audio round trip; plateaus between starts from 1.51 to 1.76 ms {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full per 64-sample block {m}</span></div></div>
-<h2 class="verb">From the first measurement to today</h2>
+<h2 class="verb">From the start to today</h2>
 <table><thead><tr><th>Milestone</th><th>Round trip</th><th>How</th></tr></thead><tbody>
 <tr><td>Original (2.5 ms lead)</td><td><b>3.98 ms</b> {m}</td><td>user program</td></tr>
 <tr><td>Late mode</td><td><b>2.08 ms</b> {m}</td><td>user program</td></tr>
@@ -210,7 +209,7 @@ export default {
 <p class="next"><a class="btn" href="@/musico/">Build your rig</a></p>` },
     zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, not derived from Linux or BSD.', html: `
 <p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. Own kernel, not derived from Linux or BSD, with no U-Boot and no UEFI.</p>
-<div class="stats"><div><b>8 of 8</b><span>Release 1 phases running on a real Pi 500 {m}</span></div><div><b>~420×</b><span>faster for the same loop with cache on: 183,834 µs vs 438 µs {m}</span></div></div>
+<div class="stats"><div><b>~420×</b><span>faster for the same loop with cache on: 183,834 µs vs 438 µs {m}</span></div></div>
 <h2 class="verb">From boot to shell</h2>
 <ol class="phases"><li><b>Boot and HDMI.</b> The firmware hands over 16 bpp by default; the kernel now asks for the real depth.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap. The Pi's 8 GB are read from the device tree.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32</b> with long names and lowercase paths.</li><li><b>USB keyboard:</b> the kernel sets up PCIe and RP1 by itself and speaks xHCI.</li><li><b>Shell and programs</b> in Rust.</li></ol>
 <h2 class="verb">Three boards, one codebase</h2>

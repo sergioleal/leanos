@@ -8,6 +8,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pt from './site-i18n/pt.mjs';
 import en from './site-i18n/en.mjs';
+import casoPt from './site-i18n/caso-pt.mjs';
+import casoEn from './site-i18n/caso-en.mjs';
 
 const ENV = process.env.SITE_ENV === 'prod' ? 'prod' : 'dev';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -28,7 +30,9 @@ const T = {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const prefix = (L) => (L.code === 'pt' ? '' : 'en/');
 // Caminho da pagina no site, ex.: 'musico/' ou 'en/musico/'. '' = home PT.
-const full = (L, p) => prefix(L) + p;
+const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/' }, en: { 'caso-quantum/': 'case-study/quantum/' } };
+const CASO = { pt: casoPt, en: casoEn };
+const full = (L, p) => prefix(L) + (ALIAS[L.code][p] ?? p);
 // Link relativo de uma pagina em `from` (caminho sem barra inicial) para `to` (caminho do site).
 const rel = (from, to) => {
   if (/^https?:/.test(to)) return to;
@@ -37,7 +41,8 @@ const rel = (from, to) => {
 };
 // Marcadores de texto: {m}{e}{g} = selos; href="@/x/" = link interno no idioma da pagina.
 const fx = (s, L, from) => s
-  .replace(/\{([meg])\}/g, (_, k) => `<span class="tag ${k}">${L.tags[k]}</span>`)
+  .replace(/\s*\{m\}/g, '')
+  .replace(/\{([eg])\}/g, (_, k) => `<span class="lbl">${L.tags[k]}</span>`)
   .replace(/href="@\/([^"]*)"/g, (_, p) => `href="${rel(from, full(L, p))}"`);
 
 function head(L, from, { title, desc, path }) {
@@ -104,7 +109,7 @@ function homeSections(L, from) {
   const H = L.home; const f = (x) => fx(x, L, from);
   return `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
 <div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
-<p class="note">${H.numbers.not}</p></section>
+<p class="note">${H.numbers.not}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p></section>
 <section class="hs"><h2 class="verb">${H.steps.h}</h2>
 <ol class="steps-n">${H.steps.items.map((x) => `<li>${x}</li>`).join('')}</ol>
 <p class="note">${H.steps.note}</p><p class="cta"><a class="btn" href="${lk(L, from, H.steps.href)}">${H.steps.cta}</a></p></section>
@@ -112,6 +117,29 @@ function homeSections(L, from) {
 <div class="grid">${H.inside.cards.map((c) => `<a class="card" href="${lk(L, from, c.href)}"><span class="ey">${c.ey}</span><h3>${c.h}</h3><p>${f(c.p)}</p></a>`).join('')}</div></section>
 <section class="hs final"><h2>${H.open.h}</h2><p>${H.open.p}</p><a class="btn" href="${GH}">${H.open.cta}</a></section>
 <section class="hs"><h2 class="verb">${H.next.h}</h2><ul class="list">${H.next.items.map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
+}
+
+
+function barsHtml(L, spec, dec, max) {
+  const fmt = (v) => v.toFixed(dec).replace('.', L.code === 'pt' ? ',' : '.') + ' ' + spec.unit;
+  return `<div class="bars" role="img" aria-label="${esc(spec.alt)}">${spec.bars.map((b) => `<div class="bar${b.hl ? ' hl' : ''}"><span class="bl">${esc(b.label)}</span><span class="bt"><i style="width:${(b.v / max * 100).toFixed(1)}%"></i>${b.mark ? `<em style="left:${(b.mark / max * 100).toFixed(1)}%"></em>` : ''}</span><b>${fmt(b.v)}</b>${b.markText ? `<small>${esc(b.markText)}</small>` : ''}</div>`).join('')}</div>`;
+}
+function casoPage(L) {
+  const C = CASO[L.code]; const from = full(L, 'caso-quantum/');
+  const ctxT = C.ctx;
+  const table = `<table><thead><tr>${ctxT.cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${ctxT.rows.map((r) => (r.slice(2).every((c) => c === '') ? `<tr><td>${r[0]}</td><td colspan="6">${r[1]}</td></tr>` : `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)).join('')}</tbody></table>`;
+  const secs = C.sections.map((x, i) => {
+    let inner = x.html || '';
+    if (x.steps) inner += barsHtml(L, C.steps, 3, 2.0);
+    if (x.ctx) inner = `<p>${ctxT.intro}</p>${table}<p class="note">${ctxT.caption}</p><p>${ctxT.order}</p><h3>${ctxT.missing.h}</h3><ul class="list">${ctxT.missing.items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+    const out = `<section class="hs"><h2 class="verb">${x.h}</h2>${inner}</section>`;
+    // a trajetoria entra logo depois do problema
+    return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, C.traj, 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
+  }).join('\n');
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, C.chart, 1, 6.5)}<p class="note">${C.chart.caption}</p></section>
+${secs}`;
+  emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
 
 const pages = []; // [idioma, caminho, html]
@@ -144,6 +172,8 @@ ${homeSections(L, from)}`;
     const fxx = (s) => fx(s, L, from);
     const proof = `<div class="stats">${tr.proof.map((x) => `<div><b>${esc(x.n)}</b><span>${fxx(x.t)}</span></div>`).join('')}</div>`;
     const secs = tr.sections.map((s, i) => `<section${s.id ? ` id="${s.id}"` : i === 0 ? ' id="inicio"' : ''}><h2 class="verb">${s.h}</h2>${fxx(s.html)}</section>`).join('\n');
+    const cs = CASO[L.code];
+    const caseSec = ['musico', 'integrador', 'plugins'].includes(slug) ? `<section><h2 class="verb">${cs.ey}</h2><p><a href="${rel(from, full(L, 'caso-quantum/'))}">${cs.title}</a></p></section>` : '';
     const falta = `<section><h2 class="verb">${t.falta}</h2><ul class="list">${tr.falta.map((f) => `<li>${fxx(f)}</li>`).join('')}</ul></section>`;
     const fin = `<section class="final"><h2>${tr.final.h}</h2><p>${tr.final.p}</p><a class="btn" href="${tr.final.href}">${tr.final.label}</a></section>`;
     const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p)).join('');
@@ -154,11 +184,13 @@ ${homeSections(L, from)}`;
     const body = `${strip}
 <section class="trailtop"><p class="ey">${me.ey}</p><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
 ${secs}
+${caseSec}
 ${falta}
 ${fin}
 <section class="also"><h2 class="verb">${L.ui.also}</h2><div class="ports">${others}</div></section>`;
     emit(L, slug + '/', { title: tr.title, desc: tr.promise, body });
   }
+  casoPage(L);
   // Paginas de apoio
   for (const k of ['latencia', 'zero', 'aberto', 'docs']) {
     const pg = L.pages[k];
