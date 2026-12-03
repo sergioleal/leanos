@@ -73,6 +73,18 @@ if (Test-Path -LiteralPath $resumo) {
 }
 $sessoes = @(Get-ChildItem -LiteralPath $pasta -Directory | Sort-Object Name)
 if ($sessoes.Count -eq 0) { Write-Host '  (nenhuma pasta de sessao em \testes)' }
+# Mostra so as sessoes do PLANO desta rodada (linha 'plano:' do resumo.txt); as pastas de rodadas antigas continuam
+# coletadas em out\testes, mas saem do resumo na tela.
+$plano = @()
+if (Test-Path -LiteralPath $resumo) {
+    $lp = [IO.File]::ReadAllLines($resumo, $utf8) | Where-Object { $_ -like 'plano:*' } | Select-Object -First 1
+    if ($lp) { $plano = @(($lp -replace '^plano:\s*', '') -split '\s+' | Where-Object { $_ }) }
+}
+if ($plano.Count -gt 0) {
+    $antigas = @($sessoes | Where-Object { $plano -notcontains $_.Name })
+    $sessoes = @($sessoes | Where-Object { $plano -contains $_.Name })
+    if ($antigas.Count -gt 0) { Write-Host ("  ({0} pastas de rodadas antigas ocultas)" -f $antigas.Count) }
+}
 foreach ($d in $sessoes) {
     $res = Join-Path $d.FullName 'resultado.txt'
     if (Test-Path -LiteralPath $res) {
