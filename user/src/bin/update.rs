@@ -110,6 +110,7 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
 /// GET `rel` (relativo ao prefixo). Entrega o corpo em pedacos a `body` (que devolve false para abortar) e retorna o
 /// total de bytes do corpo. Exige status 200 e confere o Content-Length. Cada GET abre uma conexao (HTTP/1.0).
 fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool) -> Res<u64> {
+    let t_ini = uptime_ms();
     let tcp: Tcp = net.tcp_connect(s.ip, s.port).ok_or("sem socket TCP livre")?;
     if !wait(net, 8000, |_| {
         let st = tcp.state();
@@ -118,6 +119,7 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
     {
         return Err("a conexao TCP nao abriu");
     }
+    let t_conn = uptime_ms();
     let req = path(format_args!(
         "GET {}{}/{} HTTP/1.0\r\nHost: {}\r\nUser-Agent: LeanOS-update\r\nConnection: close\r\n\r\n",
         if s.prefix.as_str().is_empty() { "" } else { "/" },
@@ -144,6 +146,8 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
     let mut head = None;
     let mut total = 0u64;
     let mut last = uptime_ms();
+    let t_pedido = last;
+    let mut t_1o = 0u64;
     loop {
         net.poll();
         let room = if head.is_none() { &mut chunk[filled..] } else { &mut chunk[..] };
@@ -151,6 +155,9 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
         match n {
             Some(n) if n > 0 => {
                 last = uptime_ms();
+                if t_1o == 0 {
+                    t_1o = last;
+                }
                 if head.is_none() {
                     filled += n;
                     if let Some(h) = parse_head(&chunk[..filled]) {
@@ -192,6 +199,16 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
             }
         }
     }
+    {
+        let fim = uptime_ms();
+        let st = stats();
+        st.gets += 1;
+        st.conn_ms += t_conn - t_ini;
+        if t_1o != 0 {
+            st.ttfb_ms += t_1o - t_pedido;
+            st.corpo_ms += fim - t_1o;
+        }
+    }
     let h = head.ok_or("sem resposta HTTP do servidor")?;
     if let Some(len) = h.content_length {
         if total != len {
@@ -225,7 +242,10 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
         true
     })?;
     sig_out.push_str(core::str::from_utf8(&raw[..m]).map_err(|_| "assinatura nao e texto")?.trim());
-    if !updcore::verify_manifest(&buf[..n], sig_out.as_str(), pub_hex) {
+    let t_v = uptime_ms();
+    let valida = updcore::verify_manifest(&buf[..n], sig_out.as_str(), pub_hex);
+    stats().verif_ms = uptime_ms() - t_v;
+    if !valida {
         return Err("ASSINATURA DO MANIFESTO INVALIDA: nada sera usado");
     }
     Ok(n)
@@ -442,8 +462,14 @@ struct Stats {
     novos: u32,
     alterados: u32,
     iguais: u32,
+    /// por GET, somados: conexao TCP, ate o 1o byte da resposta (latencia do servidor), corpo, e o numero de GETs
+    gets: u32,
+    conn_ms: u64,
+    ttfb_ms: u64,
+    corpo_ms: u64,
+    verif_ms: u64,
 }
-static mut STATS: Stats = Stats { dns_ms: 0, manifesto_ms: 0, pacote: 0, arquivos: 0, baixados: 0, bytes: 0, ms: 0, novos: 0, alterados: 0, iguais: 0 };
+static mut STATS: Stats = Stats { dns_ms: 0, manifesto_ms: 0, pacote: 0, arquivos: 0, baixados: 0, bytes: 0, ms: 0, novos: 0, alterados: 0, iguais: 0, gets: 0, conn_ms: 0, ttfb_ms: 0, corpo_ms: 0, verif_ms: 0 };
 #[allow(static_mut_refs)]
 fn stats() -> &'static mut Stats {
     unsafe { &mut STATS }
@@ -653,6 +679,7 @@ fn selftest(dir: &str, o: &Opts) {
             Ok(()) => {
                 let st = *stats();
                 r.ok("dns_e_conexao", format_args!("{} ms", st.dns_ms));
+                r.info("manifesto_gets", format_args!("{} GETs: conexao {} ms, 1o byte {} ms, corpo {} ms; verificacao Ed25519 {} ms", st.gets, st.conn_ms, st.ttfb_ms, st.corpo_ms, st.verif_ms));
                 r.ok("manifesto_assinado", format_args!("pacote #{:04}, {} arquivos, {} ms (Ed25519 confere com a chave embutida)", st.pacote, st.arquivos, st.manifesto_ms));
             }
             Err(e) => {
@@ -677,6 +704,7 @@ fn selftest(dir: &str, o: &Opts) {
                 }
                 let kbs = if st.ms > 0 { st.bytes * 1000 / 1024 / st.ms } else { 0 };
                 r.info("download_tempo", format_args!("{} ms ({} KiB/s)", st.ms, kbs));
+                r.info("latencia_por_get", format_args!("{} GETs: conexao {} ms, 1o byte (servidor) {} ms, corpo {} ms (somas)", st.gets, st.conn_ms, st.ttfb_ms, st.corpo_ms));
                 r.info("mudancas", format_args!("{} novos, {} alterados, {} iguais (contra o cartao)", st.novos, st.alterados, st.iguais));
             }
             Err(e) => r.falha("update_apply", format_args!("{e}")),

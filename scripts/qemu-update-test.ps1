@@ -46,7 +46,7 @@ try {
     Write-Host '== selftest (plano update)'
     & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_selftest -Net -Seconds $Seconds | Out-Null
     $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
-    foreach ($e in @('OK dhcp', 'OK dns_e_conexao', 'OK manifesto_assinado: pacote #0900', 'OK download_sha256: 4 arquivos', 'INFO cartao: nada foi gravado', '[selftest update] RESULTADO update OK')) {
+    foreach ($e in @('OK dhcp', 'OK dns_e_conexao', 'OK manifesto_assinado: pacote #0900', 'OK download_sha256: 4 arquivos', 'INFO latencia_por_get: 6 GETs', 'INFO manifesto_gets: 2 GETs', 'INFO cartao: nada foi gravado', '[selftest update] RESULTADO update OK')) {
         if ($serial.Contains($e)) { Write-Host "  ok     $e" } else { Write-Host "  FALTA  $e"; $bad++ }
     }
     if ($serial -match 'FALHA (?!relatorio)' -or $serial -match 'panic') { Write-Host '  FALHA no selftest'; $bad++ }
