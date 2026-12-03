@@ -1,5 +1,7 @@
 # Análise técnica do LeanOS e ajustes sugeridos
 
+> **Documento histórico (29/11/2026, base `0ea806d`).** Conferido em 2026-12-03: A01 (ELF), A02 (`readfile`), A04 (`create_begin` com `owner`), A05 (`sd-install` valida a imagem antes de mexer no boot), A06 (toolchain com os dois alvos) e A10 (FAT32 com VFAT/escrita, FP, lista de apps gerada pelo `build.rs`) já foram **corrigidos no código**. A03, A07, A08 e A09 não foram reverificados. Estado vigente: `docs/CONFORMIDADE.md`.
+
 Data: 29/11/2026  
 Projeto: `C:\tmp\apps\Raspberry Pi 500\os`  
 Base Git: `0ea806d`, considerando também as alterações locais existentes.
