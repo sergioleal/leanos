@@ -1,0 +1,9 @@
+lops-rig 1
+name estagio2
+sample_rate 48000
+input 1
+
+board "NAM e caixa"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/cab.nbi mode=0 level=0
+end

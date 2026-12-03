@@ -2,7 +2,7 @@
 # sinal de teste, SAIR SOZINHO em secs= e gravar o resultado.txt (custo com sinal, perdas, gaps). Usa os modelos/IRs locais de
 # sdcard\files\pb (gitignored). Nao grava no cartao nem toca em out\sdroot: usa out\qemu-vivo\.
 #   .\scripts\qemu-vivo-pb-test.ps1 [-Seconds 240] [-Secs 10]
-param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [int]$Block = 64, [string]$Modo = 'pb')
+param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb')
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -23,7 +23,8 @@ $objcopy = Join-Path ((& rustc --print sysroot).Trim()) 'lib\rustlib\x86_64-pc-w
 & $objcopy -O binary 'target\fake-qemu\aarch64-unknown-none-softfloat\release\leanos' (Join-Path $work 'leanos-qemu.img')
 
 # o /pb vai em arquivos planos (o make-sd-image so poe arquivos na raiz); o init.sh monta a arvore
-Copy-Item (Join-Path $pb 'rig.txt') (Join-Path $extra 'pb_rig.txt')
+$rigSrc = if ($PbRig) { $PbRig } else { Join-Path $pb 'rig.txt' }
+Copy-Item $rigSrc (Join-Path $extra 'pb_rig.txt')
 Copy-Item (Join-Path $pb 'models\mesa.nbn') (Join-Path $extra 'pb_mesa.nbn')
 Copy-Item (Join-Path $pb 'ir\cab.nbi') (Join-Path $extra 'pb_cab.nbi')
 Copy-Item (Join-Path $pb 'ir\room.nbi') (Join-Path $extra 'pb_room.nbi')

@@ -253,9 +253,14 @@ struct Loaded {
     problems: Vec<String>,
 }
 
+/// `estagio=1|2` (so `rig vivo`): le `rig_e1.txt`/`rig_e2.txt` da pasta do pacote no lugar de `rig.txt` (cadeia parcial para achar a divergencia de pico).
+static RIG_ALT: AtomicUsize = AtomicUsize::new(0);
+
 fn load_package(dir: &str) -> Result<Loaded, String> {
     let mut text = vec![0u8; 256 * 1024];
-    let n = read_all(&join(dir, "rig.txt"), &mut text)?;
+    let alt = RIG_ALT.load(Ordering::Relaxed);
+    let rig_txt = if alt == 0 { String::from("rig.txt") } else { format!("rig_e{alt}.txt") };
+    let n = read_all(&join(dir, &rig_txt), &mut text)?;
     let text = core::str::from_utf8(&text[..n]).map_err(|_| "rig.txt nao e UTF-8".to_string())?;
     let parsed = rigpkg::parse(text);
     let mut problems: Vec<String> = parsed.errors.iter().map(|e| format!("rig.txt linha {}: {}", e.line, e.msg)).collect();
@@ -1933,6 +1938,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     } else {
         find_package()
     };
+    if let Some(e) = extra.iter().find_map(|a| a.strip_prefix("estagio=")).and_then(|v| v.parse::<usize>().ok()) {
+        if e == 1 || e == 2 {
+            RIG_ALT.store(e, Ordering::Relaxed);
+        }
+    }
     let l = match load_package(&dir) {
         Ok(l) if l.boards.iter().any(|b| b.is_some()) => l,
         Ok(_) => {

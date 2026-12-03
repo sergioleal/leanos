@@ -1,0 +1,8 @@
+lops-rig 1
+name estagio1
+sample_rate 48000
+input 1
+
+board "so NAM"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
