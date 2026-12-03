@@ -10,14 +10,14 @@ Análise do código real (2026-12-01): `src/drivers/usb_audio.rs` (descritores +
 existe é um driver **USB Audio Class 2 (UAC2) genérico, mas estreito**: ele só aceita uma combinação de formato, taxa,
 velocidade e tipo de endpoint, que por acaso é a da Quantum. Qualquer interface que caia nessa combinação
 funciona sem mudar uma linha; as demais exigem ampliar o driver (não reescrevê-lo). O ponto fraco é de **organização**:
-a parte que fala com o hardware está dentro de `xhci.rs` (1582 linhas) e só existe um dispositivo de áudio global.
+a parte que fala com o hardware está dentro de `xhci.rs` (cerca de 2000 linhas; 2023 em 2026-12-03) e só existe um dispositivo de áudio global.
 
 ## 1. O que é genérico e o que é específico
 
 | Peça | Onde | Genérico? |
 |---|---|---|
 | Descobrir o áudio: varrer o descritor de configuração, achar interface de streaming UAC2, canais, tamanho da amostra, endpoints | `usb_audio::find_playback/find_capture/describe` | **Sim** (UAC2 puro) |
-| Ajustar a taxa: `SET_CUR`/`GET_CUR` na fonte de clock | `xhci::setup_audio` | Sim (UAC2), mas **só 48 kHz** fixo |
+| Ajustar a taxa: `SET_CUR`/`GET_CUR` na fonte de clock | `xhci::setup_audio` | Sim (UAC2), mas **48 kHz** no kernel normal; GET_RANGE só para diagnóstico e taxa selecionável só no kernel-rig (§10) |
 | Endpoints isócronos: anel de TRBs, um pacote por microquadro (125 µs), IOC, interrupter próprio | `xhci::AudioStream/CapStream` | Sim para qualquer UAC2 **high-speed** |
 | Feedback assíncrono (16.16 amostras/microquadro) | `AudioStream::on_event` | Sim (UAC2 high-speed) |
 | Fila de PCM entre programas e driver (`pcm_write/pcm_take`, `cap_push/cap_read`), `audio lat`, `lat=` | `usb_audio.rs`, `syscall.rs`, `ulib` | **Sim, e já é independente de USB** (só fala "quadros estéreo de 24 bits em i32") |
@@ -30,7 +30,7 @@ a parte que fala com o hardware está dentro de `xhci.rs` (1582 linhas) e só ex
 1. **UAC2** (`protocolo 0x20`). UAC1 (interfaces mais simples/antigas) é ignorado.
 2. **Amostra de 4 bytes (24 bits em 32)** (`subslot == 4`). Interfaces que só oferecem 16 bits ou 24 bits em 3 bytes
    não são aceitas.
-3. **48 kHz** fixo (`rate = 48000`); não lê a lista de taxas do aparelho (`GET_RANGE`).
+3. **48 kHz** no kernel normal (`rate = 48000`). *(Atualização: hoje o `setup_audio` lê o `GET_RANGE` em todos os kernels, só para diagnóstico; a taxa só é escolhida com `audio.cfg` no kernel-rig, §10.)*
 4. **High-speed** (microquadros de 125 µs): `setup_audio` recusa full-speed (`so high-speed por enquanto`).
 5. **Saída assíncrona com endpoint de feedback** (`find_playback` exige `fb_ep != 0`). Saída adaptativa/síncrona
    (sem feedback) é recusada.
@@ -112,6 +112,9 @@ mede ~3,9 ms (lead 2,5) e serve de teste de regressão); (2) trocar as constante
   `rig` rodando não foi testado.
 
 ## 5. Latência medida da Quantum ES 2 (saída → entrada por cabo, no Pi)
+
+> **Histórico (§5 a §9):** números e metas da época do modo antigo (lead 2,5 ms, total 3,9 ms). Superados: o modo tardio
+> chega a lead de 125 µs (§16) e o round trip de produção é ~1,64 ms (§26.6). Vale o que está nos §16 a §26.
 
 Medida com `audio lat X` (cabo Main 1 → entrada 1, ganho no mínimo, 20 cliques de 48 quadros por rodada; o relógio corre
 de antes do `audio_write` até a primeira amostra acima de -43 dBFS na leitura da captura) e `source /lat.sh`. Todas as
@@ -388,7 +391,7 @@ O `rig lead` é um subcomando do próprio `rig`: faz a varredura (a mesma do `le
 | Linha de plano | O que mede | Tempo |
 |---|---|---|
 | `rig lead modo=atual` | Modo atual: lead 3,0 / 2,5 / 2,375 / 2,25 / 2,125 / 2,0 ms (15 cliques cada) | ~21 s |
-| `rig lead modo=tardio` | Modo tardio: 2,5 / 2,0 / 1,75 / 1,5 / 1,25 / 1,0 / 0,75 / 0,5 ms | ~28 s |
+| `rig lead modo=tardio` | Modo tardio: 2,5 / 2,0 / 1,5 / 1,0 / 0,75 / 0,5 / 0,375 / 0,25 / 0,125 ms (`rig.rs`) | ~28 s |
 | `rig lead carga` | Os dois modos com 2 processos ocupando a CPU (`rig spin`): atual 2,5 / 2,25 e tardio 2,5 / 1,5 / 1,0 / 0,5 | ~25 s |
 | `rig lead` (sem modo) | atual e tardio juntos (corta em ~52 s para caber no TS_LIMITE de 60 s) | ~50 s |
 
@@ -533,7 +536,7 @@ os `rig spin` ainda vivos); os que "passaram" vieram depois de os `spin` termina
 3. **Corrida submissão/conclusão:** sem evidência pelo mesmo motivo (nenhuma submissão aconteceu nos passos que falharam).
 4. **Os 30,4 s do `gap_audio`:** não vêm de timeout nem de watchdog: são o tempo de vida dos dois `rig spin` (34 s, calculado pelo `rig lead carga` como `passos × 5 + 4`); o `gap_audio` do
    passo seguinte contou desde a última volta antes do estancamento até a primeira depois de os `spin` terminarem. Não há recuperador envolvido (nada falhou no anel).
-5. **Disputa pelo núcleo:** **é a causa.** Sob a reserva rt (cores 2 e 3 só para rt), a thread de áudio, quando deixa de ser rt (fim de cada passo, `audio_latency(0)`), vai para os cores 0 e 1 junto
+5. **Disputa pelo núcleo:** **é a causa.** Sob a reserva rt (cores 2 e 3 só para rt; no código atual só o 3 é exclusivo, §16.1), a thread de áudio, quando deixa de ser rt (fim de cada passo, `audio_latency(0)`), vai para os cores 0 e 1 junto
    com os `spin`; a preferência de afinidade do escalonador favorecia sempre a thread atual (um `spin`) sobre uma pronta que rodara por último em outro core, então a de áudio **nunca** era escolhida.
    Corrigido em `src/task/mod.rs` e provado no QEMU (reproduz com o escalonador antigo, passa com o novo).
 
@@ -612,7 +615,7 @@ Duas coisas no código batem com a assinatura:
 ### 15.3 A arquitetura implementada (core 3 exclusivo; etapas 1 e 2; medidas ainda por fazer)
 
 - **Fixação (`pin`) da thread de áudio no core 3** enquanto o modo de baixa latência estiver ligado (`task::kpin_audio`, `src/task/mod.rs`): **nada mais é escalonado no core 3** (nem threads rt comuns: o `rig`, o
-  `rig lead` e o laço de medida ficam rt só no **core 2**), e os `rig spin` e o resto ficam nos cores 0 e 1 (a reserva continua valendo). Fora do modo de baixa latência o core 3 volta a ser comum.
+  `rig lead` e o laço de medida ficam rt só no **core 2**), e os `rig spin` e o resto ficam nos cores 0 e 1 (a reserva continua valendo). *(Correção 2026-12-03: no código atual, com o core de áudio ativo, tudo que não é fixado roda nos cores 0 a 2, rt ou não; só o core 3 é exclusivo da thread de áudio. Vale o §16.1.)* Fora do modo de baixa latência o core 3 volta a ser comum.
 - **Busy polling sem escalonador:** a thread de áudio gira em laço ocupado (`spin_loop`) sobre o event ring do xHCI e a fila de saída, **sem `kyield`/`ksleep`**; o laço de leitura da captura da medida
   (`audio lat`, `rig lead`, `rig vivo`) e o laço quente do `rig` também trocaram `yield_now()` por `spin_loop`. Resultado: o caminho quente **não entra mais no escalonador** (sem a trava global).
 - **Fora desta etapa:** mascarar o tick/IRQ no core 3 (o tick segue a cada 10 ms e escolhe de novo a mesma thread, o único elegível), filas lock-free SPSC (a fila de PCM e a de captura continuam com `SpinLock`
@@ -638,7 +641,7 @@ em duas execuções seguidas). O objetivo da rodada é **demonstrar determinismo
    **Política de escalonamento atualizada:** com o core de áudio ativo, **todo o resto** (rt ou não: os `rig spin`, o `rig soak`, o shell) roda nos cores **0, 1 e 2**; só o core 3 é exclusivo.
 2. **A medida NÃO compete com o transporte:** em vez de um laço de medida num outro núcleo (que sob 3 spins disputaria CPU com eles), a medida é feita **dentro da própria thread de áudio**
    (`src/drivers/audio_soak.rs`): ela escreve o clique e vigia a captura **sem syscall, sem yield, sem laço separado**. O texto dos resultados é montado **fora do core 3**, no contexto da syscall de quem lê.
-3. **Instrumentação do caminho crítico:** memória **pré-alocada** (anel fixo de 1024 cliques e histogramas de 320 baldes de 25 µs), só **atômicos relaxados**: **sem alocação, sem trava, sem formatar texto, sem escrever
+3. **Instrumentação do caminho crítico:** memória **pré-alocada** (anel fixo de 1024 cliques e histogramas de 320 baldes de 25 µs; *substituído pelo §23: hoje `BUCKET_US = 1` e `BUCKETS = 8192`*), só **atômicos relaxados**: **sem alocação, sem trava, sem formatar texto, sem escrever
    em console ou arquivo** na thread. **Relógio:** contador arquitetural (`CNTPCT_EL0`, via `timer::counter`; mesma frequência de 54 MHz do `CNTVCT_EL0` e sem offset de hipervisor aqui).
 4. **Rastreabilidade por clique** (número sequencial; padrão fixo: 48 quadros de 6 000 000 no canal L): `t_escrita`, `t_saida_submetida` (a fila de PCM esvaziou = o clique foi movido para pacotes do xHCI),
    `t_captura` (instante do último pacote de captura tratado quando o limiar foi visto, uma **aproximação** da chegada do pacote) e `t_deteccao`; o resultado distingue **perdido** (o clique saiu e não voltou em 500 ms)
@@ -663,7 +666,7 @@ em duas execuções seguidas). O objetivo da rodada é **demonstrar determinismo
 
 ### 16.3 Resultados
 
-*A preencher com as medidas reais do Pi (soak e a medida curta com 3 spins).* O resultado esperado, se o isolamento do core 3 resolver, é: 0 perdas, 0 erros, 0 underruns, `gap_audio` < 5 ms e p50 ~1,7 ms por 30 minutos,
+*Resultados: §12, §13 e §22 (os números reais do Pi).* O resultado esperado, se o isolamento do core 3 resolver, é: 0 perdas, 0 erros, 0 underruns, `gap_audio` < 5 ms e p50 ~1,7 ms por 30 minutos,
 nas duas execuções.
 
 ## 17. Quarta rodada real (pacote #0069) e o experimento que separa "laço de medida" de "tardio com guarda 20/12"
