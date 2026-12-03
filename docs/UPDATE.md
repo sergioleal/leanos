@@ -34,7 +34,7 @@ Decisão do usuário: o LeanOS **não disponibiliza** modelos NAM (`.nbn`/`.nam`
   nível, sem distinguir maiúsculas); e a pasta `pb/` da raiz (pacote de demonstração com modelos, `sdcardiles\pb`).
   Lista explícita em `EXCLUIR_EXT`, `EXCLUIR_DIRS` e `EXCLUIR_RAIZ`.
 - Rede de segurança: depois de montar o manifesto, `checar_sem_modelos` **falha a publicação** (e o `-Verify`) se algum
-  arquivo proibido aparecer nele. Teste: `python -I scripts	est_pkg_publish.py`.
+  arquivo proibido aparecer nele. Teste: `python -I scripts/test_pkg_publish.py`.
 - O app `update` repete a regra (`updcore::proibido`): recusa um manifesto que liste modelo/IR, mesmo assinado, e nunca baixa um.
 - O cartão **local** do usuário continua levando os modelos dele pelo `sd-stage`/`sd-install` (cópia própria, não distribuição);
   só o pacote da nuvem os exclui. Quem atualiza pelo `update` mantém os modelos que já tem no cartão (o app não os apaga: a
@@ -59,7 +59,7 @@ dos apps), modelos/IR/presets/pacotes do usuário, arquivos que ele criou em qua
   `overlays/`) e modelos/IR nunca casam. Para ampliar a lista é preciso editar os DOIS lados e os testes.
 - **Remoção (fase 3):** só de arquivo de `bin/` ou `lib/` que um manifesto assinado anterior instalou e o novo não lista (o `update`
   guardará o manifesto instalado); nunca de arquivo que ninguém da nuvem instalou (um app que o usuário pôs em `bin/` fica).
-- Testes: `python -I scripts	est_pkg_publish.py` e `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`
+- Testes: `python -I scripts/test_pkg_publish.py` e `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`
   (`so_o_sistema_lista_de_permissao`: manifesto com `dados/…`, `state/…`, Linux, caminho fora da lista etc. é recusado).
 
 ## Relatório de problema (`update report-problema`)
