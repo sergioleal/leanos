@@ -146,7 +146,18 @@ um pacote de número **maior** que o de `/pacote.txt` (evita downgrade por repet
 ## Uso no PC
 > Caminho atual: `.\scripts\pkg-publish.ps1 -Site` (exporta com poda e faz `wrangler deploy` do Worker estático `leanos-pkg`, HTTP puro em workers.dev). O envio ao bucket R2 abaixo é o plano B (o R2 não está ativo na conta).
 
-> **Estado de validação:** o `update` foi testado só em QEMU contra o servidor real (`qemu-update-test.ps1`); **nunca no Pi**. A rede do Pi (driver gem-rp1 + `/lib/net`, DHCP, ping) está validada desde o pacote #0042 (`docs/TESTES.md`, sessão `rede`); falta rodar `update check`/`update apply` no aparelho. O plano `update` (acima) faz isso em dry-run.
+> **Estado de validação:** o `update` foi validado **no Pi 500 em dry-run** (pacote #0165, plano `update`, `out	estes61203-202700`): `update selftest` OK 4/4 contra o Worker real (gem-rp1 link 1000 Mb/s; DHCP 10,5 s; DNS+conexão 24 ms; manifesto Ed25519 do #0001 em 1,3 s; 4 arquivos/73.027 B com SHA-256 conferido em 3,8 s; total 18,3 s; nada gravado). Ainda **não** exercitado no Pi: `apply` com `stage=/dados/update` (grava no DADOS; relatório `ultimo_update`, C-01) e a troca no cartão (fase 3).
+
+### Medidas do Pi e leitura (#0165)
+- **18 KiB/s não é vazão de link:** o roteador 10/100 já daria ~1 MB/s e o tempo por arquivo (~0,95 s) é quase igual ao do manifesto (~1,3 s para ~1 KB). Domina o custo **fixo por requisição** (cada GET abre uma conexão HTTP/1.0: TCP + latência do Worker + `yield_now`/poll), não os bytes. No QEMU o mesmo download leva ~0,9 s. Causa **não separada**: falta medir por GET o tempo até a conexão, até o primeiro byte e do corpo (e, no manifesto, o custo da verificação Ed25519 no A76). Não há indício de defeito no `/lib/net`; para 73 KB é aceitável, mas para pacotes reais (dezenas de MB) precisa ser medido antes da fase 3 (conexão reaproveitada/`Connection: keep-alive`, leitura em blocos maiores, janela TCP).
+- **DHCP 10,5 s:** medido desde `Net::open`, inclui a autonegociação do link (gigabit) e o DHCP; aceitável para um teste que roda uma vez, sem efeito no `update`. Comparar com o `dhcp` do plano `rede` para ver se o link ou o DHCP domina.
+
+### O que falta para a fase 3
+1. `update apply` real com `stage=/dados/update` no Pi (valida gravação no exFAT, retomada, `pronto.txt`, `ultimo.txt` e o `ultimo_update` do relatório, C-01), com pacote de teste sem modelos.
+2. Medir a vazão por fase (acima) e, se preciso, keep-alive/blocos maiores.
+3. Instalador no cartão: gravar a partição FAT só a partir de staging **completo e já verificado**, com A/B (`tryboot` do firmware do Pi) e volta automática se o boot novo não confirmar; remoção só de `bin/`/`lib/` instalados por manifesto assinado anterior; guardar o manifesto instalado.
+4. Isso muda a regra "só `sd-install.ps1` grava no cartão": **exige aprovação explícita do usuário** e atualização do `CLAUDE.md`. Nada da fase 3 começa sem esse ok.
+5. Fase 4 (report) segue desligada por padrão.
 
 ```
 .\scripts\sd-stage.ps1 -Build            # monta out\sdroot (como sempre)
