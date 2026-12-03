@@ -64,7 +64,7 @@ ${esboco ? '<p class="draft">Esboço: esta camada ainda será aprofundada. O que
 ${body}
 </main>
 <footer><div class="wrap foot">
-  <span>LeanOS · <a href="${r('/aberto/')}">Apache License 2.0</a></span>
+  <span>© 2026 Sergio Leal · LeanOS · <a href="${r('/aberto/')}">Apache License 2.0</a></span>
   <span><a href="${GH}">github.com/sergioleal/leanos</a></span>
 </div></footer>
 </body>
