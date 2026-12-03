@@ -95,7 +95,23 @@ ${script}
 // Painel de uma trilha (usado na home, no indice e em "outras trilhas").
 function port(L, from, p) {
   const href = rel(from, full(L, p.slug + '/'));
-  return `<a class="port${p.kind === 'main' ? ' main' : ''}" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3><p>${fx(esc(p.sub), L, from)}</p><span class="go">${esc(p.cta)} →</span></a>`;
+  return `<a class="port${p.kind === 'main' ? ' main' : ''}" href="${href}"><span class="ic">${p.ic}</span><span class="ey">${esc(p.ey)}</span><h3>${esc(p.hook)}</h3><p>${fx(esc(p.sub), L, from)}</p><span class="go">${esc(p.cta)} →</span></a>`;
+}
+
+
+const lk = (L, from, h) => h.startsWith('DOC:') ? `${GH}/blob/main/docs/${h.slice(4)}` : /^https?:/.test(h) ? h : fx(`href="${h}"`, L, from).slice(6, -1);
+function homeSections(L, from) {
+  const H = L.home; const f = (x) => fx(x, L, from);
+  return `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
+<div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
+<p class="note">${H.numbers.not}</p></section>
+<section class="hs"><h2 class="verb">${H.steps.h}</h2>
+<ol class="steps-n">${H.steps.items.map((x) => `<li>${x}</li>`).join('')}</ol>
+<p class="note">${H.steps.note}</p><p class="cta"><a class="btn" href="${lk(L, from, H.steps.href)}">${H.steps.cta}</a></p></section>
+<section class="hs"><h2 class="verb">${H.inside.h}</h2>
+<div class="grid">${H.inside.cards.map((c) => `<a class="card" href="${lk(L, from, c.href)}"><span class="ey">${c.ey}</span><h3>${c.h}</h3><p>${f(c.p)}</p></a>`).join('')}</div></section>
+<section class="hs final"><h2>${H.open.h}</h2><p>${H.open.p}</p><a class="btn" href="${GH}">${H.open.cta}</a></section>
+<section class="hs"><h2 class="verb">${H.next.h}</h2><ul class="list">${H.next.items.map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
 }
 
 const pages = []; // [idioma, caminho, html]
@@ -110,7 +126,8 @@ for (const L of [pt, en]) {
   <h1>${L.hero.l1} <em>${L.hero.l2}</em></h1>
   <p class="lead">${L.hero.sub}</p>
 </section>
-<section class="ports">${L.panels.map((p) => port(L, from, p)).join('')}</section>`;
+<section class="ports">${L.panels.map((p) => port(L, from, p)).join('')}</section>
+${homeSections(L, from)}`;
     emit(L, '', { title: L.ui.titleHome, desc: L.ui.descHome, body });
   }
   // Indice das trilhas
@@ -135,7 +152,7 @@ for (const L of [pt, en]) {
     const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;
     const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}"><span>${p.ic}</span>${p.cta}</a>`).join('')}</nav>`;
     const body = `${strip}
-<section class="trailtop"><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
+<section class="trailtop"><p class="ey">${me.ey}</p><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
 ${secs}
 ${falta}
 ${fin}

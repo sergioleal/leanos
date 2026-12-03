@@ -14,25 +14,50 @@ export default {
     nav: { rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
     also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: feito do zero, para baixa latência',
-    descHome: 'LeanOS: sistema operacional em Rust que roda direto no Raspberry Pi 500, sem Linux por baixo. O LeanOS inteiro cabe num cartão micro SD.',
+    descHome: 'LeanOS: kernel próprio em Rust, escrito do zero, que roda direto no Raspberry Pi 500. O LeanOS inteiro cabe num cartão micro SD.',
     scope: SCOPE,
   },
   hero: {
-    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele, sem Linux por baixo.',
+    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
+  },
+  home: {
+    numbers: { h: 'Números medidos', items: [
+      { n: '1,5 a 2 ms', t: 'ida e volta de áudio puro, Quantum ES 2, USB, loopback {m}' },
+      { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },
+      { n: '8 de 8', t: 'fases do kernel rodando no Pi 500 real {m}' },
+      { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras; NAM Lite ~24 µs; IR ~10 µs {m}' },
+      { n: '2 × 30 min', t: 'sem perda, erro nem underrun {m}' } ],
+      not: 'Ainda sem medida: latência com NAM e IR na cadeia, outras interfaces, latência analógica externa, vídeo e robótica.' },
+    steps: { h: 'Em três passos', items: [
+      '<b>Cartão.</b> Monte a imagem com os scripts do repositório e grave no micro SD.',
+      '<b>Modelos.</b> Traga seu <code>.nam</code> e sua IR, converta e copie para <code>/dados</code>.',
+      '<b>Tocar.</b> O arquivo <code>/autostart</code> abre o <code>rig</code> direto.' ],
+      note: 'Hoje o cartão sai dos scripts; não há instalador.', cta: 'Ver o passo a passo', href: '@/musico/#monte' },
+    inside: { h: 'O que há dentro', cards: [
+      { ey: 'Kernel', h: 'Kernel em Rust', p: 'Do boot ao shell, em oito fases, direto no hardware.', href: '@/estudante/' },
+      { ey: 'Áudio', h: 'USB e áudio de baixa latência', p: 'xHCI e USB Audio Class: 1,5 a 2 ms de ida e volta {m}', href: '@/latencia/' },
+      { ey: 'Plugins', h: 'LOPS', p: 'Plugins por bloco de áudio; NAM Full ~68 µs {m}', href: '@/plugins/' },
+      { ey: 'Rig', h: 'Rig', p: 'Toca pacotes de NAM e IR e liga direto no boot.', href: '@/musico/' },
+      { ey: 'Editor', h: 'PluginBoard', p: 'Edita o rig no Windows; o cartão executa.', href: 'DOC:RIG.md' } ] },
+    open: { h: 'Aberto e gratuito', p: 'Código sob Apache License 2.0, no GitHub. Traga seus modelos NAM e IRs: o projeto não distribui nenhum.', cta: 'Abrir o repositório' },
+    next: { h: 'O que vem a seguir', items: [
+      'DSP em etapas: ganho, NAM e IR, com medida a cada etapa.',
+      'Atualização pela rede: ainda não está pronta no Pi.',
+      'Vídeo e robótica: sem medição ainda.' ] },
   },
   panels: [
-    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Seu rig de guitarra num micro SD', sub: '1,5 a 2 ms de ida e volta, áudio puro (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
-    { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Escreva um plugin que roda em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
-    { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Seu Pi 500 liga direto no seu programa', sub: 'Sem Linux no meio', cta: 'Monte um aparelho' },
-    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'Um núcleo só seu para o laço de tempo real', sub: 'Jitter de 3 a 6 µs dentro de uma partida, no áudio (Quantum ES 2) {m}', cta: 'Veja o que foi medido' },
-    { slug: 'estudante', ic: '📖', kind: 'sm', hook: 'Um kernel que você lê do boot ao shell', sub: '8 de 8 fases no Pi 500 real {m}', cta: 'Leia o kernel' },
-    { slug: 'privacidade', ic: '🔒', kind: 'half', hook: 'Seus dados ficam no seu cartão', sub: 'Sem rede, sem telemetria', cta: 'Veja o que fica onde' },
-    { slug: 'rust', ic: '🦀', kind: 'half', hook: 'Drivers do Pi 500 em Rust no_std', sub: 'Código aberto, Apache-2.0', cta: 'Leia os drivers' },
+    { slug: 'musico', ey: 'Guitarra', ic: '🎸', kind: 'main', hook: 'Rig de guitarra num micro SD', sub: '1,5 a 2 ms de ida e volta, áudio puro (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
+    { slug: 'plugins', ey: 'Plugins', ic: '🧩', kind: 'second', hook: 'Plugins em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
+    { slug: 'maker', ey: 'Aparelhos', ic: '🔌', kind: 'sm', hook: 'Aparelho dedicado, direto no hardware', sub: 'O arquivo /autostart abre o programa', cta: 'Monte um aparelho' },
+    { slug: 'integrador', ey: 'Tempo real', ic: '⚙️', kind: 'sm', hook: 'Laço de tempo real num núcleo reservado', sub: 'Jitter de 3 a 6 µs dentro de uma partida, no áudio (Quantum ES 2) {m}', cta: 'Veja o que foi medido' },
+    { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Kernel legível do boot ao shell', sub: '8 de 8 fases no Pi 500 real {m}', cta: 'Leia o kernel' },
+    { slug: 'privacidade', ey: 'Privacidade', ic: '🔒', kind: 'half', hook: 'Dados só no cartão', sub: 'Sem rede, sem telemetria', cta: 'Veja o que fica onde' },
+    { slug: 'rust', ey: 'Rust', ic: '🦀', kind: 'half', hook: 'Drivers do Pi 500 em Rust', sub: 'Código aberto, Apache-2.0', cta: 'Leia os drivers' },
   ],
   trails: {
     musico: {
-      title: 'Seu rig de guitarra num micro SD',
-      promise: 'O LeanOS inteiro cabe num cartão micro SD e o Pi 500 liga direto nele. Você traz os seus modelos NAM e IRs.',
+      title: 'Rig de guitarra num micro SD',
+      promise: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele. Traga seus modelos NAM e IRs.',
       proof: [
         { n: '1,5 a 2 ms', t: `ida e volta de áudio puro, ${SCOPE} {m}` },
         { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
@@ -61,8 +86,8 @@ export default {
       final: { h: 'Monte seu rig', p: 'Traga o seu modelo e a sua IR e siga o passo a passo.', label: 'Abrir o guia do rig', href: doc('RIG.md') },
     },
     plugins: {
-      title: 'Escreva um plugin que roda em microssegundos',
-      promise: 'LOPS é o formato de plugin do LeanOS: um bloco de áudio entra, um bloco sai, e o custo você mede no Pi.',
+      title: 'Plugins em microssegundos',
+      promise: 'LOPS: um bloco de áudio entra, um bloco sai, e o custo se mede no Pi.',
       proof: [
         { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras; NAM Lite ~24 µs; IR de caixa ~10 µs, no Pi 500 {m}' },
         { n: '600 blocos', t: 'com a saída idêntica, bit a bit, ao código nativo {m}' },
@@ -82,8 +107,8 @@ export default {
       final: { h: 'Escreva seu primeiro plugin', p: 'Comece pelo plugin de ganho e meça o seu no Pi.', label: 'Abrir o plugin de ganho', href: `${GH}/tree/main/plugins/gain` },
     },
     maker: {
-      title: 'Seu Pi 500 liga direto no seu programa',
-      promise: 'Sem Linux no meio: um arquivo no cartão faz o Pi abrir o programa que você escolher.',
+      title: 'Aparelho dedicado, direto no hardware',
+      promise: 'Um arquivo no cartão faz o Pi abrir direto o programa escolhido.',
       proof: [
         { n: '8 de 8', t: 'fases do kernel rodando no Pi 500 real {m}' },
         { n: 'FAT32 + exFAT', t: 'um cartão de boot e uma partição <code>/dados</code> para os seus arquivos' },
@@ -97,8 +122,8 @@ export default {
       final: { h: 'Monte o seu cartão', p: 'Compile, monte a imagem e grave com o passo a passo do repositório.', label: 'Abrir o README', href: `${GH}/blob/main/README.md` },
     },
     integrador: {
-      title: 'Um núcleo reservado para o seu laço de tempo real',
-      promise: 'Hoje o núcleo reservado roda áudio, e só o áudio foi medido. A robótica é o próximo passo, sem número ainda.',
+      title: 'Laço de tempo real num núcleo reservado',
+      promise: 'Núcleo reservado para o áudio, medido só em áudio. Robótica é o próximo passo, sem número ainda.',
       proof: [
         { n: '3 a 6 µs', t: 'de jitter por minuto dentro de uma partida, com o clique alinhado ao microquadro; o patamar muda em passos de 125 µs entre partidas (Quantum ES 2, USB) {m}' },
         { n: '0 perdas', t: 'com processos ocupando a CPU nos outros núcleos (<code>rig spin</code>), no áudio {m}' },
@@ -111,8 +136,8 @@ export default {
       final: { h: 'Diga o que você precisa', p: 'Conte o seu caso: ele decide o que o LeanOS mede e implementa primeiro.', label: 'Abrir uma issue', href: `${GH}/issues/new` },
     },
     estudante: {
-      title: 'Um kernel que você lê do boot ao shell',
-      promise: 'Oito fases, cada uma testada no Pi 500 de verdade, com a documentação em português.',
+      title: 'Kernel legível do boot ao shell',
+      promise: 'Oito fases, cada uma testada no Pi 500 real e documentada em português.',
       proof: [
         { n: '8 de 8', t: 'fases rodando no Pi 500 real {m}' },
         { n: '~420×', t: 'o mesmo laço de leitura: 183.834 µs sem cache, 438 µs com cache {m}' },
@@ -127,8 +152,8 @@ export default {
       final: { h: 'Leia o kernel', p: 'Comece pelo roteiro e rode a fase 1 no QEMU.', label: 'Abrir o PLAN.md', href: `${GH}/blob/main/PLAN.md` },
     },
     privacidade: {
-      title: 'Seus dados ficam no seu cartão',
-      promise: 'Modelos, IRs e gravações vivem no cartão. O que roda no Pi não fala com a internet.',
+      title: 'Dados só no cartão',
+      promise: 'Modelos, IRs e gravações ficam no cartão. O Pi não fala com a internet.',
       proof: [
         { n: 'Sem rede', t: 'o Pi 500 ainda não tem driver de rede no LeanOS: nada sai por ele' },
         { n: 'Sem telemetria', t: 'nenhum serviço em segundo plano e nenhuma coleta de uso' },
@@ -145,7 +170,7 @@ export default {
       final: { h: 'Leia o código', p: 'Tudo o que roda no Pi está no repositório.', label: 'Abrir o repositório', href: GH },
     },
     rust: {
-      title: 'Drivers do Pi 500 em Rust no_std, sem herdar nada',
+      title: 'Drivers do Pi 500 em Rust',
       promise: 'PCIe do BCM2712, RP1, xHCI, SDHCI e GIC, escritos para este hardware.',
       proof: [
         { n: 'Apache-2.0', t: 'código público: dá para ler, compilar e reaproveitar' },
@@ -183,8 +208,8 @@ export default {
 <tr><td>Vídeo e robótica</td><td>sem medida</td><td></td></tr></tbody></table>
 <p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
 <p class="next"><a class="btn" href="@/musico/">Monte seu rig</a></p>` },
-    zero: { title: 'Do zero, direto no hardware', desc: 'Um kernel em Rust escrito do zero para o Raspberry Pi 500, sem Linux, sem U-Boot e sem UEFI.', html: `
-<p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Sem Linux, sem U-Boot, sem UEFI.</p>
+    zero: { title: 'Do zero, direto no hardware', desc: 'Kernel em Rust escrito do zero para o Raspberry Pi 500, não derivado de Linux nem de BSD.', html: `
+<p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Kernel próprio, não derivado de Linux nem de BSD, sem U-Boot e sem UEFI.</p>
 <div class="stats"><div><b>8 de 8</b><span>fases do Release 1 rodando no Pi 500 real {m}</span></div><div><b>~420×</b><span>mais rápido o mesmo laço com cache ligado: 183.834 µs contra 438 µs {m}</span></div></div>
 <h2 class="verb">Do boot ao shell</h2>
 <ol class="phases"><li><b>Boot e HDMI.</b> O firmware entrega 16 bpp por padrão; o kernel passou a perguntar a profundidade real.</li><li><b>Exceções, GIC e timer.</b></li><li><b>Memória:</b> DTB, quadros, MMU e heap. Os 8 GB do Pi são lidos do device tree.</li><li><b>Processos:</b> threads, EL0, syscalls e ELF.</li><li><b>Multicore:</b> os 4 núcleos por PSCI.</li><li><b>Cartão SD e FAT32</b> com nomes longos e caminhos em minúsculas.</li><li><b>Teclado USB:</b> o kernel configura sozinho o PCIe e o RP1 e fala xHCI.</li><li><b>Shell e programas</b> em Rust.</li></ol>

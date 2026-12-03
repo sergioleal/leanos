@@ -266,3 +266,22 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
   .top h1{font-size:30px}
   .top .lead{font-size:14px}
 }
+
+.hs{margin-top:56px}
+.stats.big b{font-size:clamp(40px,5vw,68px)}
+a.card{display:block;color:var(--text);border:var(--bw) solid var(--text);padding:18px 20px}
+a.card:hover{background:var(--bg2);text-decoration:none}
+a.card h3{margin:0 0 6px}a.card p{margin:0;color:var(--mute)}
+.ey{display:block;font:800 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--accent);margin:0 0 6px}
+.port.main .ey{color:var(--on-accent);opacity:.75}
+.port .ey{padding-right:30px}
+.trailtop .ey{font-size:14px;margin-bottom:10px}
+.port h3{font-size:clamp(17px,1.45vw,21px)}
+.stats.big{display:grid;grid-template-columns:repeat(5,1fr)}
+.stats.big b{font-size:clamp(28px,3.3vw,48px);white-space:nowrap}
+.hs .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:var(--bw) solid var(--text)}
+.hs .grid a.card{border:0;border-right:2px solid var(--line)}
+.hs .grid a.card:last-child{border-right:0}
+.hs .grid a.card h3{font-size:clamp(20px,1.9vw,26px)}
+@media(max-width:980px){.stats.big,.hs .grid{grid-template-columns:1fr 1fr}.hs .grid a.card{border-bottom:2px solid var(--line)}}
+@media(max-width:640px){.stats.big,.hs .grid{grid-template-columns:1fr}}

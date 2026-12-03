@@ -38,3 +38,13 @@ apontam para `docs/` avisam que a documentação está em português.
 ## Regras de conteúdo
 Só o medido, com o escopo ao lado de cada número (PreSonus Quantum ES 2, USB, loopback) e selos medido/estimado/meta.
 Nada de texto que fale do próprio site. Sem a palavra "pequeno". O LeanOS não distribui modelos NAM/IR.
+
+## Tom sobre outros sistemas
+Nunca soar como crítica ou desprezo a Linux ou BSD. Diga o fato, não o contraste: "kernel próprio, escrito do zero, não derivado de
+Linux nem de BSD" (EN: "own kernel, written from scratch, not derived from Linux or BSD"); quando faltar espaço, "kernel próprio em
+Rust". Onde a ideia é "nada entre você e o hardware", "direto no hardware", sem comparar. Evitar "sem Linux", "sem Linux no meio".
+
+## Minitítulos (eyebrows)
+Cada porta, cada herói de trilha e cada cartão da seção "O que há dentro" leva um minitítulo curto com o nome do **assunto** (Guitarra,
+Plugins, Aparelhos, Tempo real, Kernel, Privacidade, Rust; EN: Guitar, Plugins, Devices, Real time, Kernel, Privacy, Rust). Nunca
+rótulos de público ("para músicos", "grupo", "perfil").

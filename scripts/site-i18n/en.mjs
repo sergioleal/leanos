@@ -14,25 +14,50 @@ export default {
     nav: { rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
     also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: built from scratch, for low latency',
-    descHome: 'LeanOS: an operating system in Rust that runs directly on the Raspberry Pi 500, with no Linux underneath. The whole of LeanOS fits on a micro SD card.',
+    descHome: 'LeanOS: an own kernel in Rust, written from scratch, that runs directly on the Raspberry Pi 500. The whole of LeanOS fits on a micro SD card.',
     scope: SCOPE,
   },
   hero: {
-    l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'The whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it, no Linux underneath.',
+    l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'Own kernel, not derived from Linux or BSD: the whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it.',
+  },
+  home: {
+    numbers: { h: 'Measured numbers', items: [
+      { n: '1.5 to 2 ms', t: 'pure-audio round trip, Quantum ES 2, USB, loopback {m}' },
+      { n: '3 to 6 µs', t: 'jitter per minute within a run, Quantum ES 2 {m}' },
+      { n: '8 of 8', t: 'kernel phases running on a real Pi 500 {m}' },
+      { n: '~68 µs', t: 'NAM Full per 64-sample block; NAM Lite ~24 µs; IR ~10 µs {m}' },
+      { n: '2 × 30 min', t: 'with no drops, errors or underruns {m}' } ],
+      not: 'Not measured yet: latency with NAM and IR in the chain, other interfaces, external analog latency, video and robotics.' },
+    steps: { h: 'In three steps', items: [
+      '<b>Card.</b> Build the image with the repository scripts and write it to the micro SD.',
+      '<b>Models.</b> Bring your <code>.nam</code> and your IR, convert and copy to <code>/dados</code>.',
+      '<b>Play.</b> The <code>/autostart</code> file opens <code>rig</code> directly.' ],
+      note: 'Today the card comes from scripts; there is no installer.', cta: 'See the step by step', href: '@/musico/#monte' },
+    inside: { h: 'What is inside', cards: [
+      { ey: 'Kernel', h: 'Rust kernel', p: 'From boot to shell, in eight phases, straight on the hardware.', href: '@/estudante/' },
+      { ey: 'Audio', h: 'Low-latency USB and audio', p: 'xHCI and USB Audio Class: 1.5 to 2 ms round trip {m}', href: '@/latencia/' },
+      { ey: 'Plugins', h: 'LOPS', p: 'Plugins per audio block; NAM Full ~68 µs {m}', href: '@/plugins/' },
+      { ey: 'Rig', h: 'Rig', p: 'Plays NAM and IR packages and boots straight into them.', href: '@/musico/' },
+      { ey: 'Editor', h: 'PluginBoard', p: 'Edits the rig on Windows; the card runs it.', href: 'DOC:RIG.md' } ] },
+    open: { h: 'Open and free', p: 'Code under the Apache License 2.0, on GitHub. Bring your own NAM models and IRs: the project ships none.', cta: 'Open the repository' },
+    next: { h: 'What comes next', items: [
+      'DSP in stages: gain, NAM and IR, measured at each stage.',
+      'Network update: not ready on the Pi yet.',
+      'Video and robotics: not measured yet.' ] },
   },
   panels: [
-    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Your guitar rig on a micro SD', sub: '1.5 to 2 ms round trip, pure audio (Quantum ES 2, USB, loopback) {m}', cta: 'Build your rig' },
-    { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Write a plugin that runs in microseconds', sub: 'NAM Full: ~68 µs per 64-sample block {m}', cta: 'Write a plugin' },
-    { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Your Pi 500 boots straight into your program', sub: 'No Linux in between', cta: 'Build a device' },
-    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'A core of its own for your real-time loop', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See what was measured' },
-    { slug: 'estudante', ic: '📖', kind: 'sm', hook: 'A kernel you can read from boot to shell', sub: '8 of 8 phases on a real Pi 500 {m}', cta: 'Read the kernel' },
-    { slug: 'privacidade', ic: '🔒', kind: 'half', hook: 'Your data stays on your card', sub: 'No network, no telemetry', cta: 'See what lives where' },
-    { slug: 'rust', ic: '🦀', kind: 'half', hook: 'Pi 500 drivers in no_std Rust', sub: 'Open source, Apache-2.0', cta: 'Read the drivers' },
+    { slug: 'musico', ey: 'Guitar', ic: '🎸', kind: 'main', hook: 'Guitar rig on a micro SD', sub: '1.5 to 2 ms round trip, pure audio (Quantum ES 2, USB, loopback) {m}', cta: 'Build your rig' },
+    { slug: 'plugins', ey: 'Plugins', ic: '🧩', kind: 'second', hook: 'Plugins in microseconds', sub: 'NAM Full: ~68 µs per 64-sample block {m}', cta: 'Write a plugin' },
+    { slug: 'maker', ey: 'Devices', ic: '🔌', kind: 'sm', hook: 'Dedicated device, straight on the hardware', sub: 'The /autostart file opens the program', cta: 'Build a device' },
+    { slug: 'integrador', ey: 'Real time', ic: '⚙️', kind: 'sm', hook: 'Real-time loop on a reserved core', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See what was measured' },
+    { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Readable kernel, boot to shell', sub: '8 of 8 phases on a real Pi 500 {m}', cta: 'Read the kernel' },
+    { slug: 'privacidade', ey: 'Privacy', ic: '🔒', kind: 'half', hook: 'Data only on the card', sub: 'No network, no telemetry', cta: 'See what lives where' },
+    { slug: 'rust', ey: 'Rust', ic: '🦀', kind: 'half', hook: 'Pi 500 drivers in Rust', sub: 'Open source, Apache-2.0', cta: 'Read the drivers' },
   ],
   trails: {
     musico: {
-      title: 'Your guitar rig on a micro SD',
-      promise: 'The whole of LeanOS fits on a micro SD card and the Pi 500 boots straight into it. You bring your own NAM models and IRs.',
+      title: 'Guitar rig on a micro SD',
+      promise: 'The whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it. Bring your own NAM models and IRs.',
       proof: [
         { n: '1.5 to 2 ms', t: `round trip, pure audio, ${SCOPE} {m}` },
         { n: '2 × 30 min', t: 'without a single drop, error or underrun {m}' },
@@ -61,8 +86,8 @@ export default {
       final: { h: 'Build your rig', p: 'Bring your model and your IR and follow the step by step.', label: 'Open the rig guide', href: doc('RIG.md') },
     },
     plugins: {
-      title: 'Write a plugin that runs in microseconds',
-      promise: 'LOPS is the LeanOS plugin format: an audio block goes in, a block comes out, and you measure the cost on the Pi.',
+      title: 'Plugins in microseconds',
+      promise: 'LOPS: an audio block goes in, a block comes out, and the cost is measured on the Pi.',
       proof: [
         { n: '~68 µs', t: 'NAM Full per 64-sample block, on the Pi 500 {m}' },
         { n: '600 blocks', t: 'with output bit-identical to the native code {m}' },
@@ -82,8 +107,8 @@ export default {
       final: { h: 'Write your first plugin', p: 'Start from the gain plugin and measure yours on the Pi.', label: 'Open the gain plugin', href: `${GH}/tree/main/plugins/gain` },
     },
     maker: {
-      title: 'Your Pi 500 boots straight into your program',
-      promise: 'No Linux in between: a file on the card makes the Pi open the program you choose.',
+      title: 'Dedicated device, straight on the hardware',
+      promise: 'A file on the card makes the Pi open the chosen program directly.',
       proof: [
         { n: '8 of 8', t: 'kernel phases running on a real Pi 500 {m}' },
         { n: 'FAT32 + exFAT', t: 'a boot card plus a <code>/dados</code> partition for your files' },
@@ -97,8 +122,8 @@ export default {
       final: { h: 'Build your card', p: 'Build, stage the image and write it with the repository step by step.', label: 'Open the README', href: `${GH}/blob/main/README.md` },
     },
     integrador: {
-      title: 'A reserved core for your real-time loop',
-      promise: 'Today the reserved core runs audio, and only audio has been measured. Robotics is the next step, with no number yet.',
+      title: 'Real-time loop on a reserved core',
+      promise: 'A core reserved for audio, measured only in audio. Robotics is the next step, with no number yet.',
       proof: [
         { n: '3 to 6 µs', t: 'of jitter per minute within a run, with the click aligned to the microframe; the plateau changes in 125 µs steps between runs (Quantum ES 2, USB) {m}' },
         { n: '0 drops', t: 'with processes keeping the other cores busy (<code>rig spin</code>), in audio {m}' },
@@ -111,8 +136,8 @@ export default {
       final: { h: 'Tell us what you need', p: 'Describe your case: it decides what LeanOS measures and implements first.', label: 'Open an issue', href: `${GH}/issues/new` },
     },
     estudante: {
-      title: 'A kernel you can read from boot to shell',
-      promise: 'Eight phases, each tested on a real Pi 500, with documentation in Portuguese.',
+      title: 'Readable kernel, boot to shell',
+      promise: 'Eight phases, each tested on a real Pi 500 and documented in Portuguese.',
       proof: [
         { n: '8 of 8', t: 'phases running on a real Pi 500 {m}' },
         { n: '~420×', t: 'the same read loop: 183,834 µs without cache, 438 µs with cache {m}' },
@@ -127,8 +152,8 @@ export default {
       final: { h: 'Read the kernel', p: 'Start with the roadmap and run phase 1 on QEMU.', label: 'Open PLAN.md', href: `${GH}/blob/main/PLAN.md` },
     },
     privacidade: {
-      title: 'Your data stays on your card',
-      promise: 'Models, IRs and recordings live on the card. What runs on the Pi does not talk to the internet.',
+      title: 'Data only on the card',
+      promise: 'Models, IRs and recordings stay on the card. The Pi does not talk to the internet.',
       proof: [
         { n: 'No network', t: 'the Pi 500 has no network driver in LeanOS yet: nothing leaves through it' },
         { n: 'No telemetry', t: 'no background services and no usage collection' },
@@ -145,7 +170,7 @@ export default {
       final: { h: 'Read the code', p: 'Everything that runs on the Pi is in the repository.', label: 'Open the repository', href: GH },
     },
     rust: {
-      title: 'Pi 500 drivers in no_std Rust, inheriting nothing',
+      title: 'Pi 500 drivers in Rust',
       promise: 'BCM2712 PCIe, RP1, xHCI, SDHCI and GIC, written for this hardware.',
       proof: [
         { n: 'Apache-2.0', t: 'public code: you can read, build and reuse it' },
@@ -183,8 +208,8 @@ export default {
 <tr><td>Video and robotics</td><td>not measured</td><td></td></tr></tbody></table>
 <p class="note">Bring your own NAM model and IR: LeanOS ships none, and each one's license belongs to whoever made it.</p>
 <p class="next"><a class="btn" href="@/musico/">Build your rig</a></p>` },
-    zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, with no Linux, no U-Boot and no UEFI.', html: `
-<p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. No Linux, no U-Boot, no UEFI.</p>
+    zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, not derived from Linux or BSD.', html: `
+<p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. Own kernel, not derived from Linux or BSD, with no U-Boot and no UEFI.</p>
 <div class="stats"><div><b>8 of 8</b><span>Release 1 phases running on a real Pi 500 {m}</span></div><div><b>~420×</b><span>faster for the same loop with cache on: 183,834 µs vs 438 µs {m}</span></div></div>
 <h2 class="verb">From boot to shell</h2>
 <ol class="phases"><li><b>Boot and HDMI.</b> The firmware hands over 16 bpp by default; the kernel now asks for the real depth.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap. The Pi's 8 GB are read from the device tree.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32</b> with long names and lowercase paths.</li><li><b>USB keyboard:</b> the kernel sets up PCIe and RP1 by itself and speaks xHCI.</li><li><b>Shell and programs</b> in Rust.</li></ol>
