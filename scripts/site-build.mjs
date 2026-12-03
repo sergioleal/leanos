@@ -100,7 +100,7 @@ function port(L, from, p, forceSm = false) {
   if (kind === 'main') {
     return `<a class="port main" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3><div class="big">${esc(p.big)}<small>${fx(esc(p.bigsub), L, from)}</small></div>${go}</a>`;
   }
-  const sub = p.sub && kind === 'second' ? `<p>${fx(esc(p.sub), L, from)}</p>` : '';
+  const sub = p.sub ? `<p>${fx(esc(p.sub), L, from)}</p>` : '';
   return `<a class="port ${kind}" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3>${sub}${go}</a>`;
 }
 
@@ -113,9 +113,7 @@ for (const L of [pt, en]) {
   {
     const from = full(L, '');
     const body = `<section class="top">
-  <p class="kicker">${L.hero.kicker}</p>
   <h1>${L.hero.l1} <em>${L.hero.l2}</em></h1>
-  <p class="lead">${L.hero.sub}</p>
 </section>
 <section class="ports">${L.panels.map((p) => port(L, from, p)).join('')}</section>`;
     emit(L, '', { title: L.ui.titleHome, desc: L.ui.descHome, body });
@@ -137,7 +135,12 @@ for (const L of [pt, en]) {
     const falta = `<section><h2 class="verb">${t.falta}</h2><ul class="list">${tr.falta.map((f) => `<li>${fxx(f)}</li>`).join('')}</ul></section>`;
     const fin = `<section class="final"><h2>${tr.final.h}</h2><p>${tr.final.p}</p><a class="btn" href="${tr.final.href}">${tr.final.label}</a></section>`;
     const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p, true)).join('');
-    const body = `<section class="trailtop"><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${proof}</section>
+    const me = L.panels.find((p) => p.slug === slug);
+    const first = tr.sections.find((x) => x.id);
+    const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;
+    const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}"><span>${p.ic}</span>${p.cta}</a>`).join('')}</nav>`;
+    const body = `${strip}
+<section class="trailtop"><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
 ${secs}
 ${falta}
 ${fin}

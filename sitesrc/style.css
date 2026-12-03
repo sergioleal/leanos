@@ -195,3 +195,45 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
   .top{padding-top:28px}
   .lang{margin-left:0}
 }
+
+/* v2.1: todas as portas no primeiro quadro */
+.top{padding:14px 0 12px}
+.top h1{font-size:clamp(30px,4.2vw,56px);margin:0}
+.port{padding:12px 18px;min-height:0}
+.port .ic{font-size:22px;margin-bottom:6px}
+.port h3{font-size:clamp(19px,1.7vw,24px);margin-bottom:6px}
+.port p{margin:0 0 8px;font-size:15px;line-height:1.3}
+.port .go{font-size:16px;padding-top:4px}
+.port.half{grid-column:span 3}
+.ports .port.half:nth-child(3n){border-right:2px solid var(--line)}
+.ports .port.half:last-child{border-right:0}
+.port.main{padding:14px 22px}
+.port.main h3{font-size:clamp(24px,2.4vw,34px);margin-bottom:2px}
+.port.main .big{font-size:clamp(40px,4.4vw,62px);margin:0}
+.port.main .big small{font-size:14px;margin-top:4px}
+.port.main .go{font-size:19px}
+.nav-in{padding-top:0;padding-bottom:0}
+@media(max-width:980px){.port.half{grid-column:span 1}}
+@media(max-width:640px){
+  .nav nav>a:not(.btn){display:none}
+  .top{padding:12px 0 10px}
+  .top h1{font-size:34px}
+  .port{padding:12px 16px}
+  .port.main .big{font-size:44px}
+}
+
+.strip{display:flex;flex-wrap:wrap;gap:0;border:2px solid var(--line);margin:14px 0 0}
+.strip a{font:800 13px/1 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--text);padding:10px 12px;border-right:2px solid var(--line);white-space:nowrap}
+.strip a span{margin-right:6px}
+.strip a:hover{background:var(--bg2);text-decoration:none}
+.trailtop .cta{margin:0 0 26px}
+.top h1 em{display:inline}
+/* v2.2: cabe tudo em 1280x720 */
+.nav-in{height:56px;min-height:0;padding-top:0;padding-bottom:0}
+.top{padding:8px 0 8px}
+.port{position:relative;padding:10px 16px 10px}
+.port .ic{position:absolute;right:12px;top:8px;margin:0;font-size:20px}
+.port h3{padding-right:30px;margin-bottom:4px}
+.port.main .ic{font-size:26px;right:16px;top:12px}
+.port.main{padding:10px 22px}
+@media(max-width:640px){.nav-in{height:auto;flex-wrap:wrap;padding:8px 0}}
