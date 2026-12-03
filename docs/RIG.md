@@ -264,5 +264,13 @@ O round trip de um fluxo recem-iniciado cai num de varios patamares em passos de
   devolve o modo de baixa latência e encerra o programa. Cada fase tem o seu prazo: fases 0-2 (carga, settle, ligar o rig) 120 s desde o início; laço `secs + 8` s desde a ENTRADA no laço; fim `secs + 18` s desde a entrada no laço (`rig.rs`). (Antes o prazo do laço contava desde o início do vivo: o settle de uso, que leva 8 s no QEMU e até ~30 s com reinícios do fluxo, gerou um falso `vivo_travou` no #0152, com o laço ainda rodando: 5860 blocos = 7,8 s de laço.) O resultado traz `vivo_tempos` (antes do laço x laço), `vivo_nucleos`, `vivo_clip` e, se o vigia disparar, `vigia_laco` (heartbeat) e `kernel_audio`. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
   `trava=teste` prende o laço de propósito (só para testar o vigia).
 - **Teste no QEMU (aparelho de áudio falso):** `.\scripts\qemu-vivo-pb-test.ps1 [-Secs 10] [-Seconds N] [-Trava] [-Dsp] [-Rep]` (`-Dsp` testa o `rig dsp`; `-Rep` o cenário B, `rig_pb_rep`) toca o `/pb` com os modelos locais de
-  `sdcardiles\pb` e confere que o vivo termina sozinho e grava o resultado (`-Trava` confere o vigia). No QEMU o custo por bloco não vale
+  `sdcard\files\pb` e confere que o vivo termina sozinho e grava o resultado (`-Trava` confere o vigia). No QEMU o custo por bloco não vale
   (emulação lenta). Observado: em cerca de 1 de 10 execuções o laço do vivo travou no QEMU (fase 3), causa ainda desconhecida; o vigia pega.
+
+## 12. Protecao contra clipping: no PluginBoard, nao no kernel (decisao de 2026-12-03)
+
+Nao ha limitador obrigatorio no kernel nem no `rig`. O contrato que o PluginBoard usa para proteger a saida e o que ja existe no formato (nenhuma mudanca de `rig.txt`, continua `lops-rig 1`):
+
+- `volume <dB>` por board (secao 2, depois de tudo, padrao 0) e `midi cc <n> volume <min> <max>` (volume de saida ao vivo). O export do pacote deve gravar um `volume` **seguro por padrao** (negativo) em todo board com ganho acima de 0 dB (NAM+IR sem `volume` satura: o /pb de teste com -20 dBFS deu pico 1,496 e 0,52% das amostras acima de 0 dBFS).
+- A indicacao de clipping (medidor de pico/clip) e do PluginBoard (tela de edicao); o `rig` ja conta amostras saturadas nas linhas de pico do resultado do `rig vivo`.
+- A cadeia do /pb nao muda durante os benchmarks de latencia da fase 1 do Player; `out_volume`/`out_mute` como campos novos so entram junto do `lops-rig 2` (combinado com a sessao do Player).
