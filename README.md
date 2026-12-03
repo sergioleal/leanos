@@ -4,8 +4,10 @@ Kernel de estudo, do zero, em Rust, para o Raspberry Pi 500. O roteiro completo 
 [PLAN.md](PLAN.md).
 
 Já tem: boot em EL1, console HDMI, exceções, GIC + timer, MMU + caches + heap, processos em EL0 com
-syscalls, escalonador preemptivo em 4 cores, leitura de cartão SD com FAT32 (fases 1–6 testadas no
-Pi 500 real), teclado USB via PCIe + xHCI (fase 7) e um shell com comandos e programas (fase 8).
+syscalls, escalonador preemptivo em 4 cores, cartão SD com FAT32 (leitura e escrita, nomes longos VFAT) e partição exFAT `/dados`, teclado USB via PCIe + xHCI,
+um shell com comandos e programas e a interface com o D6 (fases 1–8 testadas no Pi 500 real). O Release 2 traz áudio USB
+de baixa latência, o `rig` com plugins (NAM, IR), pilha de rede, atualização pela nuvem e o site; o estado de cada área
+está em `docs/` e a conferência código x documentação em `docs/CONFORMIDADE.md`.
 
 ## Compilar
 
@@ -31,7 +33,7 @@ winget install SoftwareFreedomConservancy.QEMU
 
 Abre uma janela com a "tela HDMI", e o texto também aparece no terminal (UART). O script gera um
 device tree (`out\qemu-raspi4b.dtb`) e um cartão SD virtual com FAT32 (`out\sd.img`) com os
-programas em `/BIN`.
+programas em `/bin`.
 
 Teste automático, sem janela (salva `out\test-serial.txt` e `out\test-screen.png`):
 
@@ -64,9 +66,10 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
 
 3. Ligue o Pi com o monitor no HDMI0. O boot abre o **menu** (`home`), que é comandado pelo
    FIFINE AmpliGame D6 (use um cabo USB-C de dados): cada tecla abre um app e, dentro dele, o D6
-   mostra os comandos do app; a tecla **Menu** volta. Apps: Calculadora, Screenshot (grava
-   `SCRnnnnn.BMP` na raiz do cartão), MIDI monitor e Shell (digite `help`). Sem o D6 ligado,
-   o menu aceita o teclado (1–4, `r` reinicia, `o` desliga).
+   mostra os comandos do app; a tecla **Menu** volta. Apps: os que você pôs nas teclas pelo estúdio D6 (veja `user/APPS.md`),
+   como Calculadora, Screenshot (grava `scrNNNNN.bmp` em `/dados/capturas`, ou na raiz da FAT se não houver
+   `/dados`), MIDI monitor, Shell (digite `help`), `rig` e `update`. Sem o D6 ligado, o menu aceita o teclado
+   (`r` reinicia, `o` desliga).
 
 ## Estrutura
 
@@ -76,7 +79,12 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
 | `src/drivers/` | Periféricos: mailbox, framebuffer, ramfb, GIC, UART, SDHCI, PCIe (genérico e BCM2712/RP1), xHCI/USB, DMA |
 | `src/mm/` | Memória: mapa da RAM, alocador de páginas, heap, espaços de processo |
 | `src/task/` | Threads, escalonador, carregador ELF |
-| `src/fs/` | FAT32 sobre o cartão SD |
+| `src/fs/` | FAT32 (VFAT, escrita) sobre o cartão SD e a partição exFAT `/dados` |
+| `src/net/` | Placas de rede (RP1 GEM, virtio); a pilha TCP/IP é a `/lib/net` |
+| `src/gfx.rs`, `src/screenshot.rs`, `src/state.rs`, `src/shlib.rs`, `src/storage.rs`, `src/rigk.rs` | Gráficos, capturas, estado dos apps, bibliotecas compartilhadas, armazenamento e o kernel-rig |
 | `src/board.rs` | Endereços de cada placa (Pi 500 / QEMU) |
 | `user/` | Programas de usuário e a mini-libc `ulib` |
-| `scripts/` | Build, QEMU, geradores de DTB e de imagem de SD |
+| `scripts/` | Build, QEMU, geradores de DTB e de imagem de SD, cartão (`sd-*`), pacotes (`pkg-publish`) |
+| `lops/`, `plugins/`, `rigpkg/`, `nam/` | ABI de plugins, plugins (ganho, IR, NAM), pacote do rig e núcleo NAM (sem modelos no repo) |
+| `store/`, `updcore/`, `cloud/` | Utilitários do `/dados`, núcleo do `update` e Worker/site de pacotes |
+| `site/`, `sitesrc/`, `painel/` | Site, fontes do site e painel de sessões |
