@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const OUT = fileURLToPath(new URL('../site/', import.meta.url));
 const GH = 'https://github.com/sergioleal/leanos';
-// Previa: mostra o botao "visual A/B". Para publicar um visual so: SITE_PREVIEW=0 node scripts/site-build.mjs (usa theme-a.css).
-const PREVIEW = process.env.SITE_PREVIEW !== '0';
+// Visual unico: tema A (aco e laranja). SITE_PREVIEW=1 volta a mostrar o botao A/B (exige theme-b.css).
+const PREVIEW = process.env.SITE_PREVIEW === '1';
 const doc = (f) => `${GH}/blob/main/docs/${f}`;
 
 // ---- as 3 portas e suas 4 camadas ------------------------------------------------------------
