@@ -197,7 +197,20 @@ def export_local(a):
         (www / pref).mkdir(parents=True, exist_ok=True)
         (www / pref / "manifest.txt").write_bytes(texto)
         (www / pref / "manifest.sig").write_text(sig + "\n")
-    print(f"exportado em {www}")
+    # poda: guarda so os `--keep` pacotes mais novos (por numero) e os blobs que eles referenciam
+    keep = max(1, int(getattr(a, "keep", 2)))
+    pkgs = sorted(d for d in (www / "pkg").iterdir() if d.is_dir()) if (www / "pkg").is_dir() else []
+    for d in pkgs[:-keep]:
+        shutil.rmtree(d)
+    vivos = set()
+    for d in pkgs[-keep:]:
+        for l in (d / "manifest.txt").read_text().splitlines():
+            if l.startswith("arquivo "):
+                vivos.add(l.split(" ")[1])
+    for b in (www / "blobs").iterdir():
+        if b.name not in vivos:
+            b.unlink()
+    print(f"exportado em {www} (guardados os {keep} pacotes mais novos; {len(vivos)} blobs)")
 
 
 # ------------------------------------------------------------------ R2 (S3 SigV4, so stdlib)
@@ -267,7 +280,7 @@ if __name__ == "__main__":
     sp.add_parser("keygen").set_defaults(f=keygen)
     b = sp.add_parser("build"); b.add_argument("--out", default=str(ROOT / "out" / "pkg")); b.set_defaults(f=lambda a: build(Path(a.out)))
     v = sp.add_parser("verify"); v.add_argument("dir"); v.set_defaults(f=lambda a: verify(a.dir))
-    x = sp.add_parser("export"); x.add_argument("--out", default=str(ROOT / "out" / "pkg")); x.add_argument("--www", required=True); x.set_defaults(f=export_local)
+    x = sp.add_parser("export"); x.add_argument("--out", default=str(ROOT / "out" / "pkg")); x.add_argument("--www", required=True); x.add_argument("--keep", type=int, default=2); x.set_defaults(f=export_local)
     p = sp.add_parser("publish"); p.add_argument("--out", default=str(ROOT / "out" / "pkg")); p.add_argument("--dry-run", action="store_true"); p.set_defaults(f=publish)
     a = ap.parse_args()
     if a.sdroot:

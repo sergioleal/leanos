@@ -87,6 +87,24 @@ problema" do `qemu-update-test.ps1` (confere o formato e que `salvar` sem disco 
 O envio ao bucket (Worker com HMAC) e o report de status da atualização (**desligado por padrão**, só com `report=on` no
 `/update.cfg`, enviando apenas número do pacote, resultado e versão do protocolo) ficam para a fase 4.
 
+## Infraestrutura criada na Cloudflare (conta do leanos.dev)
+Estado em 2026-12-03. **Custo: US$ 0** (plano gratuito; nada pediu cartão).
+| Item | Tipo | Para que serve | Como desfazer |
+|---|---|---|---|
+| `leanos-pkg` | Worker só de arquivos estáticos (`cloud\pkgsite`) | serve os pacotes por **HTTP puro**: `http://leanos-pkg.sergio-leal.workers.dev/latest/manifest.txt` e `/blobs/<sha256>` | `npx wrangler@4 delete --name leanos-pkg` |
+| `sergio-leal.workers.dev` | subdomínio workers.dev da conta (criado no primeiro deploy) | host dos Workers acima | painel: Workers & Pages > Settings > Subdomain (renomear/remover) |
+- **Por que não R2 nem `pkg.leanos.dev`:** o R2 não está ativo na conta (`code 10042`: ativar exige o painel e, em geral, forma de pagamento) e a zona
+  `leanos.dev` redireciona HTTP→HTTPS (verificado: `301` no apex e no www); desligar isso só para o host de download exige uma
+  Configuration Rule, que o login do `wrangler` (zona só leitura) não cria. O `workers.dev` responde por HTTP puro (verificado:
+  `200` em `http://`), então serve ao kernel sem TLS e **sem tocar no site**. Plano B quando a pessoa quiser: ativar o R2 + Configuration Rule em
+  `pkg.leanos.dev` (o `pkg_publish.py publish` já envia ao R2 por SigV4).
+- Publicar: `.\scripts\pkg-publish.ps1 -Site` (exporta para `cloud\pkgsite\public`, guarda os 2 pacotes mais novos e faz `wrangler deploy`).
+  O `public\` é gerado (fora do git). **Agora o site tem só um pacote de TESTE (#0001, 4 arquivos de 73 KB, sem modelos)**, assinado com a chave real.
+- Teste contra o domínio real: `qemu-test.ps1 -Board virt -Features demo_update_nuvem -Net` (`update apply stage=-`): assinatura OK, 4 arquivos baixados e
+  conferidos por HTTP (73 KB em ~0,9 s no QEMU).
+- O Worker de report (envio de relatórios) **não foi criado**: o app ainda não envia nada (fase 4, desligado por padrão). Quando for, usará KV (grátis) no
+  lugar do R2.
+
 ## Formato no bucket
 ```
 blobs/<sha256>                     cada arquivo do pacote (por conteúdo: o que não mudou não é reenviado)

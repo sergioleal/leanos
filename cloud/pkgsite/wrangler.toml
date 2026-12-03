@@ -1,0 +1,7 @@
+# Site de pacotes do LeanOS (docs/UPDATE.md): Worker so de arquivos estaticos (sem codigo, sem R2, sem cartao).
+# O diretorio public/ e gerado por `scripts\pkg-publish.ps1 -Site` (python pkg_publish.py export --www cloud/pkgsite/public).
+name = "leanos-pkg"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"

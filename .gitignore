@@ -24,3 +24,5 @@ scripts/__pycache__/
 /.wrangler/
 /cloud/worker/node_modules/
 /updcore/target/
+/cloud/pkgsite/public/
+/cloud/httptest/node_modules/
