@@ -1052,6 +1052,42 @@ pub fn cap_active() -> bool {
     CAP_ACTIVE.load(Relaxed) != 0
 }
 
+/// Terceiro cursor, so da PASSAGEM INLINE (cadeia vazia na thread de audio, modo 2 do motor de medida): copia para a saida apenas o
+/// que o detector (cursor S) ja examinou, para a porta abrir antes de o clique passar.
+static CAP_RD_P: AtomicU32 = AtomicU32::new(0);
+
+/// Posicao absoluta (quadros) dos cursores do detector e da passagem.
+pub fn cap_pos_s() -> u32 {
+    CAP_RD_S.load(Relaxed)
+}
+
+pub fn cap_pos_p() -> u32 {
+    CAP_RD_P.load(Relaxed)
+}
+
+pub fn cap_sync_p() {
+    CAP_RD_P.store(CAP_RD_S.load(Relaxed), Relaxed);
+}
+
+/// Le pelo cursor da passagem inline, no maximo ate o cursor do detector.
+pub fn cap_read_p(dst: &mut [i32]) -> usize {
+    let w = CAP_RD_S.load(Relaxed);
+    let mut r = CAP_RD_P.load(Relaxed);
+    let mut avail = w.wrapping_sub(r) as usize;
+    if avail > CAP_FRAMES {
+        r = w.wrapping_sub(CAP_FRAMES as u32);
+        avail = CAP_FRAMES;
+    }
+    let n = avail.min(dst.len() / 2);
+    for k in 0..n {
+        let i = (r.wrapping_add(k as u32) as usize % CAP_FRAMES) * 2;
+        dst[2 * k] = CAP_RING[i].load(Relaxed);
+        dst[2 * k + 1] = CAP_RING[i + 1].load(Relaxed);
+    }
+    CAP_RD_P.store(r.wrapping_add(n as u32), Relaxed);
+    n
+}
+
 /// Segundo cursor de leitura do anel, so do motor de medida (modo MALHA: o motor le a captura sem consumi-la, e o rig, leitor
 /// normal pelo `cap_read`, processa as mesmas amostras pela cadeia).
 static CAP_RD_S: AtomicU32 = AtomicU32::new(0);

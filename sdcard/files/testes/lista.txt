@@ -1,2 +1,2 @@
-# Plano: bloco = 1 microframe (125 us), sem folgas. 48 kHz/N=6: round trip direto do kernel (S0) e pelo rig com cadeia vazia (S1, prime=0, fila minima, guarda ate falhar); 96 kHz/N=12 e 192 kHz/N=24 = N/A neste pacote (taxa fixa 48 kHz no kernel normal). ~8 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+# Plano: bloco = 1 microframe (125 us), sem folgas. BOOT 1 (kernel normal): 48 kHz/N=6 S0 direto do kernel, S1 rig cadeia vazia (prime=0, fila minima, guarda ate 125 us) e S1 inline na thread de audio; grava o plano 96/192 kHz para o BOOT 2 (kernel-rig, config-rig.txt). ~9 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
 rig_microframe limite=900

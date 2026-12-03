@@ -380,3 +380,19 @@ guarda 0,5 a 0,125 ms) e (b) pelo rig com a cadeia vazia sem folgas (S1: `cadeia
 nao para no primeiro passo instavel e registra `varre_quebra`). Linhas da varredura agora trazem min/p50/p95/p99/max do direto e da cadeia e a
 duracao de cada passo. 96 e 192 kHz ficam N/A neste pacote: o kernel normal abre o fluxo so a 48 kHz (a taxa so e escolhida no kernel-rig, com
 audio.cfg e reinicio) e o rig e a medida (soak/malha) assumem 48 kHz. A descoberta grava as taxas declaradas pelo clock (GET_RANGE).
+
+### 13.9 Bloco = 1 microframe em 48/96/192 kHz: S0 e S1 (rig e INLINE) - pacote em 2 boots
+
+Pedido do usuario (6 execucoes): 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma com S0 (round trip direto do kernel) e S1 (cadeia vazia sem folgas).
+- **Passagem INLINE** (novo, `audio_soak` modo 2 da malha, syscall op 12 com 2): a propria thread de audio (core 3) copia a captura para a saida
+  pacote a pacote (bloco = o que chegou = 1 microframe), sem app, sem PRIME, sem syscall por bloco. O clique de medida (0,25 ms, curto para o 2o
+  retorno nao se sobrepor ao 1o) e escrito pela passagem NO LUGAR das amostras (a fila nao cresce) e a marca t0 e o instante em que entra na
+  fila. Porta: so as amostras do 1o retorno (a partir da posicao exata da deteccao, cursor P <= cursor do detector) passam; o resto sai em
+  silencio. `rig inline <pasta> [secs=5] [leads=1000,500,250,125]` mede T1 (direto), T2 (pela passagem) e o acrescimo por guarda.
+- **Boot 1 (kernel normal)**: `rig_microframe` = descoberta, 48 kHz S0 (`rig lead modo=piso kernel`), S1 pelo rig de usuario (`cadeia=vazia
+  prime=0 fila=1`, guarda 1,0 ms -> 125 us, `continua`), S1 inline (`rig inline`) e `rig taxas micro` (plano so com 96000/192000 que a Quantum
+  declara no GET_RANGE; o que ela nao declara sai N/A).
+- **Boot 2 (kernel-rig, `config-rig.txt` por cima de `config.txt`)**: para cada taxa do plano o kernel-rig mede S0 (guarda 1,0/0,5/0,25/0,125 ms,
+  20 cliques) e S1 inline (mesmas guardas, 5 s), acrescenta a `/dados/testes/rig/taxas.txt` e reinicia sozinho na proxima taxa; no fim apaga
+  o plano. Depois: `config-normal.txt` por cima de `config.txt`.
+- O detector agora ignora o que passa do limiar antes da marca t0 (a marca pode estar no futuro, com o clique ainda na fila).

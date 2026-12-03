@@ -144,8 +144,72 @@ fn pacote() -> String {
 const RATES_GO: &str = "/dados/testes/rig/taxas.go";
 const RATES_OUT: &str = "/dados/testes/rig/taxas.txt";
 const RATES_CFG: &str = "/dados/testes/rig/audio.cfg";
-/// Passos por taxa: (lead em us, tardio?). Os tres leads pedidos (2,5 / 1,5 / 1,0 ms) e o modo atual a 2,5 como controle.
-const RATE_STEPS: [(u32, bool); 4] = [(2500, false), (2500, true), (1500, true), (1000, true)];
+/// Passos por taxa (bloco = 1 microframe, SEM FOLGAS, docs/RIG.md 13.9): so o modo tardio, guarda 1,0 / 0,5 / 0,25 / 0,125 ms.
+const RATE_STEPS: [(u32, bool); 4] = [(1000, true), (500, true), (250, true), (125, true)];
+/// Segundos de medida da passagem inline por guarda (clique a cada 200 ms; os 3 primeiros sao aquecimento).
+const INLINE_SECS: u64 = 5;
+
+fn pct(v: &[u32], p: f64) -> u32 {
+    if v.is_empty() {
+        return 0;
+    }
+    let x = v.len() as f64 * p;
+    let r0 = x as usize;
+    let rank = (if (r0 as f64) < x { r0 + 1 } else { r0 }).clamp(1, v.len());
+    v[rank - 1]
+}
+
+/// S1 na thread de audio: PASSAGEM INLINE (cadeia vazia, bloco = 1 pacote, sem app/PRIME/syscall), clique do motor de medida.
+/// T1 = clique escrito -> 1o retorno (direto); T2 = 1o retorno -> 2o retorno (pela passagem); acrescimo = T2 - T1.
+fn step_inline(lead_us: u32) -> (String, bool) {
+    use crate::drivers::audio_soak as soak;
+    let (e0, u0) = (ua::ERRORS.load(Relaxed), ua::UNDERRUN.load(Relaxed));
+    ua::set_latency(lead_us | ua::LATE_FLAG);
+    task::ksleep(300);
+    soak::set_malha_modo(2);
+    soak::start(200);
+    task::ksleep(INLINE_SECS * 1000);
+    soak::stop();
+    task::ksleep(100);
+    let pares = soak::pairs_text();
+    soak::set_malha_modo(0);
+    ua::set_latency(0);
+    let (de, du) = (ua::ERRORS.load(Relaxed).saturating_sub(e0), ua::UNDERRUN.load(Relaxed).saturating_sub(u0));
+    let (mut t1, mut t2, mut acr) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut sem_d, mut sem_c) = (0u32, 0u32);
+    for par in pares.split(';').filter(|p| !p.is_empty()) {
+        let mut it = par.split(',');
+        let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        if a == 0 {
+            sem_d += 1;
+            continue;
+        }
+        t1.push(a);
+        if b == 0 {
+            sem_c += 1;
+            continue;
+        }
+        t2.push(b);
+        acr.push(b.saturating_sub(a));
+    }
+    t1.sort_unstable();
+    t2.sort_unstable();
+    acr.sort_unstable();
+    let eff = ua::lead_packets_for(lead_us, true) * 125;
+    let ok = sem_d == 0 && sem_c == 0 && de == 0 && du == 0 && t2.len() >= 5;
+    let st = |v: &[u32]| if v.is_empty() { String::from("N/A") } else { alloc::format!("min {} p50 {} p95 {} p99 {} max {} jitter {}", v[0], pct(v, 0.5), pct(v, 0.95), pct(v, 0.99), v[v.len() - 1], v[v.len() - 1] - v[0]) };
+    let line = alloc::format!(
+        "S1 inline lead {} tardio: cliques {} (sem retorno direto {sem_d}, pela passagem {sem_c}); direto (us) {}; pela passagem (us) {}; acrescimo (us) {}; erros +{de} underruns +{du} => {}",
+        ms(eff),
+        t1.len() + sem_d as usize,
+        st(&t1),
+        st(&t2),
+        st(&acr),
+        if ok { "ESTAVEL" } else { "INSTAVEL" }
+    );
+    (line, ok)
+}
 
 /// Mede a taxa em uso, anota em taxas.txt e prepara a proxima (arquivo de estado + audio.cfg) ou termina.
 /// Roda quando existe `taxas.go` (criado por `rig taxas` no kernel normal). So reinicia se conseguiu gravar o estado.
@@ -157,14 +221,24 @@ fn rates_run(pend: Vec<u32>) {
     let mut block = alloc::format!("TAXA {rate} Hz ({spp} amostras por pacote de 125 us){}", if want != rate { alloc::format!(" [FALLBACK: pedida {want} Hz, o aparelho ficou em {rate}]") } else { String::new() });
     block.push('\n');
     let mut best: Option<Step> = None;
+    block.push_str(&alloc::format!("taxas aceitas pelo clock: {}\n", ua::rates_text()));
+    block.push_str("S0 = round trip direto do kernel (clique escrito pela thread de medida -> 1o retorno):\n");
     for (lead, late) in RATE_STEPS {
         let s = step(lead, late);
-        crate::println!("  {}", s.line);
+        crate::println!("  S0 {}", s.line);
+        block.push_str("S0 ");
         block.push_str(&s.line);
         block.push('\n');
         if s.stable && s.late && best.as_ref().map_or(true, |b| s.eff_us < b.eff_us) {
             best = Some(s);
         }
+    }
+    block.push_str(&alloc::format!("S1 = cadeia vazia INLINE na thread de audio, bloco = 1 pacote ({spp} amostras), sem folgas:\n"));
+    for (lead, _) in RATE_STEPS {
+        let (l, _) = step_inline(lead);
+        crate::println!("  {l}");
+        block.push_str(&l);
+        block.push('\n');
     }
     let summ = match &best {
         Some(b) => alloc::format!("lead minimo estavel (tardio) entre os testados: {} ms, total {} ms", ms(b.eff_us), ms(b.med_us)),

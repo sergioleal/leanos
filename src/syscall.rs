@@ -185,7 +185,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 f.x[0] = 0;
             }
             12 => {
-                crate::drivers::audio_soak::set_malha(a[1] != 0);
+                crate::drivers::audio_soak::set_malha_modo(a[1].min(2) as u32);
                 f.x[0] = 0;
             }
             16 => {

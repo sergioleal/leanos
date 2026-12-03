@@ -2,7 +2,7 @@
 # sinal de teste, SAIR SOZINHO em secs= e gravar o resultado.txt (custo com sinal, perdas, gaps). Usa os modelos/IRs locais de
 # sdcard\files\pb (gitignored). Nao grava no cartao nem toca em out\sdroot: usa out\qemu-vivo\.
 #   .\scripts\qemu-vivo-pb-test.ps1 [-Seconds 240] [-Secs 10]
-param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb', [string]$Teste = '')
+param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb', [string]$Teste = '', [string]$Cmd = '')
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -49,7 +49,7 @@ if ($Teste) {
     }
     $testeLines += "`nmkdir /dados/testes/$Teste`nsource /testes/$Teste/teste.sh /dados/testes/$Teste curto`ncat /dados/testes/$Teste/resultado.txt"
 }
-$cmd = if ($Teste) { $testeLines } elseif ($Camp) { "mkdir /testes`nmkdir /testes/rig_malha`ncp /x_mal_um.sh /testes/rig_malha/um.sh`nsource /x_mal_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Malha) { "rig vivo /dados/testes/rig_pb $Modo malha block=$Block secs=$Secs $MaisArgs" } elseif ($Rep) { "mkdir /testes`nmkdir /testes/rig_pb_rep`ncp /x_rep_um.sh /testes/rig_pb_rep/um.sh`nsource /x_rep_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Dsp) { 'rig dsp /dados/testes/rig_pb etapa=ganho secs=5 reps=1 nucleo=2' } else { "rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg" }
+$cmd = if ($Cmd) { $Cmd } elseif ($Teste) { $testeLines } elseif ($Camp) { "mkdir /testes`nmkdir /testes/rig_malha`ncp /x_mal_um.sh /testes/rig_malha/um.sh`nsource /x_mal_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Malha) { "rig vivo /dados/testes/rig_pb $Modo malha block=$Block secs=$Secs $MaisArgs" } elseif ($Rep) { "mkdir /testes`nmkdir /testes/rig_pb_rep`ncp /x_rep_um.sh /testes/rig_pb_rep/um.sh`nsource /x_rep_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Dsp) { 'rig dsp /dados/testes/rig_pb etapa=ganho secs=5 reps=1 nucleo=2' } else { "rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg" }
 @"
 $passaLines
 mkdir /pb

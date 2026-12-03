@@ -1375,6 +1375,9 @@ fn current_rate(info: &str) -> Option<u32> {
 
 /// `rig taxas`: prepara a medida de todas as taxas aceitas. O kernel NORMAL fica sempre em 48 kHz; quem muda a taxa e mede
 /// e o KERNEL-RIG (reinicia uma vez por taxa). Aqui so se grava o plano em /dados/testes/rig. `rig taxas limpa` cancela.
+/// `rig taxas micro`: o plano do kernel-rig fica so com 96000 e 192000 (48 kHz ja e medido no kernel normal).
+static TAXAS_MICRO: AtomicUsize = AtomicUsize::new(0);
+
 fn taxas(limpa: bool) {
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(TAXAS_DIR);
@@ -1393,7 +1396,15 @@ fn taxas(limpa: bool) {
         return;
     };
     println!("rig taxas: o aparelho aceita: {rates:?} Hz");
-    let pend: Vec<u32> = rates.iter().copied().filter(|r| matches!(*r, 44100 | 48000 | 88200 | 96000 | 176400 | 192000)).collect();
+    let micro = TAXAS_MICRO.load(Ordering::Relaxed) != 0;
+    let pend: Vec<u32> = rates.iter().copied().filter(|r| if micro { matches!(*r, 96000 | 192000) } else { matches!(*r, 44100 | 48000 | 88200 | 96000 | 176400 | 192000) }).collect();
+    if micro {
+        for r in [96000u32, 192000] {
+            if !pend.contains(&r) {
+                println!("INFO taxas_{}k: N/A: a Quantum nao declara {r} Hz no GET_RANGE do clock (aceitas: {rates:?})", r / 1000);
+            }
+        }
+    }
     if pend.is_empty() {
         println!("INFO taxas: nenhuma taxa de 44,1 a 192 kHz declarada");
         return;
@@ -1412,6 +1423,100 @@ fn taxas(limpa: bool) {
     println!("OK taxas_plano: {pend:?} Hz gravado em {TAXAS_DIR}/taxas.go (primeira taxa: {} Hz)", pend[0]);
     println!("MANUAL taxas: ligue o KERNEL-RIG (config-rig.txt) com a Quantum e o cabo Main 1 -> entrada 1; ele mede cada taxa sozinho e reinicia ate acabar");
     println!("MANUAL taxas: depois colha {TAXAS_DIR}/taxas.txt e volte o config-normal.txt (o kernel normal ignora a taxa pedida e fica em 48 kHz)");
+}
+
+// ---- S1 INLINE: cadeia vazia DENTRO da thread de audio do kernel (docs/RIG.md 13.9) ---------------
+
+/// `rig inline <pasta> [secs=5] [leads=1000,500,250,125]`: liga a PASSAGEM INLINE do motor de medida (modo 2 da malha: a thread de
+/// audio copia a captura para a saida pacote a pacote, sem app, sem PRIME, sem syscall por bloco; porta so para o clique) e mede, por guarda
+/// do modo tardio, T1 (clique -> 1o retorno, direto) e T2 (1o -> 2o retorno, pela passagem). O rig nao escreve audio nesse tempo.
+fn inline_run(out: &str, extra: &[String]) {
+    let secs = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(5).clamp(3, 30);
+    let leads: Vec<u32> = extra
+        .iter()
+        .find_map(|a| a.strip_prefix("leads="))
+        .map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect())
+        .unwrap_or_else(|| vec![1000, 500, 250, 125]);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let mut ib = vec![0u8; 4096];
+    let info = ulib::audio_info(&mut ib).to_string();
+    if info.contains("nenhuma interface") {
+        res.info("inline", "sem aparelho de audio USB ativo: nada medido");
+    } else {
+        if let Some(l) = info.lines().find(|l| l.contains("taxas aceitas")) {
+            res.info("taxas", l.trim());
+        }
+        if let Some(l) = info.lines().find(|l| l.contains("saida ativa")) {
+            res.info("fluxo", l.trim());
+        }
+        ulib::rt(true);
+        let mut alguma = false;
+        for &lead in &leads {
+            let before = ulib::audio_info(&mut ib).to_string();
+            let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
+            ulib::audio_latency(lead | ulib::audio::LATE_FLAG);
+            ulib::sleep(300);
+            ulib::audio_soak_ctl(12, 2);
+            ulib::audio_soak_ctl(0, 200);
+            ulib::sleep(secs * 1000);
+            ulib::audio_soak_ctl(1, 0);
+            ulib::sleep(100);
+            let mut pb = vec![0u8; 32768];
+            let pares = ulib::audio_soak_text(13, &mut pb).to_string();
+            ulib::audio_soak_ctl(12, 0);
+            let after = ulib::audio_info(&mut ib).to_string();
+            let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
+            let (mut t1, mut t2, mut acr) = (Vec::new(), Vec::new(), Vec::new());
+            let (mut sem_d, mut sem_c) = (0usize, 0usize);
+            for par in pares.split(';').filter(|p| !p.is_empty()) {
+                let mut it = par.split(',');
+                let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+                let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+                if a == 0 {
+                    sem_d += 1;
+                    continue;
+                }
+                t1.push(a);
+                if b == 0 {
+                    sem_c += 1;
+                    continue;
+                }
+                t2.push(b);
+                acr.push(b.saturating_sub(a));
+            }
+            for v in [&mut t1, &mut t2, &mut acr] {
+                v.sort_unstable();
+            }
+            let st = |v: &[u32]| if v.is_empty() { String::from("N/A") } else { format!("min {} p50 {} p95 {} p99 {} max {} jitter {}", v[0], pct_exato(v, 0.5), pct_exato(v, 0.95), pct_exato(v, 0.99), v[v.len() - 1], v[v.len() - 1] - v[0]) };
+            let ok = sem_d == 0 && sem_c == 0 && de == 0 && du == 0 && t2.len() >= 5;
+            alguma |= ok;
+            let eff = (lead / 125).clamp(1, 464) * 125;
+            let l = format!(
+                "lead {lead} us (efetivo {eff}) tardio: cliques {} (sem retorno direto {sem_d}, pela passagem {sem_c}); direto (us) {}; pela passagem (us) {}; acrescimo (us) {}; erros +{de} underruns +{du} => {}",
+                t1.len() + sem_d,
+                st(&t1),
+                st(&t2),
+                st(&acr),
+                if ok { "ESTAVEL" } else { "INSTAVEL" }
+            );
+            println!("{l}");
+            res.info("inline", &l);
+        }
+        ulib::audio_latency(0);
+        ulib::rt(false);
+        res.check("inline_algum_estavel", alguma, "nenhuma guarda estavel com a passagem inline");
+    }
+    let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
+    let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
 }
 
 // ---- varredura do lead sozinha (`rig lead`, docs/AUDIO.md §6 e docs/TESTES.md) ---------------------
@@ -3974,6 +4079,7 @@ fn main() {
     let mut sim_mode = false;
     let mut selftest_mode = false;
     let mut lead_mode = false;
+    let mut inline_mode = false;
     let mut vivo_mode = false;
     let mut portas_mode = false;
     let mut soak_mode = false;
@@ -4013,6 +4119,8 @@ fn main() {
             sim_mode = true;
         } else if t == "taxas" {
             taxas_mode = Some(false);
+        } else if t == "micro" && taxas_mode.is_some() {
+            TAXAS_MICRO.store(1, Ordering::Relaxed); // `rig taxas micro`: so 96 e 192 kHz (bloco = 1 microframe, docs/RIG.md 13.9)
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
         } else if t == "soak" {
@@ -4021,6 +4129,8 @@ fn main() {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "vivo" {
             vivo_mode = true; // `rig vivo <pasta> [secs=20]`: o rig ao vivo por alguns segundos, com contagem de perdas
+        } else if t == "inline" {
+            inline_mode = true; // `rig inline <pasta> [secs=5] [leads=...]`: cadeia vazia na thread de audio (docs/RIG.md 13.9)
         } else if t == "lead" {
             lead_mode = true; // `rig lead <pasta> [modo=atual|tardio] [carga]`: varredura do lead sozinha (docs/TESTES.md)
         } else if t == "selftest" {
@@ -4085,6 +4195,11 @@ fn main() {
     if vivo_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
         vivo(&out, &positional[1.min(positional.len())..], lat_us);
+        return;
+    }
+    if inline_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        inline_run(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if lead_mode {

@@ -115,18 +115,33 @@ static MARK_T0: AtomicU64 = AtomicU64::new(0);
 /// `off` = quadros entre o inicio do bloco escrito e o 1o quadro do clique (fase aleatoria dentro do bloco do rig): t0 = agora + off/48 kHz.
 pub fn mark(off: u32) {
     if MALHA.load(Relaxed) != 0 {
-        let add = off.min(4096) as u64 * timer::frequency().max(1) / 48_000;
+        let add = off.min(4096) as u64 * timer::frequency().max(1) / taxa();
         MARK_T0.store((timer::counter() + add).max(1), Relaxed);
     }
 }
 
 pub fn set_malha(on: bool) {
-    if on {
+    set_malha_modo(on as u32);
+}
+
+/// Modo da malha: 0 desligada; 1 = cadeia do rig (processo de usuario); 2 = PASSAGEM INLINE: a propria thread de audio copia a captura
+/// para a saida pacote a pacote (cadeia vazia, bloco = o que chegou, sem app, sem PRIME, sem syscall), com a porta aberta so para o clique.
+pub fn set_malha_modo(m: u32) {
+    if m != 0 {
         ua::cap_sync_s();
+        ua::cap_sync_p();
         PAIR_N.store(0, Relaxed);
         MARK_T0.store(0, Relaxed);
     }
-    MALHA.store(on as u32, Relaxed);
+    MALHA.store(m, Relaxed);
+}
+
+/// Taxa do fluxo (Hz) para converter quadros em tempo.
+fn taxa() -> u64 {
+    match ua::RATE.load(Relaxed) {
+        0 => 48_000,
+        r => r as u64,
+    }
 }
 
 /// Leitura da captura do motor: pelo cursor proprio no modo MALHA, senao consome como sempre.
@@ -379,6 +394,10 @@ pub struct SoakEngine {
     /// Modo MALHA: 2o retorno (o clique pela cadeia do rig).
     det2: bool,
     det2_at: u64,
+    /// Passagem inline: quadros do clique que faltam escrever.
+    click_left: u32,
+    /// Passagem inline: posicao absoluta (quadros da captura) do 1o retorno; a porta deixa passar so o clique a partir dela.
+    det_pos: u32,
     lat2: u32,
     quiet_run: u32,
     armed2: bool,
@@ -386,11 +405,64 @@ pub struct SoakEngine {
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX, det2: false, det2_at: 0, lat2: 0, quiet_run: 0, armed2: false }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX, det2: false, det2_at: 0, lat2: 0, quiet_run: 0, armed2: false, click_left: 0, det_pos: 0 }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
     pub fn tick(&mut self) {
+        self.tick_med();
+        if MALHA.load(Relaxed) == 2 && ON.load(Relaxed) != 0 {
+            self.passagem();
+        }
+    }
+
+    /// Passagem inline (modo 2): copia o que o detector ja leu para a saida, um pacote por vez. Porta: so passa o 1o retorno do clique
+    /// (ate 3 ms depois de detectado), o resto sai em silencio (sem realimentar a malha fisica). O clique de medida e escrito AQUI, no
+    /// lugar das amostras (nao somado a fila, que cresceria a cada clique), e a marca t0 e o instante em que ele entra na fila.
+    fn passagem(&mut self) {
+        let f = timer::frequency().max(1);
+        let mut rd = [0i32; 256];
+        loop {
+            let n = ua::cap_read_p(&mut rd);
+            if n == 0 {
+                return;
+            }
+            let now = timer::counter();
+            // clique curto (0,25 ms) para o 2o retorno nao se sobrepor ao 1o: o round trip direto e ~0,5..1,6 ms
+            let clen = (12 * taxa() / 48_000) as u32;
+            if self.phase == 0 && self.click_left == 0 && now >= self.next {
+                self.click_left = clen;
+            }
+            let base = ua::cap_pos_p().wrapping_sub(n as u32);
+            let porta_ok = self.phase == 1 && self.det && !self.det2;
+            let mut out = [0i32; 256];
+            let mut marca: Option<usize> = None;
+            for i in 0..n {
+                let pos = base.wrapping_add(i as u32);
+                let porta = porta_ok && pos.wrapping_sub(self.det_pos) < clen + 6;
+                let v = if self.click_left > 0 {
+                    if self.click_left == clen {
+                        marca = Some(i);
+                    }
+                    self.click_left -= 1;
+                    6_000_000
+                } else if porta {
+                    rd[2 * i]
+                } else {
+                    0
+                };
+                out[2 * i] = v;
+                out[2 * i + 1] = v;
+            }
+            let antes = ua::pcm_frames() as u64;
+            ua::pcm_write(&out[..2 * n]);
+            if let Some(o) = marca {
+                MARK_T0.store((timer::counter() + (antes + o as u64) * f / taxa()).max(1), Relaxed);
+            }
+        }
+    }
+
+    fn tick_med(&mut self) {
         if ON.load(Relaxed) == 0 {
             self.phase = 0;
             unsafe { (*CONT_ST.0.get()).active = false };
@@ -492,6 +564,7 @@ impl SoakEngine {
         }
         let thr = THR.load(Relaxed) as i32;
         let mut rd = [0i32; 256];
+        let pos0 = ua::cap_pos_s();
         let n = crd(&mut rd);
         let malha = MALHA.load(Relaxed) != 0;
         for i in 0..n {
@@ -501,12 +574,14 @@ impl SoakEngine {
                 self.peak = self.peak.max(v);
             }
             if !self.det {
-                if v > thr {
+                // a marca t0 pode estar no futuro (o clique ainda na fila); acima do limiar antes dela nao e o clique
+                if v > thr && timer::counter() >= self.t0 {
                     let td = timer::counter();
                     r.tc.store(ua::CAP_LAST_PUSH.load(Relaxed), Relaxed);
                     r.td.store(td, Relaxed);
                     self.det = true;
                     self.det_at = td;
+                    self.det_pos = pos0.wrapping_add(i as u32);
                     self.lat_us = ((td - self.t0) * 1_000_000 / f) as u32;
                 }
             } else if malha && !self.det2 {
@@ -522,7 +597,7 @@ impl SoakEngine {
                     }
                 } else {
                     self.quiet_run += 1;
-                    if self.quiet_run >= 24 {
+                    if self.quiet_run as u64 >= if MALHA.load(Relaxed) == 2 { 12 } else { 24 } * taxa() / 48_000 {
                         self.armed2 = true;
                     }
                 }
