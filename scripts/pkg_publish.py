@@ -12,6 +12,8 @@ Subcomandos:
   build [--out DIR]      so gera manifest.txt/.sig em DIR (padrao out/pkg), sem rede
   verify DIR             confere assinatura e hashes de um pacote gerado (o que o Pi fara)
   publish [--dry-run]    build + envia ao R2 (credenciais em ~/.leanos/cloud.json)
+  export --www DIR       build + monta em DIR a MESMA arvore do bucket (para servir localmente, ex.: QEMU)
+Opcao global --sdroot DIR usa outra pasta no lugar de out/sdroot (testes).
 """
 import argparse, datetime, hashlib, hmac, json, os, re, sys, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
@@ -21,7 +23,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.exceptions import InvalidSignature
 
 ROOT = Path(__file__).resolve().parent.parent
-SDROOT = ROOT / "out" / "sdroot"
+SDROOT = Path(os.environ.get("LEANOS_SDROOT", ROOT / "out" / "sdroot"))  # --sdroot troca (testes)
 HOME = Path(os.environ.get("LEANOS_HOME", Path.home() / ".leanos"))
 KEY_FILE = HOME / "pkg-sign.key"
 PUB_FILE = ROOT / "cloud" / "pkg-sign.pub"
@@ -116,6 +118,20 @@ def verify(d):
     sys.exit(1 if ruins else 0)
 
 
+def export_local(a):
+    import shutil
+    num, arqs, texto, sig = build(Path(a.out))
+    www = Path(a.www)
+    (www / "blobs").mkdir(parents=True, exist_ok=True)
+    for rel, p, tam, h in arqs:
+        shutil.copyfile(p, www / "blobs" / h)
+    for pref in (f"pkg/{num:04d}", "latest"):
+        (www / pref).mkdir(parents=True, exist_ok=True)
+        (www / pref / "manifest.txt").write_bytes(texto)
+        (www / pref / "manifest.sig").write_text(sig + "\n")
+    print(f"exportado em {www}")
+
+
 # ------------------------------------------------------------------ R2 (S3 SigV4, so stdlib)
 class R2:
     def __init__(self, c):
@@ -178,10 +194,14 @@ def publish(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sdroot", help="pasta do pacote (padrao out/sdroot)")
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("keygen").set_defaults(f=keygen)
     b = sp.add_parser("build"); b.add_argument("--out", default=str(ROOT / "out" / "pkg")); b.set_defaults(f=lambda a: build(Path(a.out)))
     v = sp.add_parser("verify"); v.add_argument("dir"); v.set_defaults(f=lambda a: verify(a.dir))
+    x = sp.add_parser("export"); x.add_argument("--out", default=str(ROOT / "out" / "pkg")); x.add_argument("--www", required=True); x.set_defaults(f=export_local)
     p = sp.add_parser("publish"); p.add_argument("--out", default=str(ROOT / "out" / "pkg")); p.add_argument("--dry-run", action="store_true"); p.set_defaults(f=publish)
     a = ap.parse_args()
+    if a.sdroot:
+        SDROOT = Path(a.sdroot)
     a.f(a)

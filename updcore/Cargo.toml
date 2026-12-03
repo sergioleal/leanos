@@ -1,0 +1,11 @@
+[package]
+name = "updcore"
+version = "0.1.0"
+edition = "2024"
+
+# Nucleo da atualizacao pela nuvem (docs/UPDATE.md): SHA-256, manifesto assinado, cabecalho HTTP.
+# no_std, sem heap; testavel no PC com `cargo test --manifest-path updcore/Cargo.toml`.
+[dependencies]
+ed25519-compact = { version = "2", default-features = false }
+
+[workspace]

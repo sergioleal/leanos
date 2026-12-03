@@ -1,0 +1,7 @@
+leanos-pkg 1
+pacote 7
+commit abc1234
+data 2026-12-03T00:00:00Z
+arquivos 2
+arquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 bin/cat
+arquivo 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c 6 leanos.img

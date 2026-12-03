@@ -1,0 +1,60 @@
+# Testa o app `update` (docs/UPDATE.md, fase 2) no QEMU virt, de ponta a ponta e SEM internet nem cartao real:
+#   - monta um pacote de mentira (arquivos pequenos + 3 MB para exercitar o streaming), assina com a chave REAL do
+#     PC (~\.leanos\pkg-sign.key; a publica embutida no app e cloud\pkg-sign.pub) e exporta a arvore do bucket;
+#   - serve essa arvore em 127.0.0.1:8090 (o convidado a enxerga em 10.0.2.2:8090);
+#   - roda `update apply` no QEMU (feature demo_update) e confere a serial;
+#   - repete com um manifesto ADULTERADO (assinatura tem de recusar) e com um arquivo CORROMPIDO (hash tem de recusar).
+# Nada e gravado no cartao nem publicado.
+#   .\scripts\qemu-update-test.ps1 [-Seconds 40]
+param([int]$Seconds = 40)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$py = Join-Path $PSScriptRoot 'pkg_publish.py'
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('leanos-upd-' + (Get-Random))
+$sd = Join-Path $tmp 'sdroot'; $www = Join-Path $tmp 'www'; $outp = Join-Path $tmp 'pkg'
+New-Item -ItemType Directory -Force "$sd\bin" | Out-Null
+$rng = New-Object Random 42
+function Rand([int]$n) { $b = New-Object byte[] $n; $rng.NextBytes($b); $b }
+[IO.File]::WriteAllText("$sd\pacote.txt", "pacote #0900`ncommit: teste1`n")
+[IO.File]::WriteAllBytes("$sd\bin\hello", (Rand 5000))
+[IO.File]::WriteAllBytes("$sd\dados.bin", (Rand 3145728))
+[IO.File]::WriteAllBytes("$sd\leanos.img", (Rand 1000000))
+& python $py --sdroot $sd export --www $www --out $outp
+if ($LASTEXITCODE -ne 0) { throw 'falha ao exportar o pacote de teste (existe ~\.leanos\pkg-sign.key? rode pkg-publish.ps1 -Keygen)' }
+
+$server = Start-Process python -ArgumentList @('-I', '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', "`"$www`"") -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 1
+$bad = 0
+function Rodar([string]$titulo, [string[]]$esperado, [string[]]$proibido) {
+    Write-Host "== $titulo"
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update -Net -Seconds $Seconds | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw -ErrorAction Stop
+    foreach ($e in $esperado) {
+        if ($serial.Contains($e)) { Write-Host "  ok     $e" } else { Write-Host "  FALTA  $e"; $script:bad++ }
+    }
+    foreach ($p in $proibido) {
+        if ($serial.Contains($p)) { Write-Host "  PROIBIDO  $p"; $script:bad++ }
+    }
+    if ($serial -match 'panic') { Write-Host '  FALHA  panic'; $script:bad++ }
+    if ($bad -gt 0) { ($serial -split "`n" | Where-Object { $_ -match 'update|FALHA|OK |INFO ' } | Select-Object -Last 15) -join "`n" | Write-Host }
+}
+try {
+    Rodar 'pacote bom' @('OK assinatura: manifesto do pacote #0900', 'OK baixado bin/hello (5000 bytes)', 'OK baixado dados.bin (3145728 bytes)', 'OK baixado leanos.img (1000000 bytes)', 'RESULTADO update: pacote #0900 baixado e conferido (dry-run: nada foi gravado)') @('FALHA')
+
+    # manifesto adulterado: troca o commit; a assinatura nao pode bater
+    $m = Join-Path $www 'latest\manifest.txt'
+    [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($m) -replace 'commit teste1', 'commit hackeado'))
+    Rodar 'manifesto adulterado' @('ASSINATURA DO MANIFESTO INVALIDA') @('OK baixado', 'RESULTADO update: pacote')
+    [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($m) -replace 'commit hackeado', 'commit teste1'))
+
+    # arquivo corrompido no servidor: o hash tem de recusar 
+    $blob = Get-ChildItem (Join-Path $www 'blobs') | Where-Object { $_.Length -eq 5000 } | Select-Object -First 1
+    $b = [IO.File]::ReadAllBytes($blob.FullName); $b[100] = $b[100] -bxor 0xFF; [IO.File]::WriteAllBytes($blob.FullName, $b)
+    Rodar 'arquivo corrompido' @('FALHA bin/hello: tamanho ou SHA-256 diferente do manifesto', 'FALHA update:') @('RESULTADO update: pacote')
+} finally {
+    Stop-Process $server -Force -ErrorAction SilentlyContinue
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($bad -gt 0) { Write-Host "update: $bad verificacao(oes) falharam" -ForegroundColor Red; exit 1 }
+Write-Host 'update: tudo certo' -ForegroundColor Green

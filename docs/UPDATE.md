@@ -7,7 +7,25 @@ assinado Ed25519** + SHA-256 por arquivo; update é um app comum; A/B com tryboo
 
 ## Estado
 - Fase 1 (feita): `scripts\pkg-publish.ps1` / `pkg_publish.py` (empacota, assina, verifica, envia) e o Worker de report (`cloud\worker`).
-- Fases 2–4 (pendentes): app `update` (check/apply/report), A/B com tryboot, encadeamento reboot → testes → report.
+- Fase 2 (feita): app `update` (`check` e `apply`, esta só em **staging**, não toca o cartão) + núcleo `updcore` (SHA-256, Ed25519, manifesto, HTTP).
+- Fases 3–4 (pendentes): A/B com tryboot e troca no cartão; `update report` e o encadeamento reboot → testes → report.
+
+## App `update` (fase 2)
+```
+update check [url=host[:porta]/prefixo]                  confere a assinatura e mostra o que mudaria (novos/alterados/iguais, bytes)
+update apply [url=...] [stage=/dados/update]             baixa só o que mudou para o staging, conferindo SHA-256 enquanto grava
+update apply stage=-                                     dry-run: baixa e confere sem gravar nada
+```
+- Servidor: `url=` ou a linha `url=host[:porta]/prefixo` em `/update.cfg`. Chave pública embutida (`cloud\pkg-sign.pub`); `pub=HEX` só para testes.
+- Só aceita pacote **mais novo** que `/pacote.txt`. Manifesto com assinatura inválida, arquivo com tamanho/hash diferente, caminho
+  com `..` ou contagem errada são recusados; o arquivo ruim é descartado (nunca fica no staging).
+- Staging: `<stage>/blobs/<sha256>` (retoma o que já baixou), `manifest.txt`, `manifest.sig` e, por último, `pronto.txt`.
+- Saída em linhas `OK`/`INFO`/`FALHA`/`RESULTADO update: ...`; sai com código 1 em falha.
+- Núcleo testável no PC: `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`.
+- Teste de ponta a ponta no QEMU: `.\scripts\qemu-update-test.ps1` (pacote de mentira assinado com a chave real, servido em
+  127.0.0.1:8090; confere o pacote bom, o manifesto adulterado e o arquivo corrompido). O QEMU virt não tem disco, por isso usa `stage=-`.
+- Para o app ir ao cartão precisa estar numa tecla do estúdio D6 (`d6-leanos-app.ps1 -App update` já pôs na página Testes 3) e o
+  layout ser exportado por "Montar imagem" no painel.
 
 ## Formato no bucket
 ```

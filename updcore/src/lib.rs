@@ -1,0 +1,363 @@
+//! Nucleo da atualizacao pela nuvem (docs/UPDATE.md). `no_std`, sem heap, testavel no PC:
+//! `cargo test --manifest-path updcore/Cargo.toml`.
+//!
+//! - [`Sha256`]: hash incremental (o app confere cada arquivo baixado enquanto o grava);
+//! - [`Manifest`]: le o `manifest.txt` publicado por `scripts/pkg_publish.py`;
+//! - [`verify_manifest`]: confere a assinatura Ed25519 (chave publica embutida no app);
+//! - [`parse_head`]: cabecalho de resposta HTTP/1.x (status e Content-Length).
+#![no_std]
+
+// ------------------------------------------------------------------ SHA-256
+const K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+    0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+    0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+    0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+/// SHA-256 incremental.
+#[derive(Clone)]
+pub struct Sha256 {
+    h: [u32; 8],
+    buf: [u8; 64],
+    n: usize,
+    total: u64,
+}
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Sha256 {
+    pub const fn new() -> Self {
+        Sha256 {
+            h: [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19],
+            buf: [0; 64],
+            n: 0,
+            total: 0,
+        }
+    }
+
+    fn block(&mut self, b: &[u8; 64]) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let [mut a, mut bb, mut c, mut d, mut e, mut f, mut g, mut h] = self.h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ (!e & g);
+            let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & bb) ^ (a & c) ^ (bb & c);
+            let t2 = s0.wrapping_add(maj);
+            h = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = bb;
+            bb = a;
+            a = t1.wrapping_add(t2);
+        }
+        for (x, y) in self.h.iter_mut().zip([a, bb, c, d, e, f, g, h]) {
+            *x = x.wrapping_add(y);
+        }
+    }
+
+    pub fn update(&mut self, mut data: &[u8]) {
+        self.total += data.len() as u64;
+        if self.n > 0 {
+            let take = (64 - self.n).min(data.len());
+            self.buf[self.n..self.n + take].copy_from_slice(&data[..take]);
+            self.n += take;
+            data = &data[take..];
+            if self.n == 64 {
+                let b = self.buf;
+                self.block(&b);
+                self.n = 0;
+            }
+        }
+        while data.len() >= 64 {
+            let mut b = [0u8; 64];
+            b.copy_from_slice(&data[..64]);
+            self.block(&b);
+            data = &data[64..];
+        }
+        if !data.is_empty() {
+            self.buf[..data.len()].copy_from_slice(data);
+            self.n = data.len();
+        }
+    }
+
+    pub fn finish(mut self) -> [u8; 32] {
+        let bits = self.total * 8;
+        let mut pad = [0u8; 72];
+        pad[0] = 0x80;
+        let padlen = if self.n < 56 { 56 - self.n } else { 120 - self.n };
+        pad[padlen..padlen + 8].copy_from_slice(&bits.to_be_bytes());
+        let total = self.total;
+        self.update(&pad[..padlen + 8]);
+        self.total = total;
+        let mut out = [0u8; 32];
+        for (i, v) in self.h.iter().enumerate() {
+            out[4 * i..4 * i + 4].copy_from_slice(&v.to_be_bytes());
+        }
+        out
+    }
+}
+
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    let mut s = Sha256::new();
+    s.update(data);
+    s.finish()
+}
+
+// ------------------------------------------------------------------ hexa
+pub fn hex_decode<const N: usize>(s: &str) -> Option<[u8; N]> {
+    let s = s.trim().as_bytes();
+    if s.len() != 2 * N {
+        return None;
+    }
+    let nib = |c: u8| match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    };
+    let mut out = [0u8; N];
+    for i in 0..N {
+        out[i] = nib(s[2 * i])? << 4 | nib(s[2 * i + 1])?;
+    }
+    Some(out)
+}
+
+// ------------------------------------------------------------------ assinatura
+/// Confere a assinatura Ed25519 (`sig_hex`, 64 bytes em hexa) do texto do manifesto com a chave publica (`pub_hex`, 32 bytes).
+pub fn verify_manifest(manifest: &[u8], sig_hex: &str, pub_hex: &str) -> bool {
+    let (Some(sig), Some(pk)) = (hex_decode::<64>(sig_hex), hex_decode::<32>(pub_hex)) else {
+        return false;
+    };
+    let Ok(pk) = ed25519_compact::PublicKey::from_slice(&pk) else { return false };
+    let Ok(sig) = ed25519_compact::Signature::from_slice(&sig) else { return false };
+    pk.verify(manifest, &sig).is_ok()
+}
+
+// ------------------------------------------------------------------ manifesto
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Entry<'a> {
+    pub sha: [u8; 32],
+    pub size: u64,
+    pub path: &'a str,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Manifest<'a> {
+    text: &'a str,
+    pub pacote: u32,
+    pub commit: &'a str,
+    pub count: usize,
+}
+
+impl<'a> Manifest<'a> {
+    /// Le o cabecalho (`leanos-pkg 1`, `pacote N`, `commit X`, `arquivos N`). Confira a ASSINATURA antes de confiar no resultado.
+    pub fn parse(text: &'a str) -> Result<Self, &'static str> {
+        let mut lines = text.lines();
+        if lines.next() != Some("leanos-pkg 1") {
+            return Err("manifesto: formato desconhecido");
+        }
+        let (mut pacote, mut commit, mut count) = (None, "?", None);
+        for l in lines {
+            if let Some(v) = l.strip_prefix("pacote ") {
+                pacote = v.trim().parse().ok();
+            } else if let Some(v) = l.strip_prefix("commit ") {
+                commit = v.trim();
+            } else if let Some(v) = l.strip_prefix("arquivos ") {
+                count = v.trim().parse().ok();
+            } else if l.starts_with("arquivo ") {
+                break;
+            }
+        }
+        let m = Manifest { text, pacote: pacote.ok_or("manifesto: sem numero de pacote")?, commit, count: count.ok_or("manifesto: sem contagem")? };
+        let n = m.entries().count();
+        if n != m.count {
+            return Err("manifesto: contagem de arquivos nao confere");
+        }
+        for e in m.entries() {
+            let e = e?;
+            if !safe_path(e.path) {
+                return Err("manifesto: caminho inseguro");
+            }
+        }
+        Ok(m)
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = Result<Entry<'a>, &'static str>> + 'a {
+        self.text.lines().filter(|l| l.starts_with("arquivo ")).map(|l| {
+            let mut p = l["arquivo ".len()..].splitn(3, ' ');
+            let sha = hex_decode::<32>(p.next().ok_or("linha")?).ok_or("manifesto: hash invalido")?;
+            let size = p.next().and_then(|s| s.parse().ok()).ok_or("manifesto: tamanho invalido")?;
+            let path = p.next().ok_or("manifesto: sem caminho")?;
+            Ok(Entry { sha, size, path })
+        })
+    }
+}
+
+/// Caminho relativo seguro: sem `..`, sem barra inicial/dupla, sem `\`, sem espaco, ate 200 bytes. (O caminho do
+/// pacote e sempre minusculo no cartao, mas aceitamos o que o `sd-stage` gerar; so barramos o que escapa da pasta.)
+pub fn safe_path(p: &str) -> bool {
+    !p.is_empty()
+        && p.len() <= 200
+        && !p.starts_with('/')
+        && !p.contains("//")
+        && !p.contains('\\')
+        && !p.contains(' ')
+        && p.bytes().all(|b| (0x21..0x7f).contains(&b))
+        && p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+/// Numero do pacote em `/pacote.txt` (`pacote #0136`); 0 se nao der para ler.
+pub fn pacote_instalado(pacote_txt: &str) -> u32 {
+    pacote_txt.lines().next().and_then(|l| l.strip_prefix("pacote #")).and_then(|v| v.split(|c: char| !c.is_ascii_digit()).next()).and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// Escreve o hash em hexa minusculo em `out` (64 bytes) e devolve o texto.
+pub fn hex_encode<'b>(h: &[u8; 32], out: &'b mut [u8; 64]) -> &'b str {
+    const D: &[u8; 16] = b"0123456789abcdef";
+    for (i, b) in h.iter().enumerate() {
+        out[2 * i] = D[(b >> 4) as usize];
+        out[2 * i + 1] = D[(b & 15) as usize];
+    }
+    core::str::from_utf8(out).unwrap()
+}
+
+// ------------------------------------------------------------------ HTTP
+#[derive(Debug, PartialEq, Eq)]
+pub struct Head {
+    pub status: u16,
+    pub content_length: Option<u64>,
+    /// Posicao do primeiro byte do corpo em `buf`.
+    pub body_at: usize,
+}
+
+/// Le o cabecalho de uma resposta HTTP. `None` se `buf` ainda nao tem o fim do cabecalho (`\r\n\r\n`) ou nao e HTTP.
+pub fn parse_head(buf: &[u8]) -> Option<Head> {
+    let end = buf.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let head = core::str::from_utf8(&buf[..end]).ok()?;
+    let mut lines = head.split("\r\n");
+    let first = lines.next()?;
+    let mut p = first.split(' ');
+    if !p.next()?.starts_with("HTTP/1.") {
+        return None;
+    }
+    let status = p.next()?.parse().ok()?;
+    let mut content_length = None;
+    for l in lines {
+        if let Some((k, v)) = l.split_once(':') {
+            if k.eq_ignore_ascii_case("content-length") {
+                content_length = v.trim().parse().ok();
+            }
+        }
+    }
+    Some(Head { status, content_length, body_at: end + 4 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hexs(h: [u8; 32]) -> std::string::String {
+        let mut b = [0u8; 64];
+        std::string::String::from(hex_encode(&h, &mut b))
+    }
+    extern crate std;
+
+    #[test]
+    fn sha256_vetores() {
+        assert_eq!(hexs(sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        assert_eq!(hexs(sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            hexs(sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+    }
+
+    #[test]
+    fn sha256_incremental_igual_ao_inteiro() {
+        let dados: std::vec::Vec<u8> = (0..1000u32).map(|i| (i * 7 + 3) as u8).collect();
+        let inteiro = sha256(&dados);
+        for passo in [1usize, 3, 55, 56, 63, 64, 65, 200] {
+            let mut s = Sha256::new();
+            for c in dados.chunks(passo) {
+                s.update(c);
+            }
+            assert_eq!(s.finish(), inteiro, "passo {passo}");
+        }
+        // um milhao de 'a' (vetor padrao)
+        let mut s = Sha256::new();
+        for _ in 0..10000 {
+            s.update(&[b'a'; 100]);
+        }
+        assert_eq!(hexs(s.finish()), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    }
+
+    const MAN: &str = include_str!("../tests/fixture/manifest.txt");
+    const SIG: &str = include_str!("../tests/fixture/manifest.sig");
+    const PUB: &str = include_str!("../tests/fixture/pub.txt");
+
+    #[test]
+    fn manifesto_assinado_confere_e_adulterado_nao() {
+        assert!(verify_manifest(MAN.as_bytes(), SIG, PUB));
+        let mut ruim = std::string::String::from(MAN);
+        ruim = ruim.replace("pacote 7", "pacote 8");
+        assert!(!verify_manifest(ruim.as_bytes(), SIG, PUB));
+        assert!(!verify_manifest(MAN.as_bytes(), &SIG.replace('a', "b"), PUB));
+        assert!(!verify_manifest(MAN.as_bytes(), SIG, "00"));
+    }
+
+    #[test]
+    fn manifesto_le_os_arquivos() {
+        let m = Manifest::parse(MAN).unwrap();
+        assert_eq!(m.pacote, 7);
+        assert_eq!(m.count, 2);
+        let v: std::vec::Vec<_> = m.entries().map(|e| e.unwrap()).collect();
+        assert_eq!(v[0].path, "bin/cat");
+        assert_eq!(v[0].size, 3);
+        assert_eq!(v[0].sha, sha256(b"abc"));
+        assert_eq!(v[1].path, "leanos.img");
+    }
+
+    #[test]
+    fn caminhos_inseguros() {
+        for p in ["../x", "/etc/x", "a//b", "a/../b", "a\\b", "a b", "", "a/", "./a"] {
+            assert!(!safe_path(p), "{p}");
+        }
+        assert!(safe_path("bin/cat") && safe_path("testes/rig_dsp_ganho/teste.sh") && safe_path("leanos.img"));
+        let ruim = "leanos-pkg 1\npacote 1\ncommit x\narquivos 1\narquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 ../fora\n";
+        assert!(Manifest::parse(ruim).is_err());
+        let contagem = "leanos-pkg 1\npacote 1\ncommit x\narquivos 2\narquivo ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad 3 a\n";
+        assert!(Manifest::parse(contagem).is_err());
+    }
+
+    #[test]
+    fn pacote_e_http() {
+        assert_eq!(pacote_instalado("pacote #0136\nmontado: x"), 136);
+        assert_eq!(pacote_instalado("pacote #TESTE commit abc"), 0);
+        assert_eq!(pacote_instalado(""), 0);
+        let r = b"HTTP/1.0 200 OK\r\nServer: x\r\ncontent-length: 12\r\n\r\nhello";
+        assert_eq!(parse_head(r), Some(Head { status: 200, content_length: Some(12), body_at: r.len() - 5 }));
+        assert_eq!(parse_head(b"HTTP/1.1 404 Not Found\r\n\r\n").unwrap().status, 404);
+        assert_eq!(parse_head(b"HTTP/1.0 200 OK\r\nContent-Le"), None);
+        assert_eq!(parse_head(b"SSH-2.0-x\r\n\r\n"), None);
+    }
+}
