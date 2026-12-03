@@ -261,7 +261,7 @@ O round trip de um fluxo recem-iniciado cai num de varios patamares em passos de
 
 - **Vigia:** o `vivo` arma uma thread vigia. Se o laço não terminar em `secs + 8` s (ele travou), o vigia grava `resultado.txt` com
   `FALHA vivo_travou` (fase em que parou: 0 início, 1 pacote carregado, 2 rig ligado, 3 no laço, 4 laço terminado; blocos feitos e perdas),
-  devolve o modo de baixa latência e encerra o programa. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
+  devolve o modo de baixa latência e encerra o programa. Cada fase tem o seu prazo: fases 0-2 (carga, settle, ligar o rig) 120 s desde o início; laço `secs + 8` s desde a ENTRADA no laço; fim 10 s. (Antes o prazo do laço contava desde o início do vivo: o settle de uso, que leva 8 s no QEMU e até ~30 s com reinícios do fluxo, gerou um falso `vivo_travou` no #0152, com o laço ainda rodando: 5860 blocos = 7,8 s de laço.) O resultado traz `vivo_tempos` (antes do laço x laço), `vivo_nucleos`, `vivo_clip` e, se o vigia disparar, `vigia_laco` (heartbeat) e `kernel_audio`. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
   `trava=teste` prende o laço de propósito (só para testar o vigia).
 - **Teste no QEMU (aparelho de áudio falso):** `.\scripts\qemu-vivo-pb-test.ps1 [-Secs 10] [-Trava]` toca o `/pb` com os modelos locais de
   `sdcardiles\pb` e confere que o vivo termina sozinho e grava o resultado (`-Trava` confere o vigia). No QEMU o custo por bloco não vale

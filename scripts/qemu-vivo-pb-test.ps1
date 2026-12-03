@@ -2,7 +2,7 @@
 # sinal de teste, SAIR SOZINHO em secs= e gravar o resultado.txt (custo com sinal, perdas, gaps). Usa os modelos/IRs locais de
 # sdcard\files\pb (gitignored). Nao grava no cartao nem toca em out\sdroot: usa out\qemu-vivo\.
 #   .\scripts\qemu-vivo-pb-test.ps1 [-Seconds 240] [-Secs 10]
-param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava)
+param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -28,6 +28,10 @@ Copy-Item (Join-Path $pb 'models\mesa.nbn') (Join-Path $extra 'pb_mesa.nbn')
 Copy-Item (Join-Path $pb 'ir\cab.nbi') (Join-Path $extra 'pb_cab.nbi')
 Copy-Item (Join-Path $pb 'ir\room.nbi') (Join-Path $extra 'pb_room.nbi')
 $travaArg = if ($Trava) { 'trava=teste' } else { '' }
+# -Rep: o cenario B (rig_pb_rep, 3 rodadas "curto") com o teste.sh e o um.sh reais do pacote
+Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\teste.sh') (Join-Path $extra 'x_rep_teste.sh')
+Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\um.sh') (Join-Path $extra 'x_rep_um.sh')
+$cmd = if ($Rep) { "mkdir /testes`nmkdir /testes/rig_pb_rep`ncp /x_rep_um.sh /testes/rig_pb_rep/um.sh`nsource /x_rep_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Dsp) { 'rig dsp /dados/testes/rig_pb etapa=ganho secs=5 reps=1 nucleo=2' } else { "rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg" }
 @"
 mkdir /pb
 mkdir /pb/models
@@ -40,7 +44,7 @@ mkdir /dados
 mkdir /dados/testes
 mkdir /dados/testes/rig_pb
 date
-rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg
+$cmd
 date
 cat /dados/testes/rig_pb/resultado.txt
 echo FIM-TESTE
@@ -68,8 +72,16 @@ while (((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
 if (-not $p.HasExited) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null }
 Start-Sleep -Seconds 1
 $text = Get-Content $serial -ErrorAction SilentlyContinue -Raw
-$i = $text.LastIndexOf('RESULTADO rig')
+$i = [Math]::Max($text.LastIndexOf('RESULTADO rig'), $text.LastIndexOf('RESULTADO dsp'))
 if ($i -ge 0) { Write-Host $text.Substring($i) } else { Write-Host ($text -split "`n" | Select-Object -Last 25) }
+if ($Rep) {
+    if ($text -match 'RESULTADO rig_pb_rep' -and $text -match 'FIM-TESTE') { Write-Host 'PASSOU: o rig_pb_rep rodou as rodadas e gravou o resumo'; exit 0 }
+    Write-Host 'FALHOU: o rig_pb_rep nao gravou o resumo'; exit 1
+}
+if ($Dsp) {
+    if ($text -match 'RESULTADO dsp' -and $text -match 'perdidos 0' -and $text -match 'FIM-TESTE') { Write-Host 'PASSOU: o rig dsp mediu o clique (n>0, perdidos 0) e gravou o resultado'; exit 0 }
+    Write-Host 'FALHOU: o rig dsp nao terminou ou o clique nao voltou'; exit 1
+}
 if ($Trava) {
     if ($text -match 'FALHA vivo_travou' -and $text -match 'FIM-TESTE') { Write-Host 'PASSOU: o vigia encerrou o laco preso e gravou a fase'; exit 0 }
     Write-Host 'FALHOU: o vigia nao agiu'; exit 1

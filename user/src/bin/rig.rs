@@ -424,6 +424,9 @@ struct Rig {
     /// e medida (`pre_peak`, antes do mudo) para provar que o DSP rodou sobre sinal de verdade.
     inject: bool,
     pre_peak: f32,
+    /// Amostras de saida acima de 0 dBFS (|x| > 1, ANTES do corte duro de `to_i24`) e total de amostras: o `vivo` as informa (`vivo_clip`).
+    clip: u64,
+    out_samples: u64,
     /// Presets de parametros por board: (board, plugin, k-esima instancia, parametro, valor). Gravados em
     /// `<pacote>/presets.txt` no maximo 1x por segundo e reaplicados ao ligar.
     presets: Vec<(usize, String, u8, String, f32)>,
@@ -480,6 +483,8 @@ impl Rig {
             demo: test_signal(blk() * 109),
             inject: false,
             pre_peak: 0.0,
+            clip: 0,
+            out_samples: 0,
             presets: Vec::new(),
             presets_dirty_ms: 0,
         }
@@ -713,6 +718,7 @@ impl Rig {
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
         println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / 48000.0);
+        println!("clip (acima de 0 dBFS, antes do corte): {} de {} amostras   pico da cadeia {:.2}", self.clip, self.out_samples, self.pre_peak);
         println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_us == 0 { "58 ms (normal)".to_string() } else { format!("{:.3} ms{}", (self.lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if self.lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { "" }) });
         println!();
         for (i, b) in self.boards.iter().enumerate() {
@@ -786,8 +792,11 @@ impl App for Rig {
                 break;
             }
         }
+        WD_WHERE.store(20, Ordering::Relaxed);
         self.midi_poll();
+        WD_WHERE.store(21, Ordering::Relaxed);
         self.draw();
+        WD_WHERE.store(22, Ordering::Relaxed);
         true
     }
 }
@@ -818,10 +827,12 @@ impl Rig {
     /// Uma passada: le a captura, processa os blocos completos e escreve a saida. `true` se fez algo.
     fn pump(&mut self) -> bool {
         let mut did = false;
+        WD_WHERE.store(11, Ordering::Relaxed);
         if self.inject {
             self.demo_feed(); // fonte=teste: o sinal vem do gerador interno, no ritmo de 48 kHz; a captura so e descartada
         }
         // Entrada: quadros (L, R) -> o canal escolhido do pacote.
+        WD_WHERE.store(10, Ordering::Relaxed);
         let use_right = self.pkg.input == 2;
         loop {
             match ulib::capture::read(&mut self.rd) {
@@ -852,12 +863,17 @@ impl Rig {
         // Blocos completos: cadeia -> saida.
         while self.inq.len() >= blk() {
             let mut x: Vec<f32> = self.inq.drain(..blk()).collect();
+            WD_WHERE.store(12, Ordering::Relaxed);
             self.in_gain.process(&mut x);
             self.process_block(&x);
+            WD_WHERE.store(13, Ordering::Relaxed);
             self.master.process(&mut self.o_new);
             for k in 0..blk() {
-                self.pre_peak = self.pre_peak.max(self.o_new[k].abs());
+                let a = self.o_new[k].abs();
+                self.pre_peak = self.pre_peak.max(a);
+                self.clip += (a > 1.0) as u64;
             }
+            self.out_samples += blk() as u64;
             if self.mute {
                 self.o_new.fill(0.0);
             }
@@ -873,6 +889,7 @@ impl Rig {
             }
             did = true;
         }
+        WD_WHERE.store(14, Ordering::Relaxed);
         did
     }
 }
@@ -1559,17 +1576,38 @@ fn num_after_s(text: &str, key: &str) -> u64 {
 static WD_PHASE: AtomicUsize = AtomicUsize::new(0);
 static WD_BLOCKS: AtomicUsize = AtomicUsize::new(0);
 static WD_LOST: AtomicUsize = AtomicUsize::new(0);
+// Onde o laco esta (para o relatorio do vigia): 10 ler captura, 11 gerador, 12 cadeia, 13 saida, 14 fim do pump, 20 MIDI, 21 tela, 22 voltou
+static WD_WHERE: AtomicUsize = AtomicUsize::new(0);
+// heartbeat do laco principal: voltas, instante (ms) da ultima volta e mascara dos nucleos em que rodou
+static WD_T3: AtomicUsize = AtomicUsize::new(0); // instante (ms) em que o laco comecou
+static WD_T0: AtomicUsize = AtomicUsize::new(0); // instante (ms) em que o vivo comecou
+static WD_ITER: AtomicUsize = AtomicUsize::new(0);
+static WD_LASTMS: AtomicUsize = AtomicUsize::new(0);
+static WD_CORES: AtomicUsize = AtomicUsize::new(0);
 static WD_SECS: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT_LEN: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT: [core::sync::atomic::AtomicU8; 128] = [const { core::sync::atomic::AtomicU8::new(0) }; 128];
 static WD_STACK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
 
 fn vivo_vigia(_: usize) {
+    // Cada fase tem o SEU prazo (o settle de uso antes do laco pode levar 30 s com reinicios do fluxo: contar o prazo do laco desde o
+    // inicio do vivo gerou falso "travou" no #0152, com o laco ainda rodando: 5860 blocos = 7,8 s de laco, 28 s desde o inicio).
+    //   fases 0-2 (carga, settle, ligar o rig): 120 s desde o inicio; fase 3 (laco): secs + 8 s desde a entrada no laco; fase 4: 10 s.
     let t0 = ulib::uptime_ms();
-    let limit_ms = (WD_SECS.load(Ordering::Relaxed) as u64 + 8) * 1000;
-    while ulib::uptime_ms() - t0 < limit_ms {
-        if WD_PHASE.load(Ordering::Relaxed) >= 5 {
+    let secs = WD_SECS.load(Ordering::Relaxed) as u64;
+    loop {
+        let ph = WD_PHASE.load(Ordering::Relaxed);
+        if ph >= 5 {
             return; // terminou normalmente
+        }
+        let now = ulib::uptime_ms();
+        let estourou = match ph {
+            3 => now.saturating_sub(WD_T3.load(Ordering::Relaxed) as u64) > (secs + 8) * 1000,
+            4 => now.saturating_sub(WD_T3.load(Ordering::Relaxed) as u64) > (secs + 18) * 1000,
+            _ => now - t0 > 120_000,
+        };
+        if estourou {
+            break;
         }
         ulib::sleep(250);
     }
@@ -1579,17 +1617,38 @@ fn vivo_vigia(_: usize) {
     let n = WD_OUT_LEN.load(Ordering::Relaxed).min(128);
     let bytes: Vec<u8> = WD_OUT[..n].iter().map(|b| b.load(Ordering::Relaxed)).collect();
     let out = String::from_utf8(bytes).unwrap_or_else(|_| String::from("/dados/testes/rig"));
-    let text = format!(
+    let mut text = format!(
         "RESULTADO rig FALHA 0/1
-FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco, 4 laco terminado), blocos {}, perdas {}
+FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco, 4 laco terminado), local {} (10 ler captura, 11 gerador, 12 cadeia, 13 saida, 14 fim do pump, 20 MIDI, 21 tela, 22 voltou ao laco), blocos {}, perdas {}
 ",
         WD_SECS.load(Ordering::Relaxed) + 8,
         WD_PHASE.load(Ordering::Relaxed),
+        WD_WHERE.load(Ordering::Relaxed),
         WD_BLOCKS.load(Ordering::Relaxed),
         WD_LOST.load(Ordering::Relaxed)
     );
+    // heartbeat do laco: quando foi a ultima volta (ms desde o inicio do laco), quantas voltas, em que nucleos rodou
+    let beat = format!(
+        "INFO vigia_laco: ultima volta do laco ha {} ms (voltas {}, ultimo bloco {}, nucleos vistos {:#06b}); thread vigia no nucleo {}\n",
+        ulib::uptime_ms().saturating_sub(WD_LASTMS.load(Ordering::Relaxed) as u64),
+        WD_ITER.load(Ordering::Relaxed),
+        WD_BLOCKS.load(Ordering::Relaxed),
+        WD_CORES.load(Ordering::Relaxed),
+        ulib::cpu()
+    );
+    text.push_str(&beat);
+    // 1) grava ja o essencial (se o audio_info abaixo prender numa trava do kernel, isto fica)
     let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
+    // 2) acrescenta o estado do kernel (filas, travas, operacoes pendentes, intervalos da thread de audio)
+    let mut ib = vec![0u8; 2048];
+    let info = ulib::audio_info(&mut ib).to_string();
+    for l in info.lines().take(40) {
+        text.push_str("INFO kernel_audio: ");
+        text.push_str(l.trim());
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
     ulib::audio_latency(0); // o laco preso nao chamou on_exit: devolve o modo de baixa latencia do kernel
     ulib::exit(0);
 }
@@ -1638,6 +1697,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_OUT_LEN.store(ol, Ordering::Relaxed);
     WD_SECS.store(secs as usize, Ordering::Relaxed);
     WD_PHASE.store(0, Ordering::Relaxed);
+    WD_T0.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
     let _ = ulib::thread::spawn(&WD_STACK, vivo_vigia, 0);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
@@ -1718,6 +1778,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         }
     }
     let t0 = ulib::uptime_ms();
+    WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
     WD_PHASE.store(3, Ordering::Relaxed);
     let trava = extra.iter().any(|a| a == "trava=teste"); // so para testar o vigia: o laco prende depois de 3 s
     while ulib::uptime_ms() - t0 < secs * 1000 {
@@ -1729,12 +1790,18 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         }
         WD_BLOCKS.store(rig.tot_blocks as usize, Ordering::Relaxed);
         WD_LOST.store((rig.lost_in + rig.lost_out) as usize, Ordering::Relaxed);
+        let it = WD_ITER.fetch_add(1, Ordering::Relaxed);
+        WD_LASTMS.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
+        if it % 64 == 0 {
+            WD_CORES.fetch_or(1 << (ulib::cpu().min(7) as usize), Ordering::Relaxed);
+        }
     }
     WD_PHASE.store(4, Ordering::Relaxed);
     // le o estado ANTES de sair (on_exit zera o modo e as estatisticas da thread de audio)
     let after = ulib::audio_info(&mut ib).to_string();
     let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
     let pre_peak = rig.pre_peak;
+    let (clip, out_samples) = (rig.clip, rig.out_samples);
     rig.on_exit();
     for p in pids {
         if p != 0 {
@@ -1758,6 +1825,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         res.info("vivo_pico_cadeia", &format!("{pre_peak:.4} ({:.1} dBFS)", ulib::audio::dbfs((pre_peak * 8_388_607.0) as u32)));
         res.check("vivo_custo_com_sinal", avg_us > 5.0, &format!("custo medio {avg_us:.1} us: baixo demais para NAM/IR rodando de verdade"));
     }
+    res.info("vivo_clip", &format!("{clip} de {out_samples} amostras de saida acima de 0 dBFS antes do corte duro (pico da cadeia {pre_peak:.3}{}); a saida fisica satura nelas, sem limitador", if clip == 0 { ", sem saturacao" } else { "" }));
+    res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
+    res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
@@ -2967,50 +3037,43 @@ fn segmento_dsp(secs: u64, arg: u32, mut inst: Option<&mut Instance>, h: &mut Hi
     ulib::audio_soak_ctl(0, 200);
     let f = tick_freq();
     let b = blk();
-    let mut rd = [0i32; 1024];
-    while let Some(n) = ulib::capture::read(&mut rd) {
-        if n == 0 {
-            break;
-        }
-    }
-    let mut inq: Vec<f32> = Vec::with_capacity(b * 64);
+    // ATENCAO: este laco NAO le a captura (`capture::read`): o motor do soak (clique alinhado, nucleo 3) consome a MESMA fila de captura
+    // e, se o laco de usuario a esvaziasse, o clique nunca seria detectado (n=0, tudo "perdido"). O sinal vem do gerador interno, no ritmo
+    // de 48 kHz (um bloco a cada b/48000 s), e o que se mede e o custo por bloco e o efeito do laco no round trip do kernel.
+    let sig = test_signal(b * 64);
     let mut x = vec![0f32; b];
     let mut y = vec![0f32; b];
-    let mut lost_in = 0u64;
+    let per = (f * b as u64 / 48_000).max(1);
     let fim = ticks() + secs * f;
+    let mut next = ticks();
+    let mut k = 0usize;
     let mut voltas = 0u32;
+    *cores |= 1 << (ulib::cpu().min(7) as u32);
     while ticks() < fim {
         voltas = voltas.wrapping_add(1);
-        if voltas % 2048 == 1 {
+        if voltas % 4096 == 1 {
             *cores |= 1 << (ulib::cpu().min(7) as u32);
         }
-        match ulib::capture::read(&mut rd) {
-            Some(n) if n > 0 => {
-                for k in 0..n {
-                    if inq.len() < b * 64 {
-                        inq.push(rd[2 * k] as f32 / 8_388_608.0);
-                    } else {
-                        lost_in += 1;
-                    }
-                }
-            }
-            _ => core::hint::spin_loop(),
+        if ticks() < next {
+            core::hint::spin_loop();
+            continue;
         }
-        while inq.len() >= b {
-            x.copy_from_slice(&inq[..b]);
-            inq.drain(..b);
-            let t0 = ticks();
-            match inst.as_mut() {
-                Some(i) => {
-                    i.process(&x, &mut y).unwrap();
-                }
-                None => y.copy_from_slice(&x),
+        next += per;
+        let off = (k % 64) * b;
+        k += 1;
+        x.copy_from_slice(&sig[off..off + b]);
+        let t0 = ticks();
+        match inst.as_mut() {
+            Some(i) => {
+                i.process(&x, &mut y).unwrap();
             }
-            let dt = ticks().wrapping_sub(t0);
-            core::hint::black_box(&y);
-            h.add(dt, f);
+            None => y.copy_from_slice(&x),
         }
+        let dt = ticks().wrapping_sub(t0);
+        core::hint::black_box(&y);
+        h.add(dt, f);
     }
+    let lost_in = 0u64;
     let mut sb = vec![0u8; 1024];
     let all = ulib::audio_soak_text(3, &mut sb).to_string();
     ulib::audio_soak_ctl(1, 0);
@@ -3040,7 +3103,9 @@ fn dsp(out: &str, extra: &[String]) {
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
     let finish = |res: Res| {
-        let mut text = String::from("RESULTADO dsp OK 0/0\n");
+        // veredito CALCULADO dos checks (regra da infraestrutura: zero cliques = FALHA, nunca OK)
+        let verdict = if res.total == 0 || res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
+        let mut text = format!("RESULTADO dsp {verdict} {}/{}\n", res.pass, res.total);
         for l in &res.lines {
             text.push_str(l);
             text.push('\n');
@@ -3095,10 +3160,10 @@ fn dsp(out: &str, extra: &[String]) {
     }
     let arg = 125 | ulib::audio::LATE_FLAG;
     let cfg = format!(
-        "etapa {etapa}{}; {reps} repeticoes de {secs} s por lado (puro, etapa, puro, etapa...); bloco {block} amostras = {:.3} ms; laco de usuario no nucleo {}; memoria da etapa {memoria} bytes; soak alinhado no nucleo 3",
+        "etapa {etapa}{}; {reps} repeticoes de {secs} s por lado (puro, etapa, puro, etapa...); bloco {block} amostras = {:.3} ms; laco de usuario {}; memoria da etapa {memoria} bytes; soak alinhado no nucleo 3 (core de audio exclusivo)",
         if etapa == "ganho" { format!(" ({ganho_db} dB)") } else { String::new() },
         block as f32 / 48.0,
-        if nucleo == 2 { "reservado (rt, nucleo 2)" } else { "geral (nucleos 0/1, sem reserva)" }
+        if nucleo == 2 { "rt (rt() pedido; com o core 3 fixado ao audio a reserva dos cores 2/3 nao vale: o laco roda nos cores 0-2)" } else { "geral (sem rt, cores 0-2)" }
     );
     println!("rig dsp: {cfg}");
     res.info("dsp_config", &cfg);
@@ -3128,6 +3193,8 @@ fn dsp(out: &str, extra: &[String]) {
             );
             println!("{l}");
             res.info("dsp_seg", &l);
+            // regra: zero cliques detectados = medida INVALIDA (FALHA, nunca OK); cliques perdidos tambem
+            res.check(&format!("dsp_clique_rep{r}_{nome}"), cn > 0 && lost == 0, &format!("cliques detectados {cn}, perdidos {lost}: medida do round trip INVALIDA"));
             cores_tot |= cores;
             if lado == 0 {
                 h_puro.merge(&h);
@@ -3148,21 +3215,28 @@ fn dsp(out: &str, extra: &[String]) {
     ulib::rt(false);
     let med = |v: &mut Vec<u64>| {
         v.sort_unstable();
-        if v.is_empty() { 0 } else { v[v.len() / 2] }
+        if v.is_empty() { None } else { Some(v[v.len() / 2]) }
     };
     let (mp, me) = (med(&mut lat_puro), med(&mut lat_etapa));
-    let l = format!("RESUMO puro: latencia p50 (mediana das repeticoes) {mp} us {:?}; custo por bloco (so copia): {}; perdas+erros+underruns {perd_puro}", lat_puro, h_puro.texto(f));
+    // ausencia de medicao = N/A, nunca 0; valor MEDIDO separado do CALCULADO
+    let na = |v: Option<u64>| v.map_or(String::from("N/A (nenhum clique detectado)"), |x| format!("{x} us"));
+    let l = format!("RESUMO puro: latencia p50 MEDIDA (mediana das repeticoes) {} {:?}; custo por bloco MEDIDO (so copia): {}; perdas+erros+underruns {perd_puro}", na(mp), lat_puro, h_puro.texto(f));
     println!("{l}");
     res.info("dsp_resumo", &l);
-    let l = format!("RESUMO {etapa}: latencia p50 (mediana) {me} us {:?}; custo por bloco: {}; perdas+erros+underruns {perd_etapa}", lat_etapa, h_etapa.texto(f));
+    let l = format!("RESUMO {etapa}: latencia p50 MEDIDA (mediana) {} {:?}; custo por bloco MEDIDO: {}; perdas+erros+underruns {perd_etapa}", na(me), lat_etapa, h_etapa.texto(f));
     println!("{l}");
     res.info("dsp_resumo", &l);
     let custo_p99 = h_etapa.pct(0.99);
     let custo_max = h_etapa.max_us(f);
     let janela = block as f64 * 1e6 / 48_000.0;
+    let l = match (mp, me) {
+        (Some(a), Some(b)) => format!("ACRESCIMO de latencia MEDIDO no round trip (etapa - puro): {} us", b as i64 - a as i64),
+        _ => String::from("ACRESCIMO de latencia MEDIDO no round trip (etapa - puro): N/A (falta clique detectado em puro ou na etapa)"),
+    };
+    println!("{l}");
+    res.info("dsp_acrescimo_medido", &l);
     let l = format!(
-        "ACRESCIMO de latencia: medido no round trip (etapa - puro) {} us; calculado = coleta do bloco {janela:.1} us + custo P99 {custo_p99:.2} us = {:.1} us (pior caso com o maximo {custo_max:.2} us: {:.1} us); o custo P99 ocupa {:.1}% da janela de {janela:.1} us do bloco ({}), maximo {:.1}%",
-        me as i64 - mp as i64,
+        "ACRESCIMO de latencia CALCULADO (nao medido) = coleta do bloco {janela:.1} us + custo P99 {custo_p99:.2} us = {:.1} us (pior caso com o maximo {custo_max:.2} us: {:.1} us); o custo P99 ocupa {:.1}% da janela de {janela:.1} us do bloco ({}), maximo {:.1}%",
         janela + custo_p99,
         janela + custo_max,
         100.0 * custo_p99 / janela,
@@ -3170,10 +3244,13 @@ fn dsp(out: &str, extra: &[String]) {
         100.0 * custo_max / janela
     );
     println!("{l}");
-    res.info("dsp_acrescimo", &l);
+    res.info("dsp_acrescimo_calculado", &l);
     let l = format!("nucleos em que o laco rodou (mascara de bits, 1 = nucleo 0): {:#06b}; o soak/transporte roda no nucleo 3", cores_tot);
     println!("{l}");
     res.info("dsp_nucleos", &l);
+    // nucleo configurado x efetivo: o core 3 e exclusivo do audio (nao pode aparecer) e o laco tem de ter sido visto em algum core
+    res.check("dsp_nucleo_efetivo", cores_tot & 0b1000 == 0 && cores_tot != 0, &format!("mascara de nucleos vista {:#06b}: o laco nao pode rodar no core 3 (exclusivo do audio)", cores_tot));
+    res.info("dsp_nucleo_explicacao", "pedir nucleo=2 NAO fixa o laco no core 2: com a thread de audio fixada no core 3 o escalonador deixa os demais processos (rt ou nao) nos cores 0-2 (src/task/mod.rs, pin_live); a mascara acima diz onde o laco foi visto");
     finish(res);
 }
 
