@@ -3230,8 +3230,8 @@ fn dsp(out: &str, extra: &[String]) {
     let custo_max = h_etapa.max_us(f);
     let janela = block as f64 * 1e6 / 48_000.0;
     let l = match (mp, me) {
-        (Some(a), Some(b)) => format!("ACRESCIMO de latencia MEDIDO no round trip (etapa - puro): {} us", b as i64 - a as i64),
-        _ => String::from("ACRESCIMO de latencia MEDIDO no round trip (etapa - puro): N/A (falta clique detectado em puro ou na etapa)"),
+        (Some(a), Some(b)) => format!("DIFERENCA MEDIDA do round trip so de transporte (etapa - puro; o clique do kernel NAO passa pela cadeia, entao NAO e latencia de DSP): {} us", b as i64 - a as i64),
+        _ => String::from("DIFERENCA MEDIDA do round trip so de transporte (sem a cadeia na malha, nao e latencia de DSP): N/A (falta clique detectado em puro ou na etapa)"),
     };
     println!("{l}");
     res.info("dsp_acrescimo_medido", &l);
