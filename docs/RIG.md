@@ -245,6 +245,6 @@ só no cartão dele: `models\` e `sdcard\files\pb\` estão no `.gitignore` e **n
 ## 10. Teste do pacote do PluginBoard (`/pb`)
 
 - `rig selftest` já valida o `/pb` sem som (pacote, boards, custo por bloco; rodada do pacote #0057: 90,5 µs médio e 170 µs no pior caso).
-- `rig vivo <pasta> pb [secs=20]` toca o `/pb` ao vivo no loopback Main 1 → entrada 1 e conta perdas, erros e underruns. Cuidado: com o
+- `rig vivo <pasta> pb [fonte=teste] [secs=20]` toca o `/pb` ao vivo e conta perdas, erros e underruns. `fonte=teste` injeta um sinal de teste (-20 dBFS) na cadeia e deixa a saída muda (no loopback ninguém injeta sinal; sem isso a cadeia roda sobre silêncio). Sem a fonte, com o
   cabo de loopback o `rig` escreve na saída; board com ganho acima de 0 dB realimenta. A linha de plano é `rig_pb`
-  (`sdcard/files/testes/rig_pb/teste.sh`, que chama `rig vivo pb secs=20`).
+  (`sdcard/files/testes/rig_pb/teste.sh`, que chama `rig vivo pb fonte=teste secs=20`).

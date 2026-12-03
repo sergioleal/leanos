@@ -420,6 +420,10 @@ struct Rig {
     demo_last: u64,
     demo_pos: usize,
     demo: Vec<f32>,
+    /// `vivo fonte=teste`: o sinal de teste (serra + ruido, ~-20 dBFS) entra na cadeia no lugar da captura, e a saida da cadeia
+    /// e medida (`pre_peak`, antes do mudo) para provar que o DSP rodou sobre sinal de verdade.
+    inject: bool,
+    pre_peak: f32,
     /// Presets de parametros por board: (board, plugin, k-esima instancia, parametro, valor). Gravados em
     /// `<pacote>/presets.txt` no maximo 1x por segundo e reaplicados ao ligar.
     presets: Vec<(usize, String, u8, String, f32)>,
@@ -474,6 +478,8 @@ impl Rig {
             demo_last: 0,
             demo_pos: 0,
             demo: test_signal(blk() * 109),
+            inject: false,
+            pre_peak: 0.0,
             presets: Vec::new(),
             presets_dirty_ms: 0,
         }
@@ -800,7 +806,7 @@ impl Rig {
         }
         self.demo_last = self.demo_last.wrapping_add(n as u64 * self.f / 48_000);
         for _ in 0..n.min(blk() * 4) {
-            let v = self.demo[self.demo_pos];
+            let v = if self.inject { self.demo[self.demo_pos] * 0.3 } else { self.demo[self.demo_pos] };
             self.demo_pos = (self.demo_pos + 1) % self.demo.len();
             self.peak_in = self.peak_in.max(v.abs());
             if self.inq.len() < blk() * 64 {
@@ -812,13 +818,16 @@ impl Rig {
     /// Uma passada: le a captura, processa os blocos completos e escreve a saida. `true` se fez algo.
     fn pump(&mut self) -> bool {
         let mut did = false;
+        if self.inject {
+            self.demo_feed(); // fonte=teste: o sinal vem do gerador interno, no ritmo de 48 kHz; a captura so e descartada
+        }
         // Entrada: quadros (L, R) -> o canal escolhido do pacote.
         let use_right = self.pkg.input == 2;
         loop {
             match ulib::capture::read(&mut self.rd) {
                 Some(n) if n > 0 => {
                     self.has_input = true;
-                    for k in 0..n {
+                    for k in 0..if self.inject { 0 } else { n } {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
                         self.peak_in = self.peak_in.max(v.abs());
                         if self.inq.len() < blk() * 64 {
@@ -846,6 +855,9 @@ impl Rig {
             self.in_gain.process(&mut x);
             self.process_block(&x);
             self.master.process(&mut self.o_new);
+            for k in 0..blk() {
+                self.pre_peak = self.pre_peak.max(self.o_new[k].abs());
+            }
             if self.mute {
                 self.o_new.fill(0.0);
             }
@@ -1594,6 +1606,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     let mut rig = Rig::new(&dir, l, lat_us);
     rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    // `fonte=teste`: injeta o sinal de teste (-20 dBFS) na cadeia e deixa a SAIDA MUDA (sem ruido nem realimentacao no loopback)
+    let fonte_teste = extra.iter().any(|a| a == "fonte=teste");
+    if fonte_teste {
+        rig.inject = true;
+        rig.mute = true;
+    }
     let carga = extra.iter().any(|a| a == "carga");
     let mut pids = [0u64; 2];
     if carga {
@@ -1615,6 +1633,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     // le o estado ANTES de sair (on_exit zera o modo e as estatisticas da thread de audio)
     let after = ulib::audio_info(&mut ib).to_string();
     let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
+    let pre_peak = rig.pre_peak;
     rig.on_exit();
     for p in pids {
         if p != 0 {
@@ -1631,6 +1650,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let lat_txt = if lat_us == 0 { "58 ms normal".to_string() } else { format!("{:.3} ms{}", (lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { " atual" }) };
     res.info("vivo_config", &format!("{secs} s, pacote {dir}, bloco {} amostras, adiantamento {lat_txt}{}", blk(), if carga { ", com 2 processos de carga" } else { "" }));
     res.info("vivo_custo", &format!("{blocks} blocos, medio {avg_us:.1} us ({:.1}% do bloco), pior {worst_us:.1} us ({:.1}%)", 100.0 * avg_us / budget, 100.0 * worst_us / budget));
+    res.check("vivo_blocos", blocks > 0, "nenhum bloco processado (a captura nao entregou amostras?)");
+    if fonte_teste {
+        res.info("vivo_fonte", "sinal de teste interno (serra + ruido, ~-20 dBFS) na cadeia; saida muda");
+        res.check("vivo_cadeia_sinal", pre_peak > 1e-4, &format!("a saida da cadeia ficou muda (pico {pre_peak:.5}): o DSP nao produziu som com sinal na entrada"));
+        res.info("vivo_pico_cadeia", &format!("{pre_peak:.4} ({:.1} dBFS)", ulib::audio::dbfs((pre_peak * 8_388_607.0) as u32)));
+        res.check("vivo_custo_com_sinal", avg_us > 5.0, &format!("custo medio {avg_us:.1} us: baixo demais para NAM/IR rodando de verdade"));
+    }
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
