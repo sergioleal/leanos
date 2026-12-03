@@ -1095,7 +1095,19 @@ impl Xhci {
                     break;
                 }
             }
-            w64(s.ir + 0x18, (s.ev.dequeue_addr() + s.dma_off) | (1 << 3));
+            if usb_audio::RESET_EV.load(Relaxed) {
+                // experimento (docs/AUDIO.md 26.4): o anel de eventos 1 recomeca como no setup (posicao 0, ciclo 1, memoria zerada),
+                // reprogramando ERSTSZ, ERDP e por ultimo ERSTBA (o xHC reinicia o ponteiro de escrita ao gravar o ERSTBA)
+                unsafe { core::ptr::write_bytes(s.ev.base as *mut u8, 0, s.ev.size * 16) };
+                s.ev.dequeue = 0;
+                s.ev.cycle = 1;
+                let erstba = (r32(s.ir + 0x10) as u64) | ((r32(s.ir + 0x14) as u64) << 32);
+                w32(s.ir + 0x08, 1);
+                w64(s.ir + 0x18, s.ev.base as u64 + s.dma_off);
+                w64(s.ir + 0x10, erstba);
+            } else {
+                w64(s.ir + 0x18, (s.ev.dequeue_addr() + s.dma_off) | (1 << 3));
+            }
             // 5) taxa de novo e alternativa de streaming
             for (i, b) in s.rate.to_le_bytes().iter().enumerate() {
                 unsafe { write_volatile((s.cbuf + i) as *mut u8, *b) };

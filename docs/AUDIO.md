@@ -977,3 +977,16 @@ Diferencas de estado conhecidas entre o 1o inicio e o reinicio: modo (boot = nor
 ### 26.3 Recuperacao quando o rig morre (Ctrl+C/kill)
 
 O processo nao e dono de endpoints nem de DMA (pertencem ao fluxo do kernel); o que fica preso sao estados globais: baixa latencia/tardio/keep_tick (core 3 fixado com tick desligado), soak e modo continuo. `usb_audio::AUDIO_OWNER` guarda o grupo do processo que ligou o modo (`audio_latency` com argumento != 0 ou soak start); `task::` chama `usb_audio::owner_gone(grupo)` junto de `gfx::owner_gone` nos tres caminhos de morte e ele faz `set_latency(0)` + soak off (so atomos, com a trava do escalonador presa). A thread de audio ja destrava o core 3 e liga o tick quando `low_latency()` vira falso.
+
+### 26.4 Primeiro inicio de 1514 us x reinicio de 1638 us: campos que diferem (dados de #0136/#0141) e experimento do anel de eventos
+
+Comparacao dos inicios registrados (boot 12/03 09:25 = 1o inicio 1514; outros boots; reinicios leves):
+
+- **Estado dos endpoints no inicio do fluxo** (`ep` saida,fb,cap): 1o inicio = 1,1,1 (Running, logo apos o Configure Endpoint); reinicio = 3,3,3 (Stopped: Stop Endpoint + Set TR Dequeue; a campainha os poe de volta em Running). So o #0141 registrou isso; o boot de 1514 (#0136) nao tem a linha `estado`.
+- **Primeiro evento apos o inicio**: 1o inicio = ~286 microquadros depois (captura 15140, saida 15144 em 14854); reinicio = 0 a 2 microquadros depois (captura 11772 em 11770). Ou seja, no reinicio o xHC ja entrega eventos de imediato.
+- **Posicao do anel de eventos 1**: 1o inicio = 0, ciclo 1; reinicio = onde parou (ex.: 651, 696 com ciclo 0).
+- **Fase da campainha** (saida-captura, microquadros): 1514 teve 0; mas 1o inicio de 1638 teve 1 e reinicios com fase 0 tambem deram 1638 (inicio 2 de semcarga): a fase sozinha NAO explica.
+- Iguais: fila de saida (464 no 1o inicio e no `reinicio=normal`), aneis de transferencia enq=0 ciclo=1, feedback nominal.
+- **Offset do instrumento (cont-clique)** nao e constante (153/154, 173/174, 194/195, 215, 237 us; degraus de ~20,8 us = 125/6), so reportado.
+
+Experimento 2 (`rig inicios ... reinicio=anel`, op 9 arg 2): o reinicio leve tambem zera a memoria do anel de eventos 1, poe posicao 0/ciclo 1 e reprograma ERSTSZ, ERDP e ERSTBA (o xHC reinicia o ponteiro de escrita ao gravar o ERSTBA). Plano #0142: `rig_inicios_anel` x `rig_inicios_atual`. Se o 1514 continuar sem aparecer, o proximo candidato e o estado Running x Stopped dos endpoints (reiniciar por Configure Endpoint em vez de Stop/Set TR Dequeue).

@@ -778,6 +778,8 @@ pub fn st_once(bit: u32, i: usize, v: u32) {
     }
 }
 pub static RESTART_REQ: AtomicU32 = AtomicU32::new(0);
+/// Experimento: o reinicio leve tambem reprograma o anel de eventos 1 (posicao 0, ciclo 1). Op 9 com arg 2.
+pub static RESET_EV: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 pub static RESTART_OK: AtomicU32 = AtomicU32::new(0);
 pub static RESTART_FAIL: AtomicU32 = AtomicU32::new(0);
 /// Duracao (ms) do ultimo reinicio.

@@ -2344,6 +2344,9 @@ fn topo_info(res: &mut Res) {
 static REST_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static REST_KMS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
+/// `reinicio=anel`: o reinicio leve tambem recomeca o anel de eventos 1 (posicao 0, ciclo 1; ERSTBA reprogramado).
+static REINICIO_ANEL: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 fn reiniciar_fluxo(porta: bool, trace: String, normal: bool) -> Result<(), String> {
     if normal {
         // volta ao modo do BOOT (normal, fila de 464 pacotes) antes de reiniciar: o novo fluxo nasce nas mesmas condicoes do 1o inicio
@@ -2356,7 +2359,7 @@ fn reiniciar_fluxo(porta: bool, trace: String, normal: bool) -> Result<(), Strin
     let s0 = ulib::audio_soak_text(10, &mut b).to_string();
     println!("  [reinicio] b: pedindo o reinicio ao kernel (op 9)");
     let (ok0, f0) = (kv(&s0, "reinicios_ok"), kv(&s0, "reinicios_falha"));
-    ulib::audio_soak_ctl(9, porta as u64);
+    ulib::audio_soak_ctl(9, if REINICIO_ANEL.load(Ordering::Relaxed) && !porta { 2 } else { porta as u64 });
     println!("  [reinicio] c: pedido aceito; esperando a thread USB");
     let t0 = ulib::uptime_ms();
     while ulib::uptime_ms() - t0 < 12_000 {
@@ -2465,6 +2468,7 @@ fn inicios(out: &str, extra: &[String]) {
     let carga = !extra.iter().any(|a| a == "carga=off");
     let boot = extra.iter().any(|a| a == "boot=on"); // anexa a /dados/testes/boots.txt o patamar do 1o inicio deste boot (distribuicao entre boots)
     let normal = extra.iter().any(|a| a == "reinicio=normal"); // reinicia no modo normal (como o boot) e so depois liga o modo tardio para medir
+    REINICIO_ANEL.store(extra.iter().any(|a| a == "reinicio=anel"), Ordering::Relaxed);
     let porta = extra.iter().any(|a| a == "reset=porta"); // padrao: reinicio LEVE (alt 0 -> alt N, mesma enumeracao); reset=porta faz o reset real da porta
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
