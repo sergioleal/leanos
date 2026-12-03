@@ -94,7 +94,7 @@ para a tela do `rig` com o número da linha; o board com erro fica **marcado e p
 - Troca de board com **fade curto** (cerca de 20 ms) para não estalar; o board que sai continua rodando até o
   fade acabar.
 - Controles: tecla seguinte/anterior (D6 e teclado: `n`/`p`, setas), **mudo** (tecla `m`), Menu volta ao menu.
-  Mapa MIDI/CC fica para depois.
+  O mapa MIDI de gatilhos está na seção 2 (`rig.txt`); controle contínuo por CC ainda não existe.
 - Tela: nome do pacote, board atual (n de N), **uso de CPU** (média e pior caso do bloco, em % do orçamento),
   nível de entrada e de saída, contagem de falhas do áudio (fila vazia).
 - Modo `sim` (`rig sim [pacote]`): sem interface de áudio, processa um sinal sintético e mostra o custo de cada
@@ -128,7 +128,7 @@ instruções; o `rig` recusa versão que não conhece.
 
 ## 6. Estado da implementação (2026-11-30)
 
-**Feito:** `rigpkg` (leitor, escritor, verificador; 10 testes) e o app `user/src/bin/rig.rs`:
+**Feito:** `rigpkg` (leitor, escritor, verificador; 14 testes) e o app `user/src/bin/rig.rs`:
 - abre `/dados/rig` (se tiver `rig.txt`) ou `/rig`, ou a pasta dada: `rig [sim] [pasta] [n=<blocos>]`;
 - valida com `rigpkg::check`, monta **todos** os boards antes de tocar (plugins pelo `lops::host`, EQ e gate
   de `nam::fx`); board com erro (arquivo ausente, plugin recusado, regra do modo LOPS) é **pulado** com a
@@ -149,8 +149,8 @@ os apps de teclas são compilados e gravados.
 
 **Limites conhecidos da v0:**
 - **Latência** (veja a seção 7): corrigida no kernel geral (thread de áudio própria e fila curta); medida no Pi com a Quantum: ~3,9 ms de escrita → leitura com `lat=2.5` (`docs/AUDIO.md` §5); falta medir com a guitarra.
-- Entrada só dos canais 1 e 2 da interface (o kernel entrega L e R).
-- Setlist = ordem dos boards; sem mapa MIDI, sem presets de parâmetros ao vivo.
+- Entrada só dos canais 1 e 2 da interface (o kernel entrega L e R). O `rigpkg` aceita `input` de 1 a 6, mas `rig.rs` só distingue 1 e 2: 3 a 6 tocam o canal 1 em silêncio (item C-20 de `docs/CONFORMIDADE.md`).
+- Setlist = ordem dos boards. O mapa MIDI de gatilhos e os presets de parâmetros (6.1/7.2) existem; o que falta é CC contínuo.
 - Teclas do D6: 1 anterior, 2 seguinte, 3 mudo; ainda sem ícones próprios.
 
 ## 7. Latência: o que foi feito e como medir
@@ -166,7 +166,7 @@ kernel geral (sem criar um kernel separado; essa decisão fica para depois da me
   no **modo de baixa latência** (`ulib::audio_latency(us)`, syscall 47) roda **sem dormir** num core reservado
   (cores 2 e 3 só rodam threads "rt"), cedendo a vez a cada volta ociosa. Com 4 cores o resto do sistema fica nos
   cores 0 e 1.
-- **Fila de saída curta:** `lead_us` (padrão do `rig`: 3 ms) em vez de 58 ms; mais 1 bloco de silêncio de folga
+- **Fila de saída curta:** `lead_us` (padrão do `rig`: modo tardio, 1,0 ms, `lat_us = 1000 | LATE_FLAG` em `rig.rs`; `lat=3` é opção) em vez de 58 ms; mais 1 bloco de silêncio de folga
   inicial (1,3 ms) para absorver o jitter entre o laço do `rig` e a thread de áudio.
 - **Laço do `rig`** gira sem dormir por ~0,5 ms por volta (dormir custaria um tick de 10 ms).
 
@@ -211,7 +211,7 @@ tamanho, a IR precisa de partição inicial menor, convolução não uniforme co
 mínimo (causa do corte em 2,2 ms ainda desconhecida) e jitter baixo. O passo seguinte de arquitetura (**liberado pelo usuário em 2026-12-01: ver `docs/RIG_KERNEL.md`**), se o piso medido da Quantum (~1,5 ms fora o lead) permitir, é rodar o DSP **dentro da
 thread de áudio do kernel, por pacote USB** (sem a passagem pelo app), o que justifica o perfil "appliance".
 
-### 6.1 Presets de parâmetros por board
+### 7.2 Presets de parâmetros por board
 
 Cada board lembra os parâmetros movidos por CC (`midi cc N param ...`): trocar de board e voltar mantém o valor. Os valores
 também vão para **`<pacote>/presets.txt`** (no máximo 1 gravação por segundo, mesmo com o knob em movimento) e são
@@ -257,12 +257,12 @@ O round trip de um fluxo recem-iniciado cai num de varios patamares em passos de
 - **Regra:** mede 5 s de clique alinhado; se o p50 for <= 1700 us (patamar 1639 aceito + 60 us), segue. Senao reinicia o fluxo (reinicio leve, ~125 ms) e mede de novo, **no maximo 4 reinicios**. Se ainda estiver acima, PARA e mantem o fluxo, avisando "patamar +1 degrau". Sem retorno no loopback (nenhum clique volta) nao reinicia nada.
 - **Linha de resultado:** `assentar: OK, round trip N us ... com K reinicio(s)` ou `assentar: patamar +1 degrau mantido ...`, no `resultado.txt` do vivo/dsp.
 
-### 10.1 Vigia e teste do `vivo` com o `/pb`
+### 11.1 Vigia e teste do `vivo` com o `/pb`
 
 - **Vigia:** o `vivo` arma uma thread vigia. Se o laço não terminar em `secs + 8` s (ele travou), o vigia grava `resultado.txt` com
   `FALHA vivo_travou` (fase em que parou: 0 início, 1 pacote carregado, 2 rig ligado, 3 no laço, 4 laço terminado; blocos feitos e perdas),
-  devolve o modo de baixa latência e encerra o programa. Cada fase tem o seu prazo: fases 0-2 (carga, settle, ligar o rig) 120 s desde o início; laço `secs + 8` s desde a ENTRADA no laço; fim 10 s. (Antes o prazo do laço contava desde o início do vivo: o settle de uso, que leva 8 s no QEMU e até ~30 s com reinícios do fluxo, gerou um falso `vivo_travou` no #0152, com o laço ainda rodando: 5860 blocos = 7,8 s de laço.) O resultado traz `vivo_tempos` (antes do laço x laço), `vivo_nucleos`, `vivo_clip` e, se o vigia disparar, `vigia_laco` (heartbeat) e `kernel_audio`. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
+  devolve o modo de baixa latência e encerra o programa. Cada fase tem o seu prazo: fases 0-2 (carga, settle, ligar o rig) 120 s desde o início; laço `secs + 8` s desde a ENTRADA no laço; fim `secs + 18` s desde a entrada no laço (`rig.rs`). (Antes o prazo do laço contava desde o início do vivo: o settle de uso, que leva 8 s no QEMU e até ~30 s com reinícios do fluxo, gerou um falso `vivo_travou` no #0152, com o laço ainda rodando: 5860 blocos = 7,8 s de laço.) O resultado traz `vivo_tempos` (antes do laço x laço), `vivo_nucleos`, `vivo_clip` e, se o vigia disparar, `vigia_laco` (heartbeat) e `kernel_audio`. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
   `trava=teste` prende o laço de propósito (só para testar o vigia).
-- **Teste no QEMU (aparelho de áudio falso):** `.\scripts\qemu-vivo-pb-test.ps1 [-Secs 10] [-Trava]` toca o `/pb` com os modelos locais de
+- **Teste no QEMU (aparelho de áudio falso):** `.\scripts\qemu-vivo-pb-test.ps1 [-Secs 10] [-Seconds N] [-Trava] [-Dsp] [-Rep]` (`-Dsp` testa o `rig dsp`; `-Rep` o cenário B, `rig_pb_rep`) toca o `/pb` com os modelos locais de
   `sdcardiles\pb` e confere que o vivo termina sozinho e grava o resultado (`-Trava` confere o vigia). No QEMU o custo por bloco não vale
   (emulação lenta). Observado: em cerca de 1 de 10 execuções o laço do vivo travou no QEMU (fase 3), causa ainda desconhecida; o vigia pega.
