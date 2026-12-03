@@ -2,7 +2,7 @@
 # sinal de teste, SAIR SOZINHO em secs= e gravar o resultado.txt (custo com sinal, perdas, gaps). Usa os modelos/IRs locais de
 # sdcard\files\pb (gitignored). Nao grava no cartao nem toca em out\sdroot: usa out\qemu-vivo\.
 #   .\scripts\qemu-vivo-pb-test.ps1 [-Seconds 240] [-Secs 10]
-param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb')
+param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb', [string]$Teste = '')
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -39,7 +39,17 @@ Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\teste.sh') (Join-Path
 Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\um.sh') (Join-Path $extra 'x_rep_um.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/teste.sh') (Join-Path $extra 'x_mal_teste.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/um.sh') (Join-Path $extra 'x_mal_um.sh')
-$cmd = if ($Camp) { "mkdir /testes`nmkdir /testes/rig_malha`ncp /x_mal_um.sh /testes/rig_malha/um.sh`nsource /x_mal_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Malha) { "rig vivo /dados/testes/rig_pb $Modo malha block=$Block secs=$Secs $MaisArgs" } elseif ($Rep) { "mkdir /testes`nmkdir /testes/rig_pb_rep`ncp /x_rep_um.sh /testes/rig_pb_rep/um.sh`nsource /x_rep_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Dsp) { 'rig dsp /dados/testes/rig_pb etapa=ganho secs=5 reps=1 nucleo=2' } else { "rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg" }
+# -Teste <nome>: roda sdcard\files\testes\<nome>\teste.sh com o argumento `curto` (todos os .sh da pasta vao para /testes/<nome>/)
+$testeLines = ''
+if ($Teste) {
+    $testeLines = "mkdir /testes" + "`n" + "mkdir /testes/$Teste"
+    foreach ($f in Get-ChildItem (Join-Path $root "sdcard\files\testes\$Teste") -Filter *.sh) {
+        Copy-Item $f.FullName (Join-Path $extra ("t_" + $f.Name))
+        $testeLines += "`ncp /t_" + $f.Name + " /testes/$Teste/" + $f.Name
+    }
+    $testeLines += "`nmkdir /dados/testes/$Teste`nsource /testes/$Teste/teste.sh /dados/testes/$Teste curto`ncat /dados/testes/$Teste/resultado.txt"
+}
+$cmd = if ($Teste) { $testeLines } elseif ($Camp) { "mkdir /testes`nmkdir /testes/rig_malha`ncp /x_mal_um.sh /testes/rig_malha/um.sh`nsource /x_mal_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Malha) { "rig vivo /dados/testes/rig_pb $Modo malha block=$Block secs=$Secs $MaisArgs" } elseif ($Rep) { "mkdir /testes`nmkdir /testes/rig_pb_rep`ncp /x_rep_um.sh /testes/rig_pb_rep/um.sh`nsource /x_rep_teste.sh /dados/testes/rig_pb curto`ncat /dados/testes/rig_pb/resultado.txt" } elseif ($Dsp) { 'rig dsp /dados/testes/rig_pb etapa=ganho secs=5 reps=1 nucleo=2' } else { "rig vivo /dados/testes/rig_pb pb fonte=teste secs=$Secs $travaArg" }
 @"
 $passaLines
 mkdir /pb
@@ -84,6 +94,10 @@ Start-Sleep -Seconds 1
 $text = Get-Content $serial -ErrorAction SilentlyContinue -Raw
 $i = [Math]::Max($text.LastIndexOf('RESULTADO rig'), $text.LastIndexOf('RESULTADO dsp'))
 if ($i -ge 0) { Write-Host $text.Substring($i) } else { Write-Host ($text -split "`n" | Select-Object -Last 25) }
+if ($Teste) {
+    if ($text -match "RESULTADO $Teste" -and $text -match 'FIM-TESTE') { Write-Host "PASSOU: o $Teste rodou e gravou o resumo"; exit 0 }
+    Write-Host "FALHOU: o $Teste nao gravou o resumo"; exit 1
+}
 if ($Camp) {
     if ($text -match 'RESULTADO rig_malha' -and $text -match 'FIM-TESTE') { Write-Host 'PASSOU: a campanha rodou e gravou o resumo'; exit 0 }
     Write-Host 'FALHOU: a campanha nao gravou o resumo'; exit 1

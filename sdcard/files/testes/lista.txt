@@ -1,3 +1,2 @@
-# Plano (#0163): minimo estavel de round trip com a cadeia + decomposicao medida, TODOS os N (16/32/48/64/128/256/512; passa, pb, pb-nam em 48/256/512). Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
-rig_malha_varre limite=1800
-rig_pb_estagios limite=150
+﻿# Plano (P2a, campanha Fase A): descoberta de formatos/taxas, S0 direto, S1 cadeia vazia e S2 ganho unitario em N=6/12/16/18/24/32/48/64/96/128, laboratorio sem folgas (prime=0, fila minima, guarda 0,5 ms, tudo junto) e guarda ate falhar. ~22 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+rig_faseA limite=1800

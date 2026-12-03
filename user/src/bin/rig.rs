@@ -89,6 +89,15 @@ static HOST: lops::HostApi = lops::HostApi { abi: lops::ABI_VERSION, alloc: h_al
 static BLK: AtomicUsize = AtomicUsize::new(64);
 /// `block=N` na linha de comando: troca o bloco do pacote (para testar tamanhos diferentes sem editar o rig.txt).
 static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+/// `cadeia=vazia|ganho` (campanha de frequencia/bloco, docs/RIG.md 13.7): 0 = cadeia do pacote; 1 = S1 cadeia vazia (so a copia do bloco, sem ganho nem EQ);
+/// 2 = S2 ganho unitario (um unico estagio de ganho 1.0, sem EQ).
+static CADEIA: AtomicUsize = AtomicUsize::new(0);
+/// `fila=N` (laboratorio, docs/RIG.md 13.7): profundidade da fila do modo tardio em pacotes (0 = padrao do kernel, 32; o kernel impoe lead + 2 como piso).
+static FILA: AtomicUsize = AtomicUsize::new(0);
+/// Fase bloco x pacote (campanha, docs/RIG.md 13.7): leituras da captura por (quadros lidos mod 6): 0 = multiplo de um pacote nominal de 125 us (6 quadros).
+/// Mostra se o fluxo entrega pacotes na quantidade nominal; `RD_N` = quadros lidos no total.
+static RD_MOD: [core::sync::atomic::AtomicU64; 6] = [const { core::sync::atomic::AtomicU64::new(0) }; 6];
+static RD_N: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 fn blk() -> usize {
     BLK.load(Ordering::Relaxed)
@@ -159,6 +168,19 @@ struct BoardRt {
 
 impl BoardRt {
     fn process(&mut self, input: &[f32], out: &mut [f32]) {
+        match CADEIA.load(Ordering::Relaxed) {
+            1 => {
+                out.copy_from_slice(input);
+                return;
+            }
+            2 => {
+                for (o, x) in out.iter_mut().zip(input.iter()) {
+                    *o = *x * core::hint::black_box(1.0f32);
+                }
+                return;
+            }
+            _ => {}
+        }
         self.a.copy_from_slice(input);
         self.in_gain.process(&mut self.a);
         if let Some(g) = &mut self.gate {
@@ -270,7 +292,7 @@ fn load_package(dir: &str) -> Result<Loaded, String> {
         pkg.block = ov as u32;
     }
     // blocos fora do contrato (48, 256, 512) so por `block=` na linha de comando (campanha de latencia, docs/RIG.md 13.2): o contrato do rig.txt segue 16/32/64/128
-    let extra_blk = ov != 0 && matches!(pkg.block, 48 | 256 | 512);
+    let extra_blk = ov != 0 && matches!(pkg.block, 6 | 12 | 18 | 24 | 36 | 48 | 96 | 192 | 256 | 384 | 512);
     if matches!(pkg.block, 16 | 32 | 64 | 128) || extra_blk {
         BLK.store(pkg.block as usize, Ordering::Relaxed);
     }
@@ -405,6 +427,8 @@ struct Rig {
     mbuf: [ulib::MidiEvent; 32],
     last_midi: String,
     inq: Vec<f32>,
+    /// Maior acumulo na fila de ENTRADA do rig (quadros) desde a ultima leitura: acima de 1 bloco = o rig esta atrasado e o atraso vira latencia fixa.
+    inq_max: usize,
     rd: Vec<i32>,
     wr: Vec<i32>,
     o_new: Vec<f32>,
@@ -489,6 +513,7 @@ impl Rig {
             mbuf: [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 32],
             last_midi: String::new(),
             inq: Vec::with_capacity(blk() * 8),
+            inq_max: 0,
             rd: vec![0; 2 * 512],
             wr: vec![0; 2 * blk()],
             o_new: vec![0.0; blk()],
@@ -795,6 +820,8 @@ impl App for Rig {
     fn on_start(&mut self) {
         ulib::rt(true); // cores 2 e 3 reservados ao audio
         ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
+        let fila = FILA.load(Ordering::Relaxed);
+        ulib::audio_soak_ctl(16, if fila == 0 { 32 } else { fila as u64 });
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
         self.wr.fill(0);
         for _ in 0..PRIME.load(Ordering::Relaxed) {
@@ -823,6 +850,7 @@ impl App for Rig {
     }
 
     fn on_exit(&mut self) {
+        ulib::audio_soak_ctl(16, 32);
         ulib::audio_latency(0);
         ulib::rt(false);
     }
@@ -885,6 +913,8 @@ impl Rig {
         loop {
             match ulib::capture::read(&mut self.rd) {
                 Some(n) if n > 0 => {
+                    RD_MOD[n % 6].fetch_add(1, Ordering::Relaxed);
+                    RD_N.fetch_add(n as u64, Ordering::Relaxed);
                     self.has_input = true;
                     for k in 0..if self.inject { 0 } else { n } {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
@@ -908,6 +938,7 @@ impl Rig {
                 }
             }
         }
+        self.inq_max = self.inq_max.max(self.inq.len());
         // Blocos completos: cadeia -> saida.
         while self.inq.len() >= blk() {
             let mut x: Vec<f32> = self.inq.drain(..blk()).collect();
@@ -2032,7 +2063,8 @@ struct PassoLead {
 
 /// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
 /// violacao de deadline ou clique perdido). Cada passo mede por `seg` s com a malha fechada pela cadeia. Devolve os passos (o ultimo pode ser a falha).
-fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec<PassoLead> {
+fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_dir: &str) -> Vec<PassoLead> {
+    let mut parcial = String::new();
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
     let n = blk() as u64;
     let janela_us = n * 1_000_000 / 48_000;
@@ -2045,6 +2077,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
     let mut out: Vec<PassoLead> = Vec::new();
     let mut lat = ini;
     while lat >= minimo {
+        // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
+        WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
+        WD_SECS.store(seg as usize + 30, Ordering::Relaxed);
         let arg = lat as u32 | ulib::audio::LATE_FLAG;
         ulib::audio_latency(arg);
         // acomoda: o rig segue bombeando 400 ms com o lead novo (dormir deixaria a saida sem dados)
@@ -2059,6 +2094,13 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
                 _ => break,
             }
         }
+        // acumulo na entrada do rig herdado do passo anterior/da partida: medido e informado; o rearme descarta so o excesso acima de 1 bloco
+        let herdado = rig.inq.len();
+        let desc = herdado.saturating_sub(blk());
+        if desc > 0 {
+            rig.inq.drain(..desc);
+        }
+        rig.inq_max = 0;
         rig.lost_in = 0;
         rig.lost_out = 0;
         rig.hist = Hist::new();
@@ -2132,8 +2174,21 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
         );
         let dec = decompor(&pares, &rig.click_log, n as usize);
         let dtxt = decomp_txt(&dec);
+        let acum = format!(
+            "lead {lat} us: acumulo na entrada do rig: herdado {} us (descartado no rearme {} us), maior durante o passo {} us (1 bloco = {} us; acima disso o rig esta atrasado e vira latencia)",
+            herdado * 1_000_000 / 48_000,
+            desc * 1_000_000 / 48_000,
+            rig.inq_max * 1_000_000 / 48_000,
+            blk() * 1_000_000 / 48_000
+        );
         res.info("varre", &texto);
         res.info("varre_decomp", &format!("lead {lat} us: {dtxt}; fila de saida (us, na escrita): {fila}"));
+        res.info("varre_acumulo", &acum);
+        parcial.push_str(&format!("{texto}
+{dtxt}; fila {fila}
+{acum}
+"));
+        let _ = ulib::fs::write(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
         println!("{texto}
   {dtxt}; fila {fila}");
         let p = PassoLead { lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
@@ -2295,7 +2350,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         WD_PHASE.store(3, Ordering::Relaxed);
         let modo = if dir != "/pb" { "passa" } else if RIG_ALT.load(Ordering::Relaxed) == 1 { "pb-nam" } else { "pb" };
-        varre_lead(&mut rig, extra, modo, &mut res);
+        varre_lead(&mut rig, extra, modo, &mut res, out);
         WD_PHASE.store(4, Ordering::Relaxed);
         rig.on_exit();
         finish(res);
@@ -2377,6 +2432,28 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         res.check("vivo_custo_com_sinal", avg_us > 5.0, &format!("custo medio {avg_us:.1} us: baixo demais para NAM/IR rodando de verdade"));
     }
     res.info("vivo_clip", &format!("{clip} de {out_samples} amostras de saida acima de 0 dBFS antes do corte duro (pico da cadeia {pre_peak:.3}{}); a saida fisica satura nelas, sem limitador", if clip == 0 { ", sem saturacao" } else { "" }));
+    res.info(
+        "acumulo_entrada",
+        &format!(
+            "maior acumulo na fila de entrada do rig {} us (1 bloco = {} us; acima de 1 bloco o rig ficou atrasado e o atraso vira latencia fixa: nao ha recuperacao)",
+            rig.inq_max * 1_000_000 / 48_000,
+            blk() * 1_000_000 / 48_000
+        ),
+    );
+    {
+        let m: Vec<u64> = RD_MOD.iter().map(|x| x.load(Ordering::Relaxed)).collect();
+        let tot: u64 = m.iter().sum();
+        let n = blk() as u64;
+        res.info(
+            "fase_bloco_pacote",
+            &format!(
+                "bloco {n} amostras = {} pacote(s) de 6 quadros ({}): leituras da captura por quadros mod 6 = [{} {} {} {} {} {}] de {tot} ({} quadros); fase do bloco no pacote (blocos x N mod 6) fixa em 0 so se N for multiplo de 6 e o 1o bloco abrir em fronteira de pacote",
+                if n % 6 == 0 { format!("{}", n / 6) } else { format!("{:.2}", n as f64 / 6.0) },
+                if n % 6 == 0 { "ALINHADO" } else { "NAO alinhado" },
+                m[0], m[1], m[2], m[3], m[4], m[5], RD_N.load(Ordering::Relaxed)
+            ),
+        );
+    }
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
     res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
@@ -3934,6 +4011,10 @@ fn main() {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("fila=") {
+            FILA.store(v.parse().unwrap_or(0).min(32), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("cadeia=") {
+            CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("block=") {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {

@@ -662,6 +662,10 @@ pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
 /// Menor numero de pacotes em fila vistos no modo tardio (a fila nunca deveria esvaziar).
 pub static LATE_MIN_DEPTH: AtomicU32 = AtomicU32::new(u32::MAX);
 
+/// Profundidade da fila de pacotes do modo TARDIO (padrao 32 = 4 ms de silencio pre-preenchido). Laboratorio (`audio_soak_ctl(16, n)`): menor
+/// valor testa "sem a fila de silencio"; o piso real e lead + 2 pacotes (o audio nunca pode ser escrito alem do que ja esta no anel).
+pub static LATE_DEPTH_RT: AtomicU32 = AtomicU32::new(32);
+
 /// Sonda da fila do modo TARDIO (so medida): quanto audio ja esta posto a frente do ultimo pacote concluido, em us, lido toda vez que a fila PCM
 /// esta vazia (o audio acabou de ser posto): o MINIMO e a profundidade logo antes do proximo bloco do rig (o que o audio espera ate sair).
 pub static Q_MIN: AtomicU32 = AtomicU32::new(u32::MAX);

@@ -353,3 +353,22 @@ B. Escrita alinhada: escrever no proximo slot que o xHCI ainda nao buscou (`safe
 C. DSP na thread de audio (core 3, poll ocupado): processa cada pacote assim que chega e escreve no slot `safe`: sem syscall, sem espera do laco do rig, sem PRIME. Com N=6 (um pacote) o acrescimo da cadeia tende a custo + coleta de 1 pacote (~125 us): a meta "<= 125 us acima do direto" so e atingivel com bloco de 1 pacote E processamento no proprio laco do USB. Com N=16 o limite inferior e 333 us + custo.
 D. Sem fila de silencio de 32: preencher so ate `safe` (reduz risco de cursor pular; nao reduz latencia por si).
 Provavel ganho: o maior item nao e a cadeia e sim o ~2,2 ms do caminho do rig (itens 2, 8, 9, 10); a cadeia vazia so soma N/48 + custo.
+
+### 13.7 Fase A da campanha (pacote P2a): S0/S1/S2, blocos alinhados, laboratorio sem folgas
+
+Chaves novas do `rig vivo` (opt-in, o padrao nao muda): `cadeia=vazia` (S1: so a copia do bloco, sem ganho nem EQ), `cadeia=ganho`
+(S2: um unico ganho 1.0), `fila=N` (profundidade da fila do modo tardio em pacotes, padrao 32; o kernel impoe lead + 2; syscall
+`audio_soak_ctl(16, n)`, restaurada a 32 na saida do rig), `prime=0` (ja existia). Blocos 6/12/18/24/36/96/192/384 liberados so por
+`block=` (campanha). Metricas novas: `fase_bloco_pacote` (bloco em pacotes de 6 quadros, ALINHADO ou nao, e as leituras da captura
+por quadros mod 6: mostra se o fluxo entrega pacotes na quantidade nominal), `acumulo_entrada`/`varre_acumulo` (maior acumulo na fila
+de ENTRADA do rig: acima de 1 bloco o rig esta atrasado e o atraso vira latencia fixa, porque o laco nao tem recuperacao).
+
+Teste `rig_faseA`: descoberta (lsusb/audio: alternates com bSubslotSize/bBitResolution e taxas do clock), S0 (`rig lead ... kernel`),
+S1/S2 em N = 6 12 16 18 24 32 48 64 96 128 (20 s, lead 1,0 ms), laboratorio sem folgas em S1 N = 6 12 16 (prime=0; fila=1; guarda
+0,5 ms; tudo junto) e a guarda reduzida ate falhar (varredura de 1500 us a 125 us, S1, N = 6 12 16 com prime=0 e N=16 padrao).
+
+Correcoes vindas do #0163 (Pi): (1) o vigia da varredura era global e curto demais: matou todas as varreduras longas com a varredura
+ainda andando (o "travou em ler captura" era o vigia, nao um laco preso); agora o vigia e por passo (seg + 30 s) e cada passo grava
+`varre_parcial.txt` na hora. (2) /pb N=64/128 no lead 2,5 ms: direto 88 ms / 68 ms e nenhum clique pela cadeia: acumulo na entrada
+do rig (4096 quadros = 64 blocos de 64 = 85 ms, o teto da fila de entrada) que nunca se recupera; agora medido por passo e, no
+rearme entre passos, o excesso acima de 1 bloco e descartado (informado).

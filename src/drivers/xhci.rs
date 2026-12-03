@@ -561,7 +561,7 @@ impl AudioStream {
         self.last_feed_us = now;
         let mut added = false;
         let late = usb_audio::late();
-        let target = if late { LATE_DEPTH } else { self.lead_max };
+        let target = if late { (usb_audio::LATE_DEPTH_RT.load(Relaxed) as u64).max(self.lead_max + 2).min(LATE_DEPTH) } else { self.lead_max };
         if late {
             usb_audio::LATE_MIN_DEPTH.fetch_min((self.pushed - self.done) as u32, Relaxed);
         }
