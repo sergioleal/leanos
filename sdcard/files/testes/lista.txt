@@ -1,3 +1,3 @@
-# Plano (#0142): reinicio=anel (anel de eventos 1 do zero) x modo atual, mesmo boot, sem carga (12 inicios cada, seg=10, settle=3).
-rig_inicios_anel limite=900
+# Plano (#0143): B = reinicio=ep (endpoints Running) x modo atual, mesmo boot, sem carga (12 inicios cada). O C (reinicio=anel, rig_inicios_anel) fica para depois do #0142.
+rig_inicios_ep limite=900
 rig_inicios_atual limite=900

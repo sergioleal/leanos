@@ -185,7 +185,8 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 f.x[0] = 0;
             }
             9 => {
-                crate::drivers::usb_audio::RESET_EV.store(a[1] == 2, core::sync::atomic::Ordering::Relaxed); // arg 2 = leve + anel de eventos 1 do zero
+                crate::drivers::usb_audio::RESET_EV.store(a[1] == 2 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 2 = leve + anel de eventos 1 do zero
+                crate::drivers::usb_audio::KICK_EP.store(a[1] == 3 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 3/4 = endpoints em Running (campainha vazia) antes do start
                 crate::drivers::usb_audio::RESTART_REQ.store(if a[1] == 1 { 1 } else { 2 }, core::sync::atomic::Ordering::Relaxed); // arg 1 = reset da porta; resto = reinicio leve
                 f.x[0] = 0;
             }

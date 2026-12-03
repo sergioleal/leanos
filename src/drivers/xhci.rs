@@ -1120,6 +1120,12 @@ impl Xhci {
                 usb_audio::RESTART_STEP.store(33, Relaxed);
                 self.control(slot, &mut ep0, 0x01, 0x0B, a as u16, i as u16, 0, 0).map_err(|e| format!("SET_INTERFACE da captura: {e}"))?;
             }
+            if usb_audio::KICK_EP.load(Relaxed) {
+                for &d in dcis.iter() {
+                    ring_doorbell(self.db, slot, d);
+                }
+                timer::delay_us(2000);
+            }
             Ok(())
         })();
         s.ep0 = Some(ep0);

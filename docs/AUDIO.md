@@ -990,3 +990,7 @@ Comparacao dos inicios registrados (boot 12/03 09:25 = 1o inicio 1514; outros bo
 - **Offset do instrumento (cont-clique)** nao e constante (153/154, 173/174, 194/195, 215, 237 us; degraus de ~20,8 us = 125/6), so reportado.
 
 Experimento 2 (`rig inicios ... reinicio=anel`, op 9 arg 2): o reinicio leve tambem zera a memoria do anel de eventos 1, poe posicao 0/ciclo 1 e reprograma ERSTSZ, ERDP e ERSTBA (o xHC reinicia o ponteiro de escrita ao gravar o ERSTBA). Plano #0142: `rig_inicios_anel` x `rig_inicios_atual`. Se o 1514 continuar sem aparecer, o proximo candidato e o estado Running x Stopped dos endpoints (reiniciar por Configure Endpoint em vez de Stop/Set TR Dequeue).
+
+Experimento B (`reinicio=ep`, op 9 arg 3; `reinicio=anel+ep` = arg 4): depois do SET_INTERFACE do reinicio leve, toca a campainha de cada endpoint de audio com o anel vazio (Stopped -> Running, como o Configure Endpoint deixa no 1o inicio) e espera 2 ms. Pacote #0144: plano `rig_inicios_ep` x `rig_inicios_atual`; o C (`rig_inicios_anel`) continua disponivel.
+
+Offset cont-clique em amostras de 48 kHz (20,83 us): 153/154 = 7, 173 = 8, 194/195 = 9, 215 = 10, 237 = 11 amostras; modulo 6 (amostras por microquadro) = 1..5: compativel com a fase da amostra dentro do pacote, mas NAO demonstrado (o rig ainda nao registra a fase em amostras); com a fase da campainha (saida-captura) so 153/154 aparecem sempre com 0, enquanto 173/194/215 aparecem todos com 1.
