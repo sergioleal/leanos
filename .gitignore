@@ -21,7 +21,7 @@ scripts/__pycache__/
 /audiotest/target
 
 # Atualizacao pela nuvem (docs/UPDATE.md)
-/.wrangler/
+.wrangler/
 /cloud/worker/node_modules/
 /updcore/target/
 /cloud/pkgsite/public/
