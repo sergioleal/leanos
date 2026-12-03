@@ -116,3 +116,33 @@ Dono sugerido: **N** núcleo/docs gerais, **A** sessão de áudio/rig, **U** ses
 | — | medidas do Pi citadas no AUDIO.md (1,64 ms, patamares 1513/1638/1763/1888 µs, 30 min, mapa de portas): sem artefato no repo, NÃO VERIFICÁVEL | só nova rodada |
 
 Lembrete de pré-condição: registrar o xHCI/porta de cada dispositivo nos resultados de áudio/USB; `p-lat-externa` segue adiada.
+
+## 5. Estado da aplicação (2026-12-03)
+
+**Aplicados** (um commit por arquivo, só documentação e `.gitignore`):
+
+| Itens | Arquivos |
+|---|---|
+| C-04 | `.gitignore` (`.wrangler/` em qualquer pasta; `cloud/*/.wrangler` saiu das não rastreadas) |
+| C-02, C-03, C-28 (parte PLAN), C-31 | `PLAN.md` |
+| C-27 | `README.md` |
+| C-29 | `docs/SHELL.md` (limites e `tpass`) |
+| C-28 (parte APPS), C-49 (apps) | `user/APPS.md` |
+| C-30 | `RELATORIO_ANALISE.md` (aviso de documento histórico) |
+| C-23, C-24, C-25, C-42 (parte doc) | `docs/PLUGINS.md`, `docs/LOPS.md` |
+| C-41 (PERSONAS e contagens de testes) | `docs/PERSONAS.md`, `docs/LOPS.md`, `docs/RIG.md`, `docs/STORE.md`, `docs/SCARLETT.md` |
+| C-20 (só a nota na doc), C-21 (doc), C-22, C-40, C-41 (numeração), C-43 (doc) | `docs/RIG.md`, `docs/UPDATE.md` |
+| C-15, C-16, C-17, C-18, C-44 (parte) | `docs/AUDIO.md` |
+| C-19 | `docs/SCARLETT.md` |
+| C-46 | `docs/UAC.md` |
+| C-47 (parte doc), C-14, C-12 (nota "só QEMU"), C-11 (parte doc), C-26, C-48 | `docs/STORE.md`, `docs/UPDATE.md`, `docs/TESTES.md`, `docs/SITE.md` |
+
+**Não aplicados, com dono:**
+
+| Itens | Motivo |
+|---|---|
+| C-01 | código funcional; há alteração em andamento em `updcore/src/lib.rs` e `user/src/bin/update.rs` por outra sessão (U) |
+| C-10, C-20 (código), C-13 | código funcional: ficam como itens do plano |
+| C-32 | altera o `CLAUDE.md`: precisa do ok do usuário (redação proposta: "O único código que grava no cartão é `scripts\sd-install.ps1`, exceto `scripts\sd-wipe.ps1`, que ao zerar o cartão copia o firmware e restaura o backup da partição.") |
+| C-11 (comentário de `src/net/rp1_gem.rs:3`), C-45 (`usb.rs`, `syscall.rs`), C-21 e C-43 (comentários de `rig.rs` e `qemu-vivo-pb-test.ps1`), C-28 (strings `/LIB` em `gfx.rs`, `net.rs`, `gfxdemo.rs`, `netdemo.rs`, `*.ld`), C-47 (comentários `/DADOS` em `src/fs/mod.rs`) | comentários/strings no código: ainda não alterados; `rig.rs` e `pkg*` são de outras sessões |
+| C-44 (resto), C-49 (resto), C-50, C-51, C-52 | texto que depende de confirmar no Pi ou de decisão sobre o formato dos roteiros |
