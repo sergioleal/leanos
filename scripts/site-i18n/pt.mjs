@@ -18,10 +18,10 @@ export default {
     scope: SCOPE,
   },
   hero: {
-    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.',
+    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele, sem Linux por baixo.',
   },
   panels: [
-    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Seu rig de guitarra num micro SD', big: '1,5 a 2 ms', bigsub: `ida e volta de áudio puro {m} · Quantum ES 2, USB, loopback. Você traz os seus modelos NAM e IRs.`, cta: 'Monte seu rig' },
+    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Seu rig de guitarra num micro SD', sub: '1,5 a 2 ms de ida e volta, áudio puro (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
     { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Escreva um plugin que roda em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
     { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Seu Pi 500 liga direto no seu programa', sub: 'Sem Linux no meio', cta: 'Monte um aparelho' },
     { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'Um núcleo só seu para o laço de tempo real', sub: 'Jitter de 116 µs em um minuto, no áudio {m}', cta: 'Veja o que foi medido' },

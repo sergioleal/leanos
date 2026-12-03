@@ -18,10 +18,10 @@ export default {
     scope: SCOPE,
   },
   hero: {
-    l1: 'Built from scratch. For low latency.', l2: 'On a microSD.',
+    l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'The whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it, no Linux underneath.',
   },
   panels: [
-    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Your guitar rig on a micro SD', big: '1.5 to 2 ms', bigsub: `pure-audio round trip {m} · Quantum ES 2, USB, loopback. You bring your own NAM models and IRs.`, cta: 'Build your rig' },
+    { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Your guitar rig on a micro SD', sub: '1.5 to 2 ms round trip, pure audio (Quantum ES 2, USB, loopback) {m}', cta: 'Build your rig' },
     { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Write a plugin that runs in microseconds', sub: 'NAM Full: ~68 µs per 64-sample block {m}', cta: 'Write a plugin' },
     { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Your Pi 500 boots straight into your program', sub: 'No Linux in between', cta: 'Build a device' },
     { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'A core of its own for your real-time loop', sub: '116 µs of jitter within a minute, in audio {m}', cta: 'See what was measured' },

@@ -93,15 +93,9 @@ ${script}
 }
 
 // Painel de uma trilha (usado na home, no indice e em "outras trilhas").
-function port(L, from, p, forceSm = false) {
+function port(L, from, p) {
   const href = rel(from, full(L, p.slug + '/'));
-  const kind = forceSm ? 'sm' : p.kind;
-  const go = `<span class="go">${esc(p.cta)} →</span>`;
-  if (kind === 'main') {
-    return `<a class="port main" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3><div class="big">${esc(p.big)}<small>${fx(esc(p.bigsub), L, from)}</small></div>${go}</a>`;
-  }
-  const sub = p.sub ? `<p>${fx(esc(p.sub), L, from)}</p>` : '';
-  return `<a class="port ${kind}" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3>${sub}${go}</a>`;
+  return `<a class="port${p.kind === 'main' ? ' main' : ''}" href="${href}"><span class="ic">${p.ic}</span><h3>${esc(p.hook)}</h3><p>${fx(esc(p.sub), L, from)}</p><span class="go">${esc(p.cta)} →</span></a>`;
 }
 
 const pages = []; // [idioma, caminho, html]
@@ -114,6 +108,7 @@ for (const L of [pt, en]) {
     const from = full(L, '');
     const body = `<section class="top">
   <h1>${L.hero.l1} <em>${L.hero.l2}</em></h1>
+  <p class="lead">${L.hero.sub}</p>
 </section>
 <section class="ports">${L.panels.map((p) => port(L, from, p)).join('')}</section>`;
     emit(L, '', { title: L.ui.titleHome, desc: L.ui.descHome, body });
@@ -134,7 +129,7 @@ for (const L of [pt, en]) {
     const secs = tr.sections.map((s) => `<section${s.id ? ` id="${s.id}"` : ''}><h2 class="verb">${s.h}</h2>${fxx(s.html)}</section>`).join('\n');
     const falta = `<section><h2 class="verb">${t.falta}</h2><ul class="list">${tr.falta.map((f) => `<li>${fxx(f)}</li>`).join('')}</ul></section>`;
     const fin = `<section class="final"><h2>${tr.final.h}</h2><p>${tr.final.p}</p><a class="btn" href="${tr.final.href}">${tr.final.label}</a></section>`;
-    const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p, true)).join('');
+    const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p)).join('');
     const me = L.panels.find((p) => p.slug === slug);
     const first = tr.sections.find((x) => x.id);
     const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;

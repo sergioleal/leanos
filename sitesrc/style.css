@@ -237,3 +237,32 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
 .port.main .ic{font-size:26px;right:16px;top:12px}
 .port.main{padding:10px 22px}
 @media(max-width:640px){.nav-in{height:auto;flex-wrap:wrap;padding:8px 0}}
+
+/* v2.3: 7 portas do mesmo tamanho, 4 + 3, cabem em 1440x720 */
+.top h1{font-size:clamp(24px,3.7vw,52px);line-height:1;margin:0 0 6px;white-space:nowrap}
+.top .lead{font-size:clamp(14px,1.35vw,18px);margin:0 0 4px;max-width:none}
+.ports{grid-template-columns:repeat(12,1fr)}
+.ports .port{grid-column:span 3;min-height:150px;padding:14px 16px;border-right:2px solid var(--line);border-bottom:2px solid var(--line)}
+.ports .port:nth-child(n+5){grid-column:span 4}
+.ports .port:nth-child(4),.ports .port:nth-child(7){border-right:0}
+.port h3{font-size:clamp(18px,1.55vw,22px);line-height:1.05;padding-right:30px}
+.port.main h3{font-size:clamp(18px,1.55vw,22px)}
+.port p{font-size:clamp(13px,1.05vw,15px);font-weight:600}
+.port.main p{color:var(--on-accent)}
+.port .go{font-size:15px}.port.main .go{font-size:15px}
+.port.main{padding:14px 16px}
+.also .ports .port,.also .ports .port:nth-child(n+5){grid-column:span 4}
+.also .ports .port:nth-child(4),.also .ports .port:nth-child(7){border-right:2px solid var(--line)}
+.also .ports .port:nth-child(3n){border-right:0}
+@media(max-width:980px){
+  .top h1{white-space:normal}
+  .ports{grid-template-columns:1fr 1fr}
+  .ports .port,.ports .port:nth-child(n+5),.also .ports .port,.also .ports .port:nth-child(n+5){grid-column:span 1;min-height:0;border-right:2px solid var(--line)}
+  .ports .port:nth-child(even){border-right:0}
+}
+@media(max-width:640px){
+  .ports{grid-template-columns:1fr}
+  .ports .port,.ports .port:nth-child(n+5){border-right:0;padding:10px 16px}
+  .top h1{font-size:30px}
+  .top .lead{font-size:14px}
+}
