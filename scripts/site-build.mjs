@@ -184,6 +184,8 @@ add('latencia', { title: 'Baixa latência', door: 'latencia', layer: 1, body: `
   <div><b>0 perdas</b><span>em dois testes de 30 min, 9002 cliques cada ${M}</span></div>
 </div>
 <p class="note">A ida e volta é do som saindo da interface por cabo e voltando à entrada. Não inclui o DSP (plugins), que entra por etapas e ainda não tem medida de ponta a ponta.</p>
+<h2>Seus modelos, sua licença</h2>
+<p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada modelo ou IR é de quem o criou.</p>
 <h2>E além do áudio?</h2>
 <p>As mesmas ideias (um núcleo reservado, nada entre o programa e o dispositivo) servem para vídeo, robótica e outras tarefas de tempo real. <b>Isso é direção, não resultado:</b> por enquanto só o áudio tem medição.</p>
 ${next('latencia', 'Como funciona', '/latencia/como-funciona/')}` });
@@ -198,6 +200,7 @@ add('latencia/como-funciona', { title: 'Baixa latência: como funciona', door: '
 <p>É a fila de pacotes que o áudio espera antes de sair. Era de 2,5 ms; o modo tardio chegou a 125 µs, um pacote.</p>
 <h2>Plugins LOPS</h2>
 <p><b>LOPS</b> (Low-latency Optimized Plugin Standard) é o formato de plugin do LeanOS. Existem plugins de ganho, de resposta de impulso (IR) e de modelos NAM (Neural Amp Modeler). O <code>rig</code> toca pacotes de boards gerados no PluginBoard.</p>
+<p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada modelo ou IR é de quem o criou.</p>
 ${next('latencia/como-funciona', 'Medições e dados', '/latencia/medidas/')}` });
 
 add('latencia/medidas', { title: 'Baixa latência: medições', door: 'latencia', layer: 3, body: `
@@ -223,7 +226,7 @@ add('latencia/medidas', { title: 'Baixa latência: medições', door: 'latencia'
 <tr><td>Custo do NAM por bloco de 64 amostras (modelo "mesa")</td><td>~91 µs, para um orçamento de 125 µs por pacote</td><td>${M}</td></tr>
 <tr><td>Loopback completo</td><td>≤ 2,5 ms</td><td>${G}</td></tr>
 <tr><td>Guitarra → fone, bloco de 16 a 32</td><td>≤ 3 ms</td><td>${G}</td></tr></tbody></table>
-<p class="note">Vídeo e robótica: nenhuma medição ainda.</p>
+<p class="note">Vídeo e robótica: nenhuma medição ainda. O custo do NAM foi medido com um modelo de teste; traga o seu modelo NAM e a sua IR, pois o LeanOS não distribui nenhum.</p>
 ${next('latencia/medidas', 'Docs e código', '/docs/#latencia')}` });
 
 // ---- PORTA 3: ABERTO -------------------------------------------------------------------------
@@ -231,11 +234,12 @@ add('aberto', { title: 'Aberto e gratuito', door: 'aberto', layer: 1, body: `
 <h1>Aberto e gratuito</h1>
 <p class="lead">O código do LeanOS é público e está sob a <b>Apache License 2.0</b>: você pode usar, estudar, modificar e redistribuir, inclusive em projetos comerciais, mantendo os avisos.</p>
 <div class="grid">
-  <article class="card"><h3>Licença</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>. Os componentes de terceiros e suas licenças estão no <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
+  <article class="card"><h3>Licença</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>, só para o código do LeanOS. Os componentes de terceiros e suas licenças estão no <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
   <article class="card"><h3>Código</h3><p>Tudo em <a href="${GH}">github.com/sergioleal/leanos</a>: kernel, programas de usuário, plugins e scripts.</p></article>
   <article class="card"><h3>Documentação</h3><p>Os documentos técnicos ficam junto do código, na pasta <code>docs/</code>.</p></article>
 </div>
-<p class="note">Modelos NAM e respostas de impulso usados em testes são capturas de terceiros e não fazem parte do repositório.</p>
+<h2>Modelos NAM e IRs</h2>
+<p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada modelo ou IR é de quem o criou. Modelos e IRs de terceiros não fazem parte do projeto e não são cobertos pela Apache License 2.0.</p>
 ${next('aberto', 'Como contribuir', '/aberto/contribuir/')}` });
 
 add('aberto/contribuir', { title: 'Como contribuir', door: 'aberto', layer: 2, body: `
@@ -284,6 +288,7 @@ add('docs', { title: 'Documentação técnica', door: 'docs', body: `
 <h2 id="zero">Do zero</h2>
 <ul class="list"><li><a href="${GH}/blob/main/PLAN.md"><code>PLAN.md</code></a> — roteiro e status das fases</li>${dl('SHELL.md', 'o shell e os comandos')}${dl('STORE.md', 'armazenamento de dados em /dados (exFAT)')}${dl('MEMORIA.md', 'memória')}${dl('TESTES.md', 'como o sistema é testado')}</ul>
 <h2 id="latencia">Baixa latência</h2>
+<p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
 <ul class="list">${dl('AUDIO.md', 'áudio USB, latência medida, rodadas de teste')}${dl('RIG.md', 'o player de boards e o formato do pacote')}${dl('RIG_KERNEL.md', 'kernel enxuto só para o rig')}${dl('LOPS.md', 'especificação do formato de plugin (ABI)')}${dl('PLUGINS.md', 'plano e arquitetura dos plugins')}${dl('UAC.md', 'USB Audio Class')}</ul>` });
 
 // ---- escrita ---------------------------------------------------------------------------------
