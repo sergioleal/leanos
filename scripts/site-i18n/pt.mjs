@@ -232,6 +232,6 @@ export default {
 <h2 class="verb">Rig, latência e plugins</h2>
 <ul class="list"><li><a href="${doc('AUDIO.md')}"><code>AUDIO.md</code></a>: áudio USB, latência medida, rodadas de teste</li><li><a href="${doc('RIG.md')}"><code>RIG.md</code></a>: o player de boards e o pacote</li><li><a href="${doc('RIG_KERNEL.md')}"><code>RIG_KERNEL.md</code></a>: o kernel enxuto do rig</li><li><a href="${doc('LOPS.md')}"><code>LOPS.md</code></a>: a especificação dos plugins</li><li><a href="${doc('PLUGINS.md')}"><code>PLUGINS.md</code></a>: plano e arquitetura dos plugins</li><li><a href="${doc('UAC.md')}"><code>UAC.md</code></a>: USB Audio Class</li></ul>
 <h2 class="verb">Kernel</h2>
-<ul class="list"><li><a href="${GH}/blob/main/PLAN.md"><code>PLAN.md</code></a>: roteiro e status das fases</li><li><a href="${doc('SHELL.md')}"><code>SHELL.md</code></a>: o shell</li><li><a href="${doc('STORE.md')}"><code>STORE.md</code></a>: armazenamento em /dados</li><li><a href="${doc('MEMORIA.md')}"><code>MEMORIA.md</code></a>: memória</li><li><a href="${doc('TESTES.md')}"><code>TESTES.md</code></a>: testes</li></ul>` },
+<ul class="list"><li><a href="${GH}/blob/main/PLAN.md"><code>PLAN.md</code></a>: roteiro e status</li><li><a href="${doc('SHELL.md')}"><code>SHELL.md</code></a>: o shell</li><li><a href="${doc('STORE.md')}"><code>STORE.md</code></a>: armazenamento em /dados</li><li><a href="${doc('MEMORIA.md')}"><code>MEMORIA.md</code></a>: memória</li><li><a href="${doc('TESTES.md')}"><code>TESTES.md</code></a>: testes</li></ul>` },
   },
 };
