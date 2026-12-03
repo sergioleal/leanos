@@ -119,6 +119,8 @@ pub fn decode_report(now: &[u8], before: &[u8; 8], out: &mut dyn FnMut(u8)) {
             0x3A..=0x3C if shift => Some(KEY_F1 + 12 + (usage - 0x3A)),
             0x3A..=0x45 => Some(KEY_F1 + (usage - 0x3A)),  // F1..F12
             0x68..=0x6A => Some(KEY_F1 + 12 + (usage - 0x68)), // F13..F15
+            // Ctrl+\ (tecla da contrabarra) = 0x1C: mata o programa em primeiro plano (veja input.rs).
+            0x31 if ctrl => Some(0x1C),
             // Ctrl+letra = código de controle (Ctrl+C = 3, Ctrl+L = 12...).
             0x04..=0x1D if ctrl => Some(usage - 0x04 + 1),
             // Letras: Caps Lock inverte o efeito do Shift.

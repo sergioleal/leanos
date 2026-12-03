@@ -188,3 +188,9 @@ pub fn persist_all() -> Option<usize> {
     let r = syscall6(sys::STATE, 3, 0, 0, 0, 0, 0);
     (r != ERR).then_some(r as usize)
 }
+
+/// Avisa o kernel qual processo está em primeiro plano (0 = nenhum): Ctrl+C / Ctrl+\\ no teclado o matam, mesmo que o
+/// shell esteja bloqueado esperando por ele.
+pub fn set_foreground(pid: u64) {
+    syscall6(sys::STATE, 6, pid, 0, 0, 0, 0);
+}

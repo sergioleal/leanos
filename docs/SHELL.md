@@ -11,7 +11,8 @@ D6 só tem a tecla Menu (15 = Shift+F3).
 | Setas cima/baixo | histórico (8 linhas, guardado no estado do app) |
 | Setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
 | Backspace | apaga |
-| Ctrl+C | cancela a linha (ou interrompe um script) |
+| Ctrl+C | **interrompe o programa em primeiro plano** (o kernel o mata no caminho do teclado, sem depender do shell; o shell avisa `[prog interrompido]`, `$?` = 130) e **aborta o script/`for`/`eachline` em curso** (a rodada do `/testes.sh` inteira); no prompt cancela a linha |
+| Ctrl+\ | mata só o programa em primeiro plano (o script continua) |
 | Ctrl+L | limpa a tela |
 
 ## Variáveis
@@ -27,6 +28,14 @@ Especiais: `$?` (código do último comando), `$#` (nº de argumentos do script)
 argumentos), `$PWD`. Já existem `PATH=/bin` (pastas separadas por `:`, onde o shell procura programas e
 `nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 24 variáveis;
 valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sair do shell e a reiniciar.
+
+## Interromper um programa
+
+O shell avisa o kernel qual programa está em primeiro plano (syscall `state` op 6, `ulib::state::set_foreground`) e o driver do
+teclado trata Ctrl+C / Ctrl+\ ali mesmo (`src/input.rs`): mata o processo e seus threads por `task::kill`, que alcança um laço apertado em
+outro núcleo. O que o programa tiver reservado (núcleo com tick desligado, endpoints do xHCI, buffers DMA) **não é devolvido pelo
+kernel**: o programa (ex.: `rig`) precisa se recuperar na próxima abertura. Programas em segundo plano (`&`) não são afetados.
+Se a thread do teclado (poll_thread) ficar sem CPU, o Ctrl+C também espera: a detecção está no caminho do driver, não no shell.
 
 ## Redirecionamento e jobs
 

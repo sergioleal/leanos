@@ -7,7 +7,7 @@
 #   .\scripts\qemu-apps-test.ps1 -Only virt      so o teclado sem D6 (F-teclas e Tab) na placa virt
 # Rodar so a fase que mudou poupa minutos; antes de commitar, rode tudo.
 param(
-    [int]$Seconds = 230,
+    [int]$Seconds = 270,
     [ValidateSet('all', 'demo', 'reboot', 'virt')][string]$Only = 'all'
 )
 $ErrorActionPreference = 'Stop'
@@ -72,6 +72,8 @@ $checks = @(
     @('tab: pasta ganha a barra',          "$bs$bs" + 'pasta-x/'),
     @('tab: variavel ($PA -> $PATH)',      "$bs$bs" + 'PATH '),
     @('tab: comando de /bin (mid)',        "$bs$bs$bs" + 'midimon '),
+    @('ctrl+c: o kernel mata o programa em primeiro plano', 'Ctrl+C interrompeu o processo'),
+    @('ctrl+c: o shell avisa e volta ao prompt', '[eco interrompido]'),
     @('redirecao >',                     'T-REDIR'),
     @('redirecao >>',                    'T-APPEND'),
     @('jobs: wait espera o hello',       'terminou (codigo 0)'),

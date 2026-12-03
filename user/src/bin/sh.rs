@@ -106,6 +106,8 @@ struct Shell {
     nkeys: usize,
     kpos: usize,
     scripted: bool,
+    /// Ctrl+C: a rodada (scripts, for, eachline) é abortada até o próximo prompt.
+    aborted: bool,
 }
 
 /// Linhas do resultado de um roteiro de teste (`ck`, `ckeq`...), gravadas por `tend`.
@@ -150,10 +152,12 @@ fn main() {
     }
     loop {
         let line = sh.edit_line(true, "");
+        sh.aborted = false;
         if let Flow::Exit(_) = sh.execute(line.as_str()) {
             sh.save_state();
             ulib::exit(0)
         }
+        sh.aborted = false;
     }
 }
 
@@ -470,6 +474,7 @@ impl Shell {
             nkeys: 0,
             kpos: 0,
             scripted: false,
+            aborted: false,
         };
         sh.cwd.push_str("/");
         sh.set_var("PATH", "/bin");
@@ -936,6 +941,9 @@ impl Shell {
         let mut line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             return Flow::Next;
+        }
+        if self.aborted {
+            return Flow::Exit(130);
         }
         // `timeout S ...`: passou do prazo, o resto do script/for é cortado.
         if self.deadline != 0 && ulib::uptime_ms() > self.deadline {
@@ -1964,8 +1972,11 @@ impl Shell {
         self.depth += 1;
         for raw in text.lines() {
             // Ctrl+C interrompe o script.
-            if ulib::try_getchar() == Some(3) {
-                println!("^C");
+            if self.aborted || ulib::try_getchar() == Some(3) {
+                if !self.aborted {
+                    println!("^C");
+                }
+                self.aborted = true;
                 self.status = 130;
                 break;
             }
@@ -2038,6 +2049,8 @@ impl Shell {
         }
         // Dentro de `timeout S`, espera com prazo e mata o programa que passar dele.
         let lim = self.deadline;
+        // Ctrl+C / Ctrl+\\ matam este programa direto no kernel (ele sabe qual é o de primeiro plano).
+        ulib::state::set_foreground(pid);
         let code = if lim == 0 {
             ulib::wait(pid)
         } else {
@@ -2046,6 +2059,7 @@ impl Shell {
                     break Some(c);
                 }
                 if ulib::uptime_ms() > lim {
+                    ulib::state::set_foreground(0);
                     ulib::kill(pid);
                     let _ = ulib::wait(pid);
                     self.expired = true;
@@ -2056,10 +2070,11 @@ impl Shell {
                 ulib::sleep(5);
             }
         };
+        ulib::state::set_foreground(0);
         self.status = match code {
             Some(-9) => {
-                println!("[{cmd} foi morto]");
-                137
+                println!("[{cmd} interrompido]");
+                130
             }
             Some(code) => {
                 if code != 0 {

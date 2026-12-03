@@ -694,6 +694,11 @@ fn sys_state(f: &TrapFrame) -> u64 {
             crate::clock::set(f.x[1] as u64);
             0
         }
+        // 6: o processo `pid` (x1; 0 = nenhum) passa a ser o de primeiro plano: Ctrl+C / Ctrl+\ o matam (veja input.rs)
+        6 => {
+            crate::input::set_foreground(f.x[1] as u64);
+            0
+        }
         _ => ERR,
     }
 }

@@ -278,6 +278,9 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (11, 0xFC), // ls /tabtest/pa<Tab>: pasta ganha a barra
     (11, 0xFC), // echo $PA<Tab>: variavel
     (11, 0xFC), // mid<Tab>: comando de /bin
+    (11, 0xFC), // eco<Enter>: programa em primeiro plano que espera teclas
+    (11, 0xFE), // deixa o eco rodar
+    (11, 0xFC), // Ctrl+C: o kernel mata o eco (primeiro plano) e o shell volta ao prompt
     (11, 14), // shell: Menu
     // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN". Teclas do fc (= F1..F15): 0 Ajuda, 1 Renom, 2 Ver, 3 Hex, 4 Copia, 5 Move, 6 Pasta, 7 Apaga, 8 Cima, 9 Baixo, 10 Enter, 11 Tab, 12 Voltar, 13 Pag, 14 Menu.
     (12, 5),  // menu: abre o File Commander
@@ -360,6 +363,8 @@ const DEMO_TEXT: &[&str] = &[
     "ls /tabtest/pa\t\x03",
     "echo $PA\t\x03",
     "mid\t\x03",
+    "eco\n",
+    "\x03",
     "nova",
     "bin",
 ];
