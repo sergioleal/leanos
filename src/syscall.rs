@@ -184,6 +184,18 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::set_warmup(a[1] as u32);
                 f.x[0] = 0;
             }
+            12 => {
+                crate::drivers::audio_soak::set_malha(a[1] != 0);
+                f.x[0] = 0;
+            }
+            14 => {
+                crate::drivers::audio_soak::mark();
+                f.x[0] = 0;
+            }
+            13 => {
+                let t = crate::drivers::audio_soak::pairs_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             9 => {
                 crate::drivers::usb_audio::RESET_EV.store(a[1] == 2 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 2 = leve + anel de eventos 1 do zero
                 crate::drivers::usb_audio::KICK_EP.store(a[1] == 3 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 3/4 = endpoints em Running (campainha vazia) antes do start

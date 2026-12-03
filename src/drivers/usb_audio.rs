@@ -766,6 +766,7 @@ pub fn owner_gone(group: u64) {
         super::audio_soak::stop();
         super::audio_soak::set_continuous(false);
         super::audio_soak::set_align(false);
+        super::audio_soak::set_malha(false);
     }
 }
 pub fn st_set(i: usize, v: u32) {
@@ -1021,6 +1022,34 @@ pub fn cap_push(l: i32, r: i32) {
 /// A captura está ligada (há uma entrada de áudio USB em funcionamento)?
 pub fn cap_active() -> bool {
     CAP_ACTIVE.load(Relaxed) != 0
+}
+
+/// Segundo cursor de leitura do anel, so do motor de medida (modo MALHA: o motor le a captura sem consumi-la, e o rig, leitor
+/// normal pelo `cap_read`, processa as mesmas amostras pela cadeia).
+static CAP_RD_S: AtomicU32 = AtomicU32::new(0);
+
+/// Alinha o cursor do motor de medida ao fim do anel (chamado ao ligar o modo MALHA).
+pub fn cap_sync_s() {
+    CAP_RD_S.store(CAP_WR.load(Acquire), Relaxed);
+}
+
+/// Como `cap_read`, mas pelo cursor do motor de medida (nao consome o que o rig ainda vai ler).
+pub fn cap_read_s(dst: &mut [i32]) -> usize {
+    let w = CAP_WR.load(Acquire);
+    let mut r = CAP_RD_S.load(Relaxed);
+    let mut avail = w.wrapping_sub(r) as usize;
+    if avail > CAP_FRAMES {
+        r = w.wrapping_sub(CAP_FRAMES as u32);
+        avail = CAP_FRAMES;
+    }
+    let n = avail.min(dst.len() / 2);
+    for k in 0..n {
+        let i = (r.wrapping_add(k as u32) as usize % CAP_FRAMES) * 2;
+        dst[2 * k] = CAP_RING[i].load(Relaxed);
+        dst[2 * k + 1] = CAP_RING[i + 1].load(Relaxed);
+    }
+    CAP_RD_S.store(r.wrapping_add(n as u32), Relaxed);
+    n
 }
 
 /// Tira quadros do anel para `dst` (L, R intercalados). Retorna quantos quadros copiou.

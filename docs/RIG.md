@@ -274,3 +274,21 @@ Nao ha limitador obrigatorio no kernel nem no `rig`. O contrato que o PluginBoar
 - `volume <dB>` por board (secao 2, depois de tudo, padrao 0) e `midi cc <n> volume <min> <max>` (volume de saida ao vivo). O export do pacote deve gravar um `volume` **seguro por padrao** (negativo) em todo board com ganho acima de 0 dB (NAM+IR sem `volume` satura: o /pb de teste com -20 dBFS deu pico 1,496 e 0,52% das amostras acima de 0 dBFS).
 - A indicacao de clipping (medidor de pico/clip) e do PluginBoard (tela de edicao); o `rig` ja conta amostras saturadas nas linhas de pico do resultado do `rig vivo`.
 - A cadeia do /pb nao muda durante os benchmarks de latencia da fase 1 do Player; `out_volume`/`out_mute` como campos novos so entram junto do `lops-rig 2` (combinado com a sessao do Player).
+
+## 13. Latencia real pela cadeia: modo MALHA (`rig vivo <pasta> [passa|pb] malha block=N secs=S`)
+
+Fase 1 da campanha do Player (decisao da gestora de 2026-12-03): medir a latencia de ponta a ponta COM a cadeia DSP na malha, em N = 16/32/64/128, passa-direto (`passa`) e `/pb` (cadeia atual, sem mudar nada).
+
+**Como mede** (cabo Main 1 -> entrada 1, como o `audio lat`):
+1. A cada 200 ms o `rig` escreve um clique (48 quadros de 6 000 000, ~-3 dBFS) na PROPRIA fila de saida (no inicio de um bloco) e avisa o kernel (`audio_soak_ctl(14)`): esse e o t0. O clique nao passa pela cadeia.
+2. O motor do kernel (`src/drivers/audio_soak.rs`, modo MALHA, op 12) le a captura por um SEGUNDO cursor (`cap_read_s`, nao consome: o rig segue lendo pelo dele). O 1o retorno acima do limiar e `T1` = round trip DIRETO (inclui a fila de saida do rig).
+3. O `rig` ve o clique na entrada, processa o bloco pela cadeia e abre uma porta de saida por ~2 ms (so ele passa; senao a malha fisica realimentaria a cadeia); depois fecha por 150 ms. O clique volta pela segunda vez: o primeiro quadro acima do limiar depois de >= 0,5 ms de silencio e `T2` = tempo do 1o ao 2o retorno = round trip PELA CADEIA (captura -> bloco -> cadeia -> saida -> malha -> captura).
+4. Acrescimo da cadeia = `T2 - T1` por clique (mesma fila de saida nos dois, por isso a diferenca isola coleta do bloco + custo + escrita). O calculado (`N/48 ms` + custo medio) vem ao lado, separado do medido.
+
+**Resultado** (`malha_direto`, `malha_cadeia`, `malha_acrescimo`, `malha_custo`, `malha_calculado`, `malha_tabela`): p50, p99, p99,9 (posto exato), maximo, custo medio/P99/P99,9/maximo por bloco, violacoes de deadline (bloco acima da janela N/48 ms), perdas, erros e underruns. Clique perdido (sem 1o ou 2o retorno) = FALHA (`malha_sem_perda_clique`); sem clique valido = FALHA (`malha_cliques`); ausencia = N/A, nunca 0.
+
+**Jitter, duas metricas com nomes distintos** (nao misturar com os "3-6 us/min" do AUDIO.md, que e a dispersao dentro de um patamar):
+- `jitter_dentro_patamar`: dispersao (max - min) DENTRO de um patamar de latencia (patamares separados por > 62 us entre valores ordenados; mostra o pior patamar e a mediana, so patamares com >= 3 cliques).
+- `transicoes_entre_patamares`: quantas vezes cliques consecutivos mudaram de patamar (saltos de ~125 us, o microquadro USB) e a lista de patamares com contagem.
+
+**Limites honestos**: a porta trunca a cauda de uma IR longa (so interessa a primeira passagem acima do limiar de -43 dBFS); a deteccao e por limiar, entao o "clique que voltou" pela NAM+IR e o primeiro quadro acima do limiar, nao o pico; a granularidade e a do microquadro (125 us). Taxas 44,1/88,2/96 kHz: N/A (dependem do transporte, sessao rig). Teste: `sdcard/files/testes/rig_malha` (8 rodadas de ~50 s, `limite=600`); QEMU: `scripts/qemu-vivo-pb-test.ps1 -Malha|-Camp -Modo passa`.

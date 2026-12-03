@@ -97,6 +97,54 @@ static RECS: [Rec; REC] = [REC0; REC];
 static H_WIN: [AtomicU32; BUCKETS] = [Z32; BUCKETS];
 static H_ALL: [AtomicU32; BUCKETS] = [Z32; BUCKETS];
 
+/// Modo MALHA (op 12): o rig (processo de usuario) le a captura, passa pela cadeia e escreve a saida; o motor le a MESMA captura por
+/// um segundo cursor (sem consumir) e mede, por clique, T1 = ida e volta direta (escrita -> 1o retorno) e T2 = do 1o retorno ao 2o
+/// (o clique que voltou pela cadeia do rig). A cadeia so deixa sair o clique (porta no rig), senao a malha fisica realimentaria.
+static MALHA: AtomicU32 = AtomicU32::new(0);
+pub const PAIRN: usize = 2048;
+static PAIR1: [AtomicU32; PAIRN] = [Z32; PAIRN];
+static PAIR2: [AtomicU32; PAIRN] = [Z32; PAIRN];
+static PAIR_N: AtomicU32 = AtomicU32::new(0);
+
+/// Instante (contador) em que o rig terminou de escrever o clique na saida; o motor o consome (0 = nenhum).
+static MARK_T0: AtomicU64 = AtomicU64::new(0);
+
+/// O rig avisa que acabou de escrever o inicio do clique na fila de saida (so no modo MALHA).
+pub fn mark() {
+    if MALHA.load(Relaxed) != 0 {
+        MARK_T0.store(timer::counter().max(1), Relaxed);
+    }
+}
+
+pub fn set_malha(on: bool) {
+    if on {
+        ua::cap_sync_s();
+        PAIR_N.store(0, Relaxed);
+        MARK_T0.store(0, Relaxed);
+    }
+    MALHA.store(on as u32, Relaxed);
+}
+
+/// Leitura da captura do motor: pelo cursor proprio no modo MALHA, senao consome como sempre.
+fn crd(dst: &mut [i32]) -> usize {
+    if MALHA.load(Relaxed) != 0 {
+        ua::cap_read_s(dst)
+    } else {
+        ua::cap_read(dst)
+    }
+}
+
+/// Pares (T1, T2) em us dos cliques medidos (T2 = 0: o clique nao voltou pela cadeia), "l1,l2;" por clique.
+pub fn pairs_text() -> alloc::string::String {
+    use alloc::format;
+    let n = PAIR_N.load(Relaxed) as usize;
+    let mut out = alloc::string::String::new();
+    for k in n.saturating_sub(PAIRN)..n {
+        out.push_str(&format!("{},{};", PAIR1[k % PAIRN].load(Relaxed), PAIR2[k % PAIRN].load(Relaxed)));
+    }
+    out
+}
+
 pub static ON: AtomicU32 = AtomicU32::new(0);
 static INTERVAL_US: AtomicU32 = AtomicU32::new(200_000);
 static SEQ: AtomicU32 = AtomicU32::new(0);
@@ -324,11 +372,17 @@ pub struct SoakEngine {
     det_at: u64,
     lat_us: u32,
     last_mf: u32,
+    /// Modo MALHA: 2o retorno (o clique pela cadeia do rig).
+    det2: bool,
+    det2_at: u64,
+    lat2: u32,
+    quiet_run: u32,
+    armed2: bool,
 }
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX, det2: false, det2_at: 0, lat2: 0, quiet_run: 0, armed2: false }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
@@ -355,15 +409,29 @@ impl SoakEngine {
             return;
         }
         if self.phase == 0 {
+            // MALHA: quem escreve o clique e o rig (na fila de saida dele, como o audio real); aqui so se espera a MARCA
+            let marca = MALHA.load(Relaxed) != 0;
+            let mut m = 0u64;
+            if marca {
+                m = MARK_T0.swap(0, Relaxed);
+                if m == 0 {
+                    let mut rd = [0i32; 256];
+                    while crd(&mut rd) > 0 {}
+                    return;
+                }
+                if now.wrapping_sub(m) > f / 20 {
+                    return; // marca velha (o motor estava ocupado): descarta
+                }
+            }
             // sem MFINDEX (QEMU/aparelho falso) o alinhamento nao se aplica
             let align = ALIGN.load(Relaxed) != 0 && ua::MFINDEX_ADDR.load(Relaxed) != 0;
             let mf = if align { ua::mfindex() } else { 0 };
             let boundary = self.last_mf != u32::MAX && mf != self.last_mf;
             self.last_mf = mf;
-            if now < self.next {
+            if !marca && now < self.next {
                 // entre cliques: le a captura SEM clique para medir o ruido de fundo (so depois de 20 ms de silencio)
                 let mut rd = [0i32; 256];
-                let n = ua::cap_read(&mut rd);
+                let n = crd(&mut rd);
                 if now >= self.quiet_from {
                     for i in 0..n {
                         self.noise_acc = self.noise_acc.max(rd[2 * i].abs());
@@ -373,18 +441,18 @@ impl SoakEngine {
             }
             // alinhado: so escreve logo depois de o MFINDEX mudar (inicio de um microquadro)
             // espera ate 10 ms por um microquadro novo; se o MFINDEX nao andar, escreve assim mesmo (nao trava a medida)
-            if align && !boundary && now < self.next + f / 100 {
+            if !marca && align && !boundary && now < self.next + f / 100 {
                 return;
             }
             let mut rd = [0i32; 256];
-            while ua::cap_read(&mut rd) > 0 {} // drena a captura antes do clique (como o audio lat)
+            while crd(&mut rd) > 0 {} // drena a captura antes do clique (como o audio lat)
             self.noise_last = self.noise_acc;
             self.noise_acc = 0;
             let click = [6_000_000i32; 96];
             let seq = SEQ.load(Relaxed);
             self.cur = seq as usize % REC;
             let r = &RECS[self.cur];
-            self.t0 = timer::counter();
+            self.t0 = if marca { m } else { timer::counter() };
             r.seq.store(seq, Relaxed);
             r.res.store(0, Relaxed);
             r.tw.store(self.t0, Relaxed);
@@ -395,6 +463,16 @@ impl SoakEngine {
             self.next = self.t0 + INTERVAL_US.load(Relaxed) as u64 * f / 1_000_000;
             self.peak = 0;
             self.det = false;
+            self.det2 = false;
+            self.lat2 = 0;
+            self.quiet_run = 0;
+            self.armed2 = false;
+            if marca {
+                r.ts.store(m, Relaxed);
+                self.submitted = true;
+                self.phase = 1;
+                return;
+            }
             if ua::pcm_write(&click) < 48 {
                 self.finish(false, 0);
                 return;
@@ -410,21 +488,50 @@ impl SoakEngine {
         }
         let thr = THR.load(Relaxed) as i32;
         let mut rd = [0i32; 256];
-        let n = ua::cap_read(&mut rd);
+        let n = crd(&mut rd);
+        let malha = MALHA.load(Relaxed) != 0;
         for i in 0..n {
             let v = rd[2 * i].abs();
-            self.peak = self.peak.max(v);
-            if !self.det && v > thr {
-                let td = timer::counter();
-                r.tc.store(ua::CAP_LAST_PUSH.load(Relaxed), Relaxed);
-                r.td.store(td, Relaxed);
-                self.det = true;
-                self.det_at = td;
-                self.lat_us = ((td - self.t0) * 1_000_000 / f) as u32;
+            // o pico e do 1o clique (3 ms depois da deteccao); o 2o retorno, no modo MALHA, nao entra nele
+            if !self.det || !malha || now.saturating_sub(self.det_at) <= f * 3 / 1000 {
+                self.peak = self.peak.max(v);
+            }
+            if !self.det {
+                if v > thr {
+                    let td = timer::counter();
+                    r.tc.store(ua::CAP_LAST_PUSH.load(Relaxed), Relaxed);
+                    r.td.store(td, Relaxed);
+                    self.det = true;
+                    self.det_at = td;
+                    self.lat_us = ((td - self.t0) * 1_000_000 / f) as u32;
+                }
+            } else if malha && !self.det2 {
+                // 2o retorno: primeiro quadro acima do limiar depois de >= 0,5 ms (24 quadros) de silencio que se seguiu ao 1o clique
+                if v > thr {
+                    if self.armed2 {
+                        let td = timer::counter();
+                        self.det2 = true;
+                        self.det2_at = td;
+                        self.lat2 = ((td - self.det_at) * 1_000_000 / f).max(1) as u32;
+                    } else {
+                        self.quiet_run = 0;
+                    }
+                } else {
+                    self.quiet_run += 1;
+                    if self.quiet_run >= 24 {
+                        self.armed2 = true;
+                    }
+                }
             }
         }
-        // detectado: continua 3 ms so para medir o pico do clique (o clique tem 1 ms); a latencia ja esta fixada
-        if self.det && now - self.det_at > f * 3 / 1000 {
+        // MALHA: espera o 2o retorno (ate 80 ms) e mais 3 ms; senao o clique nao voltou pela cadeia (T2 = 0)
+        if malha {
+            if self.det && ((self.det2 && now.saturating_sub(self.det2_at) > f * 3 / 1000) || now.saturating_sub(self.det_at) > f * 80 / 1000) {
+                self.finish(true, self.lat_us);
+                return;
+            }
+        } else if self.det && now - self.det_at > f * 3 / 1000 {
+            // detectado: continua 3 ms so para medir o pico do clique (o clique tem 1 ms); a latencia ja esta fixada
             self.finish(true, self.lat_us);
             return;
         }
@@ -527,6 +634,11 @@ impl SoakEngine {
             return;
         }
         self.quiet_from = timer::counter() + timer::frequency().max(1) / 50; // o ruido so conta 20 ms depois
+        if MALHA.load(Relaxed) != 0 {
+            let i = PAIR_N.fetch_add(1, Relaxed) as usize % PAIRN;
+            PAIR1[i].store(if ok { us } else { 0 }, Relaxed);
+            PAIR2[i].store(self.lat2, Relaxed);
+        }
         let (pk, nz) = (self.peak as u32, self.noise_last as u32);
         WIN_NOISE.fetch_max(nz, Relaxed);
         ALL_NOISE.fetch_max(nz, Relaxed);
