@@ -12,7 +12,7 @@ no cartão e embutido no kernel. Tudo que é comum a todos os apps mora na bibli
 | `ulib::util` (`util.rs`) | `starts_with_ci`, `fmt_u32`, `ticks`/`tick_freq` |
 | `app::header`, `app::key_label` | cabeçalho padrão da tela e rótulo hexa da tecla |
 | `ulib::fs` (`fs.rs`) | criar pasta, apagar, mover, copiar, espaço livre, lista com tamanhos (syscall `fs`) |
-| `ulib::net` (`net.rs`) | cliente da pilha TCP/IP `/LIB/NET` (`Net`, `Tcp`, `Udp`; só com `//@ usa: net`) |
+| `ulib::net` (`net.rs`) | cliente da pilha TCP/IP `/lib/net` (`Net`, `Tcp`, `Udp`; só com `//@ usa: net`) |
 | `ulib::state` (`state.rs`) | estado do app: `StateWriter`/`StateReader`, versão e checksum (syscall `state`) |
 | `user/ui_assets/` | todos os ícones (`calc/` para os da calculadora) |
 
@@ -70,6 +70,10 @@ reenviar se ele for religado), voltar ao menu na tecla **Menu** (padrão: posiç
 
 ## Registrar no menu
 
+> Dois caminhos: **sem** layout do estúdio D6 o menu vem de `APPS` em `user/src/registry.rs` (passos abaixo); **com**
+> layout (`-Deck`, o caminho normal no Pi) o menu vem de `ulib::layout::PAGES` e o app só precisa estar numa tecla do
+> estúdio (veja "Menu e apps vindos do estúdio D6" e "Pôr um app numa tecla" mais abaixo).
+
 1. Acrescente uma linha em `APPS` em `user/src/registry.rs` (nome, caminho, posição, ícone `launch_*`).
 2. `python scripts/make-ui-icons.py` gera o ícone que faltar (bloco colorido com o nome; para um
    desenho próprio, acrescente `draw_<nome>` em `DRAWERS`). `--check` só confere o registro:
@@ -118,7 +122,7 @@ fn load_state(&mut self, r: &mut StateReader) { self.cursor = r.get_u32(); self.
 
 ## Bibliotecas compartilhadas e o modo gráfico (`ulib::gfx`)
 
-Uma **biblioteca compartilhada** é um ELF em `/LIB/<NOME>` (fonte em `user/lib/<nome>.rs`, linker
+Uma **biblioteca compartilhada** é um ELF em `/lib/<nome>` (fonte em `user/lib/<nome>.rs`, linker
 script `user/<nome>.ld`) que o kernel carrega UMA vez e mapeia em cada app que a pede (`lib` syscall,
 `src/shlib.rs`): código e constantes são as mesmas páginas na RAM para todos; `.data`/`.bss` são
 privados do processo. Ela exporta só o ponto de entrada, que devolve uma tabela de funções
@@ -132,7 +136,7 @@ numa linha de comentário no começo do arquivo:
 ```
 
 `build.rs` (kernel) e `scripts/sd-stage.ps1` leem essa linha só dos apps que estão em teclas do estúdio D6
-(`APPS.TXT`); se nenhum a declarar, `/LIB/GFX` não é embutida nem gravada (e o `sd-install.ps1` remove a
+(`APPS.TXT`); se nenhum a declarar, `/lib/gfx` não é embutida nem gravada (e o `sd-install.ps1` remove a
 que sobrou no cartão). Sem layout do estúdio (desenvolvimento/QEMU) entram todos os apps e, portanto, as bibliotecas.
 
 **Biblioteca gráfica (`gfx`)**: um app que quer a tela inteira abre o modo gráfico:
@@ -230,8 +234,8 @@ Num app gráfico novo, mostre-a em algum canto: é o jeito de saber se o cartão
 
 ## Rede TCP/IP (`//@ usa: net`)
 
-A pilha de rede é a biblioteca compartilhada **/LIB/NET** (`user/lib/net.rs`, smoltcp sem heap): ARP,
-IPv4, ICMP, UDP, TCP, DHCP e DNS. Mesmo mecanismo da `/LIB/GFX`: o app declara no começo do arquivo
+A pilha de rede é a biblioteca compartilhada **/lib/net** (`user/lib/net.rs`, smoltcp sem heap): ARP,
+IPv4, ICMP, UDP, TCP, DHCP e DNS. Mesmo mecanismo da `/lib/gfx`: o app declara no começo do arquivo
 
 ```rust
 //@ usa: net            // (ou `//@ usa: gfx, net` num app gráfico com rede)
@@ -277,6 +281,13 @@ teclas F1-F10/Home/End/PgUp/PgDn/Del do `ulib` (`KEY_F1`...). Verifique o cartã
 
 A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho no `/bin` embutido
 (`build.rs`), na imagem do cartão simulado e no `sd-install.ps1` (`scripts/programs.ps1`).
+
+## Apps do repositório fora desta tabela
+
+`audiotest` (gerador de senoide: `audiotest [s] [hz]`; não confundir com o crate de testes `audiotest/`), `cartao`
+(benchmark e identificação do cartão, `docs/STORE.md`), `dtest` e `rdbench` (diagnóstico), `rig` (`docs/RIG.md`),
+`update` (`docs/UPDATE.md`), `deck` (ver abaixo) e `midimon` (monitor MIDI; driver em `src/drivers/usb_midi.rs`).
+Todos têm linha em `user/app_icons.txt`.
 
 ## Fora do framework (de propósito)
 
