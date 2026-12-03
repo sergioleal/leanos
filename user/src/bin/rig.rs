@@ -2543,11 +2543,14 @@ fn inicios(out: &str, extra: &[String]) {
         let (mcdb, modb) = (kv(&st, "mf_cap_db"), kv(&st, "mf_out_db"));
         let (mce, moe) = (kv(&st, "mf_cap_ev1"), kv(&st, "mf_out_ev1"));
         let fbf = |v: u64| v as f32 / 65536.0;
+        let (sk, sc) = ((pk * 48 + 500) / 1000, (pc * 48 + 500) / 1000); // latencia em amostras inteiras de 48 kHz (so medicao)
+        let (skm, scm, pkm) = (sk % 6, sc % 6, pk % 125);
+        let (dsm, dsmm) = (sc as i64 - sk as i64, (sc as i64 - sk as i64).rem_euclid(6));
         let l = if cn == 0 || cn2 == 0 {
             format!("inicio {k}: SEM RETORNO (clique n={cn} perdidos {lost}; continuo n={cn2} perdidos {lost2})")
         } else {
             format!(
-                "inicio {k}: clique p50 = {pk} us (p99 {p99}, jitter {}) | continuo p50 = {pc} us (p99 {p99c}, jitter {}) | cont-clique = {} us | aquecimento clique {warm}\n    inicio do fluxo: MFINDEX captura(db) {mcdb}, saida(db) {modb}, saida-captura {} microquadros; 1o evento captura {mce}, saida {moe}, saida-captura {} microquadros; fila de saida {} pacotes, captura pendente {} pacotes, anel de eventos na posicao {}; feedback nominal {:.5}, primeiro {:.5}, ~1,5 s depois {:.5}, ao fim {:.5}",
+                "inicio {k}: clique p50 = {pk} us (p99 {p99}, jitter {}) | continuo p50 = {pc} us (p99 {p99c}, jitter {}) | cont-clique = {} us | fase da amostra (48 kHz, 6 por microquadro): clique {sk} amostras (mod 6 = {skm}, {pkm} us dentro do microquadro), continuo {sc} amostras (mod 6 = {scm}), cont-clique {dsm} amostras (mod 6 = {dsmm}) | aquecimento clique {warm}\n    inicio do fluxo: MFINDEX captura(db) {mcdb}, saida(db) {modb}, saida-captura {} microquadros; 1o evento captura {mce}, saida {moe}, saida-captura {} microquadros; fila de saida {} pacotes, captura pendente {} pacotes, anel de eventos na posicao {}; feedback nominal {:.5}, primeiro {:.5}, ~1,5 s depois {:.5}, ao fim {:.5}",
                 mxk.saturating_sub(mnk),
                 mxc.saturating_sub(mnc),
                 pc as i64 - pk as i64,
