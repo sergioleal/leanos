@@ -100,9 +100,84 @@ interfaces além da Quantum ES 2; qualquer coisa de vídeo ou robótica.
 6. **A trilha "Vídeo"** sai enquanto não existir medição, ou fica como linha "ainda sem medição" dentro de Outras trilhas.
 7. **Regras mantidas:** selos medido/estimado/meta, escopo da Quantum ES 2 em todo número, aviso de que o LeanOS não distribui modelos nem IRs, licença Apache-2.0 só para o código.
 
+## Plano para fisgar cada persona e levá-la ao seu lugar
+
+Esboço visual da home proposta (não publicado): [docs/mockups/home-personas.png](mockups/home-personas.png)
+(e a página em [docs/mockups/home-personas.html](mockups/home-personas.html), que abre direto no navegador; as fontes vêm do Google Fonts).
+
+### Esqueleto novo da home
+
+1. **Faixa de topo** (menu): Músicos · Plugins · Baixa latência · Outras trilhas · Docs · GitHub.
+2. **Herói que fala ao músico**: "Seu rig de guitarra numa caixa." + subtítulo com a medida, o escopo e o selo *medido* + dois botões (**Montar meu rig** e **Ver as medições**).
+3. **Grupo 1, para quem toca:** um bloco grande com a porta `/musicos/`, a promessa e o número ao lado.
+4. **Grupo 2, plugins e coisas de música:** duas portas lado a lado, `/plugins/` e `/latencia/` (a prova).
+5. **Grupo 3, outras trilhas:** quatro blocos menores, na ordem maker, robótica, estudante, dev Rust; vão para `/outras/…`.
+6. **Rodapé:** titular, licença Apache-2.0 só para o código, link do GitHub.
+
+Estrutura de páginas: `/musicos/` (+ `/musicos/monte-seu-rig/`), `/plugins/` (+ `/plugins/primeiro-plugin/`), `/latencia/` (como hoje), `/outras/maker/`, `/outras/robotica/`, `/outras/kernel/`, `/outras/rust/`. As páginas de hoje (`/zero/`, `/aberto/`, `/trilhas/`) viram a base de `/outras/` e de Docs.
+Cada lugar segue a mesma ordem: **ver/ouvir → entender → fazer → aprofundar**, e termina numa ação.
+
+### Persona 1: músico (grupo 1)
+
+- **(a) Gancho da home:** "Seu rig de guitarra numa caixa. Liga e toca." Nos primeiros 5 segundos o visitante vê o título enorme, a medida com o escopo e o selo *medido*, e o botão "Montar meu rig".
+- **(b) Porta:** botão **Montar meu rig** (herói) e o bloco "Seu rig, sem computador no meio", ambos para `/musicos/`.
+- **(c) O lugar dela:** `/musicos/`, "Seu rig, sem computador no meio". Promessa: um aparelho que liga e toca, com latência que você pode conferir. Ordem: *ver/ouvir* (demonstração em áudio ou vídeo: **ainda não existe**); *entender* (o caminho do som em pacotes de 125 µs, em linguagem simples); *fazer* (**Monte seu rig**: traga o seu `.nam` e a sua IR, converta, monte o pacote no PluginBoard, copie para o cartão, ligue); *aprofundar* (`/latencia/`, `AUDIO.md`, `RIG.md`). Ação final: `/musicos/monte-seu-rig/`.
+- **(d) Prova (só medido):** 1,5 a 2 ms de ida e volta, PreSonus Quantum ES 2, USB, loopback, Pi 500; 2 testes de 30 min sem perda; NAM Full ≈ 68 µs e IR ≈ 10 µs por bloco de 64. **Falta:** latência com NAM e IR na cadeia, demonstração em áudio, o passo a passo testado por outra pessoa, mais interfaces.
+- **(e) Como saber que fisgou:** a passagem home → `/musicos/` → `/musicos/monte-seu-rig/` (ver "Como medimos").
+
+### Persona 2: dev de plugins e coisas de música (grupo 2)
+
+- **(a) Gancho da home:** "Faça o seu efeito ou instrumento." Em 5 segundos: o bloco com "LOPS" e o orçamento (125 µs por pacote; NAM Full ≈ 68 µs por bloco de 64, selo *medido*).
+- **(b) Porta:** bloco "Faça o seu efeito ou instrumento" e o botão **Escrever meu primeiro plugin**, para `/plugins/`.
+- **(c) O lugar dela:** `/plugins/`, "LOPS: um plugin por bloco, com orçamento de microssegundos". Ordem: *ver* (o plugin de ganho completo, com link para `plugins/gain`); *entender* (ABI v1, o orçamento por bloco, o que o host garante); *fazer* (**Escreva seu primeiro plugin LOPS**: clonar, compilar com `scripts/build-plugins.ps1`, testar no PC, rodar no Pi com o `nambench` ou o `rig`); *aprofundar* (`LOPS.md`, `PLUGINS.md`). Ação final: `/plugins/primeiro-plugin/`.
+- **(d) Prova:** ABI v1 especificada; plugins de ganho, IR e NAM existem; saída igual bit a bit ao código nativo em 600 blocos; sobrecusto ≈ +0,9% (1 cadeia). **Falta:** o tutorial passo a passo, medidas do plugin de ganho no ciclo completo (P1 em andamento), a publicação do cabeçalho `lops.h` como pacote.
+- **(e) Como saber que fisgou:** home → `/plugins/` → `/plugins/primeiro-plugin/`.
+
+### Persona 3: maker de Raspberry Pi (grupo 3)
+
+- **(a) Gancho da home:** "O cartão liga direto no seu programa." Em 5 segundos: o bloco "Maker de Pi" em "Outras trilhas".
+- **(b) Porta:** bloco "Maker de Pi", para `/outras/maker/`.
+- **(c) O lugar dela:** "Seu Pi 500 vira um aparelho". Ordem: *ver* (foto ou vídeo do aparelho: **não existe**); *entender* (boot direto no `rig` via `/autostart`, `/dados`); *fazer* (compilar, montar `out\sdroot`, gravar o cartão); *aprofundar* (`STORE.md`, `PLAN.md`). Ação final: "monte o seu cartão".
+- **(d) Prova:** 8 fases no Pi 500 real; boot direto no `rig`; cartão FAT32 + `/dados` exFAT. **Falta:** tempo de boot medido, outros modelos de Pi, foto ou vídeo, guia de montagem.
+- **(e) Como saber que fisgou:** home → `/outras/maker/` → passo "monte o seu cartão".
+
+### Persona 4: roboticista / integrador (grupo 3)
+
+- **(a) Gancho da home:** "Núcleo reservado e jitter medido: robótica é a próxima fronteira." **Sem número de robótica.** Em 5 segundos: o bloco "Robótica" com "Direção, sem medição ainda".
+- **(b) Porta:** bloco "Robótica", para `/outras/robotica/`.
+- **(c) O lugar dela:** "Tempo real: o que existe e o que falta". Ordem: *entender* (o core 3 exclusivo, a thread que gira sem dormir); *aprofundar* (`RIG_KERNEL.md`, `rig jitter`); *fazer*: nada ainda, então a ação final é **"Diga o que você precisa"** (abrir uma discussão no GitHub).
+- **(d) Prova (só áudio):** jitter dentro de um minuto de 116 µs (1 microquadro); 3 núcleos ocupados sem perda de áudio. **Falta:** tudo de robótica (GPIO, I2C, SPI e PWM não têm driver nem teste).
+- **(e) Como saber que fisgou:** home → `/outras/robotica/` → clique em "Diga o que você precisa".
+
+### Persona 5: estudante / educador de SO (grupo 3)
+
+- **(a) Gancho da home:** "Um kernel que dá para ler, do boot ao shell." Em 5 segundos: o bloco "Estudante de SO".
+- **(b) Porta:** bloco "Estudante de SO", para `/outras/kernel/`.
+- **(c) O lugar dela:** "Do boot ao shell, em oito fases". Ordem: *ver* (a tela do Pi em cada fase: **faltam imagens**); *entender* (as fases, hoje em `/zero/como-funciona/`); *fazer* (rodar no QEMU); *aprofundar* (`PLAN.md`, `MEMORIA.md`, `SHELL.md`). Ação final: "rode a fase 1 no QEMU".
+- **(d) Prova:** 8 fases com status por placa; leitura de 183.834 µs sem cache contra 438 µs com cache (cerca de 420x). **Falta:** roteiro de estudo, exercícios, contagem de linhas.
+- **(e) Como saber que fisgou:** home → `/outras/kernel/` → passo do QEMU e cliques em `PLAN.md`.
+
+### Persona 6: dev de sistemas embarcados em Rust (grupo 3, a última)
+
+- **(a) Gancho da home:** "Drivers do Pi 500 em Rust `no_std`." Em 5 segundos: o bloco "Dev Rust embarcado".
+- **(b) Porta:** bloco "Dev Rust embarcado", para `/outras/rust/`.
+- **(c) O lugar dela:** "Os drivers, um por um". Ordem: *ver* (a lista de drivers com link para cada arquivo); *entender* (PCIe do BCM2712 e RP1, xHCI, SDHCI, GIC); *fazer* (compilar o alvo `aarch64-unknown-none`); *aprofundar* (repositório, `NOTICE`). Ação final: abrir o repositório.
+- **(d) Prova:** código público em Apache-2.0; o kernel configura o PCIe e o RP1 e fala xHCI com teclado e interface de áudio no Pi 500. **Falta:** o índice dos drivers, o `CONTRIBUTING`.
+- **(e) Como saber que fisgou:** home → `/outras/rust/` → cliques no repositório.
+
+### Como medimos que fisgou
+
+O site é estático (Cloudflare Pages), então a medida é pelo **caminho**, sem rastrear pessoas:
+
+- **Ferramenta proposta:** Cloudflare Web Analytics (sem cookies e sem aviso de consentimento), a ser **ligado pelo usuário** no painel; mostra visitas por página, origem e dispositivo.
+- **Funil por persona** (visitas contadas por página): home → lugar dela → página da ação final. As metas de taxa devem ser definidas com os primeiros números reais, não antes.
+- **Sinal por persona:** músico = visitas a `/musicos/monte-seu-rig/`; dev de plugins = `/plugins/primeiro-plugin/`; maker = o passo "monte o seu cartão"; roboticista = cliques em "Diga o que você precisa" (discussões do GitHub); estudante e dev Rust = cliques para o repositório (contados pelo GitHub, não pelo site).
+- **O que não vamos fazer:** rastrear indivíduos, usar cookies, ou afirmar que "fisgou" sem número.
+
 ## Decisões que dependem do usuário
 
 1. Confirmar a ordem dentro do grupo 3 (maker, roboticista, estudante, dev embarcado em Rust por último).
 2. Aprovar o novo herói centrado no músico (o texto acima é uma sugestão).
 3. Aprovar as duas páginas novas (`/musico/`, `/plugins/`), o bloco "Outras trilhas" e a saída da trilha "Vídeo".
-4. Dizer se este documento fica público no repositório ou só local (hoje está só em um commit local, sem push).
+4. Aprovar o plano por persona (ganchos, lugares, ações finais) e ligar o Cloudflare Web Analytics.
+5. Dizer se este documento e o esboço (`docs/mockups/`) ficam públicos no repositório ou só locais (hoje só em commits locais, sem push).
