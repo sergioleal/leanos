@@ -7,9 +7,9 @@ devem coincidir, e um teste (`lops/tests/abi.rs`) confere tamanhos e deslocament
 ## 1. O módulo
 
 - Um plugin é um **módulo ELF aarch64** (hardfloat; NEON e ponto flutuante liberados) guardado em
-  `/plugins/<nome>.plg` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `lops_entry`) é uma
+  `/plugins/<nome>.plg` (nome em minúsculas). O ponto de entrada do ELF (`e_entry`, símbolo `lops_entry`) é uma
   função `const LopsPlugin *lops_entry(void)` que devolve a tabela de funções do plugin. Isso segue o
-  padrão das bibliotecas `/LIB` do LeanOS.
+  padrão das bibliotecas `/lib` do LeanOS.
 - O módulo não depende de libc, nem de syscalls: tudo que precisa do mundo vem de `LopsHost`.
 - Um módulo exporta **um** plugin. Várias **instâncias** do mesmo módulo convivem (8 NAM = 8 instâncias).
 - O endereço de carga é decidido pelo host (módulo independente de posição, ver `docs/PLUGINS.md` §2.3).
@@ -119,7 +119,7 @@ gera a tabela e o ponto de entrada. O crate do plugin define o alocador global (
 
 ## 8. Testes
 
-`lops/tests/abi.rs` (10 testes, rodam no PC): descritor decodificado, processamento pela tabela C,
+`lops/tests/abi.rs` (11 testes, rodam no PC): descritor decodificado, processamento pela tabela C,
 `clamp`/NaN, instâncias independentes, bloco fixo, assets e erros, `reset`, destruição única, módulos
 inválidos (ABI diferente, descritor incoerente) e o layout binário da ABI.
 
