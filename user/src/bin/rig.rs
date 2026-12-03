@@ -2053,9 +2053,10 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec
             rig.on_tick();
         }
         let mut rd = [0i32; 1024];
-        while let Some(k) = ulib::capture::read(&mut rd) {
-            if k == 0 {
-                break;
+        for _ in 0..64 {
+            match ulib::capture::read(&mut rd) {
+                Some(k) if k > 0 => {}
+                _ => break,
             }
         }
         rig.lost_in = 0;
@@ -2290,7 +2291,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / 48_000) / 125 + 1) * 125);
         let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
         let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
-        WD_SECS.store((ini / passo + 2) as usize * (seg as usize + 2), Ordering::Relaxed);
+        WD_SECS.store((ini / passo + 2) as usize * (seg as usize + 3) + 30, Ordering::Relaxed);
         WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         WD_PHASE.store(3, Ordering::Relaxed);
         let modo = if dir != "/pb" { "passa" } else if RIG_ALT.load(Ordering::Relaxed) == 1 { "pb-nam" } else { "pb" };
