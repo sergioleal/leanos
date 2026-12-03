@@ -326,3 +326,30 @@ Regras mantidas: sem limitador no kernel, sem mudar a cadeia, sem guitarra, so m
 ### 13.5 Proximo item: N automatico (aprovado pelo usuario, depois dos resultados do #0163)
 
 Ao carregar a cadeia, o rig mede alguns segundos o custo por bloco (media, P99,9, maximo) e escolhe o menor N cujo pior caso fique abaixo de uma margem do prazo N/48 (ex. 70%; a margem segura sai da varredura do #0163). Mostra "N=32 / 0,67 ms / margem 45%" e avisa se a margem cair em uso (sobe um degrau). Rig/kernel: sessao Player; UI e escolha no PluginBoard: sessao PluginBoard. So comeca depois dos resultados do pacote com todos os N.
+
+### 13.6 Diagnostico de arquitetura: caminho do rig x transporte direto do kernel (campanha, Fase A)
+
+Pergunta do usuario: por que a cadeia vazia aumenta tanto a latencia? Referencia: clique do kernel ~1,51 ms (melhor) / ~1,64 ms (patamar). Medido no Pi (#0155, passa): clique escrito pelo rig ~3,75 ms (direto) e ~4,1 ms pela cadeia em N=16; acrescimo da cadeia = N/48 + 40..85 us. Ou seja, dos ~2,2 ms acima da referencia, a CADEIA responde por N/48 + custo; o resto ja existe no caminho DIRETO do rig (sem DSP).
+
+Passo a passo (onde cada microssegundo entra) e estado da medida:
+1. Hardware+USB (entrada+saida, ~0,5 ms): piso, igual no kernel e no rig. Nao evitavel.
+2. Guarda/adiantamento do modo tardio (lead, hoje 1,0 ms = 8 pacotes, `lead_packets_for` trunca em pacotes de 125 us): o kernel escreve em `done + lead`; o rig herda. Medido: varredura do lead (#0163) acha o menor lead estavel; tambem engloba o prefetch do xHCI (nao separavel).
+3. Acordar: a thread de audio (core 3) NAO dorme (poll ocupado, sem interrupcao), o laco do rig gira em spin; custo de acordar ~ passo do laco. Medido: [1b] software do laco (varre_decomp).
+4. Copia da captura: leitura por syscall dos pacotes ja concluidos. Dentro de [1b].
+5. Coleta do bloco: N/48 (inerente ao processamento por bloco; 333 us em N=16, 125 us so em N=6). Medido: [1a] por posicao da amostra.
+6. Custo da cadeia: medido [2] (10..80 us em cadeia vazia/ganho).
+7. Chamada de escrita (syscall + copia para a fila PCM): medido [3].
+8. PRIME (1 bloco de silencio escrito ao ligar, `prime=` na linha de comando, padrao 1): soma N/48 de espera na fila de saida PARA SEMPRE (a fila nao esvazia sozinha). Efeito medido indiretamente pela sonda da fila (q_*); NAO variado no #0163.
+9. Fila PCM FIFO entre o rig e `fill_late`: o audio espera atras do que o rig ja escreveu; ocupacao em regime = PRIME x N/48 + jitter de escrita. Medido: [4] e q_probe (so no Pi).
+10. Arredondamento de 125 us: o lead trunca para pacotes; a escrita nao e alinhada ao microquadro; ate 1 pacote de erro/jitter (patamares de 125 us). Medido: transicoes_entre_patamares / jitter_dentro_patamar.
+11. Fila de 32 pacotes de silencio (LATE_DEPTH): em teoria nao soma (o audio sobrescreve a partir de `safe`); o risco e o cursor atrasado "pular". Medido: LATE_JUMPS (contador existente), nao isolado.
+12. `done` so avanca no IOC dos eventos (1 a cada pacote no tardio): `safe` pode ficar ate 1 volta atras. Nao medido separadamente.
+
+O que o #0163 ja prova: decomposicao 1a/1b/2/3/4 por clique, profundidade da fila de saida (q), piso do lead por N e cadeia, direto x cadeia no mesmo lead, jitter. O que NAO prova (precisa mudar o desenho/ligar chave): efeito de PRIME=0, escrita direta no slot sem fila PCM, DSP dentro da thread de audio, bloco = 1 pacote (N=6), prefetch do xHCI isolado.
+
+Desenhos a avaliar (por pacote testavel, cada um medido contra o #0163):
+A. `prime=0` (so CLI, ja existe): tira N/48 da fila. Barato, 1 rodada.
+B. Escrita alinhada: escrever no proximo slot que o xHCI ainda nao buscou (`safe` exato), sem a fila PCM intermediaria.
+C. DSP na thread de audio (core 3, poll ocupado): processa cada pacote assim que chega e escreve no slot `safe`: sem syscall, sem espera do laco do rig, sem PRIME. Com N=6 (um pacote) o acrescimo da cadeia tende a custo + coleta de 1 pacote (~125 us): a meta "<= 125 us acima do direto" so e atingivel com bloco de 1 pacote E processamento no proprio laco do USB. Com N=16 o limite inferior e 333 us + custo.
+D. Sem fila de silencio de 32: preencher so ate `safe` (reduz risco de cursor pular; nao reduz latencia por si).
+Provavel ganho: o maior item nao e a cadeia e sim o ~2,2 ms do caminho do rig (itens 2, 8, 9, 10); a cadeia vazia so soma N/48 + custo.
