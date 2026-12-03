@@ -309,3 +309,12 @@ Fase 1 da campanha do Player (decisao da gestora de 2026-12-03): medir a latenci
 - **pb completo** (NAM + 2 IR): 16/32/64/128. Em 48/256/512 a linha sai `modo=pb N=.. N/A: a IR so aceita 16/32/64/128` (a convolucao particiona em potencia de 2 entre 16 e 128).
 - **pb-nam** (`estagio=1`, so o NAM): 48/256/512. O plugin NAM passou a aceitar 48/256/512 (o `nam` ja processava qualquer bloco; `nambench` mede 6..256).
 - Tabela unica: uma linha `malha_tabela` por N e modo, com N/A explicito onde nao existe. Rotulos: `passa` = "passa-direto, sem plugins"; `pb-nam` = "NAM sem IR".
+
+### 13.3 Piso do lead com a cadeia (`rig vivo <pasta> [passa|pb] malha varre block=N [ini=us] [passo=125] [seg=6] [min=125]`)
+
+Objetivo do usuario (2026-12-03): espremer o adiantamento/fila de saida do rig (~2,1 ms dos 4,12 ms do total em N=16 no #0155) e medir o piso de cada N e de cada cadeia. Roteiro em pacotes incrementais:
+1. **Varredura** (este): para cada N e cadeia, baixa o lead em passos de 125 us (modo tardio) a partir de 2 ms + N/48, 6 s por passo com a malha fechada pela cadeia, ate o primeiro passo INSTAVEL (underrun, erro, perda de bloco, violacao de deadline, clique perdido ou menos de 5 cliques validos). Por passo: total pela cadeia (p50/p99/p99,9/max), direto, acrescimo, jitter nas duas metricas, custo P99,9/max, erros/underruns/perdas. Fim: `varre_piso` (menor lead estavel e a margem ate o primeiro passo instavel) e `varre_tabela`. Teste: `rig_malha_varre` (passa e /pb, N=16/32/64/128).
+2. Tirar o que sobra alem do lead: PRIME (hoje 1 bloco de silencio), arredondamento de pacote de 125 us, escrita do rig alinhada ao microquadro (como a thread do core 3), prioridade/afinidade do laco do rig.
+3. /pb: o piso e o pior caso do bloco (custo P99,9 + jitter); medir e descrever o que limita.
+4. Re-medir a tabela N=16/32/48/64/128/256/512 (passa, /pb) no lead minimo.
+Regras mantidas: sem limitador no kernel, sem mudar a cadeia, sem guitarra, so medido. O `rig_malha_lead` (N=32, 3 valores) fica substituido por esta varredura.

@@ -1935,6 +1935,163 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
     );
 }
 
+// ---- varredura do lead com a cadeia (docs/RIG.md 13.3) -----------------------------------------
+
+/// Dispersao dentro do pior patamar (max - min), transicoes entre patamares (em ordem de tempo) e numero de patamares.
+fn dispersao(v: &[u32]) -> (u32, usize, usize) {
+    if v.is_empty() {
+        return (0, 0, 0);
+    }
+    let mut s = v.to_vec();
+    s.sort_unstable();
+    let pat = patamares(&s);
+    let nivel = |x: u32| pat.iter().position(|p| x >= p.0 && x <= p.1).unwrap_or(0);
+    let trans = v.windows(2).filter(|w| nivel(w[0]) != nivel(w[1])).count();
+    let pior = pat.iter().filter(|p| p.2 >= 3).map(|p| p.1 - p.0).max().unwrap_or(0);
+    (pior, trans, pat.len())
+}
+
+/// Linha de um passo da varredura: totais pela cadeia, direto, acrescimo e jitter (as duas metricas), mais o criterio de estabilidade.
+struct PassoLead {
+    lat: u64,
+    eff: u64,
+    texto: String,
+    ok: bool,
+    t2_p50: u32,
+    t2_p99: u32,
+    t1_p50: u32,
+    acr_p50: u32,
+    jit_dentro: u32,
+    trans: usize,
+}
+
+/// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
+/// violacao de deadline ou clique perdido). Cada passo mede por `seg` s com a malha fechada pela cadeia. Devolve os passos (o ultimo pode ser a falha).
+fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res) -> Vec<PassoLead> {
+    let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+    let n = blk() as u64;
+    let janela_us = n * 1_000_000 / 48_000;
+    let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125).max(125);
+    let passo = get("passo=", 125).max(125);
+    let seg = get("seg=", 6).clamp(3, 30);
+    let minimo = get("min=", 125).max(125);
+    let f = tick_freq();
+    let mut ib = vec![0u8; 2048];
+    let mut out: Vec<PassoLead> = Vec::new();
+    let mut lat = ini;
+    while lat >= minimo {
+        let arg = lat as u32 | ulib::audio::LATE_FLAG;
+        ulib::audio_latency(arg);
+        // acomoda: o rig segue bombeando 400 ms com o lead novo (dormir deixaria a saida sem dados)
+        let t = ulib::uptime_ms();
+        while ulib::uptime_ms() - t < 400 {
+            rig.on_tick();
+        }
+        let mut rd = [0i32; 1024];
+        while let Some(k) = ulib::capture::read(&mut rd) {
+            if k == 0 {
+                break;
+            }
+        }
+        rig.lost_in = 0;
+        rig.lost_out = 0;
+        rig.hist = Hist::new();
+        rig.viol = 0;
+        rig.click_log.clear();
+        rig.open_us = 0;
+        rig.gate_open = 0;
+        rig.gate_cool = 0;
+        rig.click_left = 0;
+        rig.click_next_ms = 0;
+        let before = ulib::audio_info(&mut ib).to_string();
+        let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
+        ulib::audio_soak_ctl(12, 1);
+        ulib::audio_soak_ctl(0, 200);
+        let t0 = ulib::uptime_ms();
+        while ulib::uptime_ms() - t0 < seg * 1000 {
+            rig.on_tick();
+            WD_BLOCKS.store(rig.tot_blocks as usize, Ordering::Relaxed);
+            WD_LASTMS.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
+        }
+        ulib::audio_soak_ctl(1, 0);
+        let mut pb = vec![0u8; 32768];
+        let pares = ulib::audio_soak_text(13, &mut pb).to_string();
+        ulib::audio_soak_ctl(12, 0);
+        let after = ulib::audio_info(&mut ib).to_string();
+        let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
+        let (mut t1, mut t2, mut acr) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut sem_d, mut sem_c) = (0usize, 0usize);
+        for par in pares.split(';').filter(|p| !p.is_empty()) {
+            let mut it = par.split(',');
+            let a: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let b: u32 = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+            if a == 0 {
+                sem_d += 1;
+                continue;
+            }
+            t1.push(a);
+            if b == 0 {
+                sem_c += 1;
+                continue;
+            }
+            t2.push(b);
+            acr.push(b.saturating_sub(a));
+        }
+        let pr = |v: &[u32], p: f64| {
+            let mut s = v.to_vec();
+            s.sort_unstable();
+            pct_exato(&s, p)
+        };
+        let eff = (lat / 125).clamp(1, 464) * 125;
+        let (jit, trans, npat) = dispersao(&t2);
+        let perdas = rig.lost_in as u64 + rig.lost_out as u64;
+        let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5;
+        let texto = format!(
+            "lead {lat} us (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto p50 {}; pela cadeia p50 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas} => {}",
+            t2.len(),
+            pr(&t1, 0.5),
+            pr(&t2, 0.5),
+            pr(&t2, 0.99),
+            pr(&t2, 0.999),
+            pr(&t2, 1.0),
+            pr(&acr, 0.5),
+            pr(&acr, 0.99),
+            rig.hist.pct(0.999),
+            rig.hist.max_us(f),
+            rig.viol,
+            if ok { "ESTAVEL" } else { "INSTAVEL" }
+        );
+        res.info("varre", &texto);
+        println!("{texto}");
+        let p = PassoLead { lat, eff, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
+        let stop = !ok;
+        out.push(p);
+        if stop {
+            break;
+        }
+        if lat < passo {
+            break;
+        }
+        lat -= passo;
+    }
+    let janela = n as f64 * 1e6 / 48_000.0;
+    let piso = out.iter().rev().find(|p| p.ok);
+    match piso {
+        Some(p) => {
+            let falha = out.last().filter(|q| !q.ok).map(|q| q.lat);
+            let margem = falha.map_or(String::from("N/A (a varredura chegou ao minimo sem falhar)"), |l| format!("{} us acima do primeiro passo instavel ({l} us)", p.lat - l));
+            res.info("varre_piso", &format!("modo={modo} N={n}: menor lead ESTAVEL {} us (efetivo {}); margem {margem}; N/48 = {janela:.0} us", p.lat, p.eff));
+            res.info(
+                "varre_tabela",
+                &format!("modo={modo} N={n} lead_piso_us={} direto_p50={} cadeia_p50={} cadeia_p99={} acr_p50={} jitter_dentro={} transicoes={} falha_em_us={}", p.lat, p.t1_p50, p.t2_p50, p.t2_p99, p.acr_p50, p.jit_dentro, p.trans, falha.map_or(String::from("N/A"), |l| l.to_string())),
+            );
+        }
+        None => res.info("varre_piso", &format!("modo={modo} N={n}: NENHUM lead estavel desde {ini} us (primeiro passo ja instavel)")),
+    }
+    res.check("varre_piso_achado", piso.is_some(), &format!("nenhum passo estavel a partir de {ini} us: o ponto de partida ja falha"));
+    out
+}
+
 fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(20u64).clamp(5, 45);
     let _ = ulib::fs::mkdir("/dados/testes");
@@ -2030,6 +2187,22 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let malha = extra.iter().any(|a| a == "malha");
     if malha {
         rig.gate = true; // so o clique do kernel passa pela cadeia ate a saida
+    }
+    if malha && extra.iter().any(|a| a == "varre") {
+        // varredura do lead (docs/RIG.md 13.3): o vigia ganha o tempo de todos os passos
+        let n = blk() as u64;
+        let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / 48_000) / 125 + 1) * 125);
+        let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
+        let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
+        WD_SECS.store((ini / passo + 2) as usize * (seg as usize + 2), Ordering::Relaxed);
+        WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
+        WD_PHASE.store(3, Ordering::Relaxed);
+        let modo = if dir != "/pb" { "passa" } else if RIG_ALT.load(Ordering::Relaxed) == 1 { "pb-nam" } else { "pb" };
+        varre_lead(&mut rig, extra, modo, &mut res);
+        WD_PHASE.store(4, Ordering::Relaxed);
+        rig.on_exit();
+        finish(res);
+        return;
     }
     let carga = extra.iter().any(|a| a == "carga");
     let mut pids = [0u64; 2];
