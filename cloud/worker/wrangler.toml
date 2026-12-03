@@ -1,0 +1,11 @@
+name = "leanos-report"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Troque pelo nome do bucket (o mesmo dos pacotes ou um so de reports).
+[[r2_buckets]]
+binding = "REPORTS"
+bucket_name = "leanos"
+
+# Segredo (nao fica aqui): npx wrangler secret put REPORT_SECRET
+# Rota: ligue o Worker ao dominio (ex.: up.SEUDOMINIO/report/*) no painel ou aqui.

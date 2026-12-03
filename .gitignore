@@ -19,3 +19,7 @@ scripts/__pycache__/
 /historico/
 /sdcard/files/autostart
 /audiotest/target
+
+# Atualizacao pela nuvem (docs/UPDATE.md)
+/.wrangler/
+/cloud/worker/node_modules/
