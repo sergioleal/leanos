@@ -3,7 +3,11 @@
 Status: **proposta**. Nada disto foi publicado no site. Regra de conteúdo: só afirmar o que foi **medido**;
 vídeo e robótica **não têm nenhuma medição**. Modelos NAM e IRs: o LeanOS não distribui nenhum (`docs/RIG.md` §9).
 
-Ordem de prioridade (decidida pelo usuário: 1 é a principal, 6 é a última; 2 a 5 são propostas a confirmar).
+Ordem de prioridade (decidida pelo usuário), em três grupos:
+
+1. **Músicos** (principal).
+2. **Devs de plugins e "coisas de música"** (LOPS, DSP; quem faz equipamentos, instrumentos e efeitos).
+3. **Outras trilhas**, nesta ordem: maker de Raspberry Pi, roboticista/integrador, estudante/educador de SO e, por último de todos, dev de sistemas embarcados em Rust.
 
 ## O que existe e foi medido (a base de todas as provas)
 
@@ -20,7 +24,9 @@ Ordem de prioridade (decidida pelo usuário: 1 é a principal, 6 é a última; 2
 entra em etapas: P1 com ganho está em andamento, `AUDIO.md` §26); latência analógica externa (adiada); outras
 interfaces além da Quantum ES 2; qualquer coisa de vídeo ou robótica.
 
-## As seis personas
+## As personas
+
+## Grupo 1: músicos
 
 ### 1. Músico / guitarrista com NAM e IR (principal)
 
@@ -31,14 +37,18 @@ interfaces além da Quantum ES 2; qualquer coisa de vídeo ou robótica.
 - **Prova que temos (só medido):** 1,5 a 2 ms de ida e volta com a Quantum ES 2; 30 min sem perda, duas vezes; NAM Full ≈ 68 µs por bloco de 64 (orçamento 125 µs); IR ≈ 10 µs; o `rig` toca o pacote que o PluginBoard monta; o Pi pode iniciar direto no `rig` (`/autostart`, `RIG.md` §8).
 - **O que falta:** a latência de ponta a ponta **com NAM e IR** (a medida de hoje não tem DSP); mais de uma interface de áudio; um vídeo ou áudio de exemplo (com modelo do próprio usuário); instruções passo a passo (converter `.nam` e `.wav`, montar o pacote, copiar para o cartão).
 
-### 2. Dev de plugins / DSP (padrão LOPS)
+## Grupo 2: plugins e coisas de música
 
-- **Quem é:** escreve plugins de áudio (Rust ou C) e quer rodá-los em hardware dedicado.
+### 2. Dev de plugins, DSP e fabricante de equipamentos de música (padrão LOPS)
+
+- **Quem é:** escreve plugins de áudio (Rust ou C), ou faz equipamentos, instrumentos e efeitos, e quer rodá-los em hardware dedicado.
 - **O que procura:** um formato de plugin pequeno e estável, ABI documentada, orçamento de tempo explícito.
 - **Gancho:** "LOPS: um formato de plugin feito para latência, com orçamento de microssegundos por bloco."
 - **Primeira página:** `/plugins/` (nova, resume o LOPS) e depois `docs/LOPS.md` e `docs/PLUGINS.md`.
 - **Prova:** ABI versão 1 especificada (`LOPS.md`, `lops.h`); plugins de ganho, IR e NAM existem; saída bit a bit igual ao nativo em 600 blocos; custos por bloco medidos (acima).
 - **O que falta:** um "primeiro plugin em 15 minutos" (tutorial), publicar o crate/cabeçalho, medidas dos plugins de ganho no ciclo completo (P1 em andamento).
+
+## Grupo 3: outras trilhas
 
 ### 3. Maker de Raspberry Pi (equipamento dedicado)
 
@@ -67,7 +77,7 @@ interfaces além da Quantum ES 2; qualquer coisa de vídeo ou robótica.
 - **Prova:** 8 fases com status por placa (QEMU e Pi 500); cache muda uma leitura de 183.834 µs para 438 µs (cerca de 420x); documentos por tema (`MEMORIA.md`, `SHELL.md`, `STORE.md`).
 - **O que falta:** um roteiro de estudo (ordem de leitura do código), exercícios, e um número de linhas de código para "cabe na cabeça" (hoje é uma frase, não um dado).
 
-### 6. Dev de sistemas embarcados em Rust (última)
+### 6. Dev de sistemas embarcados em Rust (última de todas)
 
 - **Quem é:** programa firmware ou kernels em Rust `no_std`.
 - **O que procura:** exemplos reais de driver (PCIe, xHCI, SDHCI, GIC), organização do projeto, licença permissiva.
@@ -76,25 +86,23 @@ interfaces além da Quantum ES 2; qualquer coisa de vídeo ou robótica.
 - **Prova:** código público em Apache License 2.0; o kernel configura sozinho o PCIe do BCM2712 e o RP1 e fala xHCI com teclado e interface de áudio; `NOTICE` com as licenças das dependências.
 - **O que falta:** índice dos drivers com links para os arquivos; guia de contribuição formal (`CONTRIBUTING`); testes automatizados descritos no site.
 
-## Proposta de reorganização do site (músico primeiro)
+## Proposta de reorganização do site (músicos primeiro)
 
 **Hoje:** home com herói "Feito do zero. Para baixa latência.", três portas (Do zero, Baixa latência, Aberto), trilhas por perfil (áudio, vídeo, robótica, kernel, contribuir).
 
-**Proposta:**
+**Proposta, em três grupos que a home mostra nesta ordem:**
 
 1. **Herói para o músico**, em uma frase e sem número solto: por exemplo "Seu rig de guitarra numa caixa. Liga e toca." com subtítulo "Latência medida, não prometida: de 1,5 a 2 ms de ida e volta com a PreSonus Quantum ES 2, USB, em loopback. Você traz os seus modelos NAM e IRs." (o selo *medido* e o escopo ficam junto do número).
-2. **Portas em nova ordem** (todas continuam com as quatro camadas):
-   - **Porta 1, "Seu rig"** (nova, `/musico/`): o que é, o que mede, o que você traz, como montar o pacote, como tocar.
-   - **Porta 2, "Baixa latência"** (a de hoje, `/latencia/`): como funciona e o quadro de medições. É a prova da Porta 1.
-   - **Porta 3, "Do zero, direto no hardware"** (a de hoje, `/zero/`): o kernel, para quem quer entender por dentro.
-   - **Porta 4, "Aberto e gratuito"** (a de hoje, `/aberto/`).
-3. **Trilhas** reordenadas na ordem das personas: Músico, Dev de plugins (`/plugins/`, nova), Maker, Integrador (sem medição, com a ressalva), Estudante, Dev embarcado. A trilha "Vídeo" sai enquanto não existir medição, ou fica como linha "ainda sem medição".
-4. **Páginas novas mínimas:** `/musico/` (camadas 1 a 3, esboço marcado) e `/plugins/` (resumo do LOPS com link para os docs). As demais páginas só mudam de ordem e de links.
-5. **Regras mantidas:** selos medido/estimado/meta, escopo da Quantum ES 2 em todo número, aviso de que o LeanOS não distribui modelos nem IRs, licença só para o código.
+2. **Grupo 1, músicos:** porta grande "Seu rig" (nova, `/musico/`): o que é, o que mede, o que você traz, como montar o pacote, como tocar. A prova está na porta **Baixa latência** (`/latencia/`, a de hoje), apresentada como a segunda etapa do mesmo caminho.
+3. **Grupo 2, plugins e música:** porta "Plugins e equipamentos" (nova, `/plugins/`): LOPS, DSP, orçamento por bloco, como fazer um equipamento ou efeito. Leva a `docs/LOPS.md` e `docs/PLUGINS.md`.
+4. **Grupo 3, "Outras trilhas"** (bloco menor, mais abaixo): Maker de Pi, Robótica e tempo real (com a ressalva de que não há medição), Estudante de SO (`/zero/`), e por último Dev embarcado em Rust (`/aberto/` e o repositório). A porta **Do zero, direto no hardware** e a porta **Aberto e gratuito** passam a viver aqui, sem perder as quatro camadas.
+5. **Navegação do topo** na mesma ordem: Músicos, Plugins, Baixa latência, Outras trilhas, Docs, GitHub.
+6. **A trilha "Vídeo"** sai enquanto não existir medição, ou fica como linha "ainda sem medição" dentro de Outras trilhas.
+7. **Regras mantidas:** selos medido/estimado/meta, escopo da Quantum ES 2 em todo número, aviso de que o LeanOS não distribui modelos nem IRs, licença Apache-2.0 só para o código.
 
 ## Decisões que dependem do usuário
 
-1. Confirmar a ordem do meio (2 dev de plugins, 3 maker, 4 integrador, 5 estudante) ou trocá-la.
+1. Confirmar a ordem dentro do grupo 3 (maker, roboticista, estudante, dev embarcado em Rust por último).
 2. Aprovar o novo herói centrado no músico (o texto acima é uma sugestão).
-3. Aprovar as duas páginas novas (`/musico/`, `/plugins/`) e a saída da trilha "Vídeo".
+3. Aprovar as duas páginas novas (`/musico/`, `/plugins/`), o bloco "Outras trilhas" e a saída da trilha "Vídeo".
 4. Dizer se este documento fica público no repositório ou só local (hoje está só em um commit local, sem push).
