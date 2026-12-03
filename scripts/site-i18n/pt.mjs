@@ -139,7 +139,7 @@ export default {
       promise: 'Do boot ao shell, legível e comentado, com documentação em português.',
       proof: [
         { n: 'Pi 500', t: 'boot, 4 núcleos, cartão SD, USB, áudio e shell rodando no hardware real' },
-        { n: '~420×', t: 'o mesmo laço de leitura: 183.834 µs sem cache, 438 µs com cache {m}' },
+        { n: '438 µs', t: 'o mesmo laço de leitura com cache ligado; sem cache, 183.834 µs {m}' },
       ],
       sections: [
         { h: 'Entenda o caminho do boot ao shell', html: `<ol class="phases"><li><b>Boot e HDMI.</b> O framebuffer vem do firmware pelo mailbox.</li><li><b>Exceções, GIC e timer.</b></li><li><b>Memória:</b> DTB, quadros, MMU e heap.</li><li><b>Processos:</b> threads, EL0, syscalls e ELF.</li><li><b>Multicore:</b> os 4 núcleos por PSCI.</li><li><b>Cartão SD e FAT32.</b></li><li><b>Teclado USB:</b> PCIe, RP1 e xHCI.</li><li><b>Shell e programas.</b></li></ol>
@@ -184,7 +184,7 @@ export default {
     },
   },
   pages: {
-    latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido, o que é estimativa e o que é meta.', html: `
+    latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
 <p class="lead">Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
 <div class="stats"><div><b>1,5 a 2 ms</b><span>ida e volta de áudio puro; patamares entre partidas de 1,51 a 1,76 ms {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full por bloco de 64 amostras {m}</span></div></div>
 <h2 class="verb">Do início ao estado atual</h2>
@@ -193,23 +193,21 @@ export default {
 <tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td><td>programa de usuário</td></tr>
 <tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário</td></tr>
 <tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr></tbody></table>
-<p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms (cerca de um pacote) não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
+<p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms entre elas não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
 <h2 class="verb">Teste de 30 minutos</h2>
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter por minuto dentro de uma partida (clique alinhado)</td><td>3 a 6 µs; sem alinhar, 116 µs {m}</td></tr><tr><td>Patamar entre partidas</td><td>1510 a 1763 µs, em passos de 125 µs {m}</td></tr>
 <tr><td>Perdas, erros e underruns</td><td>0, em duas execuções {m}</td></tr><tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo {m}</td></tr></tbody></table>
 <h2 class="verb">O que ainda não está medido</h2>
-<table><thead><tr><th>Item</th><th>Valor</th><th></th></tr></thead><tbody>
-<tr><td>Hardware da interface (conversores e buffers)</td><td>~1,5 ms por extrapolação</td><td>{e}</td></tr>
-<tr><td>Loopback completo</td><td>≤ 2,5 ms</td><td>{g}</td></tr>
-<tr><td>Guitarra → fone, bloco de 16 a 32</td><td>≤ 3 ms</td><td>{g}</td></tr>
-<tr><td>Latência com NAM e IR na cadeia</td><td>sem medida</td><td></td></tr>
-<tr><td>Vídeo e robótica</td><td>sem medida</td><td></td></tr></tbody></table>
+<table><thead><tr><th>Item</th><th>Situação</th></tr></thead><tbody>
+<tr><td>Latência com NAM e IR na cadeia</td><td>sem medida</td></tr>
+<tr><td>Latência analógica externa</td><td>sem medida</td></tr>
+<tr><td>Vídeo e robótica</td><td>sem medida</td></tr></tbody></table>
 <p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
 <p class="next"><a class="btn" href="@/musico/">Monte seu rig</a></p>` },
     zero: { title: 'Do zero, direto no hardware', desc: 'Kernel em Rust escrito do zero para o Raspberry Pi 500, não derivado de Linux nem de BSD.', html: `
 <p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Kernel próprio, não derivado de Linux nem de BSD, sem U-Boot e sem UEFI.</p>
-<div class="stats"><div><b>~420×</b><span>mais rápido o mesmo laço com cache ligado: 183.834 µs contra 438 µs {m}</span></div></div>
+<div class="stats"><div><b>438 µs</b><span>o mesmo laço de leitura com cache ligado; sem cache, 183.834 µs {m}</span></div></div>
 <h2 class="verb">Do boot ao shell</h2>
 <ol class="phases"><li><b>Boot e HDMI.</b> O firmware entrega 16 bpp por padrão; o kernel passou a perguntar a profundidade real.</li><li><b>Exceções, GIC e timer.</b></li><li><b>Memória:</b> DTB, quadros, MMU e heap. Os 8 GB do Pi são lidos do device tree.</li><li><b>Processos:</b> threads, EL0, syscalls e ELF.</li><li><b>Multicore:</b> os 4 núcleos por PSCI.</li><li><b>Cartão SD e FAT32</b> com nomes longos e caminhos em minúsculas.</li><li><b>Teclado USB:</b> o kernel configura sozinho o PCIe e o RP1 e fala xHCI.</li><li><b>Shell e programas</b> em Rust.</li></ol>
 <h2 class="verb">Três placas, um código</h2>

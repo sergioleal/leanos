@@ -159,15 +159,9 @@ function compareHtml(L, X) {
   svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(1.514)}" y2="${py(1.514)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(1.514) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">LeanOS ${nf(1.514, 1)} ms</text></svg>`;
   const swatch = (k) => `<svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''}/></svg>`;
   const leg = `<ul class="legend">${KEYS.map((k) => `<li>${swatch(k)}${X.leg[k]}</li>`).join('')}<li><svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="var(--accent)" stroke-width="5"/></svg>${X.leg.leanos}</li></ul>`;
-  // conta do buffer
-  const calc = [['win', 32], ['win', 64], ['win', 128], ['daw', 64], ['daw', 128], ['mac', 32], ['mac', 64]]
-    .map(([k, b]) => { const two = 2 * b / 48; const tot = DATA[k][b]; return `<tr><td>${X.leg[k]}</td><td>${b}</td><td>${nf(two, 2)}</td><td>${cell(tot, k)}</td><td>${nf(tot - two, 2)}</td></tr>`; }).join('');
-  const table3 = `<div class="tbl"><table><thead><tr>${X.th3.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${calc}</tbody></table></div>`;
   return `<p>${X.intro}</p>
 <h3>${X.t1}</h3>${table1}<p class="note">${X.caption}</p>
 <h3>${X.t2}</h3>${svg}${leg}<p class="note">${X.chartCap}</p>
-<h3>${X.t3}</h3><p>${X.explain}</p>${table3}<p class="note">${X.hyp}</p><p>${X.leanosExp}</p><p>${X.order}</p>
-<h3>${X.t4}</h3><ul class="list">${X.changes.map((t) => `<li>${t}</li>`).join('')}</ul>
 <h3>${X.t5}</h3><p>${X.stab}</p>`;
 }
 

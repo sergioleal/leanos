@@ -10,14 +10,14 @@ export default {
     h: 'Lowest round trip at 48 kHz, same interface, on each system',
     unit: 'ms',
     bars: [
-      { label: 'LeanOS', v: 1.514, mark: 1.639, markText: 'plateau after restarts: 1.639 ms', hl: true },
+      { label: 'LeanOS, direct transport, no DSP chain', v: 1.514, mark: 1.639, markText: 'plateau after restarts: 1.639 ms', hl: true },
       { label: 'Windows, ASIO', v: 4.00 },
       { label: 'Windows, Universal Control', v: 4.444 },
       { label: 'Linux (Raspberry Pi 5, ALSA)', v: 5.60 },
       { label: 'macOS, generic driver', v: 6.583 },
     ],
     alt: 'Horizontal bar chart: LeanOS 1.514 ms (1.639 ms plateau after restarts), Windows with ASIO 4.00 ms, Windows with Universal Control 4.444 ms, Linux (Raspberry Pi 5, ALSA) 5.60 ms and macOS with the generic driver 6.583 ms.',
-    caption: 'Same interface (PreSonus Quantum ES 2), 48 kHz, round trip; different computers, settings and methodologies; sources below.',
+    caption: 'Same interface (PreSonus Quantum ES 2), 48 kHz, round trip; different computers, settings and methodologies; sources below. The LeanOS value is direct transport, with no DSP chain, and LeanOS does not yet have a curve by buffer size with the chain on.',
   },
   traj: {
     h: 'The trajectory',
@@ -29,7 +29,7 @@ export default {
       { label: 'Under load, in the audio thread', v: 1.56, hl: true },
     ],
     alt: 'Bars: 3.98 ms at the start, 2.08 ms with late mode, 1.71 ms with no load, 1.56 ms under load.',
-    note: 'The last two rows use different measurement points and loads; the 0.15 ms difference (about one packet) cannot be attributed to the instrument alone.',
+    note: 'The last two rows use different measurement points and loads; the 0.15 ms difference between them cannot be attributed to the instrument alone.',
   },
   steps: {
     unit: 'ms',
@@ -42,13 +42,13 @@ export default {
     alt: 'Bars of the round-trip plateaus between starts: 1.513, 1.639, 1.763 and 1.888 ms, in 125 microsecond steps.',
   },
   sections: [
-    { h: 'The problem', html: `<p>Write samples on a Raspberry Pi 500, send them through a USB Audio Class 2 interface and read them back: main output 1 wired to input 1, in loopback. The time between writing and reading is the round trip. The project's acceptance target is a median below 2 ms, low jitter and no drops.</p>` },
+    { h: 'The problem', html: `<p>Write samples on a Raspberry Pi 500, send them through a USB Audio Class 2 interface and read them back: main output 1 wired to input 1, in loopback. The time between writing and reading is the round trip.</p>` },
     { h: 'What made the difference', html: `<ul class="list">
 <li><b>Core 3 reserved.</b> Only the audio thread runs there; the rest of the system uses the other three.</li>
 <li><b>Tick off on that core</b> while the low-latency mode is on.</li>
 <li><b>Polling.</b> The thread spins on the xHCI event ring, without sleeping and without going through the scheduler.</li>
 <li><b>125 µs packets.</b> The lead is one packet, one USB microframe.</li>
-<li><b>Write aligned to the microframe.</b> The output is written right after the input packet arrives; this removed about 116 µs of phase jitter.</li></ul>` },
+<li><b>Write aligned to the microframe.</b> The output is written right after the input packet arrives; this removed the 116 µs of phase jitter measured without the alignment.</li></ul>` },
     { h: 'How we measure', html: `<p>Two instruments, on the same stream start. The <b>aligned click</b>: the kernel writes a short click on the microframe and measures when it comes back, on core 3. The <b>continuous signal</b>: 600 windows per minute, to compare repeatability. The offset between the two (153 to 237 µs) changes from start to start and is only reported.</p>
 <p>Result: jitter of <b>3 to 6 µs per minute</b> within a run (1 to 3 µs in 10 s windows in the start rounds). Between runs the plateau moves in <b>125 µs steps</b>: 1513 to 1763 µs, and 1888 µs once; after restarts, 1638 and 1639 µs.</p>`, steps: true },
     { h: 'Stability', html: `<p>Two <b>30-minute</b> runs with no drops, errors or underruns; P99.9 at 2000 µs, at the 2.0 ms limit and not below.</p>
@@ -67,22 +67,9 @@ export default {
     caption: 'Same interface; different computers, settings and methodologies; not a controlled comparison. LeanOS has no configurable buffer the way a DAW driver does. Round trip at 48 kHz in ms; "xrun" where the source records a failure. The RMmedia post does not name the tool; the PiPedal one uses <code>pipedal_latency_test</code>. The DAWbench values (RTL calculated by the utility, Windows 10 x64) are on page 15 of the Jan 2025 PDF, which does not state the sample rate. For macOS (Gearspace) only the two sizes whose source was checked are shown.',
     t2: 'Latency by buffer size',
     chartAlt: 'Line chart: round-trip latency in ms by buffer size from 16 to 512 samples for Windows (RMmedia and DAWbench), Linux (Raspberry Pi 5, ALSA) and macOS, with LeanOS as a horizontal line at 1.5 ms.',
-    chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. LeanOS has no configurable buffer and appears as a horizontal line. Each curve has its own methodology.',
-    leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'LeanOS' },
-    t3: 'Where the difference comes from',
-    explain: 'In a DAW driver, the round trip adds the input buffer, the output buffer, USB transport, the AD/DA converters and the driver safety margin. The buffer part can be computed: N samples at 48 kHz is N/48 ms per side, 2N/48 ms for both.',
-    th3: ['System', 'Buffer', 'Buffer, both sides', 'Published', 'Remainder'],
-    hyp: 'The remainder gathers transport, converters and driver margin; the split between them was not measured. Hypothesis: the interface converter floor is common to every system. In the macOS values the remainder is the same, 5.25 ms, at the two checked sizes.',
-    leanosExp: 'In LeanOS the USB packets are 125 µs and the lead is one packet. The 1.6 ms plateau is, for the most part, the remainder: the interface hardware accounts for about 1.5 ms by extrapolation (an estimate in AUDIO.md, not measured directly).',
-    order: 'In order of magnitude, the lowest LeanOS value sits between a little under a quarter and a little over a third of the lowest values published above (Windows, Linux on the Raspberry Pi 5 and macOS), in different setups. The result comes from an architecture specialized for one task (reserved core, no tick, polling), not from general superiority.',
-    t4: 'What would change the result',
-    changes: [
-      'Larger buffer sizes in DAW drivers: the curves rise with the buffer.',
-      'The manufacturer driver on macOS instead of the generic one.',
-      'Other interfaces: every value on this page applies only to the Quantum ES 2.',
-      'External analog measurement, which includes the converters end to end.'
-    ],
+    chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. LeanOS has no configurable buffer and appears as a horizontal line, measured as direct transport with no DSP chain; it does not yet have a curve by buffer size with the chain on. Each curve has its own methodology.',
+    leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'LeanOS (direct transport, no DSP chain)' },
     t5: 'When the smaller buffer still gives xruns',
-    stab: 'On the Raspberry Pi 5 with ALSA, the 16-sample buffer gave xruns in every configuration the source reports; the lowest stable value per buffer is what goes in the table. Stability is part of the number. In LeanOS the lead is fixed, one 125 µs packet, and holding it was tested: two 30-minute runs with no drops, errors or underruns. What sustains it is the reserved core, polling without the scheduler, the tick off on that core and the restart lock released (AUDIO.md).',
+    stab: 'On the Raspberry Pi 5 with ALSA, the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the lead is fixed, one 125 µs packet, and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
   },
 };

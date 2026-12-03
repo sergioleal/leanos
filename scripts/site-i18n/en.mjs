@@ -139,7 +139,7 @@ export default {
       promise: 'From boot to shell, readable and commented, with documentation in Portuguese.',
       proof: [
         { n: 'Pi 500', t: 'boot, 4 cores, SD card, USB, audio and shell running on the real hardware' },
-        { n: '~420×', t: 'the same read loop: 183,834 µs without cache, 438 µs with cache {m}' },
+        { n: '438 µs', t: 'the same read loop with cache on; without cache, 183,834 µs {m}' },
       ],
       sections: [
         { h: 'Understand the path from boot to shell', html: `<ol class="phases"><li><b>Boot and HDMI.</b> The framebuffer comes from the firmware via the mailbox.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32.</b></li><li><b>USB keyboard:</b> PCIe, RP1 and xHCI.</li><li><b>Shell and programs.</b></li></ol>
@@ -184,7 +184,7 @@ export default {
     },
   },
   pages: {
-    latencia: { title: 'Audio latency', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured, what is an estimate and what is a target.', html: `
+    latencia: { title: 'Audio latency', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured and what has not been yet.', html: `
 <p class="lead">The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
 <div class="stats"><div><b>1.5 to 2 ms</b><span>pure-audio round trip; plateaus between starts from 1.51 to 1.76 ms {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM Full per 64-sample block {m}</span></div></div>
 <h2 class="verb">From the start to today</h2>
@@ -193,23 +193,21 @@ export default {
 <tr><td>Late mode</td><td><b>2.08 ms</b> {m}</td><td>user program</td></tr>
 <tr><td>No load, scheduler fixed</td><td><b>1.71 ms</b> {m}</td><td>user program</td></tr>
 <tr><td>Under load</td><td><b>1.56 ms</b> {m}</td><td>inside the audio thread</td></tr></tbody></table>
-<p class="note">The last two rows use different measurement points and loads; the 0.15 ms difference (about one packet) cannot be attributed to the instrument alone. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
+<p class="note">The last two rows use different measurement points and loads; the 0.15 ms difference between them cannot be attributed to the instrument alone. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
 <h2 class="verb">30-minute test</h2>
 <table><thead><tr><th>Criterion</th><th>Result</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 packet) {m}</td></tr><tr><td>Median round trip</td><td>1.69 to 1.81 ms {m}</td></tr><tr><td>Jitter per minute within a run (aligned click)</td><td>3 to 6 µs; unaligned, 116 µs {m}</td></tr><tr><td>Plateau between runs</td><td>1510 to 1763 µs, in 125 µs steps {m}</td></tr>
 <tr><td>Drops, errors and underruns</td><td>0, in two runs {m}</td></tr><tr><td>P99.9</td><td>2000 µs: at the 2.0 ms limit, not below {m}</td></tr></tbody></table>
 <h2 class="verb">What is not measured yet</h2>
-<table><thead><tr><th>Item</th><th>Value</th><th></th></tr></thead><tbody>
-<tr><td>Interface hardware (converters and buffers)</td><td>~1.5 ms by extrapolation</td><td>{e}</td></tr>
-<tr><td>Full loopback</td><td>≤ 2.5 ms</td><td>{g}</td></tr>
-<tr><td>Guitar → headphones, 16 to 32 block</td><td>≤ 3 ms</td><td>{g}</td></tr>
-<tr><td>Latency with NAM and IR in the chain</td><td>not measured</td><td></td></tr>
-<tr><td>Video and robotics</td><td>not measured</td><td></td></tr></tbody></table>
+<table><thead><tr><th>Item</th><th>Status</th></tr></thead><tbody>
+<tr><td>Latency with NAM and IR in the chain</td><td>not measured</td></tr>
+<tr><td>External analog latency</td><td>not measured</td></tr>
+<tr><td>Video and robotics</td><td>not measured</td></tr></tbody></table>
 <p class="note">Bring your own NAM model and IR: LeanOS ships none, and each one's license belongs to whoever made it.</p>
 <p class="next"><a class="btn" href="@/musico/">Build your rig</a></p>` },
     zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, not derived from Linux or BSD.', html: `
 <p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. Own kernel, not derived from Linux or BSD, with no U-Boot and no UEFI.</p>
-<div class="stats"><div><b>~420×</b><span>faster for the same loop with cache on: 183,834 µs vs 438 µs {m}</span></div></div>
+<div class="stats"><div><b>438 µs</b><span>the same read loop with cache on; without cache, 183,834 µs {m}</span></div></div>
 <h2 class="verb">From boot to shell</h2>
 <ol class="phases"><li><b>Boot and HDMI.</b> The firmware hands over 16 bpp by default; the kernel now asks for the real depth.</li><li><b>Exceptions, GIC and timer.</b></li><li><b>Memory:</b> DTB, frames, MMU and heap. The Pi's 8 GB are read from the device tree.</li><li><b>Processes:</b> threads, EL0, syscalls and ELF.</li><li><b>Multicore:</b> all 4 cores via PSCI.</li><li><b>SD card and FAT32</b> with long names and lowercase paths.</li><li><b>USB keyboard:</b> the kernel sets up PCIe and RP1 by itself and speaks xHCI.</li><li><b>Shell and programs</b> in Rust.</li></ol>
 <h2 class="verb">Three boards, one codebase</h2>
