@@ -1,7 +1,7 @@
-//! Plugin LOSP de teste: ganho em dB. Serve para validar o loader de modulos e a ABI no Pi.
+//! Plugin LOPS de teste: ganho em dB. Serve para validar o loader de modulos e a ABI no Pi.
 #![no_std]
 
-use losp::{ParamDesc, Plugin, PluginDesc};
+use lops::{ParamDesc, Plugin, PluginDesc};
 
 static PARAMS: [ParamDesc; 1] = [ParamDesc::new(c"gain", c"dB", -60.0, 24.0, 0.0)];
 static DESC: PluginDesc = PluginDesc::new(c"com.leanos.gain", c"Ganho (teste)", c"LeanOS", c"MIT", 1, &PARAMS, &[], 0, 0);

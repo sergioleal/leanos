@@ -2,7 +2,7 @@
 name = "plg-gain"
 version = "0.1.0"
 edition = "2024"
-description = "Plugin LOSP de teste: ganho em dB (valida o loader e a ABI)"
+description = "Plugin LOPS de teste: ganho em dB (valida o loader e a ABI)"
 
 [workspace]
 
@@ -20,7 +20,7 @@ name = "plg-gain"
 path = "src/main.rs"
 
 [dependencies]
-losp = { path = "../../losp", features = ["global-alloc"] }
+lops = { path = "../../lops", features = ["global-alloc"] }
 nam = { path = "../../nam" }
 
 [profile.release]

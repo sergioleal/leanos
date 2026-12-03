@@ -386,8 +386,8 @@ const PLUGIN_BASE: usize = 0x40_3000_0000;
 const PLUGIN_SLOT: usize = 8 << 20;
 static PLUGIN_NEXT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(PLUGIN_BASE);
 
-/// Carrega `/plugins/<nome>.plg` (modulo LOSP, ELF PIE) numa fatia livre da janela de modulos deste
-/// processo. Devolve o endereco do ponto de entrada (`losp_entry`), ou `None` se falhou (o motivo vai
+/// Carrega `/plugins/<nome>.plg` (modulo LOPS, ELF PIE) numa fatia livre da janela de modulos deste
+/// processo. Devolve o endereco do ponto de entrada (`lops_entry`), ou `None` se falhou (o motivo vai
 /// para o log do kernel).
 pub fn plugin_load(path: &str) -> Option<usize> {
     let base = PLUGIN_NEXT.fetch_add(PLUGIN_SLOT, core::sync::atomic::Ordering::Relaxed);

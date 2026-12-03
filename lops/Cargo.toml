@@ -1,8 +1,8 @@
 [package]
-name = "losp"
+name = "lops"
 version = "0.1.0"
 edition = "2024"
-description = "LOSP (LeanOS Sound Plugins): ABI, SDK para plugins e wrapper do host (no_std)"
+description = "LOPS (Low-latency Optimized Plugin Standard): ABI, SDK para plugins e wrapper do host (no_std)"
 
 # Crate independente do kernel. Testa no PC com:
 #   cargo test --release --target x86_64-pc-windows-msvc

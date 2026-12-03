@@ -5,7 +5,7 @@
 use plg_nam::NamPlugin;
 
 #[global_allocator]
-static ALLOC: losp::HostAlloc = losp::HostAlloc;
+static ALLOC: lops::HostAlloc = lops::HostAlloc;
 
 /// Panico num plugin: derruba o processo de audio (excecao), nunca o kernel.
 #[panic_handler]
@@ -13,4 +13,4 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     unsafe { core::arch::asm!("udf #0", options(noreturn)) }
 }
 
-losp::export_plugin!(NamPlugin);
+lops::export_plugin!(NamPlugin);

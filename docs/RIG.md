@@ -2,9 +2,9 @@
 
 O `rig` é o player do PluginBoard (antigo VSTBoard, `C:\tmp\apps\vstboard`) no LeanOS. A edição é no PluginBoard
 (Windows, **modo LeanOS**); ele gera um **pacote**; o `rig` toca o pacote no Pi 500. Este documento é o contrato
-entre os dois lados. Veja `docs/PLUGINS.md` §7 (plano) e `docs/LOSP.md` (formato dos plugins).
+entre os dois lados. Veja `docs/PLUGINS.md` §7 (plano) e `docs/LOPS.md` (formato dos plugins).
 
-Escopo da v0: **só o que existe hoje**: plugins LOSP `com.leanos.nam` e `com.leanos.ir` e os estágios
+Escopo da v0: **só o que existe hoje**: plugins LOPS `com.leanos.nam` e `com.leanos.ir` e os estágios
 internos (ganho de entrada, gate, EQ, volume). Nenhum plugin novo é parte desta fase.
 
 ## 1. O pacote
@@ -17,7 +17,7 @@ ou, enquanto não houver `/dados`, em `/rig/<pacote>` (FAT):
   rig.txt            manifesto + boards (texto, seção 2)
   models/*.nbn       modelos NAM convertidos (scripts/nam2nbn.py ou o conversor do PluginBoard)
   ir/*.nbi           IRs convertidas (48 kHz)
-  plugins/*.plg      (opcional) módulos LOSP nas versões usadas; sem isto vale /plugins do sistema
+  plugins/*.plg      (opcional) módulos LOPS nas versões usadas; sem isto vale /plugins do sistema
 ```
 
 Todos os caminhos do `rig.txt` são **relativos à pasta do pacote**, com `/` e em minúsculas. Nada fora da pasta
@@ -26,10 +26,10 @@ Todos os caminhos do `rig.txt` são **relativos à pasta do pacote**, com `/` e 
 ## 2. `rig.txt` (v0)
 
 Texto UTF-8, uma instrução por linha, `#` começa comentário, espaços separam campos, texto com espaços entre
-aspas duplas. Linhas em branco são ignoradas. Primeira instrução útil: `losp-rig 1`.
+aspas duplas. Linhas em branco são ignoradas. Primeira instrução útil: `lops-rig 1`.
 
 ```
-losp-rig 1
+lops-rig 1
 name "Show de sexta"
 sample_rate 48000            # so 48000 na v0
 block 64                     # opcional: 16, 32, 64 (padrao) ou 128 amostras; blocos menores = menos latencia
@@ -104,7 +104,7 @@ para a tela do `rig` com o número da linha; o board com erro fica **marcado e p
 
 Estas são as regras de **validação** do modo LeanOS, também verificadas pelo `rig` ao abrir o pacote:
 
-1. Só plugins LOSP com id conhecido (`com.leanos.nam`, `com.leanos.ir`); nada de VST3/VST2/CLAP.
+1. Só plugins LOPS com id conhecido (`com.leanos.nam`, `com.leanos.ir`); nada de VST3/VST2/CLAP.
 2. Só os estágios internos da seção 2 (`in_gain`, `gate`, `eq`, `volume`); nós do PluginBoard sem equivalente
    (Delay, Octave, Gm/SoundFont, Mixer com várias portas...) são **recusados** por enquanto, com mensagem clara.
 3. Cadeia **linear e mono** por board (nada de ramos paralelos na v0).
@@ -122,15 +122,15 @@ relê o pacote gerado e confere as regras acima; só então o PluginBoard avisa 
 
 ## 5. Versões e compatibilidade
 
-`losp-rig 1` é a v0 deste documento. Instruções desconhecidas em `rig.txt` são **erro** (não ignoradas): é
-melhor recusar do que tocar algo diferente do que se editou. Uma versão nova (`losp-rig 2`) pode acrescentar
+`lops-rig 1` é a v0 deste documento. Instruções desconhecidas em `rig.txt` são **erro** (não ignoradas): é
+melhor recusar do que tocar algo diferente do que se editou. Uma versão nova (`lops-rig 2`) pode acrescentar
 instruções; o `rig` recusa versão que não conhece.
 
 ## 6. Estado da implementação (2026-11-30)
 
 **Feito:** `rigpkg` (leitor, escritor, verificador; 10 testes) e o app `user/src/bin/rig.rs`:
 - abre `/dados/rig` (se tiver `rig.txt`) ou `/rig`, ou a pasta dada: `rig [sim] [pasta] [n=<blocos>]`;
-- valida com `rigpkg::check`, monta **todos** os boards antes de tocar (plugins pelo `losp::host`, EQ e gate
+- valida com `rigpkg::check`, monta **todos** os boards antes de tocar (plugins pelo `lops::host`, EQ e gate
   de `nam::fx`); board com erro (arquivo ausente, plugin recusado, regra do modo LeanOS) é **pulado** com a
   mensagem e o número da linha, os outros tocam;
 - `rig sim`: mede o custo de cada board com um sinal sintético e mostra ao lado do custo estimado do `rigpkg`
@@ -170,7 +170,7 @@ kernel geral (sem criar um kernel separado; essa decisão fica para depois da me
   inicial (1,3 ms) para absorver o jitter entre o laço do `rig` e a thread de áudio.
 - **Laço do `rig`** gira sem dormir por ~0,5 ms por volta (dormir custaria um tick de 10 ms).
 
-**Blocos menores (feito, 2026-11-30):** o formato LOSP ganhou o bit `BLOCK_IS_ARG`; o **NAM e a IR (v2)** aceitam blocos de 16, 32, 64 e 128 (no NAM a saída é **idêntica** em qualquer bloco; na IR com bloco ≠ 64 caixa e sala usam a convolução não uniforme, erro de arredondamento ~1e-7 contra a convolução direta) e o pacote ganhou a instrução `block N` (`rigpkg` verifica; `rig sim block=16` testa sem editar o pacote). No Pi (`rig sim block=32`) os blocos menores saem **mais baratos** por amostra (boards de 92/80/36 µs por 64 amostras ficaram em ~80/59/23; pior caso por bloco de 32 ≈ 137 µs); o `block_overhead` do bloco 16 ainda não foi medido.
+**Blocos menores (feito, 2026-11-30):** o formato LOPS ganhou o bit `BLOCK_IS_ARG`; o **NAM e a IR (v2)** aceitam blocos de 16, 32, 64 e 128 (no NAM a saída é **idêntica** em qualquer bloco; na IR com bloco ≠ 64 caixa e sala usam a convolução não uniforme, erro de arredondamento ~1e-7 contra a convolução direta) e o pacote ganhou a instrução `block N` (`rigpkg` verifica; `rig sim block=16` testa sem editar o pacote). No Pi (`rig sim block=32`) os blocos menores saem **mais baratos** por amostra (boards de 92/80/36 µs por 64 amostras ficaram em ~80/59/23; pior caso por bloco de 32 ≈ 137 µs); o `block_overhead` do bloco 16 ainda não foi medido.
 
 **Jitter do sistema:** `rig jitter [segundos]` roda um laço num core reservado, com 2 processos ocupando a CPU, e conta os intervalos acima de 5 µs a 2 ms, com e sem a reserva de core. É o piso de jitter do escalonador/tick/interrupções, sem precisar da Quantum. **Medido no Pi (10 s, 2 processos de carga): com a reserva de core, nenhum intervalo acima de 5 µs; sem a reserva, 500 intervalos de 10 ms.** O kernel geral basta para o jitter de escalonamento; o que falta é a disputa de USB/DMA, que só a Quantum mostra.
 

@@ -1,6 +1,6 @@
 //! Teste do plugin de ganho pela ABI (PC): cargo test --release --target x86_64-pc-windows-msvc
-use losp::host::Module;
-use losp::{HostApi, ABI_VERSION};
+use lops::host::Module;
+use lops::{HostApi, ABI_VERSION};
 use plg_gain::GainPlugin;
 
 unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
@@ -14,7 +14,7 @@ unsafe extern "C" fn h_up() -> u64 {
     0
 }
 static HOST: HostApi = HostApi { abi: ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_up };
-static TABLE: losp::PluginTable = losp::table::<GainPlugin>();
+static TABLE: lops::PluginTable = lops::table::<GainPlugin>();
 
 #[test]
 fn gain_plugin_scales_by_db() {

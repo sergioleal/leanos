@@ -29,7 +29,7 @@ if ($Build) {
     if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Deck $deckDir }
     else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 }
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 falhou' }
-    & (Join-Path $PSScriptRoot 'build-plugins.ps1')   # plugins LOSP -> out\plugins\*.plg
+    & (Join-Path $PSScriptRoot 'build-plugins.ps1')   # plugins LOPS -> out\plugins\*.plg
     if ($Rig -or $BootRig) {
         if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Rig -Deck $deckDir }
         else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Rig }
@@ -94,13 +94,13 @@ foreach ($m in Get-ChildItem (Join-Path $root 'models\nam') -Filter '*.nbn' -Err
 foreach ($m in Get-ChildItem (Join-Path $root 'models\ir') -Filter '*.nbi' -ErrorAction SilentlyContinue) {
     Copy-Item $m.FullName (Join-Path $stage $m.Name.ToLower())
 }
-# Plugins LOSP (out\plugins\*.plg, gerados por build-plugins.ps1): vao para /plugins no cartao.
+# Plugins LOPS (out\plugins\*.plg, gerados por build-plugins.ps1): vao para /plugins no cartao.
 $plgDir = Join-Path $root 'out\plugins'
 $plgs = @(Get-ChildItem $plgDir -Filter '*.plg' -ErrorAction SilentlyContinue)
 if ($plgs.Count -gt 0) {
     New-Item -ItemType Directory -Force (Join-Path $stage 'plugins') | Out-Null
     foreach ($m in $plgs) { Copy-Item $m.FullName (Join-Path $stage ('plugins\' + $m.Name.ToLower())) }
-    Write-Host ("Plugins LOSP no cartao: " + (($plgs | ForEach-Object { $_.Name }) -join ', '))
+    Write-Host ("Plugins LOPS no cartao: " + (($plgs | ForEach-Object { $_.Name }) -join ', '))
 }
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'

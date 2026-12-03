@@ -1,4 +1,4 @@
-//! LOSP: LeanOS Sound Plugins (formato de plugins de som do LeanOS), versao 1 da ABI.
+//! LOPS: Low-latency Optimized Plugin Standard (formato de plugins de som do LeanOS), versao 1 da ABI.
 //!
 //! Dois lados usam este crate:
 //! - **o plugin** (um modulo ELF em `/plugins`): implementa [`Plugin`] e chama [`export_plugin!`],
@@ -6,12 +6,12 @@
 //! - **o host** (o processo de audio): usa [`host::Module`] e [`host::Instance`] para ler o descritor,
 //!   criar instancias e processar blocos, sem tocar em ponteiros crus.
 //!
-//! A ABI e C puro (veja `docs/LOSP.md`): plugins em C/C++ implementam a mesma tabela sem este crate.
+//! A ABI e C puro (veja `docs/LOPS.md`): plugins em C/C++ implementam a mesma tabela sem este crate.
 //!
 //! ```ignore
 //! struct Ganho { g: f32 }
-//! impl losp::Plugin for Ganho {
-//!     const DESC: &'static losp::PluginDesc = &losp::PluginDesc::new(
+//! impl lops::Plugin for Ganho {
+//!     const DESC: &'static lops::PluginDesc = &lops::PluginDesc::new(
 //!         c"com.exemplo.ganho", c"Ganho", c"Exemplo", c"MIT", 1, &PARAMS, &[], 0, 0);
 //!     fn new(_fs: f32, _max_block: u32) -> Self { Ganho { g: 1.0 } }
 //!     fn set_param(&mut self, _i: u32, db: f32) { self.g = 10f32.powf(db / 20.0); }
@@ -19,7 +19,7 @@
 //!     fn reset(&mut self) {}
 //!     fn process(&mut self, i: &[f32], o: &mut [f32]) { for (a, b) in i.iter().zip(o) { *b = a * self.g; } }
 //! }
-//! losp::export_plugin!(Ganho);
+//! lops::export_plugin!(Ganho);
 //! ```
 
 #![no_std]
@@ -190,16 +190,16 @@ unsafe impl Sync for AssetDesc {}
 unsafe impl Sync for PluginDesc {}
 unsafe impl Sync for PluginTable {}
 
-/// Gera o ponto de entrada do modulo (`losp_entry`) para o tipo `$t: Plugin`.
+/// Gera o ponto de entrada do modulo (`lops_entry`) para o tipo `$t: Plugin`.
 #[macro_export]
 macro_rules! export_plugin {
     ($t:ty) => {
-        static __LOSP_TABLE: $crate::PluginTable = $crate::table::<$t>();
+        static __LOPS_TABLE: $crate::PluginTable = $crate::table::<$t>();
 
         /// Ponto de entrada do modulo: devolve a tabela do plugin.
         #[unsafe(no_mangle)]
-        pub extern "C" fn losp_entry() -> *const $crate::PluginTable {
-            &__LOSP_TABLE
+        pub extern "C" fn lops_entry() -> *const $crate::PluginTable {
+            &__LOPS_TABLE
         }
     };
 }

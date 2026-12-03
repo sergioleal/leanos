@@ -1,4 +1,4 @@
-# Plugins LOSP: modulos ELF independentes de posicao (PIE), hardfloat/NEON, carregados em /plugins.
+# Plugins LOPS: modulos ELF independentes de posicao (PIE), hardfloat/NEON, carregados em /plugins.
 # Compilar: .\scripts\build-plugins.ps1   (copia para out\plugins\<nome>.plg)
 # Testes no PC (em cada plugin):  cargo test --release --target x86_64-pc-windows-msvc
 [build]
@@ -14,6 +14,6 @@ rustflags = [
     "-C", "link-arg=-zseparate-code",
     "-C", "link-arg=-znorelro",
     "-C", "link-arg=-znotext",
-    "-C", "link-arg=--entry=losp_entry",
+    "-C", "link-arg=--entry=lops_entry",
     "-C", "link-arg=--gc-sections",
 ]

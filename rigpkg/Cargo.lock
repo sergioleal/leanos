@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "losp"
+name = "lops"
 version = "0.1.0"
 
 [[package]]
@@ -14,7 +14,7 @@ version = "0.1.0"
 name = "plg-ir"
 version = "0.1.0"
 dependencies = [
- "losp",
+ "lops",
  "nam",
 ]
 
@@ -22,7 +22,7 @@ dependencies = [
 name = "plg-nam"
 version = "0.1.0"
 dependencies = [
- "losp",
+ "lops",
  "nam",
 ]
 
@@ -30,7 +30,7 @@ dependencies = [
 name = "rigpkg"
 version = "0.1.0"
 dependencies = [
- "losp",
+ "lops",
  "plg-ir",
  "plg-nam",
 ]

@@ -23,7 +23,7 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use nam::format::{Layer, Model, SubSpec};
 use nam::fx::{Band, BandKind, Eq, Gate};
-use losp::host::{Instance, Module};
+use lops::host::{Instance, Module};
 use nam::{Chain, Convolver, Ir, LongConvolver, Nam};
 use ulib::app::{self, App};
 use ulib::{args, print, println, read_file};
@@ -902,7 +902,7 @@ fn par_sweep(path: &str, f: u64, runs: usize) {
     fw_line("firmware apos a varredura:");
 }
 
-// ---- plugins LOSP (docs/LOSP.md): modulos de /plugins carregados pelo kernel ----------------------
+// ---- plugins LOPS (docs/LOPS.md): modulos de /plugins carregados pelo kernel ----------------------
 
 unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
     unsafe { alloc::alloc::alloc(Layout::from_size_align_unchecked(size, align)) }
@@ -917,7 +917,7 @@ unsafe extern "C" fn h_log(msg: *const u8, len: usize) {
 unsafe extern "C" fn h_uptime() -> u64 {
     ulib::uptime_ms() * 1000
 }
-static HOST: losp::HostApi = losp::HostApi { abi: losp::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
+static HOST: lops::HostApi = lops::HostApi { abi: lops::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
 
 /// Pede ao kernel para carregar o modulo (ELF PIE) e valida o descritor.
 fn load_plugin(path: &str) -> Option<Module> {
@@ -925,7 +925,7 @@ fn load_plugin(path: &str) -> Option<Module> {
         println!("  {path}: nao carregou (veja o log do kernel: dmesg)");
         return None;
     };
-    let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+    let f: extern "C" fn() -> *const lops::PluginTable = unsafe { core::mem::transmute(entry) };
     match unsafe { Module::from_table(f()) } {
         Ok(m) => {
             println!("  {path}: carregado (entrada {entry:#x})");
@@ -1020,10 +1020,10 @@ fn read_ci(path: &str, buf: &mut [u8]) -> Option<usize> {
     read_file(path, buf).or_else(|| read_file(&path.to_ascii_lowercase(), buf))
 }
 
-/// P3 do LOSP: o NAM e a IR rodando como plugins carregados de /plugins. Confere se a saida e igual
+/// P3 do LOPS: o NAM e a IR rodando como plugins carregados de /plugins. Confere se a saida e igual
 /// a da cadeia nativa (bit a bit) e mede o sobrecusto da ABI.
 fn plugin_test(model_path: &str, f: u64, runs: usize) {
-    println!("--- plugins LOSP: modulos ELF PIE de /plugins carregados pelo kernel (docs/LOSP.md)");
+    println!("--- plugins LOPS: modulos ELF PIE de /plugins carregados pelo kernel (docs/LOPS.md)");
     if let Some(g) = load_plugin("/plugins/gain.plg") {
         show_module(&g);
         if let Ok(mut p) = g.instance(&HOST, 48000.0, 64) {
@@ -1206,7 +1206,7 @@ fn main() {
     let mut rig: Option<usize> = None; // modo da cadeia completa com IR real (so nos filhos)
     let mut full = false; // tambem as tabelas do NAM e as cadeias sinteticas (padrao: so IR e cadeias reais)
     let mut sweep = false; // varredura detalhada da janela do NAM (em vez de IR + cadeias)
-    let mut plug = false; // so o teste dos plugins LOSP
+    let mut plug = false; // so o teste dos plugins LOPS
     let mut old = false; // as tabelas antigas (IR + cadeias nativas) em vez do teste dos plugins
     let mut ring = 2usize;
     let mut explicit = false; // par= ou inst= dados: roda o par_test detalhado em vez da varredura

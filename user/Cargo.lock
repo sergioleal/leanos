@@ -46,7 +46,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "losp"
+name = "lops"
 version = "0.1.0"
 
 [[package]]
@@ -87,7 +87,7 @@ name = "user"
 version = "0.1.0"
 dependencies = [
  "font8x8",
- "losp",
+ "lops",
  "nam",
  "rigpkg",
  "smoltcp",

@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "losp"
+name = "lops"
 version = "0.1.0"
 
 [[package]]
@@ -14,6 +14,6 @@ version = "0.1.0"
 name = "plg-gain"
 version = "0.1.0"
 dependencies = [
- "losp",
+ "lops",
  "nam",
 ]

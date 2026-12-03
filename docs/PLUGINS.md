@@ -1,4 +1,4 @@
-# LOSP: LeanOS Sound Plugins
+# LOPS: Low-latency Optimized Plugin Standard
 
 Status: **plano e arquitetura** (atualizado em 2026-11-30 com as decisões do usuário). Nenhum código de
 plugin no repositório ainda; o rascunho de um trait estático ficou fora do repositório e é só referência.
@@ -6,16 +6,16 @@ plugin no repositório ainda; o rascunho de um trait estático ficou fora do rep
 ## 1. Objetivo e decisões
 
 Ter no rig de guitarra do LeanOS uma cadeia de **plugins de som** (amps, caixas, efeitos) escolhida por
-preset, onde o próprio NAM e a convolução de IR também são plugins. O formato se chama **LOSP**.
+preset, onde o próprio NAM e a convolução de IR também são plugins. O formato se chama **LOPS**.
 
 Decisões do usuário (2026-11-30):
 
-1. **Crate separado** para o formato (`losp`), não módulos soltos dentro do `nam`.
+1. **Crate separado** para o formato (`lops`), não módulos soltos dentro do `nam`.
 2. **Mono** na v1 (estéreo e grafo ficam para depois).
 3. **Os plugins não fazem parte do LeanOS.** Eles são artefatos à parte (binários próprios, de fontes
    próprias), então **qualquer licença** serve (MIT, GPL...): o código do sistema e o de cada plugin nunca
-   são ligados num mesmo binário. O LeanOS só define o formato LOSP, carrega e roda os plugins.
-4. **Primeiro migrar o NAM e a IR para o LOSP**, antes de portar qualquer efeito.
+   são ligados num mesmo binário. O LeanOS só define o formato LOPS, carrega e roda os plugins.
+4. **Primeiro migrar o NAM e a IR para o LOPS**, antes de portar qualquer efeito.
 
 Não é objetivo: carregar binários VST3/CLAP/LV2 de terceiros (exigiria um Linux por baixo: glibc, C++,
 X11); interface gráfica por plugin (a interface é do sistema: D6, tela, MIDI); sidechain e instrumentos
@@ -33,7 +33,7 @@ na v1.
 
 ### 2.1 Quem é quem
 
-- **Formato LOSP** (`losp`, crate `no_std` no repositório do SO): a especificação, os tipos da ABI e um SDK
+- **Formato LOPS** (`lops`, crate `no_std` no repositório do SO): a especificação, os tipos da ABI e um SDK
   fino para autores de plugin. É a única coisa que o SO e os plugins compartilham.
 - **Host** (o processo de áudio, hoje o `nambench`/futuro app de rig): lê o preset, carrega os módulos,
   cria as instâncias, liga os parâmetros ao MIDI/D6 e chama `process` a cada bloco.
@@ -49,7 +49,7 @@ bibliotecas `/LIB`, `extern "C"`). Esboço do conteúdo:
 
 | Item | Função |
 |---|---|
-| `abi_version` | Versão do LOSP; o host recusa versão que não conhece |
+| `abi_version` | Versão do LOPS; o host recusa versão que não conhece |
 | `descriptor()` | id (`com.autor.nome`), nome, versão, autor, **licença**, parâmetros (nome, unidade, mín., máx., padrão, passo/enum), **assets** que aceita (ex.: `model` `.nbn`, `ir` `.nbi`), tamanho de bloco exigido (0 = qualquer até 256) e latência em amostras |
 | `create(host_api, fs, max_block)` / `destroy` | Cria e destrói uma **instância** (várias por módulo: 8 NAM = 8 instâncias do mesmo código) |
 | `set_param(i, v)` / `get_param(i)` | `v` em unidades reais, já limitado a `mín..=máx` pelo host |
@@ -65,7 +65,7 @@ o plugin não precisa do SO, ele não pode quebrá-lo.
 **Regras de tempo real:** `process` nunca aloca nem bloqueia e não faz E/S; mudança de parâmetro não pode
 gerar clique; ponto flutuante e NEON liberados (o processo de áudio é hardfloat; o kernel não usa FP).
 
-**SDK em Rust:** `losp` oferece um trait seguro e uma macro que gera a tabela C, de modo que o autor de
+**SDK em Rust:** `lops` oferece um trait seguro e uma macro que gera a tabela C, de modo que o autor de
 plugin escreve `impl Plugin for MeuEfeito` e `export_plugin!(MeuEfeito)`. Plugins em C/C++ usam o cabeçalho
 da ABI.
 
@@ -119,7 +119,7 @@ menos. O descritor do plugin traz o custo medido para o host avisar antes de est
 
 Como os plugins são externos ao SO, **a licença do original não é problema** (GPL inclusive).
 
-1. Reescrever o DSP em Rust (ou compilar em C/C++ freestanding) implementando o LOSP.
+1. Reescrever o DSP em Rust (ou compilar em C/C++ freestanding) implementando o LOPS.
 2. **Teste de referência numérica no PC:** compilar o código original no PC, gerar saída para entradas
    fixas e comparar com o porte dentro de uma tolerância (o mesmo método do NAM contra o numpy).
 3. Testes de contrato comuns: silêncio gera silêncio, sem NaN em entradas extremas, parâmetros nos limites,
@@ -135,7 +135,7 @@ wrapper pequeno, que abre os amps do **Guitarix**; **x42** e **LSP** caso a caso
 | Fase | Entrega | Depende de |
 |---|---|---|
 | **P0** | Este plano e as decisões (feito) | |
-| **P1** ✅ | Especificação LOSP (`docs/LOSP.md`, ABI v1), cabeçalho C (`losp/include/losp.h`) e crate `losp` (tipos, trait `Plugin`, macro `export_plugin!`, alocador do host, wrapper `losp::host`); 10 testes no PC com plugins de teste (ganho, bloco fixo com asset) | P0 |
+| **P1** ✅ | Especificação LOPS (`docs/LOPS.md`, ABI v1), cabeçalho C (`lops/include/lops.h`) e crate `lops` (tipos, trait `Plugin`, macro `export_plugin!`, alocador do host, wrapper `lops::host`); 10 testes no PC com plugins de teste (ganho, bloco fixo com asset) | P0 |
 | **P2** ✅ | Loader de módulos no kernel (opção B: PIE + relocações `R_AARCH64_RELATIVE`, janela de plugins, syscall `plugin` 45); módulo `gain.plg` carregado de `/plugins` e testado no QEMU | P1 |
 | **P3** ✅ (medida no Pi 500) | **NAM e IR migrados para plugins** (seção 2.4): módulos `nam.plg` e `ir.plg` em `plugins/`; o `nambench` (tecla 5) é o host: carrega os módulos, confere a saída contra a cadeia nativa e mede o sobrecusto. Testes bit a bit no PC passam (inclusive com o modelo, a caixa e a sala reais). No Pi (2026-11-30): saída **igual bit a bit** em 600 blocos e sobrecusto de cerca de +0,9% (1 cadeia) e 0,0% (4 cadeias) na mediana, dentro do critério de 2% (no QEMU a comparação não vale: o NAM NEON nativo já difere de si mesmo entre instâncias) | P2 |
 | **P4** | **PluginBoard em modo LeanOS e o player `rig`** (seção 7): o PluginBoard (Windows) edita boards e setlists só com o que roda no Pi e gera o pacote; o `rig` (LeanOS) toca o pacote. Subfases P4a a P4e | P3, R2.3 |
@@ -159,8 +159,8 @@ O uso ao vivo depende do R2.3 (entrada e saída de áudio com latência baixa); 
 
 Todos confirmados pelo usuário, nas versões recomendadas:
 
-1. **Nome:** LOSP (LeanOS Sound Plugins), como no item 3; "LOPS" no item 4 foi tratado como o mesmo
-   formato.
+1. **Nome:** LOPS (Low-latency Optimized Plugin Standard). Renomeado de LOSP (LeanOS Sound Plugins) em 2026-12-03 a pedido do usuario;
+   a primeira linha util do `rig.txt` passou de `losp-rig 1` para `lops-rig 1` (o leitor ainda aceita `losp-rig` como alias antigo).
 2. **Módulo independente de posição (opção B)** em vez de faixas fixas por plugin (opção A). Recomendo B.
 3. **Onde ficam as fontes dos plugins:** numa pasta `plugins/` do mesmo repositório (fora do build do
    kernel e fora da imagem) ou já num repositório separado. Recomendo a pasta agora e separar depois.
@@ -178,7 +178,7 @@ Esta seção é só plano; nenhum código do PluginBoard foi alterado (é outro 
 - **PluginBoard** (Rust, workspace): `engine` (grafo, áudio, MIDI, delay, octave, gm, player, backing...),
   `app` (interface eframe, boards, setlists, D6, MIDI maps) e `plugin-api` (abstração independente de
   formato com `PluginFormat { Vst3, Vst2, Clap }`, `PluginInstance` na thread principal e `RtProcessor` na
-  thread de áudio). Essa abstração é o lugar natural de um quarto formato: **LOSP**.
+  thread de áudio). Essa abstração é o lugar natural de um quarto formato: **LOPS**.
 - **`leanos-store`** (`store/`): modelo `show` (Board, Setlist, nós `Plugin`, `Mixer`, `Delay`, `Octave`,
   `Gm`, `Mute`), formatos compactos `LBRD`/`LSET`, pacote `LPKG` e o importador `vstboard` (lê os `.toml` do
   VSTBoard). Hoje só importa e nada disso é usado no boot.
@@ -186,19 +186,19 @@ Esta seção é só plano; nenhum código do PluginBoard foi alterado (é outro 
 
 ### 7.2 Ideia central: um só DSP, dois hosts
 
-Os plugins LOSP são código Rust `no_std` (o trait `losp::Plugin`). Isso permite **compilá-los também para
+Os plugins LOPS são código Rust `no_std` (o trait `lops::Plugin`). Isso permite **compilá-los também para
 x86_64 e ligá-los dentro do PluginBoard**, como um formato a mais ao lado de VST3/CLAP:
 
 ```
-                 ┌── PluginBoard (Windows) ── formato LOSP: o mesmo código dos plugins, compilado p/ x86_64
- plugin LOSP ────┤        (edita, ouve, valida, gera o pacote)
+                 ┌── PluginBoard (Windows) ── formato LOPS: o mesmo código dos plugins, compilado p/ x86_64
+ plugin LOPS ────┤        (edita, ouve, valida, gera o pacote)
  (crate Rust)    └── LeanOS (Pi 500) ──────── módulo .plg (ELF aarch64) carregado pelo kernel, tocado pelo `rig`
 ```
 
 Assim o que se ouve ao editar no Windows é o mesmo algoritmo que roda no Pi (no PC cai no caminho escalar do
 NAM e a saída difere do NEON por algo da ordem de 1e-7: igual ao ouvido, não bit a bit). Os nós internos do
 PluginBoard que o LeanOS usa hoje (Delay, Octave, Gm/SoundFont, Mixer) precisam existir dos dois lados:
-viram plugins LOSP (ou nós do `rig` com a mesma implementação compartilhada).
+viram plugins LOPS (ou nós do `rig` com a mesma implementação compartilhada).
 
 ### 7.3 O "modo LeanOS" do PluginBoard
 
@@ -207,16 +207,16 @@ algo que o Pi toca":
 
 | Aspecto | Modo normal | Modo LeanOS |
 |---|---|---|
-| Formatos de plugin | VST3, VST2, CLAP | **só LOSP** (varredura e carga de VST desligadas) |
-| Catálogo | plugins instalados | plugins LOSP conhecidos (descritor: id, parâmetros, assets, custo) |
-| Nós do grafo | todos | só os que o `rig` implementa (Plugin LOSP, Mixer, Mute, e os nós internos portados) |
+| Formatos de plugin | VST3, VST2, CLAP | **só LOPS** (varredura e carga de VST desligadas) |
+| Catálogo | plugins instalados | plugins LOPS conhecidos (descritor: id, parâmetros, assets, custo) |
+| Nós do grafo | todos | só os que o `rig` implementa (Plugin LOPS, Mixer, Mute, e os nós internos portados) |
 | Áudio | dispositivos do Windows, taxas livres | 48 kHz, bloco de 64, mono na v1; dispositivo de ouvir é só o do PC |
 | Assets | `.nam`, `.wav`, SoundFonts em qualquer lugar | convertidos (`.nbn`, `.nbi`) e dentro do pacote; arquivos fora do formato são recusados |
 | MIDI/D6 | qualquer mapa | só controles que o LeanOS lê (D6, EC4, MIDImix, KeyStep) |
 | Orçamento | ilimitado | **custo estimado** (µs por bloco de 64, do `fxbench`) somado por cadeia: avisa e bloqueia acima do limite |
 | Interface de plugin | GUI nativa do VST | só os parâmetros do descritor (sliders do próprio PluginBoard) |
 
-O **verificador LeanOS** roda o tempo todo e mostra os problemas na tela (nó não suportado, plugin LOSP
+O **verificador LeanOS** roda o tempo todo e mostra os problemas na tela (nó não suportado, plugin LOPS
 desconhecido, asset ausente ou fora de 48 kHz, orçamento estourado), e **Gerar pacote LeanOS** só habilita com
 zero erros.
 
@@ -237,7 +237,7 @@ O `rig` recusa pacote cujo hash ou formato não confere, sem derrubar o sistema.
 
 App do LeanOS (tecla do D6) que: abre o pacote em `/dados/<pacote>`, carrega os módulos `.plg` de que a
 setlist precisa (pré-carga da música seguinte, para a troca ser instantânea), monta a cadeia de cada board com
-o `losp::host`, liga os parâmetros ao MIDI/D6, e roda a cadeia na thread de áudio nos cores reservados (`rt`)
+o `lops::host`, liga os parâmetros ao MIDI/D6, e roda a cadeia na thread de áudio nos cores reservados (`rt`)
 com entrada e saída da Quantum (R2.3). Troca de música = trocar de board sem estalo (fade curto). Os nós
 internos (mixer, mute) são nativos do `rig`.
 
@@ -246,7 +246,7 @@ internos (mixer, mute) são nativos do `rig`.
 | Subfase | Entrega | Onde |
 |---|---|---|
 | **P4a** | Contrato: perfil LeanOS (lista de nós e limites), formato do pacote e do manifesto, descritor serializável dos plugins (para o PluginBoard conhecer o catálogo sem carregar o `.plg`) | `docs/` do LeanOS |
-| **P4b** | Formato **LOSP** no `plugin-api` do PluginBoard: hospeda plugins LOSP compilados para x86_64 (NAM, IR, ...), com parâmetros, assets e presets; conversores `.nam`→`.nbn` e `.wav`→`.nbi` em Rust (hoje são scripts Python) | PluginBoard |
+| **P4b** | Formato **LOPS** no `plugin-api` do PluginBoard: hospeda plugins LOPS compilados para x86_64 (NAM, IR, ...), com parâmetros, assets e presets; conversores `.nam`→`.nbn` e `.wav`→`.nbi` em Rust (hoje são scripts Python) | PluginBoard |
 | **P4c** | Modo LeanOS: chave, filtros de UI, verificador e estimativa de custo | PluginBoard |
 | **P4d** | **Gerar pacote LeanOS**: exporta a pasta da seção 7.4 (reaproveita o `leanos-store`) | PluginBoard + `store/` |
 | **P4e** | O `rig`: carrega o pacote, monta e toca as cadeias, controles MIDI/D6, troca de música | LeanOS (depende do R2.3) |
@@ -256,14 +256,14 @@ cores medida no R2.7.
 
 ### 7.7 Decisões em aberto
 
-1. **Ouvir no Windows:** ligar os crates dos plugins LOSP dentro do PluginBoard (recomendado: mesma DSP nos
+1. **Ouvir no Windows:** ligar os crates dos plugins LOPS dentro do PluginBoard (recomendado: mesma DSP nos
    dois lados) ou só validar e exportar sem ouvir.
 2. **Conversores de assets em Rust** (substituem `nam2nbn.py` e `ir2nbi.py`, num crate reutilizável pelo
    PluginBoard e pelo `store`): confirmar.
 3. **Formato do pacote:** pasta de arquivos com manifesto (recomendado: simples de arrastar e de conferir) ou
    um arquivo único `LPKG` (atômico, mas exige a ferramenta para abrir).
 4. **Nós internos** do PluginBoard que você usa de verdade (Delay, Octave, Gm/SoundFont, Mixer, Mute...): só
-   os usados viram plugins LOSP agora; o resto fica fora do modo LeanOS por enquanto.
+   os usados viram plugins LOPS agora; o resto fica fora do modo LeanOS por enquanto.
 5. **Onde ficam os `.plg`:** em `/plugins` na FAT (instalados com o SO, como hoje) ou dentro do pacote em
    `/dados` (a versão certa viaja com a música). Recomendo dentro do pacote, com `/plugins` só para os de teste.
 
@@ -274,7 +274,7 @@ O usuário usa os três: **SoundFont GM**, **VST comercial** e **backing de áud
 | Origem | Dá para trazer? | Como | Onde fica |
 |---|---|---|---|
 | **Backing de áudio** | **Sim, é o mais simples e o de maior valor** | Arquivos **WAV PCM 48 kHz** (16 ou 24 bits, estéreo ou mono). Tocados pelo `rig` junto com a guitarra, ligados por D6/MIDI | `/dados/<pacote>/backing/*.wav` |
-| **SoundFont GM (.sf2)** | **Sim**, com trabalho (precisa de MIDI nos plugins) | Plugin LOSP "sintetizador SF2" (instrumento com entrada MIDI), em Rust, polifônico, com envelopes e filtro básico | `/dados/<pacote>/soundfonts/*.sf2` |
+| **SoundFont GM (.sf2)** | **Sim**, com trabalho (precisa de MIDI nos plugins) | Plugin LOPS "sintetizador SF2" (instrumento com entrada MIDI), em Rust, polifônico, com envelopes e filtro básico | `/dados/<pacote>/soundfonts/*.sf2` |
 | **VST comercial** | **O binário não roda** (é código x86 de Windows, com interface gráfica) | Três saídas: **renderizar** a parte para WAV (vira backing); **amostrar** o instrumento nota a nota e montar um SoundFont/sampler (só para uso pessoal, conforme a licença); ou trocar por **NAM + IR** (guitarra/amp) | WAV em `backing/`, amostras em `soundfonts/` |
 
 ### 8.1 Backing de áudio (primeiro)
@@ -287,7 +287,7 @@ O usuário usa os três: **SoundFont GM**, **VST comercial** e **backing de áud
 
 ### 8.2 SoundFont GM
 
-- **ABI nova (LOSP v2):** entrada de eventos MIDI com posição na amostra (`LospMidiEvent { offset, status, d1, d2 }`), sinalizador "instrumento" (sem entrada de áudio) e saída estéreo.
+- **ABI nova (LOPS v2):** entrada de eventos MIDI com posição na amostra (`LopsMidiEvent { offset, status, d1, d2 }`), sinalizador "instrumento" (sem entrada de áudio) e saída estéreo.
 - **Sintetizador SF2:** ler o RIFF `.sf2` (presets, instrumentos, amostras), reproduzir com interpolação, envelope ADSR, filtro passa-baixas, loops, 32 a 64 vozes. O **SF3** (amostras comprimidas) fica para depois.
 - **Memória e carga:** um GM pequeno (6 a 30 MB) carrega em segundos; um grande (200 MB ou mais) leva dezenas de segundos a 5 MiB/s: carregar na pré-carga do pacote, nunca durante a música.
 - **Roteamento:** `instrument com.leanos.sf2 sf=soundfonts/x.sf2 bank=0 program=0 channel=1 level=-6` no board; as notas vêm do KeyStep ou de um arquivo MIDI (SMF), e a mistura é a mesma do backing.

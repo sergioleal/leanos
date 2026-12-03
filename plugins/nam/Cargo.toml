@@ -2,7 +2,7 @@
 name = "plg-nam"
 version = "0.1.0"
 edition = "2024"
-description = "Plugin LOSP: amplificador NAM A2 (WaveNet, NEON). Um modelo .nbn por instancia"
+description = "Plugin LOPS: amplificador NAM A2 (WaveNet, NEON). Um modelo .nbn por instancia"
 
 [workspace]
 
@@ -20,7 +20,7 @@ name = "plg-nam"
 path = "src/main.rs"
 
 [dependencies]
-losp = { path = "../../losp", features = ["global-alloc"] }
+lops = { path = "../../lops", features = ["global-alloc"] }
 nam = { path = "../../nam" }
 
 [profile.release]

@@ -15,7 +15,7 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 # Confere a tabela de plugins conhecidos contra os descritores reais.
-losp = { path = "../losp" }
+lops = { path = "../lops" }
 plg-nam = { path = "../plugins/nam" }
 plg-ir = { path = "../plugins/ir" }
 

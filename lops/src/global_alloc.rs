@@ -3,7 +3,7 @@
 //! Uso no crate do plugin (com a feature `global-alloc`):
 //! ```ignore
 //! #[global_allocator]
-//! static A: losp::HostAlloc = losp::HostAlloc;
+//! static A: lops::HostAlloc = lops::HostAlloc;
 //! ```
 //! O ponteiro do host fica numa variavel do modulo (cada processo tem a sua copia); `create` o grava
 //! antes de qualquer alocacao do plugin.

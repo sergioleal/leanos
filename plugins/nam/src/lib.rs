@@ -1,4 +1,4 @@
-//! Plugin LOSP `com.leanos.nam`: amplificador NAM A2. O motor e o crate `nam` (o mesmo codigo que
+//! Plugin LOPS `com.leanos.nam`: amplificador NAM A2. O motor e o crate `nam` (o mesmo codigo que
 //! rodava dentro do host), agora atras da ABI.
 //!
 //! - asset 0 `model` (`.nbn`, convertido por `scripts/nam2nbn.py`);
@@ -11,7 +11,7 @@
 extern crate alloc;
 
 use alloc::vec;
-use losp::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
+use lops::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
 use nam::{Model, Nam};
 
 /// Quantas amostras de folga a janela de historico tem entre dois recortes (o motor recorta o historico a

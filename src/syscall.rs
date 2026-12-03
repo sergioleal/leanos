@@ -103,7 +103,7 @@ pub const SYS_RT: u64 = 25;
 pub const SYS_AUDIO_WRITE: u64 = 26;
 /// audio_info(buf, buflen): texto com o estado da saida de audio.
 pub const SYS_AUDIO_INFO: u64 = 27;
-/// plugin(path, len, base): carrega o modulo de plugin LOSP `/plugins/<nome>.plg` (ELF PIE) no
+/// plugin(path, len, base): carrega o modulo de plugin LOPS `/plugins/<nome>.plg` (ELF PIE) no
 /// processo, com a base `base` dentro da janela de modulos; devolve o endereco do ponto de entrada.
 pub const SYS_PLUGIN: u64 = 45;
 /// audio_lat(lead_us): modo de baixa latencia do audio USB. `lead_us` > 0 liga (a thread de audio passa

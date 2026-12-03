@@ -99,7 +99,7 @@ pub fn load(img: &[u8], space: &AddressSpace) -> Result<usize, &'static str> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Modulos independentes de posicao (plugins LOSP, veja docs/PLUGINS.md e docs/LOSP.md)
+// Modulos independentes de posicao (plugins LOPS, veja docs/PLUGINS.md e docs/LOPS.md)
 // ---------------------------------------------------------------------------------------------
 
 /// Janela do espaco de usuario reservada aos modulos de plugin (acima da janela das bibliotecas

@@ -3,7 +3,7 @@ use rigpkg::*;
 
 const EXEMPLO: &str = r#"
 # pacote de exemplo (docs/RIG.md)
-losp-rig 1
+lops-rig 1
 name "Show de sexta"
 sample_rate 48000
 input 1
@@ -93,8 +93,8 @@ fn names_with_spaces_and_quotes_survive_a_round_trip() {
 fn header_errors_invalidate_the_package() {
     let r = parse("board \"x\"\nend\n");
     assert!(r.package.is_none());
-    assert_eq!((r.errors[0].line, r.errors[0].msg.contains("losp-rig 1")), (1, true));
-    let r = parse("losp-rig 2\n");
+    assert_eq!((r.errors[0].line, r.errors[0].msg.contains("lops-rig 1")), (1, true));
+    let r = parse("lops-rig 2\n");
     assert!(r.package.is_none());
     assert!(r.errors[0].msg.contains("nao suportada"));
     let r = parse("");
@@ -103,7 +103,7 @@ fn header_errors_invalidate_the_package() {
 
 #[test]
 fn a_bad_board_is_dropped_but_the_others_are_kept() {
-    let t = "losp-rig 1\nboard \"bom\"\n  plugin com.leanos.nam model=models/a.nbn\nend\nboard \"ruim\"\n  eq hp abc 0 1\n  plugin com.leanos.nam model=models/b.nbn\nend\nboard \"outro\"\n  volume -1\nend\n";
+    let t = "lops-rig 1\nboard \"bom\"\n  plugin com.leanos.nam model=models/a.nbn\nend\nboard \"ruim\"\n  eq hp abc 0 1\n  plugin com.leanos.nam model=models/b.nbn\nend\nboard \"outro\"\n  volume -1\nend\n";
     let r = parse(t);
     let p = r.package.expect("o pacote existe");
     assert_eq!(p.boards.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["bom", "outro"]);
@@ -115,17 +115,17 @@ fn a_bad_board_is_dropped_but_the_others_are_kept() {
 #[test]
 fn syntax_errors_carry_line_numbers() {
     let cases: &[(&str, usize, &str)] = &[
-        ("losp-rig 1\nfoo bar\n", 2, "instrucao desconhecida"),
-        ("losp-rig 1\nboard \"a\"\nboard \"b\"\nend\n", 3, "dentro de board"),
-        ("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model\nend\n", 3, "sem \"=\""),
-        ("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=a.nbn model=b.nbn\nend\n", 3, "repetida"),
-        ("losp-rig 1\nboard \"a\"\n  gate 1 2 3\nend\n", 3, "espera 6"),
-        ("losp-rig 1\nboard \"a\"\n  eq banda 1 2 3\nend\n", 3, "tipo de eq"),
-        ("losp-rig 1\nboard \"a\"\n", 2, "sem o \"end\""),
-        ("losp-rig 1\nend\n", 2, "sem board"),
-        ("losp-rig 1\nname \"sem fechar\n", 2, "aspas"),
-        ("losp-rig 1\nvolume 3\n", 2, "so vale dentro de um board"),
-        ("losp-rig 1\nboard \"a\"\n  name \"x\"\nend\n", 3, "nao vale dentro de um board"),
+        ("lops-rig 1\nfoo bar\n", 2, "instrucao desconhecida"),
+        ("lops-rig 1\nboard \"a\"\nboard \"b\"\nend\n", 3, "dentro de board"),
+        ("lops-rig 1\nboard \"a\"\n  plugin com.leanos.nam model\nend\n", 3, "sem \"=\""),
+        ("lops-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=a.nbn model=b.nbn\nend\n", 3, "repetida"),
+        ("lops-rig 1\nboard \"a\"\n  gate 1 2 3\nend\n", 3, "espera 6"),
+        ("lops-rig 1\nboard \"a\"\n  eq banda 1 2 3\nend\n", 3, "tipo de eq"),
+        ("lops-rig 1\nboard \"a\"\n", 2, "sem o \"end\""),
+        ("lops-rig 1\nend\n", 2, "sem board"),
+        ("lops-rig 1\nname \"sem fechar\n", 2, "aspas"),
+        ("lops-rig 1\nvolume 3\n", 2, "so vale dentro de um board"),
+        ("lops-rig 1\nboard \"a\"\n  name \"x\"\nend\n", 3, "nao vale dentro de um board"),
     ];
     for (text, line, frag) in cases {
         let r = parse(text);
@@ -219,12 +219,12 @@ fn path_ok_rules() {
     }
 }
 
-/// A tabela `KNOWN` tem de bater com os descritores LOSP reais dos plugins.
+/// A tabela `KNOWN` tem de bater com os descritores LOPS reais dos plugins.
 #[test]
 fn known_table_matches_the_real_plugin_descriptors() {
-    use losp::host::Module as LModule;
-    let nam = unsafe { LModule::from_table(&losp::table::<plg_nam::NamPlugin>()) }.unwrap();
-    let ir = unsafe { LModule::from_table(&losp::table::<plg_ir::IrPlugin>()) }.unwrap();
+    use lops::host::Module as LModule;
+    let nam = unsafe { LModule::from_table(&lops::table::<plg_nam::NamPlugin>()) }.unwrap();
+    let ir = unsafe { LModule::from_table(&lops::table::<plg_ir::IrPlugin>()) }.unwrap();
     for m in [&nam, &ir] {
         let k = known(&m.desc.id).unwrap_or_else(|| panic!("{} falta em KNOWN", m.desc.id));
         assert_eq!(k.assets.len(), m.desc.assets.len(), "{}", k.id);
@@ -241,19 +241,19 @@ fn known_table_matches_the_real_plugin_descriptors() {
 
 #[test]
 fn block_instruction_round_trips_and_is_checked() {
-    let t = "losp-rig 1\nname x\nblock 32\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n";
+    let t = "lops-rig 1\nname x\nblock 32\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n";
     let p = parse(t).strict().unwrap();
     assert_eq!(p.block, 32);
     assert!(!has_errors(&check(&p)));
     assert!(p.to_text().contains("block 32\n"));
     assert_eq!(parse(&p.to_text()).strict().unwrap().block, 32);
     // padrao 64: nao e escrito
-    let q = parse("losp-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n").strict().unwrap();
+    let q = parse("lops-rig 1\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n").strict().unwrap();
     assert_eq!(q.block, 64);
     assert!(!q.to_text().contains("block"));
     // valores invalidos
     for bad in ["8", "20", "256", "abc"] {
-        let t = format!("losp-rig 1\nblock {bad}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n");
+        let t = format!("lops-rig 1\nblock {bad}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n");
         let r = parse(&t);
         let rejected = match r.package {
             Some(p) => msgs(&p).iter().any(|m| m.contains("block")),
@@ -266,7 +266,7 @@ fn block_instruction_round_trips_and_is_checked() {
     assert!(board_cost_us_at(b, 32) < board_cost_us_at(b, 64) && board_cost_us_at(b, 16) <= board_cost_us_at(b, 64));
 }
 
-const MIDI_PKG: &str = "losp-rig 1
+const MIDI_PKG: &str = "lops-rig 1
 name x
 midi cc 20 next
 midi cc 21 prev
@@ -311,12 +311,12 @@ fn midi_errors_are_reported_with_lines() {
         ("midi cc 1 volume -60", "invalida"),
     ];
     for (line, frag) in cases {
-        let t = format!("losp-rig 1\n{line}\n");
+        let t = format!("lops-rig 1\n{line}\n");
         let r = parse(&t);
         assert!(r.errors.iter().any(|e| e.line == 2 && e.msg.contains(frag)), "{line:?}: {:?}", r.errors);
     }
     // regras do verificador
-    let mk = |extra: &str| parse(&format!("losp-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
+    let mk = |extra: &str| parse(&format!("lops-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
     assert!(msgs(&mk("midi cc 1 board 5")).iter().any(|m| m.contains("nao existe")));
     assert!(msgs(&mk("midi cc 1 next\nmidi cc 1 prev")).iter().any(|m| m.contains("duas vezes")));
     assert!(msgs(&mk("midi note 1 volume -10 0")).iter().any(|m| m.contains("so valem com CC")));
@@ -327,7 +327,7 @@ fn midi_errors_are_reported_with_lines() {
 
 #[test]
 fn midi_param_maps_a_plugin_parameter() {
-    let t = "losp-rig 1\nmidi cc 9 param com.leanos.nam size 0 1\nmidi cc 10 param com.leanos.ir:2 level -30 0\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\n  plugin com.leanos.ir ir=i/c.nbi\n  plugin com.leanos.ir ir=i/r.nbi mode=1\nend\n";
+    let t = "lops-rig 1\nmidi cc 9 param com.leanos.nam size 0 1\nmidi cc 10 param com.leanos.ir:2 level -30 0\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\n  plugin com.leanos.ir ir=i/c.nbi\n  plugin com.leanos.ir ir=i/r.nbi mode=1\nend\n";
     let p = parse(t).strict().unwrap();
     assert_eq!(p.midi[0].action, MidiAction::Param { plugin: "com.leanos.nam".into(), nth: 1, name: "size".into(), min: 0.0, max: 1.0 });
     assert_eq!(p.midi[1].action, MidiAction::Param { plugin: "com.leanos.ir".into(), nth: 2, name: "level".into(), min: -30.0, max: 0.0 });
@@ -335,13 +335,13 @@ fn midi_param_maps_a_plugin_parameter() {
     let back = parse(&p.to_text()).strict().unwrap();
     assert_eq!(back.midi.iter().map(|m| m.action.clone()).collect::<Vec<_>>(), p.midi.iter().map(|m| m.action.clone()).collect::<Vec<_>>());
     // erros
-    let mk = |extra: &str| parse(&format!("losp-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
+    let mk = |extra: &str| parse(&format!("lops-rig 1\n{extra}\nboard \"a\"\n  plugin com.leanos.nam model=m/a.nbn\nend\n")).strict().unwrap();
     assert!(msgs(&mk("midi cc 1 param com.leanos.nam xyz 0 1")).iter().any(|m| m.contains("nao tem o parametro")));
     assert!(msgs(&mk("midi cc 1 param com.x.y size 0 1")).iter().any(|m| m.contains("desconhecido")));
     assert!(msgs(&mk("midi cc 1 param com.leanos.nam size 0 2")).iter().any(|m| m.contains("fora do intervalo")));
     assert!(msgs(&mk("midi note 1 param com.leanos.nam size 0 1")).iter().any(|m| m.contains("so valem com CC")));
     let w = check(&mk("midi cc 1 param com.leanos.ir level -30 0"));
     assert!(w.iter().any(|i| i.severity == Severity::Warning && i.msg.contains("nenhum board")), "{w:?}");
-    assert!(parse("losp-rig 1\nmidi cc 1 param com.leanos.nam:0 size 0 1\n").errors.iter().any(|e| e.msg.contains("instancia")));
-    assert!(!parse("losp-rig 1\nmidi cc 1 param com.leanos.nam size 0\n").errors.is_empty());
+    assert!(parse("lops-rig 1\nmidi cc 1 param com.leanos.nam:0 size 0 1\n").errors.iter().any(|e| e.msg.contains("instancia")));
+    assert!(!parse("lops-rig 1\nmidi cc 1 param com.leanos.nam size 0\n").errors.is_empty());
 }

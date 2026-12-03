@@ -144,7 +144,7 @@ function Write-File([byte[]]$data) {
 # --- Conteúdo -------------------------------------------------------------------
 $root = New-Chain 2048          # cluster 2 (RootClus no BPB): raiz com folga para nomes longos
 $bin = New-Chain 4096           # /bin
-$plg = New-Chain 1024           # /plugins (plugins LOSP, out\plugins\*.plg)
+$plg = New-Chain 1024           # /plugins (plugins LOPS, out\plugins\*.plg)
 
 $leiame = (Ascii "Ola! Este arquivo veio do cartao SD, lido pelo driver SDHCI`ne pelo sistema de arquivos FAT32 do LeanOS.`n")
 $leiameC = Write-File $leiame
@@ -164,7 +164,7 @@ foreach ($prog in Get-ProgramNames) {
 $o = Get-ClusterOffset $bin
 foreach ($e in $binEntries) { Set-Bytes $o $e; $o += 32 }
 
-# /plugins: modulos de plugin LOSP gerados por scripts\build-plugins.ps1 (se existirem).
+# /plugins: modulos de plugin LOPS gerados por scripts\build-plugins.ps1 (se existirem).
 $plgEntries = New-Object System.Collections.Generic.List[byte[]]
 $plgEntries.Add((New-Entry '.' '' 0x10 $plg 0)); $plgEntries.Add((New-Entry '..' '' 0x10 0 0))
 $plgSrc = Join-Path (Split-Path -Parent $PSScriptRoot) 'out\plugins'

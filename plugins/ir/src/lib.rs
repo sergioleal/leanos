@@ -1,4 +1,4 @@
-//! Plugin LOSP `com.leanos.ir`: convolucao com uma resposta ao impulso (`.nbi`).
+//! Plugin LOPS `com.leanos.ir`: convolucao com uma resposta ao impulso (`.nbi`).
 //!
 //! - asset 0 `ir` (`.nbi`, convertido por `scripts/ir2nbi.py`), na taxa do host;
 //! - parametro 0 `mode` (inteiro): 0 = **caixa** (substitui o sinal pela convolucao, convolver
@@ -15,7 +15,7 @@
 extern crate alloc;
 
 use alloc::vec::Vec;
-use losp::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
+use lops::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
 use nam::{Convolver, Ir, LongConvolver};
 
 static PARAMS: [ParamDesc; 2] = [

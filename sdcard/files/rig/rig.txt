@@ -1,6 +1,6 @@
 # Pacote de demonstracao do rig (docs/RIG.md). O PluginBoard (modo LeanOS) gera arquivos como este.
 # O sd-stage.ps1 acrescenta models/mesa.nbn, ir/cab.nbi e ir/room.nbi a partir de models\ (fora do git).
-losp-rig 1
+lops-rig 1
 name "Demo LeanOS"
 sample_rate 48000
 input 1

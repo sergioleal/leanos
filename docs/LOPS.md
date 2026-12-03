@@ -1,16 +1,16 @@
-# LOSP: especificação do formato (ABI versão 1)
+# LOPS: especificação do formato (ABI versão 1)
 
 Este documento é o contrato entre o LeanOS (o *host*) e os plugins. A visão geral, as decisões e as fases
-estão em `docs/PLUGINS.md`. Os tipos ficam em `losp/src/lib.rs` (Rust) e `losp/include/losp.h` (C); os dois
-devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocamentos.
+estão em `docs/PLUGINS.md`. Os tipos ficam em `lops/src/lib.rs` (Rust) e `lops/include/lops.h` (C); os dois
+devem coincidir, e um teste (`lops/tests/abi.rs`) confere tamanhos e deslocamentos.
 
 ## 1. O módulo
 
 - Um plugin é um **módulo ELF aarch64** (hardfloat; NEON e ponto flutuante liberados) guardado em
-  `/plugins/<nome>.plg` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `losp_entry`) é uma
-  função `const LospPlugin *losp_entry(void)` que devolve a tabela de funções do plugin. Isso segue o
+  `/plugins/<nome>.plg` (nome 8.3). O ponto de entrada do ELF (`e_entry`, símbolo `lops_entry`) é uma
+  função `const LopsPlugin *lops_entry(void)` que devolve a tabela de funções do plugin. Isso segue o
   padrão das bibliotecas `/LIB` do LeanOS.
-- O módulo não depende de libc, nem de syscalls: tudo que precisa do mundo vem de `LospHost`.
+- O módulo não depende de libc, nem de syscalls: tudo que precisa do mundo vem de `LopsHost`.
 - Um módulo exporta **um** plugin. Várias **instâncias** do mesmo módulo convivem (8 NAM = 8 instâncias).
 - O endereço de carga é decidido pelo host (módulo independente de posição, ver `docs/PLUGINS.md` §2.3).
 
@@ -25,16 +25,16 @@ devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocament
   (tabela `DT_RELA`); qualquer outra recusa o módulo. O kernel escreve as relocações direto nas páginas
   físicas, então o linker pode deixar relocações em segmentos somente leitura (`-z notext`).
 - Compilação (veja `plugins/.cargo/config.toml` e `scripts/build-plugins.ps1`): alvo `aarch64-unknown-none`
-  (hardfloat), `-C relocation-model=pic`, `-pie`, `--entry=losp_entry`, segmentos alinhados a 4 KiB
-  (`-z max-page-size=4096 -z separate-code`). O crate do plugin define `#[global_allocator] losp::HostAlloc`
+  (hardfloat), `-C relocation-model=pic`, `-pie`, `--entry=lops_entry`, segmentos alinhados a 4 KiB
+  (`-z max-page-size=4096 -z separate-code`). O crate do plugin define `#[global_allocator] lops::HostAlloc`
   e um `#[panic_handler]` que gera uma exceção (derruba o processo de áudio, nunca o kernel).
 
-## 2. A tabela de funções (`LospPlugin`, 80 bytes)
+## 2. A tabela de funções (`LopsPlugin`, 80 bytes)
 
 | Campo | Tipo | Significado |
 |---|---|---|
 | `abi` | `u32` | Deve ser `1`. O host recusa outra versão |
-| `desc` | `*LospDesc` | Descritor estático (seção 3) |
+| `desc` | `*LopsDesc` | Descritor estático (seção 3) |
 | `create(host, sample_rate, max_block)` | `void*` | Cria uma instância; `NULL` = falhou. `max_block` é o maior bloco que o host passará a `process` (se o plugin exige bloco fixo, é esse bloco). Pode alocar |
 | `destroy(inst)` | | Libera a instância |
 | `set_param(inst, i, v)` | | `v` em unidades reais, **já dentro de `min..max`** |
@@ -44,7 +44,7 @@ devem coincidir, e um teste (`losp/tests/abi.rs`) confere tamanhos e deslocament
 | `process(inst, in, out, n)` | | Mono, `n` amostras `float` (1 a 256). **`in` e `out` nunca se sobrepõem** |
 | `memory(inst)` | `size_t` | Memória usada pela instância, em bytes |
 
-## 3. O descritor (`LospDesc`, 88 bytes)
+## 3. O descritor (`LopsDesc`, 88 bytes)
 
 | Campo | Significado |
 |---|---|
@@ -61,18 +61,18 @@ Todas as strings são UTF-8 terminadas em NUL e estáticas (vivem tanto quanto o
 o descritor ao carregar: ABI, ponteiros nulos, UTF-8, `min ≤ default ≤ max`, valores finitos, `block ≤ 256`,
 id não vazio.
 
-### Parâmetros (`LospParam`, 32 bytes)
+### Parâmetros (`LopsParam`, 32 bytes)
 
 `name`, `unit` (texto), `min`, `max`, `default` (`float`), `flags` (bit 0 = `STEPPED`: só valores inteiros,
 para liga/desliga e escolha em lista). O host aplica `clamp` a `min..max` e converte NaN em `default`
 antes de chamar `set_param`. Depois de `create`, o host chama `set_param` com o padrão de cada parâmetro.
 
-## 4. A API do host (`LospHost`, 40 bytes)
+## 4. A API do host (`LopsHost`, 40 bytes)
 
 | Campo | Significado |
 |---|---|
 | `abi` | Versão da ABI do host |
-| `alloc(size, align)` / `free(ptr, size, align)` | Memória do plugin. Plugins `no_std` em Rust usam o alocador global `losp::HostAlloc` (feature `global-alloc`), que repassa a estas duas funções |
+| `alloc(size, align)` / `free(ptr, size, align)` | Memória do plugin. Plugins `no_std` em Rust usam o alocador global `lops::HostAlloc` (feature `global-alloc`), que repassa a estas duas funções |
 | `log(msg, len)` | Texto para o log do host |
 | `uptime_us()` | Relógio monotônico, microssegundos |
 
@@ -106,24 +106,24 @@ módulo com `abi` diferente de 1 e avisa no log; não tenta adivinhar.
 
 ## 7. Escrever um plugin
 
-**Em Rust** (crate `losp`): implementar o trait `losp::Plugin` e chamar `losp::export_plugin!`. O SDK
+**Em Rust** (crate `lops`): implementar o trait `lops::Plugin` e chamar `lops::export_plugin!`. O SDK
 gera a tabela e o ponto de entrada. O crate do plugin define o alocador global (feature `global-alloc`) e o
 `panic_handler`.
 
-**Em C/C++:** incluir `losp/include/losp.h`, preencher as estruturas e implementar `losp_entry`.
+**Em C/C++:** incluir `lops/include/lops.h`, preencher as estruturas e implementar `lops_entry`.
 
-**Host em Rust:** `losp::host::Module::from_table` valida e decodifica o descritor;
+**Host em Rust:** `lops::host::Module::from_table` valida e decodifica o descritor;
 `Module::instance` cria uma instância (`Instance`) com os parâmetros no padrão;
 `Instance::{set_param, param, load_asset, reset, process, memory}` é a superfície usada pelo processo de áudio
 (os índices, o tamanho de bloco e o intervalo dos parâmetros são verificados no lado do host).
 
 ## 8. Testes
 
-`losp/tests/abi.rs` (10 testes, rodam no PC): descritor decodificado, processamento pela tabela C,
+`lops/tests/abi.rs` (10 testes, rodam no PC): descritor decodificado, processamento pela tabela C,
 `clamp`/NaN, instâncias independentes, bloco fixo, assets e erros, `reset`, destruição única, módulos
 inválidos (ABI diferente, descritor incoerente) e o layout binário da ABI.
 
 ```powershell
-cd losp
+cd lops
 cargo test --release --target x86_64-pc-windows-msvc
 ```

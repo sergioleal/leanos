@@ -15,7 +15,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// Versao do formato descrita aqui (`losp-rig 1`).
+/// Versao do formato descrita aqui (`lops-rig 1`).
 pub const VERSION: u32 = 1;
 pub const MAX_BOARDS: usize = 64;
 pub const MAX_STAGES: usize = 16;
@@ -214,7 +214,7 @@ pub struct Issue {
     pub msg: String,
 }
 
-/// Um plugin que o modo LeanOS conhece (espelha o descritor LOSP; um teste confere).
+/// Um plugin que o modo LeanOS conhece (espelha o descritor LOPS; um teste confere).
 pub struct KnownPlugin {
     pub id: &'static str,
     /// Nomes dos assets (chave que recebe um caminho de arquivo) e a extensao esperada.
@@ -225,7 +225,7 @@ pub struct KnownPlugin {
     pub cost_us: f32,
 }
 
-/// Os plugins LOSP que existem hoje (o PluginBoard em modo LeanOS so oferece estes).
+/// Os plugins LOPS que existem hoje (o PluginBoard em modo LeanOS so oferece estes).
 pub const KNOWN: &[KnownPlugin] = &[
     KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 68.0 },
     KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
@@ -366,13 +366,14 @@ pub fn parse(text: &str) -> Parsed {
         let args = &t[1..];
 
         if !seen_header {
-            if cmd == "losp-rig" && args.len() == 1 && args[0].parse::<u32>() == Ok(VERSION) {
+            // "losp-rig" = nome antigo (LOSP), aceito por compatibilidade com pacotes ja gerados
+            if (cmd == "lops-rig" || cmd == "losp-rig") && args.len() == 1 && args[0].parse::<u32>() == Ok(VERSION) {
                 seen_header = true;
-            } else if cmd == "losp-rig" {
-                err(&mut errors, line, format!("versao do pacote nao suportada: \"{}\" (este leitor entende losp-rig {VERSION})", args.first().map_or("", |s| s.as_str())));
+            } else if cmd == "lops-rig" || cmd == "losp-rig" {
+                err(&mut errors, line, format!("versao do pacote nao suportada: \"{}\" (este leitor entende lops-rig {VERSION})", args.first().map_or("", |s| s.as_str())));
                 return Parsed { package: None, errors };
             } else {
-                err(&mut errors, line, "o arquivo precisa comecar com \"losp-rig 1\"".to_string());
+                err(&mut errors, line, "o arquivo precisa comecar com \"lops-rig 1\"".to_string());
                 return Parsed { package: None, errors };
             }
             continue;
@@ -461,7 +462,7 @@ pub fn parse(text: &str) -> Parsed {
         err(&mut errors, b.line, format!("board \"{}\" sem o \"end\"", b.name));
     }
     if !seen_header {
-        err(&mut errors, 0, "arquivo vazio: faltou \"losp-rig 1\"".to_string());
+        err(&mut errors, 0, "arquivo vazio: faltou \"lops-rig 1\"".to_string());
         return Parsed { package: None, errors };
     }
     Parsed { package: Some(pkg), errors }
@@ -530,7 +531,7 @@ fn q(s: &str) -> String {
 impl Package {
     /// O texto do `rig.txt` (deterministico; `parse` do resultado devolve um pacote igual).
     pub fn to_text(&self) -> String {
-        let mut s = String::from("losp-rig 1\n");
+        let mut s = String::from("lops-rig 1\n");
         s.push_str(&format!("name {}\n", q(&self.name)));
         s.push_str(&format!("sample_rate {}\n", self.sample_rate));
         if self.block != 64 {
@@ -697,7 +698,7 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
                 }
                 Stage::Plugin(p) => {
                     let Some(k) = known(&p.id) else {
-                        push(Error, bi, p.line, format!("plugin \"{}\" desconhecido no modo LeanOS (so LOSP: com.leanos.nam, com.leanos.ir)", p.id));
+                        push(Error, bi, p.line, format!("plugin \"{}\" desconhecido no modo LeanOS (so LOPS: com.leanos.nam, com.leanos.ir)", p.id));
                         continue;
                     };
                     for (key, val) in &p.args {

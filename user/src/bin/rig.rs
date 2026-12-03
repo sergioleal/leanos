@@ -11,8 +11,8 @@
 //!     teclas 1/2 (ou p/n, setas): board anterior/seguinte, 3 (ou m): mudo; Menu volta ao menu.
 //!   - `sim`: sem interface de audio; processa um sinal sintetico em cada board e mostra o custo.
 //!
-//! Cada board e uma cadeia mono: ganho -> gate -> estagios (plugins LOSP e EQ) -> volume. Os plugins sao
-//! modulos `.plg` carregados do cartao pelo kernel (docs/LOSP.md). Todos os boards sao montados antes de
+//! Cada board e uma cadeia mono: ganho -> gate -> estagios (plugins LOPS e EQ) -> volume. Os plugins sao
+//! modulos `.plg` carregados do cartao pelo kernel (docs/LOPS.md). Todos os boards sao montados antes de
 //! tocar (nada de ler o cartao ao trocar), e a troca usa um fade de ~20 ms.
 //!
 //! Compilado hardfloat (aarch64-unknown-none). Veja user/Cargo.toml.
@@ -28,7 +28,7 @@ use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
-use losp::host::{Instance, Module};
+use lops::host::{Instance, Module};
 use nam::fx::{Band, BandKind, Eq, Gain, Gate};
 use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage};
 use ulib::app::{self, App};
@@ -68,7 +68,7 @@ unsafe impl GlobalAlloc for Bump {
 #[global_allocator]
 static ALLOC: Bump = Bump;
 
-// ---- host dos plugins LOSP ---------------------------------------------------------------
+// ---- host dos plugins LOPS ---------------------------------------------------------------
 
 unsafe extern "C" fn h_alloc(size: usize, align: usize) -> *mut u8 {
     unsafe { alloc::alloc::alloc(Layout::from_size_align_unchecked(size, align)) }
@@ -83,7 +83,7 @@ unsafe extern "C" fn h_log(msg: *const u8, len: usize) {
 unsafe extern "C" fn h_uptime() -> u64 {
     ulib::uptime_ms() * 1000
 }
-static HOST: losp::HostApi = losp::HostApi { abi: losp::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
+static HOST: lops::HostApi = lops::HostApi { abi: lops::ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_uptime };
 
 /// Tamanho do bloco do pacote (16, 32, 64 ou 128); fixado ao ler o rig.txt, antes de montar os boards.
 static BLK: AtomicUsize = AtomicUsize::new(64);
@@ -130,7 +130,7 @@ impl Mods {
             None => format!("/plugins/{}.plg", id.rsplit('.').next().unwrap_or(id)),
         };
         let entry = ulib::plugin_load(&path).ok_or_else(|| format!("{path}: o kernel nao carregou o modulo (veja dmesg)"))?;
-        let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+        let f: extern "C" fn() -> *const lops::PluginTable = unsafe { core::mem::transmute(entry) };
         let m = unsafe { Module::from_table(f()) }.map_err(|e| format!("{path}: modulo recusado ({e:?})"))?;
         if m.desc.id != id {
             return Err(format!("{path}: e o plugin {}, nao {id}", m.desc.id));
@@ -2758,7 +2758,7 @@ impl Hist {
 fn carrega_plugin(id: &str) -> Result<Module, String> {
     let path = format!("/plugins/{}.plg", id.rsplit('.').next().unwrap_or(id));
     let entry = ulib::plugin_load(&path).ok_or_else(|| format!("{path}: o kernel nao carregou o modulo (veja dmesg)"))?;
-    let f: extern "C" fn() -> *const losp::PluginTable = unsafe { core::mem::transmute(entry) };
+    let f: extern "C" fn() -> *const lops::PluginTable = unsafe { core::mem::transmute(entry) };
     let m = unsafe { Module::from_table(f()) }.map_err(|e| format!("{path}: modulo recusado ({e:?})"))?;
     if m.desc.id != id {
         return Err(format!("{path}: e o plugin {}, nao {id}", m.desc.id));

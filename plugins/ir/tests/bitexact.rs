@@ -1,7 +1,7 @@
 //! O plugin IR tem de dar EXATAMENTE a saida do convolver chamado direto, como a `Chain` fazia (PC):
 //!   cargo test --release --target x86_64-pc-windows-msvc
-use losp::host::{Error, Module};
-use losp::{HostApi, ABI_VERSION};
+use lops::host::{Error, Module};
+use lops::{HostApi, ABI_VERSION};
 use nam::{Chain, Convolver, Ir, LongConvolver, Model, Nam};
 use plg_ir::IrPlugin;
 
@@ -16,7 +16,7 @@ unsafe extern "C" fn h_up() -> u64 {
     0
 }
 static HOST: HostApi = HostApi { abi: ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_up };
-static TABLE: losp::PluginTable = losp::table::<IrPlugin>();
+static TABLE: lops::PluginTable = lops::table::<IrPlugin>();
 
 /// Uma IR sintetica (decaimento exponencial com ruido) no formato `.nbi`.
 fn nbi(n: usize, rate: u32) -> (Vec<u8>, Vec<f32>) {
@@ -55,9 +55,9 @@ fn descriptor_and_errors() {
     assert!(m.instance(&HOST, 48000.0, 32).is_ok(), "bloco escolhido na criacao");
     assert!(matches!(m.instance(&HOST, 48000.0, 100), Err(Error::CreateFailed)));
     let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
-    assert_eq!(p.load_asset(0, b"lixo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
+    assert_eq!(p.load_asset(0, b"lixo"), Err(Error::Asset(lops::AssetError::BadData as i32)));
     let (bytes44, _) = nbi(100, 44100);
-    assert_eq!(p.load_asset(0, &bytes44), Err(Error::Asset(losp::AssetError::BadData as i32)), "taxa diferente da do host");
+    assert_eq!(p.load_asset(0, &bytes44), Err(Error::Asset(lops::AssetError::BadData as i32)), "taxa diferente da do host");
     // sem IR: passa o sinal
     let x = guitar(64);
     let mut y = vec![0.0f32; 64];

@@ -1,8 +1,8 @@
 //! O plugin NAM tem de dar EXATAMENTE a saida do motor chamado direto (PC):
 //!   cargo test --release --target x86_64-pc-windows-msvc
 //! Usa um modelo real de `models/nam/` (fora do git: o teste e pulado se nao existir).
-use losp::host::{Error, Module};
-use losp::{HostApi, ABI_VERSION};
+use lops::host::{Error, Module};
+use lops::{HostApi, ABI_VERSION};
 use nam::{Model, Nam};
 use plg_nam::NamPlugin;
 
@@ -17,7 +17,7 @@ unsafe extern "C" fn h_up() -> u64 {
     0
 }
 static HOST: HostApi = HostApi { abi: ABI_VERSION, alloc: h_alloc, free: h_free, log: h_log, uptime_us: h_up };
-static TABLE: losp::PluginTable = losp::table::<NamPlugin>();
+static TABLE: lops::PluginTable = lops::table::<NamPlugin>();
 
 fn model_bytes() -> Option<Vec<u8>> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/nam");
@@ -47,7 +47,7 @@ fn descriptor_and_asset_errors() {
         assert!(matches!(m.instance(&HOST, 48000.0, bad), Err(Error::CreateFailed)), "bloco {bad}");
     }
     let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
-    assert_eq!(p.load_asset(0, b"isto nao e um modelo"), Err(Error::Asset(losp::AssetError::BadData as i32)));
+    assert_eq!(p.load_asset(0, b"isto nao e um modelo"), Err(Error::Asset(lops::AssetError::BadData as i32)));
     // sem modelo: silencio
     let x = guitar(64);
     let mut y = vec![1.0f32; 64];

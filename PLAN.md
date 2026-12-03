@@ -898,18 +898,18 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
       em 1000 blocos** (≈1,3 s): cabe, mas com folga menor que os 50% planejados, e 1000 blocos é pouco para
       afirmar zero estouros: repetir com mais blocos (`n=20000`) antes de depender disso ao vivo.
 
-- **R2.11 Plugins de som (LOSP, LeanOS Sound Plugins)** (2026-11-30; **só plano e arquitetura**, sem código):
+- **R2.11 Plugins de som (LOPS, Low-latency Optimized Plugin Standard)** (2026-11-30; **só plano e arquitetura**, sem código):
   em vez de um host VST3 (que exigiria um Linux inteiro por baixo), um formato próprio: **plugins são
   módulos ELF externos ao SO** (`/plugins/*.plg`, qualquer licença), ABI C versionada com descritor,
   parâmetros em unidades reais, assets (modelo NAM, IR) e `process` mono em bloco, carregados por um loader
   de módulos (PIE com relocações) num host de áudio. **O NAM e a IR são os primeiros plugins** (migração com
   critérios: bit-exata e custo +2% no máximo, 8 NAM Full com caixa e sala em 75% de pior caso ou menos);
   depois portes de efeitos (Airwindows, Faust/Guitarix) com teste de referência no PC. Decisões: crate
-  `losp` separado, mono na v1, licença livre por serem externos; módulo independente de posição, fontes em
+  `lops` separado, mono na v1, licença livre por serem externos; módulo independente de posição, fontes em
   `plugins/`, extensão `.plg` (confirmados). Fases P0–P6 em `docs/PLUGINS.md`.
-  **P1 pronta (2026-11-30):** `docs/LOSP.md` (ABI v1), `losp/include/losp.h` e o crate `losp/` (`no_std`:
+  **P1 pronta (2026-11-30):** `docs/LOPS.md` (ABI v1), `lops/include/lops.h` e o crate `lops/` (`no_std`:
   tipos `repr(C)` com layout conferido por teste, trait `Plugin`, `export_plugin!`, `HostAlloc`, wrapper
-  `losp::host` que valida o descritor e confere índices, bloco e intervalo dos parâmetros); 10 testes no PC.
+  `lops::host` que valida o descritor e confere índices, bloco e intervalo dos parâmetros); 10 testes no PC.
   **P2 e P3 feitas e medidas no Pi 500 (2026-11-30):** loader de módulos PIE no kernel (`elf::load_module`,
   syscall `plugin` 45, relocações `R_AARCH64_RELATIVE`); `plugins/{gain,nam,ir}` (módulos `.plg` via
   `scripts/build-plugins.ps1`, levados ao cartão em `/plugins` pelo `sd-stage.ps1`); o `nambench` (tecla 5)
@@ -922,13 +922,13 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   caso). Critérios da migração atendidos (bit-exata, sobrecusto até 2%); falta repetir o 8 NAM Full em 2 processos
   com a reserva de cores (P4).
   **P4 planejada (2026-11-30, `docs/PLUGINS.md` §7):** o app de rig é o player do VSTBoard (agora PluginBoard,
-  `C:\tmp\apps\vstboard`) adequado ao LeanOS: o PluginBoard ganha um **modo LeanOS** (só plugins LOSP, só
+  `C:\tmp\apps\vstboard`) adequado ao LeanOS: o PluginBoard ganha um **modo LeanOS** (só plugins LOPS, só
     nós que o Pi toca, 48 kHz, orçamento de CPU, assets convertidos), um verificador e **Gerar pacote LeanOS**
   (pasta em `/dados` com manifesto, boards, setlist, `.plg`, modelos e IRs); o `rig` toca o pacote. Os plugins
-  LOSP também compilam para x86_64 e rodam dentro do PluginBoard como um formato a mais (mesma DSP nos dois
+  LOPS também compilam para x86_64 e rodam dentro do PluginBoard como um formato a mais (mesma DSP nos dois
   lados). Subfases P4a a P4e e decisões em aberto no documento.
   **P4a e P4e (v0) feitas (2026-11-30):** contrato `docs/RIG.md` + crate `rigpkg` (leitor/escritor/verificador do
-  `rig.txt`, 10 testes) e o app `rig` (carrega o pacote, monta todos os boards com NAM e IR por plugins LOSP,
+  `rig.txt`, 10 testes) e o app `rig` (carrega o pacote, monta todos os boards com NAM e IR por plugins LOPS,
   `rig sim` mede o custo, ao vivo toca entrada→cadeia→saída com troca por fade, mudo e CPU na tela). QEMU: o
   `rig sim` lê o pacote, monta, pula o board com arquivo ausente e mede. **Falta testar no Pi** e baixar a latência
   (hoje ~70 ms) com uma thread de áudio no kernel. O PluginBoard (modo LeanOS, P4b-d) está com outra sessão.
@@ -937,13 +937,13 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   reservado, fila de saída de poucos ms); o `rig` usa `lat=3` por padrão. `audio lat [ms]` no shell mede a latência
   escrita→leitura com um cabo saída L → entrada 1. Estimativa 8 a 10 ms; **falta medir no Pi** antes de decidir pelo
   kernel "appliance".
-  **Blocos menores e jitter (2026-11-30):** LOSP ganhou `BLOCK_IS_ARG`; NAM e IR (v2) aceitam blocos de 16 a 128
+  **Blocos menores e jitter (2026-11-30):** LOPS ganhou `BLOCK_IS_ARG`; NAM e IR (v2) aceitam blocos de 16 a 128
   (NAM idêntico em qualquer bloco, testes no PC), `rig.txt` ganhou `block N` (`rigpkg` 11 testes) e o `rig` ganhou
   `block=` e `jitter` (laço num core reservado com carga: piso de jitter do sistema). Meta de referência: 3 ms
   de ponta a ponta (pedaleiras 1 a 3 ms), `docs/RIG.md` §7.1. Jitter medido no Pi: nenhum intervalo >5 us num core reservado; bloco 32 sai mais barato por amostra.
   **Controle MIDI no rig (2026-11-30):** instruções `midi ...` no `rig.txt` (CC/nota/Program Change → próximo, anterior,
   mudo, board n, volume e ganho de entrada contínuos), `rigpkg` 13 testes, testado no QEMU com o dispositivo MIDI de
-  demonstração. Isso é só CONTROLE: tocar instrumentos MIDI exige instrumentos LOSP (ver `docs/PLUGINS.md` §8).
+  demonstração. Isso é só CONTROLE: tocar instrumentos MIDI exige instrumentos LOPS (ver `docs/PLUGINS.md` §8).
   **Parâmetros por CC e boot direto (2026-12-01):** `midi cc N param <plugin>[:k] <nome> <min> <max>` move um parâmetro de
   plugin do board atual (QEMU: o CC de demonstração varreu o `size` do NAM de 0,06 a 0,87); o arquivo `/autostart`
   (`rig /rig lat=3`) faz o LeanOS ligar direto no rig e cair no menu quando ele termina (QEMU: ok). `docs/RIG.md` §8.

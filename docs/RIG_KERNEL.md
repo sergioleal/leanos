@@ -101,7 +101,7 @@ cortada) foi substituído por esta v0; o kernel normal continua como fallback.
 ## 5. Riscos
 
 - **Dois kernels = dois caminhos de manutenção.** Mitigação: mesmo repositório, **uma só base de código** com a feature
-  `rig_kernel`; drivers (`usb`, `xhci`, `usb_audio`), `rigpkg` e `losp` são compartilhados e só o `main.rs`/inicialização
+  `rig_kernel`; drivers (`usb`, `xhci`, `usb_audio`), `rigpkg` e `lops` são compartilhados e só o `main.rs`/inicialização
   e o laço de áudio mudam. Todo teste do kernel normal deve continuar passando (a feature só corta e redireciona).
 - **O que o kernel-rig perde:** rede e o menu (e, em E6, talvez o D6 e a tela rica). O kernel normal segue disponível por
   `config-normal.txt`.

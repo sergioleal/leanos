@@ -1,10 +1,10 @@
-//! Testes da ABI LOSP (rodam no PC):
+//! Testes da ABI LOPS (rodam no PC):
 //!   cargo test --release --target x86_64-pc-windows-msvc
 //! Um plugin Rust de teste passa pela tabela C exatamente como um modulo carregado passaria:
-//! `export_plugin!` gera a tabela, `losp::host` a le e a usa.
+//! `export_plugin!` gera a tabela, `lops::host` a le e a usa.
 
-use losp::host::{Error, Module};
-use losp::{AssetDesc, AssetError, HostApi, ParamDesc, Plugin, PluginDesc, PluginTable, ABI_VERSION};
+use lops::host::{Error, Module};
+use lops::{AssetDesc, AssetError, HostApi, ParamDesc, Plugin, PluginDesc, PluginTable, ABI_VERSION};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 // ---- um host de mentira (aloca com o alocador do PC) ----------------------------------------
@@ -58,7 +58,7 @@ impl Plugin for Gain {
     }
 }
 
-losp::export_plugin!(Gain);
+lops::export_plugin!(Gain);
 
 // ---- plugin 2: bloco fixo de 64, com asset e estado ------------------------------------------
 
@@ -111,10 +111,10 @@ impl Drop for Blk {
     }
 }
 
-static BLK_TABLE: PluginTable = losp::table::<Blk>();
+static BLK_TABLE: PluginTable = lops::table::<Blk>();
 
 fn gain_module() -> Module {
-    unsafe { Module::from_table(losp_entry()) }.unwrap()
+    unsafe { Module::from_table(lops_entry()) }.unwrap()
 }
 
 fn blk_module() -> Module {
@@ -253,14 +253,14 @@ fn bad_modules_are_rejected() {
     assert!(matches!(unsafe { Module::from_table(core::ptr::null()) }, Err(Error::NullTable)));
 
     // ABI de outra versao
-    let mut t = losp::table::<Gain>();
+    let mut t = lops::table::<Gain>();
     t.abi = ABI_VERSION + 1;
     assert!(matches!(unsafe { Module::from_table(&t) }, Err(Error::Abi(v)) if v == ABI_VERSION + 1));
 
     // descritor com intervalo incoerente (min > max)
     static BAD_PARAMS: [ParamDesc; 1] = [ParamDesc::new(c"x", c"", 5.0, 1.0, 2.0)];
     static BAD_DESC: PluginDesc = PluginDesc::new(c"com.leanos.test.bad", c"Ruim", c"LeanOS", c"MIT", 1, &BAD_PARAMS, &[], 0, 0);
-    let mut t = losp::table::<Gain>();
+    let mut t = lops::table::<Gain>();
     t.desc = &BAD_DESC;
     assert!(matches!(unsafe { Module::from_table(&t) }, Err(Error::BadDescriptor)));
 
@@ -322,7 +322,7 @@ impl Plugin for ArgBlock {
     }
 }
 
-static ARG_TABLE: PluginTable = losp::table::<ArgBlock>();
+static ARG_TABLE: PluginTable = lops::table::<ArgBlock>();
 
 #[test]
 fn block_from_create_plugins_get_exactly_the_chosen_block() {

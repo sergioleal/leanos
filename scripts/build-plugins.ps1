@@ -1,4 +1,4 @@
-# Compila os plugins LOSP (plugins\<nome>\) como modulos ELF PIE para aarch64-unknown-none e copia
+# Compila os plugins LOPS (plugins\<nome>\) como modulos ELF PIE para aarch64-unknown-none e copia
 # cada um para out\plugins\<nome>.plg (o sd-stage.ps1 leva ao cartao em /plugins).
 #   .\scripts\build-plugins.ps1            -> out\plugins\gain.plg, ir.plg, nam.plg
 # Os plugins sao independentes do kernel (artefatos a parte, licenca propria); veja docs/PLUGINS.md.

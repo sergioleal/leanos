@@ -16,12 +16,12 @@ path = "src/lib.rs"
 #   cargo build --release --manifest-path user/Cargo.toml --target aarch64-unknown-none \
 #         --features fp --bin nambench   (o scripts/build.ps1 faz isso)
 [features]
-fp = ["dep:nam", "dep:losp", "dep:rigpkg"]
+fp = ["dep:nam", "dep:lops", "dep:rigpkg"]
 
 [dependencies]
 nam = { path = "../nam", optional = true }
-# Formato de plugins LOSP (docs/LOSP.md): o nambench e o host dos modulos de /PLUGINS.
-losp = { path = "../losp", optional = true }
+# Formato de plugins LOPS (docs/LOPS.md): o nambench e o host dos modulos de /PLUGINS.
+lops = { path = "../lops", optional = true }
 # Pacote do PluginBoard (rig.txt v0): o player `rig` le e valida com o mesmo codigo do PluginBoard.
 rigpkg = { path = "../rigpkg", optional = true }
 # Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
@@ -47,7 +47,7 @@ name = "nambench"
 path = "src/bin/nambench.rs"
 required-features = ["fp"]
 
-# Player de boards (docs/RIG.md): hardfloat/NEON como o nambench, host dos plugins LOSP.
+# Player de boards (docs/RIG.md): hardfloat/NEON como o nambench, host dos plugins LOPS.
 [[bin]]
 name = "rig"
 path = "src/bin/rig.rs"

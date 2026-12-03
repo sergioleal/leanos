@@ -1,5 +1,5 @@
 # Pacote de passa-direto para medir so o round trip (sem NAM nem IR): ganhos em 0 dB e um EQ de ganho 0 dB (o board precisa de um estagio).
-losp-rig 1
+lops-rig 1
 name "Passa-direto"
 sample_rate 48000
 input 1
