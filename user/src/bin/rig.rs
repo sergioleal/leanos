@@ -1590,6 +1590,7 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
     );
     let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
+    ulib::audio_latency(0); // o laco preso nao chamou on_exit: devolve o modo de baixa latencia do kernel
     ulib::exit(0);
 }
 

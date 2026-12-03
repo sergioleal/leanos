@@ -256,3 +256,13 @@ O round trip de um fluxo recem-iniciado cai num de varios patamares em passos de
 - **Onde:** `rig vivo ...` e `rig dsp ...` fazem o settle por padrao (`assentar=off` pula); o `rig` interativo so com `rig assentar` (precisa do loopback Main 1 -> entrada 1, ~6 s a mais).
 - **Regra:** mede 5 s de clique alinhado; se o p50 for <= 1700 us (patamar 1639 aceito + 60 us), segue. Senao reinicia o fluxo (reinicio leve, ~125 ms) e mede de novo, **no maximo 4 reinicios**. Se ainda estiver acima, PARA e mantem o fluxo, avisando "patamar +1 degrau". Sem retorno no loopback (nenhum clique volta) nao reinicia nada.
 - **Linha de resultado:** `assentar: OK, round trip N us ... com K reinicio(s)` ou `assentar: patamar +1 degrau mantido ...`, no `resultado.txt` do vivo/dsp.
+
+### 10.1 Vigia e teste do `vivo` com o `/pb`
+
+- **Vigia:** o `vivo` arma uma thread vigia. Se o laço não terminar em `secs + 8` s (ele travou), o vigia grava `resultado.txt` com
+  `FALHA vivo_travou` (fase em que parou: 0 início, 1 pacote carregado, 2 rig ligado, 3 no laço, 4 laço terminado; blocos feitos e perdas),
+  devolve o modo de baixa latência e encerra o programa. Assim o teste nunca fica preso nem depende do usuário apertar Menu.
+  `trava=teste` prende o laço de propósito (só para testar o vigia).
+- **Teste no QEMU (aparelho de áudio falso):** `.\scripts\qemu-vivo-pb-test.ps1 [-Secs 10] [-Trava]` toca o `/pb` com os modelos locais de
+  `sdcardiles\pb` e confere que o vivo termina sozinho e grava o resultado (`-Trava` confere o vigia). No QEMU o custo por bloco não vale
+  (emulação lenta). Observado: em cerca de 1 de 10 execuções o laço do vivo travou no QEMU (fase 3), causa ainda desconhecida; o vigia pega.
