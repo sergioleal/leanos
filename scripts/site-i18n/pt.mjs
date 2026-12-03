@@ -24,7 +24,7 @@ export default {
     { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Seu rig de guitarra num micro SD', sub: '1,5 a 2 ms de ida e volta, áudio puro (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
     { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Escreva um plugin que roda em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
     { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Seu Pi 500 liga direto no seu programa', sub: 'Sem Linux no meio', cta: 'Monte um aparelho' },
-    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'Um núcleo só seu para o laço de tempo real', sub: 'Jitter de 116 µs em um minuto, no áudio {m}', cta: 'Veja o que foi medido' },
+    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'Um núcleo só seu para o laço de tempo real', sub: 'Jitter de 3 a 6 µs dentro de uma partida, no áudio (Quantum ES 2) {m}', cta: 'Veja o que foi medido' },
     { slug: 'estudante', ic: '📖', kind: 'sm', hook: 'Um kernel que você lê do boot ao shell', sub: '8 de 8 fases no Pi 500 real {m}', cta: 'Leia o kernel' },
     { slug: 'privacidade', ic: '🔒', kind: 'half', hook: 'Seus dados ficam no seu cartão', sub: 'Sem rede, sem telemetria', cta: 'Veja o que fica onde' },
     { slug: 'rust', ic: '🦀', kind: 'half', hook: 'Drivers do Pi 500 em Rust no_std', sub: 'Código aberto, Apache-2.0', cta: 'Leia os drivers' },
@@ -100,8 +100,8 @@ export default {
       title: 'Um núcleo reservado para o seu laço de tempo real',
       promise: 'Hoje o núcleo reservado roda áudio, e só o áudio foi medido. A robótica é o próximo passo, sem número ainda.',
       proof: [
-        { n: '116 µs', t: 'de jitter dentro de um minuto (1 microquadro USB), no áudio {m}' },
-        { n: '3 núcleos', t: 'ocupados por carga sem perder um pacote de áudio no núcleo reservado {m}' },
+        { n: '3 a 6 µs', t: 'de jitter por minuto dentro de uma partida, com o clique alinhado ao microquadro; o patamar muda em passos de 125 µs entre partidas (Quantum ES 2, USB) {m}' },
+        { n: '0 perdas', t: 'com processos ocupando a CPU nos outros núcleos (<code>rig spin</code>), no áudio {m}' },
       ],
       sections: [
         { h: 'Entenda o núcleo reservado', html: `<p>A thread de áudio roda sozinha no núcleo 3 e gira sem dormir. O comando <code>rig jitter</code> mede o piso de jitter do sistema com e sem a reserva. Detalhes em <a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>.</p>` },
@@ -172,7 +172,7 @@ export default {
 <p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms (cerca de um pacote) não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
 <h2 class="verb">Teste de 30 minutos</h2>
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
-<tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter dentro de um minuto</td><td>116 µs {m}</td></tr>
+<tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter por minuto dentro de uma partida (clique alinhado)</td><td>3 a 6 µs; sem alinhar, 116 µs {m}</td></tr><tr><td>Patamar entre partidas</td><td>1510 a 1763 µs, em passos de 125 µs {m}</td></tr>
 <tr><td>Perdas, erros e underruns</td><td>0, em duas execuções {m}</td></tr><tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo {m}</td></tr></tbody></table>
 <h2 class="verb">O que ainda não está medido</h2>
 <table><thead><tr><th>Item</th><th>Valor</th><th></th></tr></thead><tbody>

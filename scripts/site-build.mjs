@@ -126,12 +126,12 @@ for (const L of [pt, en]) {
     const from = full(L, slug + '/');
     const fxx = (s) => fx(s, L, from);
     const proof = `<div class="stats">${tr.proof.map((x) => `<div><b>${esc(x.n)}</b><span>${fxx(x.t)}</span></div>`).join('')}</div>`;
-    const secs = tr.sections.map((s) => `<section${s.id ? ` id="${s.id}"` : ''}><h2 class="verb">${s.h}</h2>${fxx(s.html)}</section>`).join('\n');
+    const secs = tr.sections.map((s, i) => `<section${s.id ? ` id="${s.id}"` : i === 0 ? ' id="inicio"' : ''}><h2 class="verb">${s.h}</h2>${fxx(s.html)}</section>`).join('\n');
     const falta = `<section><h2 class="verb">${t.falta}</h2><ul class="list">${tr.falta.map((f) => `<li>${fxx(f)}</li>`).join('')}</ul></section>`;
     const fin = `<section class="final"><h2>${tr.final.h}</h2><p>${tr.final.p}</p><a class="btn" href="${tr.final.href}">${tr.final.label}</a></section>`;
     const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p)).join('');
     const me = L.panels.find((p) => p.slug === slug);
-    const first = tr.sections.find((x) => x.id);
+    const first = tr.sections.find((x) => x.id) || { id: 'inicio' };
     const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;
     const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}"><span>${p.ic}</span>${p.cta}</a>`).join('')}</nav>`;
     const body = `${strip}

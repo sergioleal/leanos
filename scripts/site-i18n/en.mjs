@@ -24,7 +24,7 @@ export default {
     { slug: 'musico', ic: '🎸', kind: 'main', hook: 'Your guitar rig on a micro SD', sub: '1.5 to 2 ms round trip, pure audio (Quantum ES 2, USB, loopback) {m}', cta: 'Build your rig' },
     { slug: 'plugins', ic: '🧩', kind: 'second', hook: 'Write a plugin that runs in microseconds', sub: 'NAM Full: ~68 µs per 64-sample block {m}', cta: 'Write a plugin' },
     { slug: 'maker', ic: '🔌', kind: 'sm', hook: 'Your Pi 500 boots straight into your program', sub: 'No Linux in between', cta: 'Build a device' },
-    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'A core of its own for your real-time loop', sub: '116 µs of jitter within a minute, in audio {m}', cta: 'See what was measured' },
+    { slug: 'integrador', ic: '⚙️', kind: 'sm', hook: 'A core of its own for your real-time loop', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See what was measured' },
     { slug: 'estudante', ic: '📖', kind: 'sm', hook: 'A kernel you can read from boot to shell', sub: '8 of 8 phases on a real Pi 500 {m}', cta: 'Read the kernel' },
     { slug: 'privacidade', ic: '🔒', kind: 'half', hook: 'Your data stays on your card', sub: 'No network, no telemetry', cta: 'See what lives where' },
     { slug: 'rust', ic: '🦀', kind: 'half', hook: 'Pi 500 drivers in no_std Rust', sub: 'Open source, Apache-2.0', cta: 'Read the drivers' },
@@ -100,8 +100,8 @@ export default {
       title: 'A reserved core for your real-time loop',
       promise: 'Today the reserved core runs audio, and only audio has been measured. Robotics is the next step, with no number yet.',
       proof: [
-        { n: '116 µs', t: 'of jitter within a minute (1 USB microframe), in audio {m}' },
-        { n: '3 cores', t: 'loaded with work without dropping an audio packet on the reserved core {m}' },
+        { n: '3 to 6 µs', t: 'of jitter per minute within a run, with the click aligned to the microframe; the plateau changes in 125 µs steps between runs (Quantum ES 2, USB) {m}' },
+        { n: '0 drops', t: 'with processes keeping the other cores busy (<code>rig spin</code>), in audio {m}' },
       ],
       sections: [
         { h: 'Understand the reserved core', html: `<p>The audio thread runs alone on core 3 and spins without sleeping. The <code>rig jitter</code> command measures the system's jitter floor with and without the reservation. Details in <a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>${PTDOC}.</p>` },
@@ -172,7 +172,7 @@ export default {
 <p class="note">The last two rows use different measurement points and loads; the 0.15 ms difference (about one packet) cannot be attributed to the instrument alone. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
 <h2 class="verb">30-minute test</h2>
 <table><thead><tr><th>Criterion</th><th>Result</th></tr></thead><tbody>
-<tr><td>Lead</td><td>125 µs (1 packet) {m}</td></tr><tr><td>Median round trip</td><td>1.69 to 1.81 ms {m}</td></tr><tr><td>Jitter within a minute</td><td>116 µs {m}</td></tr>
+<tr><td>Lead</td><td>125 µs (1 packet) {m}</td></tr><tr><td>Median round trip</td><td>1.69 to 1.81 ms {m}</td></tr><tr><td>Jitter per minute within a run (aligned click)</td><td>3 to 6 µs; unaligned, 116 µs {m}</td></tr><tr><td>Plateau between runs</td><td>1510 to 1763 µs, in 125 µs steps {m}</td></tr>
 <tr><td>Drops, errors and underruns</td><td>0, in two runs {m}</td></tr><tr><td>P99.9</td><td>2000 µs: at the 2.0 ms limit, not below {m}</td></tr></tbody></table>
 <h2 class="verb">What is not measured yet</h2>
 <table><thead><tr><th>Item</th><th>Value</th><th></th></tr></thead><tbody>
