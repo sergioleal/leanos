@@ -1,7 +1,7 @@
-# `rig`: o player de boards do LeanOS e o pacote LeanOS do PluginBoard (contrato v0)
+# `rig`: o player de boards do LeanOS e o pacote do PluginBoard (modo LOPS) (contrato v0)
 
 O `rig` é o player do PluginBoard (antigo VSTBoard, `C:\tmp\apps\vstboard`) no LeanOS. A edição é no PluginBoard
-(Windows, **modo LeanOS**); ele gera um **pacote**; o `rig` toca o pacote no Pi 500. Este documento é o contrato
+(Windows, **modo LOPS** (antigo "modo LeanOS"; a configuração do PluginBoard aceita `modo = "leanos"` como alias)); ele gera um **pacote**; o `rig` toca o pacote no Pi 500. Este documento é o contrato
 entre os dois lados. Veja `docs/PLUGINS.md` §7 (plano) e `docs/LOPS.md` (formato dos plugins).
 
 Escopo da v0: **só o que existe hoje**: plugins LOPS `com.leanos.nam` e `com.leanos.ir` e os estágios
@@ -100,9 +100,9 @@ para a tela do `rig` com o número da linha; o board com erro fica **marcado e p
 - Modo `sim` (`rig sim [pacote]`): sem interface de áudio, processa um sinal sintético e mostra o custo de cada
   board (serve para conferir um pacote no QEMU ou sem a Quantum).
 
-## 4. O que o PluginBoard (modo LeanOS) precisa respeitar
+## 4. O que o PluginBoard (modo LOPS) precisa respeitar
 
-Estas são as regras de **validação** do modo LeanOS, também verificadas pelo `rig` ao abrir o pacote:
+Estas são as regras de **validação** do modo LOPS, também verificadas pelo `rig` ao abrir o pacote:
 
 1. Só plugins LOPS com id conhecido (`com.leanos.nam`, `com.leanos.ir`); nada de VST3/VST2/CLAP.
 2. Só os estágios internos da seção 2 (`in_gain`, `gate`, `eq`, `volume`); nós do PluginBoard sem equivalente
@@ -116,7 +116,7 @@ Estas são as regras de **validação** do modo LeanOS, também verificadas pelo
    São estimativas: ajustar com medidas.
 6. Limites da seção 2 (boards, estágios, nomes).
 
-Ao **Gerar pacote LeanOS**, o PluginBoard grava a pasta da seção 1: `rig.txt` conforme a seção 2, os arquivos
+Ao **Gerar pacote (modo LOPS)**, o PluginBoard grava a pasta da seção 1: `rig.txt` conforme a seção 2, os arquivos
 convertidos e (opcional) os `.plg`. Um **verificador** do lado do PC (o mesmo código do `rig`, compilado para o PC)
 relê o pacote gerado e confere as regras acima; só então o PluginBoard avisa "pronto".
 
@@ -131,7 +131,7 @@ instruções; o `rig` recusa versão que não conhece.
 **Feito:** `rigpkg` (leitor, escritor, verificador; 10 testes) e o app `user/src/bin/rig.rs`:
 - abre `/dados/rig` (se tiver `rig.txt`) ou `/rig`, ou a pasta dada: `rig [sim] [pasta] [n=<blocos>]`;
 - valida com `rigpkg::check`, monta **todos** os boards antes de tocar (plugins pelo `lops::host`, EQ e gate
-  de `nam::fx`); board com erro (arquivo ausente, plugin recusado, regra do modo LeanOS) é **pulado** com a
+  de `nam::fx`); board com erro (arquivo ausente, plugin recusado, regra do modo LOPS) é **pulado** com a
   mensagem e o número da linha, os outros tocam;
 - `rig sim`: mede o custo de cada board com um sinal sintético e mostra ao lado do custo estimado do `rigpkg`
   (confere a tabela de custos);
@@ -235,3 +235,16 @@ depois dele. Sem o arquivo nada muda. Se o programa não existir ou falhar ao in
 (`Sistema: autostart falhou ...` no boot). **Para voltar ao boot normal**, apague o `/autostart` no cartão (no Windows,
 o arquivo fica na raiz da FAT). Para ligar: ponha um arquivo `autostart` em `sdcard\files\` e monte a imagem (ele é
 copiado para a raiz; o `.gitignore` o deixa fora do git, é uma escolha de cada cartão).
+
+## 9. Modelos NAM e IRs são de quem usa (licenças)
+
+O LeanOS **não distribui nenhum modelo NAM nem IR**. Cada pessoa traz os seus (`.nam` e `.wav` convertidos para `.nbn` e
+`.nbi`) e os põe no próprio pacote. Os pacotes de demonstração e os de teste locais usam os modelos do dono do cartão e ficam
+só no cartão dele: `models\` e `sdcard\files\pb\` estão no `.gitignore` e **nunca** entram no git nem em distribuição.
+
+## 10. Teste do pacote do PluginBoard (`/pb`)
+
+- `rig selftest` já valida o `/pb` sem som (pacote, boards, custo por bloco; rodada do pacote #0057: 90,5 µs médio e 170 µs no pior caso).
+- `rig vivo <pasta> pb [secs=20]` toca o `/pb` ao vivo no loopback Main 1 → entrada 1 e conta perdas, erros e underruns. Cuidado: com o
+  cabo de loopback o `rig` escreve na saída; board com ganho acima de 0 dB realimenta. A linha de plano é `rig_pb`
+  (`sdcard/files/testes/rig_pb/teste.sh`, que chama `rig vivo pb secs=20`).

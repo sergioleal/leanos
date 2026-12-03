@@ -1570,7 +1570,14 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         return;
     }
     // `passa`: pacote de passa-direto (so ganho e volume; sem NAM nem IR) para medir apenas o round trip
-    let dir = if extra.iter().any(|a| a == "passa") && ulib::fs::stat("/testes/rig/passa/rig.txt").is_some() { String::from("/testes/rig/passa") } else { find_package() };
+    // `pb`: toca o pacote gerado pelo PluginBoard em /pb (modo LOPS), com NAM e IR de verdade
+    let dir = if extra.iter().any(|a| a == "passa") && ulib::fs::stat("/testes/rig/passa/rig.txt").is_some() {
+        String::from("/testes/rig/passa")
+    } else if extra.iter().any(|a| a == "pb") && ulib::fs::stat("/pb/rig.txt").is_some() {
+        String::from("/pb")
+    } else {
+        find_package()
+    };
     let l = match load_package(&dir) {
         Ok(l) if l.boards.iter().any(|b| b.is_some()) => l,
         Ok(_) => {
