@@ -17,7 +17,7 @@ const doc = (f) => `${GH}/blob/main/docs/${f}`;
 
 // ---- as 3 portas e suas 4 camadas ------------------------------------------------------------
 const DOORS = {
-  zero: { n: 1, nome: 'Do zero, para hardware pequeno', url: '/zero/',
+  zero: { n: 1, nome: 'Do zero, direto no hardware', url: '/zero/',
     camadas: [['Visão geral', '/zero/'], ['Como funciona', '/zero/como-funciona/'], ['Medições e dados', '/zero/medidas/'], ['Docs e código', '/docs/#zero']] },
   latencia: { n: 2, nome: 'Baixa latência', url: '/latencia/',
     camadas: [['Visão geral', '/latencia/'], ['Como funciona', '/latencia/como-funciona/'], ['Medições e dados', '/latencia/medidas/'], ['Docs e código', '/docs/#latencia']] },
@@ -89,12 +89,12 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
   return `
 <section class="hero">
   <p class="kicker">kernel em Rust · sem Linux · Raspberry Pi 500</p>
-  <h1>Feito do zero.<br><em>Para hardware pequeno.</em></h1>
-  <p class="lead">Um sistema operacional em Rust, sem Linux por baixo. Baixa latência para áudio, vídeo e robótica. Aberto e gratuito.</p>
+  <h1>Feito do zero.<br><em>Para baixa latência.</em></h1>
+  <p class="lead">Um sistema operacional em Rust, direto no hardware, sem Linux por baixo. Áudio, vídeo e robótica respondendo em milissegundos. Aberto e gratuito.</p>
   <div class="cta"><a class="btn" href="${rel(p, '/zero/')}">Como nasceu</a><a class="btn alt" href="${rel(p, '/latencia/medidas/')}">Ver as medições</a></div>
 </section>
 <section class="doors">
-  ${door('zero', 'Do zero, para hardware pequeno', 'Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.')}
+  ${door('zero', 'Do zero, direto no hardware', 'Kernel próprio em Rust, sem herdar Linux. Roda hoje no Pi 500 de verdade: vídeo, memória, 4 núcleos, cartão SD, USB e teclado.')}
   ${door('latencia', 'Baixa latência', 'Pensado para áudio, e depois vídeo, robótica e afins. Medido até agora só no áudio, com uma interface USB; o DSP vem em etapas.')}
   ${door('aberto', 'Aberto e gratuito', 'Código público no GitHub sob a Apache License 2.0. Dá para compilar, rodar no QEMU e contribuir.')}
 </section>
@@ -129,12 +129,12 @@ add('', { title: 'Um sistema operacional do zero', desc: 'Kernel em Rust para o 
 })() });
 
 // ---- PORTA 1: DO ZERO ------------------------------------------------------------------------
-add('zero', { title: 'Do zero, para hardware pequeno', door: 'zero', layer: 1, body: `
-<h1>Feito do zero, para hardware pequeno</h1>
+add('zero', { title: 'Do zero, direto no hardware', door: 'zero', layer: 1, body: `
+<h1>Feito do zero, direto no hardware</h1>
 <p class="lead">Quase todo sistema moderno herda décadas de código. O LeanOS faz o contrário: um kernel escrito em Rust, só com o que o Raspberry Pi 500 precisa, sem Linux, sem U-Boot e sem UEFI.</p>
 <div class="grid">
   <article class="card"><h3>Sem herança</h3><p>O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, interrupções, quatro núcleos, cartão SD, USB e teclado.</p></article>
-  <article class="card"><h3>Pequeno de propósito</h3><p>Kernel monolítico simples, em modo texto, com shell e programas em Rust. Cabe na cabeça de uma pessoa.</p></article>
+  <article class="card"><h3>Simples de propósito</h3><p>Kernel monolítico simples, em modo texto, com shell e programas em Rust. Cabe na cabeça de uma pessoa.</p></article>
   <article class="card"><h3>Roda no hardware real</h3><p>As 8 fases do Release 1 foram testadas no Pi 500, não só no emulador. ${M}</p></article>
 </div>
 ${next('zero', 'Como funciona', '/zero/como-funciona/')}` });
