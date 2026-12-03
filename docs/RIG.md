@@ -322,3 +322,7 @@ Regras mantidas: sem limitador no kernel, sem mudar a cadeia, sem guitarra, so m
 ### 13.4 Minimo com a cadeia, todos os N (pacote #0163)
 
 `rig_malha_varre` cobre passa N=16/32/48/64/128/256/512, pb N=16/32/64/128 e pb-nam N=48/256/512 (pb completo em 48/256/512 = N/A: a IR so aceita 16/32/64/128). Lead de 2500 us para baixo (passo 125 us; 250 us em N=256/512), 5 s por passo. Saidas por N: `varre_piso`/`varre_tabela` (minimo estavel e margem), `varre_decomp` (decomposicao medida por passo: espera do bloco, software do laco, cadeia, escrita, escrita->2o retorno, fila de saida), `varre_resposta` (a frase) e `varre_evitavel`. No QEMU uma execucao com ini=2500 passo=250 travou uma vez no passo 1250 (laco no ler-captura; o vigia registrou); nao reproduziu com ini=1500, tratada como artefato do aparelho falso ate aparecer no Pi.
+
+### 13.5 Proximo item: N automatico (aprovado pelo usuario, depois dos resultados do #0163)
+
+Ao carregar a cadeia, o rig mede alguns segundos o custo por bloco (media, P99,9, maximo) e escolhe o menor N cujo pior caso fique abaixo de uma margem do prazo N/48 (ex. 70%; a margem segura sai da varredura do #0163). Mostra "N=32 / 0,67 ms / margem 45%" e avisa se a margem cair em uso (sobe um degrau). Rig/kernel: sessao Player; UI e escolha no PluginBoard: sessao PluginBoard. So comeca depois dos resultados do pacote com todos os N.
