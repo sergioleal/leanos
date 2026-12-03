@@ -42,6 +42,15 @@ function Rodar([string]$titulo, [string[]]$esperado, [string[]]$proibido) {
 try {
     Rodar 'pacote bom' @('OK assinatura: manifesto do pacote #0900', 'OK baixado bin/hello (5000 bytes)', 'OK baixado lib/dados (3145728 bytes)', 'OK baixado leanos.img (1000000 bytes)', 'RESULTADO update: pacote #0900 baixado e conferido (dry-run: nada foi gravado)') @('FALHA')
 
+    # autoteste do plano `update` (update selftest): rede + manifesto assinado + download com SHA-256, sem gravar nada
+    Write-Host '== selftest (plano update)'
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_selftest -Net -Seconds $Seconds | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+    foreach ($e in @('OK dhcp', 'OK dns_e_conexao', 'OK manifesto_assinado: pacote #0900', 'OK download_sha256: 4 arquivos', 'INFO cartao: nada foi gravado', '[selftest update] RESULTADO update OK')) {
+        if ($serial.Contains($e)) { Write-Host "  ok     $e" } else { Write-Host "  FALTA  $e"; $bad++ }
+    }
+    if ($serial -match 'FALHA (?!relatorio)' -or $serial -match 'panic') { Write-Host '  FALHA no selftest'; $bad++ }
+
     # manifesto adulterado: troca o commit; a assinatura nao pode bater
     $m = Join-Path $www 'latest\manifest.txt'
     [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($m) -replace 'commit teste1', 'commit hackeado'))

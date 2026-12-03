@@ -7,9 +7,12 @@
 #   .\scripts\sd-stage.ps1 -Build    roda scripts\build.ps1 (pi500) antes
 #   .\scripts\sd-stage.ps1 -Build -Rig      tambem compila o KERNEL-RIG e poe leanos-rig.img + config-rig.txt + config-normal.txt
 #   .\scripts\sd-stage.ps1 -Build -BootRig  idem, e o config.txt ja aponta para o kernel-rig (docs/RIG_KERNEL.md)
+#   .\scripts\sd-stage.ps1 -Build -Plano update   pacote PROPRIO de uma sessao: o plano da rodada (/testes/lista.txt) vem de
+#                                                 sdcard\planos\update.txt, em vez de sdcard\files\testes\lista.txt
+#                                                 (o plano da campanha de audio fica intacto)
 #
 # Pode abrir out\sdroot no Explorer para conferir o que vai para o cartao.
-param([switch]$Build, [switch]$Rig, [switch]$BootRig)
+param([switch]$Build, [switch]$Rig, [switch]$BootRig, [string]$Plano = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $root 'out\sdroot'
@@ -105,6 +108,13 @@ if ($plgs.Count -gt 0) {
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
+# Pacote proprio de uma sessao (-Plano nome): troca so o plano da rodada; o resto da imagem e o de sempre.
+if ($Plano) {
+    $planoSrc = Join-Path $root ('sdcard\planos\' + $Plano + '.txt')
+    if (-not (Test-Path $planoSrc)) { throw "plano '$Plano' nao existe: $planoSrc" }
+    Copy-Item $planoSrc (Join-Path $stage 'testes\lista.txt') -Force
+    Write-Host "Plano da rodada: sdcard\planos\$Plano.txt (pacote proprio)"
+}
 # Pacote de demonstracao do rig (sdcard\files\rig\rig.txt, ja copiado acima): recebe os modelos e IRs
 # convertidos que ele cita (models\ nao vai ao git).
 $rigDir = Join-Path $stage 'rig'

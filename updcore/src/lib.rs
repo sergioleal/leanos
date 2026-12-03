@@ -561,6 +561,19 @@ mod tests {
         assert_eq!(w2.as_str(), "ola  meu pc <ip>");
     }
 
+    /// C-01: o resultado gravado em ultimo.txt nao pode citar /dados (a linha seria descartada do relatorio).
+    #[test]
+    fn ultimo_update_sobrevive_ao_filtro() {
+        let ok = "RESULTADO update: pacote #0001 baixado e conferido no staging (o cartao NAO foi alterado; a troca e a fase 3)
+";
+        let mut buf = [0u8; 300];
+        let mut w = BufW::new(&mut buf);
+        limpar_nota(ok, 280, &mut w);
+        assert!(w.as_str().contains("pacote #0001 baixado e conferido no staging"), "{:?}", w.as_str());
+        assert!(!linha_proibida(ok));
+        assert!(linha_proibida("conferido em /dados/update"));
+    }
+
     #[test]
     fn pacote_e_http() {
         assert_eq!(pacote_instalado("pacote #0136\nmontado: x"), 136);

@@ -290,10 +290,13 @@ fn installed() -> u32 {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Opts<'a> {
     url: Text<160>,
     stage: &'a str,
     pub_hex: &'a str,
+    /// `forcar`: trata o pacote instalado como #0000 (so para o teste de rede: sempre baixa, em dry-run).
+    forcar: bool,
 }
 
 /// Imprime a linha de resultado e a guarda em `<stage>/ultimo.txt` (o relatorio de problema a le). Sem disco (`stage=-`)
@@ -423,13 +426,43 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
         return Err("este sistema nao tem placa de rede");
     }
     let mut net = Net::open()?;
-    let s = connect(&mut net, o.url.as_str())?;
+    run_net(cmd, o, &mut net)
+}
+
+/// Numeros do ultimo `run_net` (o autoteste os coloca no resultado.txt).
+#[derive(Default, Clone, Copy)]
+struct Stats {
+    dns_ms: u64,
+    manifesto_ms: u64,
+    pacote: u32,
+    arquivos: u32,
+    baixados: u32,
+    bytes: u64,
+    ms: u64,
+    novos: u32,
+    alterados: u32,
+    iguais: u32,
+}
+static mut STATS: Stats = Stats { dns_ms: 0, manifesto_ms: 0, pacote: 0, arquivos: 0, baixados: 0, bytes: 0, ms: 0, novos: 0, alterados: 0, iguais: 0 };
+#[allow(static_mut_refs)]
+fn stats() -> &'static mut Stats {
+    unsafe { &mut STATS }
+}
+
+fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
+    let t_conn = uptime_ms();
+    let s = connect(net, o.url.as_str())?;
+    stats().dns_ms = uptime_ms() - t_conn;
     let mut sig = Text::<160>::new();
-    let n = fetch_manifest(&mut net, &s, o.pub_hex, &mut sig)?;
+    let t_man = uptime_ms();
+    let n = fetch_manifest(net, &s, o.pub_hex, &mut sig)?;
+    stats().manifesto_ms = uptime_ms() - t_man;
     let text = core::str::from_utf8(&mani_buf()[..n]).map_err(|_| "manifesto nao e texto")?;
     let m = Manifest::parse(text)?;
-    let atual = installed();
+    let atual = if o.forcar { 0 } else { installed() };
     println!("OK assinatura: manifesto do pacote #{:04} (commit {}, {} arquivos) confere com a chave publica", m.pacote, m.commit, m.count);
+    stats().pacote = m.pacote;
+    stats().arquivos = m.count as u32;
     println!("INFO instalado: #{:04}", atual);
     if m.pacote <= atual {
         resultado(o, format_args!("em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual));
@@ -467,7 +500,7 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
         };
         let mut h = Sha256::new();
         let rel = path(format_args!("blobs/{}", hx.as_str()));
-        let got = get(&mut net, &s, rel.as_str(), |c| {
+        let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
             w.as_mut().is_none_or(|w| w.write(c))
         });
@@ -497,6 +530,15 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
         println!("OK baixado {} ({} bytes)", e.path, e.size);
         Ok(())
     })?;
+    {
+        let st = stats();
+        st.baixados = baixados;
+        st.bytes = bytes_baixados;
+        st.ms = uptime_ms() - t0;
+        st.novos = p.new as u32;
+        st.alterados = p.changed as u32;
+        st.iguais = p.same as u32;
+    }
     if !grava {
         let ms = uptime_ms() - t0;
         println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
@@ -518,8 +560,141 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
     let ms = uptime_ms() - t0;
     println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
     println!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
-    resultado(o, format_args!("pacote #{:04} baixado e conferido em {} (o cartao NAO foi alterado; a troca e a fase 3)", m.pacote, o.stage));
+    resultado(o, format_args!("pacote #{:04} baixado e conferido no staging (o cartao NAO foi alterado; a troca e a fase 3)", m.pacote));
     Ok(())
+}
+
+// ------------------------------------------------------------------ autoteste (docs/TESTES.md, sessao `update`)
+
+/// Linhas do resultado.txt: `OK nome: detalhe`, `FALHA ...`, `INFO ...`, `MANUAL ...`.
+struct Rel {
+    corpo: Text<3072>,
+    ok: u32,
+    falha: u32,
+}
+impl Rel {
+    fn linha(&mut self, tipo: &str, nome: &str, a: core::fmt::Arguments) {
+        let mut t = Text::<240>::new();
+        let _ = write!(t, "{tipo} {nome}");
+        let mut d = Text::<200>::new();
+        let _ = d.write_fmt(a);
+        if !d.as_str().is_empty() {
+            let _ = write!(t, ": {}", d.as_str());
+        }
+        println!("{}", t.as_str());
+        self.corpo.push_str(t.as_str());
+        self.corpo.push_str("\n");
+    }
+    fn ok(&mut self, n: &str, a: core::fmt::Arguments) {
+        self.ok += 1;
+        self.linha("OK", n, a);
+    }
+    fn falha(&mut self, n: &str, a: core::fmt::Arguments) {
+        self.falha += 1;
+        self.linha("FALHA", n, a);
+    }
+    fn info(&mut self, n: &str, a: core::fmt::Arguments) {
+        self.linha("INFO", n, a);
+    }
+    fn manual(&mut self, n: &str, a: core::fmt::Arguments) {
+        self.linha("MANUAL", n, a);
+    }
+}
+
+fn kv<'a>(info: &'a str, key: &str) -> Option<&'a str> {
+    info.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+}
+
+/// `update selftest <pasta> [url=...]`: contra o servidor real, sem gravar nada no cartao (`stage=-`, `forcar`):
+/// rede (placa/link/DHCP/gateway/DNS), manifesto assinado, download com SHA-256 conferido. Sem cabo/DHCP/internet o que
+/// falta vira MANUAL/INFO, nunca FALHA. Grava `<pasta>/resultado.txt` e `<pasta>/info.txt`.
+fn selftest(dir: &str, o: &Opts) {
+    let t0 = uptime_ms();
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let mut info_txt = Text::<1024>::new();
+    'run: {
+        if o.url.as_str().is_empty() {
+            r.falha("servidor", format_args!("sem url (use url=host/prefixo ou /update.cfg)"));
+            break 'run;
+        }
+        r.info("servidor", format_args!("http://{}", o.url.as_str().trim_start_matches("http://")));
+        if !ulib::net::nic_present() {
+            r.manual("placa", format_args!("este sistema nao tem placa de rede (QEMU virt sem -Net?)"));
+            break 'run;
+        }
+        let mut net = match Net::open() {
+            Ok(n) => n,
+            Err(e) => {
+                r.falha("net_open", format_args!("{e}"));
+                break 'run;
+            }
+        };
+        // link + DHCP (ate 20 s)
+        let t_dhcp = uptime_ms();
+        let configurou = wait(&mut net, 20_000, |n| n.configured());
+        let mut b = [0u8; 1024];
+        let inf = net.info(&mut b);
+        let _ = info_txt.write_str(inf);
+        r.info("placa", format_args!("{}", kv(inf, "placa").unwrap_or("?")));
+        r.info("eth", format_args!("{}", kv(inf, "eth").unwrap_or("(sem driver eth)")));
+        if !configurou {
+            r.info("dhcp", format_args!("sem IP em 20 s"));
+            r.manual("rede", format_args!("sem link/DHCP: ligue o cabo do Pi ao switch/roteador com DHCP e rode de novo (nao e falha do update)"));
+            break 'run;
+        }
+        r.ok("dhcp", format_args!("{} ms", uptime_ms() - t_dhcp));
+        r.info("ip", format_args!("{} ({})", kv(inf, "ip").unwrap_or("?"), kv(inf, "ip_origem").unwrap_or("?")));
+        r.info("gateway", format_args!("{}", kv(inf, "gw").unwrap_or("(nenhum)")));
+        r.info("dns_servidor", format_args!("{}", kv(inf, "dns").unwrap_or("(nenhum)")));
+        // 1) update check (DNS + TCP + manifesto + assinatura)
+        let oc = Opts { url: o.url, stage: "-", pub_hex: o.pub_hex, forcar: true };
+        *stats() = Stats::default();
+        match run_net("check", &oc, &mut net) {
+            Ok(()) => {
+                let st = *stats();
+                r.ok("dns_e_conexao", format_args!("{} ms", st.dns_ms));
+                r.ok("manifesto_assinado", format_args!("pacote #{:04}, {} arquivos, {} ms (Ed25519 confere com a chave embutida)", st.pacote, st.arquivos, st.manifesto_ms));
+            }
+            Err(e) => {
+                let st = *stats();
+                if st.pacote == 0 && (e.contains("DNS") || e.contains("TCP") || e.contains("conexao") || e.contains("servidor")) {
+                    r.manual("internet", format_args!("{e} (sem internet ou servidor fora do ar; nao e falha do update)"));
+                } else {
+                    r.falha("update_check", format_args!("{e}"));
+                }
+                break 'run;
+            }
+        }
+        // 2) update apply stage=- (baixa tudo, confere o SHA-256 de cada arquivo; nada e gravado)
+        *stats() = Stats::default();
+        match run_net("apply", &oc, &mut net) {
+            Ok(()) => {
+                let st = *stats();
+                if st.baixados == st.arquivos && st.baixados > 0 {
+                    r.ok("download_sha256", format_args!("{} arquivos, {} bytes, SHA-256 de todos conferido", st.baixados, st.bytes));
+                } else {
+                    r.falha("download_sha256", format_args!("baixou {} de {} arquivos", st.baixados, st.arquivos));
+                }
+                let kbs = if st.ms > 0 { st.bytes * 1000 / 1024 / st.ms } else { 0 };
+                r.info("download_tempo", format_args!("{} ms ({} KiB/s)", st.ms, kbs));
+                r.info("mudancas", format_args!("{} novos, {} alterados, {} iguais (contra o cartao)", st.novos, st.alterados, st.iguais));
+            }
+            Err(e) => r.falha("update_apply", format_args!("{e}")),
+        }
+        r.info("cartao", format_args!("nada foi gravado (stage=-)"));
+    }
+    let veredito = if r.falha == 0 && r.ok > 0 { "OK" } else if r.ok > 0 { "PARCIAL" } else if r.falha == 0 { "PARCIAL" } else { "FALHA" };
+    let mut out = Text::<3400>::new();
+    let _ = write!(out, "RESULTADO update {veredito} {}/{}\n{}", r.ok, r.ok + r.falha, r.corpo.as_str());
+    let _ = write!(out, "INFO duracao: {} ms\n", uptime_ms() - t0);
+    println!("[selftest update] RESULTADO update {veredito} {}/{}", r.ok, r.ok + r.falha);
+    ulib::fs::mkdir(dir);
+    let p = path(format_args!("{dir}/resultado.txt"));
+    if !ulib::fs::write(p.as_str(), out.as_str().as_bytes()) {
+        println!("[selftest update] nao foi possivel gravar {} (sem cartao ou pasta inexistente)", p.as_str());
+    }
+    let p2 = path(format_args!("{dir}/info.txt"));
+    ulib::fs::write(p2.as_str(), info_txt.as_str().as_bytes());
 }
 
 fn main() {
@@ -531,7 +706,7 @@ fn main() {
     };
     let mut it = args.split(' ').filter(|t| !t.is_empty());
     let cmd = it.next().unwrap_or("");
-    let mut o = Opts { url: Text::new(), stage: DEFAULT_STAGE, pub_hex: PUB_HEX };
+    let mut o = Opts { url: Text::new(), stage: DEFAULT_STAGE, pub_hex: PUB_HEX, forcar: false };
     for t in it {
         if let Some(v) = t.strip_prefix("url=") {
             o.url.clear();
@@ -540,6 +715,8 @@ fn main() {
             o.stage = v;
         } else if let Some(v) = t.strip_prefix("pub=") {
             o.pub_hex = v;
+        } else if t == "forcar" {
+            o.forcar = true;
         }
     }
     if cmd == "report-problema" {
@@ -550,7 +727,8 @@ fn main() {
         }
         return;
     }
-    if cmd != "check" && cmd != "apply" {
+    let selftest_dir = if cmd == "selftest" { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    if cmd != "check" && cmd != "apply" && cmd != "selftest" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update]");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
         ulib::exit(2);
@@ -567,6 +745,10 @@ fn main() {
     if o.url.as_str().is_empty() {
         println!("FALHA update: sem servidor (use url=host[:porta]/prefixo ou /update.cfg com a linha url=...)");
         ulib::exit(1);
+    }
+    if cmd == "selftest" {
+        selftest(selftest_dir.unwrap_or("/dados/testes/update"), &o);
+        return;
     }
     if let Err(e) = run(cmd, &o) {
         println!("FALHA update: {e}");

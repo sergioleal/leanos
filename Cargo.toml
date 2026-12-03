@@ -14,6 +14,7 @@ demo_etapas = []   # autoteste da gravacao em etapas no /dados (exFAT) no boot: 
 demo_nambench = []  # roda o nambench no lugar do menu, com poucas medidas (testa no QEMU)
 demo_update_nuvem = []  # roda `update apply stage=-` contra o site REAL de pacotes (QEMU virt com internet)
 demo_update_relatorio = []  # roda `update report-problema salvar` no lugar do menu (QEMU virt; scripts/qemu-update-test.ps1)
+demo_update_selftest = []  # roda `update selftest` (o plano `update` do /testes) contra um servidor do PC (QEMU virt)
 demo_update = []  # roda `update apply` no lugar do menu, contra um servidor do PC (QEMU virt; scripts/qemu-update-test.ps1)
 demo_net = []    # roda o app netdemo no lugar do menu, com GET num servidor do PC (QEMU virt)
 rig_kernel = []   # KERNEL-RIG (docs/RIG_KERNEL.md): imagem enxuta so para o rig (leanos-rig.img): sem rede, boot direto no rig

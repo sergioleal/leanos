@@ -16,7 +16,7 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    `sd-stage` copia para `/testes/<sessao>/teste.sh` na raiz do cartão) e o usuário grava a imagem como sempre.
    Os **resultados** nascem no Pi, em `/dados/testes/<sessao>/` (partição exFAT `DADOS`); o `sd-install` não mexe nela.
 2. **Nomes das sessões (pastas):** cada pasta de `sdcard/files/testes/` é uma sessão (`sh`, `dados`, `gfx`, `rig`, `rede`, `cartao`, `mem`,
-   `usb_portas`, mais dezenas de `rig_*`...); o plano da rodada é o arquivo `testes/lista.txt` (um nome por linha, com argumentos). Acrescentar uma sessão = acrescentar o nome em `/testes/lista.txt`.
+   `usb_portas`, `update` (rede real + pacote assinado, `docs/UPDATE.md`; pacote próprio com `sd-stage.ps1 -Plano update`), mais dezenas de `rig_*`...); o plano da rodada é o arquivo `testes/lista.txt` (um nome por linha, com argumentos). Acrescentar uma sessão = acrescentar o nome em `/testes/lista.txt`.
 3. **Contrato do roteiro** `/testes/<sessao>/teste.sh`: recebe em `$1` a pasta de resultados (`/dados/testes/<sessao>`,
    já criada pelo `/testes.sh`). Deve:
    - gravar tudo nessa pasta (só comandos **internos** redirecionam hoje: `echo`, `ls`, `cat`, `set`, `date`...; um app

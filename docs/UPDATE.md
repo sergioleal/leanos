@@ -27,6 +27,25 @@ update apply stage=-                                     dry-run: baixa e confer
 - Para o app ir ao cartão precisa estar numa tecla do estúdio D6 (`d6-leanos-app.ps1 -App update` já pôs na página Testes 3) e o
   layout ser exportado por "Montar imagem" no painel.
 
+## Teste na rede real do Pi: plano `update` (pacote próprio)
+O Pi 500 tem **driver de rede validado** (`src/net/rp1_gem.rs`, pacote #0042, plano `rede` 14/14: link 1000 Mb/s, DHCP, ping,
+TCP, DNS, GET HTTP; `docs/TESTES.md`) e a pilha `/lib/net` (smoltcp) que o `update` usa. Topologia de teste: Pi → switch
+gigabit → roteador 10/100 → internet.
+```
+update selftest <pasta> [url=host[:porta]/prefixo]      autoteste do /testes: grava <pasta>/resultado.txt e info.txt
+```
+Contra o servidor real, **sem gravar nada no cartão** (`stage=-`; `forcar` trata o instalado como #0000 para sempre baixar):
+placa/link/DHCP (tempo) → IP, gateway e servidor DNS → DNS + conexão (tempo) → `check` (manifesto assinado) → `apply` em
+dry-run (todos os arquivos com SHA-256 conferido, bytes, tempo e KiB/s). **Sem cabo/DHCP/internet vira `MANUAL`, nunca `FALHA`.**
+- Roteiro: `sdcard\files\testes\update\teste.sh`. Plano da rodada: `sdcard\planos\update.txt` (uma linha: `update url=... limite=90`).
+- Pacote próprio, separado da campanha de áudio: `.\scripts\sd-stage.ps1 -Build -Plano update` troca só o `/testes/lista.txt`
+  da imagem pelo `sdcard\planos\update.txt` (a lista do áudio, `sdcard\files\testes\lista.txt`, não é tocada). No Pi: `source /testes.sh`.
+- Alvo: `http://leanos-pkg.sergio-leal.workers.dev` (pacote de teste #0001, sem modelos). No QEMU: `qemu-update-test.ps1` (caso "selftest").
+- **C-01 (`docs/CONFORMIDADE.md`) corrigido:** o resultado gravado em `<stage>/ultimo.txt` citava `/dados/update` e o filtro de
+  privacidade (`updcore::linha_proibida`) descartava a linha, deixando `ultimo_update:` vazio no relatório. Agora o texto diz "no
+  staging" (teste `ultimo_update_sobrevive_ao_filtro`). Com `stage=-` o `ultimo.txt` não é gravado; esse caminho
+  (`stage=/dados/update`, lido pelo `report-problema`) só se valida no Pi num `update apply` de verdade, fora deste plano.
+
 ## Regra de licenças: nenhum modelo NAM nem IR na nuvem
 Decisão do usuário: o LeanOS **não disponibiliza** modelos NAM (`.nbn`/`.nam`/`.zip` de origem) nem respostas ao impulso
 (`.nbi`/`.wav`) para download; cada pessoa traz os seus. Por isso:
@@ -127,7 +146,7 @@ um pacote de número **maior** que o de `/pacote.txt` (evita downgrade por repet
 ## Uso no PC
 > Caminho atual: `.\scripts\pkg-publish.ps1 -Site` (exporta com poda e faz `wrangler deploy` do Worker estático `leanos-pkg`, HTTP puro em workers.dev). O envio ao bucket R2 abaixo é o plano B (o R2 não está ativo na conta).
 
-> **Estado de validação:** o `update` foi testado só em QEMU contra o servidor real (`qemu-update-test.ps1`); **nunca no Pi**. A rede do Pi (driver gem-rp1 + `/lib/net`, DHCP, ping) está validada desde o pacote #0042 (`docs/TESTES.md`, sessão `rede`); falta rodar `update check`/`update apply` no aparelho.
+> **Estado de validação:** o `update` foi testado só em QEMU contra o servidor real (`qemu-update-test.ps1`); **nunca no Pi**. A rede do Pi (driver gem-rp1 + `/lib/net`, DHCP, ping) está validada desde o pacote #0042 (`docs/TESTES.md`, sessão `rede`); falta rodar `update check`/`update apply` no aparelho. O plano `update` (acima) faz isso em dry-run.
 
 ```
 .\scripts\sd-stage.ps1 -Build            # monta out\sdroot (como sempre)
