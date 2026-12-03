@@ -1552,15 +1552,98 @@ fn num_after_s(text: &str, key: &str) -> u64 {
 /// segundos, com o pacote de /rig (ou /dados/rig), e conta perdas, erros, underruns, custo por bloco e o maior intervalo da
 /// thread de audio. Com `lat=` padrao (tardio 1,0 ms) isto testa o FLUXO CONTINUO no modo tardio, que a varredura de cliques
 /// nao cobre. Sem aparelho de audio e so INFO (nunca FALHA).
+// ---- vigia do `vivo` -----------------------------------------------------------------------
+// O teste nunca pode depender do usuario nem ficar preso: uma thread vigia espera `secs + folga` e, se o laco principal nao
+// terminou, grava um resultado.txt de FALHA com a FASE em que ele parou (0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco,
+// 4 laco terminado, 5 resultado gravado), os blocos feitos e as perdas, e encerra o programa (docs/RIG.md §10).
+static WD_PHASE: AtomicUsize = AtomicUsize::new(0);
+static WD_BLOCKS: AtomicUsize = AtomicUsize::new(0);
+static WD_LOST: AtomicUsize = AtomicUsize::new(0);
+static WD_SECS: AtomicUsize = AtomicUsize::new(0);
+static WD_OUT_LEN: AtomicUsize = AtomicUsize::new(0);
+static WD_OUT: [core::sync::atomic::AtomicU8; 128] = [const { core::sync::atomic::AtomicU8::new(0) }; 128];
+static WD_STACK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
+
+fn vivo_vigia(_: usize) {
+    let t0 = ulib::uptime_ms();
+    let limit_ms = (WD_SECS.load(Ordering::Relaxed) as u64 + 8) * 1000;
+    while ulib::uptime_ms() - t0 < limit_ms {
+        if WD_PHASE.load(Ordering::Relaxed) >= 5 {
+            return; // terminou normalmente
+        }
+        ulib::sleep(250);
+    }
+    if WD_PHASE.load(Ordering::Relaxed) >= 5 {
+        return;
+    }
+    let n = WD_OUT_LEN.load(Ordering::Relaxed).min(128);
+    let bytes: Vec<u8> = WD_OUT[..n].iter().map(|b| b.load(Ordering::Relaxed)).collect();
+    let out = String::from_utf8(bytes).unwrap_or_else(|_| String::from("/dados/testes/rig"));
+    let text = format!(
+        "RESULTADO rig FALHA 0/1
+FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco, 4 laco terminado), blocos {}, perdas {}
+",
+        WD_SECS.load(Ordering::Relaxed) + 8,
+        WD_PHASE.load(Ordering::Relaxed),
+        WD_BLOCKS.load(Ordering::Relaxed),
+        WD_LOST.load(Ordering::Relaxed)
+    );
+    let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+    ulib::exit(0);
+}
+
+/// SETTLE de uso (docs/AUDIO.md 26.6): o round trip do fluxo recem-iniciado cai num de varios patamares (1513 a 1888 us no 1o inicio por boot; reinicios
+/// leves: ~89% em 1638/39, o resto 1763/64). Alvo: p50 do clique alinhado <= `ASSENTA_ALVO_US`. Mede 5 s; se passou do alvo, reinicia o fluxo (reinicio leve) e
+/// mede de novo, ate `ASSENTA_TENT` reinicios. Se continuar acima, PARA e mantem o fluxo ("patamar +1 degrau"). Sem retorno no loopback (nenhum clique volta)
+/// nao reinicia nada: so avisa. So medicao + reinicio leve; nao mexe no caminho de producao do audio. Devolve a linha de resultado.
+const ASSENTA_ALVO_US: u64 = 1700; // 1639 us (patamar aceito) + 60 us de tolerancia, como o settle do `rig inicios`
+const ASSENTA_TENT: u64 = 4;
+
+fn assentar_fluxo() -> String {
+    let arg = 125 | ulib::audio::LATE_FLAG;
+    let t0 = ulib::uptime_ms();
+    let (mut tries, mut last) = (0u64, 0u64);
+    loop {
+        let (cn, _lost, p50, _p99, _mn, _mx, _w) = medir_inicio(5, arg, false);
+        if cn == 0 {
+            return format!("assentar: sem retorno no loopback (nenhum clique voltou); fluxo mantido como esta, sem reiniciar ({} ms)", ulib::uptime_ms() - t0);
+        }
+        last = p50;
+        if p50 <= ASSENTA_ALVO_US {
+            return format!("assentar: OK, round trip {p50} us (alvo <= {ASSENTA_ALVO_US} us) com {tries} reinicio(s), {} ms", ulib::uptime_ms() - t0);
+        }
+        if tries >= ASSENTA_TENT {
+            return format!("assentar: patamar +1 degrau mantido, round trip {last} us (alvo <= {ASSENTA_ALVO_US} us) apos {tries} reinicios, {} ms", ulib::uptime_ms() - t0);
+        }
+        tries += 1;
+        if let Err(e) = reiniciar_fluxo(false, String::new(), false) {
+            return format!("assentar: reinicio {tries} falhou ({e}); fluxo mantido, round trip {last} us");
+        }
+        ulib::sleep(1500);
+    }
+}
+
 fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(20u64).clamp(5, 45);
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
+    // vigia: arma antes de qualquer coisa que possa prender
+    let ob = out.as_bytes();
+    let ol = ob.len().min(128);
+    for (i, b) in ob[..ol].iter().enumerate() {
+        WD_OUT[i].store(*b, Ordering::Relaxed);
+    }
+    WD_OUT_LEN.store(ol, Ordering::Relaxed);
+    WD_SECS.store(secs as usize, Ordering::Relaxed);
+    WD_PHASE.store(0, Ordering::Relaxed);
+    let _ = ulib::thread::spawn(&WD_STACK, vivo_vigia, 0);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
     let mut ib = vec![0u8; 2048];
     let before = ulib::audio_info(&mut ib).to_string();
     let finish = |res: Res| {
+        WD_PHASE.store(5, Ordering::Relaxed);
         let verdict = if res.total == 0 || res.total == res.pass {
             "OK"
         } else if res.pass == 0 {
@@ -1580,6 +1663,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         res.info("vivo", "sem aparelho de audio USB ativo: o rig ao vivo nao foi testado");
         finish(res);
         return;
+    }
+    if !extra.iter().any(|a| a == "assentar=off") {
+        let l = assentar_fluxo();
+        res.info("assentar", &l);
+        println!("{l}");
     }
     // `passa`: pacote de passa-direto (so ganho e volume; sem NAM nem IR) para medir apenas o round trip
     // `pb`: toca o pacote gerado pelo PluginBoard em /pb (modo LOPS), com NAM e IR de verdade
@@ -1603,9 +1691,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             return;
         }
     };
+    WD_PHASE.store(1, Ordering::Relaxed);
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     let mut rig = Rig::new(&dir, l, lat_us);
     rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    WD_PHASE.store(2, Ordering::Relaxed);
     // `fonte=teste`: injeta o sinal de teste (-20 dBFS) na cadeia e deixa a SAIDA MUDA (sem ruido nem realimentacao no loopback)
     let fonte_teste = extra.iter().any(|a| a == "fonte=teste");
     if fonte_teste {
@@ -1627,9 +1717,19 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         }
     }
     let t0 = ulib::uptime_ms();
+    WD_PHASE.store(3, Ordering::Relaxed);
+    let trava = extra.iter().any(|a| a == "trava=teste"); // so para testar o vigia: o laco prende depois de 3 s
     while ulib::uptime_ms() - t0 < secs * 1000 {
         rig.on_tick();
+        if trava && ulib::uptime_ms() - t0 > 3000 {
+            loop {
+                core::hint::spin_loop();
+            }
+        }
+        WD_BLOCKS.store(rig.tot_blocks as usize, Ordering::Relaxed);
+        WD_LOST.store((rig.lost_in + rig.lost_out) as usize, Ordering::Relaxed);
     }
+    WD_PHASE.store(4, Ordering::Relaxed);
     // le o estado ANTES de sair (on_exit zera o modo e as estatisticas da thread de audio)
     let after = ulib::audio_info(&mut ib).to_string();
     let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
@@ -2954,6 +3054,11 @@ fn dsp(out: &str, extra: &[String]) {
         finish(res);
         return;
     }
+    if !extra.iter().any(|a| a == "assentar=off") {
+        let l = assentar_fluxo();
+        res.info("assentar", &l);
+        println!("{l}");
+    }
     let f = tick_freq();
     // a etapa: modulo + instancia (vive ate o fim da funcao)
     let (modulo, mut inst): (Option<Module>, Option<Instance>) = match etapa.as_str() {
@@ -3155,6 +3260,7 @@ fn main() {
     let mut sdload_secs: Option<u64> = None;
     let mut inicios_mode = false;
     let mut dsp_mode = false;
+    let mut assentar_cli = false; // `rig assentar`: no rig interativo, faz o settle antes de abrir (precisa do loopback)
     let mut prev = "";
     for t in args().split(' ').filter(|t| !t.is_empty()) {
         if t == "jitter" {
@@ -3163,6 +3269,8 @@ fn main() {
             jit = t.parse().ok();
         } else if t == "dsp" {
             dsp_mode = true; // `rig dsp <pasta> [etapa=ganho] [secs=10] [reps=3] [nucleo=2|1] [block=64]`: A/B puro x etapa (docs/AUDIO.md §26)
+        } else if t == "assentar" {
+            assentar_cli = true;
         } else if t == "inicios" {
             inicios_mode = true; // `rig inicios <pasta> [inicios=12] [seg=40] [settle=6]`: patamares entre inicios do fluxo e SETTLE (docs/AUDIO.md §25)
         } else if t == "sdload" {
@@ -3288,6 +3396,9 @@ fn main() {
                         return;
                     }
                 }
+            }
+            if assentar_cli {
+                println!("{}", assentar_fluxo()); // opt-in: precisa do loopback Main 1 -> entrada 1
             }
             let mut rig = Rig::new(&dir, l, lat_us);
             rig.load_presets();

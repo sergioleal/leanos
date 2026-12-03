@@ -248,3 +248,11 @@ só no cartão dele: `models\` e `sdcard\files\pb\` estão no `.gitignore` e **n
 - `rig vivo <pasta> pb [fonte=teste] [secs=20]` toca o `/pb` ao vivo e conta perdas, erros e underruns. `fonte=teste` injeta um sinal de teste (-20 dBFS) na cadeia e deixa a saída muda (no loopback ninguém injeta sinal; sem isso a cadeia roda sobre silêncio). Sem a fonte, com o
   cabo de loopback o `rig` escreve na saída; board com ganho acima de 0 dB realimenta. A linha de plano é `rig_pb`
   (`sdcard/files/testes/rig_pb/teste.sh`, que chama `rig vivo pb fonte=teste secs=20`).
+
+## 11. Settle do fluxo (round trip de ~1,64 ms)
+
+O round trip de um fluxo recem-iniciado cai num de varios patamares em passos de 125 us (docs/AUDIO.md §26.6). O `rig` assenta o fluxo antes de tocar:
+
+- **Onde:** `rig vivo ...` e `rig dsp ...` fazem o settle por padrao (`assentar=off` pula); o `rig` interativo so com `rig assentar` (precisa do loopback Main 1 -> entrada 1, ~6 s a mais).
+- **Regra:** mede 5 s de clique alinhado; se o p50 for <= 1700 us (patamar 1639 aceito + 60 us), segue. Senao reinicia o fluxo (reinicio leve, ~125 ms) e mede de novo, **no maximo 4 reinicios**. Se ainda estiver acima, PARA e mantem o fluxo, avisando "patamar +1 degrau". Sem retorno no loopback (nenhum clique volta) nao reinicia nada.
+- **Linha de resultado:** `assentar: OK, round trip N us ... com K reinicio(s)` ou `assentar: patamar +1 degrau mantido ...`, no `resultado.txt` do vivo/dsp.

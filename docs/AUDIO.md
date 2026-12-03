@@ -1005,3 +1005,11 @@ Resultado do B (#0144): `reinicio=ep` nao ajudou (9/12 em 1638/39, 3/12 em 1763/
 - Fase da amostra: o clique e sempre multiplo exato de microquadro (79 amostras no patamar 1639, 85 no 1764: +6 por degrau); cont-clique = 7 amostras (153 us) na maioria e 9 (194 us) as vezes; sem padrao com a fase da campainha.
 - Camadas D (xHCI completo), E (nova enumeracao) e F (Quantum religada) exigem reset pesado ou acao fisica e ficam paradas ate o usuario decidir.
 - Sugestao para o settle: aceitar 1639 como alvo (nao exigir 1514); reiniciar ate medir <= 1639 e, se apos N (por exemplo 4) tentativas ainda der 1764 ou mais, parar, manter o fluxo atual e sinalizar "patamar +1 degrau" em vez de insistir (cada tentativa custa 7 a 14 s).
+
+### 26.6 Fechamento do round trip e settle de uso
+
+**Decisao do usuario (2026-12-03): 1,64 ms e o patamar de producao do round trip** (48 kHz so). Resumo do que foi medido:
+
+- 1o inicio por boot: 1513 a 1888 us (1513, 1514, 1639, 1763, 1639, 1888); reinicios leves: 1638/39 em ~89% (ate 93% nas rodadas boas), 1763/64 nos demais (taxa varia por boot de 0 a 33%); jitter de 3 a 6 us por minuto; reinicio de 125 ms sob carga (kernel 1 ms, depois do `audio_hold`, §26.1).
+- Experimentos que NAO recuperam o 1514: reinicio normal (fila 464), B (endpoints Running por campainha vazia), C (anel de eventos 1 do zero). Estado persistente fora dessas camadas; D (xHCI completo), E (nova enumeracao) e F (Quantum religada) ficam na fila, nao montados sem ok do usuario.
+- **Settle de uso** (`assentar_fluxo` em `rig.rs`, docs/RIG.md §11): alvo p50 <= 1700 us; ate 4 reinicios leves; se ainda acima, mantem o fluxo e avisa "patamar +1 degrau" (cada tentativa custa 7 a 14 s no teste completo; no uso, ~6,5 s de medida + 125 ms de reinicio). Testado em QEMU (fake de 423 us: 0 reinicios; o ramo de reinicio so em hardware). Pacote #0149: `rig_assentar` duas vezes no mesmo boot + `rig_pb`.

@@ -1,4 +1,4 @@
-# Plano (#0146): C = reinicio=anel (anel de eventos 1 do zero) x modo atual, mesmo boot, sem carga (12 inicios cada); depois o teste do Player (rig_pb, 20 s, loopback Main 1 -> entrada 1, volume baixo).
-rig_inicios_anel limite=900
-rig_inicios_atual limite=900
-rig_pb limite=60
+# Plano (#0149): settle de uso (rig vivo passa assenta o fluxo; 2 vezes no mesmo boot: a 2a deve dar 0 reinicios) e depois o teste do Player (rig_pb).
+rig_assentar limite=120
+rig_assentar2 limite=120
+rig_pb limite=90
