@@ -396,3 +396,21 @@ Pedido do usuario (6 execucoes): 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma
   20 cliques) e S1 inline (mesmas guardas, 5 s), acrescenta a `/dados/testes/rig/taxas.txt` e reinicia sozinho na proxima taxa; no fim apaga
   o plano. Depois: `config-normal.txt` por cima de `config.txt`.
 - O detector agora ignora o que passa do limiar antes da marca t0 (a marca pode estar no futuro, com o clique ainda na fila).
+
+### 13.10 De onde vem o ~8 ms do rig (#0166) e o pacote rig_folgas
+- Dado do #0166 (48 kHz, N=6, cadeia vazia, sem folgas): kernel S0 direto 1,82 ms; rig direto 9,63 ms, a diferenca (~7,8 ms) esta toda na
+  parcela [4] da decomposicao (escrita -> 2o retorno), ou seja, audio parado na FILA DE SAIDA antes do anel, nao na cadeia nem no transporte.
+- Mecanismo (visto no QEMU com a sonda nova, a confirmar no Pi): o laco do rig atrasa uma vez (escalonamento, carga do pacote, re-arme);
+  a captura acumula; o `pump` le tudo de uma vez, a fila de entrada enche ate o teto (`blk*64` = 384 quadros = **8 ms** com N=6) e os
+  blocos saem juntos para a fila PCM. Dai em diante produtor = consumidor (48 kHz dos dois lados): esse atraso fica PARA SEMPRE, a latencia
+  so sobe (degrau), nunca desce, e o que passa do teto vira perda de entrada. Com N maior o teto e maior mas o atraso tipico e menor
+  (o 1o degrau e o tamanho do atraso do laco); o /pb de 88 ms do #0163 e o mesmo mecanismo com N=64 (teto 4096 quadros).
+- Hipotese refutada: PRIME/guarda/fila de 32 do tardio NAO explicam os ~8 ms (sao us, nao ms; o kernel com as mesmas folgas mede 1,8 ms).
+- A sonda antiga (`q_med` 250 us) so amostrava com a fila PCM vazia: era cega para esse acumulo. A nova (op 15) amostra a cada volta da
+  thread de audio o anel a frente do ultimo pacote concluido e a fila PCM (min/media/max, us); no QEMU (aparelho falso) ela fica n 0.
+- Instrumentos no `rig vivo`: `acumulo_degraus` (instante desde o inicio do laco e tamanho de cada subida acima de 2 blocos), `fila_saida`
+  (sonda do kernel), `dreno=0|1` (padrao 1: descarta a captura acumulada ANTES do laco, nunca durante; durante seria descartar amostras).
+- Pacote `rig_folgas` (~5 min, guarda 125 us tardio, cadeia vazia, 15 s cada, uma variavel por vez): N=6 sem folgas com dreno 0 e 1,
+  N=6 prime=1 (padrao), N=6 fila=32 (padrao), N=16 sem folgas com dreno 0 e 1, N=32 sem folgas, N=32 com folgas. Instavel e resultado.
+- Se o Pi confirmar degraus no meio do laco, o conserto e arquitetural (sem descartar amostras): o rig nao pode ler a captura em rajada e
+  escrever tudo; a saida tem de ser escrita contra o relogio do anel (ou o DSP vai para a thread de audio, P-C), nao por disponibilidade.

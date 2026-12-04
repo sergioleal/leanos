@@ -1,2 +1,2 @@
-# Plano: bloco = 1 microframe (125 us), sem folgas. BOOT 1 (kernel normal): 48 kHz/N=6 S0 direto do kernel, S1 rig cadeia vazia (prime=0, fila minima, guarda ate 125 us) e S1 inline na thread de audio; grava o plano 96/192 kHz para o BOOT 2 (kernel-rig, config-rig.txt). ~9 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
-rig_microframe limite=900
+# Pacote (2) do rig: de onde vem o ~8 ms (acumulo de entrada -> fila PCM), N=6/16/32 com e sem folgas, uma variavel por vez. ~5 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+rig_folgas limite=600

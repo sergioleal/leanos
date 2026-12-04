@@ -673,10 +673,18 @@ pub static Q_MAX: AtomicU32 = AtomicU32::new(0);
 pub static Q_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static Q_N: AtomicU32 = AtomicU32::new(0);
 
-pub fn q_probe(us: u32) {
-    Q_MIN.fetch_min(us, Relaxed);
-    Q_MAX.fetch_max(us, Relaxed);
-    Q_SUM.fetch_add(us as u64, Relaxed);
+pub static P_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static P_MAX: AtomicU32 = AtomicU32::new(0);
+pub static P_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// `anel` = us ja no anel de saida a frente do ultimo pacote concluido; `pcm` = us esperando na fila PCM (entre o rig e o anel).
+pub fn q_probe(anel: u32, pcm: u32) {
+    Q_MIN.fetch_min(anel, Relaxed);
+    Q_MAX.fetch_max(anel, Relaxed);
+    Q_SUM.fetch_add(anel as u64, Relaxed);
+    P_MIN.fetch_min(pcm, Relaxed);
+    P_MAX.fetch_max(pcm, Relaxed);
+    P_SUM.fetch_add(pcm as u64, Relaxed);
     Q_N.fetch_add(1, Relaxed);
 }
 
@@ -684,10 +692,11 @@ pub fn q_probe(us: u32) {
 pub fn q_text() -> String {
     let n = Q_N.swap(0, Relaxed);
     let (mn, mx, sum) = (Q_MIN.swap(u32::MAX, Relaxed), Q_MAX.swap(0, Relaxed), Q_SUM.swap(0, Relaxed));
+    let (pmn, pmx, psum) = (P_MIN.swap(u32::MAX, Relaxed), P_MAX.swap(0, Relaxed), P_SUM.swap(0, Relaxed));
     if n == 0 {
-        return String::from("q_min=0 q_med=0 q_max=0 q_n=0");
+        return String::from("anel min 0 media 0 max 0 | fila_pcm min 0 media 0 max 0 | n 0");
     }
-    format!("q_min={mn} q_med={} q_max={mx} q_n={n}", sum / n as u64)
+    format!("anel min {mn} media {} max {mx} | fila_pcm min {pmn} media {} max {pmx} | n {n} (us)", sum / n as u64, psum / n as u64)
 }
 
 pub fn lead_packets() -> u32 {

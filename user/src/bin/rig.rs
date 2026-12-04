@@ -94,6 +94,8 @@ static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 static CADEIA: AtomicUsize = AtomicUsize::new(0);
 /// `fila=N` (laboratorio, docs/RIG.md 13.7): profundidade da fila do modo tardio em pacotes (0 = padrao do kernel, 32; o kernel impoe lead + 2 como piso).
 static FILA: AtomicUsize = AtomicUsize::new(0);
+/// `dreno=0` (so para reproduzir o #0166): NAO descarta a captura acumulada antes do laco. Padrao 1: o rig comeca do "agora" (docs/RIG.md 13.10).
+static DRENO: AtomicUsize = AtomicUsize::new(1);
 /// Fase bloco x pacote (campanha, docs/RIG.md 13.7): leituras da captura por (quadros lidos mod 6): 0 = multiplo de um pacote nominal de 125 us (6 quadros).
 /// Mostra se o fluxo entrega pacotes na quantidade nominal; `RD_N` = quadros lidos no total.
 static RD_MOD: [core::sync::atomic::AtomicU64; 6] = [const { core::sync::atomic::AtomicU64::new(0) }; 6];
@@ -429,6 +431,9 @@ struct Rig {
     inq: Vec<f32>,
     /// Maior acumulo na fila de ENTRADA do rig (quadros) desde a ultima leitura: acima de 1 bloco = o rig esta atrasado e o atraso vira latencia fixa.
     inq_max: usize,
+    /// degraus do acumulo de entrada no laco: (ms desde o inicio do laco, quadros na fila de entrada) cada vez que o maximo sobe acima de 2 blocos
+    degraus: Vec<(u32, u32)>,
+    t_laco: u64,
     rd: Vec<i32>,
     wr: Vec<i32>,
     o_new: Vec<f32>,
@@ -514,6 +519,8 @@ impl Rig {
             last_midi: String::new(),
             inq: Vec::with_capacity(blk() * 8),
             inq_max: 0,
+            degraus: Vec::new(),
+            t_laco: 0,
             rd: vec![0; 2 * 512],
             wr: vec![0; 2 * blk()],
             o_new: vec![0.0; blk()],
@@ -828,6 +835,7 @@ impl App for Rig {
             ulib::audio_write(&self.wr);
         }
         print!("\x0c");
+        self.drena_entrada();
         println!("rig: pronto, {} boards", self.boards.len());
     }
 
@@ -878,6 +886,23 @@ impl App for Rig {
 }
 
 impl Rig {
+    /// Descarta a captura que se acumulou antes de o laco comecar (o fluxo esta aberto ha segundos): sem isso o 1o pump le tudo, a fila de
+    /// entrada enche ate o teto (64 blocos), os blocos saem de uma vez e esse atraso fica PARA SEMPRE na fila PCM (produtor = consumidor).
+    /// Foi a causa dos ~8 ms do #0166 (N=6: 384 quadros = 8 ms) e, com N maior, de parte do excesso do #0155. Descarte so ANTES de comecar.
+    fn drena_entrada(&mut self) {
+        if DRENO.load(Ordering::Relaxed) == 0 {
+            return;
+        }
+        for _ in 0..512 {
+            match ulib::capture::read(&mut self.rd) {
+                Some(n) if n > 0 => {}
+                _ => break,
+            }
+        }
+        self.inq.clear();
+        self.inq_max = 0; // o acumulo reportado passa a ser so o do laco (o de antes do dreno foi descartado)
+    }
+
     /// Sem entrada USB: gera o sinal de demonstracao no ritmo de 48 kHz (para testar o rig sem a Quantum).
     fn demo_feed(&mut self) {
         let now = ticks();
@@ -938,7 +963,12 @@ impl Rig {
                 }
             }
         }
-        self.inq_max = self.inq_max.max(self.inq.len());
+        if self.inq.len() > self.inq_max {
+            self.inq_max = self.inq.len();
+            if self.t_laco != 0 && self.inq_max > 2 * blk() && self.degraus.len() < 32 {
+                self.degraus.push(((ulib::uptime_ms() - self.t_laco) as u32, self.inq_max as u32));
+            }
+        }
         // Blocos completos: cadeia -> saida.
         while self.inq.len() >= blk() {
             let mut x: Vec<f32> = self.inq.drain(..blk()).collect();
@@ -2497,7 +2527,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         ulib::audio_soak_ctl(12, 1); // o motor do kernel le a captura por um cursor proprio (o rig segue lendo pelo dele)
         ulib::audio_soak_ctl(0, 200); // um clique a cada 200 ms
     }
+    rig.drena_entrada();
+    let mut qb = vec![0u8; 256];
+    let _ = ulib::audio_soak_text(15, &mut qb); // zera a sonda da fila de saida
     let t0 = ulib::uptime_ms();
+    rig.t_laco = t0;
+    rig.degraus.clear();
     WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
     WD_PHASE.store(3, Ordering::Relaxed);
     let trava = extra.iter().any(|a| a == "trava=teste"); // so para testar o vigia: o laco prende depois de 3 s
@@ -2517,6 +2552,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         }
     }
     WD_PHASE.store(4, Ordering::Relaxed);
+    let fila_saida = ulib::audio_soak_text(15, &mut qb).to_string();
     let mut pares = String::new();
     if malha {
         ulib::audio_soak_ctl(1, 0);
@@ -2531,6 +2567,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let (clip, out_samples) = (rig.clip, rig.out_samples);
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
     let click_log = core::mem::take(&mut rig.click_log);
+    let degraus = core::mem::take(&mut rig.degraus);
+    rig.t_laco = 0;
     rig.on_exit();
     for p in pids {
         if p != 0 {
@@ -2564,6 +2602,17 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         ),
     );
     {
+        // cada degrau e um atraso do laco (a captura acumulou, os blocos sairam de uma vez) que fica para sempre na fila PCM: a latencia so sobe
+        let dg: Vec<String> = degraus.iter().map(|&(t, q)| format!("{} ms: {} us", t, q as u64 * 1_000_000 / 48_000)).collect();
+        res.info(
+            "acumulo_degraus",
+            &format!(
+                "subidas do acumulo de entrada acima de 2 blocos durante o laco (instante desde o inicio -> atraso que passa a ficar na fila de saida): {}",
+                if dg.is_empty() { String::from("nenhuma") } else { dg.join("; ") }
+            ),
+        );
+    }
+    {
         let m: Vec<u64> = RD_MOD.iter().map(|x| x.load(Ordering::Relaxed)).collect();
         let tot: u64 = m.iter().sum();
         let n = blk() as u64;
@@ -2577,6 +2626,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             ),
         );
     }
+    res.info("fila_saida", &format!("audio a frente do ultimo pacote concluido (anel) e esperando na fila PCM entre o rig e o anel, amostrado a cada volta da thread de audio: {fila_saida}; dreno da entrada antes do laco: {}", if DRENO.load(Ordering::Relaxed) == 0 { "DESLIGADO (dreno=0)" } else { "ligado" }));
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
     res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
@@ -4139,6 +4189,8 @@ fn main() {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("dreno=") {
+            DRENO.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("fila=") {
             FILA.store(v.parse().unwrap_or(0).min(32), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {

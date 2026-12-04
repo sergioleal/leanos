@@ -612,10 +612,17 @@ impl AudioStream {
                 }
             },
         );
-        if usb_audio::pcm_frames() == 0 {
-            // sonda (so medida): quanto audio ja esta posto a frente do ultimo pacote concluido
+        {
+            // sonda (so medida), a CADA volta: audio ja posto no anel a frente do ultimo pacote concluido + o que espera na fila PCM
+            // (antes so se media com a fila PCM vazia: a sonda nao via a fila PCM, docs/RIG.md 13.10)
+            let rate = match usb_audio::RATE.load(Relaxed) {
+                0 => 48_000u64,
+                r => r as u64,
+            };
             let pk = cur.slot.saturating_sub(self.done);
-            usb_audio::q_probe((pk * 125 + cur.off as u64 * 1_000_000 / 48_000) as u32);
+            let anel = pk * 125 + cur.off as u64 * 1_000_000 / rate;
+            let pcm = usb_audio::pcm_frames() as u64 * 1_000_000 / rate;
+            usb_audio::q_probe(anel as u32, pcm as u32);
         }
         self.cur_slot = cur.slot;
         self.cur_off = cur.off;
