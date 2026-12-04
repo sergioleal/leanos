@@ -34,7 +34,9 @@ test $TS_OK -eq 1 || echo "RESULTADO $TS_NOME FALHA 0/0" > $TS_DIR/resultado.txt
 test $TS_OK -eq 1 || echo "FALHA roteiro: $TS_MOTIVO (codigo $TS_RC, limite $TS_LIM s)" >> $TS_DIR/resultado.txt
 test $TS_OK -eq 1 && test $TS_RC -eq 124 && echo "FALHA roteiro: cortado_por_tempo (limite $TS_LIM s; o resultado acima pode estar incompleto)" >> $TS_DIR/resultado.txt
 echo "$(date) | $(head 1 /pacote.txt) | limite $TS_LIM s$TS_CUT" > $TS_DIR/quando.txt
-# passo falho para a linha final: roteiro sem resultado ou cortado por tempo (as verificacoes FALHA ja marcam sozinhas)
+# passo falho para a linha final: o VEREDITO do resultado.txt manda (1a linha tem que ser "RESULTADO <sessao> OK"; FALHA/PARCIAL, roteiro
+# sem resultado ou cortado por tempo tambem marcam), nao so as verificacoes ck/ckeq feitas pelo shell
+grep -q "RESULTADO $TS_NOME OK " $TS_DIR/resultado.txt || tmarca
 test $TS_OK -eq 1 || tmarca
 test $TS_RC -eq 124 && tmarca
 tfecha

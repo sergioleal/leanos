@@ -60,8 +60,9 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
   `#passos K` (comentário, em qualquer lugar do `teste.sh`) e chama `tstep descrição curta` K vezes, no início de cada passo
   (`rig_p1`: 9 = 3 taxas x troca/guarda 0/guarda 125 us; `rig_p3`: 90 aberturas). **Sem `#passos` a sessão inteira é 1 passo**
   e a linha é o nome da sessão (o `um.sh` a mostra ao começar). Passo longo = vários `tstep` (nunca uma linha que rola).
-- Um passo **falha** se alguma verificação (`ck`/`ckeq`) falhar durante ele, se o roteiro não gravar `resultado.txt` ou for cortado
-  por tempo (`um.sh` marca com `tmarca`). A linha final traz quantos passaram e o **primeiro** passo que falhou.
+- Um passo **falha** se alguma verificação (`ck`/`ckeq`) falhar durante ele ou, valendo mais, se o **veredito do `resultado.txt`** da
+  sessão não for `RESULTADO <sessao> OK` (FALHA/PARCIAL, mesmo escrito à mão pelo roteiro sem `ck`), se não gravar `resultado.txt`
+  ou for cortado por tempo (`um.sh` marca com `tmarca`). A tela nunca dá OK para o que o `resultado.txt` dá como falha. A linha final traz quantos passaram e o **primeiro** passo que falhou.
 - Todo o resto (`OK`/`FALHA`/`INFO`, DIAG, a saída dos apps como `rig`, o resumo) vai **só** para os arquivos de resultado em
   `/dados/testes/` (`resultado.txt`, `ab.txt`...), que o `testes-colher.ps1` colhe. Não precisa mais de `cat` na tela.
 - Mecanismo: `tquiet on` (no `/testes.sh`) liga o **modo mudo**: o `print!` do shell é descartado e o kernel descarta o que os

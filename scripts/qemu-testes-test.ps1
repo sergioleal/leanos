@@ -15,8 +15,9 @@ Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`ntrava limite=3`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`nruim`ntrava limite=3`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "#passos 3`ntstep primeiro passo`nhello passo do filho`ntstep terceiro passo`necho RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_ruim.sh'), "echo RESULTADO ruim FALHA 0/1 > `$1/resultado.txt`necho FALHA ab_include: NAO veio >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
 $init = @'
 mkdir /testes
@@ -30,6 +31,8 @@ cp /x_resumo.sh /testes/resumo.sh
 cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
 cp /x_trava.sh /testes/trava/teste.sh
+mkdir /testes/ruim
+cp /x_ruim.sh /testes/ruim/teste.sh
 write /pacote.txt pacote #TESTE commit abc1234
 TS_LIMITE=40
 sleep 45
@@ -96,7 +99,7 @@ $direto = $res.Substring($res.IndexOf('==DIRETO=='))
 if ($direto -notmatch 'limite 60 s') { Write-Host "  FALTA  um.sh direto (sem TS_LIMITE) deveria usar o padrao 60 s"; $bad++ }
 if ($direto -notmatch '(?m)^RESULTADO naoexiste FALHA 0/0') { Write-Host "  FALTA  um.sh direto: resumo.txt sem a linha da sessao"; $bad++ }
 if ($res -notmatch 'INFO args: alfa beta') { Write-Host "  FALTA  sessao com argumentos (args alfa beta) nao recebeu ""alfa beta"""; $bad++ }
-if ($res -notmatch '(?m)^plano: .*sh naoexiste args limite=30 alfa beta trava limite=3') { Write-Host "  FALTA  plano da rodada no topo do resumo"; $bad++ }
+if ($res -notmatch '(?m)^plano: .*sh naoexiste args limite=30 alfa beta ruim trava limite=3') { Write-Host "  FALTA  plano da rodada no topo do resumo"; $bad++ }
 if ($res -match '(?m)^plano: .*#') { Write-Host "  FALHA  comentario no plano do resumo"; $bad++ }
 if ($res -notmatch '(?m)^RESULTADO trava FALHA 0/0 \| .*limite 3 s \| CORTADO POR TEMPO') { Write-Host "  FALTA  trava limite=3 deveria ser CORTADO POR TEMPO com limite 3 s no resumo"; $bad++ }
 if ($res -notmatch ('(?m)^RESULTADO args OK 1/1 \| .*limite 30 s'+[char]92+'r?$')) { Write-Host "  FALTA  args limite=30: terminou, limite 30 s no resumo e sem CORTADO"; $bad++ }
@@ -108,7 +111,7 @@ if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM==
 else {
     $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
-    $esperado = @('1/6 sh', '2/6 naoexiste', '3/6 primeiro passo', '4/6 do filho', '5/6 terceiro passo', '6/6 trava', 'RESULTADO plano FALHOU 4/6: naoexiste')
+    $esperado = @('1/7 sh', '2/7 naoexiste', '3/7 primeiro passo', '4/7 do filho', '5/7 terceiro passo', '6/7 ruim', '7/7 trava', 'RESULTADO plano FALHOU 4/7: naoexiste')
     if (($linhas -join "`n") -ne ($esperado -join "`n")) { Write-Host "  FALHA  a tela do runner deveria ter so: $($esperado -join ' | ')"; $bad++ }
 }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
