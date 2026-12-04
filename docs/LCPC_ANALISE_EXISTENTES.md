@@ -6,6 +6,8 @@ Nada foi medido para ele; nenhum pacote foi montado por causa dele.
 
 Ordem: dados → interpretações → hipóteses (H1–H4 do texto e H5–H8 do Player) → método e protocolo.
 
+> **Fase 1 medida (#0184, 192 kHz):** resultado e vereditos pelos critérios pré-registrados em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "LCPC fase 1". A lista de cargas foi cortada pelo `sh` (256 bytes): 122–126 µs/mf e as repetições dentro da abertura não rodaram.
+
 ## Conclusões parciais com os dados que já existem
 
 **Atenção a todas: 1 passo de 6,4 s por ponto, numa única abertura por taxa, só carga C1 (espera fixa por chamada).**

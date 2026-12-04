@@ -21,6 +21,122 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## LCPC fase 1: S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (#0184, out/testes/20261204-202317/rig_lcpc1)
+
+**Dados medidos (conclusão primeiro; leituras nas hipóteses, abaixo):**
+- **Integridade: 66 de 66 passos C2 válidos (0 a 120 µs/microquadro, S1 e S2, 3 aberturas).**
+  - 0 quadros perdidos na entrada, 0 erros, 0 underruns;
+  - sequência OK e bit a bit;
+  - 37 de 37 cliques com retorno pela cadeia.
+  - As variantes A (com retorno de 100% dos cliques) e B (só integridade) dão o MESMO resultado em todos os passos.
+- **C1 (fixo por chamada, 1 abertura):**
+  - S1 válido a 120 µs; a 124 µs, 9517 quadros perdidos, sequência FALHA, cadeia p50 9376 µs.
+  - S2 válido até 124 µs por chamada = 122,8 µs/microquadro (0 perdas), com 5 violações do microquadro.
+- **Veredito pelo critério pré-registrado** (capacidade por abertura, S2 dominante = S2 ≥ S1 nas 3 aberturas):
+
+| limite (µs) | p50: capacidade S1 / S2 (µs/mf) em c2a; c2b; c2c | p50: veredito | p99 (máx. de 37 cliques): capacidade S1 / S2 em c2a; c2b; c2c | p99: veredito |
+|---|---|---|---|---|
+| 1250 | —/0; —/—; —/60 | S2 dominante (S2 atende em 2 de 3 aberturas, S1 em 0 de 3) | —/0; —/—; —/0 | S2 dominante (idem) |
+| 1375 | 40/0; 0/—; 40/110 | **indeciso** | —/0; —/—; —/60 | S2 dominante (S1 em 0 de 3) |
+| 1500 | 115/120; 40/60; 100/120 | S2 dominante | 60/120; 0/—; 100/110 | **indeciso** |
+| 1750 | 120/120 nas 3 | **empate no topo da grade** (o critério conta como S2 ≥ S1; censurado: 122–126 não rodaram) | 120/120 nas 3 | empate censurado |
+| 2000 | 120/120 nas 3 | empate censurado | 120/120 nas 3 | empate censurado |
+
+- "—" = não atende nem na carga 0. Com o ponto espúrio de 12 µs/mf fora, muda só c2a em 1250/1375 (S2 20/40 em vez de 0/0); os vereditos são os mesmos.
+- **Pareado S2 − S1** (mesma abertura e carga, patamar da cadeia p50, 33 pares): −250 µs em 4, −125 µs em 13, 0 em 10, **+125 µs em 6**.
+- **Patamar na carga 0:** S1 1375 / 1375 / 1375 µs (3 aberturas C2) e 1376 (C1); S2 1125 / 1500 / 1250 µs e 1125 (C1).
+- **Jitter dentro do patamar** (pior por passo): 1–4 µs nos 66 passos C2.
+
+**Desvio do plano (o que não rodou):**
+- A linha `rig vivo ... atrasos=<39 cargas>` foi **cortada em 256 bytes pelo `sh`**, sem aviso. A expansão de variáveis monta a linha num `Text<256>` (user/src/bin/sh.rs:621).
+- Cada abertura C2 rodou só 0, 20, 40, 60, 80, 100, 110, 115, 118, 120, mais um "12" que sobrou do corte (rodou por último). Rodaram 83 dos 251 passos.
+- Faltaram: 122, 124 e 126 µs/mf, e as repetições descendo/subindo DENTRO de cada abertura.
+- O QEMU curto não pegou o corte porque usou listas curtas.
+- Consequências para os critérios pré-registrados:
+  - "3 passos por ponto" só existe ENTRE aberturas (1 passo por abertura);
+  - H6 pelo critério registrado: SEM DADOS;
+  - H5: censurada pela grade.
+
+**O que rodou:**
+- pacote #0184, commit 5cfe88d, plano rig_lcpc1, rodado em 2026-12-04, `RESULTADO rig_lcpc1 OK 5/5` (só execução);
+- Quantum ES 2, usb0 xhci0@0x1f00200000 porta 2 (posição 3, posição 1 vazia), high-speed; kernel normal, 1 boot;
+- rig de usuário, cadeia vazia, guarda 0, modo tardio, prime=0, fila=1, tela=0, loopback Main 1 → entrada 1, **192 kHz (N = 24)**;
+- 4 aberturas do fluxo, cada uma com 1 aquecimento S1 descartado e S1/S2 alternados:
+  - c2a, c2b e c2c: carga C2 (`atraso_por=quadro`), 11 cargas;
+  - c1: carga C1 (fixa por chamada), 6 atrasos;
+- `crit=mf`; 8,4 s e 37 cliques por passo; integridade e traço em todos os passos.
+- Cruzamento independente: o relatório da Lab (`python -m domains.audio.lcpc1`, lab a6683d9) dá os mesmos envelopes, abertura por abertura, nas variantes A e B. Ele também dá H5 INDECISO (censurada) e H6 SEM DADOS.
+
+**Siglas:**
+- **C1:** espera fixa por chamada.
+- **C2:** espera proporcional aos quadros da chamada, em µs por microquadro de áudio.
+- **µs/mf:** µs de espera por microquadro (125 µs) de áudio.
+- **envelope / capacidade em L:** a maior carga tal que todos os passos com carga menor ou igual são válidos e têm cadeia ≤ L + 5 µs.
+
+### Cadeia p50 / p99 por carga C2 (µs; 1 passo de 8,4 s e 37 cliques por célula; todos válidos)
+| carga (µs/mf) | S1 c2a | S2 c2a | S1 c2b | S2 c2b | S1 c2c | S2 c2c |
+|---|---|---|---|---|---|---|
+| 0 | 1375 / 1500 | 1125 / 1250 | 1375 / 1501 | 1500 / 1625 | 1375 / 1500 | 1250 / 1251 |
+| 20 | 1250 / 1375 | 1250 / 1251 | 1500 / 1626 | 1375 / 1376 | 1250 / 1375 | 1250 / 1375 |
+| 40 | 1375 / 1500 | 1375 / 1501 | 1500 / 1625 | 1375 / 1376 | 1250 / 1375 | 1250 / 1375 |
+| 60 | 1499 / 1500 | 1500 / 1501 | 1624 / 1626 | 1500 / 1501 | 1499 / 1500 | 1250 / 1251 |
+| 80 | 1500 / 1625 | 1375 / 1500 | 1499 / 1501 | 1625 / 1625 | 1499 / 1501 | 1376 / 1501 |
+| 100 | 1500 / 1625 | 1500 / 1501 | 1625 / 1750 | 1500 / 1625 | 1375 / 1500 | 1250 / 1375 |
+| 110 | 1500 / 1625 | 1375 / 1501 | 1500 / 1625 | 1625 / 1625 | 1624 / 1626 | 1375 / 1500 |
+| 115 | 1500 / 1500 | 1375 / 1501 | 1500 / 1625 | 1625 / 1626 | 1500 / 1625 | 1500 / 1625 |
+| 118 | 1625 / 1750 | 1499 / 1501 | 1625 / 1750 | 1500 / 1625 | 1501 / 1625 | 1500 / 1502 |
+| 120 | 1625 / 1625 | 1376 / 1501 | 1500 / 1625 | 1624 / 1625 | 1499 / 1501 | 1500 / 1625 |
+| 12 (rodou por último; sobra do corte) | 1375 / 1500 | 1499 / 1501 | 1500 / 1625 | 1499 / 1501 | 1375 / 1500 | 1250 / 1374 |
+
+### Abertura C1 (fixo por chamada; ligação ao #0182)
+| atraso por chamada (µs) | S1 carga (µs/mf) | S1 cadeia p50 / p99 (µs) | S1 perdidos na entrada | S2 carga (µs/mf) | S2 cadeia p50 / p99 (µs) | S2 perdidos na entrada | S2 violações curtas / do microquadro |
+|---|---|---|---|---|---|---|---|
+| 0 | 0,0 | 1376 / 1501 | 0 | 0,0 | 1125 / 1251 | 0 | 0 / 0 |
+| 20 | 20,0 | 1250 / 1375 | 0 | 37,0 | 1374 / 1375 | 0 | 8083 / 0 |
+| 40 | 40,0 | 1374 / 1375 | 0 | 74,2 | 1500 / 1501 | 0 | 30436 / 0 |
+| 60 | 60,0 | 1250 / 1375 | 0 | 110,3 | 1250 / 1376 | 0 | 43626 / 0 |
+| 120 | 120,0 | 1499 / 1624 | 0 | 122,7 | 1500 / 1625 | 0 | 2876 / 0 |
+| 124 | 124,0 | 9376 / 9502 | 9517 | 122,8 | 1375 / 1500 | 0 | 3 / 5 |
+
+**Não medido:**
+- 122–126 µs/mf em C2;
+- repetições dentro da abertura;
+- 96 e 48 kHz;
+- C3 (carga real);
+- D (rastreamento por quadro);
+- p99 e p99,9 verdadeiros (37 cliques por passo: o "p99" é o máximo).
+
+**Hipóteses (nenhuma decidida):**
+- **H2 do usuário (dominância do S2).**
+  - Sustenta: S2 ≥ S1 nos vereditos de 1250 e 1500 (p50) e de 1250 e 1375 (p99); o S1 não atende 1250 em nenhuma abertura.
+  - Contra: 1375 (p50) e 1500 (p99) ficaram indecisos por uma abertura (c2b) em que o S2 abriu em 1500 µs, acima do S1; os limites largos empatam no topo censurado da grade.
+  - Refutaria: S1 > S2 nas 3 aberturas em algum limite.
+  - Teste que decide: a fase 1 completa (com 122–126 e repetições dentro da abertura) em ≥ 3 aberturas.
+- **H1 do usuário (o S1 espera um ônibus a mais).**
+  - Sustenta: −125/−250 µs em 17 de 33 pares.
+  - Contra: +125 µs em 6 de 33 (no #0181 eram 0 de 36).
+  - Teste que decide: D (rastreamento por quadro), mais várias aberturas.
+- **H3 do usuário (overhead do S2).**
+  - Com C2, nenhum custo extra visível até 120 µs/mf: mesma integridade, 0–4 violações curtas.
+  - Refutaria/decide: C3 com custo real por chamada.
+- **H5 (teto comum ~120–124 µs/mf).**
+  - Não refutada: nenhum passo inválido ≤ 118 µs/mf; C1: S1 perde a 124, S2 válido a 122,8.
+  - Pelo critério pré-registrado: **indecisa** (grade censurada em 120).
+  - Teste que decide: 122, 124 e 126 em C2.
+- **H6 (patamar sorteado).**
+  - Pelo critério pré-registrado (dentro da abertura): sem dados.
+  - Exploratório, entre aberturas: patamares diferentes em 5 de 7 pontos do S1 e em 7 de 7 do S2, com carga ≤ 100; dentro de cada abertura o patamar sobe e desce sem ordem com a carga.
+  - Teste que decide: as repetições dentro da abertura.
+- **H9 (nova): o patamar de entrada do S2 varia mais entre aberturas que o do S1, e a vantagem do S2 depende da abertura.**
+  - Sustenta: carga 0, S1 1375/1375/1375/1376 µs × S2 1125/1500/1250/1125 µs (4 aberturas).
+  - Refutaria: ≥ 10 aberturas com a mesma dispersão nos dois.
+  - Teste que decide: 10 aberturas só na carga 0, S1/S2 alternados.
+
+**Proposta, sem montar** (precisa da liberação do usuário):
+1. Corrigir o corte silencioso do `sh`: aumentar o buffer de expansão, ou falhar com erro quando a linha passar do limite. Até lá, dividir as listas longas em chamadas mais curtas.
+2. Repetir a fase 1 completa (122–126, 3 repetições dentro da abertura, 3 aberturas), ~45 min.
+3. Juntar H9: 10 aberturas na carga 0, ~10 min.
+
 ## P2c: atraso sintético S1 × S2 e orçamento da cadeia (#0182, out/testes/20261204-191821/rig_p2c)
 
 **Dados medidos (conclusão primeiro; leituras nas hipóteses H1–H5, abaixo):**

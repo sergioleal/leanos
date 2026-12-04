@@ -170,13 +170,15 @@ def ab_bloco(base, pacote, commit, data, pastas=None, duracao=6.4):
                 out.append(item)
     return out
 
-def atraso_sintetico(base, pacote, commit, data):
+def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", duracao=6.4):
     """P2c (#0182): atraso sintetico FIXO por chamada da cadeia (busy-wait), S1 x S2, guarda 0, um passo de 6,4 s por atraso.
     Dado por passo; a leitura (onde cada modo quebra e por que) fica nas hipoteses do TAXAS_CONSOLIDADO."""
     N = {48000: 6, 96000: 12, 192000: 24}
     out = []
-    for hz in (96000, 192000, 48000):
-        t = io.open(f"{base}/a{hz}/resultado.txt", encoding="utf-8", errors="replace").read()
+    # (subpasta, taxa, abertura, modelo de carga): o #0182 tem uma pasta a<hz> por taxa; o #0184 (rig_lcpc1) uma por abertura
+    pastas = pastas or [(f"a{hz}", hz, None, "chamada") for hz in (96000, 192000, 48000)]
+    for sub, hz, abertura, modelo in pastas:
+        t = io.open(f"{base}/{sub}/resultado.txt", encoding="utf-8", errors="replace").read()
         integ = {}
         for l in re.findall(r"^INFO varre_integridade: (lead 0 us bloco .*)$", t, re.M):
             m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us", l)
@@ -203,22 +205,34 @@ def atraso_sintetico(base, pacote, commit, data):
             cu = [float(x) for x in re.search(r"custo por bloco P99,9 ([\d.]+) us max ([\d.]+) us", l).groups()]
             v = g(r"violacoes (\d+); erros \+(\d+) underruns \+(\d+) perdas (\d+)")
             ig = integ.get((modo, aq, atr))
+            qpc = blocos.get((modo, aq, atr))
+            # carga por microquadro de audio = atraso x chamadas / (quadros / N); faixa "63+" do histograma conta como 63 (limite inferior)
+            carga = None
+            if qpc:
+                pr = [(int(k.rstrip("+")), int(v)) for k, v in (x.split(":") for x in qpc.split())]
+                ch, qd = sum(v for _, v in pr), sum(k * v for k, v in pr)
+                carga = atr if modelo == "quadro" else (atr * ch / (qd / N[hz]) if qd else None)
+            vm = re.search(r"violacoes em chamada curta \(n < N\) (\d+), do microquadro \(custo > max\(n, N\) / taxa\) (\d+), criterio (\w+)", l)
+            jt = re.search(r"jitter_dentro_patamar \(pior, cadeia\) (\d+) us", l)
             out.append({
-                "id": f"{pacote:04d}-p2c-{hz // 1000}-{'s1' if modo == 'fixo' else 's2'}-{atr:g}{'-aq' if aq else ''}",
-                "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/a{hz}",
+                "id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-{atr:g}{'-aq' if aq else ''}",
+                "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/{sub}", "abertura": abertura,
+                "modelo_carga": modelo, "carga_por_mf_us": round(carga, 2) if carga is not None else None,
+                "violacoes_chamada_curta": int(vm.group(1)) if vm else None, "violacoes_microquadro": int(vm.group(2)) if vm else None,
+                "criterio_do_rig": vm.group(3) if vm else "chamada", "jitter_dentro_patamar_us": int(jt.group(1)) if jt else None,
                 "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "taxa_hz": hz, "n": N[hz], "guarda_us": 0,
                 "cenario": "S1" if modo == "fixo" else "S2", "aquecimento": aq, "refino": ref, "atraso_us": atr,
-                "duracao_s": 6.4, "cliques": cl[0], "cliques_sem_cadeia": cl[2],
+                "duracao_s": duracao, "cliques": cl[0], "cliques_sem_cadeia": cl[2],
                 "direto": {"p50": d[1], "p99": d[3]}, "cadeia": {"p50": c[1], "p99": c[3]},
                 "custo_por_chamada_us": {"p999": cu[0], "max": cu[1]},
                 "violacoes_janela_da_chamada": v[0], "erros": v[1], "underruns": v[2], "perdas": v[3],
                 "sequencia_ok": ig[0] if ig else None, "bit_a_bit": ig[1] if ig else None,
                 "perdidos_na_entrada": ig[2] if ig else None,
-                "quadros_por_chamada": blocos.get((modo, aq, atr)),
+                "quadros_por_chamada": qpc,
                 "estado_do_rig": l.strip().split("=> ")[-1],
             })
         for modo, v in prev.items():
-            out.append({"id": f"{pacote:04d}-p2c-{hz // 1000}-{'s1' if modo == 'fixo' else 's2'}-criterio", "pacote": pacote,
+            out.append({"id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-criterio", "pacote": pacote,
                         "taxa_hz": hz, "cenario": "S1" if modo == "fixo" else "S2", "linha_varre_orcamento": v,
                         "nota": "criterio do rig: 1o passo instavel (qualquer violacao) ou cadeia p50 >= referencia + 62 us; ver hipoteses no TAXAS_CONSOLIDADO"})
     return out
@@ -314,6 +328,11 @@ out = {
     "ab_bloco_p2b": ab_bloco("out/testes/20261204-184703/rig_p2b", 181, "63dd7ff", "2026-12-04", [("g0", 0, True), ("c0", 0, False)], 10.0),
     # P2c (#0182): atraso sintetico fixo por chamada, 0-250 us, S1 x S2, guarda 0
     "atraso_sintetico_p2c": atraso_sintetico("out/testes/20261204-191821/rig_p2c", 182, "884ef47", "2026-12-04"),
+    # LCPC fase 1 (#0184, rig_lcpc1): 192 kHz, 3 aberturas com carga C2 (por microquadro) + 1 com C1 (por chamada); passos de 8,4 s.
+    # A lista de cargas das aberturas C2 foi cortada pelo sh (expansao limitada a 256 bytes): rodou 0-120 subindo + um "12" espurio.
+    "lcpc1": atraso_sintetico("out/testes/20261204-202317/rig_lcpc1", 184, "5cfe88d", "2026-12-04",
+                              [("c2a", 192000, "c2a", "quadro"), ("c2b", 192000, "c2b", "quadro"), ("c2c", 192000, "c2c", "quadro"),
+                               ("c1", 192000, "c1", "chamada")], "lcpc1", 8.4),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
