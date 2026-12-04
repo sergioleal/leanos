@@ -29,7 +29,7 @@ try {
 # principal; (3) senao FALHA: nunca monta um pacote GENERICO (todos os apps, menu padrao) sem que se peca -SemLayout.
 $deckDir = Join-Path $root 'sdcard\files\DECK'
 $deckOrigem = ''
-$exportador = 'C:\tmp\d6\exportar-leanos.py'
+$exportador = if ($env:LEANOS_EXPORTADOR) { $env:LEANOS_EXPORTADOR } else { 'C:\tmp\d6\exportar-leanos.py' }   # a variavel so existe para testar o plano B
 if (Test-Path $exportador) {
     & python $exportador --out $deckDir
     if ($LASTEXITCODE -ne 0) { throw 'exportar-leanos.py falhou (layout do estudio D6 nao exportado)' }
