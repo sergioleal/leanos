@@ -1373,7 +1373,7 @@ fn registra_config(r: &mut Rel, quando: &str) {
     let mut buf = [0u8; 4096];
     let inc = CartaoFs.ler("/config.txt", &mut buf).and_then(|n| core::str::from_utf8(&buf[..n]).ok().map(|t| t.lines().filter(|l| l.trim_start().starts_with("include ")).count())).unwrap_or(0);
     match h {
-        Some(h) => r.info("config_txt", format_args!("{quando}: {sz} bytes, sha256 {:02x}{:02x}{:02x}{:02x}.., {inc} linha(s) include (o original e este sem a linha `include slot.txt`)", h[0], h[1], h[2], h[3])),
+        Some(h) => r.info("config_txt", format_args!("{quando}: {sz} bytes, sha256 {:02x}{:02x}{:02x}{:02x}.., {inc} linha(s) include; o `include slot.txt` PERMANECE no config.txt ate o proximo pacote gravado pelo PC (o original e este sem essa linha)", h[0], h[1], h[2], h[3])),
         None => r.info("config_txt", format_args!("{quando}: nao consegui ler /config.txt")),
     }
 }
