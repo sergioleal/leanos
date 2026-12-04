@@ -1773,7 +1773,8 @@ fn grava_res(out: &str, res: &Res) {
 
 /// Linha DIAG do kernel (op 18): taxa, GET_CUR, CS_CLOCK_VALID, pacotes IN/OUT, feedback, erros, underruns, pico por canal. Le e zera.
 fn diag_kernel() -> String {
-    let mut b = vec![0u8; 1024];
+    // 4 KiB: com 1 KiB a lista dos primeiros eventos do cursor tardio (P4, #0179) saia cortada no meio
+    let mut b = vec![0u8; 4096];
     ulib::audio_soak_text(18, &mut b).to_string()
 }
 

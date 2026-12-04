@@ -21,6 +21,106 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## P4 e P3 consolidados (#0179, out/testes/20261204-174617: rig_p4, rig_p3, p3_boots)
+
+**Conclusão:**
+- **P4 (eventos do cursor tardio):** confirmado, 6 rodadas de 60 s.
+  - As 6 rodadas (3 taxas × guarda 0 e 125 µs, 297 cliques cada) ficaram estáveis, sem erro, underrun, perda nem clique perdido.
+  - **Todos os eventos tardios caíram nos primeiros 10 s do fluxo e nenhum entre 10 e 60 s.**
+  - Na guarda 0 eles viram "atraso em pacote já concluído" (6/11/23 a 48/96/192 kHz); na guarda 125 µs viram "pulo na guarda" (5/12/24).
+  - Por rodada, a contagem é ≈ N (6/12/24).
+- **P3 (determinismo da abertura):** indício, 90 reaberturas + 10 boots × 4 aberturas.
+  - **A latência NÃO é determinada pela abertura.** Cada abertura cai num de 4 ou 5 patamares de 125 µs, e mesmo dentro de uma abertura de 5 s há 2–3 patamares.
+  - Os campos de fase gravados na abertura (diferença OUT − captura em microquadros, no 1º evento e na campainha) são quase constantes e não separam os patamares.
+  - A abertura do boot não é mais determinística que uma reabertura.
+  - O direto varia junto com a cadeia, então o patamar está no transporte (saída/aparelho), não no rig.
+
+**O que rodou:**
+- pacote #0179, commit 1de9169;
+- Quantum ES 2 em usb0 xhci0@0x1f00200000 porta 2, high-speed;
+- kernel normal; rig de usuário; bloco FIXO de N = 1 microquadro; cadeia vazia; tela=0; sem folgas (prime=0, fila=1); loopback Main 1 → entrada 1.
+- **P4 (`rig_p4`):** o mesmo roteiro do P1 (60 s por guarda, DIAG depois), agora com os eventos do cursor tardio na DIAG. Ordem 96, 192, 48 kHz; fim 19:37:31.
+- **P3 reaberturas (`rig_p3`):** por taxa, 30 × (`rig taxa` = reinício completo do fluxo, depois 5 s de `rig vivo ... malha` na guarda 0, 22 cliques). Mesmo boot; fim 20:04:28.
+- **P3 boots (`p3boot` via /autostart):** 10 boots. Em cada um:
+  - a abertura do boot (48 kHz, 8 s, 37 cliques);
+  - reaberturas em 96, 192 e 48 kHz (8 s, 37 cliques cada);
+  - o reinício.
+  - `fim.txt` = "10 de 10".
+- **Sobreposição com o /testes.sh:** não houve.
+  - O contador de enumeração da Quantum (MIDI #n) termina o boot 10 em #3, e o `rig_p4` começa em #3 → #4: o plano rodou no mesmo boot, depois do `p3boot` acabar.
+  - Os boots 2–9 reiniciaram a cada ~88–102 s (log.txt), o que mataria um plano rodando junto.
+  - Os 10 boots mediram as 4 aberturas com código 0.
+
+**Siglas:**
+- **guarda:** quanto o rig escreve à frente do pacote de saída em curso, no modo tardio (0 = o primeiro pacote ainda não concluído).
+- **pulo na guarda:** o cursor tardio caiu dentro da guarda e pulou para o primeiro pacote permitido (antes chamado LATE_JUMPS).
+- **atraso em pacote já concluído:** o áudio chegou para um pacote que o xHCI já tinha concluído (não era contado antes do P4).
+- **patamar:** grupo de cliques com a mesma latência, a menos de alguns µs; patamares vizinhos distam 125 µs (1 microquadro).
+- **p50:** mediana; **p99:** 1 clique em 100 passa disso.
+
+### P4: rodadas de 60 s com os eventos tardios (N = 297 cliques por rodada)
+
+| taxa (kHz) | N (quadros) | guarda (µs) | direto p50 / p99 (µs) | cadeia p50 / p99 (µs) | acréscimo p50 / p99 (µs) | patamares da cadeia (µs, n cliques) | erros / underruns / perdas | pulos na guarda <1 s / 1–10 s / 10–60 s / ≥60 s | atrasos em pacote concluído <1 s / 1–10 s / 10–60 s / ≥60 s | fila mínima (pacotes) | estável? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 96 | 12 | 0 | 1241 / 1356 | 1375 / 1500 | 133 / 373 | 1250 (8), 1375 (260), 1500 (29) | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 2 / 9 / 0 / 0 (11) | 1 | sim |
+| 96 | 12 | 125 | 1606 / 1721 | 1750 / 1751 | 144 / 259 | 1625 (10), 1750 (287) | 0 / 0 / 0 | 3 / 9 / 0 / 0 (12) | 0 / 0 / 0 / 0 | 2 | sim |
+| 192 | 24 | 0 | 1331 / 1455 | 1499 / 1501 | 150 / 279 | 1250 (1), 1375 (96), 1500 (200) | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 4 / 19 / 0 / 0 (23) | 1 | sim |
+| 192 | 24 | 125 | 1377 / 1476 | 1500 / 1625 | 121 / 343 | 1375 (11), 1500 (263), 1625 (23) | 0 / 0 / 0 | 5 / 19 / 0 / 0 (24) | 0 / 0 / 0 / 0 | 2 | sim |
+| 48 | 6 | 0 | 1710 / 1815 | 1874 / 1876 | 164 / 269 | 1750 (61), 1875 (236) | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 1 / 5 / 0 / 0 (6) | 1 | sim |
+| 48 | 6 | 125 | 1794 / 1898 | 1875 / 2000 | 123 / 311 | 1750 (1), 1875 (159), 2000 (137) | 0 / 0 / 0 | 1 / 4 / 0 / 0 (5) | 0 / 0 / 0 / 0 | 2 | sim |
+
+- **Os eventos tardios são um transitório do início (confirmado):**
+  - Nas 6 rodadas, 0 eventos entre 10 e 60 s e 0 depois de 60 s.
+  - O tempo conta desde o início do fluxo, e o laço medido começa ~5,6 s depois (assentar), então parte dos eventos é anterior à medida.
+  - A guarda 125 µs troca "atraso em pacote concluído" por "pulo na guarda" em contagem quase igual (11→12, 23→24, 6→5): é o mesmo evento visto pelos dois lados da guarda.
+- **Contagem ≈ N por rodada:** igual ao P1 (#0176: 6/12/24 pulos na guarda 125 µs). Isso é indício; a explicação é hipótese (abaixo).
+- **96 kHz, guarda 0: direto p50 1241 µs**, o menor já medido a 96 kHz (#0175: 1388; #0176: 1398), com cadeia p50 1375 µs (antes 1500).
+  - É o patamar em que esta abertura caiu, não um ganho de método (ver P3): "o menor medido", não um valor garantido.
+- A 48 kHz a cadeia ficou um patamar acima do P1 (1874 contra 1750), e a 192 kHz igual (1499). Também é efeito da abertura.
+
+### P3: patamar da cadeia por abertura (guarda 0, cadeia p50 de cada abertura arredondada a 125 µs)
+
+| taxa (kHz) | origem | aberturas | cliques por abertura | 1125 | 1250 | 1375 | 1500 | 1625 | 1750 | 1875 | 2000 | cadeia p50 mín / mediana / máx (µs) | direto p50 mín / mediana / máx (µs) | aberturas com 2 / 3 patamares em 5 s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 96 | reabertura (rig_p3) | 30 | 22 | – | – | 1 | 15 | 9 | 5 | – | – | 1375 / 1500 / 1750 | 1201 / 1387 / 1637 | 14 / 16 |
+| 192 | reabertura (rig_p3) | 30 | 22 | 1 | 10 | 12 | 6 | 1 | – | – | – | 1125 / 1375 / 1625 | 1017 / 1258 / 1470 | 20 / 9 (1 com 1) |
+| 48 | reabertura (rig_p3) | 30 | 22 | – | – | – | – | 3 | 21 | 5 | 1 | 1624 / 1750 / 2000 | 1419 / 1627 / 1877 | 17 / 13 |
+| 48 | abertura do boot | 10 | 24–37 | – | – | – | – | 3 | 5 | 2 | – | 1624 / 1750 / 1874 | 1440 / 1638 / 1689 | – |
+| 96 | reabertura no boot | 10 | 37 | – | – | 2 | 3 | 4 | 1 | – | – | 1375 / 1562 / 1750 | 1200 / 1424 / 1648 | – |
+| 192 | reabertura no boot | 10 | 37 | – | 1 | 3 | 4 | 2 | – | – | – | 1250 / 1500 / 1625 | 1163 / 1373 / 1476 | – |
+| 48 | reabertura no boot | 10 | 37 | – | – | – | – | 1 | 6 | 3 | – | 1625 / 1750 / 1874 | 1460 / 1647 / 1690 | – |
+
+- **Espalhamento entre aberturas:** 375 µs a 96 e a 48 kHz (4 patamares) e 500 µs a 192 kHz (5 patamares). O patamar mais frequente é 1500 µs a 96 kHz, 1375 µs a 192 kHz e 1750 µs a 48 kHz.
+- **O menor patamar visto num clique** é 1249 µs a 96 kHz, 1000 µs a 192 kHz e 1499 µs a 48 kHz: aparecem por poucos cliques, dentro de uma abertura.
+- **Fase gravada na abertura × patamar** (OUT − captura no 1º evento, em microquadros):
+  - 96 kHz: 3 em 27/30 aberturas, que se espalham por 1375–1750;
+  - 192 kHz: 5 em 25/30, espalhadas por 1125–1625;
+  - 48 kHz: com 1 (12 aberturas), 11 caíram em 1750; com 2 (18 aberturas), 1625–2000. Isso é indício fraco, a 48 kHz só.
+  - Os mesmos valores dão patamares diferentes: a fase que decide o patamar é mais fina que o microquadro, ou não está nesses campos (hipótese).
+- **Boot × reabertura:** a abertura do boot cai nos mesmos patamares que as reaberturas (48 kHz: 1625/1750/1875). Reiniciar o Pi não fixa o patamar.
+- **Cliques perdidos pela cadeia:** 6 medidas de 130, TODAS a 48 kHz.
+  - Na abertura do boot: boots 2, 3 e 5, com 13, 10 e 2 cliques perdidos.
+  - Na reabertura de 48 kHz dentro do boot: boots 6 e 10, com 9 e 2.
+  - Na reabertura 22 do rig_p3: 10 de 22.
+  - Nenhum clique perdido no retorno direto, perdas de quadros = 0, e 0 de 70 medidas a 96/192 kHz.
+  - 5 dos 6 casos estão no patamar mais baixo de 48 kHz (1625 µs).
+  - Como a integridade da sequência só entrou no #0181, não se sabe se o áudio foi perdido ou só a detecção do clique (não medido).
+  - O `rig_p3` deu OK 90/90 porque o roteiro só confere que a medida existe; o `p3boot` marcou essas 5 como PARCIAL 5/6.
+
+**Não medido / pendente:**
+- A **lista dos primeiros eventos tardios** (pacotes atrás, quadro no pacote, guarda, MFINDEX) saiu cortada: o rig lia a DIAG com 1 KiB. Corrigido para 4 KiB (vale do próximo pacote com `rig diag`). Por isso não se sabe em que fase do início os eventos ocorrem.
+- Integridade da sequência e traço T0–T10: não existiam no #0179 (entram no #0181).
+- Medidas curtas (5–8 s): o patamar de uma abertura pode mudar em rodadas longas (no P4 houve 2–3 patamares em 60 s).
+- Só a Quantum ES 2 em usb0 porta 2; só bloco fixo (S1); só cadeia vazia.
+
+**Hipóteses e propostas:**
+- **Hipótese:** os ~N eventos tardios do início vêm do enchimento inicial da fila de saída. A contagem ≈ N sugere 1 evento por quadro do 1º pacote, mas isso não está provado.
+  - **Proposta:** a DIAG com 4 KiB no próximo pacote e o traço do #0181 mostram cada evento com o MFINDEX.
+- **Hipótese:** o patamar de cada abertura vem da fase sub-microquadro entre o relógio de amostras do aparelho e o quadro USB, que os campos MFINDEX não resolvem.
+  - **Proposta:** com o traço T0–T10 (#0181), comparar a fase inferida do microquadro (T1/T8) entre aberturas de patamares diferentes.
+- **Hipótese:** a perda de cliques a 48 kHz no patamar de 1625 µs é da detecção (porta do modo MALHA), não do áudio.
+  - **Proposta:** a integridade da sequência do #0181 separa as duas causas.
+
 ## P2 consolidado: S1 (bloco fixo) × S2 (bloco variável), #0178, out/testes/20261204-160332/rig_p2
 
 **Conclusão:**
@@ -172,8 +272,8 @@ perdido. Ela passa de indício a **confirmado**.
 
 **Não medido / pendente:**
 - só bloco fixo (S1); o bloco variável (S2) é o P2;
-- os LATE_JUMPS = N na guarda 125 µs ainda não têm explicação;
-- só 1 boot por taxa: a distribuição dos patamares entre aberturas não foi medida;
+- os LATE_JUMPS = N na guarda 125 µs ainda não têm explicação (o P4, #0179, mostra que todos caem nos primeiros 10 s do fluxo);
+- só 1 boot por taxa: a distribuição dos patamares entre aberturas não foi medida (medida no P3, #0179);
 - 44,1, 88,2 e 176,4 kHz estão fora do escopo (decisão do usuário).
 
 ## Tabela principal (#0175, out\testes\20261204-080039\rig_192u)

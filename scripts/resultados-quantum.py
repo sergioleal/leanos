@@ -78,6 +78,15 @@ def vivo(base, pacote, commit, data, regs):
                 "acrescimo": {"p50": a[0], "p99": a[1]},
                 "erros": eu[0], "underruns": eu[1], "perdas": perdas, "estavel": est, "status": "indicio",
             }
+            # P4 (#0179 em diante): eventos do cursor tardio na DIAG, por faixa de tempo desde o inicio do fluxo (<1 s, 1-10 s, 10-60 s, >=60 s)
+            ev_g = re.search(r"pulos na guarda \(done <= cursor < safe\) <1 s (\d+), 1-10 s (\d+), 10-60 s (\d+), >=60 s (\d+)", dg)
+            ev_c = re.search(r"atrasos em pacote JA concluido \(cursor < done, nao contados antes do P4\) <1 s (\d+), 1-10 s (\d+), 10-60 s (\d+), >=60 s (\d+)", dg)
+            if ev_g and ev_c:
+                item["eventos_tardios"] = {
+                    "faixas_s": ["<1", "1-10", "10-60", ">=60"],
+                    "pulos_guarda": [int(x) for x in ev_g.groups()],
+                    "atrasos_pacote_concluido": [int(x) for x in ev_c.groups()],
+                }
             l = re.search(r"INFO malha_decomposicao:.*", t)
             if l:
                 dc = decomp_linha(l.group(0))
@@ -126,12 +135,54 @@ def ab_bloco(base, pacote, commit, data):
                 })
     return out
 
+def aberturas(pacote, commit, data):
+    """P3 (#0179): uma medida por ABERTURA do fluxo (5 s / 22 cliques nas reaberturas do rig_p3; 8 s / 37 cliques nos boots).
+    Fica FORA de `medidas` (outra regua: rodadas curtas, para ver a distribuicao dos patamares entre aberturas)."""
+    N = {48000: 6, 96000: 12, 192000: 24}
+    out = []
+    def um(rot, origem, hz, n, af, tm):
+        try:
+            a = io.open(af, encoding="utf-8", errors="replace").read()
+            t = io.open(tm, encoding="utf-8", errors="replace").read()
+        except OSError:
+            return
+        tab = re.search(r"malha_tabela: (.*)", t)
+        if not tab:
+            return
+        kv = dict(re.findall(r"(\w+)=(\S+)", tab.group(1)))
+        fa = dict(re.findall(r"(\w+)=(\S+)", (re.search(r"abertura_fase: (.*)", a) or re.search(r"()", "")).group(1)))
+        pat = [[int(x), int(y), int(z)] for x, y, z in re.findall(r"(\d+)\.\.(\d+)\(n=(\d+)\)", (re.search(r"malha_cadeia: (.*)", t) or re.search(r"()", "")).group(1))]
+        perd = re.search(r"cliques perdidos: (\d+) no retorno direto, (\d+) pela cadeia", t)
+        off = lambda x, y: int(fa[x]) - int(fa[y]) if x in fa and y in fa else None
+        out.append({
+            "id": rot, "pacote": pacote, "commit": commit, "data": data, "origem": origem, "pasta": tm.rsplit("/", 1)[0],
+            "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "taxa_hz": hz, "n": N[hz], "guarda_us": 0, "abertura": n,
+            "cliques": int(float(kv["cliques"])), "direto": {"p50": int(kv["direto_p50"])},
+            "cadeia": {"p50": int(kv["cadeia_p50"]), "p99": int(kv["cadeia_p99"]), "max": int(kv["cadeia_max"])},
+            "patamares_cadeia": pat, "perdas": int(kv["perdas"]),
+            "cliques_perdidos_cadeia": int(perd.group(2)) if perd else 0,
+            "fase": {"mf_out_menos_cap_1o_evento": off("mf_out_ev1", "mf_cap_ev1"), "mf_out_menos_cap_campainha": off("mf_out_db", "mf_cap_db")},
+            "status": "indicio",
+        })
+    base = "out/testes/20261204-174617"
+    for hz in (96000, 192000, 48000):
+        for k in range(1, 31):
+            um(f"{pacote:04d}-reab-{hz // 1000}-{k:02d}", "reabertura (rig taxa, mesmo boot)", hz, k, f"{base}/rig_p3/t{hz}/a{k:02d}/resultado.txt", f"{base}/rig_p3/t{hz}/m{k:02d}/resultado.txt")
+    for b in range(1, 11):
+        d = f"{base}/p3_boots/b{b:02d}"
+        um(f"{pacote:04d}-boot-{b:02d}-abre48", "abertura do boot (48 kHz)", 48000, b, f"{d}/abertura_boot.txt", f"{d}/boot48/resultado.txt")
+        for hz in (96000, 192000, 48000):
+            um(f"{pacote:04d}-boot-{b:02d}-{hz // 1000}", "reabertura no boot", hz, b, f"{d}/t{hz}/resultado.txt", f"{d}/v{hz}/resultado.txt")
+    return out
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
 varre("out/testes/20261204-080039/rig_192u", 175, "0cb88c1", "2026-12-04", "out/testes/20261204-080039/rig_192u/v{hz}", regs, rep)
 # P1 (#0176): rodadas longas de 60 s (297 cliques) na guarda 0 e 125 us
 vivo("out/testes/20261204-152450/rig_p1", 176, "cf6eb81", "2026-12-04", regs)
+# P4 (#0179): o mesmo roteiro do P1, com os eventos do cursor tardio na DIAG
+vivo("out/testes/20261204-174617/rig_p4", 179, "1de9169", "2026-12-04", regs)
 # confirmado: ponto (taxa, guarda) estavel em DOIS pacotes, ou numa rodada longa (>= 250 cliques) estavel; senao indicio
 from collections import defaultdict
 pac = defaultdict(set)
@@ -152,6 +203,7 @@ out = {
     },
     "medidas": regs,
     "ab_bloco": ab_bloco("out/testes/20261204-160332/rig_p2", 178, "b2a9602", "2026-12-04"),
+    "aberturas": aberturas(179, "1de9169", "2026-12-04"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

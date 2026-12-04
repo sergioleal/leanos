@@ -1064,6 +1064,348 @@
         "escrita_ate_2o_retorno_us": 1749,
         "total_cadeia_us": 1750
       }
+    },
+    {
+      "id": "0179-96-0",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1241,
+        "p99": 1356
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500
+      },
+      "acrescimo": {
+        "p50": 133,
+        "p99": 373
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          2,
+          9,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1374,
+        "total_cadeia_us": 1375
+      }
+    },
+    {
+      "id": "0179-96-125",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1606,
+        "p99": 1721
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1751
+      },
+      "acrescimo": {
+        "p50": 144,
+        "p99": 259
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          3,
+          9,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1749,
+        "total_cadeia_us": 1750
+      }
+    },
+    {
+      "id": "0179-192-0",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1331,
+        "p99": 1455
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1501
+      },
+      "acrescimo": {
+        "p50": 150,
+        "p99": 279
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          4,
+          19,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 1,
+        "escrita_ate_2o_retorno_us": 1377,
+        "total_cadeia_us": 1499
+      }
+    },
+    {
+      "id": "0179-192-125",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1377,
+        "p99": 1476
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625
+      },
+      "acrescimo": {
+        "p50": 121,
+        "p99": 343
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          5,
+          19,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 67,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 1,
+        "escrita_ate_2o_retorno_us": 1499,
+        "total_cadeia_us": 1500
+      }
+    },
+    {
+      "id": "0179-48-0",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1710,
+        "p99": 1815
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1876
+      },
+      "acrescimo": {
+        "p50": 164,
+        "p99": 269
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          1,
+          5,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 83,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1753,
+        "total_cadeia_us": 1874
+      }
+    },
+    {
+      "id": "0179-48-125",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-174617/rig_p4/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1794,
+        "p99": 1898
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p99": 2000
+      },
+      "acrescimo": {
+        "p50": 123,
+        "p99": 311
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "eventos_tardios": {
+        "faixas_s": [
+          "<1",
+          "1-10",
+          "10-60",
+          ">=60"
+        ],
+        "pulos_guarda": [
+          1,
+          4,
+          0,
+          0
+        ],
+        "atrasos_pacote_concluido": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1875,
+        "total_cadeia_us": 1875
+      }
     }
   ],
   "ab_bloco": [
@@ -2841,6 +3183,5778 @@
       "underruns": 0,
       "perdas": 0,
       "estavel": true,
+      "status": "indicio"
+    }
+  ],
+  "aberturas": [
+    {
+      "id": "0179-reab-96-01",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m01",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          5
+        ],
+        [
+          1499,
+          1500,
+          15
+        ],
+        [
+          1625,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-02",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m02",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 22,
+      "direto": {
+        "p50": 1326
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1624,
+        "max": 1624
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          17
+        ],
+        [
+          1624,
+          1624,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-03",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m03",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 22,
+      "direto": {
+        "p50": 1387
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1498,
+          1500,
+          18
+        ],
+        [
+          1624,
+          1625,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-04",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m04",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1624,
+        "max": 1624
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1374,
+          1
+        ],
+        [
+          1499,
+          1501,
+          19
+        ],
+        [
+          1624,
+          1624,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-05",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m05",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 22,
+      "direto": {
+        "p50": 1409
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          8
+        ],
+        [
+          1624,
+          1625,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-06",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m06",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 22,
+      "direto": {
+        "p50": 1534
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1500,
+          1500,
+          1
+        ],
+        [
+          1624,
+          1626,
+          7
+        ],
+        [
+          1749,
+          1750,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-07",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m07",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 22,
+      "direto": {
+        "p50": 1419
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1501,
+          7
+        ],
+        [
+          1624,
+          1625,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-08",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m08",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 22,
+      "direto": {
+        "p50": 1450
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1749,
+        "max": 1749
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1499,
+          2
+        ],
+        [
+          1623,
+          1625,
+          18
+        ],
+        [
+          1749,
+          1749,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-09",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m09",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          1
+        ],
+        [
+          1499,
+          1500,
+          19
+        ],
+        [
+          1625,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-10",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m10",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          17
+        ],
+        [
+          1625,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-11",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m11",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 11,
+      "cliques": 22,
+      "direto": {
+        "p50": 1284
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          9
+        ],
+        [
+          1499,
+          1500,
+          13
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-12",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m12",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 12,
+      "cliques": 22,
+      "direto": {
+        "p50": 1345
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          2
+        ],
+        [
+          1499,
+          1500,
+          19
+        ],
+        [
+          1625,
+          1625,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-13",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m13",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 13,
+      "cliques": 22,
+      "direto": {
+        "p50": 1533
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          7
+        ],
+        [
+          1749,
+          1750,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-14",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m14",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 14,
+      "cliques": 22,
+      "direto": {
+        "p50": 1409
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          9
+        ],
+        [
+          1623,
+          1625,
+          13
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-15",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m15",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 15,
+      "cliques": 22,
+      "direto": {
+        "p50": 1387
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          18
+        ],
+        [
+          1624,
+          1625,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-16",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m16",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 16,
+      "cliques": 22,
+      "direto": {
+        "p50": 1408
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          7
+        ],
+        [
+          1624,
+          1625,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-17",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m17",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 17,
+      "cliques": 22,
+      "direto": {
+        "p50": 1451
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          2
+        ],
+        [
+          1623,
+          1625,
+          18
+        ],
+        [
+          1749,
+          1750,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-18",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m18",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 18,
+      "cliques": 22,
+      "direto": {
+        "p50": 1284
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          8
+        ],
+        [
+          1500,
+          1500,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-19",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m19",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 19,
+      "cliques": 22,
+      "direto": {
+        "p50": 1543
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          10
+        ],
+        [
+          1749,
+          1750,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-20",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m20",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 20,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1501,
+          17
+        ],
+        [
+          1624,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-21",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m21",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 21,
+      "cliques": 22,
+      "direto": {
+        "p50": 1408
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1500,
+          1500,
+          7
+        ],
+        [
+          1622,
+          1625,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-22",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m22",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 22,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          17
+        ],
+        [
+          1624,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-23",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m23",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 23,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          17
+        ],
+        [
+          1624,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-24",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m24",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 24,
+      "cliques": 22,
+      "direto": {
+        "p50": 1637
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          17
+        ],
+        [
+          1874,
+          1875,
+          3
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-25",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m25",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 25,
+      "cliques": 22,
+      "direto": {
+        "p50": 1418
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          9
+        ],
+        [
+          1624,
+          1625,
+          13
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-26",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m26",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 26,
+      "cliques": 22,
+      "direto": {
+        "p50": 1283
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          10
+        ],
+        [
+          1499,
+          1500,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-27",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m27",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 27,
+      "cliques": 22,
+      "direto": {
+        "p50": 1451
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1749,
+        "max": 1749
+      },
+      "patamares_cadeia": [
+        [
+          1500,
+          1500,
+          5
+        ],
+        [
+          1624,
+          1625,
+          16
+        ],
+        [
+          1749,
+          1749,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-28",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m28",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 28,
+      "cliques": 22,
+      "direto": {
+        "p50": 1326
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1624,
+        "max": 1624
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          17
+        ],
+        [
+          1624,
+          1624,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-29",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m29",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 29,
+      "cliques": 22,
+      "direto": {
+        "p50": 1533
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          8
+        ],
+        [
+          1749,
+          1750,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-96-30",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t96000/m30",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 30,
+      "cliques": 22,
+      "direto": {
+        "p50": 1201
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          3
+        ],
+        [
+          1374,
+          1375,
+          17
+        ],
+        [
+          1500,
+          1500,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-01",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m01",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 22,
+      "direto": {
+        "p50": 1195
+      },
+      "cadeia": {
+        "p50": 1251,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          11
+        ],
+        [
+          1374,
+          1375,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-02",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m02",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 22,
+      "direto": {
+        "p50": 1163
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          13
+        ],
+        [
+          1374,
+          1375,
+          9
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-03",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m03",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 22,
+      "direto": {
+        "p50": 1258
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1499,
+        "max": 1499
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1376,
+          21
+        ],
+        [
+          1499,
+          1499,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-04",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m04",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 22,
+      "direto": {
+        "p50": 1289
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1376,
+          14
+        ],
+        [
+          1499,
+          1500,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-05",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m05",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 22,
+      "direto": {
+        "p50": 1257
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          22
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 2
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-06",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m06",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 22,
+      "direto": {
+        "p50": 1199
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          11
+        ],
+        [
+          1374,
+          1375,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-07",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m07",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 22,
+      "direto": {
+        "p50": 1101
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1126,
+          1126,
+          2
+        ],
+        [
+          1250,
+          1251,
+          18
+        ],
+        [
+          1375,
+          1375,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-08",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m08",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 22,
+      "direto": {
+        "p50": 1195
+      },
+      "cadeia": {
+        "p50": 1374,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          10
+        ],
+        [
+          1374,
+          1375,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-09",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m09",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 22,
+      "direto": {
+        "p50": 1351
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          3
+        ],
+        [
+          1499,
+          1500,
+          18
+        ],
+        [
+          1625,
+          1625,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-10",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m10",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 22,
+      "direto": {
+        "p50": 1268
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1501,
+        "max": 1501
+      },
+      "patamares_cadeia": [
+        [
+          1251,
+          1251,
+          1
+        ],
+        [
+          1374,
+          1376,
+          17
+        ],
+        [
+          1499,
+          1501,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-11",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m11",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 11,
+      "cliques": 22,
+      "direto": {
+        "p50": 1383
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1501,
+          21
+        ],
+        [
+          1625,
+          1625,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-12",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m12",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 12,
+      "cliques": 22,
+      "direto": {
+        "p50": 1142
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1125,
+          1125,
+          1
+        ],
+        [
+          1249,
+          1251,
+          17
+        ],
+        [
+          1374,
+          1375,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-13",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m13",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 13,
+      "cliques": 22,
+      "direto": {
+        "p50": 1445
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          11
+        ],
+        [
+          1624,
+          1625,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-14",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m14",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 14,
+      "cliques": 22,
+      "direto": {
+        "p50": 1017
+      },
+      "cadeia": {
+        "p50": 1125,
+        "p99": 1250,
+        "max": 1250
+      },
+      "patamares_cadeia": [
+        [
+          1000,
+          1000,
+          1
+        ],
+        [
+          1124,
+          1126,
+          15
+        ],
+        [
+          1249,
+          1250,
+          6
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-15",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m15",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 15,
+      "cliques": 22,
+      "direto": {
+        "p50": 1195
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          11
+        ],
+        [
+          1374,
+          1375,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-16",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m16",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 16,
+      "cliques": 22,
+      "direto": {
+        "p50": 1470
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1626,
+        "max": 1626
+      },
+      "patamares_cadeia": [
+        [
+          1500,
+          1502,
+          8
+        ],
+        [
+          1624,
+          1626,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-17",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m17",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 17,
+      "cliques": 22,
+      "direto": {
+        "p50": 1345
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          8
+        ],
+        [
+          1499,
+          1500,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-18",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m18",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 18,
+      "cliques": 22,
+      "direto": {
+        "p50": 1195
+      },
+      "cadeia": {
+        "p50": 1374,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          10
+        ],
+        [
+          1374,
+          1375,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 2
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-19",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m19",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 19,
+      "cliques": 22,
+      "direto": {
+        "p50": 1289
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1501,
+        "max": 1501
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          13
+        ],
+        [
+          1499,
+          1501,
+          9
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-20",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m20",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 20,
+      "cliques": 22,
+      "direto": {
+        "p50": 1194
+      },
+      "cadeia": {
+        "p50": 1374,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          10
+        ],
+        [
+          1374,
+          1375,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-21",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m21",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 21,
+      "cliques": 22,
+      "direto": {
+        "p50": 1288
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1501,
+        "max": 1501
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          13
+        ],
+        [
+          1499,
+          1501,
+          9
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-22",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m22",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 22,
+      "cliques": 22,
+      "direto": {
+        "p50": 1267
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1250,
+          1250,
+          1
+        ],
+        [
+          1374,
+          1376,
+          15
+        ],
+        [
+          1499,
+          1500,
+          6
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-23",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m23",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 23,
+      "cliques": 22,
+      "direto": {
+        "p50": 1362
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1374,
+          1
+        ],
+        [
+          1499,
+          1500,
+          18
+        ],
+        [
+          1624,
+          1625,
+          3
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-24",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m24",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 24,
+      "cliques": 22,
+      "direto": {
+        "p50": 1290
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1501,
+        "max": 1501
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          14
+        ],
+        [
+          1499,
+          1501,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-25",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m25",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 25,
+      "cliques": 22,
+      "direto": {
+        "p50": 1195
+      },
+      "cadeia": {
+        "p50": 1251,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          11
+        ],
+        [
+          1374,
+          1375,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-26",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m26",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 26,
+      "cliques": 22,
+      "direto": {
+        "p50": 1289
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1376,
+          14
+        ],
+        [
+          1499,
+          1500,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-27",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m27",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 27,
+      "cliques": 22,
+      "direto": {
+        "p50": 1142
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1125,
+          1125,
+          1
+        ],
+        [
+          1249,
+          1250,
+          17
+        ],
+        [
+          1375,
+          1375,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-28",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m28",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 28,
+      "cliques": 22,
+      "direto": {
+        "p50": 1194
+      },
+      "cadeia": {
+        "p50": 1251,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          11
+        ],
+        [
+          1374,
+          1375,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-29",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m29",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 29,
+      "cliques": 22,
+      "direto": {
+        "p50": 1142
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1125,
+          1125,
+          1
+        ],
+        [
+          1249,
+          1250,
+          17
+        ],
+        [
+          1374,
+          1375,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-192-30",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t192000/m30",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 30,
+      "cliques": 22,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          10
+        ],
+        [
+          1499,
+          1500,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-01",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m01",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 22,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          14
+        ],
+        [
+          1874,
+          1875,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-02",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m02",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          10
+        ],
+        [
+          1749,
+          1750,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-03",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m03",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1876,
+        "max": 1876
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          16
+        ],
+        [
+          1874,
+          1876,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-04",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m04",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          11
+        ],
+        [
+          1874,
+          1875,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-05",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m05",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 22,
+      "direto": {
+        "p50": 1877
+      },
+      "cadeia": {
+        "p50": 2000,
+        "p99": 2125,
+        "max": 2125
+      },
+      "patamares_cadeia": [
+        [
+          1874,
+          1875,
+          2
+        ],
+        [
+          1999,
+          2000,
+          17
+        ],
+        [
+          2124,
+          2125,
+          3
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-06",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m06",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          6
+        ],
+        [
+          1874,
+          1875,
+          16
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-07",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m07",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 22,
+      "direto": {
+        "p50": 1544
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1876,
+        "max": 1876
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          6
+        ],
+        [
+          1749,
+          1750,
+          14
+        ],
+        [
+          1874,
+          1876,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-08",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m08",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 22,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          10
+        ],
+        [
+          1874,
+          1875,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-09",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m09",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1748,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          10
+        ],
+        [
+          1748,
+          1750,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-10",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m10",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1876,
+        "max": 1876
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          9
+        ],
+        [
+          1874,
+          1876,
+          13
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-11",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m11",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 11,
+      "cliques": 22,
+      "direto": {
+        "p50": 1544
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          3
+        ],
+        [
+          1749,
+          1750,
+          18
+        ],
+        [
+          1875,
+          1875,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-12",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m12",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 12,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          6
+        ],
+        [
+          1874,
+          1875,
+          16
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-13",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m13",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 13,
+      "cliques": 22,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          15
+        ],
+        [
+          1873,
+          1875,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-14",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m14",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 14,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          14
+        ],
+        [
+          1874,
+          1875,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-15",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m15",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 15,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1874,
+        "max": 1874
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          19
+        ],
+        [
+          1874,
+          1874,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-16",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m16",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 16,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          3
+        ],
+        [
+          1748,
+          1750,
+          17
+        ],
+        [
+          1875,
+          1875,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-17",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m17",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 17,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          6
+        ],
+        [
+          1749,
+          1750,
+          16
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-18",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m18",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 18,
+      "cliques": 22,
+      "direto": {
+        "p50": 1626
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1874,
+        "max": 1874
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1624,
+          2
+        ],
+        [
+          1749,
+          1750,
+          19
+        ],
+        [
+          1874,
+          1874,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-19",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m19",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 19,
+      "cliques": 22,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          6
+        ],
+        [
+          1874,
+          1875,
+          16
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-20",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m20",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 20,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          10
+        ],
+        [
+          1749,
+          1750,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-21",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m21",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 21,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1624,
+          2
+        ],
+        [
+          1749,
+          1750,
+          16
+        ],
+        [
+          1874,
+          1875,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-22",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m22",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 22,
+      "cliques": 12,
+      "direto": {
+        "p50": 1419
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1749,
+        "max": 1749
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1499,
+          2
+        ],
+        [
+          1623,
+          1625,
+          8
+        ],
+        [
+          1748,
+          1749,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 10,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-23",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m23",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 23,
+      "cliques": 22,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          15
+        ],
+        [
+          1874,
+          1875,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-24",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m24",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 24,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          19
+        ],
+        [
+          1875,
+          1875,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-25",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m25",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 25,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          18
+        ],
+        [
+          1874,
+          1875,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-26",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m26",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 26,
+      "cliques": 22,
+      "direto": {
+        "p50": 1524
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          8
+        ],
+        [
+          1749,
+          1750,
+          14
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-27",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m27",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 27,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          14
+        ],
+        [
+          1749,
+          1750,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-28",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m28",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 28,
+      "cliques": 22,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          16
+        ],
+        [
+          1874,
+          1875,
+          4
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-29",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m29",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 29,
+      "cliques": 22,
+      "direto": {
+        "p50": 1606
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          1
+        ],
+        [
+          1749,
+          1750,
+          20
+        ],
+        [
+          1875,
+          1875,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-reab-48-30",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura (rig taxa, mesmo boot)",
+      "pasta": "out/testes/20261204-174617/rig_p3/t48000/m30",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 30,
+      "cliques": 22,
+      "direto": {
+        "p50": 1523
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          14
+        ],
+        [
+          1749,
+          1750,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-01-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b01/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 37,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1876,
+        "max": 1876
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          30
+        ],
+        [
+          1874,
+          1876,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-01-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b01/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 37,
+      "direto": {
+        "p50": 1242
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          3
+        ],
+        [
+          1374,
+          1376,
+          23
+        ],
+        [
+          1499,
+          1500,
+          11
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-01-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b01/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 37,
+      "direto": {
+        "p50": 1163
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p99": 1375,
+        "max": 1375
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          19
+        ],
+        [
+          1374,
+          1375,
+          18
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-01-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b01/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 1,
+      "cliques": 37,
+      "direto": {
+        "p50": 1565
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          6
+        ],
+        [
+          1749,
+          1750,
+          28
+        ],
+        [
+          1875,
+          1875,
+          3
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-02-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b02/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 24,
+      "direto": {
+        "p50": 1440
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          24
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 13,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-02-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b02/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 37,
+      "direto": {
+        "p50": 1200
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          6
+        ],
+        [
+          1374,
+          1376,
+          30
+        ],
+        [
+          1500,
+          1500,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-02-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b02/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 37,
+      "direto": {
+        "p50": 1424
+      },
+      "cadeia": {
+        "p50": 1501,
+        "p99": 1626,
+        "max": 1626
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          1
+        ],
+        [
+          1499,
+          1501,
+          18
+        ],
+        [
+          1624,
+          1626,
+          18
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-02-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b02/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 2,
+      "cliques": 37,
+      "direto": {
+        "p50": 1669
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          15
+        ],
+        [
+          1873,
+          1875,
+          22
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-03-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b03/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 27,
+      "direto": {
+        "p50": 1440
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1499,
+          1
+        ],
+        [
+          1624,
+          1625,
+          26
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 10,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-03-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b03/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 37,
+      "direto": {
+        "p50": 1471
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1501,
+          6
+        ],
+        [
+          1624,
+          1625,
+          24
+        ],
+        [
+          1749,
+          1750,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-03-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b03/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 37,
+      "direto": {
+        "p50": 1476
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1626,
+        "max": 1626
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1501,
+          11
+        ],
+        [
+          1624,
+          1626,
+          26
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-03-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b03/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 3,
+      "cliques": 37,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1624,
+          2
+        ],
+        [
+          1749,
+          1750,
+          27
+        ],
+        [
+          1874,
+          1875,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-04-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b04/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 37,
+      "direto": {
+        "p50": 1669
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          18
+        ],
+        [
+          1874,
+          1875,
+          19
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-04-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b04/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 37,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1376,
+          11
+        ],
+        [
+          1499,
+          1500,
+          26
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-04-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b04/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 37,
+      "direto": {
+        "p50": 1262
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1250,
+          1250,
+          2
+        ],
+        [
+          1372,
+          1376,
+          32
+        ],
+        [
+          1499,
+          1500,
+          3
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-04-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b04/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 4,
+      "cliques": 37,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 2125,
+        "max": 2125
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          19
+        ],
+        [
+          1875,
+          1875,
+          2
+        ],
+        [
+          1999,
+          2000,
+          7
+        ],
+        [
+          2124,
+          2125,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-05-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b05/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 35,
+      "direto": {
+        "p50": 1522
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          30
+        ],
+        [
+          1750,
+          1750,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 2,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-05-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b05/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 37,
+      "direto": {
+        "p50": 1325
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          9
+        ],
+        [
+          1499,
+          1500,
+          26
+        ],
+        [
+          1625,
+          1625,
+          2
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-05-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b05/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 37,
+      "direto": {
+        "p50": 1225
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1376,
+        "max": 1376
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1251,
+          11
+        ],
+        [
+          1374,
+          1376,
+          26
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-05-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b05/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 5,
+      "cliques": 37,
+      "direto": {
+        "p50": 1669
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          18
+        ],
+        [
+          1874,
+          1875,
+          19
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-06-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b06/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 37,
+      "direto": {
+        "p50": 1628
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          30
+        ],
+        [
+          1874,
+          1875,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-06-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b06/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 37,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1876,
+        "max": 1876
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1624,
+          1
+        ],
+        [
+          1748,
+          1750,
+          21
+        ],
+        [
+          1874,
+          1876,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-06-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b06/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 37,
+      "direto": {
+        "p50": 1423
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1626,
+        "max": 1626
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          1
+        ],
+        [
+          1499,
+          1501,
+          17
+        ],
+        [
+          1624,
+          1626,
+          19
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-06-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b06/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 6,
+      "cliques": 28,
+      "direto": {
+        "p50": 1460
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1500,
+          1500,
+          2
+        ],
+        [
+          1624,
+          1625,
+          21
+        ],
+        [
+          1749,
+          1750,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 9,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-07-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b07/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 37,
+      "direto": {
+        "p50": 1689
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          19
+        ],
+        [
+          1874,
+          1875,
+          18
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-07-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b07/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 37,
+      "direto": {
+        "p50": 1398
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          1
+        ],
+        [
+          1499,
+          1501,
+          24
+        ],
+        [
+          1624,
+          1625,
+          12
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-07-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b07/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 37,
+      "direto": {
+        "p50": 1383
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1375,
+          1375,
+          2
+        ],
+        [
+          1499,
+          1501,
+          29
+        ],
+        [
+          1624,
+          1625,
+          6
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-07-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b07/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 7,
+      "cliques": 37,
+      "direto": {
+        "p50": 1647
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          30
+        ],
+        [
+          1874,
+          1875,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-08-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b08/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 37,
+      "direto": {
+        "p50": 1689
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          15
+        ],
+        [
+          1873,
+          1875,
+          22
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-08-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b08/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 37,
+      "direto": {
+        "p50": 1512
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1751,
+        "max": 1751
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          2
+        ],
+        [
+          1624,
+          1626,
+          27
+        ],
+        [
+          1749,
+          1751,
+          8
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-08-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b08/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 37,
+      "direto": {
+        "p50": 1227
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p99": 1500,
+        "max": 1500
+      },
+      "patamares_cadeia": [
+        [
+          1249,
+          1250,
+          10
+        ],
+        [
+          1374,
+          1376,
+          26
+        ],
+        [
+          1500,
+          1500,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-08-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b08/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 8,
+      "cliques": 37,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          28
+        ],
+        [
+          1874,
+          1875,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-09-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b09/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 37,
+      "direto": {
+        "p50": 1648
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          28
+        ],
+        [
+          1874,
+          1875,
+          7
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-09-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b09/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 37,
+      "direto": {
+        "p50": 1450
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1750,
+        "max": 1750
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          8
+        ],
+        [
+          1624,
+          1626,
+          28
+        ],
+        [
+          1750,
+          1750,
+          1
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-09-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b09/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 37,
+      "direto": {
+        "p50": 1424
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1626,
+        "max": 1626
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          22
+        ],
+        [
+          1624,
+          1626,
+          15
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 6,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-09-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b09/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 9,
+      "cliques": 37,
+      "direto": {
+        "p50": 1586
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1624,
+          1625,
+          4
+        ],
+        [
+          1749,
+          1750,
+          27
+        ],
+        [
+          1874,
+          1875,
+          6
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 0
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-10-abre48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "abertura do boot (48 kHz)",
+      "pasta": "out/testes/20261204-174617/p3_boots/b10/boot48",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 37,
+      "direto": {
+        "p50": 1627
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1625,
+          1625,
+          2
+        ],
+        [
+          1749,
+          1750,
+          30
+        ],
+        [
+          1874,
+          1875,
+          5
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 3,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-10-96",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b10/v96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 37,
+      "direto": {
+        "p50": 1451
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "patamares_cadeia": [
+        [
+          1499,
+          1500,
+          7
+        ],
+        [
+          1623,
+          1625,
+          30
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 2,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-10-192",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b10/v192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 37,
+      "direto": {
+        "p50": 1362
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1501,
+        "max": 1501
+      },
+      "patamares_cadeia": [
+        [
+          1374,
+          1375,
+          5
+        ],
+        [
+          1499,
+          1501,
+          32
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 0,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 5,
+        "mf_out_menos_cap_campainha": 1
+      },
+      "status": "indicio"
+    },
+    {
+      "id": "0179-boot-10-48",
+      "pacote": 179,
+      "commit": "1de9169",
+      "data": "2026-12-04",
+      "origem": "reabertura no boot",
+      "pasta": "out/testes/20261204-174617/p3_boots/b10/v48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "abertura": 10,
+      "cliques": 35,
+      "direto": {
+        "p50": 1690
+      },
+      "cadeia": {
+        "p50": 1874,
+        "p99": 1875,
+        "max": 1875
+      },
+      "patamares_cadeia": [
+        [
+          1749,
+          1750,
+          14
+        ],
+        [
+          1874,
+          1875,
+          21
+        ]
+      ],
+      "perdas": 0,
+      "cliques_perdidos_cadeia": 2,
+      "fase": {
+        "mf_out_menos_cap_1o_evento": 1,
+        "mf_out_menos_cap_campainha": 0
+      },
       "status": "indicio"
     }
   ]
