@@ -107,8 +107,41 @@ static RD_N: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(
 /// (docs/DSP_BLOCO_VARIAVEL.md). Uma leitura pode juntar mais de um pacote se o laco atrasou.
 static RD_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomic::AtomicU64::new(0) }; 64];
 
+/// `bloco=fixo|var|ab` (P2, docs/DSP_BLOCO_VARIAVEL.md): 0 = S1, bloco fixo de `blk()` quadros (espera o bloco fechar); 1 = S2, bloco VARIAVEL:
+/// processa tudo o que a captura entregou (o N efetivo do pacote, ou mais de um pacote se o laco atrasou), ate `VMAX` quadros por chamada.
+/// O motor e o MESMO nos dois (o laco do `pump` com o tamanho como parametro); `ab` alterna S1/S2 dentro da mesma abertura do fluxo (varre).
+static BLOCO: AtomicUsize = AtomicUsize::new(0);
+/// Maior bloco do modo variavel (quadros): os buffers do laco sao pre-alocados para isso (sem alocacao no caminho critico).
+const VMAX: usize = 512;
+/// Quadros por bloco EXECUTADO no laco (indice = quadros, 63 = 63 ou mais), desde o dreno: a distribuicao dos blocos do DSP (item 10).
+static BL_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomic::AtomicU64::new(0) }; 64];
+
 fn blk() -> usize {
     BLK.load(Ordering::Relaxed)
+}
+/// Distribuicao de um histograma de quadros (`quadros:contagem`, so os nao nulos); N/A se vazio.
+fn dist_txt(h: &[core::sync::atomic::AtomicU64; 64]) -> String {
+    let mut d = String::new();
+    for (q, c) in h.iter().enumerate() {
+        let c = c.load(Ordering::Relaxed);
+        if c > 0 {
+            d.push_str(&format!("{}{q}{}:{c}", if d.is_empty() { "" } else { " " }, if q == 63 { "+" } else { "" }));
+        }
+    }
+    if d.is_empty() { String::from("N/A") } else { d }
+}
+fn zera_dist(h: &[core::sync::atomic::AtomicU64; 64]) {
+    for c in h.iter() {
+        c.store(0, Ordering::Relaxed);
+    }
+}
+/// So com `cadeia=vazia|ganho`: os plugins da cadeia do pacote ainda sao de bloco fixo (itens 7/13 adiados), entao fora disso o S2 nao liga.
+fn bloco_var() -> bool {
+    BLOCO.load(Ordering::Relaxed) == 1 && CADEIA.load(Ordering::Relaxed) != 0
+}
+/// Capacidade dos buffers do laco (quadros): o maior entre o bloco fixo e o maior bloco variavel.
+fn cap() -> usize {
+    blk().max(VMAX)
 }
 const RATE: f32 = 48000.0;
 /// Taxa do fluxo em uso (Hz), lida do kernel no inicio (`audio_info`); 48 kHz sem aparelho. So para converter quadros em tempo nos relatorios
@@ -450,6 +483,8 @@ struct Rig {
     wr: Vec<i32>,
     o_new: Vec<f32>,
     o_old: Vec<f32>,
+    /// bloco de entrada do laco (pre-alocado, `cap()` quadros): antes era um Vec novo por bloco
+    xb: Vec<f32>,
     // estatisticas (janela de ~1 s)
     f: u64,
     work: u64,
@@ -483,6 +518,8 @@ struct Rig {
     click_left: usize,
     /// Quadros de silencio antes do inicio do clique no 1o bloco (fase aleatoria 0..N-1: o clique cai em pontos diferentes do bloco).
     click_skip: usize,
+    /// tamanho do bloco em que o clique apareceu (o `open_k0` e a posicao nele): no log vai `open_n - open_k0` = quadros ate o fim do bloco
+    open_n: usize,
     click_rng: u32,
     click_next_ms: u64,
     click_mark: bool,
@@ -529,14 +566,16 @@ impl Rig {
             master: Gain::new(RATE, 0.0, 10.0),
             mbuf: [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 32],
             last_midi: String::new(),
-            inq: Vec::with_capacity(blk() * 8),
+            // pre-alocados no tamanho maximo: o laco nao aloca (a fila de entrada tem teto de 64 blocos; os buffers cobrem o bloco variavel)
+            inq: Vec::with_capacity(blk() * 64 + VMAX),
             inq_max: 0,
             degraus: Vec::new(),
             t_laco: 0,
             rd: vec![0; 2 * 512],
-            wr: vec![0; 2 * blk()],
-            o_new: vec![0.0; blk()],
-            o_old: vec![0.0; blk()],
+            wr: vec![0; 2 * cap()],
+            o_new: vec![0.0; cap()],
+            o_old: vec![0.0; cap()],
+            xb: vec![0.0; cap()],
             f: tick_freq(),
             work: 0,
             worst: 0,
@@ -561,6 +600,7 @@ impl Rig {
             gate_cool: 0,
             click_left: 0,
             click_skip: 0,
+            open_n: 0,
             click_rng: 0x2545_F491,
             click_next_ms: 0,
             click_mark: false,
@@ -748,19 +788,21 @@ impl Rig {
         }
     }
 
+    /// Processa `x` (o bloco: `blk()` quadros no fixo, o N recebido no variavel) para `o_new[..x.len()]`.
     fn process_block(&mut self, x: &[f32]) {
         let t0 = ticks();
+        let n = x.len();
         let Some(b) = self.boards.get_mut(self.cur).and_then(|b| b.as_mut()) else {
-            self.o_new.fill(0.0);
+            self.o_new[..n].fill(0.0);
             return;
         };
-        b.process(x, &mut self.o_new);
+        b.process(x, &mut self.o_new[..n]);
         if let (Some(p), true) = (self.prev, self.fade_left > 0) {
             if let Some(ob) = self.boards[p].as_mut() {
-                ob.process(x, &mut self.o_old);
+                ob.process(x, &mut self.o_old[..n]);
                 let done = fade_blocks() - self.fade_left;
-                for k in 0..blk() {
-                    let t = (done * blk() + k) as f32 / (fade_blocks() * blk()) as f32;
+                for k in 0..n {
+                    let t = ((done * blk() + k) as f32 / (fade_blocks() * blk()) as f32).min(1.0);
                     self.o_new[k] = self.o_old[k] * (1.0 - t) + self.o_new[k] * t;
                 }
             }
@@ -777,7 +819,7 @@ impl Rig {
         self.tot_worst = self.tot_worst.max(dt);
         self.tot_blocks += 1;
         self.hist.add(dt, self.f);
-        if dt.saturating_mul(hz() as u64) > (blk() as u64).saturating_mul(self.f) {
+        if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
             self.viol += 1;
         }
     }
@@ -844,7 +886,7 @@ impl App for Rig {
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
         self.wr.fill(0);
         for _ in 0..PRIME.load(Ordering::Relaxed) {
-            ulib::audio_write(&self.wr);
+            ulib::audio_write(&self.wr[..2 * blk()]);
         }
         print!("\x0c");
         self.drena_entrada();
@@ -915,9 +957,8 @@ impl Rig {
         }
         self.inq.clear();
         self.inq_max = 0; // o acumulo reportado passa a ser so o do laco (o de antes do dreno foi descartado)
-        for h in RD_HIST.iter() {
-            h.store(0, Ordering::Relaxed);
-        }
+        zera_dist(&RD_HIST);
+        zera_dist(&BL_HIST);
     }
 
     /// Sem entrada USB: gera o sinal de demonstracao no ritmo de 48 kHz (para testar o rig sem a Quantum).
@@ -987,48 +1028,59 @@ impl Rig {
                 self.degraus.push(((ulib::uptime_ms() - self.t_laco) as u32, self.inq_max as u32));
             }
         }
-        // Blocos completos: cadeia -> saida.
-        while self.inq.len() >= blk() {
-            let mut x: Vec<f32> = self.inq.drain(..blk()).collect();
+        // Blocos: cadeia -> saida. S1 (fixo): so blocos completos de `blk()` quadros. S2 (variavel, `bloco=var`): processa o que chegou
+        // (ate VMAX quadros por chamada), sem esperar o bloco fechar. Mesmo laco nos dois: so o tamanho `n` muda (docs/DSP_BLOCO_VARIAVEL.md).
+        let var = bloco_var();
+        let minimo = if var { 1 } else { blk() };
+        while self.inq.len() >= minimo {
+            let n = if var { self.inq.len().min(VMAX) } else { blk() };
+            BL_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
+            // bloco de entrada no buffer pre-alocado (o drain de um Vec nao aloca: so desloca o resto)
+            let mut x = core::mem::take(&mut self.xb);
+            x[..n].copy_from_slice(&self.inq[..n]);
+            self.inq.drain(..n);
             // porta do modo MALHA: abre no bloco em que o clique aparece na entrada (antes do ganho) e fica ~2 ms aberta; depois 150 ms fechada
             let mut gate_pass = true;
             if self.gate {
-                let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+                // contadores da porta em QUADROS (nao em blocos), para valer com bloco variavel; no fixo da o mesmo numero de blocos de antes
+                let pk = x[..n].iter().fold(0f32, |a, v| a.max(v.abs()));
                 if self.gate_cool > 0 {
-                    self.gate_cool -= 1;
+                    self.gate_cool = self.gate_cool.saturating_sub(n);
                     gate_pass = false;
                 } else if self.gate_open > 0 {
-                    self.gate_open -= 1;
+                    self.gate_open = self.gate_open.saturating_sub(n);
                     if self.gate_open == 0 {
-                        self.gate_cool = 7200 / blk() + 1;
+                        self.gate_cool = 7201;
                     }
                 } else if pk > 0.0072 {
-                    self.gate_open = (96 + blk() - 1) / blk();
+                    self.gate_open = 96;
                     self.open_us = ticks() * 1_000_000 / self.f;
-                    self.open_k0 = x.iter().position(|v| v.abs() > 0.0072).unwrap_or(0);
+                    self.open_k0 = x[..n].iter().position(|v| v.abs() > 0.0072).unwrap_or(0);
+                    self.open_n = n;
                     self.after_us = 0;
                 } else {
                     gate_pass = false;
                 }
             }
             WD_WHERE.store(12, Ordering::Relaxed);
-            self.in_gain.process(&mut x);
-            self.process_block(&x);
+            self.in_gain.process(&mut x[..n]);
+            self.process_block(&x[..n]);
+            self.xb = x;
             WD_WHERE.store(13, Ordering::Relaxed);
-            self.master.process(&mut self.o_new);
+            self.master.process(&mut self.o_new[..n]);
             if self.open_us != 0 && self.after_us == 0 {
                 self.after_us = ticks() * 1_000_000 / self.f;
             }
-            for k in 0..blk() {
+            for k in 0..n {
                 let a = self.o_new[k].abs();
                 self.pre_peak = self.pre_peak.max(a);
                 self.clip += (a > 1.0) as u64;
             }
-            self.out_samples += blk() as u64;
+            self.out_samples += n as u64;
             if self.mute || !gate_pass {
-                self.o_new.fill(0.0);
+                self.o_new[..n].fill(0.0);
             }
-            for k in 0..blk() {
+            for k in 0..n {
                 let v = to_i24(self.o_new[k]);
                 self.peak_out = self.peak_out.max(self.o_new[k].abs());
                 self.wr[2 * k] = v;
@@ -1041,10 +1093,10 @@ impl Rig {
                     self.click_left = 48;
                     self.click_mark = true;
                     self.click_rng = self.click_rng.wrapping_mul(1664525).wrapping_add(1013904223);
-                    self.click_skip = (self.click_rng >> 8) as usize % blk();
+                    self.click_skip = (self.click_rng >> 8) as usize % n;
                     self.click_next_ms = now + 200;
                 }
-                for k in 0..blk() {
+                for k in 0..n {
                     if k < self.click_skip {
                         continue;
                     }
@@ -1056,12 +1108,12 @@ impl Rig {
                 }
             }
             // Sem interface de audio nao ha para onde escrever: so mostra o custo e os medidores.
-            if self.has_input && ulib::audio_write(&self.wr) < blk() {
+            if self.has_input && ulib::audio_write(&self.wr[..2 * n]) < n {
                 self.lost_out += 1;
             }
             if self.open_us != 0 {
                 if self.click_log.len() < 4096 {
-                    self.click_log.push((self.open_us, self.after_us.max(self.open_us), ticks() * 1_000_000 / self.f, self.open_k0 as u32));
+                    self.click_log.push((self.open_us, self.after_us.max(self.open_us), ticks() * 1_000_000 / self.f, (self.open_n.saturating_sub(self.open_k0)) as u32));
                 }
                 self.open_us = 0;
             }
@@ -2149,7 +2201,9 @@ struct Decomp {
     total: Vec<u32>,
 }
 
-fn decompor(pairs: &str, log: &[(u64, u64, u64, u32)], n: usize) -> Decomp {
+/// `log`: (abriu, depois da cadeia, escrita, quadros do clique ate o fim do bloco). O ultimo campo ja vem com o tamanho do bloco em que o
+/// clique entrou, para valer tambem com bloco variavel.
+fn decompor(pairs: &str, log: &[(u64, u64, u64, u32)]) -> Decomp {
     let mut d = Decomp::default();
     for par in pairs.split(';').filter(|p| !p.is_empty()) {
         let mut it = par.split(',');
@@ -2160,9 +2214,9 @@ fn decompor(pairs: &str, log: &[(u64, u64, u64, u32)], n: usize) -> Decomp {
             continue;
         }
         // o rig que viu o 1o retorno logo depois do instante do kernel (0..20 ms)
-        let Some(&(o, af, w, k0)) = log.iter().find(|&&(o, _, _, _)| o + 300 >= tabs && o < tabs + 20_000) else { continue };
+        let Some(&(o, af, w, resto)) = log.iter().find(|&&(o, _, _, _)| o + 300 >= tabs && o < tabs + 20_000) else { continue };
         let pick = (o as i64 - tabs as i64).max(0) as u32;
-        let coleta = ((n as u32).saturating_sub(k0)) * 1_000_000 / hz() as u32;
+        let coleta = resto * 1_000_000 / hz() as u32;
         d.pick.push(pick);
         d.coleta.push(coleta);
         d.sw.push(pick.saturating_sub(coleta));
@@ -2234,7 +2288,7 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
     res.info("malha_direto", &format!("round trip DIRETO medido (escrita -> 1o retorno; com a fila de saida do rig ligado): {}", serie_txt(&t1)));
     res.info("malha_cadeia", &format!("round trip PELA CADEIA medido (1o retorno -> clique que voltou depois de captura, cadeia, saida e malha): {}", serie_txt(&t2)));
     res.info("malha_acrescimo", &format!("ACRESCIMO medido da cadeia (T_cadeia - T_direto, por clique): {}", serie_txt(&acr)));
-    let dec = decompor(pairs, log, blk());
+    let dec = decompor(pairs, log);
     res.info("malha_decomposicao", &decomp_txt(&dec));
     let med_acr = if acr.is_empty() {
         0
@@ -2312,6 +2366,8 @@ struct PassoLead {
     trans: usize,
     dec: Decomp,
     fila: String,
+    /// 0 = bloco fixo (S1), 1 = bloco variavel (S2)
+    bm: usize,
 }
 
 /// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
@@ -2321,7 +2377,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
     let n = blk() as u64;
     let janela_us = n * 1_000_000 / hz() as u64;
-    let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125).max(125);
+    // `ini=0` (com `min=0`) roda SO a guarda 0 (o P2 mede cada guarda em separado); antes o inicio tinha piso de 125 us
+    let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125);
     let passo = get("passo=", 125).max(125);
     let seg = get("seg=", 6).clamp(3, 30);
     // `min=0` inclui a GUARDA 0 (modo tardio com 0 pacote de guarda: o kernel aceita LATE_FLAG com lead 0)
@@ -2330,7 +2387,17 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let mut ib = vec![0u8; 2048];
     let mut out: Vec<PassoLead> = Vec::new();
     let mut lat = ini;
+    // `bloco=ab`: cada lead roda `rodadas=` pares fixo/variavel (S1, S2, S1, S2...) na MESMA abertura do fluxo; senao, um passo no modo escolhido
+    let ab = BLOCO.load(Ordering::Relaxed) == 2;
+    let rodadas = get("rodadas=", 2).clamp(1, 8) as usize;
+    let plano: Vec<usize> = if ab { (0..2 * rodadas).map(|i| i % 2).collect() } else { vec![BLOCO.load(Ordering::Relaxed).min(1)] };
     while lat >= minimo {
+      let mut falhou = false;
+      for &bm in plano.iter() {
+        BLOCO.store(bm, Ordering::Relaxed);
+        let tag = if !ab && bm == 0 { String::new() } else { format!(" bloco {}", if bm == 1 { "var" } else { "fixo" }) };
+        zera_dist(&BL_HIST);
+        zera_dist(&RD_HIST);
         // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
         let passo_t0 = ulib::uptime_ms();
         WD_T3.store(passo_t0 as usize, Ordering::Relaxed);
@@ -2425,7 +2492,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let perdas = rig.lost_in as u64 + rig.lost_out as u64;
         let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5;
         let texto = format!(
-            "lead {lat} us (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms => {}",
+            "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms => {}",
             t2.len(),
             pr(&t1, 0.0),
             pr(&t1, 0.5),
@@ -2446,17 +2513,18 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             ulib::uptime_ms().saturating_sub(passo_t0),
             if ok { "ESTAVEL" } else { "INSTAVEL" }
         );
-        let dec = decompor(&pares, &rig.click_log, n as usize);
+        let dec = decompor(&pares, &rig.click_log);
         let dtxt = decomp_txt(&dec);
         let acum = format!(
-            "lead {lat} us: acumulo na entrada do rig: herdado {} us (descartado no rearme {} us), maior durante o passo {} us (1 bloco = {} us; acima disso o rig esta atrasado e vira latencia)",
+            "lead {lat} us{tag}: acumulo na entrada do rig: herdado {} us (descartado no rearme {} us), maior durante o passo {} us (1 bloco = {} us; acima disso o rig esta atrasado e vira latencia)",
             herdado * 1_000_000 / hz(),
             desc * 1_000_000 / hz(),
             rig.inq_max * 1_000_000 / hz(),
             blk() * 1_000_000 / hz()
         );
         res.info("varre", &texto);
-        res.info("varre_decomp", &format!("lead {lat} us: {dtxt}; fila de saida (us, na escrita): {fila}"));
+        res.info("varre_decomp", &format!("lead {lat} us{tag}: {dtxt}; fila de saida (us, na escrita): {fila}"));
+        res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         parcial.push_str(&format!("{texto}
 {dtxt}; fila {fila}
@@ -2465,10 +2533,11 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let _ = ulib::fs::write(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
         println!("{texto}
   {dtxt}; fila {fila}");
-        let p = PassoLead { lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
-        let stop = !ok && !extra.iter().any(|a| a == "continua");
+        let p = PassoLead { bm, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
+        falhou |= !ok;
         out.push(p);
-        if stop {
+      }
+        if falhou && !extra.iter().any(|a| a == "continua") {
             break;
         }
         if lat < passo {
@@ -2523,6 +2592,39 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         );
         let _ = pk;
         res.info("varre_evitavel", &format!("sondagem da fila de saida no piso: {}; o lead minimo estavel ({} us) vs 1 pacote (125 us) e o que ainda se pode espremer", p.fila, p.lat));
+    }
+    if ab {
+        // resumo A/B por lead: medianas dos passos fixo x variavel (cada passo ja e um p50 de cliques); diferenca = var - fixo
+        let mut leads: Vec<u64> = out.iter().map(|p| p.lat).collect();
+        leads.dedup();
+        // o resumo A/B vai tambem para <pasta>/ab.txt: o resultado.txt da varredura A/B passa dos 16 KB que o `grep` do sh le
+        let mut abtxt = String::new();
+        for l in leads {
+            let med = |bm: usize, f: &dyn Fn(&PassoLead) -> u32| {
+                let mut v: Vec<u32> = out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok).map(|p| f(p)).collect();
+                v.sort_unstable();
+                if v.is_empty() { None } else { Some(v[v.len() / 2]) }
+            };
+            let txt = |o: Option<u32>| o.map_or(String::from("N/A"), |x| x.to_string());
+            let dif = |a: Option<u32>, b: Option<u32>| match (a, b) { (Some(a), Some(b)) => format!("{:+}", b as i64 - a as i64), _ => String::from("N/A") };
+            let (c0, c1) = (med(0, &|p| p.t2_p50), med(1, &|p| p.t2_p50));
+            let (a0, a1) = (med(0, &|p| p.acr_p50), med(1, &|p| p.acr_p50));
+            let (d0, d1) = (med(0, &|p| p.t1_p50), med(1, &|p| p.t1_p50));
+            let est = |bm: usize| format!("{}/{}", out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok).count(), out.iter().filter(|p| p.lat == l && p.bm == bm).count());
+            res.info(
+                "varre_ab",
+                &format!(
+                    "lead {l} us N={n}: fixo (S1) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; variavel (S2) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; S2 - S1: cadeia {} us, acrescimo {} us",
+                    txt(c0), txt(a0), txt(d0), est(0), txt(c1), txt(a1), txt(d1), est(1), dif(c0, c1), dif(a0, a1)
+                ),
+            );
+            if let Some(l) = res.lines.last() {
+                abtxt.push_str(l);
+                abtxt.push_str("\n");
+            }
+        }
+        let _ = ulib::fs::write(&join(out_dir, "ab.txt"), abtxt.as_bytes());
+        BLOCO.store(2, Ordering::Relaxed);
     }
     res.check("varre_piso_achado", piso.is_some(), &format!("nenhum passo estavel a partir de {ini} us: o ponto de partida ja falha"));
     out
@@ -2647,7 +2749,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / hz() as u64) / 125 + 1) * 125);
         let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
         let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
-        WD_SECS.store((ini / passo + 2) as usize * (seg as usize + 3) + 30, Ordering::Relaxed);
+        let sub = if BLOCO.load(Ordering::Relaxed) == 2 { 2 * extra.iter().find_map(|a| a.strip_prefix("rodadas=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(2).clamp(1, 8) } else { 1 };
+        WD_SECS.store((ini / passo + 2) as usize * sub * (seg as usize + 3) + 30, Ordering::Relaxed);
         WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         WD_PHASE.store(3, Ordering::Relaxed);
         let modo = if dir != "/pb" { "passa" } else if RIG_ALT.load(Ordering::Relaxed) == 1 { "pb-nam" } else { "pb" };
@@ -2809,6 +2912,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             }
         }
         res.info("leituras_dist", &format!("quadros por leitura da captura desde o dreno (quadros:leituras): {}", if d.is_empty() { String::from("N/A") } else { d }));
+        res.info("blocos_dist", &format!("bloco {}: quadros por bloco EXECUTADO pela cadeia desde o dreno (quadros:blocos): {}", if bloco_var() { "VARIAVEL (S2)" } else { "fixo (S1)" }, dist_txt(&BL_HIST)));
     }
     res.info("fila_saida", &format!("audio a frente do ultimo pacote concluido (anel) e esperando na fila PCM entre o rig e o anel, amostrado a cada volta da thread de audio: {fila_saida}; dreno da entrada antes do laco: {}", if DRENO.load(Ordering::Relaxed) == 0 { "DESLIGADO (dreno=0)" } else { "ligado" }));
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
@@ -4403,6 +4507,8 @@ fn main() {
             DRENO.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("fila=") {
             FILA.store(v.parse().unwrap_or(0).min(32), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("bloco=") {
+            BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {
             CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("block=") {

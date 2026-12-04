@@ -198,6 +198,53 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
 - O `ulib::capture::read` não marca fronteira de pacote. O S2 processa "o que chegou desde a última leitura". Para ter o pacote exato, a
   captura precisaria devolver os tamanhos de pacote, o que é código novo no kernel.
 
+## P2: o que foi implementado (2026-12-04, validado só no QEMU)
+
+**No rig (`user/src/bin/rig.rs`):**
+- `bloco=fixo|var|ab`.
+  - `fixo` é o S1 de sempre: espera `blk()` quadros.
+  - `var` é o S2: a cada volta processa tudo o que já está na fila de entrada, até `VMAX` = 512 quadros por chamada.
+    Na prática é o N da leitura, um pacote ou mais se o laço atrasou.
+  - `ab` vale só na varredura (`rig vivo ... varre`): cada guarda roda `rodadas=` pares S1, S2, S1, S2... na MESMA abertura do fluxo.
+- **Um motor só.** O laço do `pump` é o mesmo; só o tamanho `n` do bloco muda.
+  - A porta da malha conta em quadros, não em blocos. No fixo dá o mesmo número de blocos de antes.
+  - O clique e a escrita (`audio_write(&wr[..2n])`) usam `n`.
+- **Sem alocação no caminho crítico, nos dois modos.**
+  - O `Vec` por bloco virou um buffer pré-alocado (`xb`).
+  - A fila de entrada nasce com a capacidade do teto.
+  - Isso também muda o S1 em relação ao #0175 (tirou um malloc por bloco). Por isso a comparação vale só dentro do A/B.
+- **S2 só com `cadeia=vazia|ganho`.** Os plugins da cadeia do pacote ainda são de bloco fixo (item 7, adiado). Fora disso o `bloco=var` fica no fixo e o relatório diz "fixo (S1)".
+- **Medidas novas:**
+  - `blocos_dist` (vivo) e `varre_blocos` (por passo): quadros por bloco executado. É a "distribuição dos blocos DSP executados" do item 10.
+  - `varre_ab`: por guarda, a mediana dos p50 dos passos ESTÁVEIS de cada modo (cadeia, acréscimo, direto), estáveis/total e S2 − S1.
+    Sem passo estável fica N/A, nunca 0.
+- **A decomposição agora guarda, por clique, os quadros do clique até o fim do bloco em que ele entrou.**
+  - No S1 é a espera de formação de bloco.
+  - No S2 é só a posição dentro do que foi lido, ou seja, a granularidade de chegada do pacote.
+
+**Teste `sdcard/files/testes/rig_p2`** (não está no `lista.txt`; só entra num pacote com o ok da gestora, depois do P1):
+- Taxas 96, 192 e 48 kHz. Por taxa:
+  - `rig taxa`;
+  - A/B na guarda 0 (4 pares de 6 s);
+  - A/B na guarda 125 µs (4 pares);
+  - DIAG depois de cada A/B.
+- **Os N do S1 ficam 6/12/24, confirmados pelo P1 (#0176):**
+  - os pacotes IN trazem só N e N+1 (cerca de 1 N+1 por segundo a 48 kHz, ~22 ppm), nunca N−1;
+  - o `VMAX` de 512 cobre tudo;
+  - onde o S2 pode diferir é nas leituras de pacote parcial (~8% das leituras a 48 kHz trazem de 1 a 5 quadros).
+
+- O resumo A/B também vai para `<pasta>/ab.txt`: o `resultado.txt` da varredura A/B passa dos 16 KB que o `grep` do sh lê.
+- Com `ini=0 min=0`, a varredura roda só a guarda 0 (antes o início tinha piso de 125 µs).
+- **Duração:** cerca de 65 s por A/B (8 passos de 6 s + acomodação); por taxa, 2 A/B + `rig taxa` + DIAG. Total ~8 min.
+
+**QEMU** (aparelho de áudio falso; não mede latência real):
+- `rig_p2` completo e o A/B a 48 kHz rodaram até o fim (`rodou_*` OK). No QEMU todo passo sai instável e o resumo dá N/A,
+  porque o aparelho falso perde cliques; o `rig taxa` também falha lá, porque o aparelho falso não troca de taxa.
+- O S2 executa exatamente o que foi lido: a distribuição dos blocos executados é igual à das leituras, de 1 a 60 quadros. O S1 executa só 6.
+- Sem `cadeia=vazia`, o `bloco=var` cai no fixo.
+- Numa rodada com a cadeia do pacote, 0 de 37 cliques voltaram pela cadeia. Não se repetiu em três rodadas seguidas, nem no código antigo:
+  é ruído do aparelho falso (que também perde cliques à toa nas outras rodadas).
+
 **Comparação justa entre S1 e S2:**
 - O patamar de 125 µs depende da fase em que o fluxo abriu: o 192k mudou um patamar entre o #0172 e o #0175.
 - Por isso S1 e S2 se alternam DENTRO da mesma abertura de fluxo (A/B/A/B), nunca em boots ou aberturas diferentes.
