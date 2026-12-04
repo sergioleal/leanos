@@ -118,6 +118,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Patamar muda 125 us por abertura; causa sem explicacao | AUDIO.md secao 22; caso Quantum (#0175 x #0176) |
 | 90 reaberturas + 10 boots: 4-5 patamares de 125 us; boot = reabertura; fase nao separa (indicio, #0179) | TAXAS_CONSOLIDADO.md "P4 e P3 consolidados"; JSON aberturas (3a3dbe7) |
 | 6 rodadas de 60 s, 297 cliques, 0 erros/underruns/perdas (#0179) | TAXAS_CONSOLIDADO.md "P4"; JSON medidas |
+| S1 sem perda a 120 us de atraso/bloco e com perda a 125 us (3 taxas); S2 sem perda ate 250 us; hipotese: orcamento ~120 us no S1; janela 10/1,8/21 us do S2 NAO publicada (criterio do rig, H2) (#0182) | TAXAS_CONSOLIDADO.md "P2c"; JSON atraso_sintetico_p2c (ade6633) |
 | Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
 
