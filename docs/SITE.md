@@ -128,3 +128,8 @@ subset `latin`, woff2, `font-display: swap`, obtidos do pacote npm `@fontsource/
 A OFL permite redistribuir e embutir. Conferido no deploy cd9ef842: nenhum recurso de fonte vem de fora do dominio.
 **Achado:** o Cloudflare injeta `static.cloudflareinsights.com/beacon.min.js` (Web Analytics) nas paginas, fora do nosso HTML; a sessao do site nao mexe nessa
 configuracao (regra), mas ela destoa de "sem telemetria" e precisa de decisao do usuario no painel da Cloudflare.
+
+### Hospedagem e privacidade (2026-12-04)
+Web Analytics da Cloudflare desligado pelo usuario (beacon sumiu do HTML, conferido em leanos.dev e www). O cabecalho NEL/Report-To da Cloudflare
+(`success_fraction` 0.0: o navegador so reporta falha de conexao, nunca acesso bem-sucedido) segue ativo; /privacidade/ diz, em "Este site", que o
+provedor ve os acessos e pode receber relatorios de erro de conexao. Alternativa: desligar o NEL no painel (decisao do usuario, nao da sessao do site).
