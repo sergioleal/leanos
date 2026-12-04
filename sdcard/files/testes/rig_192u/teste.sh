@@ -13,7 +13,7 @@ source /testes/rig_192u/um.sh $1 176400 22
 source /testes/rig_192u/um.sh $1 88200 11
 mkdir $1/t48000
 rig taxa $1/t48000 hz=48000
-ck volta_48k "grep 'OK taxa:' $1/t48000/resultado.txt"
+ck volta_48k "grep '^OK taxa' $1/t48000/resultado.txt"
 tinfo volta_48k "$(grep 'taxa_ativa:' $1/t48000/resultado.txt)"
 lsusb > $1/lsusb_fim.txt
 tinfo clock_log "$(grep CS_CLOCK_VALID $1/lsusb_fim.txt)"

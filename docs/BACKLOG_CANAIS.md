@@ -94,3 +94,20 @@ Pacote de diagnóstico proposto (quando sair do backlog), em 192k e também em 8
   - pico por canal c1..c6.
 - No fim do plano o kernel-rig fica parado mostrando "TAXAS: FIM" a cada 10 s (sem os ciclos v0, que no #0167 seguiam na última taxa e
   pareciam laço).
+
+**Resultado (2026-12-04, #0172, kernel normal + rig de usuário, 1 boot):** 192 kHz/N=24 FUNCIONA.
+- Varredura S1 estável em todos os passos até 125 µs: direto 1444 µs, cadeia 1625 µs, acréscimo 181/238 µs.
+- 0 erros e 0 underruns. GET_CUR 192000, clock válido, IN 24–25 quadros, OUT 24–25, feedback 24,000.
+- Usb0 xhci0@0x1f00200000, porta 2.
+
+Por que o kernel-rig (#0167) não devolveu nada a 192 kHz e o user space sim? Hipóteses, NÃO verificadas:
+- **H1 (assentamento):** o kernel-rig começa a medir logo que o fluxo fica ativo. O user space espera ~3 s (`rig taxa`) mais ~7 s
+  (assentar do `rig vivo`). Contra: no #0167 o 192k continuou mudo por minutos (ciclos v0).
+- **H2 (transição de taxa sem reset):** no kernel-rig o Pi reinicia a partir de 96 kHz (boot anterior), e a Quantum, alimentada
+  pelo USB, pode não ser religada. No user space há um RESET EXPLÍCITO da porta antes de abrir em 192k (`rig taxa`, reinício
+  completo), partindo de 48k. Se a Quantum precisa do reset de barramento para trocar de família de taxa ou para travar a 192k, isso
+  explica "nada acende na Quantum".
+- **H3 (erros no início):** o S0 a 1,0 ms do kernel-rig voltou com 11 ms, perdas 1/20 e erros +3; depois, nada. O código do erro
+  não foi registrado (não havia DIAG no #0167). Erros de transação logo na abertura podem ter deixado o endpoint parado.
+
+Para separar: o #0170 (kernel-rig com DIAG) mostraria GET_CUR, CS_CLOCK_VALID, IN/OUT e o código do erro a 192k. Hoje está em espera.

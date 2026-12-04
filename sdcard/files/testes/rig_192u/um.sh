@@ -2,7 +2,7 @@
 # varredura S1 (rig de usuario, cadeia vazia, sem folgas, sem tela, guarda 1,0 -> 0,125 ms, 4 s por passo) e DIAG depois.
 mkdir $1/t$2
 rig taxa $1/t$2 hz=$2
-ck taxa_$2 "grep 'OK taxa:' $1/t$2/resultado.txt"
+ck taxa_$2 "grep '^OK taxa' $1/t$2/resultado.txt"
 tinfo taxa_$2 "$(grep 'taxa_ativa:' $1/t$2/resultado.txt)"
 tinfo reinicio_$2 "$(grep 'reinicio:' $1/t$2/resultado.txt)"
 tinfo diag_abertura_$2 "$(grep 'diag_abertura:' $1/t$2/resultado.txt)"

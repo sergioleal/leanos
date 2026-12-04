@@ -704,7 +704,7 @@ impl AudioStream {
             let base = c.buf + pos as usize * c.slot_len;
             for k in 0..(got / 4).min(c.mps / 4) {
                 let v = unsafe { read_volatile((base + k * 4) as *const i32) } >> 8;
-                usb_audio::PEAK_IN[k % c.channels.min(8)].fetch_max(v.unsigned_abs(), Relaxed);
+                usb_audio::PEAK_IN[k % c.channels.min(8)].fetch_max(v.unsigned_abs(), Relaxed); usb_audio::PEAK_DG[k % c.channels.min(8)].fetch_max(v.unsigned_abs(), Relaxed);
             }
             // Amostras dos dois primeiros canais para os programas (osciloscópio/espectro/afinador).
             let ch = c.channels.max(1);

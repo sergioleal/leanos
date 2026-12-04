@@ -1026,7 +1026,8 @@ pub static OUT_N_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
 pub static OUT_N_MAX: AtomicU32 = AtomicU32::new(0);
 pub static CLOCK_GOT: AtomicU32 = AtomicU32::new(0);
 pub static CLOCK_VALID: AtomicU32 = AtomicU32::new(0xFE);
-pub static CAP_CH: AtomicU32 = AtomicU32::new(0);
+pub static CAP_CH: AtomicU32 = AtomicU32::new(0); /// pico por canal SO para a DIAG (o `audio info` zera o PEAK_IN a cada leitura)
+pub static PEAK_DG: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 /// Taxa pedida em tempo de execucao (syscall audio_soak_ctl op 17; 0 = padrao 48 kHz). Vale no proximo `setup_audio`, ou seja, depois de
 /// um reinicio COMPLETO do fluxo (op 9 arg 1: reset da porta + enumeracao). Um boot novo sempre volta a 0 (48 kHz).
 pub static WANT_RATE: AtomicU32 = AtomicU32::new(0);
@@ -1059,9 +1060,10 @@ pub fn diag_text() -> String {
         LAST_CC.load(Relaxed),
         UNDERRUN.load(Relaxed),
     );
-    for (c, p) in PEAK_IN.iter().take(6).enumerate() {
+    // pico desde a ultima DIAG (inclui os cliques do intervalo), em amostra de 24 bits e em % do fundo de escala com 1 casa
+    for (c, p) in PEAK_DG.iter().take(6).enumerate() {
         let v = p.swap(0, Relaxed) as u64;
-        s.push_str(&format!(" c{}={}%", c + 1, v * 100 / 8_388_607));
+        s.push_str(&format!(" c{}={} ({}.{}%)", c + 1, v, v * 100 / 8_388_607, (v * 1000 / 8_388_607) % 10));
     }
     s
 }
