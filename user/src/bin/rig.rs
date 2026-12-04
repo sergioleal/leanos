@@ -108,6 +108,12 @@ fn blk() -> usize {
     BLK.load(Ordering::Relaxed)
 }
 const RATE: f32 = 48000.0;
+/// Taxa do fluxo em uso (Hz), lida do kernel no inicio (`audio_info`); 48 kHz sem aparelho. So para converter quadros em tempo nos relatorios
+/// e no prazo do bloco (o DSP da cadeia do pacote segue em 48 kHz; a cadeia vazia nao depende da taxa). docs/RIG.md 13.11
+static TAXA_HZ: AtomicUsize = AtomicUsize::new(48_000);
+fn hz() -> usize {
+    TAXA_HZ.load(Ordering::Relaxed)
+}
 /// Fade na troca de board: ~960 amostras = 20 ms, em blocos do tamanho do pacote.
 fn fade_blocks() -> usize {
     (960 / blk()).max(1)
@@ -297,7 +303,7 @@ fn load_package(dir: &str) -> Result<Loaded, String> {
         pkg.block = ov as u32;
     }
     // blocos fora do contrato (48, 256, 512) so por `block=` na linha de comando (campanha de latencia, docs/RIG.md 13.2): o contrato do rig.txt segue 16/32/64/128
-    let extra_blk = ov != 0 && matches!(pkg.block, 6 | 12 | 18 | 24 | 36 | 48 | 96 | 192 | 256 | 384 | 512);
+    let extra_blk = ov != 0 && matches!(pkg.block, 6 | 11 | 12 | 18 | 22 | 24 | 36 | 48 | 96 | 192 | 256 | 384 | 512);
     if matches!(pkg.block, 16 | 32 | 64 | 128) || extra_blk {
         BLK.store(pkg.block as usize, Ordering::Relaxed);
     }
@@ -399,7 +405,7 @@ fn sim(dir: &str, runs: usize) {
         dt.sort_unstable();
         let us = |t: u32| t as f64 * 1e6 / f as f64;
         let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
-        let budget = blk() as f64 * 1e6 / 48000.0;
+        let budget = blk() as f64 * 1e6 / hz() as f64;
         println!(
             "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
             b.name,
@@ -768,7 +774,7 @@ impl Rig {
         self.tot_worst = self.tot_worst.max(dt);
         self.tot_blocks += 1;
         self.hist.add(dt, self.f);
-        if dt.saturating_mul(48_000) > (blk() as u64).saturating_mul(self.f) {
+        if dt.saturating_mul(hz() as u64) > (blk() as u64).saturating_mul(self.f) {
             self.viol += 1;
         }
     }
@@ -785,7 +791,7 @@ impl Rig {
         self.last_draw_ms = now;
         if self.blocks > 0 {
             let us = |t: f64| t * 1e6 / self.f as f64;
-            let budget = blk() as f64 * 1e6 / 48000.0;
+            let budget = blk() as f64 * 1e6 / hz() as f64;
             let avg = us(self.work as f64 / self.blocks as f64);
             self.shown = (100.0 * avg / budget, 100.0 * us(self.worst as f64) / budget, self.peak_in, self.peak_out);
             self.work = 0;
@@ -800,7 +806,7 @@ impl Rig {
         println!("board {}/{}: {}", self.cur + 1, self.boards.len(), name);
         println!();
         println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
-        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / 48000.0);
+        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / hz() as f64);
         println!("clip (acima de 0 dBFS, antes do corte): {} de {} amostras   pico da cadeia {:.2}", self.clip, self.out_samples, self.pre_peak);
         println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, if self.lat_us == 0 { "58 ms (normal)".to_string() } else { format!("{:.3} ms{}", (self.lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if self.lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { "" }) });
         println!();
@@ -1216,11 +1222,11 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
         ready == l.boards.len() && ready > 0,
         &format!("{ready} de {} prontos (falta algum arquivo/modelo do pacote?): {}", l.boards.len(), l.problems.join(" | ")),
     );
-    r.info(&format!("pacote_{tag}_nome"), &format!("\"{}\" bloco {} amostras ({} us)", l.pkg.name, blk(), blk() as u64 * 1_000_000 / 48_000));
+    r.info(&format!("pacote_{tag}_nome"), &format!("\"{}\" bloco {} amostras ({} us)", l.pkg.name, blk(), blk() as u64 * 1_000_000 / hz() as u64));
     let f = tick_freq();
     let sig = test_signal(blk() * 64);
     let mut out = vec![0.0f32; blk()];
-    let budget = blk() as f64 * 1e6 / 48_000.0;
+    let budget = blk() as f64 * 1e6 / hz() as f64;
     let pkg = l.pkg;
     for (i, b) in l.boards.into_iter().enumerate() {
         let Some(mut b) = b else { continue };
@@ -1573,6 +1579,81 @@ fn inline_run(out: &str, extra: &[String]) {
     }
     let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
+}
+
+// ---- troca de taxa no kernel NORMAL (`rig taxa`) e diagnostico do fluxo (`rig diag`), docs/RIG.md 13.11 ----------------
+
+fn grava_res(out: &str, res: &Res) {
+    let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
+    let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+}
+
+/// Linha DIAG do kernel (op 18): taxa, GET_CUR, CS_CLOCK_VALID, pacotes IN/OUT, feedback, erros, underruns, pico por canal. Le e zera.
+fn diag_kernel() -> String {
+    let mut b = vec![0u8; 1024];
+    ulib::audio_soak_text(18, &mut b).to_string()
+}
+
+/// `rig diag <pasta> [secs=2]`: zera as faixas, espera `secs` com o fluxo parado (sem clique) e grava a linha DIAG.
+fn diag_run(out: &str, extra: &[String]) {
+    let secs = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(2).clamp(1, 30);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let _ = diag_kernel();
+    ulib::sleep(secs * 1000);
+    res.info("diag", &diag_kernel());
+    grava_res(out, &res);
+}
+
+/// `rig taxa <pasta> hz=N`: pede a taxa N ao kernel (op 17; 0 = 48 kHz) e REINICIA o fluxo por inteiro (reset da porta + enumeracao, o mesmo
+/// caminho do boot, que le a taxa pedida). Confere a taxa ativa e grava a DIAG de 2 s sem clique. O kernel normal so muda de taxa assim;
+/// um boot novo sempre volta a 48 kHz. Taxa que o aparelho nao serve: o kernel fica em 48 kHz e isto vira FALHA (nao simula).
+fn taxa_run(out: &str, extra: &[String]) {
+    let hz = extra.iter().find_map(|a| a.strip_prefix("hz=")).and_then(|v| v.parse::<u32>().ok()).unwrap_or(48000);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let mut ib = vec![0u8; 4096];
+    let antes = ulib::audio_info(&mut ib).to_string();
+    if antes.contains("nenhuma interface") {
+        res.info("taxa", "sem aparelho de audio USB ativo: nada feito");
+        grava_res(out, &res);
+        return;
+    }
+    if let Some(l) = antes.lines().find(|l| l.contains("taxas aceitas")) {
+        res.info("taxas", l.trim());
+    }
+    ulib::audio_soak_ctl(17, if hz == 48000 { 0 } else { hz as u64 });
+    let t0 = ulib::uptime_ms();
+    let r = reiniciar_fluxo(true, String::new(), true);
+    res.info("reinicio", &match &r { Ok(()) => format!("reinicio completo do fluxo em {} ms", ulib::uptime_ms() - t0), Err(e) => format!("FALHOU: {e}") });
+    // assentamento: espera o fluxo ativo e a entrada andando (ate 5 s)
+    let mut ativa = 0u32;
+    let t1 = ulib::uptime_ms();
+    while ulib::uptime_ms() - t1 < 5000 {
+        let i = ulib::audio_info(&mut ib).to_string();
+        ativa = current_rate(&i).unwrap_or(0);
+        if ativa != 0 && i.contains("entrada:") && !i.contains("entrada: desligada") {
+            break;
+        }
+        ulib::sleep(100);
+    }
+    ulib::sleep(1000);
+    let _ = diag_kernel();
+    ulib::sleep(2000);
+    let d = diag_kernel();
+    res.info("taxa_ativa", &format!("pedida {hz} Hz, ativa {ativa} Hz, {} amostras por microquadro", ativa.div_ceil(8000)));
+    res.info("diag_abertura", &d);
+    res.check("taxa", r.is_ok() && ativa == hz, &format!("pedida {hz} Hz, ativa {ativa} Hz (o kernel volta a 48 kHz se o aparelho ou o pacote nao servem)"));
+    grava_res(out, &res);
 }
 
 // ---- varredura do lead sozinha (`rig lead`, docs/AUDIO.md §6 e docs/TESTES.md) ---------------------
@@ -2070,7 +2151,7 @@ fn decompor(pairs: &str, log: &[(u64, u64, u64, u32)], n: usize) -> Decomp {
         // o rig que viu o 1o retorno logo depois do instante do kernel (0..20 ms)
         let Some(&(o, af, w, k0)) = log.iter().find(|&&(o, _, _, _)| o + 300 >= tabs && o < tabs + 20_000) else { continue };
         let pick = (o as i64 - tabs as i64).max(0) as u32;
-        let coleta = ((n as u32).saturating_sub(k0)) * 1_000_000 / 48_000;
+        let coleta = ((n as u32).saturating_sub(k0)) * 1_000_000 / hz() as u32;
         d.pick.push(pick);
         d.coleta.push(coleta);
         d.sw.push(pick.saturating_sub(coleta));
@@ -2138,7 +2219,7 @@ fn malha_analise(res: &mut Res, pairs: &str, hist: &Hist, f: u64, viol: u64, per
         acr.push(b.saturating_sub(a));
     }
     let block = blk();
-    let janela = block as f64 * 1e6 / 48_000.0;
+    let janela = block as f64 * 1e6 / hz() as f64;
     res.info("malha_direto", &format!("round trip DIRETO medido (escrita -> 1o retorno; com a fila de saida do rig ligado): {}", serie_txt(&t1)));
     res.info("malha_cadeia", &format!("round trip PELA CADEIA medido (1o retorno -> clique que voltou depois de captura, cadeia, saida e malha): {}", serie_txt(&t2)));
     res.info("malha_acrescimo", &format!("ACRESCIMO medido da cadeia (T_cadeia - T_direto, por clique): {}", serie_txt(&acr)));
@@ -2228,7 +2309,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let mut parcial = String::new();
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
     let n = blk() as u64;
-    let janela_us = n * 1_000_000 / 48_000;
+    let janela_us = n * 1_000_000 / hz() as u64;
     let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125).max(125);
     let passo = get("passo=", 125).max(125);
     let seg = get("seg=", 6).clamp(3, 30);
@@ -2357,10 +2438,10 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let dtxt = decomp_txt(&dec);
         let acum = format!(
             "lead {lat} us: acumulo na entrada do rig: herdado {} us (descartado no rearme {} us), maior durante o passo {} us (1 bloco = {} us; acima disso o rig esta atrasado e vira latencia)",
-            herdado * 1_000_000 / 48_000,
-            desc * 1_000_000 / 48_000,
-            rig.inq_max * 1_000_000 / 48_000,
-            blk() * 1_000_000 / 48_000
+            herdado * 1_000_000 / hz(),
+            desc * 1_000_000 / hz(),
+            rig.inq_max * 1_000_000 / hz(),
+            blk() * 1_000_000 / hz()
         );
         res.info("varre", &texto);
         res.info("varre_decomp", &format!("lead {lat} us: {dtxt}; fila de saida (us, na escrita): {fila}"));
@@ -2383,7 +2464,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         }
         lat -= passo;
     }
-    let janela = n as f64 * 1e6 / 48_000.0;
+    let janela = n as f64 * 1e6 / hz() as f64;
     // piso = ultimo passo estavel ANTES do primeiro instavel (descendo); com `continua` os passos abaixo da falha tambem rodam e sao listados
     let first_bad = out.iter().position(|p| !p.ok);
     let piso = match first_bad {
@@ -2548,9 +2629,10 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 aquece_us
             ),
         );
+        res.info("varre_taxa", &format!("taxa do fluxo {} Hz, bloco {} amostras = {} us", hz(), blk(), blk() * 1_000_000 / hz()));
         // varredura do lead (docs/RIG.md 13.3): o vigia ganha o tempo de todos os passos
         let n = blk() as u64;
-        let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / 48_000) / 125 + 1) * 125);
+        let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / hz() as u64) / 125 + 1) * 125);
         let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
         let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
         WD_SECS.store((ini / passo + 2) as usize * (seg as usize + 3) + 30, Ordering::Relaxed);
@@ -2653,10 +2735,10 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let gap = num_after_s(&after, "maior intervalo entre voltas ");
     let big = num_after_s(&after, "acima de 20 ms: ");
     let gaps5 = num_after_s(&after, "acima de 5 ms: ");
-    let budget = blk() as f64 * 1e6 / 48_000.0;
+    let budget = blk() as f64 * 1e6 / hz() as f64;
     let (avg_us, worst_us) = if blocks > 0 { (work as f64 * 1e6 / f / blocks as f64, worst as f64 * 1e6 / f) } else { (0.0, 0.0) };
     let lat_txt = if lat_us == 0 { "58 ms normal".to_string() } else { format!("{:.3} ms{}", (lat_us & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if lat_us & ulib::audio::LATE_FLAG != 0 { " tardio" } else { " atual" }) };
-    res.info("vivo_config", &format!("{secs} s, pacote {dir}, bloco {} amostras, adiantamento {lat_txt}{}", blk(), if carga { ", com 2 processos de carga" } else { "" }));
+    res.info("vivo_config", &format!("{secs} s, pacote {dir}, taxa {} Hz, bloco {} amostras, adiantamento {lat_txt}{}", hz(), blk(), if carga { ", com 2 processos de carga" } else { "" }));
     res.info("vivo_custo", &format!("{blocks} blocos, medio {avg_us:.1} us ({:.1}% do bloco), pior {worst_us:.1} us ({:.1}%)", 100.0 * avg_us / budget, 100.0 * worst_us / budget));
     res.check("vivo_blocos", blocks > 0, "nenhum bloco processado (a captura nao entregou amostras?)");
     if fonte_teste {
@@ -2670,13 +2752,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         "acumulo_entrada",
         &format!(
             "maior acumulo na fila de entrada do rig {} us (1 bloco = {} us; acima de 1 bloco o rig ficou atrasado e o atraso vira latencia fixa: nao ha recuperacao)",
-            rig.inq_max * 1_000_000 / 48_000,
-            blk() * 1_000_000 / 48_000
+            rig.inq_max * 1_000_000 / hz(),
+            blk() * 1_000_000 / hz()
         ),
     );
     {
         // cada degrau e um atraso do laco (a captura acumulou, os blocos sairam de uma vez) que fica para sempre na fila PCM: a latencia so sobe
-        let dg: Vec<String> = degraus.iter().map(|&(t, q)| format!("{} ms: {} us", t, q as u64 * 1_000_000 / 48_000)).collect();
+        let dg: Vec<String> = degraus.iter().map(|&(t, q)| format!("{} ms: {} us", t, q as u64 * 1_000_000 / hz() as u64)).collect();
         res.info(
             "laco_voltas_longas",
             &format!(
@@ -4113,7 +4195,7 @@ fn dsp(out: &str, extra: &[String]) {
     res.info("dsp_resumo", &l);
     let custo_p99 = h_etapa.pct(0.99);
     let custo_max = h_etapa.max_us(f);
-    let janela = block as f64 * 1e6 / 48_000.0;
+    let janela = block as f64 * 1e6 / hz() as f64;
     let l = match (mp, me) {
         (Some(a), Some(b)) => format!("DIFERENCA MEDIDA do round trip so de transporte (etapa - puro; o clique do kernel NAO passa pela cadeia, entao NAO e latencia de DSP): {} us", b as i64 - a as i64),
         _ => String::from("DIFERENCA MEDIDA do round trip so de transporte (sem a cadeia na malha, nao e latencia de DSP): N/A (falta clique detectado em puro ou na etapa)"),
@@ -4206,10 +4288,21 @@ fn spin(secs: u64) {
 }
 
 fn main() {
+    {
+        // taxa do fluxo em uso (o kernel normal pode estar fora de 48 kHz depois de `rig taxa`)
+        let mut ib = vec![0u8; 4096];
+        if let Some(r) = current_rate(ulib::audio_info(&mut ib)) {
+            if r >= 8000 {
+                TAXA_HZ.store(r as usize, Ordering::Relaxed);
+            }
+        }
+    }
     let mut sim_mode = false;
     let mut selftest_mode = false;
     let mut lead_mode = false;
     let mut inline_mode = false;
+    let mut taxa_mode = false;
+    let mut diag_mode = false;
     let mut vivo_mode = false;
     let mut portas_mode = false;
     let mut soak_mode = false;
@@ -4268,6 +4361,10 @@ fn main() {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "vivo" {
             vivo_mode = true; // `rig vivo <pasta> [secs=20]`: o rig ao vivo por alguns segundos, com contagem de perdas
+        } else if t == "taxa" && !taxa_mode {
+            taxa_mode = true; // `rig taxa <pasta> hz=N`: troca a taxa no kernel normal (reinicio completo do fluxo), docs/RIG.md 13.11
+        } else if t == "diag" {
+            diag_mode = true; // `rig diag <pasta> [secs=2]`: linha DIAG do fluxo
         } else if t == "inline" {
             inline_mode = true; // `rig inline <pasta> [secs=5] [leads=...]`: cadeia vazia na thread de audio (docs/RIG.md 13.9)
         } else if t == "lead" {
@@ -4338,6 +4435,16 @@ fn main() {
     if vivo_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
         vivo(&out, &positional[1.min(positional.len())..], lat_us);
+        return;
+    }
+    if taxa_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        taxa_run(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if diag_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        diag_run(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inline_mode {

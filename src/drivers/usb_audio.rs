@@ -1027,6 +1027,9 @@ pub static OUT_N_MAX: AtomicU32 = AtomicU32::new(0);
 pub static CLOCK_GOT: AtomicU32 = AtomicU32::new(0);
 pub static CLOCK_VALID: AtomicU32 = AtomicU32::new(0xFE);
 pub static CAP_CH: AtomicU32 = AtomicU32::new(0);
+/// Taxa pedida em tempo de execucao (syscall audio_soak_ctl op 17; 0 = padrao 48 kHz). Vale no proximo `setup_audio`, ou seja, depois de
+/// um reinicio COMPLETO do fluxo (op 9 arg 1: reset da porta + enumeracao). Um boot novo sempre volta a 0 (48 kHz).
+pub static WANT_RATE: AtomicU32 = AtomicU32::new(0);
 
 /// Uma linha de diagnostico do fluxo (le e zera faixas e picos): pacotes IN (tamanho min/max em B e em quadros de `ch_in` canais),
 /// vazios, quadros por pacote OUT, feedback, erros/ultimo codigo, underruns, clock e pico por canal.

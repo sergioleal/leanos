@@ -436,3 +436,24 @@ Pedido do usuario (6 execucoes): 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma
     acréscimo p50 143 / p99 331 us.
   - N=16: cadeia 2,12 ms (acréscimo 374). N=32: 2,50 ms (707). N=32 com folgas: 2,37 ms (688).
   - O rig de usuário com cadeia vazia chegou ao inline (~2,0 ms).
+
+### 13.11 Taxas altas no rig de usuario, kernel NORMAL, 1 boot (pacote rig_192u, 2026-12-04)
+Decisão do usuário: pausar o kernel-rig e testar 192 kHz em espaço de usuário.
+- **Mínimo no kernel:**
+  - `usb_audio::WANT_RATE` (syscall `audio_soak_ctl` op 17; 0 = 48 kHz) vale no próximo `setup_audio`, nos DOIS kernels.
+  - Quem pede reinicia o fluxo por inteiro (op 9 arg 1: reset da porta + enumeração, o mesmo caminho do boot).
+  - Um boot novo sempre volta a 48 kHz. O audio.cfg continua só no kernel-rig.
+  - Op 18 = linha DIAG (`usb_audio::diag_text`: taxa, GET_CUR, CS_CLOCK_VALID, pacotes IN min/max e vazios, quadros por pacote OUT,
+    feedback, erros, underruns, pico c1..c6).
+- **No rig:**
+  - `rig taxa <pasta> hz=N` (pede, reinicia, confere a taxa ativa, DIAG de 2 s);
+  - `rig diag <pasta>`;
+  - blocos 11 e 22 aceitos por `block=` (1 microquadro a 88,2/176,4 kHz);
+  - o rig lê a taxa do fluxo no início (`hz()`) e converte quadros em tempo por ela: janela do bloco, prazo, acúmulo, decomposição;
+  - `vivo_config` e `varre_taxa` mostram a taxa. A cadeia do pacote (EQ etc.) segue calculada para 48 kHz; a cadeia vazia não depende da taxa.
+- **Pacote rig_192u (~5 min):**
+  - 96000/N=12 (controle), 192000/N=24, 176400/N=22 e 88200/N=11;
+  - cada taxa: `rig taxa` + varredura S1 (cadeia vazia, sem folgas, sem tela, guarda 1,0 → 0,125 ms, 4 s por passo) + DIAG depois;
+  - no fim volta a 48 kHz.
+  - Taxa que não abre: FALHA `taxa_N` e a varredura roda na taxa que ficou; `varre_taxa` diz qual. Nunca simula.
+- QEMU (aparelho falso, sem xHCI): o reinício não acontece (FALHA esperada); o roteiro roda inteiro.

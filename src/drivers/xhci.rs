@@ -1561,13 +1561,18 @@ impl Xhci {
         // Taxa: 48 kHz por padrao. SO NO KERNEL-RIG (feature rig_kernel) o arquivo /dados/testes/rig/audio.cfg ("rate=96000")
         // escolhe outra no boot; o kernel normal sempre usa 48 kHz.
         let mut rate: u32 = 48000;
+        // pedida em tempo de execucao (rig taxa, op 17) vale nos dois kernels; senao, no kernel-rig, o audio.cfg
+        let rt = usb_audio::WANT_RATE.load(core::sync::atomic::Ordering::Relaxed);
         #[cfg(feature = "rig_kernel")]
-        if let Some(want) = crate::fs::read_file("/dados/testes/rig/audio.cfg").ok().and_then(|d| usb_audio::requested_rate(&String::from_utf8_lossy(&d))) {
+        let pedida = if rt != 0 { Some(rt) } else { crate::fs::read_file("/dados/testes/rig/audio.cfg").ok().and_then(|d| usb_audio::requested_rate(&String::from_utf8_lossy(&d))) };
+        #[cfg(not(feature = "rig_kernel"))]
+        let pedida = if rt != 0 { Some(rt) } else { None };
+        if let Some(want) = pedida {
             let per_packet = (want as usize).div_ceil(8000);
             let fits = per_packet <= p.out_mps as usize / (p.channels.max(1) as usize * 4) && per_packet <= 32 && cap.map_or(true, |c| per_packet <= c.in_mps as usize / (c.channels.max(1) as usize * 4));
             if (ranges.is_empty() || usb_audio::range_accepts(&ranges, want)) && fits {
                 rate = want;
-                super::usb::log(format!("audio: taxa {want} Hz pedida em /dados/testes/rig/audio.cfg ({per_packet} amostras por pacote de 125 us)"));
+                super::usb::log(format!("audio: taxa {want} Hz pedida (rig taxa ou audio.cfg do kernel-rig) ({per_packet} amostras por pacote de 125 us)"));
             } else {
                 super::usb::log(format!("audio: taxa {want} Hz pedida mas NAO serve (clock ou tamanho de pacote): ficando em 48000 Hz"));
             }

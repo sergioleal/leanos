@@ -188,6 +188,15 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 crate::drivers::audio_soak::set_malha_modo(a[1].min(2) as u32);
                 f.x[0] = 0;
             }
+            17 => {
+                // taxa pedida para o PROXIMO inicio completo do fluxo (0 = 48 kHz); quem pede reinicia com a op 9 arg 1
+                crate::drivers::usb_audio::WANT_RATE.store(a[1] as u32, core::sync::atomic::Ordering::Relaxed);
+                f.x[0] = 0;
+            }
+            18 => {
+                let t = crate::drivers::usb_audio::diag_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             16 => {
                 crate::drivers::usb_audio::LATE_DEPTH_RT.store((a[1] as u32).clamp(1, 32), core::sync::atomic::Ordering::Relaxed);
                 f.x[0] = 0;

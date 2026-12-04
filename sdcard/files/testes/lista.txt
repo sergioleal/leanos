@@ -1,2 +1,2 @@
-# 192 kHz (diagnostico) e o padrao 88,2/176,4, com 96 kHz de controle. BOOT 1 aqui grava o plano (~1 min); BOOT 2 no kernel-rig (config-rig.txt) mede as 4 taxas (~8 min, reinicia por taxa, no fim mostra TAXAS: FIM). Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
-rig_taxas192 limite=180
+# 192 kHz no rig de usuario, kernel normal, 1 boot (sem trocar config): 96k (controle), 192k, 176,4k e 88,2k, cadeia vazia, sem folgas, sem tela, varredura S1, DIAG por taxa; volta a 48k no fim. ~6 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+rig_192u limite=600
