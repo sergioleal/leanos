@@ -47,10 +47,10 @@ export default {
     intro: 'User-space rig on the regular kernel, empty chain (pass-through, no DSP), screen off. Pi 500 and PreSonus Quantum ES 2 over USB 2.0 high-speed, loopback from main output 1 to input 1, block of one USB microframe (125 µs) at all three rates, p50.',
     h125: '125 microsecond guard: direct, p50',
     h0: 'Zero guard: direct, p50',
-    note0: 'The 0 guard was measured with @CLIQUES@ clicks per step and no failures: an indication, not proof; a long run is still to be done.',
+    note0: 'The 0 guard was measured with @CLIQUES@ clicks per step and no failures: that is measured data; saying the plateau is reproducible is a hypothesis, supported by the packages and clicks in each table row.',
     t: 'The full numbers',
     th: ['Rate / block', 'Guard', 'Direct p50 / p99', 'Empty chain p50 / p99', 'Added p50 / p99', 'Errors / underruns / drops'],
-    hint: 'indication',
+    hint: 'hypothesis',
     cond: 'Values in µs. Direct: from the written click to the first return. Empty chain: to the second return, through capture, a chain with no DSP and the rig output. Added: chain minus direct. At each rate and guard, the row is from the most recent package (@PACOTE_TABELA@); the lowest measured value, from #0175, is in the highlight. Sweep of the guard from 1000 µs to 0, @NPASSOS@ valid steps, all stable, with 0 errors, 0 underruns and 0 drops. No NAM, IR or gain has been measured on this path yet.',
     teachH: 'What each rate shows',
     teach: [
@@ -91,7 +91,7 @@ export default {
 <p><b>p50 and p99.</b> p50 is the middle value: half the clicks were below it. p99 is the value below which 99% of the clicks fell; with few clicks per step, p99 is practically the maximum.</p>
 <p><b>Block.</b> Audio moves in blocks of one USB microframe, 125 µs, at all three rates: 6, 12 and 24 frames at 48, 96 and 192 kHz.</p>
 <p><b>Guard.</b> It is the slack time the audio waits before entering the output queue. The <b>sweep</b> starts at 1000 µs and goes down in 125 µs steps to 0, with 4 s and 17 clicks per step, at each rate: @NPASSOS@ valid steps in total, counting the fixed 60 s runs of #0176 (@CLIQUES_MAX@ clicks per point, guards 0 and 125 µs).</p>
-<p><b>Valid, confirmed, indication.</b> A step only counts if it was stable and had 0 errors, 0 underruns and 0 drops; a missing measurement shows as N/A, never as 0. A point is <b>confirmed</b> when it was already measured stable in more than one package; it is an <b>indication</b> when it was measured once, with few clicks, and the long run is still missing.</p>` },
+<p><b>Valid, data and hypothesis.</b> A step only counts if it was stable and had 0 errors, 0 underruns and 0 drops; a missing measurement shows as N/A, never as 0. The measured number is <b>data</b>. Reading it as a reproducible plateau is always a <b>hypothesis</b>; each measurement carries what supports it, such as the packages where it was stable and the clicks in the run.</p>` },
     { h: '4. The path so far', traj: true, html: `<p>In order, only with what was measured and documented:</p>
 <ul class="list">
 <li><b>Start.</b> With a 2.5 ms lead, the round trip was 3.98 ms, measured by the <code>audio lat</code> command.</li>

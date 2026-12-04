@@ -72,7 +72,11 @@ de `docs/resultados_quantum.json` (gerado pelo Player a cada analise de pacote; 
 direto/cadeia/acrescimo {p50,p99}, erros/underruns/perdas, estavel, status confirmado|indicio|invalido, pacote, commit, xhci, porta).
 `scripts/site-quantum.mjs` le o JSON, valida o schema e calcula o melhor valor, o melhor a 48 kHz e a tabela por taxa (guarda 125 e 0);
 os textos usam tokens `@BEST_MS@`, `@BEST_RATE@`, `@BEST_GUARD@`, `@BEST_IND@`, `@BEST_NOTE@`, `@RATES125@`, `@G0_LIST@`... (nunca o numero).
-A ressalva "indicio, N cliques por passo, rodada longa por fazer" aparece sozinha enquanto o item de destaque for `indicio` e some quando for `confirmado`.
+**Regra do usuario (2026-12-04, "traga sempre como hipoteses"): dado medido e dado; toda leitura vira hipotese.** O site nao usa mais
+"indicio"/"confirmado" para o publico: mostra o campo `rotulo` de cada medida do JSON (f9f5167), com acentos e em EN pelo `rot()` de
+`site-quantum.mjs` (`@BEST_NOTE@` = rotulo completo; `@BEST_IND@` = ", hipotese de patamar reprodutivel"; tabela por taxa: selo "hipotese"
+em toda linha, rotulo completo no `title`). O `status` do JSON segue so como filtro interno. Texto do /latencia/: dado primeiro, leitura
+depois marcada "Hipotese:" (ex.: S2 economiza 1 microquadro no host = hipotese; dado = traco 252 -> 127 us, 23/36 pares).
 `site-build.mjs` **falha o build** se: o JSON nao bate com o schema; algum numero de destaque do HTML diverge do JSON; sobra um numero antigo de
 destaque (1,5 a 2 ms, 1,514...); sobra token sem resolver; ou o destaque nao e o menor valido.
 Gatilho: quando `docs/resultados_quantum.json` mudar num commit, rebuilda e publica em prod (`SITE_ENV=prod node scripts/site-build.mjs` + deploy `--branch main`) e avisa a gestora.

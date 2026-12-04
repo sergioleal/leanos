@@ -47,10 +47,10 @@ export default {
     intro: 'Rig de usuário no kernel normal, cadeia vazia (passa-direto, sem DSP), tela desligada. Pi 500 e PreSonus Quantum ES 2 em USB 2.0 high-speed, loopback da saída principal 1 para a entrada 1, bloco de um microquadro USB (125 µs) nas três taxas, p50.',
     h125: 'Guarda de 125 microssegundos: direto, p50',
     h0: 'Guarda zero: direto, p50',
-    note0: 'A guarda 0 foi medida com @CLIQUES@ cliques por passo e nenhuma falha: é indício, não prova; uma rodada longa ainda vai ser feita.',
+    note0: 'A guarda 0 foi medida com @CLIQUES@ cliques por passo e nenhuma falha: isso é dado medido; dizer que o patamar é reprodutível é hipótese, sustentada pelos pacotes e cliques de cada linha da tabela.',
     t: 'Os números completos',
     th: ['Taxa / bloco', 'Guarda', 'Direto p50 / p99', 'Cadeia vazia p50 / p99', 'Acréscimo p50 / p99', 'Erros / underruns / perdas'],
-    hint: 'indício',
+    hint: 'hipótese',
     cond: 'Valores em µs. Direto: do clique escrito ao primeiro retorno. Cadeia vazia: até o segundo retorno, passando pela captura, por uma cadeia sem DSP e pela saída do rig. Acréscimo: cadeia menos direto. Em cada taxa e guarda, a linha é a do pacote mais recente (@PACOTE_TABELA@); o menor valor medido, do #0175, está no destaque. Varredura da guarda de 1000 µs a 0, @NPASSOS@ passos válidos, todos estáveis, com 0 erros, 0 underruns e 0 perdas. Ainda não há NAM, IR nem ganho medidos neste caminho.',
     teachH: 'O que cada taxa mostra',
     teach: [
@@ -91,7 +91,7 @@ export default {
 <p><b>p50 e p99.</b> O p50 é o valor do meio: metade dos cliques ficou abaixo dele. O p99 é o valor abaixo do qual ficaram 99% dos cliques; com poucos cliques por passo, o p99 fica praticamente igual ao máximo.</p>
 <p><b>Bloco.</b> O áudio anda em blocos de um microquadro USB, 125 µs, nas três taxas: 6, 12 e 24 quadros a 48, 96 e 192 kHz.</p>
 <p><b>Guarda.</b> É o tempo de folga que o áudio espera antes de entrar na fila de saída. A <b>varredura</b> começa em 1000 µs e desce em passos de 125 µs até 0, com 4 s e 17 cliques por passo, em cada taxa: @NPASSOS@ passos válidos no total, contando as rodadas fixas de 60 s do #0176 (@CLIQUES_MAX@ cliques por ponto, guardas 0 e 125 µs).</p>
-<p><b>Válido, confirmado, indício.</b> Um passo só conta se ficou estável e teve 0 erros, 0 underruns e 0 perdas; medida ausente aparece como N/A, nunca como 0. Um ponto é <b>confirmado</b> quando já foi medido estável em mais de um pacote; é <b>indício</b> quando foi medido uma vez, com poucos cliques, e ainda falta a rodada longa.</p>` },
+<p><b>Válido, dado e hipótese.</b> Um passo só conta se ficou estável e teve 0 erros, 0 underruns e 0 perdas; medida ausente aparece como N/A, nunca como 0. O número medido é <b>dado</b>. A leitura dele (um patamar reprodutível) é sempre <b>hipótese</b>; cada medida traz o que a sustenta, como os pacotes em que ficou estável e os cliques da rodada.</p>` },
     { h: '4. O caminho até aqui', traj: true, html: `<p>Em ordem, só com o que foi medido e documentado:</p>
 <ul class="list">
 <li><b>Início.</b> Com lead de 2,5 ms, a ida e volta era de 3,98 ms, medida pelo comando <code>audio lat</code>.</li>

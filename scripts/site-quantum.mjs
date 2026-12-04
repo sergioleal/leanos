@@ -1,4 +1,4 @@
-// Numeros da Quantum para o site: LIDOS de docs/resultados_quantum.json (gerado pelo Player a cada analise de pacote).
+﻿// Numeros da Quantum para o site: LIDOS de docs/resultados_quantum.json (gerado pelo Player a cada analise de pacote).
 // Nada de numero de destaque escrito a mao: o melhor valor, as barras por taxa e os tokens dos textos saem daqui.
 // Qualquer inconsistencia com o JSON derruba o build (throw).
 import { readFileSync } from 'node:fs';
@@ -45,8 +45,15 @@ const pnum = (p) => '#' + String(pk({ pacote: p })).padStart(4, '0');
 const dec = (L) => (L === 'pt' ? ',' : '.');
 export const ms = (us, L, d = 3) => (us / 1000).toFixed(d).replace('.', dec(L));
 const khz = (hz, L) => `${String(hz / 1000).replace('.', dec(L))} kHz`;
-const ind = (r, L) => (r.status === 'indicio' ? (L === 'pt' ? ' (indício)' : ' (indication)') : '');
-const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${r.cliques} cliques por passo, rodada longa por fazer` : `; indication: ${r.cliques} clicks per step, long run still to be done`);
+// Regra do usuario (2026-12-04): dado medido e dado; toda leitura vira hipotese. O texto vem do campo `rotulo` do JSON.
+export const rot = (r, L) => {
+  const t = String(r.rotulo || '');
+  if (!t) fail(`registro ${r.id}: sem rotulo`);
+  if (L === 'pt') return t.replace('hipotese de patamar reprodutivel', 'hipótese de patamar reprodutível').replace('sustentada por', 'sustentada por').replace('estavel em', 'estável em').replace('pacotes', 'pacotes').replace('nesta rodada', 'nesta rodada');
+  return t.replace('hipotese de patamar reprodutivel', 'hypothesis of a reproducible plateau').replace('sustentada por estavel em', 'supported by being stable in').replace('sustentada por', 'supported by').replace('ponto repetido no mesmo pacote', 'a point repeated in the same package').replace(/ pacotes/, ' packages').replace('cliques nesta rodada', 'clicks in this run');
+};
+const ind = (r, L) => `, ${L === 'pt' ? 'hipótese de patamar reprodutível' : 'hypothesis of a reproducible plateau'}`;
+const note = (r, L) => `; ${rot(r, L)}`;
 const list = (key, L) => RATES.filter((x) => x[key]).map((x) => `${khz(x.hz, L)} ${ms(x[key].direto.p50, L)} ms`).join(L === 'pt' ? '; ' : '; ');
 const listUs = (key, L) => RATES.filter((x) => x[key]).map((x) => `${x[key].direto.p50} µs (${khz(x.hz, L)})`);
 // Decomposicao (p50, guarda 0): bloco opcional dos registros; o site exige que exista.
@@ -74,6 +81,7 @@ export function tokens(L) {
     '@BEST_GUARD@': String(BEST.guarda_us),
     '@BEST_IND@': ind(BEST, L),
     '@BEST_NOTE@': note(BEST, L),
+    '@BEST_ROTULO@': rot(BEST, L),
     '@BEST_PACOTE@': pnum(BEST.pacote),
     '@BEST48_MS@': `${ms(best48.direto.p50, L)} ms`,
     '@BEST48_GUARD@': String(best48.guarda_us),

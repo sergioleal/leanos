@@ -1,4 +1,4 @@
-// Gera o site leanos.dev (v2): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
+﻿// Gera o site leanos.dev (v2): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
 // Uso:  SITE_ENV=dev node scripts/site-build.mjs   (padrao: dev; saida em out/site-dev/)
 //       SITE_ENV=prod node scripts/site-build.mjs  (saida em out/site-prod/; publicar so com ok explicito)
 // A pasta site/ e a producao antiga (congelada); este gerador nao a toca. Veja docs/SITE.md.
@@ -10,7 +10,7 @@ import pt from './site-i18n/pt.mjs';
 import en from './site-i18n/en.mjs';
 import casoPt from './site-i18n/caso-pt.mjs';
 import casoEn from './site-i18n/caso-en.mjs';
-import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, ms as qms } from './site-quantum.mjs';
+import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, rot as rotuloOf, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
 for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en']]) inject(o, c);
@@ -177,11 +177,11 @@ function compareHtml(L, X) {
 // Por taxa de amostragem (rig de usuario, cadeia vazia): fonte docs/TAXAS_CONSOLIDADO.md (#0175).
 function ratesHtml(L, X) {
   const cell = (r) => ['direto', 'cadeia', 'acrescimo'].map((k) => `<td>${r[k] && r[k].p50 != null ? r[k].p50 : 'N/A'} / ${r[k] && r[k].p99 != null ? r[k].p99 : 'N/A'}</td>`).join('');
-  const lbl = (r) => (r.status === 'indicio' ? ` <span class="lbl">${X.hint}</span>` : '');
+  const lbl = (r) => ` <span class="lbl" title="${rotuloOf(r, L.code)}">${X.hint}</span>`;
   const rows = RATES.map((R) => [R.g125, R.g0].filter(Boolean).map((r, i) => `<tr><td>${i === 0 ? `<b>${R.r} kHz</b> / N=${r.n}` : ''}</td><td>${r.guarda_us === 0 ? '0' : r.guarda_us + ' µs'}${lbl(r)}</td>${cell(r)}<td>${r.erros} / ${r.underruns} / ${r.perdas}</td></tr>`).join('')).join('');
   const table = `<div class="tbl"><table><thead><tr>${X.th.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const spec = (key) => ({ unit: 'ms', alt: `${X.alt[key]} ${RATES.filter((x) => x[key]).map((x) => `${x.r} kHz ${qms(x[key].direto.p50, L.code)} ms`).join(', ')}.`, bars: RATES.filter((x) => x[key]).map((x) => ({ label: `${x.r} kHz`, v: x[key].direto.p50 / 1000, hl: x[key] === BEST })) });
-  const any0 = RATES.some((x) => x.g0 && x.g0.status === 'indicio');
+  const any0 = RATES.some((x) => x.g0);
   return `<p class="lead2">${X.intro}</p>
 <h3>${X.h125}</h3>${barsHtml(L, spec('g125'), 3, 2.0)}
 <h3>${X.h0}</h3>${barsHtml(L, spec('g0'), 3, 2.0)}${any0 ? `<p class="note">${X.note0}</p>` : ''}
