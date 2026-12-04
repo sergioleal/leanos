@@ -51,3 +51,34 @@ O que já se sabe pelos descritores lidos:
 
 Regras que valem aqui: anotar o controlador e a porta xHCI de cada medida; medida ausente = N/A; sem guitarra/teste audível até
 combinar (hoje só o loopback Main 1 → entrada 1).
+
+## 6) 192 kHz: nada volta (pacote #0167, boot 2 do kernel-rig) - BACKLOG por decisão do usuário (2026-12-03)
+"deixe o teste do 192 no backlog": não trabalhar nisso agora nem montar pacote. O cartão voltou ao kernel normal (config-normal.txt).
+Dados (out\testes\20261203-211013\rig\taxas.txt e kernel-rig.txt):
+- **96 kHz/N=12 (resultado válido):**
+  - S1 inline estável nos 4 leads. Lead 125 us: direto 1374 us, pela passagem 1500 us (p99 1500), jitter 5 us. O acréscimo varia
+    entre 0, 126 e 250 us conforme a fase, quantizado em 125 us.
+  - S0 (clique da thread de medida): 2,8–3,1 ms, com picos de 200–300 ms e erros +1/+2 nos leads 1,0/0,5/0,125. Não é comparável
+    ao inline (método diferente).
+- **192 kHz/N=24:**
+  - S0 lead 1,0 ms: 11,085 ms (perdas 1/20, erros +3).
+  - Leads 0,5/0,25/0,125: NADA VOLTOU (20/20).
+  - S1 inline: 0 cliques nos 4 leads.
+  - Os ciclos v0 seguintes, ainda em 192k, também: NADA VOLTOU.
+  - A Quantum ficou com as luzes apagadas a 192k.
+
+Hipóteses:
+- feedback a 24 amostras/microframe (formato 10.14);
+- pacote de 24 quadros × 24 B = 576 B (≤ 600 B?);
+- contagem/ordem de canais mudando a 176,4/192 kHz: a Quantum desativa os canais de loopback digital nessas taxas, então a
+  entrada 1 pode mudar de posição, ou os 6 canais virarem menos;
+- clock lock da Quantum após o reinício;
+- tempo de assentamento;
+- PRIME/fila.
+
+Pacote de diagnóstico proposto (quando sair do backlog), em 192k e também em 88,2/176,4 para ver o padrão:
+- bytes por pacote IN e OUT, e contagem de pacotes;
+- canais ativos (alternate/descritor na taxa);
+- valor do feedback;
+- GET_CUR do clock e o estado de validade do clock;
+- primeiro quadro não nulo da captura por canal.
