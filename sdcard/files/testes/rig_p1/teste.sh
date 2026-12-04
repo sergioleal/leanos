@@ -3,6 +3,7 @@
 # bloco fixo N = 1 microquadro. Por taxa: rodada fixa de 60 s na guarda 0 e 60 s na guarda 125 us (modo tardio), cada uma seguida de DIAG
 # (histograma IN/OUT, feedback min/media/max, fila minima e pulos da janela do tardio). Ordem 96000/N=12, 192000/N=24, 48000/N=6
 # (48 por ultimo: e a taxa de boot). Instavel e resultado. ~8,5 min.
+#passos 9
 tstart
 lsusb > $1/lsusb.txt
 tinfo taxas "$(grep 'taxas aceitas' $1/lsusb.txt)"

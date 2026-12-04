@@ -422,6 +422,7 @@ pub fn exit_current(frame: *mut TrapFrame, code: i64) -> *mut TrapFrame {
             s.threads[cur].state = State::Dead { code };
             crate::gfx::owner_gone(group);
             crate::drivers::usb_audio::owner_gone(group);
+            crate::console::owner_gone(group);
         }
         s.switch(core, frame)
     })

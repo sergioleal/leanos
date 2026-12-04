@@ -63,6 +63,7 @@ pub mod sys {
     pub const PLUGIN: u64 = 45;
     pub const AUDIO_LAT: u64 = 47;
     pub const AUDIO_SOAK: u64 = 48;
+    pub const QUIET: u64 = 49;
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).
@@ -371,6 +372,12 @@ pub fn exit(code: i64) -> ! {
 
 pub fn write(s: &str) -> u64 {
     syscall(sys::WRITE, s.as_ptr() as u64, s.len() as u64)
+}
+
+/// Modo silencioso dos testes: com `on`, a saida dos OUTROS processos some da tela (a deste continua) ate
+/// desligar ou este processo sair. Usado pelo shell do runner de testes (docs/TESTES.md).
+pub fn quiet(on: bool) {
+    syscall(sys::QUIET, on as u64, 0);
 }
 
 /// Marca este processo como "tempo real" (audio): ele passa a rodar so nos cores reservados (2 e 3)

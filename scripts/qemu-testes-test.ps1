@@ -16,7 +16,7 @@ Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`ntrava limite=3`n")
-[IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "echo RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "#passos 2`ntstep primeiro passo`ntstep segundo passo`necho RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
 $init = @'
 mkdir /testes
@@ -34,7 +34,9 @@ write /pacote.txt pacote #TESTE commit abc1234
 TS_LIMITE=40
 sleep 45
 drain
+echo ==TELA-INI==
 source /testes.sh
+echo ==TELA-FIM==
 echo ==INICIO-RESULTADO==
 cat /dados/testes/sh/resultado.txt
 echo ==RESUMO==
@@ -100,5 +102,14 @@ if ($res -notmatch '(?m)^RESULTADO trava FALHA 0/0 \| .*limite 3 s \| CORTADO PO
 if ($res -notmatch ('(?m)^RESULTADO args OK 1/1 \| .*limite 30 s'+[char]92+'r?$')) { Write-Host "  FALTA  args limite=30: terminou, limite 30 s no resumo e sem CORTADO"; $bad++ }
 if ($res -match 'INFO args: limite') { Write-Host "  FALHA  limite= foi repassado ao teste.sh"; $bad++ }
 if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cortou o roteiro travado"; $bad++ }
+# Tela (UART = o que aparece na tela): so "n/N descricao" por passo e a linha final; nada de "=== teste", INFO, travando, resumo.
+$t = [regex]::Match($serial, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
+if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM== na UART"; $bad++ }
+else {
+    $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
+    $esperado = @('1/5 sh', '2/5 naoexiste', '3/5 primeiro passo', '4/5 segundo passo', '5/5 trava', 'RESULTADO plano FALHOU 3/5: naoexiste')
+    if (($linhas -join "`n") -ne ($esperado -join "`n")) { Write-Host "  FALHA  a tela do runner deveria ter so: $($esperado -join ' | ')"; $bad++ }
+}
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."

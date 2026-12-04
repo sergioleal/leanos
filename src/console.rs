@@ -5,6 +5,7 @@ use crate::drivers::framebuffer::Framebuffer;
 use crate::drivers::uart;
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicU64, Ordering};
 use alloc::vec::Vec;
 use font8x8::legacy::{BASIC_LEGACY, BLOCK_LEGACY, LATIN_LEGACY};
 
@@ -294,6 +295,26 @@ pub fn _print(args: fmt::Arguments) {
         c.record = true;
         let _ = c.write_fmt(args);
     });
+}
+
+/// Modo silencioso dos testes (docs/TESTES.md): enquanto ligado, o que os OUTROS processos escrevem na tela e
+/// descartado (so o dono, o shell do runner, imprime as linhas "n/N descricao"). 0 = desligado; senao o grupo dono.
+/// Morre junto com o dono (`owner_gone`), para a tela nunca ficar muda.
+static QUIET_GROUP: AtomicU64 = AtomicU64::new(0);
+
+pub fn set_quiet(group: u64) {
+    QUIET_GROUP.store(group, Ordering::Relaxed);
+}
+
+/// A escrita deste grupo deve ser descartada?
+pub fn quiet_drops(group: u64) -> bool {
+    let q = QUIET_GROUP.load(Ordering::Relaxed);
+    q != 0 && q != group
+}
+
+/// O dono saiu: volta a imprimir normalmente. So atomos (chamado com a trava do escalonador presa).
+pub fn owner_gone(group: u64) {
+    let _ = QUIET_GROUP.compare_exchange(group, 0, Ordering::Relaxed, Ordering::Relaxed);
 }
 
 /// Impressão de um programa de usuário: igual à do kernel, mas não entra no log.

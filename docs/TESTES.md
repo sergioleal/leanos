@@ -45,6 +45,31 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    leitura de volta do que gravou, descritores USB, desempenho com limites, regressões que já pegaram). Um teste que
    falha no Pi mas passa no QEMU é exatamente o que este roteiro existe para mostrar.
 
+## Tela: só `n/N descrição` (decisão do usuário, 2026-12-04)
+
+Durante a rodada o usuário **não lê logs**: a tela mostra só uma linha por passo, descendo, e uma linha final.
+
+```
+1/9 96000 Hz: troca de taxa
+2/9 96000 Hz: guarda 0 (60 s)
+...
+RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 192000 Hz: guarda 0 (60 s)
+```
+
+- **N** = soma dos passos de todas as sessões do plano (`/testes/lista.txt`). Cada roteiro declara os seus com uma linha
+  `#passos K` (comentário, em qualquer lugar do `teste.sh`) e chama `tstep descrição curta` K vezes, no início de cada passo
+  (`rig_p1`: 9 = 3 taxas x troca/guarda 0/guarda 125 us; `rig_p3`: 90 aberturas). **Sem `#passos` a sessão inteira é 1 passo**
+  e a linha é o nome da sessão (o `um.sh` a mostra ao começar). Passo longo = vários `tstep` (nunca uma linha que rola).
+- Um passo **falha** se alguma verificação (`ck`/`ckeq`) falhar durante ele, se o roteiro não gravar `resultado.txt` ou for cortado
+  por tempo (`um.sh` marca com `tmarca`). A linha final traz quantos passaram e o **primeiro** passo que falhou.
+- Todo o resto (`OK`/`FALHA`/`INFO`, DIAG, a saída dos apps como `rig`, o resumo) vai **só** para os arquivos de resultado em
+  `/dados/testes/` (`resultado.txt`, `ab.txt`...), que o `testes-colher.ps1` colhe. Não precisa mais de `cat` na tela.
+- Mecanismo: `tquiet on` (no `/testes.sh`) liga o **modo mudo**: o `print!` do shell é descartado e o kernel descarta o que os
+  outros processos escrevem na tela (`SYS_QUIET`, 49; só o shell dono imprime). O mudo some quando o shell sai e volta ao prompt
+  (Ctrl+C no meio não deixa a tela muda). Builtins do shell: `tconta` (N), `tabre SESSAO`, `tstep DESCRICAO`, `tmarca`, `tfecha`,
+  `tfim` (linha final e desliga o mudo). `scripts\qemu-testes-test.ps1` confere no QEMU que a tela tem **só** essas linhas.
+- Para depurar vendo tudo: rode `source /testes/um.sh <sessao>` direto (sem plano e sem mudo) ou `tquiet off` no roteiro.
+
 ## Como o `/testes.sh` roda (implementação da sessão do shell)
 
 - `source /testes.sh` lê `/testes/lista.txt`; para cada nome chama `source /testes/um.sh <nome>`, que cria `/dados/testes/<nome>`,

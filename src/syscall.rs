@@ -113,6 +113,9 @@ pub const SYS_AUDIO_LAT: u64 = 47;
 /// 2 texto da janela (x1 = buffer, x2 = tamanho; zera a janela), 3 texto de tudo, 4 rastreio dos ultimos cliques,
 /// 5 extremos globais (P99,9, maior latencia e o minuto, cliques acima de 3 ms).
 pub const SYS_AUDIO_SOAK: u64 = 48;
+/// quiet(on): liga (1) ou desliga (0) o modo silencioso dos testes: a saida dos outros processos some da tela
+/// ate o dono (quem ligou) desligar ou sair. Ver `console::set_quiet`.
+pub const SYS_QUIET: u64 = 49;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -270,6 +273,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_AUDIO_INFO => f.x[0] = copy_out(f, crate::drivers::usb_audio::status().as_bytes(), a[0], a[1]),
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
         SYS_WRITE => f.x[0] = sys_write(f, a[0], a[1]),
+        SYS_QUIET => {
+            console::set_quiet(if a[0] != 0 { task::current_group() } else { 0 });
+            f.x[0] = 0;
+        }
         SYS_GETPID => f.x[0] = task::current_id(),
         SYS_UPTIME => f.x[0] = timer::uptime_us() / 1000,
         SYS_CPU => f.x[0] = crate::arch::core_id() as u64,
@@ -368,6 +375,9 @@ fn sys_write(f: &TrapFrame, ptr: usize, len: usize) -> u64 {
         return ERR;
     }
     let bytes = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+    if console::quiet_drops(task::current_group()) {
+        return len as u64;
+    }
     let text = core::str::from_utf8(bytes).unwrap_or("<texto invalido>");
     console::print_user(format_args!("{text}"));
     len as u64

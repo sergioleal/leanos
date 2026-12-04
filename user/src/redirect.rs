@@ -4,7 +4,18 @@
 //! lá (e não para a tela); `stop` desinstala e devolve quantos bytes foram capturados. O que não cabe é
 //! descartado. Vale só para o programa que chamou (a saída de outros programas não passa por aqui).
 
-use core::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+/// Modo mudo (runner de testes): sem captura em andamento, `print!` descarta o texto em vez de mostrar na tela.
+static MUTE: AtomicBool = AtomicBool::new(false);
+
+pub fn mute(on: bool) {
+    MUTE.store(on, Ordering::Relaxed);
+}
+
+pub fn muted() -> bool {
+    MUTE.load(Ordering::Relaxed)
+}
 
 static PTR: AtomicUsize = AtomicUsize::new(0);
 static CAP: AtomicUsize = AtomicUsize::new(0);
@@ -33,7 +44,7 @@ pub fn active() -> bool {
 pub fn push(bytes: &[u8]) -> bool {
     let p = PTR.load(Ordering::Relaxed);
     if p == 0 {
-        return false;
+        return MUTE.load(Ordering::Relaxed);
     }
     let (cap, len) = (CAP.load(Ordering::Relaxed), LEN.load(Ordering::Relaxed));
     let n = bytes.len().min(cap - len);

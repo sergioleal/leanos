@@ -40,11 +40,12 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 51] = [
+const BUILTINS: [&str; 58] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
     "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
     "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline", "tplano",
+    "tquiet", "tconta", "tabre", "tmarca", "tstep", "tfecha", "tfim",
 ];
 
 #[derive(Clone, Copy)]
@@ -101,6 +102,16 @@ struct Shell {
     tlen: usize,
     tpass: u32,
     tfail: u32,
+    /// Passos do plano na tela (docs/TESTES.md, `tconta`/`tabre`/`tstep`/`tfim`): total, atual, falhos e o primeiro que falhou.
+    tp_n: u32,
+    tp_i: u32,
+    tp_fail: u32,
+    tp_first: Text<80>,
+    tp_cur: Text<80>,
+    tp_open: bool,
+    tp_marked: bool,
+    tp_base: u32,
+    tfail_all: u32,
     /// Teclas simuladas por `tedit` (a edição de linha as lê antes do teclado).
     keys: [u8; 96],
     nkeys: usize,
@@ -119,6 +130,8 @@ static mut SUBBUF: [u8; 2048] = [0; 2048];
 static mut CKBUF: [u8; 1024] = [0; 1024];
 /// Arquivo lido por `head` e `grep`.
 static mut TXTBUF: [u8; 16384] = [0; 16384];
+/// Lista do plano lida por `tconta`.
+static mut LISTBUF: [u8; 4096] = [0; 4096];
 
 /// Próxima tecla do teclado. A tecla Menu do D6 (padrão do framework) vira o código 0xFE.
 fn next_key(deck: &mut Deck) -> u8 {
@@ -151,6 +164,9 @@ fn main() {
         sh.run_script("/init.sh", "");
     }
     loop {
+        // Se um runner de testes foi abortado no meio (Ctrl+C), a tela volta a mostrar tudo.
+        ulib::redirect::mute(false);
+        ulib::quiet(false);
         let line = sh.edit_line(true, "");
         sh.aborted = false;
         if let Flow::Exit(_) = sh.execute(line.as_str()) {
@@ -470,6 +486,15 @@ impl Shell {
             tlen: 0,
             tpass: 0,
             tfail: 0,
+            tp_n: 0,
+            tp_i: 0,
+            tp_fail: 0,
+            tp_first: Text::<80>::new(),
+            tp_cur: Text::<80>::new(),
+            tp_open: false,
+            tp_marked: false,
+            tp_base: 0,
+            tfail_all: 0,
             keys: [0; 96],
             nkeys: 0,
             kpos: 0,
@@ -1244,6 +1269,7 @@ impl Shell {
             "test" => self.cmd_test(rest),
             "head" | "grep" => self.cmd_text(cmd, rest),
             "tstart" | "ck" | "ckeq" | "tinfo" | "tmanual" | "tend" | "tpass" => self.cmd_t(cmd, rest),
+            "tquiet" | "tconta" | "tabre" | "tmarca" | "tstep" | "tfecha" | "tfim" => self.cmd_passos(cmd, rest),
             "tplano" => {
                 // tplano VAR_LIMITE VAR_RESTO palavras...: tira `limite=SEGUNDOS` (1..7200) das palavras do plano
                 // (VAR_LIMITE só muda se ele existir) e guarda as outras, separadas por espaço, em VAR_RESTO.
@@ -1539,11 +1565,134 @@ impl Shell {
         found > 0
     }
 
+    /// Passos do plano na tela (docs/TESTES.md): so linhas `n/N descricao` e a final; o resto some (modo mudo).
+    ///   tquiet on|off      liga/desliga o mudo (shell + processos filhos; o kernel descarta a saida deles)
+    ///   tconta             N = soma dos `#passos K` (padrao 1) dos /testes/<sessao>/teste.sh da lista
+    ///   tabre SESSAO       comeca a sessao: sem `#passos` no roteiro ela e UM passo (mostra a linha na hora)
+    ///   tstep DESCRICAO    comeca o proximo passo (fecha o anterior): `n/N descricao`
+    ///   tmarca             o passo atual falhou      tfecha  fecha o passo atual
+    ///   tfim               fecha tudo e mostra `RESULTADO plano OK n/N` ou `RESULTADO plano FALHOU p/N: passo`
+    fn cmd_passos(&mut self, cmd: &str, rest: &str) -> bool {
+        use core::fmt::Write;
+        match cmd {
+            "tquiet" => {
+                let on = rest.trim() == "on";
+                ulib::redirect::mute(on);
+                ulib::quiet(on);
+                true
+            }
+            "tconta" => {
+                let lista = unsafe { &mut *(&raw mut LISTBUF) };
+                let Some(len) = ulib::read_file("/testes/lista.txt", lista) else { return false };
+                let text = core::str::from_utf8(&lista[..len]).unwrap_or("");
+                let mut total = 0u32;
+                for l in text.lines() {
+                    let Some(s) = l.split_whitespace().next() else { continue };
+                    if s.starts_with('#') {
+                        continue;
+                    }
+                    total += self.passos_de(s).0;
+                }
+                self.tp_n = total;
+                self.tp_i = 0;
+                self.tp_fail = 0;
+                self.tp_first = Text::<80>::new();
+                self.tp_open = false;
+                true
+            }
+            "tabre" => {
+                self.passo_fecha();
+                let s = rest.trim();
+                if !self.passos_de(s).1 {
+                    self.passo_abre(s);
+                }
+                true
+            }
+            "tstep" => {
+                let d = unsp(rest.trim());
+                self.passo_abre(d.as_str());
+                true
+            }
+            "tmarca" => {
+                self.tp_marked = true;
+                true
+            }
+            "tfecha" => {
+                self.passo_fecha();
+                true
+            }
+            _ => {
+                self.passo_fecha();
+                let (n, i, f) = (self.tp_n, self.tp_i, self.tp_fail);
+                let mut l = Text::<160>::new();
+                if f == 0 && i >= n {
+                    let _ = write!(l, "RESULTADO plano OK {n}/{n}");
+                } else if f == 0 {
+                    let _ = write!(l, "RESULTADO plano FALHOU {i}/{n}: faltaram {} passo(s)", n - i);
+                } else {
+                    let _ = write!(l, "RESULTADO plano FALHOU {}/{n}: {}", i.saturating_sub(f), self.tp_first.as_str());
+                }
+                ulib::redirect::mute(false);
+                ulib::quiet(false);
+                println!("{}", l.as_str());
+                self.tp_n = 0;
+                self.tp_i = 0;
+                true
+            }
+        }
+    }
+
+    /// (passos declarados em `#passos K`, ou 1; true se o roteiro declara). Le /testes/<sessao>/teste.sh.
+    fn passos_de(&self, sessao: &str) -> (u32, bool) {
+        let mut path = Text::<96>::new();
+        let _ = core::fmt::Write::write_fmt(&mut path, format_args!("/testes/{sessao}/teste.sh"));
+        let buf = unsafe { &mut *(&raw mut TXTBUF) };
+        let Some(n) = ulib::read_file(path.as_str(), buf) else { return (1, false) };
+        for l in core::str::from_utf8(&buf[..n]).unwrap_or("").lines() {
+            if let Some(v) = l.trim().strip_prefix("#passos ") {
+                if let Ok(k) = v.trim().parse::<u32>() {
+                    return (k.max(1), true);
+                }
+            }
+        }
+        (1, false)
+    }
+
+    fn passo_fecha(&mut self) {
+        if self.tp_open {
+            if self.tp_marked || self.tfail_all > self.tp_base {
+                self.tp_fail += 1;
+                if self.tp_first.as_str().is_empty() {
+                    self.tp_first = Text::<80>::from_str(self.tp_cur.as_str());
+                }
+            }
+            self.tp_open = false;
+        }
+    }
+
+    fn passo_abre(&mut self, desc: &str) {
+        self.passo_fecha();
+        self.tp_i += 1;
+        self.tp_cur = Text::<80>::from_str(desc);
+        self.tp_open = true;
+        self.tp_marked = false;
+        self.tp_base = self.tfail_all;
+        if self.tp_n > 0 {
+            let mudo = ulib::redirect::muted();
+            ulib::redirect::mute(false);
+            println!("{}/{} {}", self.tp_i, self.tp_n, desc);
+            ulib::redirect::mute(mudo);
+        }
+    }
+
     /// Guarda uma linha do resultado do roteiro (`pass` = Some(ok) conta no total).
     fn trec(&mut self, pass: Option<bool>, line: &str) {
         match pass {
             Some(true) => self.tpass += 1,
-            Some(false) => self.tfail += 1,
+            Some(false) => {
+                self.tfail += 1;
+                self.tfail_all += 1;
+            }
             None => {}
         }
         println!("{line}");
