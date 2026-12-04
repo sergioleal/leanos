@@ -107,32 +107,67 @@ def decomp_linha(l):
     except (AttributeError, ValueError):
         return None
 
-def ab_bloco(base, pacote, commit, data):
+def ab_bloco(base, pacote, commit, data, pastas=None, duracao=6.4):
     """P2 (#0178): A/B S1 (bloco fixo) x S2 (bloco variavel) na mesma abertura, um registro por passo.
     Fica FORA de `medidas` (o site usa `medidas` para o destaque e a tabela por taxa; o A/B e outra regua: 6,4 s por passo).
     `aquecimento` = 1o passo do A/B (sempre S1, herda a fila do inicio): nao entra em comparacao nenhuma."""
     N = {48000: 6, 96000: 12, 192000: 24}
     out = []
-    for gu in (0, 125):
+    # pastas: (prefixo, guarda, traco); #0178 = g0/g125 sem traco; #0181 = g0 (com traco) e c0 (controle sem traco), guarda 0
+    for pre, gu, traco in (pastas or [("g0", 0, False), ("g125", 125, False)]):
         for hz in (48000, 96000, 192000):
-            steps = [l for l in io.open(f"{base}/g{gu}_{hz}/resultado.txt", encoding="utf-8", errors="replace") if l.startswith("INFO varre: lead")]
+            fonte = f"{base}/{pre}_{hz}/resultado.txt"
+            try:
+                txt = io.open(fonte, encoding="utf-8", errors="replace").read()
+                steps = [l for l in txt.splitlines() if l.startswith("INFO varre: lead")]
+            except OSError:
+                # o #0181 perdeu o resultado.txt do g0_192000 (passou dos 60 KiB do syscall de gravacao): os passos estao no varre_parcial.txt
+                txt = ""
+                fonte = f"{base}/{pre}_{hz}/varre_parcial.txt"
+                try:
+                    steps = [l for l in io.open(fonte, encoding="utf-8", errors="replace").read().splitlines() if l.startswith("lead 0 us bloco") and " => " in l]
+                except OSError:
+                    continue
+            integ = {}
+            for l in txt.splitlines():
+                m = re.match(r"INFO varre_integridade: lead 0 us bloco (fixo|var)( aquecimento| par (\d+))?:", l)
+                if m:
+                    integ[(m.group(1), m.group(3))] = ("sequencia OK" in l, "bit a bit sim" in l)
+            trs = {}
+            for l in txt.splitlines():
+                m = re.match(r"INFO varre_traco: lead 0 us bloco (fixo|var)( aquecimento| par (\d+))? passo \d+:", l)
+                if m:
+                    st = lambda lab: (lambda mm: int(mm.group(1)) if mm else None)(re.search(re.escape(lab) + r"[^;]*? p50 (-?\d+)", l))
+                    trs[(m.group(1), m.group(3))] = {"in_ate_conclusao_out_p50_us": st("[T10-T1]"), "leu_ate_bloco_p50_us": st("[T3-T2]"),
+                                                     "escrita_ate_fill_p50_us": st("[T8-T7e]"), "fill_ate_conclusao_p50_us": st("[T10-T8]")}
             for i, l in enumerate(steps):
                 g = lambda p: [int(x) for x in re.search(p, l).groups()]
                 d = g(r"direto min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) max (\d+)")
                 c = g(r"pela cadeia min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) p99,9 (\d+) max (\d+)")
                 a = g(r"acrescimo p50 (-?\d+) p99 (-?\d+)")
                 e = g(r"erros \+(\d+) underruns \+(\d+) perdas (\d+)")
-                out.append({
-                    "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/g{gu}_{hz}",
+                mm = re.match(r"(?:INFO varre: )?lead 0 us bloco (fixo|var)( aquecimento| par (\d+))?", l)
+                chave = (mm.group(1), mm.group(3)) if mm else None
+                aq = bool(mm and mm.group(2) == " aquecimento")
+                par = int(mm.group(3)) if mm and mm.group(3) else i // 2 + 1
+                item = {
+                    "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/{pre}_{hz}", "fonte": fonte.rsplit("/", 1)[-1],
                     "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "taxa_hz": hz, "n": N[hz], "guarda_us": gu,
-                    "par": i // 2 + 1, "bloco": "var" if "bloco var" in l else "fixo", "aquecimento": i == 0,
-                    "cliques": g(r"cliques (\d+)")[0], "duracao_s": 6.4,
+                    "par": par if pastas else i // 2 + 1, "bloco": "var" if "bloco var" in l else "fixo", "aquecimento": aq if pastas else i == 0,
+                    "ordem_no_fluxo": i, "com_traco": traco,
+                    "cliques": g(r"cliques (\d+)")[0], "duracao_s": duracao,
                     "direto": {"p50": d[1], "p95": d[2], "p99": d[3], "max": d[4]},
                     "cadeia": {"p50": c[1], "p95": c[2], "p99": c[3], "max": c[5]},
                     "acrescimo": {"p50": a[0], "p99": a[1]},
                     "erros": e[0], "underruns": e[1], "perdas": e[2],
                     "estavel": l.strip().split("=> ")[-1].startswith("ESTAVEL"), "status": "indicio",
-                })
+                }
+                if pastas:
+                    ig = integ.get(chave)
+                    item["integridade"] = {"sequencia_ok": ig[0], "saida_igual_entrada": ig[1]} if ig else None
+                    if traco:
+                        item["traco"] = trs.get(chave)
+                out.append(item)
     return out
 
 def aberturas(pacote, commit, data):
@@ -204,6 +239,8 @@ out = {
     "medidas": regs,
     "ab_bloco": ab_bloco("out/testes/20261204-160332/rig_p2", 178, "b2a9602", "2026-12-04"),
     "aberturas": aberturas(179, "1de9169", "2026-12-04"),
+    # P2b (#0181): A/B com ordem alternada, aquecimento marcado, integridade e (nas pastas g0) traco T0-T10; 10 s por passo
+    "ab_bloco_p2b": ab_bloco("out/testes/20261204-184703/rig_p2b", 181, "63dd7ff", "2026-12-04", [("g0", 0, True), ("c0", 0, False)], 10.0),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

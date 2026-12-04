@@ -749,7 +749,7 @@ impl Rig {
             s += &format!("{} {}:{} {} {}
 ", e.0 + 1, e.1, e.2, e.3, e.4);
         }
-        let ok = ulib::fs::write(&join(&self.dir, "presets.txt"), s.as_bytes());
+        let ok = grava(&join(&self.dir, "presets.txt"), s.as_bytes());
         println!("rig: presets salvos ({} valores, {})", self.presets.len(), if ok { "ok" } else { "FALHOU" });
     }
 
@@ -1480,8 +1480,8 @@ fn selftest(out: &str, extra: &[String]) {
     let mut ub = vec![0u8; 24 * 1024];
     let usb = ulib::usb_list(&mut ub).to_string();
     let diag: Vec<&str> = usb.lines().filter(|l| l.contains("audio-diag")).collect();
-    let _ = ulib::fs::write(&join(out, "audio-diag.txt"), diag.join("\n").as_bytes());
-    let _ = ulib::fs::write(&join(out, "usb.txt"), usb.as_bytes());
+    let _ = grava(&join(out, "audio-diag.txt"), diag.join("\n").as_bytes());
+    let _ = grava(&join(out, "usb.txt"), usb.as_bytes());
     if diag.is_empty() {
         r.info("audio_usb", "nenhum aparelho de audio USB ligado (sem Quantum/Scarlett: nada a testar aqui)");
         r.manual("audio_loopback", "com a Quantum e o cabo Main 1 -> entrada 1: source /lead.sh (varredura do lead)");
@@ -1495,7 +1495,7 @@ fn selftest(out: &str, extra: &[String]) {
         }
         let mut ib = vec![0u8; 2048];
         let info = ulib::audio_info(&mut ib).to_string();
-        let _ = ulib::fs::write(&join(out, "audio-info.txt"), info.as_bytes());
+        let _ = grava(&join(out, "audio-info.txt"), info.as_bytes());
         match accepted_rates(&info) {
             Some(v) => r.info("taxas_aceitas", &format!("{v:?} Hz (em uso: {} Hz)", current_rate(&info).unwrap_or(0))),
             None => r.info("taxas_aceitas", "desconhecidas (GET_RANGE do clock nao respondeu)"),
@@ -1564,7 +1564,7 @@ fn selftest(out: &str, extra: &[String]) {
         text.push_str(l);
         text.push('\n');
     }
-    let ok = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let ok = grava(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
     if !ok {
         println!("ERRO: nao consegui gravar {out}/resultado.txt");
@@ -1654,7 +1654,7 @@ fn taxas(limpa: bool) {
     }
     state.push('\n');
     let header = format!("# taxas medidas pelo kernel-rig (uma por boot); plano: {pend:?}\n");
-    let ok = ulib::fs::write(&go, state.as_bytes()) && ulib::fs::write(&cfg, format!("rate={}\n", pend[0]).as_bytes()) && ulib::fs::write(&format!("{TAXAS_DIR}/taxas.txt"), header.as_bytes());
+    let ok = grava(&go, state.as_bytes()) && grava(&cfg, format!("rate={}\n", pend[0]).as_bytes()) && grava(&format!("{TAXAS_DIR}/taxas.txt"), header.as_bytes());
     if !ok {
         println!("FALHA taxas: nao consegui gravar o plano em {TAXAS_DIR}");
         return;
@@ -1754,11 +1754,36 @@ fn inline_run(out: &str, extra: &[String]) {
         text.push_str(l);
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
 }
 
 // ---- troca de taxa no kernel NORMAL (`rig taxa`) e diagnostico do fluxo (`rig diag`), docs/RIG.md 13.11 ----------------
+
+/// Grava um arquivo de resultado de qualquer tamanho: ate 60 KiB numa chamada so (o kernel recusa acima disso, syscall FS op 9);
+/// acima, em etapas (`ulib::fs::Writer`, so em /dados). No #0181 o resultado.txt do g0_192000 e todos os traco_*.txt passaram de
+/// 60 KiB e nao foram gravados.
+fn grava(path: &str, data: &[u8]) -> bool {
+    if data.len() <= 60 * 1024 {
+        return ulib::fs::write(path, data);
+    }
+    let _ = ulib::fs::remove(path);
+    match ulib::fs::Writer::begin(path, data.len() as u64) {
+        Some(mut w) => {
+            for c in data.chunks(32 * 1024) {
+                if !w.write(c) {
+                    return false;
+                }
+            }
+            w.finish()
+        }
+        // sem a particao exFAT (QEMU) nao ha gravacao em etapas: guarda ao menos os primeiros 60 KiB (o resto se perde)
+        None => {
+            let _ = ulib::fs::write(path, &data[..60 * 1024]);
+            false
+        }
+    }
+}
 
 fn grava_res(out: &str, res: &Res) {
     let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
@@ -1767,7 +1792,7 @@ fn grava_res(out: &str, res: &Res) {
         text.push_str(l);
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
 }
 
@@ -1861,7 +1886,7 @@ fn p3_log(out: &str, l: &str) {
     let mut t = le_txt(&path);
     t.push_str(&format!("{} ms: {l}
 ", ulib::uptime_ms()));
-    let _ = ulib::fs::write(&path, t.as_bytes());
+    let _ = grava(&path, t.as_bytes());
 }
 
 /// Roda `/bin/rig <args>` como processo filho e espera (o mesmo `rig taxa`/`rig vivo` dos pacotes, um processo por medida).
@@ -1901,7 +1926,7 @@ fn p3boot(out: &str, extra: &[String]) {
     let k: u64 = le_txt(&join(out, "estado.txt")).trim().parse().unwrap_or(0);
     if k >= boots || k >= max {
         if ulib::fs::stat(&join(out, "fim.txt")).is_none() {
-            let _ = ulib::fs::write(&join(out, "fim.txt"), format!("P3 boots concluidos: {k} de {boots} (teto {max})
+            let _ = grava(&join(out, "fim.txt"), format!("P3 boots concluidos: {k} de {boots} (teto {max})
 ").as_bytes());
             p3_log(out, &format!("concluido: {k} boots; daqui em diante boot normal"));
         }
@@ -1914,7 +1939,7 @@ fn p3boot(out: &str, extra: &[String]) {
     let total = 4 * boots;
     let tela = |etapa: u64, txt: &str| println!("{}/{total} boot {n} de {boots}: {txt}", (n - 1) * 4 + etapa);
     // a contagem vai ANTES de qualquer medida (protecao contra laco)
-    let _ = ulib::fs::write(&join(out, "estado.txt"), format!("{n}
+    let _ = grava(&join(out, "estado.txt"), format!("{n}
 ").as_bytes());
     p3_log(out, &format!("boot {n} de {boots}: iniciado"));
     // espera o audio do boot (ate 40 s)
@@ -1934,7 +1959,7 @@ fn p3boot(out: &str, extra: &[String]) {
         ok = true;
     }
     if !ok {
-        let _ = ulib::fs::write(&join(out, "parar"), format!("boot {n}: sem audio USB ativo em 40 s
+        let _ = grava(&join(out, "parar"), format!("boot {n}: sem audio USB ativo em 40 s
 ").as_bytes());
         p3_log(out, &format!("boot {n}: sem audio USB em 40 s: marca parar criada, sem reinicio"));
         println!("RESULTADO p3boot FALHOU: sem audio USB em 40 s no boot {n}; marca parar criada, sem reinicio");
@@ -1949,7 +1974,7 @@ fn p3boot(out: &str, extra: &[String]) {
         let mut sb = vec![0u8; 2048];
         let f = ulib::audio_soak_text(10, &mut sb).to_string();
         let d = diag_kernel();
-        let _ = ulib::fs::write(&join(&b, "abertura_boot.txt"), format!("INFO boot: {n} (uptime {} ms)
+        let _ = grava(&join(&b, "abertura_boot.txt"), format!("INFO boot: {n} (uptime {} ms)
 INFO abertura_fase: {f}
 INFO diag_abertura: {d}
 ", ulib::uptime_ms()).as_bytes());
@@ -1970,7 +1995,7 @@ INFO diag_abertura: {d}
         ulib::sleep(1500);
         ulib::reboot();
     }
-    let _ = ulib::fs::write(&join(out, "fim.txt"), format!("P3 boots concluidos: {n} de {boots}
+    let _ = grava(&join(out, "fim.txt"), format!("P3 boots concluidos: {n} de {boots}
 ").as_bytes());
     p3_log(out, &format!("boot {n}: ultimo boot medido; fim (sem reinicio)"));
     println!("RESULTADO p3boot OK {n}/{boots} boots");
@@ -2181,7 +2206,7 @@ fn lead(out: &str, extra: &[String]) {
         let nl = all[cut..].find('\n').map_or(cut, |i| cut + i + 1);
         all = all[nl..].to_string();
     }
-    let _ = ulib::fs::write(&path, all.as_bytes());
+    let _ = grava(&path, all.as_bytes());
     // veredito, refeito a partir de tudo que ja esta no lead.txt (varias linhas de plano acumulam)
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
@@ -2252,7 +2277,7 @@ fn lead(out: &str, extra: &[String]) {
         text.push_str(l);
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
     println!("fim.");
 }
@@ -2336,7 +2361,7 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
     );
     text.push_str(&beat);
     // 1) grava ja o essencial (se o audio_info abaixo prender numa trava do kernel, isto fica)
-    let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(&out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
     // 2) acrescenta o estado do kernel (filas, travas, operacoes pendentes, intervalos da thread de audio)
     let mut ib = vec![0u8; 2048];
@@ -2346,7 +2371,7 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
         text.push_str(l.trim());
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(&out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(&out, "resultado.txt"), text.as_bytes());
     ulib::audio_latency(0); // o laco preso nao chamou on_exit: devolve o modo de baixa latencia do kernel
     ulib::exit(0);
 }
@@ -2873,10 +2898,12 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
             fase_de(e1.1),
             fase_de(t7),
             fase_de(e8.1),
-            // orcamento (item 6): o que a cadeia gastou + a folga ate o FILL que de fato levou o bloco = o maximo que a cadeia poderia
-            // gastar sem o bloco perder esse FILL (o ultimo envio seguro e o instante do FILL, medido, nao "microquadro - incremento")
-            (r(t5) - r(t4)) + (r(e8.1) - r(e7.1)),
-            r(e8.1) - r(t3),
+            // orcamento (item 6). No #0181 o FILL veio ~4 us DEPOIS da escrita (o modo tardio poe o quadro no pacote na propria escrita)
+            // e o pacote saiu no microquadro SEGUINTE (T10 - T8 = 1 microquadro): o FILL nao e prazo. O prazo INFERIDO e o fim do
+            // microquadro em que o quadro foi posto (fase de T8): folga = (T8 - T7e) + (125 - fase(T8)); orcamento da cadeia = [T5-T4] + folga.
+            // E um teto: nao desconta a antecipacao com que o xHCI le o pacote (nao observavel); o atraso sintetico (item 7) mede o real.
+            if fase_ok { (r(t5) - r(t4)) + (r(e8.1) - r(e7.1)) + (per as i64 - fase_de(e8.1)) } else { -1 },
+            if fase_ok { (r(e8.1) - r(e7.1)) + (per as i64 - fase_de(e8.1)) } else { -1 },
         ];
         for (d, v) in ws.d.iter_mut().zip(vals) {
             if d.len() < d.capacity() {
@@ -2923,11 +2950,13 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
         v.sort_unstable();
         format!("min {} p0,1 {} p1 {} p50 {} (n {})", v[0], pct_i64(v, 0.001), pct_i64(v, 0.01), pct_i64(v, 0.5), v.len())
     };
+    dprazo.retain(|&x| x >= 0);
+    dorc.retain(|&x| x >= 0);
     let orc_txt = format!(
-        "ORCAMENTO (us, por bloco): folga escrita -> FILL que levou o bloco [T8-T7e] {}; orcamento da cadeia [T5-T4]+[T8-T7e] {}; prazo desde o inicio do bloco [T8-T3] {}",
-        baixo(d87e), baixo(dorc), baixo(dprazo)
+        "ORCAMENTO INFERIDO (us, por bloco; teto, sem a antecipacao do xHCI): folga escrita -> fim do microquadro em que o quadro foi posto [T8-T7e]+(125-fase T8) {}; orcamento da cadeia [T5-T4]+folga {}",
+        baixo(dprazo), baixo(dorc)
     );
-    ws.orc = if d87e.is_empty() { None } else { Some((d87e[0], pct_i64(d87e, 0.01), pct_i64(dorc, 0.01), pct_i64(dorc, 0.5), d87e.len())) };
+    ws.orc = if dprazo.is_empty() { None } else { Some((dprazo[0], pct_i64(dprazo, 0.01), pct_i64(dorc, 0.01), pct_i64(dorc, 0.5), dprazo.len())) };
     let resumo = format!(
         "janela {} ms, eventos IN {} OUT {} FILL {} RD {} WR {}{}; blocos casados {} de {} (fora da janela ou sem par {}); fase do microquadro inferida (largura dos restos {:.0} us, deriva {:+.4} us por microquadro); \
 OBSERVADO (us): [T2-T1] IN tratado -> app leu {}; [T3-T2] leu -> bloco comeca {}; [T5-T4] cadeia {}; [T7-T5] saida pronta -> escrita {}; [T7e-T7] chamada de escrita {}; \
@@ -3210,7 +3239,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
                 ws.orc = None;
                 let resumo = traco_analise(ws, &rig.tb, tbase, &format!("lead {lat} us{tag} passo {passo_k}"));
                 res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}"));
-                let _ = ulib::fs::write(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes());
+                let _ = grava(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes());
                 orc = ws.orc;
             }
         }
@@ -3218,7 +3247,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
 {dtxt}; fila {fila}
 {acum}
 "));
-        let _ = ulib::fs::write(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
+        let _ = grava(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
         println!("{texto}
   {dtxt}; fila {fila}");
         let p = PassoLead { bm, aq, par, atr, refino, orc, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
@@ -3296,7 +3325,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             for q in g.iter() {
                 let o = q.orc.map_or(String::from("N/A"), |o| format!("{} {} {}", o.0, o.1, o.2));
                 tab.push_str(&format!(
-                    "{}{}{}: {} cadeia p50 {} p99 {} direto p50 {} folga_min/p1/orc_p1 {o}",
+                    "{}{}{}: {} cadeia p50 {} p99 {} direto p50 {} folga_ate_fim_do_mf min/p1, orc_p1 {o}",
                     if tab.is_empty() { "" } else { "; " },
                     fmt_us(q.atr),
                     if q.refino { "r" } else { "" },
@@ -3326,7 +3355,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             res.info(
                 "varre_orcamento",
                 &format!(
-                    "{} kHz N={n} bloco {nome}: MEDIDO pela varredura (referencia = atraso 0{}): {medido}; PREVISTO pelo traco no atraso 0 (folga escrita -> FILL, us): {}",
+                    "{} kHz N={n} bloco {nome}: MEDIDO pela varredura (referencia = atraso 0{}): {medido}; PREVISTO (teto inferido) pelo traco no atraso 0 (folga escrita -> fim do microquadro do quadro posto, us): {}",
                     hz() / 1000,
                     match base { Some((_, true)) => "", Some((_, false)) => ", que ficou INSTAVEL: so a latencia conta", None => ", ausente" },
                     prev.map_or(String::from("N/A (sem traco)"), |o| format!("min {} p1 {}; orcamento da cadeia p1 {} p50 {} (n {})", o.0, o.1, o.2, o.3, o.4))
@@ -3338,7 +3367,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
                 atxt.push_str("\n");
             }
         }
-        let _ = ulib::fs::write(&join(out_dir, "atraso.txt"), atxt.as_bytes());
+        let _ = grava(&join(out_dir, "atraso.txt"), atxt.as_bytes());
         if ab {
             BLOCO.store(2, Ordering::Relaxed);
         }
@@ -3438,7 +3467,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
                 abtxt.push_str("\n");
             }
         }
-        let _ = ulib::fs::write(&join(out_dir, "ab.txt"), abtxt.as_bytes());
+        let _ = grava(&join(out_dir, "ab.txt"), abtxt.as_bytes());
         BLOCO.store(2, Ordering::Relaxed);
     }
     res.check("varre_piso_achado", piso.is_some(), &format!("nenhum passo estavel a partir de {ini} us: o ponto de partida ja falha"));
@@ -3478,7 +3507,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             text.push_str(l);
             text.push('\n');
         }
-        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
         println!("{}", text.trim_end());
     };
     if before.contains("nenhuma interface") {
@@ -3817,7 +3846,7 @@ INFO situacao: {why}
         t.push_str(&format!("INFO mapa: {l}
 "));
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), t.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), t.as_bytes());
 }
 
 fn speed_of(text: &str) -> String {
@@ -4027,8 +4056,8 @@ fn portas(out: &str, extra: &[String]) {
             }
             println!("{}", mapa_text(&order).trim_end());
             write_portas_file(out, &events, &ports, &devs, &d6, false);
-            let _ = ulib::fs::write(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
-            let _ = ulib::fs::write("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
+            let _ = grava(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
+            let _ = grava("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
             write_portas_result(out, &order, "em andamento (regravado a cada evento)");
         }
         let _ = changed_map;
@@ -4049,8 +4078,8 @@ fn portas(out: &str, extra: &[String]) {
     write_portas_file(out, &events, &prev_ports, &prev_devs, &d6, true);
     println!("
 {}", mapa_text(&order).trim_end());
-    let _ = ulib::fs::write(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
-    let _ = ulib::fs::write("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
+    let _ = grava(&join(out, "mapa.txt"), mapa_text(&order).as_bytes());
+    let _ = grava("/dados/testes/usb_portas/mapa.txt", mapa_text(&order).as_bytes());
 
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
     topo_info(&mut res);
@@ -4077,7 +4106,7 @@ fn portas(out: &str, extra: &[String]) {
         text.push_str(l);
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
     println!("fim.");
 }
@@ -4100,7 +4129,7 @@ fn write_portas_file(out: &str, events: &[(u64, String)], ports: &[PortSt], devs
     for (usb, tag, port, n) in d6 {
         f.push_str(&format!("{usb} {tag} porta {port}: {n} relatorios\n"));
     }
-    let _ = ulib::fs::write(&join(out, "portas.txt"), f.as_bytes());
+    let _ = grava(&join(out, "portas.txt"), f.as_bytes());
 }
 
 // ---- teste de resistencia do round trip (`rig soak`, docs/AUDIO.md §16) ---------------------------
@@ -4145,7 +4174,7 @@ fn soak(out: &str, extra: &[String]) {
             text.push_str(l);
             text.push('\n');
         }
-        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
         println!("{}", text.trim_end());
     };
     let mut ib = vec![0u8; 2048];
@@ -4206,7 +4235,7 @@ fn soak(out: &str, extra: &[String]) {
         }
         break;
     }
-    let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n").as_bytes());
+    let _ = grava(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n").as_bytes());
     let (pn, plost) = (kv(&pw, "n"), kv(&pw, "perdidos"));
     let (pk0, pk1) = (packets(&info0), packets(&info1));
     let mut peaks = String::new();
@@ -4305,7 +4334,7 @@ fn soak(out: &str, extra: &[String]) {
             text.push_str(l);
             text.push('\n');
         }
-        let _ = ulib::fs::write(&join(out, "soak.txt"), text.as_bytes());
+        let _ = grava(&join(out, "soak.txt"), text.as_bytes());
     }
     let all = ulib::audio_soak_text(3, &mut buf).to_string();
     let mut tb = vec![0u8; 1024];
@@ -4327,7 +4356,7 @@ fn soak(out: &str, extra: &[String]) {
             Err(e) => res.info("soak_sd_resultado", &format!("sem resultado da carga de SD ({e})")),
         }
     }
-    let _ = ulib::fs::write(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n# audio info NO FIM do soak ({mins_done} min)\n{info_fim}\n").as_bytes());
+    let _ = grava(&join(out, "audio-info.txt"), format!("# audio info ANTES da pre-verificacao\n{info0}\n# audio info DEPOIS da pre-verificacao (10+ cliques)\n{info1}\n# audio info NO FIM do soak ({mins_done} min)\n{info_fim}\n").as_bytes());
     // veredito contra a meta de aceite
     let (n, lost, mn, p50, p99, mx) = (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "min"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "max"));
     let (errs, unds, gap, gaps5) = (kv(&all, "erros"), kv(&all, "underruns"), kv(&all, "gap_max"), kv(&all, "gaps5"));
@@ -4355,7 +4384,7 @@ fn soak(out: &str, extra: &[String]) {
         for l in ext.lines().filter(|l| l.starts_with("grande ")) {
             text.push_str(&format!("# {l}\n"));
         }
-        let _ = ulib::fs::write(&join(out, "soak.txt"), text.as_bytes());
+        let _ = grava(&join(out, "soak.txt"), text.as_bytes());
     }
     res.info("soak_maior_gap_audio", &format!("{gap} us (voltas acima de 5 ms: {gaps5})"));
     res.info("soak_medida", "dentro da thread de audio (core 3, sem laco de medida separado); relogio CNTPCT_EL0; limiar e clique iguais aos do audio lat; ver docs/AUDIO.md §16");
@@ -4446,7 +4475,7 @@ fn topo_info(res: &mut Res) {
         }
     }
     let _ = ulib::fs::mkdir("/dados/testes");
-    let _ = ulib::fs::write(path, t.as_bytes());
+    let _ = grava(path, t.as_bytes());
 }
 
 // ---- distribuicao dos patamares entre INICIOS do fluxo e SETTLE (`rig inicios`, docs/AUDIO.md §25) -------------------------------
@@ -4484,7 +4513,7 @@ fn reiniciar_fluxo(porta: bool, trace: String, normal: bool) -> Result<(), Strin
         }
         if nova && !trace.is_empty() {
             // a etapa vai para o arquivo a cada mudanca: se o sistema congelar, o ultimo valor mostra onde
-            let _ = ulib::fs::write(&trace, format!("{} (etapa {et}) a {} ms do pedido
+            let _ = grava(&trace, format!("{} (etapa {et}) a {} ms do pedido
 ", etapa_nome(et), ulib::uptime_ms() - t0).as_bytes());
         }
         if nova {
@@ -4592,7 +4621,7 @@ fn inicios(out: &str, extra: &[String]) {
             text.push_str(l);
             text.push('\n');
         }
-        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
         println!("{}", text.trim_end());
         println!("fim.");
     };
@@ -4619,7 +4648,7 @@ fn inicios(out: &str, extra: &[String]) {
     for k in 1..=n {
         println!("[{}s] [inicio {k}] reiniciando o fluxo", (ulib::uptime_ms() - t_ini) / 1000);
         if arq {
-            let _ = ulib::fs::write(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
+            let _ = grava(&join(out, "etapa.txt"), format!("inicio {k}: pedindo o reinicio do fluxo\n").as_bytes());
         }
         if k > 1 {
             pre = ulib::audio_soak_text(10, &mut sb).to_string(); // estado do fluxo ANTES do reinicio
@@ -4712,7 +4741,7 @@ fn inicios(out: &str, extra: &[String]) {
         if arq {
             println!("[{}s] [inicio {k}] gravando resultado.txt e inicios.txt parciais", (ulib::uptime_ms() - t_ini) / 1000);
             inicios_parcial(out, &res);
-            let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+            let _ = grava(&join(out, "inicios.txt"), txt.as_bytes());
             println!("[{}s] [inicio {k}] gravado", (ulib::uptime_ms() - t_ini) / 1000);
         }
         if cn > 0 && cn2 > 0 {
@@ -4743,7 +4772,7 @@ fn inicios(out: &str, extra: &[String]) {
         res.info("boot", &l);
         old.push_str(&l);
         old.push(char::from(10));
-        let _ = ulib::fs::write(f, old.as_bytes());
+        let _ = grava(f, old.as_bytes());
     }
     // patamares como "degrau inteiro de 125 us + residuo" sobre o minimo de cada metodo
     if !tab.is_empty() {
@@ -4856,7 +4885,7 @@ fn inicios(out: &str, extra: &[String]) {
             ulib::wait(p);
         }
     }
-    let _ = ulib::fs::write(&join(out, "inicios.txt"), txt.as_bytes());
+    let _ = grava(&join(out, "inicios.txt"), txt.as_bytes());
     ulib::audio_latency(0);
     finish(res);
 }
@@ -4869,7 +4898,7 @@ fn inicios_parcial(out: &str, res: &Res) {
         text.push_str(l);
         text.push('\n');
     }
-    let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
 }
 
 // ---- DSP em etapas (`rig dsp`, docs/AUDIO.md §26): custo por bloco + A/B no mesmo boot -------------------------------------------
@@ -5025,7 +5054,7 @@ fn dsp(out: &str, extra: &[String]) {
             text.push_str(l);
             text.push('\n');
         }
-        let _ = ulib::fs::write(&join(out, "resultado.txt"), text.as_bytes());
+        let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
         println!("{}", text.trim_end());
         println!("fim.");
     };
@@ -5221,7 +5250,7 @@ fn sdload(secs: u64) {
     let _ = ulib::fs::remove(path);
     let t = format!("sdload: {loops} voltas de 2 MiB, {} MiB escritos, {} MiB lidos, maior chamada {worst} ms, falhas {fails}
 ", wr / 1024, rd / 1024);
-    let _ = ulib::fs::write("/dados/testes/rig_sdload.txt", t.as_bytes());
+    let _ = grava("/dados/testes/rig_sdload.txt", t.as_bytes());
 }
 
 /// Processo de carga do teste de jitter: gira ate `secs` segundos.

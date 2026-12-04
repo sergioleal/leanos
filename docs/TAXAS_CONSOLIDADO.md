@@ -21,6 +21,112 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## P2b consolidado: S1 × S2 com integridade e traço T0–T10 (#0181, out/testes/20261204-184703/rig_p2b)
+
+**Conclusão:**
+- **Do lado do host, o S2 economiza exatamente 1 microquadro (125 µs): confirmado** pelo traço, em 32 de 32 passos medidos (96 e 48 kHz, 8 S1 + 8 S2 por taxa).
+  - Da captura chegar (T1) à conclusão do pacote OUT com aqueles quadros (T10): p50 252 µs no S1 e 127 µs no S2.
+  - A diferença está toda em [T3−T2] (o app leu → o bloco começa): 125 µs no S1, 0 no S2. O bloco fixo espera o pacote seguinte para fechar.
+- **No round trip pelo loopback, o S2 baixa a cadeia em 125 µs na maioria dos pares: indício forte.**
+  - 23 de 36 pares baixaram 125 µs, 2 de 36 baixaram 250 µs e 11 de 36 ficaram iguais; nenhum piorou.
+  - Em todas as 6 rodadas, a cadeia p99 do S2 ficou 1 patamar abaixo da do S1.
+- **A 48 kHz com traço, 7 de 8 pares não mudaram,** porque ali o S1 já estava no patamar de baixo na mediana (1750 µs). O S2 tirou só o patamar de cima (p99 1875 → 1750 µs).
+  - Na rodada de controle a 48 kHz (S1 em 1874 µs), 4 de 4 pares baixaram 125 µs.
+- **Integridade: confirmada em todos os passos com o arquivo.**
+  - 61 de 61 passos: sequência OK e saída da cadeia igual à entrada, bit a bit.
+  - 0 quadros perdidos na entrada, 0 recusados na saída, 0 cliques perdidos (47 cliques por passo).
+  - Os cliques perdidos a 48 kHz no #0179 não se repetiram, mas aqui não houve abertura no patamar de 1625 µs, onde eles aconteceram. A causa segue sem resposta.
+- **`travou_g0_192000` com "arquivo não encontrado":** não houve rodada perdida.
+  - Os 17 passos rodaram (varre_parcial.txt e ab.txt completos: 8/8 S1 e 8/8 S2 estáveis).
+  - Só o resultado.txt não foi gravado: passou de 60 KiB, o limite de uma gravação de uma vez no kernel. Por isso faltam a integridade e o traço do g0_192000.
+  - Pelo mesmo limite, nenhum arquivo `traco_*.txt` foi gravado. Os resumos do traço estão no resultado.txt de 96 e 48 kHz.
+  - Corrigido no rig: acima de 60 KiB ele grava em etapas. Vale do #0182.
+
+**O que rodou:**
+- pacote #0181, commit 63dd7ff;
+- Quantum ES 2 em usb0 xhci0@0x1f00200000 porta 2, high-speed; kernel normal, 1 boot;
+- rig de usuário, cadeia vazia, tela=0, sem folgas (prime=0, fila=1), loopback Main 1 → entrada 1;
+- **guarda 0 só**, modo tardio;
+- por taxa (ordem 96, 192, 48 kHz), na MESMA abertura do fluxo:
+  - `rig taxa`;
+  - **g0** = A/B com traço: 1 passo de aquecimento S1 descartado + 8 pares S1/S2 de 10 s, ordem alternada (S1 S2, S2 S1, …); o traço cobre 1,2 s de cada passo;
+  - **c0** = A/B de controle sem traço: aquecimento + 4 pares;
+  - a DIAG.
+- 47 cliques por passo (1 a cada 200 ms em ~9,6 s). `RESULTADO rig_p2b OK 9/9`.
+
+**Siglas:**
+- **S1:** bloco FIXO de N = 1 microquadro (espera o bloco fechar).
+- **S2:** bloco VARIÁVEL (processa o que a captura entregou).
+- **direto:** clique escrito → 1º retorno. **cadeia:** 1º → 2º retorno, pela captura, cadeia vazia e saída do rig. **acréscimo:** cadeia − direto, por clique.
+- **T1:** captura IN tratada. **T2:** o app leu. **T3:** o bloco começa. **T7e:** a escrita termina. **T8:** o quadro é posto no pacote OUT (FILL). **T10:** a conclusão desse pacote OUT é tratada.
+- **pareado:** diferença S2 − S1 dentro do mesmo par (passos vizinhos, mesma abertura).
+
+### Por rodada (mediana dos p50 de cada passo; N = passos × 47 cliques; aquecimento fora)
+
+| taxa (kHz) | N (quadros) / bloco (µs) | guarda (µs) | rodada | cenário | passos × duração | cliques | direto p50 (µs) | cadeia p50 / p99 (µs) | acréscimo p50 (µs) | estáveis | integridade (sequência / bit a bit) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 96 | 12 / 125 | 0 | g0 (traço) | S1 fixo | 8 × 10 s | 376 | 1377 | 1500 / 1625 | 128 | 8/8 | 8/8 / 8/8 |
+| 96 | 12 / 125 | 0 | g0 (traço) | S2 variável | 8 × 10 s | 376 | 1336 | 1375 / 1500 | 39 | 8/8 | 8/8 / 8/8 |
+| 96 | 12 / 125 | 0 | c0 (controle) | S1 fixo | 4 × 10 s | 188 | 1382 | 1500 / 1625 | 139 | 4/4 | 4/4 / 4/4 |
+| 96 | 12 / 125 | 0 | c0 (controle) | S2 variável | 4 × 10 s | 188 | 1356 | 1375 / 1501 | 19 | 4/4 | 4/4 / 4/4 |
+| 192 | 24 / 125 | 0 | g0 (traço) | S1 fixo | 8 × 10 s | 376 | 1223 | 1375 / 1376 | 126 | 8/8 | N/A (arquivo não gravado) |
+| 192 | 24 / 125 | 0 | g0 (traço) | S2 variável | 8 × 10 s | 376 | 1127 | 1250 / 1251 | 56 | 8/8 | N/A (arquivo não gravado) |
+| 192 | 24 / 125 | 0 | c0 (controle) | S1 fixo | 4 × 10 s | 188 | 1232 | 1375 / 1500 | 130 | 4/4 | 4/4 / 4/4 |
+| 192 | 24 / 125 | 0 | c0 (controle) | S2 variável | 4 × 10 s | 188 | 1221 | 1250 / 1313 | 30 | 4/4 | 4/4 / 4/4 |
+| 48 | 6 / 125 | 0 | g0 (traço) | S1 fixo | 8 × 10 s | 376 | 1648 | 1750 / 1875 | 143 | 8/8 | 8/8 / 8/8 |
+| 48 | 6 / 125 | 0 | g0 (traço) | S2 variável | 8 × 10 s | 376 | 1618 | 1749 / 1750 | 133 | 8/8 | 8/8 / 8/8 |
+| 48 | 6 / 125 | 0 | c0 (controle) | S1 fixo | 4 × 10 s | 188 | 1689 | 1874 / 1876 | 144 | 4/4 | 4/4 / 4/4 |
+| 48 | 6 / 125 | 0 | c0 (controle) | S2 variável | 4 × 10 s | 188 | 1669 | 1750 / 1750 | 82 | 4/4 | 4/4 / 4/4 |
+
+### Pareado: cadeia p50 S2 − S1 por par (µs)
+
+| taxa (kHz) | rodada | pares | −250 | −125 | 0 | pior que S1 | valores (µs) |
+|---|---|---|---|---|---|---|---|
+| 96 | g0 (traço) | 8 | 0 | 7 | 1 | 0 | −124 −126 −125 −1 −125 −125 −125 −125 |
+| 96 | c0 (controle) | 4 | 0 | 3 | 1 | 0 | −1 −125 −125 −125 |
+| 192 | g0 (traço) | 8 | 2 | 4 | 2 | 0 | −126 0 −125 −250 0 −125 −125 −250 |
+| 192 | c0 (controle) | 4 | 0 | 4 | 0 | 0 | −125 −125 −125 −125 |
+| 48 | g0 (traço) | 8 | 0 | 1 | 7 | 0 | −1 0 −1 0 −124 −1 −1 −1 |
+| 48 | c0 (controle) | 4 | 0 | 4 | 0 | 0 | −124 −124 −125 −125 |
+| **total** | | **36** | **2** | **23** | **11** | **0** | |
+
+- O traço não muda o resultado: com traço e no controle, o S2 fica no mesmo patamar (96 kHz: 1375 µs nos dois; 192 kHz: 1250; 48 kHz: 1750).
+- O passo de aquecimento confirma o motivo de ser descartado.
+  - Cadeia 2125–2624 µs, de +625 a +875 µs acima dos pares.
+  - No traço, [T8−T7e] = 629 µs e [T10−T1] = 1002 µs: a fila de saída herdada do início está ~5 pacotes à frente.
+- **Deriva** (quadros recebidos / taxa nominal, contra o contador da CPU): −17 a −38 ppm, ±12 ppm de borda. É estimativa.
+
+### Traço T0–T10 (g0, 96 e 48 kHz; p50 por bloco; ~9 600 blocos casados por passo no S1, ~10 000–12 500 no S2)
+
+| taxa (kHz) | cenário | [T2−T1] IN → app leu (µs) | [T3−T2] leu → bloco começa (µs) | [T5−T4] cadeia (µs) | [T8−T7e] escrita → quadro posto no OUT (µs) | [T10−T8] posto → conclusão do OUT (µs) | [T10−T1] total do host (µs) | passos |
+|---|---|---|---|---|---|---|---|---|
+| 96 | S1 fixo | −1 | 125 | 0 | 4 | 123 | 252 | 8 |
+| 96 | S2 variável | −1 | 0 | 0 | 4 | 123 | 127 | 8 |
+| 48 | S1 fixo | −1 | 125 | 0 | 4 | 123 | 252 | 8 |
+| 48 | S2 variável | −1 | 0 | 0 | 4 | 123 | 127 | 8 |
+
+- **Fase no microquadro, inferida:**
+  - T1 (IN tratado) e T8 (quadro posto) caem em 0–24 µs em todos os blocos.
+  - T7 (escrita) cai em 0–24 µs em 94–97% dos blocos e em 100–124 µs no resto.
+  - O ajuste da fase tem largura dos restos de 9 µs e deriva de +0,0063 µs por microquadro (~50 ppm entre o relógio do xHCI e o contador da CPU).
+- **No modo tardio o quadro entra no pacote OUT ~4 µs depois da escrita** (o FILL é feito na própria escrita), e o pacote sai no microquadro seguinte: [T10−T8] = 1 microquadro em 99,9% dos blocos.
+  - Então o FILL não é um prazo. O "orçamento = folga até o FILL" do pacote rig_p2c dava ~4 µs e foi trocado pela folga até o FIM do microquadro em que o quadro foi posto.
+  - Esse novo valor é um teto inferido: não desconta a antecipação com que o xHCI lê o pacote. O atraso sintético do #0182 mede o real.
+- **Captura pulada e silêncio inventado na saída:** 0 quadros em todos os passos com traço.
+- **[T2−T1] = −1 µs:** o app lê no mesmo µs em que o IN é tratado. O negativo é a resolução: o app lê o anel que o tratador do IN acabou de encher, antes de o evento ser registrado.
+
+**Não medido / pendente:**
+- Integridade e traço do g0_192000: o resultado.txt não foi gravado (limite de 60 KiB; corrigido).
+- Os arquivos por bloco `traco_*.txt`, pelo mesmo motivo.
+- T0 (o som entra no conversor) e T9 (o som sai): não observáveis no host.
+- A antecipação do xHCI (quanto antes do microquadro ele lê o pacote OUT) não aparece no traço: o orçamento real fica para o #0182.
+- Só guarda 0, cadeia vazia, uma abertura por taxa. A taxa de 48 kHz com traço caiu no patamar de baixo; o controle, no de cima.
+
+**Hipóteses:**
+- O S1 espera 125 µs porque o bloco fixo não está alinhado com o pacote. No fim de cada janela ficam na fila do S1 9–11 de 12 quadros (96 kHz), 21–22 de 24 (192 kHz) e 0 ou 5 de 6 (48 kHz). O bloco só fecha com o pacote seguinte.
+  - Quando o clique cai nos quadros que já fecham o bloco, o S1 não perde o microquadro. Isso explicaria os pares iguais e a mistura de patamares do S1 a 48 kHz.
+  - Status: hipótese.
+
 ## P4 e P3 consolidados (#0179, out/testes/20261204-174617: rig_p4, rig_p3, p3_boots)
 
 **Conclusão:**
