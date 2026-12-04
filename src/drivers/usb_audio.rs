@@ -713,7 +713,7 @@ pub fn late() -> bool {
 
 /// Pacotes de adiantamento que `set_latency` efetivamente usa para `lead_us` (arredonda a 125 us e aplica o minimo do modo).
 pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
-    (lead_us / 125).clamp(if late { 1 } else { 8 }, 464)
+    (lead_us / 125).clamp(if late { 0 } else { 8 }, 464)
 }
 
 /// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
@@ -726,13 +726,15 @@ pub fn set_latency(arg: u32) {
     BIG_GAPS.store(0, Relaxed);
     GAPS_5MS.store(0, Relaxed);
     GAP_SKIP.store(1, Relaxed);
-    if lead_us == 0 {
+    // `LATE_FLAG` com lead 0 = modo tardio com GUARDA 0 (o audio pode ir no 1o pacote ainda nao concluido, que o xHC talvez ja esteja
+    // lendo); so `arg == 0` (sem a flag) desliga o modo de baixa latencia.
+    if lead_us == 0 && arg & LATE_FLAG == 0 {
         LEAD_PACKETS.store(464, Relaxed);
         LOW_LAT.store(0, Relaxed);
         LATE.store(0, Relaxed);
     } else if arg & LATE_FLAG != 0 {
-        // Tardio: a guarda pode ser pequena (a fila fica cheia de silencio de qualquer jeito).
-        LEAD_PACKETS.store((lead_us / 125).clamp(1, 464), Relaxed);
+        // Tardio: a guarda pode ser pequena, ate 0 pacote (a fila fica cheia de silencio de qualquer jeito).
+        LEAD_PACKETS.store((lead_us / 125).clamp(0, 464), Relaxed);
         LOW_LAT.store(1, Relaxed);
         LATE.store(1, Relaxed);
         LATE_JUMPS.store(0, Relaxed);

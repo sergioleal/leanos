@@ -1,5 +1,5 @@
 # Uma taxa: $1 = pasta, $2 = Hz, $3 = bloco N (1 microquadro). Troca a taxa no kernel NORMAL (rig taxa: reinicio completo do fluxo), DIAG,
-# varredura S1 (rig de usuario, cadeia vazia, sem folgas, sem tela, guarda 1,0 -> 0,125 ms, 4 s por passo) e DIAG depois.
+# varredura S1 (rig de usuario, cadeia vazia, sem folgas, sem tela, guarda 1,0 -> 0,125 ms e guarda 0, 4 s por passo) e DIAG depois.
 mkdir $1/t$2
 rig taxa $1/t$2 hz=$2
 ck taxa_$2 "grep '^OK taxa' $1/t$2/resultado.txt"
@@ -7,7 +7,7 @@ tinfo taxa_$2 "$(grep 'taxa_ativa:' $1/t$2/resultado.txt)"
 tinfo reinicio_$2 "$(grep 'reinicio:' $1/t$2/resultado.txt)"
 tinfo diag_abertura_$2 "$(grep 'diag_abertura:' $1/t$2/resultado.txt)"
 mkdir $1/v$2
-rig vivo $1/v$2 passa malha varre block=$3 seg=4 ini=1000 passo=125 min=125 cadeia=vazia prime=0 fila=1 continua
+rig vivo $1/v$2 passa malha varre block=$3 seg=4 ini=1000 passo=125 min=0 cadeia=vazia prime=0 fila=1 continua
 ck varre_rodou_$2 "grep varre_piso: $1/v$2/resultado.txt"
 tinfo varre_taxa_$2 "$(grep varre_taxa: $1/v$2/resultado.txt)"
 tinfo varre_passos_$2 "$(grep 'varre:' $1/v$2/resultado.txt)"

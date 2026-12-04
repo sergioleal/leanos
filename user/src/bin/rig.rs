@@ -2313,7 +2313,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125).max(125);
     let passo = get("passo=", 125).max(125);
     let seg = get("seg=", 6).clamp(3, 30);
-    let minimo = get("min=", 125).max(125);
+    // `min=0` inclui a GUARDA 0 (modo tardio com 0 pacote de guarda: o kernel aceita LATE_FLAG com lead 0)
+    let minimo = get("min=", 125);
     let f = tick_freq();
     let mut ib = vec![0u8; 2048];
     let mut out: Vec<PassoLead> = Vec::new();
@@ -2408,7 +2409,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             s.sort_unstable();
             pct_exato(&s, p)
         };
-        let eff = (lat / 125).clamp(1, 464) * 125;
+        let eff = (lat / 125).clamp(0, 464) * 125;
         let (jit, trans, npat) = dispersao(&t2);
         let perdas = rig.lost_in as u64 + rig.lost_out as u64;
         let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5;
