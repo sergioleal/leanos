@@ -1017,6 +1017,51 @@ pub fn find_capture(cfg: &[u8]) -> Option<Capture> {
 pub static CAP_PACKETS: AtomicU32 = AtomicU32::new(0);
 pub static CAP_LAST_LEN: AtomicU32 = AtomicU32::new(0);
 pub static CAP_ACTIVE: AtomicU32 = AtomicU32::new(0);
+/// Diagnostico por taxa (docs/BACKLOG_CANAIS.md 6): tamanho dos pacotes IN (B), pacotes IN vazios, quadros por pacote OUT, GET_CUR e
+/// CS_CLOCK_VALID lidos ao abrir o fluxo. `diag_text` le e zera as faixas.
+pub static CAP_LEN_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static CAP_LEN_MAX: AtomicU32 = AtomicU32::new(0);
+pub static CAP_ZERO: AtomicU32 = AtomicU32::new(0);
+pub static OUT_N_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static OUT_N_MAX: AtomicU32 = AtomicU32::new(0);
+pub static CLOCK_GOT: AtomicU32 = AtomicU32::new(0);
+pub static CLOCK_VALID: AtomicU32 = AtomicU32::new(0xFE);
+pub static CAP_CH: AtomicU32 = AtomicU32::new(0);
+
+/// Uma linha de diagnostico do fluxo (le e zera faixas e picos): pacotes IN (tamanho min/max em B e em quadros de `ch_in` canais),
+/// vazios, quadros por pacote OUT, feedback, erros/ultimo codigo, underruns, clock e pico por canal.
+pub fn diag_text() -> String {
+    let ch_in = CAP_CH.load(Relaxed);
+    let (lmin, lmax) = (CAP_LEN_MIN.swap(u32::MAX, Relaxed), CAP_LEN_MAX.swap(0, Relaxed));
+    let (omin, omax) = (OUT_N_MIN.swap(u32::MAX, Relaxed), OUT_N_MAX.swap(0, Relaxed));
+    let fb = FB_VALUE.load(Relaxed);
+    let q = |b: u32| if b == u32::MAX { String::from("N/A") } else { format!("{b} B = {} quadros", b / (4 * ch_in.max(1))) };
+    let mut s = format!(
+        "taxa {} Hz (GET_CUR {}, clock valido {}); IN: {} pacotes, tamanho min {} max {}, vazios {}; OUT: quadros por pacote min {} max {}; feedback {} leituras, ultimo {}.{:03} amostras/microquadro; tocados {} silencio {}; erros {} (ultimo codigo {}), underruns {}; pico por canal:",
+        RATE.load(Relaxed),
+        CLOCK_GOT.load(Relaxed),
+        match CLOCK_VALID.load(Relaxed) { 0 => "NAO", 1 => "sim", 0xFE => "N/A", _ => "sem resposta" },
+        CAP_PACKETS.load(Relaxed),
+        q(lmin),
+        q(lmax),
+        CAP_ZERO.swap(0, Relaxed),
+        if omin == u32::MAX { String::from("N/A") } else { format!("{omin}") },
+        if omax == 0 { String::from("N/A") } else { format!("{omax}") },
+        FB_EVENTS.load(Relaxed),
+        fb >> 16,
+        ((fb & 0xFFFF) as u64 * 1000 >> 16),
+        PLAYED.load(Relaxed),
+        SILENT.load(Relaxed),
+        ERRORS.load(Relaxed),
+        LAST_CC.load(Relaxed),
+        UNDERRUN.load(Relaxed),
+    );
+    for (c, p) in PEAK_IN.iter().take(6).enumerate() {
+        let v = p.swap(0, Relaxed) as u64;
+        s.push_str(&format!(" c{}={}%", c + 1, v * 100 / 8_388_607));
+    }
+    s
+}
 /// Pico (valor absoluto de 24 bits) por canal desde o ultimo `audio info`.
 pub static PEAK_IN: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 

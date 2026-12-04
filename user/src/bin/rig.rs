@@ -1412,6 +1412,9 @@ fn current_rate(info: &str) -> Option<u32> {
 /// e o KERNEL-RIG (reinicia uma vez por taxa). Aqui so se grava o plano em /dados/testes/rig. `rig taxas limpa` cancela.
 /// `rig taxas micro`: o plano do kernel-rig fica so com 96000 e 192000 (48 kHz ja e medido no kernel normal).
 static TAXAS_MICRO: AtomicUsize = AtomicUsize::new(0);
+/// `rig taxas lista=96000,88200,176400,192000`: o plano na ORDEM dada (indices em TAXAS_STD, 3 bits cada, +1; 0 = sem lista).
+static TAXAS_LISTA: AtomicUsize = AtomicUsize::new(0);
+const TAXAS_STD: [u32; 6] = [44100, 48000, 88200, 96000, 176400, 192000];
 
 fn taxas(limpa: bool) {
     let _ = ulib::fs::mkdir("/dados/testes");
@@ -1432,7 +1435,25 @@ fn taxas(limpa: bool) {
     };
     println!("rig taxas: o aparelho aceita: {rates:?} Hz");
     let micro = TAXAS_MICRO.load(Ordering::Relaxed) != 0;
-    let pend: Vec<u32> = rates.iter().copied().filter(|r| if micro { matches!(*r, 96000 | 192000) } else { matches!(*r, 44100 | 48000 | 88200 | 96000 | 176400 | 192000) }).collect();
+    let lista: Vec<u32> = {
+        let mut v = Vec::new();
+        let mut m = TAXAS_LISTA.load(Ordering::Relaxed);
+        while m != 0 {
+            v.push(TAXAS_STD[(m & 7) - 1]);
+            m >>= 3;
+        }
+        v
+    };
+    let pend: Vec<u32> = if !lista.is_empty() {
+        for r in &lista {
+            if !rates.contains(r) {
+                println!("INFO taxas_{r}: N/A: a Quantum nao declara {r} Hz no GET_RANGE do clock (aceitas: {rates:?})");
+            }
+        }
+        lista.iter().copied().filter(|r| rates.contains(r)).collect()
+    } else {
+        rates.iter().copied().filter(|r| if micro { matches!(*r, 96000 | 192000) } else { matches!(*r, 44100 | 48000 | 88200 | 96000 | 176400 | 192000) }).collect()
+    };
     if micro {
         for r in [96000u32, 192000] {
             if !pend.contains(&r) {
@@ -4230,6 +4251,15 @@ fn main() {
             taxas_mode = Some(false);
         } else if t == "micro" && taxas_mode.is_some() {
             TAXAS_MICRO.store(1, Ordering::Relaxed); // `rig taxas micro`: so 96 e 192 kHz (bloco = 1 microframe, docs/RIG.md 13.9)
+        } else if let (Some(v), true) = (t.strip_prefix("lista="), taxas_mode.is_some()) {
+            // `rig taxas lista=96000,88200,...`: plano na ordem dada (so taxas padrao)
+            let mut m = 0usize;
+            for (k, r) in v.split(',').filter_map(|x| x.parse::<u32>().ok()).enumerate().take(6) {
+                if let Some(i) = TAXAS_STD.iter().position(|&x| x == r) {
+                    m |= (i + 1) << (3 * k);
+                }
+            }
+            TAXAS_LISTA.store(m, Ordering::Relaxed);
         } else if t == "limpa" && taxas_mode.is_some() {
             taxas_mode = Some(true);
         } else if t == "soak" {

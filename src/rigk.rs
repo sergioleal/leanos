@@ -222,23 +222,33 @@ fn rates_run(pend: Vec<u32>) {
     block.push('\n');
     let mut best: Option<Step> = None;
     block.push_str(&alloc::format!("taxas aceitas pelo clock: {}\n", ua::rates_text()));
+    // diagnostico da abertura (docs/BACKLOG_CANAIS.md 6): 2 s de fluxo parado (sem clique), faixas zeradas antes
+    let _ = ua::diag_text();
+    task::ksleep(2000);
+    let d = ua::diag_text();
+    crate::println!("  DIAG abertura: {d}");
+    block.push_str(&alloc::format!("DIAG abertura (2 s sem clique): {d}\n"));
     block.push_str("S0 = round trip direto do kernel (clique escrito pela thread de medida -> 1o retorno):\n");
     for (lead, late) in RATE_STEPS {
+        let _ = ua::diag_text();
         let s = step(lead, late);
         crate::println!("  S0 {}", s.line);
         block.push_str("S0 ");
         block.push_str(&s.line);
         block.push('\n');
+        block.push_str(&alloc::format!("DIAG S0 lead {}: {}\n", ms(lead), ua::diag_text()));
         if s.stable && s.late && best.as_ref().map_or(true, |b| s.eff_us < b.eff_us) {
             best = Some(s);
         }
     }
     block.push_str(&alloc::format!("S1 = cadeia vazia INLINE na thread de audio, bloco = 1 pacote ({spp} amostras), sem folgas:\n"));
     for (lead, _) in RATE_STEPS {
+        let _ = ua::diag_text();
         let (l, _) = step_inline(lead);
         crate::println!("  {l}");
         block.push_str(&l);
         block.push('\n');
+        block.push_str(&alloc::format!("DIAG S1 lead {}: {}\n", ms(lead), ua::diag_text()));
     }
     let summ = match &best {
         Some(b) => alloc::format!("lead minimo estavel (tardio) entre os testados: {} ms, total {} ms", ms(b.eff_us), ms(b.med_us)),
@@ -272,6 +282,11 @@ fn rates_run(pend: Vec<u32>) {
     let _ = crate::fs::remove(RATES_CFG);
     let _ = crate::fs::remove(RATES_GO);
     crate::println!("[rig-kernel] TAXAS: fim. Resultado em {RATES_OUT} (colher com testes-colher.ps1). audio.cfg removido: o proximo boot volta a 48 kHz.");
+    // Fim do plano: NAO entra nos ciclos v0 (no #0167 eles seguiram na ultima taxa e pareciam laco). Fica parado mostrando o fim.
+    loop {
+        crate::println!("[rig-kernel] TAXAS: FIM (todas as taxas do plano medidas). Pode desligar, colher e voltar o config-normal.txt.");
+        task::ksleep(10_000);
+    }
 }
 
 extern "C" fn bench_thread(_: usize) {

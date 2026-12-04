@@ -82,3 +82,15 @@ Pacote de diagnóstico proposto (quando sair do backlog), em 192k e também em 8
 - valor do feedback;
 - GET_CUR do clock e o estado de validade do clock;
 - primeiro quadro não nulo da captura por canal.
+
+**Atualização (2026-12-03): o item 6 saiu do backlog por decisão do usuário ("próximo teste 192k").** Pacote `rig_taxas192`:
+- **Boot 1 (kernel normal):** grava o plano `rig taxas lista=96000,88200,176400,192000` (ordem dada; 192k por último).
+- **Boot 2 (kernel-rig):** cada taxa registra em `taxas.txt` linhas `DIAG` (abertura com 2 s sem clique, e depois de cada passo S0/S1) com:
+  - pacotes IN: tamanho min/max em B e em quadros, e quantos vazios;
+  - quadros por pacote OUT;
+  - feedback;
+  - GET_CUR e CS_CLOCK_VALID lidos ao abrir o fluxo;
+  - erros e último código, underruns;
+  - pico por canal c1..c6.
+- No fim do plano o kernel-rig fica parado mostrando "TAXAS: FIM" a cada 10 s (sem os ciclos v0, que no #0167 seguiam na última taxa e
+  pareciam laço).

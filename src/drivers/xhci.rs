@@ -501,6 +501,8 @@ impl AudioStream {
         let idx = (self.pushed % (AUDIO_OUT_RING as u64 - 1)) as usize;
         let base = self.out_buf + idx * self.slot_len;
         self.slot_n[idx] = n as u8;
+        usb_audio::OUT_N_MIN.fetch_min(n as u32, core::sync::atomic::Ordering::Relaxed);
+        usb_audio::OUT_N_MAX.fetch_max(n as u32, core::sync::atomic::Ordering::Relaxed);
         let late = usb_audio::late();
         let mut pcm = [0i32; 64];
         if !late {
@@ -694,6 +696,11 @@ impl AudioStream {
             usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
             usb_audio::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
             usb_audio::CAP_LAST_LEN.store(got as u32, Relaxed);
+            usb_audio::CAP_LEN_MIN.fetch_min(got as u32, Relaxed);
+            usb_audio::CAP_LEN_MAX.fetch_max(got as u32, Relaxed);
+            if got == 0 {
+                usb_audio::CAP_ZERO.fetch_add(1, Relaxed);
+            }
             let base = c.buf + pos as usize * c.slot_len;
             for k in 0..(got / 4).min(c.mps / 4) {
                 let v = unsafe { read_volatile((base + k * 4) as *const i32) } >> 8;
@@ -1576,6 +1583,15 @@ impl Xhci {
         if got != rate {
             return Err(format!("o aparelho ficou em {got} Hz (pedi {rate})"));
         }
+        usb_audio::CLOCK_GOT.store(got, core::sync::atomic::Ordering::Relaxed);
+        // CS_CLOCK_VALID_CONTROL (2): o clock travou na taxa? (so leitura; 0xFF = o aparelho nao respondeu)
+        unsafe { core::ptr::write_bytes(buf as *mut u8, 0, 4) };
+        let valido = match self.control(slot, ep0, 0xA1, 0x01, 0x0200, idx, buf, 1) {
+            Ok(()) => (unsafe { read_volatile(buf as *const u8) }) as u32,
+            Err(_) => 0xFF,
+        };
+        usb_audio::CLOCK_VALID.store(valido, core::sync::atomic::Ordering::Relaxed);
+        super::usb::log(format!("audio-diag: GET_CUR da taxa {got} Hz; clock valido (CS_CLOCK_VALID) = {}", match valido { 0 => "NAO", 1 => "sim", _ => "sem resposta" }));
 
         // Endpoints isocronos.
         let cs = self.ctx_size;
@@ -1690,6 +1706,7 @@ impl Xhci {
                 pushed: 0,
             });
             usb_audio::CAP_ACTIVE.store(1, core::sync::atomic::Ordering::Relaxed);
+            usb_audio::CAP_CH.store(c.channels as u32, core::sync::atomic::Ordering::Relaxed);
         }
         AUDIO.lock(|x| *x = Some(a));
         usb_audio::RATE.store(rate, core::sync::atomic::Ordering::Relaxed);
