@@ -62,7 +62,10 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
   e a linha é o nome da sessão (o `um.sh` a mostra ao começar). Passo longo = vários `tstep` (nunca uma linha que rola).
 - Um passo **falha** se alguma verificação (`ck`/`ckeq`) falhar durante ele ou, valendo mais, se o **veredito do `resultado.txt`** da
   sessão não for `RESULTADO <sessao> OK` (FALHA/PARCIAL, mesmo escrito à mão pelo roteiro sem `ck`), se não gravar `resultado.txt`
-  ou for cortado por tempo (`um.sh` marca com `tmarca`). A tela nunca dá OK para o que o `resultado.txt` dá como falha. A linha final traz quantos passaram e o **primeiro** passo que falhou.
+  ou for cortado por tempo (`um.sh` marca com `tmarca`). A tela nunca dá OK para o que o `resultado.txt` dá como falha.
+- **`PARCIAL` é neutro** (teste de vários reinícios, rodada intermediária: `update_ab_*`, `update_tryboot`): não conta como falha;
+  se nada falhou e alguma sessão terminou PARCIAL, a linha final é `RESULTADO plano PARCIAL: rode source /testes.sh de novo`.
+  FALHA (ou resultado ausente/cortado) continua falho e vence o PARCIAL (`RESULTADO plano FALHOU ...`). A linha final traz quantos passaram e o **primeiro** passo que falhou.
 - Todo o resto (`OK`/`FALHA`/`INFO`, DIAG, a saída dos apps como `rig`, o resumo) vai **só** para os arquivos de resultado em
   `/dados/testes/` (`resultado.txt`, `ab.txt`...), que o `testes-colher.ps1` colhe. Não precisa mais de `cat` na tela.
 - Mecanismo: `tquiet on` (no `/testes.sh`) liga o **modo mudo**: o `print!` do shell é descartado e o kernel descarta o que os

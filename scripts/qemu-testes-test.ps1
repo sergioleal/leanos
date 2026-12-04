@@ -18,6 +18,7 @@ Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`nruim`ntrava limite=3`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "#passos 3`ntstep primeiro passo`nhello passo do filho`ntstep terceiro passo`necho RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_ruim.sh'), "echo RESULTADO ruim FALHA 0/1 > `$1/resultado.txt`necho FALHA ab_include: NAO veio >> `$1/resultado.txt`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_parc.sh'), "echo RESULTADO parc PARCIAL 1/2 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo travando`nsleep 100`necho NUNCA-DEVE-APARECER`n")
 $init = @'
 mkdir /testes
@@ -32,6 +33,8 @@ cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
 cp /x_trava.sh /testes/trava/teste.sh
 mkdir /testes/ruim
+mkdir /testes/parc
+cp /x_parc.sh /testes/parc/teste.sh
 cp /x_ruim.sh /testes/ruim/teste.sh
 write /pacote.txt pacote #TESTE commit abc1234
 TS_LIMITE=40
@@ -64,6 +67,11 @@ source /testes/um.sh naoexiste
 cat /dados/testes/naoexiste/resultado.txt
 cat /dados/testes/resumo.txt
 echo ==FIM-RESULTADO==
+# 2a rodada: so uma sessao PARCIAL (neutro, nao e falha)
+write /testes/lista.txt parc
+echo ==TELA2-INI==
+source /testes.sh
+echo ==TELA2-FIM==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 $env:LEANOS_SD_EXTRA = $extra
@@ -113,6 +121,13 @@ else {
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
     $esperado = @('1/7 sh', '2/7 naoexiste', '3/7 primeiro passo', '4/7 do filho', '5/7 terceiro passo', '6/7 ruim', '7/7 trava', 'RESULTADO plano FALHOU 4/7: naoexiste')
     if (($linhas -join "`n") -ne ($esperado -join "`n")) { Write-Host "  FALHA  a tela do runner deveria ter so: $($esperado -join ' | ')"; $bad++ }
+}
+$t2 = [regex]::Match($serial, '(?s)==TELA2-INI==\r?\n(.*?)==TELA2-FIM==')
+if (-not $t2.Success) { Write-Host "  FALTA  marcadores ==TELA2-INI==/==TELA2-FIM=="; $bad++ }
+else {
+    $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    Write-Host "--- tela da 2a rodada (PARCIAL) ---"; $l2 | ForEach-Object { Write-Host "  | $_" }
+    if (($l2 -join "`n") -ne (@('1/1 parc', 'RESULTADO plano PARCIAL: rode source /testes.sh de novo') -join "`n")) { Write-Host "  FALHA  PARCIAL deveria ser neutro: 1/1 parc + PARCIAL (sem FALHOU)"; $bad++ }
 }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."

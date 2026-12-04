@@ -36,7 +36,13 @@ test $TS_OK -eq 1 && test $TS_RC -eq 124 && echo "FALHA roteiro: cortado_por_tem
 echo "$(date) | $(head 1 /pacote.txt) | limite $TS_LIM s$TS_CUT" > $TS_DIR/quando.txt
 # passo falho para a linha final: o VEREDITO do resultado.txt manda (1a linha tem que ser "RESULTADO <sessao> OK"; FALHA/PARCIAL, roteiro
 # sem resultado ou cortado por tempo tambem marcam), nao so as verificacoes ck/ckeq feitas pelo shell
-grep -q "RESULTADO $TS_NOME OK " $TS_DIR/resultado.txt || tmarca
+# PARCIAL (teste de varios reinicios, rodada intermediaria) e NEUTRO: nao falha, a linha final pede rodar de novo
+TS_V=falha
+grep -q "RESULTADO $TS_NOME OK " $TS_DIR/resultado.txt && TS_V=ok
+grep -q "RESULTADO $TS_NOME PARCIAL " $TS_DIR/resultado.txt && TS_V=parcial
+test $TS_V = falha && tmarca
+test $TS_V = parcial && tparcial
+unset TS_V
 test $TS_OK -eq 1 || tmarca
 test $TS_RC -eq 124 && tmarca
 tfecha

@@ -40,12 +40,12 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 58] = [
+const BUILTINS: [&str; 59] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
     "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
     "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline", "tplano",
-    "tquiet", "tconta", "tabre", "tmarca", "tstep", "tfecha", "tfim",
+    "tquiet", "tconta", "tabre", "tmarca", "tstep", "tfecha", "tfim", "tparcial",
 ];
 
 #[derive(Clone, Copy)]
@@ -117,6 +117,8 @@ struct Shell {
     tp_sbase: u32,
     tp_smarked: bool,
     tp_sname: Text<80>,
+    /// Alguma sessao terminou PARCIAL (rodada intermediaria de teste com reinicios): estado neutro, nao falha.
+    tp_parcial: bool,
     /// Teclas simuladas por `tedit` (a edição de linha as lê antes do teclado).
     keys: [u8; 96],
     nkeys: usize,
@@ -504,6 +506,7 @@ impl Shell {
             tp_sbase: 0,
             tp_smarked: false,
             tp_sname: Text::<80>::new(),
+            tp_parcial: false,
             keys: [0; 96],
             nkeys: 0,
             kpos: 0,
@@ -1278,7 +1281,7 @@ impl Shell {
             "test" => self.cmd_test(rest),
             "head" | "grep" => self.cmd_text(cmd, rest),
             "tstart" | "ck" | "ckeq" | "tinfo" | "tmanual" | "tend" | "tpass" => self.cmd_t(cmd, rest),
-            "tquiet" | "tconta" | "tabre" | "tmarca" | "tstep" | "tfecha" | "tfim" => self.cmd_passos(cmd, rest),
+            "tquiet" | "tconta" | "tabre" | "tmarca" | "tstep" | "tfecha" | "tfim" | "tparcial" => self.cmd_passos(cmd, rest),
             "tplano" => {
                 // tplano VAR_LIMITE VAR_RESTO palavras...: tira `limite=SEGUNDOS` (1..7200) das palavras do plano
                 // (VAR_LIMITE só muda se ele existir) e guarda as outras, separadas por espaço, em VAR_RESTO.
@@ -1607,6 +1610,7 @@ impl Shell {
                 self.tp_fail = 0;
                 self.tp_first = Text::<80>::new();
                 self.tp_open = false;
+                self.tp_parcial = false;
                 ulib::quiet_steps(0, total);
                 true
             }
@@ -1625,6 +1629,10 @@ impl Shell {
             "tstep" => {
                 let d = unsp(rest.trim());
                 self.passo_abre(d.as_str());
+                true
+            }
+            "tparcial" => {
+                self.tp_parcial = true;
                 true
             }
             "tmarca" => {
@@ -1648,7 +1656,9 @@ impl Shell {
                 self.passo_sync();
                 let (n, i, f) = (self.tp_n, self.tp_i, self.tp_fail);
                 let mut l = Text::<160>::new();
-                if f == 0 && i >= n {
+                if f == 0 && i >= n && self.tp_parcial {
+                    let _ = write!(l, "RESULTADO plano PARCIAL: rode source /testes.sh de novo");
+                } else if f == 0 && i >= n {
                     let _ = write!(l, "RESULTADO plano OK {n}/{n}");
                 } else if f == 0 {
                     let _ = write!(l, "RESULTADO plano FALHOU {i}/{n}: faltaram {} passo(s)", n - i);
@@ -1660,6 +1670,7 @@ impl Shell {
                 println!("{}", l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
+                self.tp_parcial = false;
                 ulib::quiet_steps(0, 0);
                 true
             }
