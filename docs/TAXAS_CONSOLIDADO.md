@@ -40,7 +40,8 @@ perdido. Ela passa de indício a **confirmado**.
 - **direto:** clique escrito → 1º retorno (só o transporte).
 - **cadeia:** 1º retorno → 2º retorno (captura, cadeia vazia e saída do rig).
 - **acréscimo:** cadeia − direto, por clique.
-- **LATE_JUMPS (pulos da janela):** quantas vezes o kernel teve de pular a janela de escrita do modo tardio porque o rig chegou atrasado.
+- **LATE_JUMPS (pulos da janela):** quantas vezes, com o fluxo contínuo, havia áudio esperando mas a janela de escrita já tinha passado
+  da guarda. O cursor do modo tardio então pula para o primeiro pacote ainda permitido. 0 = nenhum pulo.
 - **N+1:** pacote com 1 quadro a mais que o nominal.
 - **ppm:** partes por milhão.
 
