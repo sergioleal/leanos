@@ -170,6 +170,60 @@ def ab_bloco(base, pacote, commit, data, pastas=None, duracao=6.4):
                 out.append(item)
     return out
 
+def atraso_sintetico(base, pacote, commit, data):
+    """P2c (#0182): atraso sintetico FIXO por chamada da cadeia (busy-wait), S1 x S2, guarda 0, um passo de 6,4 s por atraso.
+    Dado por passo; a leitura (onde cada modo quebra e por que) fica nas hipoteses do TAXAS_CONSOLIDADO."""
+    N = {48000: 6, 96000: 12, 192000: 24}
+    out = []
+    for hz in (96000, 192000, 48000):
+        t = io.open(f"{base}/a{hz}/resultado.txt", encoding="utf-8", errors="replace").read()
+        integ = {}
+        for l in re.findall(r"^INFO varre_integridade: (lead 0 us bloco .*)$", t, re.M):
+            m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us", l)
+            integ[(m.group(1), bool(m.group(2)), float(m.group(3)))] = ("sequencia OK" in l, "bit a bit sim" in l,
+                int(re.search(r"perdidos na entrada (\d+)", l).group(1)))
+        blocos = {}
+        for l in re.findall(r"^INFO varre_blocos: (lead 0 us bloco .*)$", t, re.M):
+            m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us(?: \(refino\))?: quadros por bloco executado ([^;]*)", l)
+            if m:
+                blocos[(m.group(1), bool(m.group(2)), float(m.group(3)))] = m.group(4).strip()
+        prev = {}
+        for l in re.findall(r"^INFO varre_orcamento: (.*)$", t, re.M):
+            m = re.search(r"bloco (\w+) \(S\d\).*ultimo atraso no patamar do atraso 0: ([\d.]+) us; primeiro que muda: ([\d.]+) us.*?min (\d+) p1 (\d+)", l)
+            if m:
+                prev[m.group(1)] = {"criterio_ultimo_igual_us": float(m.group(2)), "criterio_primeiro_muda_us": float(m.group(3)),
+                                    "teto_inferido_traco_us": {"min": int(m.group(4)), "p1": int(m.group(5))}}
+        for l in re.findall(r"^INFO varre: (lead 0 us bloco .*)$", t, re.M):
+            m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us( \(refino\))?", l)
+            modo, aq, atr, ref = m.group(1), bool(m.group(2)), float(m.group(3)), bool(m.group(4))
+            g = lambda pat: [int(x) for x in re.search(pat, l).groups()]
+            cl = g(r"cliques (\d+) \(sem retorno direto (\d+), pela cadeia (\d+)\)")
+            d = g(r"direto min (\d+) p50 (\d+) p95 (\d+) p99 (\d+)")
+            c = g(r"pela cadeia min (\d+) p50 (\d+) p95 (\d+) p99 (\d+)")
+            cu = [float(x) for x in re.search(r"custo por bloco P99,9 ([\d.]+) us max ([\d.]+) us", l).groups()]
+            v = g(r"violacoes (\d+); erros \+(\d+) underruns \+(\d+) perdas (\d+)")
+            ig = integ.get((modo, aq, atr))
+            out.append({
+                "id": f"{pacote:04d}-p2c-{hz // 1000}-{'s1' if modo == 'fixo' else 's2'}-{atr:g}{'-aq' if aq else ''}",
+                "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/a{hz}",
+                "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "taxa_hz": hz, "n": N[hz], "guarda_us": 0,
+                "cenario": "S1" if modo == "fixo" else "S2", "aquecimento": aq, "refino": ref, "atraso_us": atr,
+                "duracao_s": 6.4, "cliques": cl[0], "cliques_sem_cadeia": cl[2],
+                "direto": {"p50": d[1], "p99": d[3]}, "cadeia": {"p50": c[1], "p99": c[3]},
+                "custo_por_chamada_us": {"p999": cu[0], "max": cu[1]},
+                "violacoes_janela_da_chamada": v[0], "erros": v[1], "underruns": v[2], "perdas": v[3],
+                "sequencia_ok": ig[0] if ig else None, "bit_a_bit": ig[1] if ig else None,
+                "perdidos_na_entrada": ig[2] if ig else None,
+                "quadros_por_chamada": blocos.get((modo, aq, atr)),
+                "estado_do_rig": l.strip().split("=> ")[-1],
+            })
+        for modo, v in prev.items():
+            out.append({"id": f"{pacote:04d}-p2c-{hz // 1000}-{'s1' if modo == 'fixo' else 's2'}-criterio", "pacote": pacote,
+                        "taxa_hz": hz, "cenario": "S1" if modo == "fixo" else "S2", "linha_varre_orcamento": v,
+                        "nota": "criterio do rig: 1o passo instavel (qualquer violacao) ou cadeia p50 >= referencia + 62 us; ver hipoteses no TAXAS_CONSOLIDADO"})
+    return out
+
+
 def aberturas(pacote, commit, data):
     """P3 (#0179): uma medida por ABERTURA do fluxo (5 s / 22 cliques nas reaberturas do rig_p3; 8 s / 37 cliques nos boots).
     Fica FORA de `medidas` (outra regua: rodadas curtas, para ver a distribuicao dos patamares entre aberturas)."""
@@ -258,6 +312,8 @@ out = {
     "aberturas": aberturas(179, "1de9169", "2026-12-04"),
     # P2b (#0181): A/B com ordem alternada, aquecimento marcado, integridade e (nas pastas g0) traco T0-T10; 10 s por passo
     "ab_bloco_p2b": ab_bloco("out/testes/20261204-184703/rig_p2b", 181, "63dd7ff", "2026-12-04", [("g0", 0, True), ("c0", 0, False)], 10.0),
+    # P2c (#0182): atraso sintetico fixo por chamada, 0-250 us, S1 x S2, guarda 0
+    "atraso_sintetico_p2c": atraso_sintetico("out/testes/20261204-191821/rig_p2c", 182, "884ef47", "2026-12-04"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

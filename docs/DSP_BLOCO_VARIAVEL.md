@@ -282,6 +282,14 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
   - DIAG.
 - Duração: ~16 min.
 
+## P2c no Pi (#0182): atraso sintético
+
+Consolidado em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "P2c".
+- **Dado:** o S1 não perde quadros com 120 µs de atraso por bloco e perde a 125 µs, nas 3 taxas (4706 / 15557 / 1634 quadros a 96 / 192 / 48 kHz). O teto inferido pelo traço era p1 123 / 123 / 124 µs.
+- **Dado:** o S2 não perde quadros até 250 µs por chamada; a cadeia sobe em degraus de 125 µs (96 kHz: +124 µs a 60 µs, +249 a 120, +499 a 250).
+- **Dado:** a "janela" de 10 / 1,8 / 21 µs do S2 na linha `varre_orcamento` vem de passos INSTAVEL só por violações, com a cadeia igual à do atraso 0. Violação = custo da chamada > n / taxa, e o S2 faz chamadas de 1 quadro.
+- **Leitura:** hipóteses H1–H5 da seção P2c. Nenhuma decidida. O orçamento de DSP depende de H3 (atraso proporcional aos quadros, instrumento novo) e de H4 (repetições de 60 a 125 µs).
+
 ## P2b no Pi (#0181): resultado
 
 Consolidado em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "P2b consolidado".

@@ -21,6 +21,162 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## P2c: atraso sintético S1 × S2 e orçamento da cadeia (#0182, out/testes/20261204-191821/rig_p2c)
+
+**Dados medidos (conclusão primeiro; leituras nas hipóteses H1–H5, abaixo):**
+- **S1 (bloco fixo) quebra entre 120 e 125 µs de atraso por bloco, nas 3 taxas:**
+  - a 120 µs: 0 quadros perdidos na entrada, sequência OK; cadeia p50 1500 µs (96 kHz), 1375 µs (192 kHz) e 2000 µs (48 kHz);
+  - a 125 µs: 4706 / 15557 / 1634 quadros perdidos na entrada (96 / 192 / 48 kHz), sequência FALHA, cadeia p50 9500 / 9501 / 9875 µs;
+  - teto inferido pelo traço no atraso 0 (folga escrita → fim do microquadro): min 121 / 120 / 94 µs, p1 123 / 123 / 124 µs.
+- **S2 (bloco variável) não perdeu nenhum quadro em nenhum atraso, até 250 µs por chamada, nas 3 taxas:** 0 perdidos na entrada, sequência OK e bit a bit nos 19 passos S2 de cada taxa.
+  - A cadeia p50 do S2 sobe em degraus de 125 µs; a 96 kHz: 1375 µs (0–50 µs), 1499 µs (60–110), 1624 µs (120–150), 1874 µs (250).
+  - A 250 µs a chamada típica do S2 junta 2 microquadros: 24 quadros a 96 kHz (98% das chamadas), 12 a 48 kHz, 48 a 192 kHz.
+- **O "primeiro que muda" da linha `varre_orcamento` do S2 (10,0 / 1,8 / 21,2 µs) não marca piora da cadeia:**
+  - a 96 e 48 kHz o passo é INSTAVEL só por `violacoes` > 0, com cadeia p50 igual à do atraso 0, 0 erros, 0 underruns, 0 perdas e 27 de 27 cliques;
+  - no código (user/src/bin/rig.rs:924), violação = custo da chamada > n / taxa, com n = quadros daquela chamada;
+  - o S2 faz chamadas de 1 quadro (879 de 65 981 chamadas a 96 kHz, atraso 0); 1 quadro dura 10,4 µs (96 kHz), 5,2 µs (192 kHz) e 20,8 µs (48 kHz);
+  - a 192 kHz o refino seguiu a cadeia: 1,2 µs → 1250 µs, 1,8 µs → 1375 µs, mas os passos de 5, 10 e 20 µs ficaram em 1250–1251 µs.
+- **O "primeiro que muda" do S1 (98,7 / 50,0 / 86,2 µs) é o 1º passo com cadeia p50 ≥ referência + 62 µs ou com clique sem retorno:**
+  - 96 kHz: o passo de 98,7 µs teve 1 de 26 cliques sem retorno pela cadeia e p99 1874 µs; abaixo de 75 µs a cadeia p50 ficou em 1375 µs em 6 passos e em 1499 µs em 2 (atraso 0 e 50); de 75 a 120 µs, em 1499–1500 µs nos 8 de 8 passos;
+  - 192 kHz: a cadeia p50 alterna 1250 / 1375 / 1500 µs sem ordem com o atraso, de 0 a 120 µs; no passo de 90 µs, 11 de 16 cliques sem retorno pela cadeia, com 0 quadros perdidos;
+  - 48 kHz: cadeia p50 1874–1875 µs em 12 de 12 passos até 84,3 µs e 1999–2000 µs em 5 de 5 passos de 86,2 a 120 µs.
+- **Traço no atraso 0 (agora com 192 kHz):** [T10−T1] p50 252 µs no S1 e 127 µs no S2 nas 3 taxas; [T3−T2] 125 µs no S1 e 0 no S2. Repete o #0181.
+- **Integridade:** 117 passos medidos + 3 de aquecimento. Sequência FALHA só nos 9 passos S1 de 125, 150 e 250 µs (os que perderam quadros); bit a bit sim nos 120.
+- **DIAG por taxa:** erros 0, underruns 0. `RESULTADO rig_p2c OK 6/6`.
+
+**O que rodou:**
+- pacote #0182, commit 884ef47, plano rig_p2c (limite 1620 s), rodado em 2026-12-04 22:11;
+- Quantum ES 2 em usb0 xhci0@0x1f00200000 porta 2 (posição 3, posição 1 vazia), high-speed; kernel normal;
+- rig de usuário, cadeia vazia, tela=0, prime=0, fila=1, loopback Main 1 → entrada 1, **guarda 0**, modo tardio;
+- por taxa (96, 192, 48 kHz), na MESMA abertura do fluxo:
+  - 1 passo de aquecimento S1, descartado;
+  - S1 e S2 em ordem alternada nos atrasos 0, 5, 10, 20, 30, 40, 50, 60, 75, 90, 100, 110, 120, 125, 150 e 250 µs;
+  - mais 3 passos de refino por cenário.
+- 39 passos por taxa, cada um com 6,4 s e 27 cliques; traço T0–T10 em todos.
+- **Atraso sintético:** espera ocupada FIXA por chamada da cadeia, não proporcional aos quadros da chamada.
+
+**Siglas:**
+- **S1:** bloco FIXO de N quadros = 1 microquadro (125 µs).
+- **S2:** bloco VARIÁVEL: processa o que a captura entregou, então a chamada tem de 1 a 2N quadros.
+- **cadeia:** do clique ao 2º retorno, pela cadeia vazia e pela saída do rig.
+- **violação:** chamada cujo custo passou de n / taxa, a duração de áudio dos quadros daquela chamada.
+- **perdidos na entrada:** quadros capturados que o rig não leu a tempo (o anel da captura sobrescreveu).
+
+### Por atraso (cadeia em µs; 1 passo por linha e cenário; "—" = passo de refino só do outro cenário)
+
+#### 96 kHz (N = 12 quadros = 125 µs; guarda 0; por atraso e cenário: 1 passo de 6,4 s, 27 cliques)
+
+| atraso por chamada (µs) | S1 cadeia p50 / p99 (µs) | S1 cliques sem retorno pela cadeia / cliques | S1 perdidos na entrada (quadros) | S1 violações | S2 cadeia p50 / p99 (µs) | S2 perdidos na entrada (quadros) | S2 violações | S2 quadros por chamada: moda (fração, chamadas) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1499 / 1500 | 0 / 27 | 0 | 0 | 1375 / 1375 | 0 | 0 | 12 (55%, 65981) |
+| 5 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1374 / 1375 | 0 | 0 | 12 (54%, 66409) |
+| 7,5 (refino) | — | — | — | — | 1375 / 1375 | 0 | 0 | 12 (52%, 67252) |
+| 8,7 (refino) | — | — | — | — | 1375 / 1375 | 0 | 0 | 12 (52%, 67308) |
+| 9,3 (refino) | — | — | — | — | 1375 / 1376 | 0 | 0 | 12 (52%, 67346) |
+| 10 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1374 / 1375 | 0 | 1 | 12 (52%, 67353) |
+| 20 | 1375 / 1501 | 0 / 27 | 0 | 0 | 1375 / 1375 | 0 | 935 | 12 (52%, 67353) |
+| 30 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1375 / 1375 | 0 | 1313 | 12 (52%, 67326) |
+| 40 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1374 / 1375 | 0 | 4172 | 12 (52%, 67370) |
+| 50 | 1499 / 1500 | 0 / 27 | 0 | 0 | 1375 / 1500 | 0 | 6463 | 12 (53%, 67012) |
+| 60 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1499 / 1500 | 0 | 7676 | 12 (53%, 66743) |
+| 75 | 1500 / 1500 | 0 / 27 | 0 | 0 | 1500 / 1500 | 0 | 18083 | 12 (62%, 63357) |
+| 90 | 1499 / 1500 | 0 / 27 | 0 | 0 | 1499 / 1500 | 0 | 15697 | 12 (68%, 60982) |
+| 95 (refino) | 1499 / 1500 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 97,5 (refino) | 1499 / 1625 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 98,7 (refino) | 1500 / 1874 | 1 / 26 | 0 | 0 | — | — | — | — |
+| 100 | 1500 / 1625 | 2 / 25 | 0 | 0 | 1499 / 1500 | 0 | 12370 | 12 (76%, 58174) |
+| 110 | 1500 / 1625 | 0 / 27 | 0 | 0 | 1499 / 1501 | 0 | 8294 | 12 (84%, 55744) |
+| 120 | 1500 / 1626 | 0 / 27 | 0 | 0 | 1624 / 1625 | 0 | 2450 | 12 (95%, 52505) |
+| 125 | 9500 / 9626 | 1 / 24 | 4706 | 47594 | 1625 / 1626 | 0 | 46628 | 12 (98%, 50516) |
+| 150 | 12000 / 12626 | 0 / 27 | 99037 | 39702 | 1624 / 1626 | 0 | 31002 | 12 (78%, 42159) |
+| 250 | 21625 / 25501 | 11 / 14 | 288722 | 23935 | 1874 / 1876 | 0 | 23299 | 24 (98%, 25366) |
+
+#### 192 kHz (N = 24 quadros = 125 µs; guarda 0; por atraso e cenário: 1 passo de 6,4 s, 27 cliques)
+
+| atraso por chamada (µs) | S1 cadeia p50 / p99 (µs) | S1 cliques sem retorno pela cadeia / cliques | S1 perdidos na entrada (quadros) | S1 violações | S2 cadeia p50 / p99 (µs) | S2 perdidos na entrada (quadros) | S2 violações | S2 quadros por chamada: moda (fração, chamadas) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1251 / 1376 | 0 | 0 | 12 (18%, 95128) |
+| 1,2 (refino) | — | — | — | — | 1250 / 1250 | 0 | 0 | 12 (18%, 95249) |
+| 1,8 (refino) | — | — | — | — | 1375 / 1376 | 0 | 0 | 12 (18%, 95198) |
+| 2,5 (refino) | — | — | — | — | 1375 / 1376 | 0 | 0 | 12 (18%, 95142) |
+| 5 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1250 / 1375 | 0 | 2 | 12 (17%, 95183) |
+| 10 | 1374 / 1375 | 0 / 27 | 0 | 0 | 1251 / 1375 | 0 | 1225 | 12 (17%, 95466) |
+| 20 | 1250 / 1376 | 0 / 27 | 0 | 0 | 1250 / 1250 | 0 | 5708 | 12 (17%, 94764) |
+| 30 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1250 / 1375 | 0 | 9849 | 12 (17%, 94885) |
+| 40 | 1250 / 1375 | 0 / 27 | 0 | 0 | 1375 / 1375 | 0 | 22833 | 12 (18%, 95364) |
+| 45 (refino) | 1250 / 1375 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 47,5 (refino) | 1374 / 1375 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 48,7 (refino) | 1375 / 1375 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 50 | 1499 / 1500 | 0 / 27 | 0 | 0 | 1500 / 1500 | 0 | 29651 | 12 (18%, 95341) |
+| 60 | 1500 / 1501 | 0 / 27 | 0 | 0 | 1500 / 1501 | 0 | 32755 | 12 (17%, 94381) |
+| 75 | 1499 / 1500 | 0 / 27 | 0 | 0 | 1500 / 1624 | 0 | 28522 | 24 (37%, 74874) |
+| 90 | 1375 / 1375 | 11 / 16 | 0 | 0 | 1374 / 1377 | 0 | 22922 | 24 (52%, 67302) |
+| 100 | 1375 / 1501 | 0 / 27 | 0 | 0 | 1372 / 1375 | 0 | 16784 | 24 (68%, 61082) |
+| 110 | 1500 / 1500 | 0 / 27 | 0 | 0 | 1499 / 1502 | 0 | 10152 | 24 (80%, 56767) |
+| 120 | 1375 / 1500 | 0 / 27 | 0 | 0 | 1500 / 1625 | 0 | 2183 | 24 (95%, 52363) |
+| 125 | 9501 / 9627 | 2 / 16 | 15557 | 47333 | 1501 / 1626 | 0 | 46095 | 24 (98%, 50296) |
+| 150 | 11877 / 12874 | 4 / 23 | 202659 | 39532 | 1500 / 1625 | 0 | 30570 | 24 (78%, 41975) |
+| 250 | 21126 / 24499 | 11 / 13 | 577970 | 23807 | 1874 / 1876 | 0 | 22900 | 48 (97%, 25252) |
+
+#### 48 kHz (N = 6 quadros = 125 µs; guarda 0; por atraso e cenário: 1 passo de 6,4 s, 27 cliques)
+
+| atraso por chamada (µs) | S1 cadeia p50 / p99 (µs) | S1 cliques sem retorno pela cadeia / cliques | S1 perdidos na entrada (quadros) | S1 violações | S2 cadeia p50 / p99 (µs) | S2 perdidos na entrada (quadros) | S2 violações | S2 quadros por chamada: moda (fração, chamadas) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1874 / 1999 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 0 | 6 (91%, 53588) |
+| 5 | 1874 / 1875 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 0 | 6 (90%, 53972) |
+| 10 | 1875 / 1999 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 0 | 6 (90%, 53775) |
+| 20 | 1874 / 1875 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 0 | 6 (91%, 53735) |
+| 21,2 (refino) | — | — | — | — | 1750 / 1875 | 0 | 1178 | 6 (89%, 54032) |
+| 22,5 (refino) | — | — | — | — | 1750 / 1875 | 0 | 1182 | 6 (89%, 54031) |
+| 25 (refino) | — | — | — | — | 1750 / 1875 | 0 | 1246 | 6 (89%, 54120) |
+| 30 | 1874 / 2000 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 1289 | 6 (89%, 54165) |
+| 40 | 1874 / 2000 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 1221 | 6 (90%, 54006) |
+| 50 | 1874 / 1999 | 0 / 27 | 0 | 0 | 1750 / 1875 | 0 | 1277 | 6 (90%, 53991) |
+| 60 | 1875 / 1876 | 0 / 27 | 0 | 0 | 1875 / 1875 | 0 | 1231 | 6 (90%, 53810) |
+| 75 | 1875 / 2000 | 0 / 27 | 0 | 0 | 1875 / 2000 | 0 | 3681 | 6 (90%, 53782) |
+| 82,5 (refino) | 1875 / 2001 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 84,3 (refino) | 1874 / 1876 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 86,2 (refino) | 1999 / 2000 | 0 / 27 | 0 | 0 | — | — | — | — |
+| 90 | 1999 / 2000 | 0 / 27 | 0 | 0 | 1875 / 2000 | 0 | 3626 | 6 (91%, 53716) |
+| 100 | 2000 / 2000 | 0 / 27 | 0 | 0 | 1875 / 2002 | 0 | 3347 | 6 (91%, 53527) |
+| 110 | 1999 / 2126 | 0 / 27 | 0 | 0 | 1875 / 2000 | 0 | 3516 | 6 (93%, 53070) |
+| 120 | 2000 / 2000 | 0 / 27 | 0 | 0 | 2000 / 2250 | 0 | 1848 | 6 (96%, 52183) |
+| 125 | 9875 / 10000 | 0 / 25 | 1634 | 47688 | 2000 / 2126 | 0 | 46899 | 6 (99%, 50624) |
+| 150 | 12250 / 13126 | 2 / 25 | 48949 | 39765 | 2000 / 2125 | 0 | 31218 | 6 (79%, 42252) |
+| 250 | 20127 / 22376 | 16 / 9 | 143917 | 23935 | 2250 / 2375 | 0 | 23486 | 12 (99%, 25422) |
+
+
+**Não medido / pendente:**
+- **Custo proporcional aos quadros:** o atraso foi fixo por chamada. Uma cadeia real custa mais ou menos proporcional a n; o S2 com custo proporcional não foi medido.
+- **Repetição:** 1 passo de 6,4 s por atraso e cenário, numa única abertura por taxa. O patamar da cadeia muda 125 µs entre passos sem mudar o atraso (192 kHz), então 1 passo não separa ruído de patamar de efeito do atraso.
+- **Entre 120 e 125 µs:** não medido no S1; a quebra fica nessa faixa de 5 µs.
+- **Antecipação do xHCI:** quanto antes do microquadro ele lê o pacote OUT segue sem medida direta.
+- Só guarda 0 e cadeia vazia.
+
+**Hipóteses (nenhuma decidida):**
+- **H1: o limite do S1 é de vazão: a cadeia por bloco tem de caber em 1 microquadro (125 µs menos o custo fixo do laço), e o teto inferido pelo traço (~120–123 µs) o prevê.**
+  - Sustenta: 0 perdas a 120 µs e perdas a 125 µs nas 3 taxas; teto p1 123 / 123 / 124 µs; custo medido p99,9 = atraso + 0,2 µs.
+  - Refutaria: perdas abaixo de 120 µs numa repetição, ou nenhuma perda a 123–124 µs.
+  - Teste que decide: S1 de 118 a 125 µs em passos de 1 µs, 3 repetições cada, por taxa.
+- **H2: a "janela" pequena do S2 (10 / 1,8 / 21 µs) vem do critério de estabilidade, não de um limite da cadeia.**
+  - O critério marca violação quando a chamada passa de n / taxa, e o S2 faz chamadas de 1 quadro (10,4 / 5,2 / 20,8 µs).
+  - Sustenta: os limiares a 96 e 48 kHz batem com 1 quadro / taxa; o S2 não perdeu quadro nem clique até 250 µs; a 192 kHz a mudança 1,2 → 1,8 µs não se manteve (5, 10 e 20 µs voltaram a 1250 µs).
+  - Refutaria: violações do S2 em chamadas com n ≥ N (o rig hoje não separa por n), ou perda de quadro no S2 abaixo de 120 µs.
+  - Teste que decide: contar violações por tamanho de chamada e trocar o critério do S2 para "custo > tempo até o prazo do microquadro"; repetir a varredura com o critério novo.
+- **H3: o S2 absorve um custo FIXO por chamada juntando mais quadros por chamada: a vazão não falta e a latência sobe ~2× o atraso, arredondada para microquadros.**
+  - Sustenta: cadeia p50 do S2 a 96 kHz +124 µs (60 µs), +249 µs (120 µs) e +499 µs (250 µs); a 48 kHz +125, +250 e +500 µs; a 250 µs a chamada típica tem 2N quadros; 0 perdas.
+  - Refutaria: com custo PROPORCIONAL a n, o S2 também absorver sem perda acima de 125 µs por microquadro (aí a absorção não viria do custo fixo).
+  - Teste que decide: atraso sintético proporcional (µs por quadro) no S1 e no S2, mesma grade. É instrumento novo: combinar com a Lab antes.
+- **H4: o degrau de +125 µs do S1 antes da quebra (48 kHz a partir de ~86 µs; 96 kHz a partir de ~75 µs) é a escrita perdendo a oportunidade de saída do microquadro, por causa da antecipação do xHCI.**
+  - Sustenta: a 48 kHz, 1874 µs em 12 de 12 passos até 84,3 µs e 1999 µs em 5 de 5 passos de 86,2 a 120 µs, sem perdas; a 96 kHz, 8 de 8 passos ≥ 75 µs em 1499–1500 µs.
+  - Contra: a 192 kHz não há degrau ordenado, e a 96 kHz o atraso 0 já estava em 1499 µs.
+  - Refutaria: repetições com o mesmo espalhamento abaixo e acima de ~80 µs.
+  - Teste que decide: o teste de H1 estendido para 60–120 µs em passos de 5 µs, 3 repetições na mesma abertura, olhando [T10−T8] por passo. Se o degrau é a saída, [T10−T8] passa de 1 para 2 microquadros.
+- **H5: para o orçamento de DSP vale o número do S1 (~120 µs por microquadro; ~75–85 µs se H4 valer); o S2 ganha 1 microquadro de latência, não mais orçamento.**
+  - Sustenta: H1 e o traço (o S2 economiza 125 µs no host com o mesmo teto inferido: min 119 / 119 / 97 µs, p1 123 / 122 / 123 µs).
+  - Refutaria: o teste de H3, com custo proporcional, mostrar o S2 aguentando mais custo por microquadro que o S1.
+  - Teste que decide: o teste de H3.
+
 ## P2b consolidado: S1 × S2 com integridade e traço T0–T10 (#0181, out/testes/20261204-184703/rig_p2b)
 
 **Dados medidos (conclusão primeiro; leituras ficam nas hipóteses H1–H5, abaixo):**
