@@ -105,3 +105,12 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Sem telemetria; o app `update` so baixa (GET do manifesto e dos arquivos assinados, `update selftest` no #0165) | `docs/UPDATE.md` ("Teste na rede real", #0165); `docs/PERSONAS.md` l.37 |
 | Nada seu e enviado sem voce ligar: o report de status do update e opt-in, **desligado por padrao** (so com `report=on`) | `docs/UPDATE.md` l.106, l.124 (o app ainda nao envia nada) e l.181; **regra de projeto + estado do codigo documentado, sem teste de envio** |
 | A nuvem atualiza so o sistema, nunca dados | `docs/UPDATE.md` "Regra: a nuvem atualiza SO o sistema" (lista de permissao em `pkg_publish.py` e `updcore::sistema`); o apply real em `/dados/update` e so staging |
+
+### Pagina /latencia/: "Em investigacao" e config do teste de 30 min (2026-12-04)
+| Afirmacao | Evidencia |
+|---|---|
+| S2 implementado, so exercitado no QEMU | DSP_BLOCO_VARIAVEL.md, secao "P2: o que foi implementado" |
+| Pacotes IN so N e N+1, nunca N-1 | TAXAS_CONSOLIDADO.md, rodadas longas do #0176 |
+| Patamar muda 125 us por abertura; causa sem explicacao | AUDIO.md secao 22; caso Quantum (#0175 x #0176) |
+| Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
+| Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
