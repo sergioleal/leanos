@@ -152,6 +152,13 @@ um pacote de número **maior** que o de `/pacote.txt` (evita downgrade por repet
 - **18 KiB/s não é vazão de link:** o roteador 10/100 já daria ~1 MB/s e o tempo por arquivo (~0,95 s) é quase igual ao do manifesto (~1,3 s para ~1 KB). Domina o custo **fixo por requisição** (cada GET abre uma conexão HTTP/1.0: TCP + latência do Worker + `yield_now`/poll), não os bytes. No QEMU o mesmo download leva ~0,9 s. Causa **não separada**: falta medir por GET o tempo até a conexão, até o primeiro byte e do corpo (e, no manifesto, o custo da verificação Ed25519 no A76). Não há indício de defeito no `/lib/net`; para 73 KB é aceitável, mas para pacotes reais (dezenas de MB) precisa ser medido antes da fase 3 (conexão reaproveitada/`Connection: keep-alive`, leitura em blocos maiores, janela TCP).
 - **DHCP 10,5 s:** medido desde `Net::open`, inclui a autonegociação do link (gigabit) e o DHCP; aceitável para um teste que roda uma vez, sem efeito no `update`. Comparar com o `dhcp` do plano `rede` para ver se o link ou o DHCP domina.
 
+### Etapa 1 da fase 3: `apply` real no staging (`selftest ... grava`)
+`update selftest <pasta> url=... grava` faz, depois do dry-run, um `apply` **real** em `stage=/dados/update` (partição DADOS; a FAT
+do cartão **não** é tocada) e confere: arquivos gravados com SHA-256, `pronto.txt`, `ultimo.txt` passando pelo filtro de privacidade
+(`ultimo_update_c01`, o C-01) e a **retomada** (um segundo `apply` não baixa nada). O selftest também registra o tempo por GET
+(`latencia_por_get`: conexão / 1º byte / corpo) e da verificação Ed25519 (`manifesto_gets`). Plano: `sdcard\planos\update.txt`
+(`update url=... grava limite=120`). O QEMU virt não tem disco, então esse caminho só se valida no Pi.
+
 ### O que falta para a fase 3
 1. `update apply` real com `stage=/dados/update` no Pi (valida gravação no exFAT, retomada, `pronto.txt`, `ultimo.txt` e o `ultimo_update` do relatório, C-01), com pacote de teste sem modelos.
 2. Medir a vazão por fase (acima) e, se preciso, keep-alive/blocos maiores.
