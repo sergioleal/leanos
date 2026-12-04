@@ -1,0 +1,15 @@
+# Worker de status anonimo do update (docs/UPDATE.md, fase 4). NAO publicado ainda: antes, criar o KV e pôr o id abaixo:
+#   cd cloud\status; npx wrangler kv namespace create STATUS      (copie o "id" que ele imprime)
+#   npx wrangler deploy                                             (URL: https://leanos-status.<subdominio>.workers.dev)
+# No Pi: /update.cfg com `report=on` e `report_url=leanos-status.<subdominio>.workers.dev` (o kernel nao tem TLS: o Worker
+# aceita HTTP puro; nada de sensivel trafega: so versao do protocolo, numero do pacote e resultado).
+name = "leanos-status"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "STATUS"
+id = "COLE-AQUI-O-ID-DO-KV"
+
+[vars]
+CAP_DIA = "400"

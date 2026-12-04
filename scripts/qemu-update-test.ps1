@@ -23,7 +23,7 @@ function Rand([int]$n) { $b = New-Object byte[] $n; $rng.NextBytes($b); $b }
 & python $py --sdroot $sd export --www $www --out $outp
 if ($LASTEXITCODE -ne 0) { throw 'falha ao exportar o pacote de teste (existe ~\.leanos\pkg-sign.key? rode pkg-publish.ps1 -Keygen)' }
 
-$server = Start-Process python -ArgumentList @('-I', '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', "`"$www`"") -PassThru -WindowStyle Hidden
+$server = Start-Process python -ArgumentList @('-I', '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', "`"$www`"") -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $tmp 'srv.log')
 Start-Sleep -Seconds 1
 $bad = 0
 # A/B do kernel (updcore::ab): maquina de estados testada no PC com a FAT simulada, incluindo kernel ruim -> volta ao antigo e
@@ -64,6 +64,26 @@ try {
     $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
     if ($serial.Contains('[tryboot-teste] RESULTADO update_tryboot FALHA')) { Write-Host '  ok     falha limpa sem disco' } else { Write-Host '  FALTA  falha limpa do tryboot-teste sem disco'; $bad++ }
     if ($serial -match 'reiniciando|tryboot: flag' -or $serial -match 'panic') { Write-Host '  FALHA  reiniciou ou panic'; $bad++ }
+
+    # fase 4: status anonimo. DESLIGADO (sem report=on) nao pode chegar NADA ao servidor; LIGADO manda so s/1/0900/OK.
+    $srvLog = Join-Path $tmp 'srv.log'
+    Write-Host '== report desligado (padrao)'
+    $antes = if (Test-Path $srvLog) { (Get-Content $srvLog -Raw) } else { '' }
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_report_off -Net -Seconds 25 | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+    if ($serial.Contains('[report] desligado: nada foi enviado')) { Write-Host '  ok     report desligado avisa e nao envia' } else { Write-Host '  FALTA  aviso de report desligado'; $bad++ }
+    Start-Sleep -Seconds 1
+    $depois = if (Test-Path $srvLog) { (Get-Content $srvLog -Raw) } else { '' }
+    if ($depois -match 'GET /s/') { Write-Host '  FALHA  report desligado chegou ao servidor'; $bad++ } else { Write-Host '  ok     nenhum GET /s/ chegou ao servidor com o report desligado' }
+    Write-Host '== report ligado (report=on)'
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_report_on -Net -Seconds 40 | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+    # o servidor de teste (python http.server) nao tem a rota /s/ e responde 404: chegar la ja prova o envio; o Worker real responde 200
+    if ($serial.Contains('[report] enviado: protocolo 1 pacote #0900 resultado OK') -or $serial.Contains('[report] nao enviado: HTTP 404')) { Write-Host '  ok     report ligado fez o GET (a resposta 404 e do servidor de teste, que nao tem /s/)' } else { Write-Host '  FALTA  [report] tentativa de envio'; $bad++ }
+    Start-Sleep -Seconds 1
+    $depois = if (Test-Path $srvLog) { (Get-Content $srvLog -Raw) } else { '' }
+    $gets = [regex]::Matches($depois, 'GET /s/[^ ]*')
+    if ($gets.Count -eq 1 -and $gets[0].Value -eq 'GET /s/1/0900/OK') { Write-Host '  ok     o servidor recebeu exatamente GET /s/1/0900/OK (nada mais)' } else { Write-Host ('  FALHA  GETs /s/ no servidor: ' + ($gets | ForEach-Object { $_.Value }) -join ' '); $bad++ }
 
     # manifesto adulterado: troca o commit; a assinatura nao pode bater
     $m = Join-Path $www 'latest\manifest.txt'

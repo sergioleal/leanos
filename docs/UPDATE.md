@@ -8,7 +8,7 @@ assinado Ed25519** + SHA-256 por arquivo; update é um app comum; A/B com tryboo
 ## Estado
 - Fase 1 (feita): `scripts\pkg-publish.ps1` / `pkg_publish.py` (empacota, assina, verifica, envia) e o Worker de report (`cloud\worker`).
 - Fase 2 (feita): app `update` (`check` e `apply`, esta só em **staging**, não toca o cartão) + núcleo `updcore` (SHA-256, Ed25519, manifesto, HTTP).
-- Fases 3–4 (pendentes): A/B com tryboot e troca no cartão; `update report` e o encadeamento reboot → testes → report.
+- Fase 3 (código pronto, falta validar no Pi): A/B com tryboot e troca no cartão. Fase 4 (código pronto, Worker não publicado): `update report` opcional e desligado por padrão.
 
 ## App `update` (fase 2)
 ```
@@ -206,6 +206,20 @@ Pacotes de teste para o Pi (nenhum monta sozinho; o usuário grava):
 2. `-Plano update_ab2` (sessão `update_ab_ciclo`, 5 rodadas): usa `sdcard/planos/update_ab2.config.txt` (config.txt + `include slot.txt`) e faz o ciclo
    A→B→A com o **mesmo kernel** nos dois slots, confirmando por `Bootargs` e `Tryboot` a cada boot. Só depois do 1 passar.
 3. Troca real: `update apply` (baixa) + `update instalar`, com um pacote publicado de teste cujo kernel difere.
+
+### Fase 4: status anônimo opcional (`update report`), DESLIGADO por padrão (código pronto; Worker não publicado)
+O que sai, e só se o usuário ligar (linha `report=on` em `/update.cfg`, com `report_url=host` do Worker de status): **um GET
+`s/<protocolo>/<pacote>/<resultado>`**, por exemplo `s/1/0177/OK`: versão do protocolo (`1`), número do pacote e resultado (`OK`,
+`FALHA`, `VOLTOU`, `PARCIAL`). **Nada mais**: sem IP/MAC/serial, hardware, log, caminhos, nota nem dados do usuário (o caminho é
+montado só de número e resultado: `updcore::status`, com teste). Desligado, o app **não abre rede nem conecta**: só imprime
+`[report] desligado`. É chamado sozinho no fim de uma atualização (`ab-boot`/`instalar`) e à mão com `update report` (usa a última
+linha de `<stage>/ultimo.txt`, ou `pacote=N resultado=X`). O relatório de problema (`report-problema`) continua separado e **nunca** é enviado sozinho.
+Worker `cloud/status` (Cloudflare Workers + KV, HTTP puro porque o kernel não tem TLS): só aceita `GET /s/1/NNNN/<resultado>`; grava
+dois contadores (por pacote+resultado e do dia), **não guarda IP, cabeçalhos nem corpo**; cota `CAP_DIA` (400 por dia no total, 429
+depois: o KV grátis aceita 1000 gravações por dia). Testado: no PC com `node` (cota, rotas inválidas, método) e no QEMU
+(`qemu-update-test.ps1`: com o report desligado **nenhum** GET `/s/` chega ao servidor; ligado chega exatamente `GET /s/1/0900/OK`).
+Para publicar (decisão do usuário, cria recurso na Cloudflare): `cd cloud\status; npx wrangler kv namespace create STATUS`, colar o id
+no `wrangler.toml`, `npx wrangler deploy`. Limite conhecido: sem TLS o status viaja em claro (é só um contador público de pacote e resultado).
 
 ### O que falta para a fase 3
 1. `update apply` real com `stage=/dados/update` no Pi (valida gravação no exFAT, retomada, `pronto.txt`, `ultimo.txt` e o `ultimo_update` do relatório, C-01), com pacote de teste sem modelos.

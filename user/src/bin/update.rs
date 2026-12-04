@@ -1089,6 +1089,93 @@ fn finalizar(o: &Opts, p: &updcore::ab::Pendente) -> Res<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------------ fase 4: status anonimo opcional (DESLIGADO por padrao)
+/// Valor de `chave=` no `/update.cfg`.
+fn cfg_valor(chave: &str) -> Text<160> {
+    let mut v = Text::<160>::new();
+    let mut b = [0u8; 512];
+    if let Some(n) = ulib::read_file("/update.cfg", &mut b) {
+        let t = core::str::from_utf8(&b[..n]).unwrap_or("");
+        for l in t.lines() {
+            if let Some(x) = l.trim().strip_prefix(chave).and_then(|r| r.strip_prefix('=')) {
+                v.push_str(x.trim());
+                break;
+            }
+        }
+    }
+    v
+}
+
+/// Envia (SO se `ligado`) o status anonimo `s/<protocolo>/<pacote>/<resultado>` ao Worker de status (docs/UPDATE.md, fase 4):
+/// versao do protocolo, numero do pacote e resultado; nada mais. Desligado: nao abre rede, nao conecta, so avisa.
+fn report_enviar(url: &str, ligado: bool, pacote: u32, res: &str) {
+    if !ligado {
+        println!("[report] desligado: nada foi enviado (para ligar: linha report=on em /update.cfg)");
+        return;
+    }
+    if url.is_empty() {
+        println!("[report] ligado, mas sem report_url= em /update.cfg: nada foi enviado");
+        return;
+    }
+    let mut b = [0u8; 40];
+    let Some(rel) = updcore::status::caminho(pacote, res, &mut b) else {
+        println!("[report] resultado invalido: nada foi enviado");
+        return;
+    };
+    if !ulib::net::nic_present() {
+        println!("[report] sem placa de rede: nada foi enviado");
+        return;
+    }
+    let r = Net::open().and_then(|mut net| {
+        let s = connect(&mut net, url)?;
+        get(&mut net, &s, rel, |_| true)
+    });
+    match r {
+        Ok(_) => println!("[report] enviado: protocolo {} pacote #{:04} resultado {}", updcore::status::PROTO, pacote, res),
+        Err(e) => println!("[report] nao enviado: {e} (so o status; a atualizacao nao depende disso)"),
+    }
+}
+
+/// Status automatico depois de uma atualizacao (so com `report=on` no /update.cfg).
+fn report_auto(pacote: u32, res: &str) {
+    if pacote == 0 {
+        return; // ciclo de teste do A/B: nao e pacote
+    }
+    let ligado = cfg_valor("report").as_str() == "on";
+    report_enviar(cfg_valor("report_url").as_str(), ligado, pacote, res);
+}
+
+/// `update report [report=on|off] [report_url=host[:porta]/prefixo] [pacote=N resultado=OK|FALHA|VOLTOU|PARCIAL]`: sem
+/// `pacote=`/`resultado=` usa a ultima linha de `<stage>/ultimo.txt`. Desligado por padrao (a linha `report=on` do /update.cfg liga).
+fn report_cmd(o: &Opts, args: &str) {
+    let arg = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).and_then(|r| r.strip_prefix('=')));
+    let ligado = match arg("report") {
+        Some("on") => true,
+        Some(_) => false,
+        None => cfg_valor("report").as_str() == "on",
+    };
+    let url = match arg("report_url") {
+        Some(u) => Text::<160>::from_str(u),
+        None => cfg_valor("report_url"),
+    };
+    let (pacote, res) = match (arg("pacote").and_then(|p| p.parse::<u32>().ok()), arg("resultado")) {
+        (Some(p), Some(r)) => (p, r),
+        _ => {
+            let mut b = [0u8; 400];
+            let n = ulib::read_file(path(format_args!("{}/ultimo.txt", o.stage)).as_str(), &mut b).unwrap_or(0);
+            let t = core::str::from_utf8(&b[..n]).unwrap_or("");
+            match t.lines().rev().find_map(updcore::status::do_ultimo) {
+                Some(x) => x,
+                None => {
+                    println!("[report] sem resultado para informar (nenhuma atualizacao registrada em {}/ultimo.txt)", o.stage);
+                    return;
+                }
+            }
+        }
+    };
+    report_enviar(url.as_str(), ligado, pacote, res);
+}
+
 /// `update ab-boot`: roda a cada boot COM `/pendente.txt` (o kernel o chama em segundo plano). Confirma o kernel novo, termina a
 /// instalacao, ou registra que o kernel novo nao confirmou e o cartao ficou/voltou no kernel anterior.
 fn ab_boot(o: &Opts) {
@@ -1098,6 +1185,7 @@ fn ab_boot(o: &Opts) {
         updcore::ab::Acao::Nada => println!("[ab-boot] nada pendente"),
         updcore::ab::Acao::Voltou(p) => {
             resultado(o, format_args!("VOLTOU: o kernel do pacote #{:04} (slot {}) nao confirmou; seguiu no kernel anterior, cartao intacto", p.pacote, p.alvo.letra()));
+            report_auto(p.pacote, "VOLTOU");
         }
         updcore::ab::Acao::Confirmar(p) => {
             println!("[ab-boot] boot em tryboot no slot {} (pacote #{:04}): confirmando", p.alvo.letra(), p.pacote);
@@ -1106,14 +1194,22 @@ fn ab_boot(o: &Opts) {
                 return;
             }
             let p2 = updcore::ab::Pendente { fase: updcore::ab::Fase::Instalando, ..p };
-            if let Err(e) = finalizar(o, &p2) {
-                resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (kernel novo ja ativo; tento de novo no proximo boot)", p.pacote));
+            match finalizar(o, &p2) {
+                Ok(()) => report_auto(p.pacote, "OK"),
+                Err(e) => {
+                    resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (kernel novo ja ativo; tento de novo no proximo boot)", p.pacote));
+                    report_auto(p.pacote, "FALHA");
+                }
             }
         }
         updcore::ab::Acao::Instalar(p) => {
             println!("[ab-boot] retomando a instalacao do pacote #{:04}", p.pacote);
-            if let Err(e) = finalizar(o, &p) {
-                resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (tento de novo no proximo boot)", p.pacote));
+            match finalizar(o, &p) {
+                Ok(()) => report_auto(p.pacote, "OK"),
+                Err(e) => {
+                    resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (tento de novo no proximo boot)", p.pacote));
+                    report_auto(p.pacote, "FALHA");
+                }
             }
         }
     }
@@ -1148,6 +1244,7 @@ fn instalar(o: &Opts) -> Res<()> {
     if igual {
         let n = instalar_pacote(o, &m)?;
         resultado(o, format_args!("pacote #{:04} INSTALADO no cartao (kernel igual ao que roda; {} arquivos trocados; sem reiniciar)", m.pacote, n));
+        report_auto(m.pacote, "OK");
         return Ok(());
     }
     let k = kernel.ok_or("sem kernel no manifesto")?;
@@ -1400,6 +1497,10 @@ fn main() {
     }
     if cmd == "tryboot-teste" {
         tryboot_teste(selftest_dir.unwrap_or("/dados/testes/update_tryboot"));
+        return;
+    }
+    if cmd == "report" {
+        report_cmd(&o, args);
         return;
     }
     if cmd == "ab-boot" {
