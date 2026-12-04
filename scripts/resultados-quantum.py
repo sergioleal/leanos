@@ -1,0 +1,46 @@
+# Uso (na raiz do repo): python scripts/resultados-quantum.py  -- regenera docs/resultados_quantum.json (schema 1 do site) a partir de out	estes.
+# Gera docs/resultados_quantum.json no schema 1 da sessao Website a partir dos resultado.txt do rig (varredura).
+import re, json, io, sys
+def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
+    N = {48000: 6, 96000: 12, 192000: 24}
+    for hz in (48000, 96000, 192000):
+        for l in io.open(f"{base}/v{hz}/resultado.txt", encoding="utf-8", errors="replace"):
+            if not l.startswith("INFO varre: lead"):
+                continue
+            g = lambda p: [int(x) for x in re.search(p, l).groups()]
+            lead = g(r"lead (\d+) us")[0]
+            d = g(r"direto min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) max (\d+)")
+            c = g(r"pela cadeia min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) p99,9 (\d+) max (\d+)")
+            a = g(r"acrescimo p50 (\d+) p99 (\d+)")
+            e = g(r"erros \+(\d+) underruns \+(\d+) perdas (\d+)")
+            n = g(r"cliques (\d+)")[0]
+            sem = g(r"sem retorno direto (\d+), pela cadeia (\d+)")
+            est = l.strip().split("=> ")[-1].startswith("ESTAVEL") and sem == [0, 0]
+            nz = lambda v: v if n > 0 else None
+            regs.append({
+                "id": f"{pacote:04d}-{hz // 1000}-{lead}", "pacote": pacote, "commit": commit, "data": data,
+                "pasta": pastafmt.format(hz=hz), "xhci": "usb0 xhci0@0x1f00200000", "porta": 2,
+                "taxa_hz": hz, "n": N[hz], "guarda_us": lead, "cliques": n,
+                "direto": {"p50": nz(d[1]), "p99": nz(d[3])}, "cadeia": {"p50": nz(c[1]), "p99": nz(c[3])},
+                "acrescimo": {"p50": nz(a[0]), "p99": nz(a[1])},
+                "erros": e[0], "underruns": e[1], "perdas": e[2], "estavel": est,
+                # confirmado so quando o mesmo ponto (taxa, guarda) ja foi medido estavel em outro pacote; o resto e indicio (17 cliques)
+                "status": "confirmado" if (hz, lead) in repetidos else "indicio",
+            })
+regs = []
+# (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
+rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
+varre("out/testes/20261204-080039/rig_192u", 175, "0cb88c1", "2026-12-04", "out\testes\20261204-080039\rig_192u\v{hz}", regs, rep)
+out = {
+    "schema": 1, "gerado": "2026-12-04", "interface": "PreSonus Quantum ES 2",
+    "metodo": {
+        "rig": "usuario", "kernel": "normal", "cadeia": "vazia (passa-direto, sem DSP)", "tela": "desligada",
+        "loopback": "saida principal 1 -> entrada 1", "bloco": "1 microquadro USB (125 us)", "usb": "2.0 high-speed",
+    },
+    "medidas": regs,
+}
+s = json.dumps(out, ensure_ascii=False, indent=2)
+io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
+ok = [r for r in regs if r["estavel"] and r["erros"] == r["underruns"] == r["perdas"] == 0 and r["status"] != "invalido"]
+b = min(ok, key=lambda r: r["direto"]["p50"])
+print(len(regs), b["id"], b["direto"], b["status"])
