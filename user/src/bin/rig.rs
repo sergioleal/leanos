@@ -401,6 +401,88 @@ fn test_signal(n: usize) -> Vec<f32> {
         .collect()
 }
 
+/// Integridade da sequencia de amostras no rig (etapa 4 do P2). So conta e soma; nao muda o caminho.
+/// Cada quadro recebe um indice na ordem de chegada; o hash e a SOMA de `mistura(indice, bits da amostra)`. Sendo soma, o que ainda esta
+/// na fila de entrada pode ser descontado na hora do relatorio: hash(entrou) - hash(ainda na fila) = hash(saiu da fila) se nada se perdeu,
+/// duplicou, inverteu ou foi inserido. A saida da cadeia usa o mesmo indice: com a cadeia vazia (passa-direto, ganhos 0 dB) ela deve dar o
+/// mesmo hash, bit a bit. O enchimento (prime) e os descartes do rearme ficam fora: a janela comeca em `zera()`.
+#[derive(Default)]
+struct Integ {
+    on: bool,
+    recebidos: u64,
+    processados: u64,
+    escritos: u64,
+    h_entra: u64,
+    h_sai: u64,
+    h_cadeia: u64,
+    t0: u64,
+}
+
+fn mistura(i: u64, bits: u32) -> u64 {
+    // splitmix64 de (indice, amostra): uma troca de posicao ou de valor muda o termo
+    let mut z = i.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ ((bits as u64) << 17 | bits as u64);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+impl Integ {
+    /// Abre a janela: o que ja esta na fila conta como recebido nesta janela (indices 0..len).
+    fn zera(&mut self, fila: &[f32]) {
+        *self = Integ { on: true, t0: ticks(), ..Default::default() };
+        for &v in fila {
+            self.entra(v);
+        }
+    }
+    fn entra(&mut self, v: f32) {
+        if self.on {
+            self.h_entra = self.h_entra.wrapping_add(mistura(self.recebidos, v.to_bits()));
+            self.recebidos += 1;
+        }
+    }
+    fn bloco(&mut self, x: &[f32], y: &[f32]) {
+        if self.on {
+            for (k, (a, b)) in x.iter().zip(y).enumerate() {
+                let i = self.processados + k as u64;
+                self.h_sai = self.h_sai.wrapping_add(mistura(i, a.to_bits()));
+                self.h_cadeia = self.h_cadeia.wrapping_add(mistura(i, b.to_bits()));
+            }
+            self.processados += x.len() as u64;
+        }
+    }
+    /// (sequencia ok, cadeia = entrada bit a bit, texto). `passa`: a cadeia e passa-direto (cadeia=vazia), senao a 2a fica N/A.
+    fn relatorio(&self, fila: &[f32], perdidos_entrada: u32, recusados_saida: u32, passa: bool, hz: u64) -> (bool, Option<bool>, String) {
+        let mut resto = 0u64;
+        for (k, &v) in fila.iter().enumerate() {
+            resto = resto.wrapping_add(mistura(self.processados + k as u64, v.to_bits()));
+        }
+        let conta = self.recebidos == self.processados + fila.len() as u64;
+        let seq = conta && self.h_entra.wrapping_sub(resto) == self.h_sai && perdidos_entrada == 0;
+        let igual = if passa { Some(self.h_cadeia == self.h_sai) } else { None };
+        let dt = ticks().wrapping_sub(self.t0);
+        let f = tick_freq();
+        // quadros recebidos por segundo contra a taxa nominal (ppm); a borda da janela vale ~1 pacote (125 us), entao e estimativa
+        let ppm = if dt > 0 && hz > 0 { (self.recebidos as f64 * f as f64 / dt as f64 / hz as f64 - 1.0) * 1e6 } else { 0.0 };
+        let txt = format!(
+            "quadros recebidos {} processados {} na fila {} escritos {} (recusados pela saida {} blocos, perdidos na entrada {}); sequencia {} (contagem {}, hash por posicao {}); saida da cadeia = entrada bit a bit {}; janela {} ms, recebidos/taxa nominal {:+.0} ppm (estimativa, +-{:.0} ppm de borda)",
+            self.recebidos,
+            self.processados,
+            fila.len(),
+            self.escritos,
+            recusados_saida,
+            perdidos_entrada,
+            if seq { "OK" } else { "FALHA" },
+            if conta { "ok" } else { "difere" },
+            if self.h_entra.wrapping_sub(resto) == self.h_sai { "ok" } else { "difere" },
+            match igual { Some(true) => "sim", Some(false) => "NAO", None => "N/A (cadeia nao e passa-direto)" },
+            dt * 1000 / f.max(1),
+            ppm,
+            if dt > 0 && hz > 0 { 125e-6 * f as f64 / dt as f64 * 1e6 } else { 0.0 }
+        );
+        (seq, igual, txt)
+    }
+}
+
 fn to_i24(x: f32) -> i32 {
     (x.clamp(-1.0, 1.0) * 8_388_607.0) as i32
 }
@@ -492,6 +574,12 @@ struct Rig {
     blocks: u32,
     lost_in: u32,
     lost_out: u32,
+    /// Integridade da sequencia (etapa 4 do P2, docs/DSP_BLOCO_VARIAVEL.md): contagens e hash por posicao de cada quadro. Ver `Integ`.
+    ig: Integ,
+    /// Traco T0-T10 (etapa 5): por bloco [T3 inicio, T4 cadeia, T5 fim da cadeia, T6 saida pronta, T7 escrita, p<<16|n, quadros escritos antes].
+    /// Pre-alocado; so grava com `tb_on` e nunca cresce no laco.
+    tb: Vec<[u64; 7]>,
+    tb_on: bool,
     /// Totais desde o inicio (blocos, tempo de DSP e pior bloco em ticks), para o teste `rig vivo`.
     tot_blocks: u64,
     tot_work: u64,
@@ -582,6 +670,9 @@ impl Rig {
             blocks: 0,
             lost_in: 0,
             lost_out: 0,
+            ig: Integ::default(),
+            tb: Vec::new(),
+            tb_on: false,
             tot_blocks: 0,
             tot_work: 0,
             tot_worst: 0,
@@ -978,6 +1069,7 @@ impl Rig {
             self.demo_pos = (self.demo_pos + 1) % self.demo.len();
             self.peak_in = self.peak_in.max(v.abs());
             if self.inq.len() < blk() * 64 {
+                self.ig.entra(v);
                 self.inq.push(v);
             }
         }
@@ -1004,6 +1096,7 @@ impl Rig {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
                         self.peak_in = self.peak_in.max(v.abs());
                         if self.inq.len() < blk() * 64 {
+                            self.ig.entra(v);
                             self.inq.push(v);
                         } else {
                             self.lost_in += 1;
@@ -1034,6 +1127,7 @@ impl Rig {
         let minimo = if var { 1 } else { blk() };
         while self.inq.len() >= minimo {
             let n = if var { self.inq.len().min(VMAX) } else { blk() };
+            let (t3, p0) = (ticks(), self.ig.processados);
             BL_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
             // bloco de entrada no buffer pre-alocado (o drain de um Vec nao aloca: so desloca o resto)
             let mut x = core::mem::take(&mut self.xb);
@@ -1063,11 +1157,15 @@ impl Rig {
                 }
             }
             WD_WHERE.store(12, Ordering::Relaxed);
+            let t4 = ticks();
             self.in_gain.process(&mut x[..n]);
             self.process_block(&x[..n]);
-            self.xb = x;
             WD_WHERE.store(13, Ordering::Relaxed);
             self.master.process(&mut self.o_new[..n]);
+            // integridade: o bloco que saiu da fila (x, antes do ganho) e o que a cadeia devolveu (antes da porta, do mudo e do clique)
+            self.ig.bloco(&x[..n], &self.o_new[..n]);
+            let t5 = ticks();
+            self.xb = x;
             if self.open_us != 0 && self.after_us == 0 {
                 self.after_us = ticks() * 1_000_000 / self.f;
             }
@@ -1086,6 +1184,7 @@ impl Rig {
                 self.wr[2 * k] = v;
                 self.wr[2 * k + 1] = v;
             }
+            let t6 = ticks();
             // modo MALHA: o clique de medida sai na propria fila do rig (sem passar pela cadeia nem pela porta)
             if self.gate {
                 let now = ulib::uptime_ms();
@@ -1108,8 +1207,16 @@ impl Rig {
                 }
             }
             // Sem interface de audio nao ha para onde escrever: so mostra o custo e os medidores.
-            if self.has_input && ulib::audio_write(&self.wr[..2 * n]) < n {
-                self.lost_out += 1;
+            if self.has_input {
+                let (t7, w0) = (ticks(), self.ig.escritos);
+                let aceitos = ulib::audio_write(&self.wr[..2 * n]);
+                if self.tb_on && self.tb.len() < self.tb.capacity() {
+                    self.tb.push([t3, t4, t5, t6, t7, p0 << 16 | n as u64, w0]);
+                }
+                self.ig.escritos += aceitos as u64;
+                if aceitos < n {
+                    self.lost_out += 1;
+                }
             }
             if self.open_us != 0 {
                 if self.click_log.len() < 4096 {
@@ -1736,8 +1843,8 @@ fn le_txt(path: &str) -> String {
 }
 
 /// Acrescenta uma linha ao log do P3 (o arquivo e pequeno: le e regrava).
+/// Registro do p3boot: so no arquivo (a tela mostra so as linhas "n/N", docs/TESTES.md "Tela").
 fn p3_log(out: &str, l: &str) {
-    println!("p3boot: {l}");
     let path = join(out, "log.txt");
     let mut t = le_txt(&path);
     t.push_str(&format!("{} ms: {l}
@@ -1747,7 +1854,6 @@ fn p3_log(out: &str, l: &str) {
 
 /// Roda `/bin/rig <args>` como processo filho e espera (o mesmo `rig taxa`/`rig vivo` dos pacotes, um processo por medida).
 fn rig_filho(args: &str) -> Option<i64> {
-    println!("p3boot: rig {args}");
     let pid = ulib::spawn("/bin/rig", args)?;
     ulib::wait(pid)
 }
@@ -1790,6 +1896,11 @@ fn p3boot(out: &str, extra: &[String]) {
         return;
     }
     let n = k + 1;
+    // Tela: modo mudo (os `rig` filhos nao aparecem) e uma linha "n/N" por etapa, N = 4 etapas por boot x boots (docs/TESTES.md "Tela").
+    // As mensagens dos drivers do kernel ainda aparecem.
+    ulib::quiet(true);
+    let total = 4 * boots;
+    let tela = |etapa: u64, txt: &str| println!("{}/{total} boot {n} de {boots}: {txt}", (n - 1) * 4 + etapa);
     // a contagem vai ANTES de qualquer medida (protecao contra laco)
     let _ = ulib::fs::write(&join(out, "estado.txt"), format!("{n}
 ").as_bytes());
@@ -1814,6 +1925,8 @@ fn p3boot(out: &str, extra: &[String]) {
         let _ = ulib::fs::write(&join(out, "parar"), format!("boot {n}: sem audio USB ativo em 40 s
 ").as_bytes());
         p3_log(out, &format!("boot {n}: sem audio USB em 40 s: marca parar criada, sem reinicio"));
+        println!("RESULTADO p3boot FALHOU: sem audio USB em 40 s no boot {n}; marca parar criada, sem reinicio");
+        ulib::quiet(false);
         return;
     }
     let b = join(out, &format!("b{n:02}"));
@@ -1830,21 +1943,26 @@ INFO diag_abertura: {d}
 ", ulib::uptime_ms()).as_bytes());
     }
     let vivo = |pasta: &str, blk: u32| format!("vivo {pasta} passa malha block={blk} secs={secs} lat=0t cadeia=vazia prime=0 fila=1");
+    tela(1, "48 kHz, abertura do boot");
     let r0 = rig_filho(&vivo(&join(&b, "boot48"), 6));
     p3_log(out, &format!("boot {n}: abertura do boot (48 kHz) medida (codigo {r0:?})"));
-    for (hz, blk) in [(96000u32, 12u32), (192000, 24), (48000, 6)] {
+    for (i, (hz, blk)) in [(96000u32, 12u32), (192000, 24), (48000, 6)].into_iter().enumerate() {
+        tela(2 + i as u64, &format!("{} kHz, reabertura", hz / 1000));
         let rt = rig_filho(&format!("taxa {} hz={hz}", join(&b, &format!("t{hz}"))));
         let rv = rig_filho(&vivo(&join(&b, &format!("v{hz}")), blk));
         p3_log(out, &format!("boot {n}: {hz} Hz reaberto e medido (codigos {rt:?} {rv:?})"));
     }
     if n < boots {
         p3_log(out, &format!("boot {n}: reiniciando"));
+        println!("RESULTADO p3boot: boot {n} de {boots} medido; reiniciando");
         ulib::sleep(1500);
         ulib::reboot();
     }
     let _ = ulib::fs::write(&join(out, "fim.txt"), format!("P3 boots concluidos: {n} de {boots}
 ").as_bytes());
     p3_log(out, &format!("boot {n}: ultimo boot medido; fim (sem reinicio)"));
+    println!("RESULTADO p3boot OK {n}/{boots} boots");
+    ulib::quiet(false);
 }
 
 // ---- varredura do lead sozinha (`rig lead`, docs/AUDIO.md §6 e docs/TESTES.md) ---------------------
@@ -2482,6 +2600,9 @@ fn dispersao(v: &[u32]) -> (u32, usize, usize) {
 
 /// Linha de um passo da varredura: totais pela cadeia, direto, acrescimo e jitter (as duas metricas), mais o criterio de estabilidade.
 struct PassoLead {
+    /// passo de aquecimento (fora do resumo A/B) e numero do par
+    aq: bool,
+    par: usize,
     lat: u64,
     eff: u64,
     texto: String,
@@ -2500,6 +2621,295 @@ struct PassoLead {
 
 /// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
 /// violacao de deadline ou clique perdido). Cada passo mede por `seg` s com a malha fechada pela cadeia. Devolve os passos (o ultimo pode ser a falha).
+
+// ---- traco T0-T10 (etapa 5 do P2, docs/DSP_BLOCO_VARIAVEL.md) -------------------------------------------------------------------------
+// O kernel grava eventos (drivers/traco.rs) e o rig grava, por bloco, os instantes do lado dele. Aqui os dois se casam pelo INDICE DO QUADRO:
+// o 1o quadro de cada bloco e seguido do pacote IN que o trouxe ate o pacote OUT que o levou.
+// OBSERVADO: T1 (pacote IN tratado pela thread de audio), T2 (leitura do app), T3-T7 (rig), T7e (fim da escrita), T8 (quadro posto num
+// pacote ja entregue ao controlador), T10 (conclusao do pacote OUT tratada), e o MFINDEX lido em T1, T8 e T10.
+// INFERIDO: o inicio de cada microquadro (fase ajustada nos pares instante x MFINDEX, com a incerteza informada). T0 (fim da transferencia
+// IN no barramento) e T9 (servico do pacote OUT) NAO sao observaveis: so o microquadro em que o evento foi visto.
+
+/// Base de alinhamento tirada no inicio da janela de integridade: indice do kernel do 1o quadro do rig na captura e na fila PCM.
+#[derive(Default, Clone, Copy)]
+struct TracoBase {
+    cap0: u32,
+    pcm0: u64,
+    pulo0: u64,
+    sil0: u64,
+}
+
+fn traco_kv(t: &str, k: &str) -> u64 {
+    t.split_whitespace().find_map(|w| w.strip_prefix(k)).and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+fn traco_estado() -> String {
+    let mut b = vec![0u8; 512];
+    ulib::audio_soak_text(21, &mut b).to_string()
+}
+
+fn traco_base(fila_len: usize) -> TracoBase {
+    let t = traco_estado();
+    TracoBase {
+        cap0: (traco_kv(&t, "cap_rd=") as u32).wrapping_sub(fila_len as u32),
+        pcm0: traco_kv(&t, "pcm_in="),
+        pulo0: traco_kv(&t, "cap_pulo="),
+        sil0: traco_kv(&t, "pcm_silencio="),
+    }
+}
+
+/// Percentil por posto (como `pct_exato`), para i64 ja ordenado.
+fn pct_i64(v: &[i64], q: f64) -> i64 {
+    let x = v.len() as f64 * q;
+    let r0 = x as usize;
+    v[(if (r0 as f64) < x { r0 + 1 } else { r0 }).clamp(1, v.len()) - 1]
+}
+
+fn st_txt(v: &mut Vec<i64>) -> String {
+    if v.is_empty() {
+        return String::from("N/A");
+    }
+    v.sort_unstable();
+    let p = |q: f64| pct_i64(v, q);
+    format!("p50 {} p99 {} p99,9 {} max {} min {} (n {})", p(0.5), p(0.99), p(0.999), v[v.len() - 1], v[0], v.len())
+}
+
+/// Area de trabalho do traco, alocada UMA vez por varredura: o alocador do rig e de ponteiro (nunca libera), entao nada aqui pode
+/// alocar muito por passo (no QEMU, 17 passos com alocacao por passo esgotaram os 56 MiB).
+struct TracoWs {
+    buf: Vec<u8>,
+    /// (tipo, instante, mf, x, a, b)
+    ev: Vec<(u8, u64, u32, u32, u64, u64)>,
+    unw: Vec<(u64, i64)>,
+    k: [Vec<i64>; 5],
+    d: [Vec<i64>; 13],
+    csv: String,
+}
+
+/// Capacidade do anel do kernel (drivers/traco.rs).
+const TRACO_CAP: usize = 65536;
+
+impl TracoWs {
+    fn new() -> Self {
+        TracoWs {
+            buf: vec![0u8; 64 * 1024],
+            ev: Vec::with_capacity(TRACO_CAP),
+            unw: Vec::with_capacity(TRACO_CAP),
+            k: core::array::from_fn(|_| Vec::with_capacity(TRACO_CAP)),
+            d: core::array::from_fn(|_| Vec::with_capacity(16384)),
+            csv: String::with_capacity(640 * 1024),
+        }
+    }
+}
+
+/// Le o traco do kernel, casa com os blocos do rig e devolve o resumo de uma linha; o arquivo (rotulo + um bloco por linha + resumo)
+/// fica em `ws.csv`.
+fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo: &str) -> String {
+    use core::fmt::Write;
+    let f = tick_freq() as f64;
+    let us = |t: u64| t as f64 * 1e6 / f;
+    let est = traco_estado();
+    let n = traco_kv(&est, "n=") as usize;
+    ws.ev.clear();
+    let mut de = 0usize;
+    while de < n {
+        let k = ulib::audio_traco_bytes(&mut ws.buf, de);
+        if k < 32 {
+            break;
+        }
+        for i in 0..k / 32 {
+            let w = |j: usize| u64::from_le_bytes(ws.buf[i * 32 + j * 8..i * 32 + j * 8 + 8].try_into().unwrap());
+            let h = w(1);
+            let tipo = (h >> 56) as u8;
+            if (1..=5).contains(&tipo) && ws.ev.len() < ws.ev.capacity() {
+                ws.ev.push((tipo, w(0), ((h >> 32) & 0x3FFF) as u32, h as u32, w(2), w(3)));
+            }
+        }
+        de += k / 32;
+    }
+    ws.ev.sort_unstable_by_key(|e| (e.0, e.1));
+    let ev = &ws.ev;
+    let faixa = |tp: u8| ev.partition_point(|e| e.0 < tp)..ev.partition_point(|e| e.0 <= tp);
+    let (e_in, e_out, e_fill, e_rd, e_wr) = (&ev[faixa(1)], &ev[faixa(2)], &ev[faixa(3)], &ev[faixa(4)], &ev[faixa(5)]);
+    // MFINDEX desenrolado (14 bits = 2,048 s), em ordem de tempo
+    ws.unw.clear();
+    for e in e_in.iter().chain(e_out.iter()).chain(e_fill.iter()) {
+        ws.unw.push((e.1, e.2 as i64));
+    }
+    ws.unw.sort_unstable();
+    let (mut prev, mut acc) = (-1i64, 0i64);
+    for x in ws.unw.iter_mut() {
+        let m = x.1;
+        if prev >= 0 && m < prev && prev - m > 8192 {
+            acc += 16384;
+        }
+        prev = m;
+        x.1 = m + acc;
+    }
+    let unw = &ws.unw;
+    // O relogio do xHCI pode andar alguns ppm diferente do contador da CPU: x = t - 125 m ganha uma reta (deriva), tirada por minimos
+    // quadrados. Sem deriva, cada resto cai em [fase, fase + 125); a fase estimada e o MENOR resto (evento visto logo apos a virada do
+    // microquadro). A largura dos restos (ideal perto de 125 us + latencia da leitura do MFINDEX) e a qualidade do ajuste.
+    let (mut sm, mut sx, mut smm, mut smx) = (0f64, 0f64, 0f64, 0f64);
+    let nn = unw.len() as f64;
+    for &(t, m) in unw.iter() {
+        let (mm, x) = (m as f64, us(t) - 125.0 * m as f64);
+        sm += mm;
+        sx += x;
+        smm += mm * mm;
+        smx += mm * x;
+    }
+    let den = nn * smm - sm * sm;
+    let deriva = if unw.len() > 10 && den.abs() > 1e-9 { (nn * smx - sm * sx) / den } else { 0.0 };
+    let (mut rmin, mut rmax) = (f64::MAX, f64::MIN);
+    for &(t, m) in unw.iter() {
+        let r = us(t) - 125.0 * m as f64 - deriva * m as f64;
+        rmin = rmin.min(r);
+        rmax = rmax.max(r);
+    }
+    let fase_ok = unw.len() > 10;
+    let (fase, inc, per) = (rmin, if fase_ok { rmax - rmin } else { 0.0 }, 125.0 + deriva);
+    let fase_de = |t: u64| -> i64 {
+        if !fase_ok {
+            return -1;
+        }
+        let x = us(t) - fase;
+        let k = (x / per) as i64;
+        let mut r = x - k as f64 * per;
+        if r < 0.0 {
+            r += per;
+        }
+        r as i64
+    };
+    let mf_un = |t: u64, m: u32| -> i64 {
+        let i = unw.partition_point(|x| x.0 < t).min(unw.len().saturating_sub(1));
+        let r = unw.get(i).map(|x| x.1).unwrap_or(m as i64);
+        let mut v = r - (r & 0x3FFF) + m as i64;
+        if v - r > 8192 {
+            v -= 16384;
+        } else if r - v > 8192 {
+            v += 16384;
+        }
+        v
+    };
+    // posicoes relativas as bases (captura em modulo 2^32)
+    let rel32 = |x: u64, b: u32| (x as u32).wrapping_sub(b) as i32 as i64;
+    let [k_in, k_rd, k_wr, k_fill, k_done] = &mut ws.k;
+    k_in.clear();
+    k_in.extend(e_in.iter().map(|e| rel32(e.4, base.cap0)));
+    k_rd.clear();
+    k_rd.extend(e_rd.iter().map(|e| rel32(e.4, base.cap0)));
+    k_wr.clear();
+    k_wr.extend(e_wr.iter().map(|e| e.4 as i64 - base.pcm0 as i64));
+    k_fill.clear();
+    k_fill.extend(e_fill.iter().map(|e| e.4 as i64 - base.pcm0 as i64));
+    k_done.clear();
+    k_done.extend(e_out.iter().map(|e| e.4 as i64));
+    let acha = |v: &[i64], q: i64| v.partition_point(|&a| a <= q);
+    let t_min = ev.iter().map(|e| e.1).min().unwrap_or(0);
+    let t_max = ev.iter().map(|e| e.1).max().unwrap_or(0);
+    for d in ws.d.iter_mut() {
+        d.clear();
+    }
+    let csv = &mut ws.csv;
+    csv.clear();
+    let _ = writeln!(csv, "{rotulo}");
+    csv.push_str("# p n | T1 T2 T3 T4 T5 T6 T7 T7e T8 T10 (us desde o 1o evento) | mf_T1 mf_T8 mf_T10 | s s-done fase_T7 fase_T8\n");
+    let (mut casados, mut fora) = (0usize, 0usize);
+    let r = |t: u64| (us(t) - us(t_min)) as i64;
+    for b in blocos {
+        let (t3, t4, t5, t6, t7) = (b[0], b[1], b[2], b[3], b[4]);
+        let (p, nq, wq) = ((b[5] >> 16) as i64, (b[5] & 0xFFFF) as i64, b[6] as i64);
+        if t3 < t_min || t7 > t_max || nq == 0 {
+            fora += 1;
+            continue;
+        }
+        let (i1, i2, i7, i8) = (acha(k_in, p), acha(k_rd, p), acha(k_wr, wq), acha(k_fill, wq));
+        if i1 >= e_in.len() || i2 >= e_rd.len() || i7 >= e_wr.len() || i8 >= e_fill.len() {
+            fora += 1;
+            continue;
+        }
+        let (e1, e2, e7, e8) = (e_in[i1], e_rd[i2], e_wr[i7], e_fill[i8]);
+        let s = e8.5;
+        let i10 = k_done.partition_point(|&d| d <= s as i64);
+        if i10 >= e_out.len() {
+            fora += 1;
+            continue;
+        }
+        let e10 = e_out[i10];
+        casados += 1;
+        let (m1, m8, m10) = (mf_un(e1.1, e1.2), mf_un(e8.1, e8.2), mf_un(e10.1, e10.2));
+        let vals = [
+            r(e2.1) - r(e1.1),
+            r(t3) - r(e2.1),
+            r(t5) - r(t4),
+            r(t7) - r(t5),
+            r(e7.1) - r(t7),
+            r(e8.1) - r(e7.1),
+            r(e10.1) - r(e8.1),
+            r(e10.1) - r(e1.1),
+            m10 - m8,
+            (e8.3 >> 16) as i64,
+            fase_de(e1.1),
+            fase_de(t7),
+            fase_de(e8.1),
+        ];
+        for (d, v) in ws.d.iter_mut().zip(vals) {
+            if d.len() < d.capacity() {
+                d.push(v);
+            }
+        }
+        if casados <= 3000 {
+            let _ = writeln!(
+                csv,
+                "{p} {nq} | {} {} {} {} {} {} {} {} {} {} | {m1} {m8} {m10} | {s} {} {} {}",
+                r(e1.1), r(e2.1), r(t3), r(t4), r(t5), r(t6), r(t7), r(e7.1), r(e8.1), r(e10.1), e8.3 >> 16, vals[11], vals[12]
+            );
+        }
+    }
+    let est2 = traco_estado();
+    let hist = |v: &[i64]| {
+        let mut h = [0u32; 5];
+        for &x in v {
+            if x >= 0 {
+                h[(x / 25).clamp(0, 4) as usize] += 1;
+            }
+        }
+        format!("0-24:{} 25-49:{} 50-74:{} 75-99:{} 100-124:{}", h[0], h[1], h[2], h[3], h[4])
+    };
+    // distribuicao de valores inteiros pequenos: ordena e conta corridas, sem vetor auxiliar
+    let dist = |v: &mut Vec<i64>| {
+        v.sort_unstable();
+        let mut s = String::new();
+        let mut i = 0;
+        while i < v.len() && s.len() < 400 {
+            let x = v[i];
+            let j = v.partition_point(|&y| y <= x);
+            let _ = write!(s, "{}{}:{}", if s.is_empty() { "" } else { " " }, x, j - i);
+            i = j;
+        }
+        if s.is_empty() { String::from("N/A") } else { s }
+    };
+    let [d21, d32, d54, d75, d77e, d87e, d108, d101, dmf, ahead, f1, f7, f8] = &mut ws.d;
+    let resumo = format!(
+        "janela {} ms, eventos IN {} OUT {} FILL {} RD {} WR {}{}; blocos casados {} de {} (fora da janela ou sem par {}); fase do microquadro inferida (largura dos restos {:.0} us, deriva {:+.4} us por microquadro); \
+OBSERVADO (us): [T2-T1] IN tratado -> app leu {}; [T3-T2] leu -> bloco comeca {}; [T5-T4] cadeia {}; [T7-T5] saida pronta -> escrita {}; [T7e-T7] chamada de escrita {}; \
+[T8-T7e] escrita -> quadro posto no pacote OUT {}; [T10-T8] posto -> conclusao do pacote tratada {}; [T10-T1] total {}; \
+microquadros entre o posto (T8) e a conclusao vista (T10): {}; pacotes a frente do ultimo concluido no T8: {}; \
+INFERIDO (fase no microquadro, us): T1 {}; T7 {}; T8 {}; T0 e T9 nao observaveis; captura pulada {} quadros, silencio inventado na saida {} quadros",
+        ((us(t_max) - us(t_min)) / 1000.0) as i64,
+        e_in.len(), e_out.len(), e_fill.len(), e_rd.len(), e_wr.len(),
+        if traco_kv(&est2, "cheio_t=") != 0 { " (anel cheio)" } else { "" },
+        casados, blocos.len(), fora, inc, deriva,
+        st_txt(d21), st_txt(d32), st_txt(d54), st_txt(d75), st_txt(d77e), st_txt(d87e), st_txt(d108), st_txt(d101),
+        dist(dmf), dist(ahead), hist(f1), hist(f7), hist(f8),
+        traco_kv(&est2, "cap_pulo=").saturating_sub(base.pulo0),
+        traco_kv(&est2, "pcm_silencio=").saturating_sub(base.sil0),
+    );
+    let _ = writeln!(csv, "RESUMO: {resumo}");
+    resumo
+}
+
 fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_dir: &str) -> Vec<PassoLead> {
     let mut parcial = String::new();
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
@@ -2518,12 +2928,47 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     // `bloco=ab`: cada lead roda `rodadas=` pares fixo/variavel (S1, S2, S1, S2...) na MESMA abertura do fluxo; senao, um passo no modo escolhido
     let ab = BLOCO.load(Ordering::Relaxed) == 2;
     let rodadas = get("rodadas=", 2).clamp(1, 8) as usize;
-    let plano: Vec<usize> = if ab { (0..2 * rodadas).map(|i| i % 2).collect() } else { vec![BLOCO.load(Ordering::Relaxed).min(1)] };
+    // `traco=1` (etapa 5 do P2): em cada passo, 1,2 s de traco T0-T10 a partir de 2 s do inicio; `traco=0` e o controle sem instrumento
+    let traco = get("traco=", 0) != 0;
+    if traco && rig.tb.capacity() < 16384 {
+        rig.tb = Vec::with_capacity(16384);
+    }
+    let mut passo_k = 0usize;
+    let mut ws = if traco { Some(TracoWs::new()) } else { None };
+    // `progresso=1`: publica cada passo na tela do plano de testes (`ulib::passo`, docs/TESTES.md "Tela"); o roteiro conta 1 passo por passo
+    // do plano. (`tela=` ja e outra opcao: desenhar a tela dentro do laco.)
+    let progresso = get("progresso=", 0) != 0;
+    // `ordem=alt`: os pares alternam a ordem (S1 S2, S2 S1, ...); `aquece=1`: um passo de aquecimento antes do 1o par, fora da comparacao
+    // (no #0178 o 1o passo herdava a fila do inicio e ficava +750 a +1000 us acima; e era sempre o S1)
+    let alt = extra.iter().any(|a| a == "ordem=alt");
+    let aquece = get("aquece=", 0) != 0;
+    // (modo do bloco, aquecimento, par)
+    let mut plano: Vec<(usize, bool, usize)> = Vec::new();
+    if ab {
+        if aquece {
+            plano.push((0, true, 0));
+        }
+        for r in 0..rodadas {
+            let o = if alt && r % 2 == 1 { [1, 0] } else { [0, 1] };
+            plano.push((o[0], false, r + 1));
+            plano.push((o[1], false, r + 1));
+        }
+    } else {
+        plano.push((BLOCO.load(Ordering::Relaxed).min(1), false, 0));
+    }
     while lat >= minimo {
       let mut falhou = false;
-      for &bm in plano.iter() {
+      for &(bm, aq, par) in plano.iter() {
         BLOCO.store(bm, Ordering::Relaxed);
-        let tag = if !ab && bm == 0 { String::new() } else { format!(" bloco {}", if bm == 1 { "var" } else { "fixo" }) };
+        if progresso {
+            let qual = if aq { String::from("aquecimento") } else if par > 0 { format!("par {par} de {rodadas}, {}", if bm == 1 { "S2" } else { "S1" }) } else { String::from(if bm == 1 { "S2" } else { "S1" }) };
+            ulib::passo(&format!("{} kHz, guarda {lat} us{}: {qual}", hz() / 1000, if traco { ", com traco" } else { ", controle" }));
+        }
+        let tag = if !ab && bm == 0 {
+            String::new()
+        } else {
+            format!(" bloco {}{}", if bm == 1 { "var" } else { "fixo" }, if aq { " aquecimento".to_string() } else if par > 0 { format!(" par {par}") } else { String::new() })
+        };
         zera_dist(&BL_HIST);
         zera_dist(&RD_HIST);
         // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
@@ -2574,6 +3019,11 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         rig.gate_cool = 0;
         rig.click_left = 0;
         rig.click_next_ms = 0;
+        let fila_ig = rig.inq.clone();
+        rig.ig.zera(&fila_ig);
+        let tbase = traco_base(fila_ig.len());
+        let mut tr_fase = 0u8; // 0 esperando, 1 gravando, 2 feito
+        passo_k += 1;
         let before = ulib::audio_info(&mut ib).to_string();
         let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
         ulib::audio_soak_ctl(12, 1);
@@ -2581,10 +3031,25 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let t0 = ulib::uptime_ms();
         while ulib::uptime_ms() - t0 < seg * 1000 {
             rig.on_tick();
+            if traco {
+                let dt = ulib::uptime_ms() - t0;
+                if tr_fase == 0 && dt >= 2000 {
+                    rig.tb.clear();
+                    ulib::audio_soak_ctl(19, 1);
+                    rig.tb_on = true;
+                    tr_fase = 1;
+                } else if tr_fase == 1 && dt >= 3200 {
+                    rig.tb_on = false;
+                    ulib::audio_soak_ctl(19, 0);
+                    tr_fase = 2;
+                }
+            }
             WD_BLOCKS.store(rig.tot_blocks as usize, Ordering::Relaxed);
             WD_LASTMS.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         }
         ulib::audio_soak_ctl(1, 0);
+        let (ig_seq, ig_igual, ig_txt) = rig.ig.relatorio(&rig.inq, rig.lost_in, rig.lost_out, CADEIA.load(Ordering::Relaxed) == 1, hz() as u64);
+        rig.ig.on = false;
         let mut pb = vec![0u8; 32768];
         let pares = ulib::audio_soak_text(13, &mut pb).to_string();
         let mut qb = vec![0u8; 256];
@@ -2618,7 +3083,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let eff = (lat / 125).clamp(0, 464) * 125;
         let (jit, trans, npat) = dispersao(&t2);
         let perdas = rig.lost_in as u64 + rig.lost_out as u64;
-        let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5;
+        let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5 && ig_seq && ig_igual != Some(false);
         let texto = format!(
             "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms => {}",
             t2.len(),
@@ -2654,6 +3119,16 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         res.info("varre_decomp", &format!("lead {lat} us{tag}: {dtxt}; fila de saida (us, na escrita): {fila}"));
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
+        res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
+        if traco {
+            rig.tb_on = false;
+            ulib::audio_soak_ctl(19, 0);
+            if let Some(ws) = ws.as_mut() {
+                let resumo = traco_analise(ws, &rig.tb, tbase, &format!("lead {lat} us{tag} passo {passo_k}"));
+                res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}"));
+                let _ = ulib::fs::write(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes());
+            }
+        }
         parcial.push_str(&format!("{texto}
 {dtxt}; fila {fila}
 {acum}
@@ -2661,8 +3136,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let _ = ulib::fs::write(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
         println!("{texto}
   {dtxt}; fila {fila}");
-        let p = PassoLead { bm, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
-        falhou |= !ok;
+        let p = PassoLead { bm, aq, par, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
+        falhou |= !ok && !aq;
         out.push(p);
       }
         if falhou && !extra.iter().any(|a| a == "continua") {
@@ -2729,7 +3204,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let mut abtxt = String::new();
         for l in leads {
             let med = |bm: usize, f: &dyn Fn(&PassoLead) -> u32| {
-                let mut v: Vec<u32> = out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok).map(|p| f(p)).collect();
+                let mut v: Vec<u32> = out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok && !p.aq).map(|p| f(p)).collect();
                 v.sort_unstable();
                 if v.is_empty() { None } else { Some(v[v.len() / 2]) }
             };
@@ -2738,12 +3213,29 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             let (c0, c1) = (med(0, &|p| p.t2_p50), med(1, &|p| p.t2_p50));
             let (a0, a1) = (med(0, &|p| p.acr_p50), med(1, &|p| p.acr_p50));
             let (d0, d1) = (med(0, &|p| p.t1_p50), med(1, &|p| p.t1_p50));
-            let est = |bm: usize| format!("{}/{}", out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok).count(), out.iter().filter(|p| p.lat == l && p.bm == bm).count());
+            let est = |bm: usize| format!("{}/{}", out.iter().filter(|p| p.lat == l && p.bm == bm && p.ok && !p.aq).count(), out.iter().filter(|p| p.lat == l && p.bm == bm && !p.aq).count());
+            // diferencas PAREADAS S2 - S1 por par (o efeito e quantizado em 125 us: a mediana de poucos pares nao o descreve; conte os pares)
+            let mut pares_txt = Vec::new();
+            for r in 1..=out.iter().map(|p| p.par).max().unwrap_or(0) {
+                let a = out.iter().find(|p| p.lat == l && p.par == r && p.bm == 0 && !p.aq);
+                let b = out.iter().find(|p| p.lat == l && p.par == r && p.bm == 1 && !p.aq);
+                if let (Some(a), Some(b)) = (a, b) {
+                    let ok = a.ok && b.ok;
+                    pares_txt.push(format!(
+                        "par {r} ({}): cadeia {:+} acrescimo {:+} direto {:+}{}",
+                        if out.iter().position(|p| core::ptr::eq(p, a)) < out.iter().position(|p| core::ptr::eq(p, b)) { "S1 S2" } else { "S2 S1" },
+                        b.t2_p50 as i64 - a.t2_p50 as i64,
+                        b.acr_p50 as i64 - a.acr_p50 as i64,
+                        b.t1_p50 as i64 - a.t1_p50 as i64,
+                        if ok { "" } else { " (instavel)" }
+                    ));
+                }
+            }
             res.info(
                 "varre_ab",
                 &format!(
-                    "lead {l} us N={n}: fixo (S1) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; variavel (S2) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; S2 - S1: cadeia {} us, acrescimo {} us",
-                    txt(c0), txt(a0), txt(d0), est(0), txt(c1), txt(a1), txt(d1), est(1), dif(c0, c1), dif(a0, a1)
+                    "lead {l} us N={n}: fixo (S1) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; variavel (S2) cadeia p50 {} acrescimo p50 {} direto p50 {} estaveis {}; S2 - S1 (diferenca das medianas): cadeia {} us, acrescimo {} us; pareado S2 - S1 (us): {}",
+                    txt(c0), txt(a0), txt(d0), est(0), txt(c1), txt(a1), txt(d1), est(1), dif(c0, c1), dif(a0, a1), if pares_txt.is_empty() { String::from("N/A") } else { pares_txt.join("; ") }
                 ),
             );
             if let Some(l) = res.lines.last() {

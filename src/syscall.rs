@@ -158,7 +158,9 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 return frame;
             }
             let src = unsafe { core::slice::from_raw_parts(a[0] as *const i32, frames * 2) };
-            f.x[0] = crate::drivers::usb_audio::pcm_write(src) as u64;
+            let aceitos = crate::drivers::usb_audio::pcm_write(src);
+            crate::drivers::traco::rec(5, 0, aceitos as u32, crate::drivers::usb_audio::PCM_IN_TOT.load(core::sync::atomic::Ordering::Relaxed), frames as u64);
+            f.x[0] = aceitos as u64;
         }
         SYS_PLUGIN => f.x[0] = sys_plugin(f),
         SYS_AUDIO_SOAK => match a[0] {
@@ -216,6 +218,21 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let t = crate::drivers::audio_soak::pairs_text();
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }
+            // traco T0-T10 (etapa 5 do P2, drivers/traco.rs): 19 arma (arg 1) ou desarma (0); 20 copia as entradas (buf, tamanho, a partir
+            // da entrada a[3]); 21 estado e posicoes (texto)
+            19 => {
+                crate::drivers::traco::armar(a[1] != 0);
+                f.x[0] = 0;
+            }
+            20 => {
+                let mut tmp = alloc::vec![0u8; a[2].min(4 << 20) / 32 * 32];
+                let k = crate::drivers::traco::copia(&mut tmp, a[3]);
+                f.x[0] = copy_out(f, &tmp[..k], a[1], a[2]);
+            }
+            21 => {
+                let t = crate::drivers::traco::texto();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             9 => {
                 crate::drivers::usb_audio::RESET_EV.store(a[1] == 2 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 2 = leve + anel de eventos 1 do zero
                 crate::drivers::usb_audio::KICK_EP.store(a[1] == 3 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 3/4 = endpoints em Running (campainha vazia) antes do start
@@ -267,6 +284,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             let mut tmp = alloc::vec![0i32; frames * 2];
             let n = crate::drivers::usb_audio::cap_read(&mut tmp);
+            // so leituras com dados: o app fica girando no `read` vazio e encheria o anel
+            if n > 0 {
+                crate::drivers::traco::rec(4, 0, n as u32, crate::drivers::usb_audio::cap_rd_pos() as u64, crate::drivers::usb_audio::cap_wr_pos() as u64);
+            }
             unsafe { core::ptr::copy_nonoverlapping(tmp.as_ptr(), a[0] as *mut i32, n * 2) };
             f.x[0] = n as u64;
         }

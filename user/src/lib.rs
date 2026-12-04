@@ -442,6 +442,12 @@ pub fn audio_soak_text<'a>(op: u64, buf: &'a mut [u8]) -> &'a str {
     if r == ERR { "" } else { core::str::from_utf8(&buf[..r as usize]).unwrap_or("") }
 }
 
+/// Traco T0-T10 do kernel (etapa 5 do P2): copia as entradas brutas (32 bytes cada) a partir da entrada `de`. Devolve os bytes copiados.
+pub fn audio_traco_bytes(buf: &mut [u8], de: usize) -> usize {
+    let r = syscall4(sys::AUDIO_SOAK, 20, buf.as_mut_ptr() as u64, buf.len() as u64, de as u64);
+    if r == ERR { 0 } else { r as usize }
+}
+
 pub fn audio_latency(lead_us: u32) {
     syscall(sys::AUDIO_LAT, lead_us as u64, 0);
 }

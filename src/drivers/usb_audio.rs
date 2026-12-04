@@ -942,9 +942,17 @@ pub fn pcm_write(src: &[i32]) -> usize {
             p.w = (p.w + 1) % cap;
         }
         p.fill += n;
+        PCM_IN_TOT.fetch_add((n / 2) as u64, Relaxed);
         n / 2
     })
 }
+
+/// Quadros postos na fila PCM / tirados dela / silencio inventado por falta de dados, desde o boot (integridade e traco do P2).
+pub static PCM_IN_TOT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PCM_OUT_TOT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PCM_SIL_TOT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Quadros da captura que o leitor do app PERDEU porque ficou para tras (o `cap_read` pula para os mais novos).
+pub static CAP_PULO: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// Tira `dst.len()` amostras (pares L/R) da fila; o que faltar vira silencio.
 pub fn pcm_take(dst: &mut [i32]) {
@@ -961,6 +969,8 @@ pub fn pcm_take(dst: &mut [i32]) {
         }
         PLAYED.fetch_add((n / 2) as u32, Relaxed);
         SILENT.fetch_add(((dst.len() - n) / 2) as u32, Relaxed);
+        PCM_OUT_TOT.fetch_add((n / 2) as u64, Relaxed);
+        PCM_SIL_TOT.fetch_add(((dst.len() - n) / 2) as u64, Relaxed);
     })
 }
 
@@ -1238,6 +1248,14 @@ pub fn cap_push(l: i32, r: i32) {
     CAP_WR.store(w.wrapping_add(1), Release);
 }
 
+/// Posicoes absolutas (quadros, modulo 2^32) do escritor e do leitor do app no anel da captura.
+pub fn cap_wr_pos() -> u32 {
+    CAP_WR.load(Relaxed)
+}
+pub fn cap_rd_pos() -> u32 {
+    CAP_RD.load(Relaxed)
+}
+
 /// A captura está ligada (há uma entrada de áudio USB em funcionamento)?
 pub fn cap_active() -> bool {
     CAP_ACTIVE.load(Relaxed) != 0
@@ -1314,6 +1332,7 @@ pub fn cap_read(dst: &mut [i32]) -> usize {
     let mut avail = w.wrapping_sub(r) as usize;
     if avail > CAP_FRAMES {
         // O leitor ficou para trás: pula para as amostras mais novas.
+        CAP_PULO.fetch_add((avail - CAP_FRAMES) as u64, Relaxed);
         r = w.wrapping_sub(CAP_FRAMES as u32);
         avail = CAP_FRAMES;
     }

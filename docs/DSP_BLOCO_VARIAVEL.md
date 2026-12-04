@@ -198,6 +198,90 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
 - O `ulib::capture::read` não marca fronteira de pacote. O S2 processa "o que chegou desde a última leitura". Para ter o pacote exato, a
   captura precisaria devolver os tamanhos de pacote, o que é código novo no kernel.
 
+## Etapas 4 e 5 (pacote rig_p2b): integridade e traço T0–T10 (2026-12-04, validado só no QEMU)
+
+**Integridade da sequência (etapa 4), no rig, em todo passo da varredura (`varre_integridade`):**
+- **Contagens:** quadros recebidos, processados, ainda na fila de entrada e escritos (aceitos pela fila de saída). Também os recusados pela saída e os perdidos na entrada (fila cheia).
+- **Hash por posição:** cada quadro ganha um índice na ordem de chegada, e o hash é a SOMA de `mistura(índice, bits da amostra)`.
+  - Na hora do relatório, o que ainda está na fila é descontado.
+  - `hash(entrou) − hash(na fila) = hash(saiu da fila)` só vale sem perda, duplicação, inversão nem inserção.
+- **Saída da cadeia = entrada, bit a bit:** com `cadeia=vazia` (passa-direto, ganhos de 0 dB), o hash do que a cadeia devolveu tem de ser igual ao do que entrou. Com outra cadeia, fica N/A.
+- **Na janela:** a janela começa no rearme do passo. O enchimento (prime) e o descarte do rearme ficam fora.
+- **Contadores novos no kernel:**
+  - `cap_pulo`: quadros que o `cap_read` pulou porque o app ficou para trás. Antes era uma perda invisível.
+  - `pcm_silencio`: quadros de silêncio inventados na saída por falta de dados, ou seja, enchimento artificial.
+  - Os dois saem no traço.
+- **Deriva:** quadros recebidos por segundo contra a taxa nominal, em ppm. É estimativa: a borda da janela vale cerca de 1 pacote, ±31 ppm em 4 s.
+- **Passo ESTÁVEL agora exige sequência OK** e, com a cadeia vazia, a saída igual à entrada.
+- **Não coberto aqui:** o conteúdo pelo loopback ANALÓGICO (DAC → cabo → ADC não é bit a bit). Isso pede um sinal determinístico próprio, que fica para depois.
+
+**Traço T0–T10 (etapa 5), com `traco=1`:**
+- **Kernel (`src/drivers/traco.rs`):**
+  - anel pré-alocado de 65.536 eventos (2 MiB, cerca de 1,2–1,5 s);
+  - instante do contador da CPU (`cntpct`, o mesmo `ticks()` do rig) e MFINDEX;
+  - só grava armado e para quando enche;
+  - desarmado, cada ponto custa uma leitura atômica.
+- **Eventos do kernel:**
+
+  | Evento | O que marca |
+  |---|---|
+  | T1 | pacote IN tratado |
+  | T2 | o app leu a captura (só leituras com dados) |
+  | T7e | fim da escrita do app |
+  | T8 | quadros postos num pacote OUT já entregue ao controlador |
+  | T10 | conclusão do pacote OUT tratada |
+
+- **Rig, por bloco:**
+
+  | Instante | O que marca |
+  |---|---|
+  | T3 | início do bloco |
+  | T4 | início da cadeia |
+  | T5 | fim da cadeia, com os ganhos |
+  | T6 | saída pronta |
+  | T7 | início da escrita |
+
+  Os índices dos quadros (processados e escritos) vão junto.
+- **Casamento:** pelo ÍNDICE DO QUADRO. O 1º quadro de cada bloco é seguido do pacote IN que o trouxe até o pacote OUT que o levou.
+  - As bases de alinhamento (posição de leitura da captura e da fila PCM) são lidas no rearme do passo.
+- **Resumo por passo (`varre_traco`) e arquivo `traco_<guarda>_<passo>.txt`:**
+  - os 3.000 primeiros blocos, um por linha;
+  - p50/p99/p99,9/máx de cada intervalo: T2−T1, T3−T2, T5−T4, T7−T5, T7e−T7, T8−T7e, T10−T8, T10−T1;
+  - microquadros entre o posto (T8) e a conclusão vista (T10);
+  - pacotes à frente do último concluído no T8;
+  - fase de T1, T7 e T8 dentro do microquadro, em faixas de 25 µs.
+- **OBSERVADO × INFERIDO:**
+  - Observados: os instantes e os MFINDEX lidos.
+  - Inferido: o início de cada microquadro. É ajustado nos pares instante × MFINDEX, tirando a deriva entre os relógios por mínimos quadrados.
+    - A fase é o menor resto.
+    - A "largura dos restos" mede a qualidade do ajuste: no Pi deve ficar perto de 125 µs; muito acima disso, a fase não vale.
+  - T0 (fim da transferência IN no barramento) e T9 (serviço do pacote OUT) NÃO são observáveis.
+- **Com e sem instrumento:** o `rig_p2b` roda, por taxa, um A/B com traço (8 pares) e um A/B de controle sem traço (4 pares).
+- **QEMU:** o aparelho falso (`rigk_fake`) não passa pelo xHCI. Ele ganhou eventos simulados (MFINDEX = número do pacote) só para exercitar o casamento.
+  - Foram casados 9.579–9.765 de 9.599–9.791 blocos.
+  - A largura dos restos ficou entre 208 e 2.690 µs, por causa do jitter do QEMU.
+
+**Ordem e aquecimento (A/B):**
+- `ordem=alt` alterna a ordem dentro dos pares: S1 S2, S2 S1, …
+- `aquece=1` põe um passo de aquecimento antes do 1º par. Ele fica fora do resumo e das diferenças.
+- O `varre_ab` agora traz também as diferenças PAREADAS S2 − S1 por par, com a ordem do par.
+
+**Tela (docs/TESTES.md, "Tela"):**
+- O `rig_p2b` declara `#passos 81`. Por taxa são 27 passos: a troca de taxa (`tstep`) e 26 passos de 10 s publicados pelo próprio rig (`progresso=1`, `ulib::passo`).
+  - O A/B continua numa chamada só, na mesma abertura do fluxo.
+- O `p3boot` deixa os filhos mudos e mostra `n/40 boot b de 10: <taxa>`, mais uma linha final RESULTADO.
+- **Memória:** o alocador do rig nunca libera. Por isso a análise do traço usa uma área de trabalho alocada uma vez por varredura, cerca de 9 MiB.
+  - Alocando por passo, 17 passos esgotavam os 56 MiB (achado no QEMU).
+
+**Pacote `rig_p2b`:**
+- Taxas 96, 192 e 48 kHz; só guarda 0; cadeia vazia; 10 s por passo.
+- Por taxa:
+  - `rig taxa`;
+  - A/B com traço: aquecimento + 8 pares;
+  - A/B de controle: aquecimento + 4 pares;
+  - DIAG.
+- Duração: ~16 min.
+
 ## P2 no Pi (#0178): resultado
 
 Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2 consolidado"). Resumo (indício):

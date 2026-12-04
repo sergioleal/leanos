@@ -374,8 +374,12 @@ impl Fake {
     pub fn tick(&mut self) {
         if timer::uptime_us() >= self.next {
             self.next += 125;
+            // traco T0-T10 (etapa 5 do P2), so no QEMU: o pacote k-1 "concluiu", o k recebe 6 quadros e 6 quadros "chegam" (MFINDEX = k)
+            let mf = (self.k & 0x3FFF) as u32;
+            crate::drivers::traco::rec(2, mf, 0, self.k as u64, self.k as u64 + 1);
             let mut now = [0i32; 12];
             ua::pcm_take(&mut now);
+            crate::drivers::traco::rec(3, mf, 6 | 1 << 16, ua::PCM_OUT_TOT.load(Relaxed), self.k as u64);
             let out = self.delay[self.k % 3];
             self.delay[self.k % 3] = now;
             self.k += 1;
@@ -383,6 +387,7 @@ impl Fake {
                 ua::cap_push(out[2 * f], out[2 * f + 1]);
             }
             ua::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
+            crate::drivers::traco::rec(1, mf, 6, ua::cap_wr_pos() as u64, 0);
         }
     }
 }

@@ -597,6 +597,7 @@ impl AudioStream {
         let mut cur = usb_audio::LateCursor { slot: self.cur_slot, off: self.cur_off, jumps: 0, active: self.cur_active, ..Default::default() };
         let (out_buf, slot_len, channels) = (self.out_buf, self.slot_len, self.channels);
         let slot_n = &self.slot_n;
+        let done0 = self.done;
         cur.fill(
             self.done,
             safe,
@@ -607,6 +608,10 @@ impl AudioStream {
                 let idx = (s % (AUDIO_OUT_RING as u64 - 1)) as usize;
                 let mut pcm = [0i32; 64];
                 usb_audio::pcm_take(&mut pcm[..2 * take]);
+                if crate::drivers::traco::on() {
+                    let rel = s.saturating_sub(done0).min(0xFFFF) as u32;
+                    crate::drivers::traco::rec(3, usb_audio::mfindex(), take.min(255) as u32 | (off.min(255) as u32) << 8 | rel << 16, usb_audio::PCM_OUT_TOT.load(Relaxed), s);
+                }
                 let base = out_buf + idx * slot_len + off * channels * 4;
                 let mut o = 0;
                 for k in 0..take {
@@ -668,6 +673,9 @@ impl AudioStream {
                     self.done = self.done.max(last - back + 1);
                 }
             }
+            if crate::drivers::traco::on() {
+                crate::drivers::traco::rec(2, usb_audio::mfindex(), pos as u32, self.done, self.pushed);
+            }
         } else if dci == self.fb_dci {
             let n = AUDIO_FB_RING as u64 - 1;
             let pos = ev.param.wrapping_sub(self.fb_bus) / 16;
@@ -724,6 +732,9 @@ impl AudioStream {
                 let at = |k: usize| unsafe { read_volatile((base + (f * ch + k) * 4) as *const i32) } >> 8;
                 let l = at(0);
                 usb_audio::cap_push(l, if ch > 1 { at(1) } else { l });
+            }
+            if crate::drivers::traco::on() {
+                crate::drivers::traco::rec(1, usb_audio::mfindex(), (got / 4 / ch) as u32, usb_audio::cap_wr_pos() as u64, pos);
             }
         }
         for _ in 0..CAP_IOC_EVERY {
