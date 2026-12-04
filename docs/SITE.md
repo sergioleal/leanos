@@ -112,6 +112,8 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | S2 baixa a cadeia 125 us em 13 de 18 pares (indicio, #0178) | TAXAS_CONSOLIDADO.md "P2 consolidado"; JSON ab_bloco (a75925d) |
 | Pacotes IN so N e N+1, nunca N-1 | TAXAS_CONSOLIDADO.md, rodadas longas do #0176 |
 | Patamar muda 125 us por abertura; causa sem explicacao | AUDIO.md secao 22; caso Quantum (#0175 x #0176) |
+| 90 reaberturas + 10 boots: 4-5 patamares de 125 us; boot = reabertura; fase nao separa (indicio, #0179) | TAXAS_CONSOLIDADO.md "P4 e P3 consolidados"; JSON aberturas (3a3dbe7) |
+| 6 rodadas de 60 s, 297 cliques, 0 erros/underruns/perdas (#0179) | TAXAS_CONSOLIDADO.md "P4"; JSON medidas |
 | Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
 
