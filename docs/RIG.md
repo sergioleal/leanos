@@ -424,3 +424,15 @@ Pedido do usuario (6 execucoes): 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma
   N=6 prime=1 (padrao), N=6 fila=32 (padrao), N=16 sem folgas com dreno 0 e 1, N=32 sem folgas, N=32 com folgas. Instavel e resultado.
 - Se o Pi confirmar degraus no meio do laco, o conserto e arquitetural (sem descartar amostras): o rig nao pode ler a captura em rajada e
   escrever tudo; a saida tem de ser escrita contra o relogio do anel (ou o DSP vai para a thread de audio, P-C), nao por disponibilidade.
+- **Resultado no Pi (#0169, out\testes\20261203-213416; Quantum em usb0 xhci0@0x1f00200000 porta 2, high-speed; N=6, cadeia vazia, guarda 125 us):**
+  - tela=1: direto 2,83 ms e cadeia 3,0 ms. Cada desenho custa ~1,67 ms no Pi e deixa um degrau de ~1,1–1,2 ms a cada 500 ms.
+    A fila PCM fica com média de 1,0 ms. A tela sozinha NÃO chega a 8 ms no Pi.
+  - O ~8 ms do #0166/#0167 vinha da VARREDURA: parada entre passos, e o acomodar bombeava o acúmulo até o teto de 384 quadros.
+    O excesso era constante por passo.
+  - tela=0 + aquecimento: nenhum degrau, fila PCM média 0. Direto 1,73–1,83 ms, cadeia p50 2,0 ms, acréscimo p50 141 us,
+    0 perdas e 0 violações.
+  - dreno 0/1, prime=1 e fila=32 não mudam nada relevante.
+  - Varredura S1 N=6 sem tela: estável em TODOS os passos até 125 us. A 125 us: direto p50 1731, cadeia p50 1874,
+    acréscimo p50 143 / p99 331 us.
+  - N=16: cadeia 2,12 ms (acréscimo 374). N=32: 2,50 ms (707). N=32 com folgas: 2,37 ms (688).
+  - O rig de usuário com cadeia vazia chegou ao inline (~2,0 ms).
