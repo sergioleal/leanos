@@ -109,7 +109,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 ### Pagina /latencia/: "Em investigacao" e config do teste de 30 min (2026-12-04)
 | Afirmacao | Evidencia |
 |---|---|
-| S2 baixa a cadeia 125 us em 13 de 18 pares (indicio, #0178) | TAXAS_CONSOLIDADO.md "P2 consolidado"; JSON ab_bloco (a75925d) |
+| S2 economiza 125 us no host (traco 252 -> 127 us, 32/32 passos, confirmado); cadeia baixa 125 us em 23/36 pares, 250 em 2, igual em 11, nenhum pior (indicio forte, #0181) | TAXAS_CONSOLIDADO.md "P2b consolidado"; JSON ab_bloco_p2b (884ef47). Substitui o 13/18 do #0178 |
 | Pacotes IN so N e N+1, nunca N-1 | TAXAS_CONSOLIDADO.md, rodadas longas do #0176 |
 | Patamar muda 125 us por abertura; causa sem explicacao | AUDIO.md secao 22; caso Quantum (#0175 x #0176) |
 | 90 reaberturas + 10 boots: 4-5 patamares de 125 us; boot = reabertura; fase nao separa (indicio, #0179) | TAXAS_CONSOLIDADO.md "P4 e P3 consolidados"; JSON aberturas (3a3dbe7) |
