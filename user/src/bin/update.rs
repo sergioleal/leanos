@@ -866,6 +866,28 @@ fn tryboot_teste(dir: &str) {
 // A maquina de estados fica em `updcore::ab` (testada no PC, com queda de energia em cada passo); aqui so ficam o acesso ao
 // cartao e a ligacao com o staging verificado. Este e o UNICO codigo (alem do sd-install.ps1 no PC) que grava a FAT.
 
+/// Diario de progresso do teste `ab-ciclo`, gravado a CADA etapa em `<pasta do teste>/progresso.txt` (o `resultado.txt` so sai no fim:
+/// se o roteiro for cortado por tempo, e por aqui que se ve ate onde chegou). `PROG_DIR` vazio = desligado.
+static mut PROG_DIR: Text<300> = Text::new();
+
+#[allow(static_mut_refs)]
+fn prog(a: core::fmt::Arguments) {
+    let dir = unsafe { PROG_DIR.as_str() };
+    if dir.is_empty() {
+        return;
+    }
+    let p = path(format_args!("{dir}/progresso.txt"));
+    let mut ant = [0u8; 2000];
+    let n = ulib::read_file(p.as_str(), &mut ant).unwrap_or(0);
+    let mut t = Text::<2300>::new();
+    t.push_str(core::str::from_utf8(&ant[..n]).unwrap_or(""));
+    let _ = core::fmt::write(&mut t, format_args!("{} ms: ", ulib::uptime_ms()));
+    let _ = core::fmt::write(&mut t, a);
+    t.push_str("
+");
+    ulib::fs::write(p.as_str(), t.as_str().as_bytes());
+}
+
 /// A FAT do cartao pelo `ulib::fs` (caminhos minusculos, como manda o CLAUDE.md).
 struct CartaoFs;
 
@@ -891,6 +913,22 @@ impl updcore::ab::Fs for CartaoFs {
             return false;
         }
         ulib::fs::remove(destino);
+        if !destino.starts_with("/dados") {
+            // A gravacao em etapas (Writer) so existe no /dados; na FAT de boot o kernel copia o arquivo inteiro de uma vez
+            // (ate 16 MiB, de sobra para o kernel). Foi isto que o #0186 mostrou: sem esse ramo o kernel no slot B nao era gravado.
+            prog(format_args!("copia FAT: {tam} bytes {origem} -> {destino}"));
+            if !ulib::fs::copy(origem, destino) {
+                prog(format_args!("copia FAT falhou"));
+                return false;
+            }
+            prog(format_args!("copia FAT feita; conferindo o hash"));
+            let ok = local_hash(destino, tam) == Some(*sha);
+            if !ok {
+                ulib::fs::remove(destino);
+            }
+            prog(format_args!("hash {}", if ok { "confere" } else { "DIFERENTE (arquivo removido)" }));
+            return ok;
+        }
         let Some(mut w) = ulib::fs::Writer::begin(destino, tam) else { return false };
         let chunk = chunk_buf();
         loop {
@@ -1392,9 +1430,15 @@ fn ab_ciclo(dir: &str) {
         }
         ulib::sleep(500);
     }
+    #[allow(static_mut_refs)]
+    unsafe {
+        PROG_DIR.clear();
+        PROG_DIR.push_str(dir);
+    }
     let (tb, ba) = boot_atual();
     let mut fs = CartaoFs;
     let ativo = ab::slot_ativo(&fs);
+    prog(format_args!("ab-ciclo: tryboot={tb} slot ativo={}", ativo.letra()));
     let mut eb = [0u8; 16];
     let passo = ulib::read_file(EST, &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
     let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
@@ -1404,11 +1448,13 @@ fn ab_ciclo(dir: &str) {
     };
     let tem_b = ba.as_str().contains("leanos_slot=b");
     let tem_a = ba.as_str().contains("leanos_slot=a");
+    prog(format_args!("passo {passo}"));
     match passo {
         0 => {
             ulib::fs::remove("/dados/update/update_ab_ciclo.log");
             let mut cfg = [0u8; 4096];
             registra_config(&mut r, "no inicio (alterado pelo pacote)");
+            prog(format_args!("config.txt registrado"));
             let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
             if !cfg_ok {
                 bad(&mut r, "config_include", format_args!("o config.txt do cartao nao tem `include slot.txt` (grave o pacote com o novo config.txt pelo PC)"));
@@ -1474,6 +1520,7 @@ fn ab_ciclo(dir: &str) {
             }
         }
     }
+    prog(format_args!("rodada pronta: falhas={} reiniciar={:?}", r.falha, reboot));
     let falhou = r.falha > 0;
     if falhou || reboot.is_none() {
         registra_config(&mut r, "no fim");
