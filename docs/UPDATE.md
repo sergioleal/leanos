@@ -167,10 +167,45 @@ boot atual veio em tryboot (`/chosen/bootloader/tryboot` do device tree; linha `
 Prova **sem risco** (mesmo kernel): rodada 1 grava `/tryboot.txt` = cópia do `config.txt` + comentário e reinicia com o flag; rodada
 2 (`source /testes.sh` de novo) confere `Tryboot: sim`, apaga o `/tryboot.txt`. Se o flag não pegar, a rodada 2 diz `FALHA`.
 Sessão `update_tryboot` (último item do plano `update`). **Ainda não** troca kernel nem mexe no `config.txt`.
-Desenho da etapa 2b (só depois da 2a passar no Pi): `leanos-novo.img` + `tryboot.txt` apontando para ele; o kernel novo, ao subir
-com tryboot e achar `pendente.txt`, confirma e só então instala `bin/`/`lib/` (por manifesto assinado, escrita em arquivo temporário +
-rename) e promove `leanos-novo.img`→`leanos.img` (guardando `leanos-ant.img`); sem confirmar (travou/cortou a energia) o boot normal
-usa o `config.txt` antigo, intacto. Risco residual documentado: queda de energia exatamente durante a promoção.
+### Etapa 2b da fase 3: A/B do kernel com `tryboot` e volta automática (código pronto; falta validar no Pi)
+Estado (2026-12-04): a 2a passou no Pi (#0177: `Tryboot: sim`, FAT intocada). Implementado e testado no PC; **nada disso rodou no Pi ainda**.
+
+**Regra de ouro:** nenhum arquivo que o firmware lê é sobrescrito no lugar. Dois slots de kernel na FAT: **A** = `/leanos.img`
+(o de sempre) e **B** = `/leanos-b.img`. O `config.txt` é fixo e termina com `include slot.txt` (o `kernel=leanos.img` fica antes,
+é o padrão = A). O slot ativo é decidido por **um arquivo pequeno**: `/slot.txt` ausente = A; com `kernel=leanos-b.img` (e
+`cmdline=slot-b.txt`) = B. Trocar de slot é criar ou apagar esse arquivo (uma operação de diretório). Só o slot **inativo** é regravado.
+O kernel sabe qual slot subiu pela linha de comando que o firmware passa (`cmdline=slot-b.txt` → `leanos_slot=b`; linha `Bootargs` do `sysinfo`).
+
+Fluxo (`updcore::ab`, testado com FAT simulada): 1) `update instalar` confere o staging (assinatura Ed25519 do manifesto **e**
+SHA-256 de cada arquivo), grava o kernel novo no slot inativo **relendo e conferindo o hash**, cria `/pendente.txt` (`pacote`, `alvo`,
+`fase tentando`) e `/tryboot.txt` (cópia do `config.txt` + `kernel=<slot novo>` + `cmdline=`), e reinicia com o flag tryboot
+(vale **um boot**). 2) O kernel, ao subir com `/pendente.txt`, roda `update ab-boot` em segundo plano (`src/main.rs`): se subiu em
+tryboot **no slot novo**, confirma (cria/apaga `slot.txt`, `fase instalando`, apaga `tryboot.txt`) e instala `bin/`, `lib/`, plugins e
+testes do staging por arquivo temporário (`<arq>.novo` conferido por SHA-256 + apagar + renomear), `bin/update` por último,
+remove só de `bin/` e `lib/` o que um manifesto **anterior assinado** instalou e o novo não tem, guarda `/instalado.txt`+`.sig` e
+por fim `/pacote.txt`. 3) **Volta automática:** se o kernel novo não confirma (trava, reinicia, o firmware ignora o flag, queda de
+energia), o próximo boot é normal, usa o slot antigo (intocado), e `ab-boot` apaga `pendente.txt`/`tryboot.txt`/slot novo e registra
+`VOLTOU` em `ultimo.txt`. Se o kernel do pacote é igual ao que roda, os arquivos são instalados direto, sem reiniciar.
+`config.txt` e `leanos-rig.img` **nunca** são trocados pelo `update` (só o PC grava o `config.txt`: não há troca atômica dele).
+
+Provas no PC (`cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc ab::`, também dentro de
+`scripts/qemu-update-test.ps1`, porque o QEMU virt não tem disco): caminho feliz A→B→A, **kernel ruim volta ao antigo**, tryboot que
+subiu no slot errado, config sem `include`, cópia corrompida, e **queda de energia cortada em cada operação de escrita** (0..39) com
+kernel bom e com kernel ruim: em todos os cortes o cartão continua com kernel completo para o firmware subir e o estado final é
+"tudo antigo" ou "kernel novo + apps novos". Premissa a confirmar no Pi: criar/apagar arquivo pequeno na FAT é tudo-ou-nada.
+
+Riscos que sobram (nenhum deixa o cartão sem boot): (a) entre apagar e renomear um app em `bin/` ele some por instantes (retoma do
+`.novo` no boot seguinte; se for o próprio `bin/update` cortado nessa janela, regrave pelo PC); (b) o firmware pode não honrar
+`include` — por isso o **pré-teste inofensivo** abaixo, antes de qualquer `config.txt` com `include` ir ao cartão.
+**Pendente com o PC:** `sd-install.ps1` precisa apagar do cartão `slot.txt`, `slot-*.txt`, `pendente.txt`, `tryboot.txt` e
+`leanos-b.img` ao gravar um pacote (senão um slot B ativo esconderia o kernel gravado pelo PC no A); ainda não alterei o script.
+
+Pacotes de teste para o Pi (nenhum monta sozinho; o usuário grava):
+1. `-Plano update_ab1` (sessão `update_ab_include`, 2 rodadas, inofensivo, config.txt intacto): `/tryboot.txt` = config + `include naoexiste.txt`
+   + `include slot-teste.txt` (que dá `cmdline=slot-t.txt`); prova que o firmware tolera include ausente e honra include (Bootargs `leanos_slot=t`).
+2. `-Plano update_ab2` (sessão `update_ab_ciclo`, 5 rodadas): usa `sdcard/planos/update_ab2.config.txt` (config.txt + `include slot.txt`) e faz o ciclo
+   A→B→A com o **mesmo kernel** nos dois slots, confirmando por `Bootargs` e `Tryboot` a cada boot. Só depois do 1 passar.
+3. Troca real: `update apply` (baixa) + `update instalar`, com um pacote publicado de teste cujo kernel difere.
 
 ### O que falta para a fase 3
 1. `update apply` real com `stage=/dados/update` no Pi (valida gravação no exFAT, retomada, `pronto.txt`, `ultimo.txt` e o `ultimo_update` do relatório, C-01), com pacote de teste sem modelos.

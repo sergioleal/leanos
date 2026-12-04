@@ -26,6 +26,13 @@ if ($LASTEXITCODE -ne 0) { throw 'falha ao exportar o pacote de teste (existe ~\
 $server = Start-Process python -ArgumentList @('-I', '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', "`"$www`"") -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 1
 $bad = 0
+# A/B do kernel (updcore::ab): maquina de estados testada no PC com a FAT simulada, incluindo kernel ruim -> volta ao antigo e
+# queda de energia em cada passo (o QEMU virt nao tem disco, entao a prova da logica do A/B e esta).
+Write-Host '== A/B (updcore::ab): kernel ruim volta ao antigo; queda de energia em cada passo'
+$ep = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+$abOut = & cargo test --manifest-path (Join-Path $root 'updcore\Cargo.toml') --target x86_64-pc-windows-msvc ab:: 2>&1 | Out-String
+$ErrorActionPreference = $ep
+if ($abOut -match 'test result: ok\. (\d+) passed') { Write-Host ("  ok     {0} testes do A/B passaram (kernel_ruim_volta_ao_antigo, queda_de_energia_em_cada_passo...)" -f $Matches[1]) } else { Write-Host '  FALHA  testes do A/B'; Write-Host $abOut; $bad++ }
 function Rodar([string]$titulo, [string[]]$esperado, [string[]]$proibido) {
     Write-Host "== $titulo"
     & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update -Net -Seconds $Seconds | Out-Null

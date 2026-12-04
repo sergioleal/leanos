@@ -1,0 +1,36 @@
+# config.txt do LeanOS para o Raspberry Pi 500.
+# Vai na raiz da partição FAT do cartão SD, junto com leanos.img.
+
+[all]
+arm_64bit=1
+kernel=leanos.img
+# Carrega o kernel onde o linker.ld espera.
+kernel_address=0x80000
+# Sem bordas pretas na imagem HDMI.
+disable_overscan=1
+# Framebuffer de 32 bits por pixel. Sem isto o firmware usa 16 (RGB565)
+# e ignora o pedido do kernel. O kernel suporta os dois, mas 32 tem cores melhores.
+framebuffer_depth=32
+# Monitor ligado DEPOIS do boot nao pegava sinal: o firmware so liga a saida HDMI se
+# houver monitor (EDID) na hora do boot. Forcar o "hotplug" nas duas portas faz o firmware
+# gerar o sinal sempre (1080p60 se nao houver EDID), entao o monitor sincroniza ao ser ligado.
+# Se houver monitor no boot, o EDID dele continua valendo.
+hdmi_force_hotplug:0=1
+hdmi_force_hotplug:1=1
+hdmi_group:0=1
+hdmi_mode:0=16
+hdmi_group:1=1
+hdmi_mode:1=16
+
+# O kernel reseta e configura sozinho o PCIe e o RP1 (USB, Ethernet, GPIO):
+# NÃO use pciex4_reset=0. Com ele, o RP1 ficava num estado em que o USB
+# respondia 0xDEADDEAD (primeiro teste da fase 7 no Pi 500).
+
+# --- Para quando você tiver um adaptador serial (opcional) ----------
+# Mantém o RP1 do firmware e liga a UART do GPIO14/15 (incompatível com o
+# reset do RP1 feito pelo kernel). Depois mude UART_BASE em src/board.rs.
+#pciex4_reset=0
+#enable_rp1_uart=1
+
+# A/B do update (docs/UPDATE.md): o slot ativo vem de /slot.txt (ausente = kernel=leanos.img acima). SEMPRE por ultimo.
+include slot.txt

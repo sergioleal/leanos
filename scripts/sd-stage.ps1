@@ -121,6 +121,9 @@ if ($Plano) {
     if (-not (Test-Path $planoSrc)) { throw "plano '$Plano' nao existe: $planoSrc" }
     Copy-Item $planoSrc (Join-Path $stage 'testes\lista.txt') -Force
     Write-Host "Plano da rodada: sdcard\planos\$Plano.txt (pacote proprio)"
+    # config.txt proprio do plano (sdcard\planos\<plano>.config.txt), p.ex. o do A/B com `include slot.txt` (docs/UPDATE.md)
+    $planoCfg = Join-Path $root ('sdcard\planos\' + $Plano + '.config.txt')
+    if (Test-Path $planoCfg) { Copy-Item $planoCfg (Join-Path $stage 'config.txt') -Force; Write-Host "config.txt do plano: sdcard\planos\$Plano.config.txt" }
 }
 # Pacote de demonstracao do rig (sdcard\files\rig\rig.txt, ja copiado acima): recebe os modelos e IRs
 # convertidos que ele cita (models\ nao vai ao git).

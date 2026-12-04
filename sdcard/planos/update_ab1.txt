@@ -1,0 +1,3 @@
+# Pacote update_ab1 (sd-stage.ps1 -Build -Plano update_ab1): prova INOFENSIVA de que o firmware honra include no tryboot.txt.
+# Config.txt do cartao NAO muda; so o /tryboot.txt temporario. Sem rede.
+update_ab_include limite=60

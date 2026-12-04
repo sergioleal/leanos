@@ -862,6 +862,501 @@ fn tryboot_teste(dir: &str) {
     }
 }
 
+// ------------------------------------------------------------------ fase 3, etapa 2b: instalacao A/B no cartao (FAT)
+// A maquina de estados fica em `updcore::ab` (testada no PC, com queda de energia em cada passo); aqui so ficam o acesso ao
+// cartao e a ligacao com o staging verificado. Este e o UNICO codigo (alem do sd-install.ps1 no PC) que grava a FAT.
+
+/// A FAT do cartao pelo `ulib::fs` (caminhos minusculos, como manda o CLAUDE.md).
+struct CartaoFs;
+
+impl updcore::ab::Fs for CartaoFs {
+    fn existe(&self, p: &str) -> bool {
+        ulib::fs::stat(p).is_some()
+    }
+    fn ler(&self, p: &str, buf: &mut [u8]) -> Option<usize> {
+        ulib::read_file(p, buf)
+    }
+    fn gravar(&mut self, p: &str, d: &[u8]) -> bool {
+        ulib::fs::write(p, d)
+    }
+    fn remover(&mut self, p: &str) -> bool {
+        ulib::fs::remove(p)
+    }
+    fn renomear(&mut self, de: &str, para: &str) -> bool {
+        ulib::fs::rename(de, para)
+    }
+    fn copiar_conferido(&mut self, origem: &str, destino: &str, tam: u64, sha: &[u8; 32]) -> bool {
+        let Some(mut r) = ulib::fs::Reader::open(origem) else { return false };
+        if r.size() != tam {
+            return false;
+        }
+        ulib::fs::remove(destino);
+        let Some(mut w) = ulib::fs::Writer::begin(destino, tam) else { return false };
+        let chunk = chunk_buf();
+        loop {
+            match r.read(&mut chunk[..]) {
+                Some(0) => break,
+                Some(n) => {
+                    if !w.write(&chunk[..n]) {
+                        w.abort();
+                        return false;
+                    }
+                }
+                None => {
+                    w.abort();
+                    return false;
+                }
+            }
+        }
+        if !w.finish() {
+            return false;
+        }
+        if local_hash(destino, tam) == Some(*sha) {
+            true
+        } else {
+            ulib::fs::remove(destino);
+            false
+        }
+    }
+    fn hash_de(&self, p: &str, tam: u64) -> Option<[u8; 32]> {
+        local_hash(p, tam)
+    }
+}
+
+/// (este boot veio em tryboot?, linha de comando do kernel) segundo o sysinfo.
+fn boot_atual() -> (bool, Text<96>) {
+    let mut sb = [0u8; 1024];
+    let info = ulib::sysinfo(&mut sb);
+    let tb = info.contains("Tryboot   : sim");
+    let mut ba = Text::<96>::new();
+    if let Some(l) = info.lines().find_map(|l| l.strip_prefix("Bootargs  : ")) {
+        ba.push_str(l.trim());
+    }
+    (tb, ba)
+}
+
+/// Le o manifesto e a assinatura do staging, confere a ASSINATURA e devolve o manifesto. O texto fica no buffer `mani_buf`.
+fn staging_manifesto<'a>(o: &Opts) -> Res<Manifest<'a>> {
+    let buf = mani_buf();
+    let n = ulib::read_file(path(format_args!("{}/manifest.txt", o.stage)).as_str(), &mut buf[..]).ok_or("staging sem manifest.txt (rode `update apply` antes)")?;
+    let mut sb = [0u8; 160];
+    let m = ulib::read_file(path(format_args!("{}/manifest.sig", o.stage)).as_str(), &mut sb).ok_or("staging sem manifest.sig")?;
+    let sig = core::str::from_utf8(&sb[..m]).map_err(|_| "assinatura nao e texto")?.trim();
+    if !updcore::verify_manifest(&buf[..n], sig, o.pub_hex) {
+        return Err("ASSINATURA DO MANIFESTO DO STAGING INVALIDA: nada sera instalado");
+    }
+    let text: &'a str = core::str::from_utf8(&buf[..n]).map_err(|_| "manifesto nao e texto")?;
+    Manifest::parse(text)
+}
+
+fn blob_path(o: &Opts, e: &Entry) -> Path {
+    path(format_args!("{}/blobs/{}", o.stage, fmt_hash(&e.sha).as_str()))
+}
+
+/// Arquivos que o `update` NAO instala no lugar (kernel pelo A/B, `config.txt` so pelo PC, imagem do rig) e o que fica por ultimo.
+fn so_pelo_ab(p: &str) -> bool {
+    matches!(p, "leanos.img" | "leanos-rig.img" | "config.txt" | "pacote.txt")
+}
+
+/// Staging COMPLETO: pronto.txt do mesmo pacote e, para cada arquivo, o blob confere o SHA-256 (ou o cartao ja tem o arquivo igual).
+fn staging_completo(o: &Opts, m: &Manifest) -> Res<()> {
+    let mut b = [0u8; 64];
+    let n = ulib::read_file(path(format_args!("{}/pronto.txt", o.stage)).as_str(), &mut b).ok_or("staging sem pronto.txt (download incompleto)")?;
+    let pr = core::str::from_utf8(&b[..n]).unwrap_or("");
+    if pr.trim() != path(format_args!("pacote {}", m.pacote)).as_str() {
+        return Err("pronto.txt de outro pacote que o manifesto do staging");
+    }
+    let ativo = updcore::ab::slot_ativo(&CartaoFs);
+    for e in m.entries() {
+        let e = e?;
+        let no_staging = local_hash(blob_path(o, &e).as_str(), e.size) == Some(e.sha);
+        let local = if e.path == "leanos.img" { Path::from_str(ativo.kernel()) } else { path(format_args!("/{}", e.path)) };
+        let no_cartao = local_hash(local.as_str(), e.size) == Some(e.sha);
+        if !no_staging && !no_cartao {
+            println!("FALHA staging: {} nao esta no staging com o SHA-256 certo", e.path);
+            return Err("staging incompleto ou corrompido");
+        }
+    }
+    Ok(())
+}
+
+fn mkdir_pais(p: &str) {
+    // p = "/testes/a/b.sh": cria /testes e /testes/a
+    let mut acc = Path::new();
+    let mut it = p.trim_start_matches('/').split('/').peekable();
+    while let Some(parte) = it.next() {
+        if it.peek().is_none() {
+            break;
+        }
+        let _ = write!(acc, "/{parte}");
+        ulib::fs::mkdir(acc.as_str());
+    }
+}
+
+/// Instala os arquivos do sistema do manifesto (bin/, lib/, plugins, testes...) por arquivo temporario + rename, `bin/update`
+/// por ULTIMO, depois remove o que um pacote ANTERIOR assinado instalou e o novo nao tem (so bin/ e lib/), grava o manifesto
+/// instalado e por fim o `pacote.txt`. Devolve quantos arquivos trocou. Pode ser repetido (retomada).
+fn instalar_pacote(o: &Opts, m: &Manifest) -> Res<u32> {
+    let mut fs = CartaoFs;
+    let mut trocados = 0u32;
+    for ultimo_passo in [false, true] {
+        for e in m.entries() {
+            let e = e?;
+            if so_pelo_ab(e.path) || (e.path == "bin/update") != ultimo_passo {
+                continue;
+            }
+            let dest = path(format_args!("/{}", e.path));
+            if local_hash(dest.as_str(), e.size) == Some(e.sha) {
+                continue;
+            }
+            mkdir_pais(dest.as_str());
+            let blob = blob_path(o, &e);
+            match updcore::ab::instalar_arquivo(&mut fs, blob.as_str(), dest.as_str(), e.size, &e.sha) {
+                Ok(true) => {
+                    trocados += 1;
+                    println!("OK instalado /{} ({} bytes)", e.path, e.size);
+                }
+                Ok(false) => {}
+                Err(_) => {
+                    println!("FALHA ao instalar /{}", e.path);
+                    return Err("falha ao instalar um arquivo (o kernel e o boot nao dependem dele; rode de novo)");
+                }
+            }
+        }
+    }
+    // remocao do que um pacote anterior instalou: so bin/ e lib/, e so se o manifesto ANTIGO estiver assinado
+    remover_obsoletos(o, m);
+    // manifesto instalado (para a proxima remocao) e, por ultimo, o pacote.txt
+    let (txt, sig) = (path(format_args!("{}/manifest.txt", o.stage)), path(format_args!("{}/manifest.sig", o.stage)));
+    let mut sb = [0u8; 160];
+    if let (Some(n), Some(k)) = (ulib::read_file(txt.as_str(), mani_buf()), ulib::read_file(sig.as_str(), &mut sb)) {
+        ulib::fs::write("/instalado.sig", &sb[..k]);
+        ulib::fs::write("/instalado.txt", &mani_buf()[..n]);
+    }
+    for e in m.entries() {
+        let e = e?;
+        if e.path == "pacote.txt" && local_hash("/pacote.txt", e.size) != Some(e.sha) {
+            let blob = blob_path(o, &e);
+            if updcore::ab::instalar_arquivo(&mut fs, blob.as_str(), "/pacote.txt", e.size, &e.sha).is_err() {
+                return Err("falha ao gravar /pacote.txt");
+            }
+        }
+    }
+    Ok(trocados)
+}
+
+fn remover_obsoletos(o: &Opts, novo: &Manifest) {
+    static mut ANT: [u8; 32768] = [0; 32768];
+    #[allow(static_mut_refs)]
+    let ant = unsafe { &mut ANT };
+    let Some(n) = ulib::read_file("/instalado.txt", &mut ant[..]) else { return };
+    let mut sb = [0u8; 160];
+    let Some(k) = ulib::read_file("/instalado.sig", &mut sb) else { return };
+    let sig = core::str::from_utf8(&sb[..k]).unwrap_or("").trim();
+    if !updcore::verify_manifest(&ant[..n], sig, o.pub_hex) {
+        println!("INFO obsoletos: manifesto instalado antes sem assinatura valida; nada removido");
+        return;
+    }
+    let Ok(texto) = core::str::from_utf8(&ant[..n]) else { return };
+    let Ok(velho) = Manifest::parse(texto) else { return };
+    for e in velho.entries().flatten() {
+        let area = e.path.starts_with("bin/") || e.path.starts_with("lib/");
+        if !area || novo.entries().flatten().any(|x| x.path == e.path) {
+            continue;
+        }
+        let p = path(format_args!("/{}", e.path));
+        if ulib::fs::remove(p.as_str()) {
+            println!("OK removido {} (o pacote #{} instalou e o #{} nao tem mais)", p.as_str(), velho.pacote, novo.pacote);
+        }
+    }
+}
+
+/// Termina a atualizacao com o slot novo ja ativo: instala os arquivos do staging verificado e encerra o `pendente.txt`.
+fn finalizar(o: &Opts, p: &updcore::ab::Pendente) -> Res<()> {
+    if p.pacote == 0 {
+        // ciclo de teste do A/B (`update ab-ciclo`): so troca de kernel, sem arquivos
+        updcore::ab::concluir(&mut CartaoFs);
+        return Ok(());
+    }
+    let m = staging_manifesto(o)?;
+    if m.pacote != p.pacote {
+        return Err("o staging e de outro pacote que o pendente");
+    }
+    staging_completo(o, &m)?;
+    let n = instalar_pacote(o, &m)?;
+    updcore::ab::concluir(&mut CartaoFs);
+    resultado(o, format_args!("pacote #{:04} INSTALADO no cartao (kernel no slot {}, {} arquivos trocados)", m.pacote, p.alvo.letra(), n));
+    Ok(())
+}
+
+/// `update ab-boot`: roda a cada boot COM `/pendente.txt` (o kernel o chama em segundo plano). Confirma o kernel novo, termina a
+/// instalacao, ou registra que o kernel novo nao confirmou e o cartao ficou/voltou no kernel anterior.
+fn ab_boot(o: &Opts) {
+    let (tb, ba) = boot_atual();
+    let mut fs = CartaoFs;
+    match updcore::ab::ao_subir(&mut fs, tb, ba.as_str()) {
+        updcore::ab::Acao::Nada => println!("[ab-boot] nada pendente"),
+        updcore::ab::Acao::Voltou(p) => {
+            resultado(o, format_args!("VOLTOU: o kernel do pacote #{:04} (slot {}) nao confirmou; seguiu no kernel anterior, cartao intacto", p.pacote, p.alvo.letra()));
+        }
+        updcore::ab::Acao::Confirmar(p) => {
+            println!("[ab-boot] boot em tryboot no slot {} (pacote #{:04}): confirmando", p.alvo.letra(), p.pacote);
+            if updcore::ab::confirmar(&mut fs, p).is_err() {
+                println!("FALHA ab-boot: nao consegui trocar o slot ativo; o proximo boot normal volta ao kernel anterior");
+                return;
+            }
+            let p2 = updcore::ab::Pendente { fase: updcore::ab::Fase::Instalando, ..p };
+            if let Err(e) = finalizar(o, &p2) {
+                resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (kernel novo ja ativo; tento de novo no proximo boot)", p.pacote));
+            }
+        }
+        updcore::ab::Acao::Instalar(p) => {
+            println!("[ab-boot] retomando a instalacao do pacote #{:04}", p.pacote);
+            if let Err(e) = finalizar(o, &p) {
+                resultado(o, format_args!("FALHA ao terminar o pacote #{:04}: {e} (tento de novo no proximo boot)", p.pacote));
+            }
+        }
+    }
+}
+
+/// `update instalar [stage=/dados/update]`: aplica o pacote JA BAIXADO e verificado (`update apply`): kernel pelo A/B com
+/// tryboot (reinicia sozinho; o proximo boot confirma ou volta) e os demais arquivos depois da confirmacao. Se o kernel do
+/// pacote e o mesmo que ja roda, instala os arquivos direto, sem reiniciar.
+fn instalar(o: &Opts) -> Res<()> {
+    let m = staging_manifesto(o)?;
+    staging_completo(o, &m)?;
+    if m.pacote <= installed() && !o.forcar {
+        println!("INFO instalar: o cartao ja tem o pacote #{:04} ou um mais novo; nada a fazer (use `forcar` so em teste)", installed());
+        return Ok(());
+    }
+    if let Some(p) = updcore::ab::ler_pendente(&CartaoFs) {
+        let _ = p;
+        return Err("ha uma atualizacao pendente (/pendente.txt); reinicie e espere o `ab-boot` terminar");
+    }
+    let mut kernel: Option<Entry> = None;
+    for e in m.entries() {
+        let e = e?;
+        if e.path == "leanos.img" {
+            kernel = Some(e);
+        }
+        if e.path == "config.txt" && local_hash("/config.txt", e.size) != Some(e.sha) {
+            println!("INFO instalar: o config.txt do pacote difere do do cartao; NAO aplico (so o PC grava o config.txt)");
+        }
+    }
+    let ativo = updcore::ab::slot_ativo(&CartaoFs);
+    let igual = kernel.is_none_or(|k| local_hash(ativo.kernel(), k.size) == Some(k.sha));
+    if igual {
+        let n = instalar_pacote(o, &m)?;
+        resultado(o, format_args!("pacote #{:04} INSTALADO no cartao (kernel igual ao que roda; {} arquivos trocados; sem reiniciar)", m.pacote, n));
+        return Ok(());
+    }
+    let k = kernel.ok_or("sem kernel no manifesto")?;
+    let alvo = updcore::ab::preparar(&mut CartaoFs, blob_path(o, &k).as_str(), k.size, &k.sha, m.pacote).map_err(|e| match e {
+        updcore::ab::Erro::ConfigSemInclude => "o config.txt do cartao nao tem `include slot.txt`: grave o pacote com o novo config.txt pelo PC antes (o A/B nao funciona sem ele)",
+        updcore::ab::Erro::SemConfig => "nao consegui ler o config.txt",
+        updcore::ab::Erro::CopiaFalhou => "nao consegui gravar/conferir o kernel novo no slot inativo (cartao intacto)",
+        updcore::ab::Erro::GravarFalhou(_) => "falha ao gravar um arquivo de controle (pendente/tryboot); cartao intacto",
+    })?;
+    println!("OK kernel do pacote #{:04} gravado e conferido no slot {} ({} bytes); reiniciando em 5 s com tryboot", m.pacote, alvo.letra(), k.size);
+    resultado(o, format_args!("pacote #{:04}: kernel novo no slot {}; reiniciando em tryboot (se nao confirmar, volta sozinho ao anterior)", m.pacote, alvo.letra()));
+    ulib::sleep(5000);
+    ulib::reboot_tryboot();
+}
+
+/// Fecha um teste de varias rodadas: grava `<dir>/resultado.txt` (veredito + o diario acumulado em `/dados/update/<nome>.log`).
+fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
+    let log = path(format_args!("/dados/update/{nome}.log"));
+    let mut ant = [0u8; 3000];
+    let n = ulib::read_file(log.as_str(), &mut ant).unwrap_or(0);
+    let mut tudo = Text::<3600>::new();
+    tudo.push_str(core::str::from_utf8(&ant[..n]).unwrap_or(""));
+    tudo.push_str(r.corpo.as_str());
+    ulib::fs::mkdir("/dados/update");
+    ulib::fs::write(log.as_str(), tudo.as_str().as_bytes());
+    let mut out = Text::<3800>::new();
+    let oks = tudo.as_str().lines().filter(|l| l.starts_with("OK ")).count() as u32 + extra_ok;
+    let fs_ = tudo.as_str().lines().filter(|l| l.starts_with("FALHA ")).count();
+    let _ = write!(out, "RESULTADO {nome} {veredito} {oks}/{}\n{}", oks as usize + fs_, tudo.as_str());
+    println!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
+    ulib::fs::mkdir(dir);
+    ulib::fs::write(path(format_args!("{dir}/resultado.txt")).as_str(), out.as_str().as_bytes());
+}
+
+/// `update ab-include-teste <pasta>` (2 rodadas, INOFENSIVO: mesmo kernel, o config.txt nao muda): prova que o firmware do Pi 500
+/// (1) tolera `include` de arquivo que nao existe e (2) honra `include` + `cmdline=` dentro do tryboot.txt (o kernel le
+/// `leanos_slot=t` em /chosen/bootargs). E o pre-requisito do A/B: sem isso o `config.txt` com `include slot.txt` nao pode ir ao cartao.
+fn ab_include_teste(dir: &str) {
+    const EST: &str = "/dados/update/ab-incl-estado.txt";
+    let (tb, ba) = boot_atual();
+    let mut eb = [0u8; 16];
+    let pendente = ulib::read_file(EST, &mut eb).is_some();
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let mut reiniciar = false;
+    let limpa = || {
+        for f in ["/tryboot.txt", "/slot-teste.txt", "/slot-t.txt", EST] {
+            ulib::fs::remove(f);
+        }
+    };
+    if pendente {
+        limpa();
+        if !tb {
+            r.falha("ab_include", format_args!("reiniciei com o flag e este boot NAO veio em tryboot (flag ignorado); restos removidos"));
+        } else if ba.as_str().contains("leanos_slot=t") {
+            r.ok("ab_include", format_args!("tryboot.txt com `include naoexiste.txt` (tolerado) e `include slot-teste.txt` (honrado): bootargs = {}", ba.as_str()));
+        } else {
+            r.falha("ab_include", format_args!("subiu em tryboot mas o include/cmdline NAO foi honrado (bootargs = '{}'): nao grave config.txt com include", ba.as_str()));
+        }
+    } else {
+        static mut CFG: [u8; 4096] = [0; 4096];
+        #[allow(static_mut_refs)]
+        let cfg = unsafe { &mut CFG };
+        match ulib::read_file("/config.txt", &mut cfg[..3900]) {
+            None => r.falha("config_txt", format_args!("nao consegui ler /config.txt")),
+            Some(n) => {
+                let base = core::str::from_utf8(&cfg[..n]).unwrap_or("");
+                let mut tb_txt = Text::<4300>::new();
+                let _ = write!(tb_txt, "{base}\n# ab-include-teste do update: so vale um boot\ninclude naoexiste.txt\ninclude slot-teste.txt\n");
+                let mut fs = CartaoFs;
+                use updcore::ab::Fs;
+                ulib::fs::mkdir("/dados/update");
+                let gravou = fs.gravar("/slot-t.txt", b"leanos_slot=t\n") && fs.gravar("/slot-teste.txt", b"cmdline=slot-t.txt\n")
+                    && fs.gravar(EST, b"fase1\n")
+                    && fs.gravar("/tryboot.txt", tb_txt.as_str().as_bytes());
+                if gravou {
+                    r.manual("reinicio", format_args!("reiniciando em 5 s com o flag tryboot; depois rode `source /testes.sh` de novo"));
+                    reiniciar = true;
+                } else {
+                    limpa();
+                    r.falha("gravar", format_args!("nao consegui gravar os arquivos do teste; nada mudou"));
+                }
+            }
+        }
+    }
+    let veredito = if r.falha > 0 { "FALHA" } else if reiniciar { "PARCIAL" } else { "OK" };
+    fecha_teste(dir, "update_ab_include", &r, veredito, 0);
+    if reiniciar {
+        ulib::sleep(5000);
+        ulib::reboot_tryboot();
+    }
+}
+
+/// `update ab-ciclo <pasta>` (5 rodadas, `source /testes.sh` depois de cada reinicio): ciclo COMPLETO do A/B com o MESMO kernel nos
+/// dois slots (A -> B -> A), usando as funcoes reais de `updcore::ab` e o `ab-boot` do kernel. Pre-requisito: `config.txt` do cartao
+/// com `include slot.txt` (pacote gravado pelo PC) e `ab-include-teste` OK. Se qualquer rodada falhar, volta ao slot A.
+fn ab_ciclo(dir: &str) {
+    use updcore::ab::{self, Fs, Slot};
+    const EST: &str = "/dados/update/ab-ciclo.txt";
+    const NOME: &str = "update_ab_ciclo";
+    // o ab-boot do kernel roda em segundo plano; espera ele terminar
+    for _ in 0..20 {
+        if ab::ler_pendente(&CartaoFs).is_none() {
+            break;
+        }
+        ulib::sleep(500);
+    }
+    let (tb, ba) = boot_atual();
+    let mut fs = CartaoFs;
+    let ativo = ab::slot_ativo(&fs);
+    let mut eb = [0u8; 16];
+    let passo = ulib::read_file(EST, &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let mut reboot: Option<bool> = None; // Some(true) = tryboot, Some(false) = normal
+    let bad = |r: &mut Rel, n: &str, a: core::fmt::Arguments| {
+        r.falha(n, a);
+    };
+    let tem_b = ba.as_str().contains("leanos_slot=b");
+    let tem_a = ba.as_str().contains("leanos_slot=a");
+    match passo {
+        0 => {
+            let mut cfg = [0u8; 4096];
+            let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
+            if !cfg_ok {
+                bad(&mut r, "config_include", format_args!("o config.txt do cartao nao tem `include slot.txt` (grave o pacote com o novo config.txt pelo PC)"));
+            } else if ativo != Slot::A || tb {
+                bad(&mut r, "ponto_de_partida", format_args!("esperava boot normal no slot A (ativo={}, tryboot={})", ativo.letra(), tb));
+            } else {
+                let sz = ulib::fs::stat("/leanos.img").map(|s| s.0).unwrap_or(0);
+                match local_hash("/leanos.img", sz) {
+                    None => bad(&mut r, "kernel_a", format_args!("nao consegui ler /leanos.img")),
+                    Some(h) => match ab::preparar(&mut fs, "/leanos.img", sz, &h, 0) {
+                        Ok(alvo) => {
+                            r.ok("preparar_b", format_args!("kernel ({} bytes) copiado e conferido no slot {}; pendente.txt e tryboot.txt criados", sz, alvo.letra()));
+                            fs.gravar(EST, b"1\n");
+                            reboot = Some(true);
+                        }
+                        Err(e) => bad(&mut r, "preparar_b", format_args!("{e:?}")),
+                    },
+                }
+            }
+        }
+        1 => {
+            if tb && tem_b && ativo == Slot::B && ab::ler_pendente(&fs).is_none() && !fs.existe("/tryboot.txt") {
+                r.ok("tryboot_slot_b", format_args!("subiu em tryboot no slot B (bootargs '{}'), o ab-boot confirmou: slot.txt criado, pendente e tryboot.txt apagados", ba.as_str()));
+                fs.gravar(EST, b"2\n");
+                reboot = Some(false);
+            } else {
+                bad(&mut r, "tryboot_slot_b", format_args!("tryboot={} bootargs='{}' ativo={} pendente={} tryboot.txt={}", tb, ba.as_str(), ativo.letra(), ab::ler_pendente(&fs).is_some(), fs.existe("/tryboot.txt")));
+            }
+        }
+        2 => {
+            if !tb && tem_b && ativo == Slot::B {
+                r.ok("boot_normal_slot_b", format_args!("boot NORMAL (sem tryboot) subiu no slot B pelo include do config.txt (bootargs '{}')", ba.as_str()));
+                let sz = ulib::fs::stat("/leanos-b.img").map(|s| s.0).unwrap_or(0);
+                match local_hash("/leanos-b.img", sz) {
+                    None => bad(&mut r, "kernel_b", format_args!("nao consegui ler /leanos-b.img")),
+                    Some(h) => match ab::preparar(&mut fs, "/leanos-b.img", sz, &h, 0) {
+                        Ok(alvo) => {
+                            r.ok("preparar_a", format_args!("kernel conferido no slot {} (o slot ativo B nao foi tocado)", alvo.letra()));
+                            fs.gravar(EST, b"3\n");
+                            reboot = Some(true);
+                        }
+                        Err(e) => bad(&mut r, "preparar_a", format_args!("{e:?}")),
+                    },
+                }
+            } else {
+                bad(&mut r, "boot_normal_slot_b", format_args!("tryboot={} bootargs='{}' ativo={}: o include do config.txt NAO levou ao slot B", tb, ba.as_str(), ativo.letra()));
+            }
+        }
+        3 => {
+            if tb && tem_a && ativo == Slot::A && ab::ler_pendente(&fs).is_none() && !fs.existe("/slot.txt") {
+                r.ok("tryboot_slot_a", format_args!("subiu em tryboot no slot A (bootargs '{}'), ab-boot confirmou: slot.txt apagado", ba.as_str()));
+                fs.gravar(EST, b"4\n");
+                reboot = Some(false);
+            } else {
+                bad(&mut r, "tryboot_slot_a", format_args!("tryboot={} bootargs='{}' ativo={} slot.txt={}", tb, ba.as_str(), ativo.letra(), fs.existe("/slot.txt")));
+            }
+        }
+        _ => {
+            if !tb && !tem_b && ativo == Slot::A {
+                r.ok("boot_normal_slot_a", format_args!("boot normal de volta no slot A (bootargs '{}')", ba.as_str()));
+            } else {
+                bad(&mut r, "boot_normal_slot_a", format_args!("tryboot={} bootargs='{}' ativo={}", tb, ba.as_str(), ativo.letra()));
+            }
+        }
+    }
+    let falhou = r.falha > 0;
+    if falhou {
+        // volta ao estado de partida: slot A ativo, sem restos
+        for f in ["/tryboot.txt", "/pendente.txt", "/slot.txt", EST] {
+            fs.remover(f);
+        }
+        r.info("limpeza", format_args!("voltei ao slot A (slot.txt, pendente e tryboot.txt removidos); /leanos-b.img fica no cartao"));
+    } else if reboot.is_none() {
+        for f in [EST, "/slot-a.txt", "/slot-b.txt", "/leanos-b.img"] {
+            fs.remover(f);
+        }
+        r.info("limpeza", format_args!("ciclo terminado; /leanos-b.img e as marcas removidos"));
+    } else {
+        r.manual("reinicio", format_args!("reiniciando em 5 s ({}); depois rode `source /testes.sh` de novo", if reboot == Some(true) { "com tryboot" } else { "normal" }));
+    }
+    let veredito = if falhou { "FALHA" } else if reboot.is_some() { "PARCIAL" } else { "OK" };
+    fecha_teste(dir, NOME, &r, veredito, 0);
+    if let Some(t) = reboot {
+        ulib::sleep(5000);
+        if t { ulib::reboot_tryboot() } else { ulib::reboot() }
+    }
+}
+
 fn main() {
     let args_all = ulib::args();
     // `nota=` leva o resto da linha (texto livre da pessoa)
@@ -894,13 +1389,35 @@ fn main() {
         }
         return;
     }
-    let selftest_dir = if cmd == "selftest" || cmd == "tryboot-teste" { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    if cmd == "ab-include-teste" {
+        ab_include_teste(selftest_dir.unwrap_or("/dados/testes/update_ab_include"));
+        return;
+    }
+    if cmd == "ab-ciclo" {
+        ab_ciclo(selftest_dir.unwrap_or("/dados/testes/update_ab_ciclo"));
+        return;
+    }
     if cmd == "tryboot-teste" {
         tryboot_teste(selftest_dir.unwrap_or("/dados/testes/update_tryboot"));
         return;
     }
+    if cmd == "ab-boot" {
+        ab_boot(&o);
+        return;
+    }
+    if cmd == "instalar" {
+        if let Err(e) = instalar(&o) {
+            println!("FALHA update: {e}");
+            guarda_ultimo(&o, "FALHA update: ", e);
+            ulib::exit(1);
+        }
+        return;
+    }
     if cmd != "check" && cmd != "apply" && cmd != "selftest" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update]");
+        println!("     update instalar [stage=/dados/update]   aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
+        println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
         ulib::exit(2);
     }
