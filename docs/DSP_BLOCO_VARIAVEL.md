@@ -285,8 +285,8 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
 ## P2b no Pi (#0181): resultado
 
 Consolidado em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "P2b consolidado".
-- **Confirmado (traço, 32 de 32 passos):** do IN da captura à conclusão do OUT, o host leva 252 µs no S1 e 127 µs no S2. A diferença é a espera do bloco fixo pelo pacote seguinte ([T3−T2] = 125 µs).
-- **Indício forte (36 pares):** o round trip pela cadeia baixa 125 µs em 23 pares, 250 µs em 2 e fica igual em 11; nenhum piora. A cadeia p99 do S2 fica 1 patamar abaixo nas 6 rodadas.
+- **Dado (traço, 32 de 32 passos):** do IN da captura à conclusão do OUT, o host leva 252 µs no S1 e 127 µs no S2. A diferença está em [T3−T2] (125 µs no S1, 0 no S2). Leitura, hipótese H1 de TAXAS_CONSOLIDADO: o bloco fixo espera o pacote seguinte.
+- **Dado (36 pares):** o round trip pela cadeia baixa 125 µs em 23 pares, 250 µs em 2 e fica igual em 11; nenhum piora. A cadeia p99 do S2 fica 1 patamar abaixo nas 6 rodadas. Leitura: hipótese H2.
 - **Integridade:** 61 de 61 passos com sequência OK e saída da cadeia igual à entrada, bit a bit.
 - **No modo tardio o FILL acontece na própria escrita** (~4 µs depois) e o pacote sai no microquadro seguinte. Por isso o orçamento do rig_p2c passou a ser a folga até o fim desse microquadro (um teto inferido), não até o FILL.
 - **Arquivos acima de 60 KiB** (o resultado.txt do g0_192000 e os traco_*.txt) não eram gravados: o rig agora grava em etapas.
@@ -333,7 +333,7 @@ Consolidado em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "P2b consol
 
 ## P2 no Pi (#0178): resultado
 
-Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2 consolidado"). Resumo (indício):
+Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2 consolidado"). Resumo (hipótese, sustentada por 1 pacote):
 - o S2 reduz a cadeia em 0 ou 125 µs por par (quantizado no microquadro), em 13 de 18 pares válidos;
 - o acúmulo máximo na entrada cai de 244–250 µs (S1) para 125–145 µs (S2) em 24 de 24 pares;
 - o S2 processou exatamente os quadros lidos em 24 de 24 passos; continuidade e conteúdo das amostras ainda não medidos;
@@ -369,7 +369,7 @@ Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2
   - A/B na guarda 0 (4 pares de 6 s);
   - A/B na guarda 125 µs (4 pares);
   - DIAG depois de cada A/B.
-- **Os N do S1 ficam 6/12/24, confirmados pelo P1 (#0176):**
+- **Os N do S1 ficam 6/12/24, hipótese sustentada pelo P1 (#0176):**
   - os pacotes IN trazem só N e N+1 (cerca de 1 N+1 por segundo a 48 kHz, ~22 ppm), nunca N−1;
   - o `VMAX` de 512 cobre tudo;
   - onde o S2 pode diferir é nas leituras de pacote parcial (~8% das leituras a 48 kHz trazem de 1 a 5 quadros).

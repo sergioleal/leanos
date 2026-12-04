@@ -230,6 +230,23 @@ for r in regs:
         continue
     if k in rep or len(pac[k]) >= 2 or r["cliques"] >= 250:
         r["status"] = "confirmado"
+# regra do usuario (2026-12-04): medida e dado; leitura e hipotese. O "status" fica como chave de maquina (o site valida
+# confirmado/indicio/invalido); o texto para gente e o "rotulo", sempre "hipotese (sustentada por ...)".
+for r in regs:
+    k = (r["taxa_hz"], r["guarda_us"])
+    if r["status"] == "invalido":
+        r["rotulo"] = "invalido (medida descartada)"
+        continue
+    if not r["estavel"]:
+        r["rotulo"] = f"hipotese de instabilidade (sustentada por 1 rodada de {r['cliques']} cliques)"
+        continue
+    base = []
+    if len(pac[k]) >= 2:
+        base.append(f"estavel em {len(pac[k])} pacotes (" + ", ".join(f"#{x:04d}" for x in sorted(pac[k])) + ")")
+    if k in rep:
+        base.append("ponto repetido no mesmo pacote")
+    base.append(f"{r['cliques']} cliques nesta rodada")
+    r["rotulo"] = "hipotese de patamar reprodutivel (sustentada por " + "; ".join(base) + ")"
 out = {
     "schema": 1, "gerado": "2026-12-04", "interface": "PreSonus Quantum ES 2",
     "metodo": {

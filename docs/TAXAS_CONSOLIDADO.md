@@ -23,24 +23,12 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 
 ## P2b consolidado: S1 × S2 com integridade e traço T0–T10 (#0181, out/testes/20261204-184703/rig_p2b)
 
-**Conclusão:**
-- **Do lado do host, o S2 economiza exatamente 1 microquadro (125 µs): confirmado** pelo traço, em 32 de 32 passos medidos (96 e 48 kHz, 8 S1 + 8 S2 por taxa).
-  - Da captura chegar (T1) à conclusão do pacote OUT com aqueles quadros (T10): p50 252 µs no S1 e 127 µs no S2.
-  - A diferença está toda em [T3−T2] (o app leu → o bloco começa): 125 µs no S1, 0 no S2. O bloco fixo espera o pacote seguinte para fechar.
-- **No round trip pelo loopback, o S2 baixa a cadeia em 125 µs na maioria dos pares: indício forte.**
-  - 23 de 36 pares baixaram 125 µs, 2 de 36 baixaram 250 µs e 11 de 36 ficaram iguais; nenhum piorou.
-  - Em todas as 6 rodadas, a cadeia p99 do S2 ficou 1 patamar abaixo da do S1.
-- **A 48 kHz com traço, 7 de 8 pares não mudaram,** porque ali o S1 já estava no patamar de baixo na mediana (1750 µs). O S2 tirou só o patamar de cima (p99 1875 → 1750 µs).
-  - Na rodada de controle a 48 kHz (S1 em 1874 µs), 4 de 4 pares baixaram 125 µs.
-- **Integridade: confirmada em todos os passos com o arquivo.**
-  - 61 de 61 passos: sequência OK e saída da cadeia igual à entrada, bit a bit.
-  - 0 quadros perdidos na entrada, 0 recusados na saída, 0 cliques perdidos (47 cliques por passo).
-  - Os cliques perdidos a 48 kHz no #0179 não se repetiram, mas aqui não houve abertura no patamar de 1625 µs, onde eles aconteceram. A causa segue sem resposta.
-- **`travou_g0_192000` com "arquivo não encontrado":** não houve rodada perdida.
-  - Os 17 passos rodaram (varre_parcial.txt e ab.txt completos: 8/8 S1 e 8/8 S2 estáveis).
-  - Só o resultado.txt não foi gravado: passou de 60 KiB, o limite de uma gravação de uma vez no kernel. Por isso faltam a integridade e o traço do g0_192000.
-  - Pelo mesmo limite, nenhum arquivo `traco_*.txt` foi gravado. Os resumos do traço estão no resultado.txt de 96 e 48 kHz.
-  - Corrigido no rig: acima de 60 KiB ele grava em etapas. Vale do #0182.
+**Dados medidos (conclusão primeiro; leituras ficam nas hipóteses H1–H5, abaixo):**
+- **Traço do host, 96 e 48 kHz, g0 (8 S1 + 8 S2 por taxa, 32 passos):** [T10−T1] p50 252 µs no S1 e 127 µs no S2 nos 32 de 32 passos; [T3−T2] p50 125 µs no S1 e 0 µs no S2. Leitura: H1.
+- **Cadeia pelo loopback, pareado S2 − S1, 36 pares (6 rodadas, 3 taxas, guarda 0):** −125 µs em 23, −250 µs em 2, 0 em 11, pior em 0. A cadeia p99 do S2 ficou 1 patamar (125 µs) abaixo da do S1 nas 6 de 6 rodadas. Leitura: H2.
+- **48 kHz g0 (traço):** 7 de 8 pares com diferença 0; cadeia p50 S1 1750 µs, S2 1749 µs; p99 1875 → 1750 µs. **48 kHz c0 (controle):** S1 1874 µs, 4 de 4 pares −124/−125 µs. Leitura: H3.
+- **Integridade (61 de 61 passos com o arquivo):** sequência OK e saída da cadeia igual à entrada bit a bit; 0 quadros perdidos na entrada, 0 recusados na saída, 0 cliques perdidos (47 cliques por passo). Nenhuma abertura caiu no patamar de 1625 µs a 48 kHz, onde o #0179 perdeu 5 de 6 cliques. Leitura: H5.
+- **`travou_g0_192000` ("arquivo não encontrado"):** os 17 passos rodaram (varre_parcial.txt e ab.txt completos, 8/8 S1 e 8/8 S2 estáveis); o resultado.txt e todos os `traco_*.txt` não foram gravados. Tamanho do resultado.txt esperado acima de 60 KiB, o limite de uma gravação inteira no kernel (FS op 9). Integridade e traço do g0_192000: N/A. O rig do #0182 grava em etapas acima de 60 KiB.
 
 **O que rodou:**
 - pacote #0181, commit 63dd7ff;
@@ -109,11 +97,11 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
   - T1 (IN tratado) e T8 (quadro posto) caem em 0–24 µs em todos os blocos.
   - T7 (escrita) cai em 0–24 µs em 94–97% dos blocos e em 100–124 µs no resto.
   - O ajuste da fase tem largura dos restos de 9 µs e deriva de +0,0063 µs por microquadro (~50 ppm entre o relógio do xHCI e o contador da CPU).
-- **No modo tardio o quadro entra no pacote OUT ~4 µs depois da escrita** (o FILL é feito na própria escrita), e o pacote sai no microquadro seguinte: [T10−T8] = 1 microquadro em 99,9% dos blocos.
-  - Então o FILL não é um prazo. O "orçamento = folga até o FILL" do pacote rig_p2c dava ~4 µs e foi trocado pela folga até o FIM do microquadro em que o quadro foi posto.
-  - Esse novo valor é um teto inferido: não desconta a antecipação com que o xHCI lê o pacote. O atraso sintético do #0182 mede o real.
+- **[T8−T7e] p50 4 µs (o quadro aparece no pacote OUT ~4 µs depois da escrita) e [T10−T8] = 1 microquadro em 99,9% dos blocos.** Leitura: H4.
+  - Com isso o "orçamento = folga até o FILL" do pacote rig_p2c (~4 µs) foi trocado pela folga até o FIM do microquadro em que o quadro foi posto.
+  - Esse valor é um teto inferido: não desconta a antecipação com que o xHCI lê o pacote. O #0182 mede com atraso sintético.
 - **Captura pulada e silêncio inventado na saída:** 0 quadros em todos os passos com traço.
-- **[T2−T1] = −1 µs:** o app lê no mesmo µs em que o IN é tratado. O negativo é a resolução: o app lê o anel que o tratador do IN acabou de encher, antes de o evento ser registrado.
+- **[T2−T1] = −1 µs:** o app lê no mesmo µs em que o IN é tratado (leitura do negativo: nas hipóteses).
 
 **Não medido / pendente:**
 - Integridade e traço do g0_192000: o resultado.txt não foi gravado (limite de 60 KiB; corrigido).
@@ -122,20 +110,38 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - A antecipação do xHCI (quanto antes do microquadro ele lê o pacote OUT) não aparece no traço: o orçamento real fica para o #0182.
 - Só guarda 0, cadeia vazia, uma abertura por taxa. A taxa de 48 kHz com traço caiu no patamar de baixo; o controle, no de cima.
 
-**Hipóteses:**
-- O S1 espera 125 µs porque o bloco fixo não está alinhado com o pacote. No fim de cada janela ficam na fila do S1 9–11 de 12 quadros (96 kHz), 21–22 de 24 (192 kHz) e 0 ou 5 de 6 (48 kHz). O bloco só fecha com o pacote seguinte.
-  - Quando o clique cai nos quadros que já fecham o bloco, o S1 não perde o microquadro. Isso explicaria os pares iguais e a mistura de patamares do S1 a 48 kHz.
-  - Status: hipótese.
+**Hipóteses (status de cada uma: hipótese; nenhuma está decidida):**
+- **H1: o S1 perde 1 microquadro no host porque o bloco fixo só fecha com o pacote IN seguinte.**
+  - Sustenta: [T3−T2] = 125 µs no S1 e 0 no S2 em 32 de 32 passos; no fim de cada janela ficam na fila do S1 9–11 de 12 quadros (96 kHz), 21–22 de 24 (192 kHz) e 0 ou 5 de 6 (48 kHz).
+  - Refutaria: um passo S1 com [T3−T2] ≈ 0 e fila vazia no fim da janela, ou um S2 com [T3−T2] = 125 µs.
+  - Teste que decide: traço do S1 com o início do bloco alinhado ao pacote (bloco começando na 1ª amostra de cada IN); se H1 vale, [T3−T2] cai a 0.
+- **H2: a economia do host (H1) aparece no round trip como −125 µs na cadeia; os pares iguais não contradizem H1.**
+  - Sustenta: 23 de 36 pares em −125 µs e p99 1 patamar abaixo em 6 de 6 rodadas; nenhum par pior.
+  - Refutaria: pares iguais com [T10−T1] também igual entre S1 e S2 (aí o host não teria economizado naquele par).
+  - Teste que decide: o g0_192000 do #0182, com traço e integridade agora gravados, casando cada par igual com o seu [T10−T1].
+- **H3: os pares iguais vêm da posição do clique no bloco ou do patamar da abertura (S1 já no patamar de baixo).**
+  - Sustenta: 48 kHz g0 com S1 em 1750 µs teve 7 de 8 pares iguais; 48 kHz c0 com S1 em 1874 µs teve 4 de 4 em −125 µs.
+  - Refutaria: pares iguais distribuídos igualmente entre aberturas de patamar alto e baixo.
+  - Teste que decide: várias aberturas por taxa (como no P3) com A/B em cada uma, anotando o patamar do S1 e a fase do clique no bloco.
+- **H4: o quadro entra no pacote OUT na própria escrita (FILL ≈ escrita), então o prazo real é o fim do microquadro, não o FILL.**
+  - Sustenta: [T8−T7e] p50 4 µs; [T10−T8] = 1 microquadro em 99,9% dos blocos; T1 e T8 na fase 0–24 µs do microquadro em todos os blocos.
+  - Refutaria: no #0182, a cadeia piorar com atraso sintético bem abaixo do teto inferido, ou não piorar acima dele.
+  - Teste que decide: varredura de atraso sintético do #0182 (0–250 µs, S1 e S2, refino de 3 passos), comparando o atraso medido da 1ª mudança com o `ORCAMENTO INFERIDO` (teto, sem descontar a antecipação do xHCI).
+- **H5: os cliques perdidos a 48 kHz no #0179 estão ligados ao patamar de 1625 µs ou à detecção do clique, e não à integridade do fluxo.**
+  - Sustenta: 5 de 6 perdas do #0179 foram nesse patamar; aqui 61 de 61 passos íntegros e nenhuma abertura nesse patamar.
+  - Refutaria: perda de clique com integridade bit a bit OK fora desse patamar, ou integridade falhando quando há perda.
+  - Teste que decide: aberturas a 48 kHz repetidas até cair no patamar de 1625 µs, com integridade ligada.
+- **[T2−T1] = −1 µs (dado):** a leitura proposta é a resolução do evento (o app lê o anel antes de o evento do IN ser registrado). Também é hipótese; refutaria um [T2−T1] negativo maior que 1 µs.
 
 ## P4 e P3 consolidados (#0179, out/testes/20261204-174617: rig_p4, rig_p3, p3_boots)
 
 **Conclusão:**
-- **P4 (eventos do cursor tardio):** confirmado, 6 rodadas de 60 s.
+- **P4 (eventos do cursor tardio):** hipótese (sustentada por 6 rodadas de 60 s, 3 taxas × 2 guardas).
   - As 6 rodadas (3 taxas × guarda 0 e 125 µs, 297 cliques cada) ficaram estáveis, sem erro, underrun, perda nem clique perdido.
   - **Todos os eventos tardios caíram nos primeiros 10 s do fluxo e nenhum entre 10 e 60 s.**
   - Na guarda 0 eles viram "atraso em pacote já concluído" (6/11/23 a 48/96/192 kHz); na guarda 125 µs viram "pulo na guarda" (5/12/24).
   - Por rodada, a contagem é ≈ N (6/12/24).
-- **P3 (determinismo da abertura):** indício, 90 reaberturas + 10 boots × 4 aberturas.
+- **P3 (determinismo da abertura):** hipótese (sustentada por 90 reaberturas + 10 boots × 4 aberturas).
   - **A latência NÃO é determinada pela abertura.** Cada abertura cai num de 4 ou 5 patamares de 125 µs, e mesmo dentro de uma abertura de 5 s há 2–3 patamares.
   - Os campos de fase gravados na abertura (diferença OUT − captura em microquadros, no 1º evento e na campainha) são quase constantes e não separam os patamares.
   - A abertura do boot não é mais determinística que uma reabertura.
@@ -175,11 +181,11 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 | 48 | 6 | 0 | 1710 / 1815 | 1874 / 1876 | 164 / 269 | 1750 (61), 1875 (236) | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 1 / 5 / 0 / 0 (6) | 1 | sim |
 | 48 | 6 | 125 | 1794 / 1898 | 1875 / 2000 | 123 / 311 | 1750 (1), 1875 (159), 2000 (137) | 0 / 0 / 0 | 1 / 4 / 0 / 0 (5) | 0 / 0 / 0 / 0 | 2 | sim |
 
-- **Os eventos tardios são um transitório do início (confirmado):**
+- **Os eventos tardios são um transitório do início (hipótese sustentada por 6 de 6 rodadas com os eventos só nos primeiros 10 s):**
   - Nas 6 rodadas, 0 eventos entre 10 e 60 s e 0 depois de 60 s.
   - O tempo conta desde o início do fluxo, e o laço medido começa ~5,6 s depois (assentar), então parte dos eventos é anterior à medida.
   - A guarda 125 µs troca "atraso em pacote concluído" por "pulo na guarda" em contagem quase igual (11→12, 23→24, 6→5): é o mesmo evento visto pelos dois lados da guarda.
-- **Contagem ≈ N por rodada:** igual ao P1 (#0176: 6/12/24 pulos na guarda 125 µs). Isso é indício; a explicação é hipótese (abaixo).
+- **Contagem ≈ N por rodada:** igual ao P1 (#0176: 6/12/24 pulos na guarda 125 µs). A explicação é hipótese (abaixo).
 - **96 kHz, guarda 0: direto p50 1241 µs**, o menor já medido a 96 kHz (#0175: 1388; #0176: 1398), com cadeia p50 1375 µs (antes 1500).
   - É o patamar em que esta abertura caiu, não um ganho de método (ver P3): "o menor medido", não um valor garantido.
 - A 48 kHz a cadeia ficou um patamar acima do P1 (1874 contra 1750), e a 192 kHz igual (1499). Também é efeito da abertura.
@@ -201,7 +207,7 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - **Fase gravada na abertura × patamar** (OUT − captura no 1º evento, em microquadros):
   - 96 kHz: 3 em 27/30 aberturas, que se espalham por 1375–1750;
   - 192 kHz: 5 em 25/30, espalhadas por 1125–1625;
-  - 48 kHz: com 1 (12 aberturas), 11 caíram em 1750; com 2 (18 aberturas), 1625–2000. Isso é indício fraco, a 48 kHz só.
+  - 48 kHz: com 1 (12 aberturas), 11 caíram em 1750; com 2 (18 aberturas), 1625–2000. Hipótese fraca (sustentada só pela taxa de 48 kHz).
   - Os mesmos valores dão patamares diferentes: a fase que decide o patamar é mais fina que o microquadro, ou não está nesses campos (hipótese).
 - **Boot × reabertura:** a abertura do boot cai nos mesmos patamares que as reaberturas (48 kHz: 1625/1750/1875). Reiniciar o Pi não fixa o patamar.
 - **Cliques perdidos pela cadeia:** 6 medidas de 130, TODAS a 48 kHz.
@@ -239,7 +245,7 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
   - O p50 da cadeia cai 125 µs em 2 de 3 pares.
   - O p99 e o máximo caem 125 µs em 3 de 3 pares.
 - **192 kHz guarda 0:** o acréscimo cai 94–136 µs em 3 de 3 pares. Mesmo assim, o total da cadeia fica igual em 2 de 3 pares, porque o direto do mesmo passo subiu 100–126 µs.
-- Classificação: **indício** (1 boot, 1 abertura por taxa, 27 cliques por passo).
+- Classificação: **hipótese** (sustentada por 1 boot, 1 abertura por taxa, 27 cliques por passo).
 
 **O que rodou:**
 - pacote #0178, commit b2a9602;
@@ -270,7 +276,7 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - Com o par 1 elas se separam. Por exemplo, a cadeia p50 a 192 kHz guarda 0 dá −62 µs (mediana das diferenças) contra −125 µs (diferença das medianas).
 - A mediana de 3 ou 4 valores que só podem ser 0 ou −125 não descreve o efeito. O que descreve é a contagem de pares (13 de 18).
 
-**Mecanismo (indício):**
+**Mecanismo (hipótese):**
 - **Acúmulo na entrada:** o S1 deixa juntar até 2 blocos (244–250 µs); o S2, até um pouco mais de 1 bloco (125–145 µs). Vale em 24 de 24 pares.
 - **Onde aparece a diferença:** os 125 µs aparecem na parte [4] da decomposição (escrita → 2º retorno), não na [1a] (espera do bloco).
   - A escrita do S2 sai dezenas de µs antes, e às vezes isso basta para pegar uma oportunidade de saída mais cedo.
@@ -319,7 +325,7 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 ## Rodadas longas da guarda 0 (P1, #0176, out/testes/20261204-152450/rig_p1)
 
 **Conclusão:** a guarda 0 ficou estável nas três taxas (48, 96 e 192 kHz), em rodadas de 60 s, sem erro, underrun, perda ou clique
-perdido. Ela passa de indício a **confirmado**.
+perdido. Ela passa a hipótese sustentada por duas medidas.
 
 **O que rodou:**
 - pacote #0176, commit cf6eb81;
