@@ -3,9 +3,9 @@ const GH = 'https://github.com/sergioleal/leanos';
 const doc = (f) => `${GH}/blob/main/docs/${f}`;
 export default {
   ey: 'Estudo de caso',
-  title: 'PreSonus Quantum ES 2: de 3,98 ms a 1,56 ms',
-  desc: 'Ida e volta de áudio USB com a PreSonus Quantum ES 2 num Raspberry Pi 500: trajetória, o que fez diferença, como foi medido e o que ainda não foi.',
-  lead: 'Ida e volta de áudio USB num Pi 500, com uma única interface: o que mudou, como foi medido e o que ficou sem explicação.',
+  title: 'PreSonus Quantum ES 2: ida e volta de 48 a 192 kHz',
+  desc: 'Ida e volta de áudio USB com a PreSonus Quantum ES 2 num Raspberry Pi 500, de 48 a 192 kHz: números por taxa, trajetória, como foi medido e o que ainda não foi.',
+  lead: 'Ida e volta de áudio USB num Pi 500, com uma única interface: o que mudou, os números por taxa de amostragem, como foi medido e o que ficou sem explicação.',
   chart: {
     h: 'Menor ida e volta a 48 kHz, mesma interface, em cada sistema',
     unit: 'ms',
@@ -17,7 +17,7 @@ export default {
       { label: 'macOS, driver genérico', v: 6.583 },
     ],
     alt: 'Gráfico de barras horizontais: LeanOS 1,514 ms (patamar de 1,639 ms nos reinícios), Windows com ASIO 4,00 ms, Windows com Universal Control 4,444 ms, Linux (Raspberry Pi 5, ALSA) 5,60 ms e macOS com driver genérico 6,583 ms.',
-    caption: 'Mesma interface (PreSonus Quantum ES 2), 48 kHz, ida e volta; computadores, configurações e metodologias diferentes; fontes abaixo. O valor do LeanOS é de transporte direto, sem cadeia DSP, e o LeanOS ainda não tem curva por tamanho de buffer com a cadeia ligada.',
+    caption: 'Mesma interface (PreSonus Quantum ES 2), 48 kHz, ida e volta; computadores, configurações e metodologias diferentes; fontes abaixo. O valor do LeanOS é de transporte direto, sem cadeia DSP, e o LeanOS ainda não tem curva por tamanho de buffer com a cadeia ligada. O 1,514 ms do LeanOS é do clique alinhado no kernel; no rig de usuário, a 48 kHz com guarda de 125 µs, o direto mede 1,669 ms (abaixo, por taxa).',
   },
   traj: {
     h: 'A trajetória',
@@ -41,6 +41,27 @@ export default {
     ],
     alt: 'Barras dos patamares de ida e volta entre partidas: 1,513, 1,639, 1,763 e 1,888 ms, em passos de 125 microssegundos.',
   },
+  rates: {
+    h: 'Agora: ida e volta por taxa de amostragem',
+    intro: 'Rig de usuário no kernel normal, cadeia vazia (passa-direto, sem DSP), tela desligada. Pi 500 e PreSonus Quantum ES 2 em USB 2.0 high-speed, loopback da saída principal 1 para a entrada 1, bloco de um microquadro USB (125 µs) nas três taxas, p50.',
+    h125: 'Guarda de 125 microssegundos: direto, p50',
+    h0: 'Guarda zero: direto, p50',
+    note0: 'A guarda 0 foi medida com 17 cliques por passo e nenhuma falha: é indício, não prova; uma rodada longa ainda vai ser feita.',
+    t: 'Os números completos',
+    th: ['Taxa / bloco', 'Guarda', 'Direto p50 / p99', 'Cadeia vazia p50 / p99', 'Acréscimo p50 / p99', 'Erros / underruns / perdas'],
+    hint: 'indício',
+    cond: 'Valores em µs. Direto: do clique escrito ao primeiro retorno. Cadeia vazia: até o segundo retorno, passando pela captura, por uma cadeia sem DSP e pela saída do rig. Acréscimo: cadeia menos direto. Varredura de 27 passos (9 por taxa, guarda de 1000 µs a 0): todos estáveis, com 0 erros, 0 underruns e 0 perdas. Ainda não há NAM, IR nem ganho medidos neste caminho.',
+    teachH: 'O que cada taxa mostra',
+    teach: [
+      '<b>A taxa maior baixa o piso.</b> Na guarda 0, o direto vai de 1564 µs (48 kHz) a 1388 µs (96 kHz) e 1241 µs (192 kHz); na guarda de 125 µs, de 1669 a 1523 e 1414 µs.',
+      '<b>O software do rig custa perto de zero.</b> Na guarda 0: cadeia e chamada de escrita até 1 µs; espera do bloco de 57 a 72 µs; software do laço de 0 a 7 µs (p50).',
+      '<b>A maior parte do tempo está no USB e na Quantum.</b> A parcela da escrita até o segundo retorno (fila, USB, hardware e volta) mede 1627, 1499 e 1253 µs em 48, 96 e 192 kHz, de um total de 1749, 1500 e 1375 µs.',
+      '<b>O bloco é um microquadro de 125 µs nas três taxas</b>, com pacotes de 6–7, 12–13 e 24–25 quadros. Nas três, o p50 da cadeia cai 125 µs a cada passo de guarda.',
+      '<b>Taxas.</b> O clock da Quantum aceita 44,1, 48, 88,2, 96, 176,4 e 192 kHz; o LeanOS troca a taxa em tempo de execução e opera até 192 kHz.',
+    ],
+    caveat: 'Os valores dependem do setup (hardware, cabo, porta, tela desligada). Quantum ES 2 em usb0 (xhci0), porta 2; teclado em usb1 (xhci1), porta 2. Pacote #0175.',
+    alt: { g125: 'Barras do direto p50 com guarda de 125 µs: 48 kHz 1,669 ms, 96 kHz 1,523 ms, 192 kHz 1,414 ms.', g0: 'Barras do direto p50 com guarda 0: 48 kHz 1,564 ms, 96 kHz 1,388 ms, 192 kHz 1,241 ms.' },
+  },
   sections: [
     { h: 'O problema', html: `<p>Escrever amostras num Raspberry Pi 500, fazê-las passar por uma interface USB Audio Class 2 e lê-las de volta: saída principal 1 ligada à entrada 1, em loopback. O tempo entre escrever e ler é a ida e volta.</p>` },
     { h: 'O que o LeanOS faz neste caminho', html: `<ul class="list">
@@ -48,9 +69,9 @@ export default {
 <li><b>Tick desligado nesse núcleo</b> enquanto o modo de baixa latência está ligado.</li>
 <li><b>Polling.</b> A thread gira sobre o anel de eventos do xHCI, sem dormir e sem passar pelo escalonador.</li>
 <li><b>Pacotes de 125 µs.</b> O lead é de um pacote, um microquadro USB.</li>
-<li><b>Escrita alinhada ao microquadro.</b> A saída é escrita logo depois de chegar o pacote de entrada; isso sem esse alinhamento, o jitter de fase medido é de 116 µs.</li></ul>` },
+<li><b>Escrita alinhada ao microquadro.</b> A saída é escrita logo depois de chegar o pacote de entrada; sem esse alinhamento, o jitter de fase medido é de 116 µs.</li></ul>` },
     { h: 'Como medimos', html: `<p>Dois instrumentos, no mesmo início do fluxo. O <b>clique alinhado</b>: o kernel escreve um clique curto no microquadro e mede quando ele volta, no núcleo 3. O <b>sinal contínuo</b>: janelas de 600 por minuto, para comparar repetibilidade. O deslocamento entre os dois (153 a 237 µs) muda de início para início e é só reportado.</p>
-<p>Resultado: jitter de <b>3 a 6 µs por minuto</b> dentro de uma partida (1 a 3 µs em janelas de 10 s nas rodadas de inícios). Entre partidas o patamar muda em <b>passos de 125 µs</b>: de 1513 a 1763 µs, e 1888 µs em um caso; nos reinícios, 1638 e 1639 µs.</p>`, steps: true },
+<p>Resultado: jitter de <b>3 a 6 µs por minuto</b> dentro de uma partida. Entre partidas o patamar muda em <b>passos de 125 µs</b>: de 1513 a 1763 µs, e 1888 µs em um caso; nos reinícios, 1638 e 1639 µs.</p>`, steps: true },
     { h: 'Estabilidade', html: `<p>Dois testes de <b>30 minutos</b> sem perda, erro ou underrun; P99,9 em 2000 µs, no limite de 2,0 ms e não abaixo.</p>
 <p>O reinício do fluxo com carga levava <b>217 s</b>: a thread de áudio e o reinício disputavam a mesma trava, sem fila. Com a trava liberada durante o reinício, passou a <b>125 ms</b> (1 ms no kernel).</p>` },
     { h: 'O que não deu certo e o que não foi medido', html: `<p>Dois experimentos para reproduzir o patamar de 1514 µs do primeiro início não tiveram efeito: reiniciar os endpoints (B) e zerar o anel de eventos (C). A causa dos patamares segue sem explicação.</p>

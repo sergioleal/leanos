@@ -21,7 +21,7 @@ export default {
     l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
   },
   home: {
-    spot: { h: 'PreSonus Quantum ES 2: 1,514 ms', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '1,514 ms', bigT: 'ida e volta, transporte direto, sem cadeia DSP; patamar de 1,639 ms nos reinícios. Quantum ES 2, USB, loopback, 48 kHz {m}', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
+    spot: { h: 'PreSonus Quantum ES 2: 1,514 ms', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '1,514 ms', bigT: 'ida e volta, transporte direto, sem cadeia DSP; patamar de 1,639 ms nos reinícios. Quantum ES 2, USB, loopback, 48 kHz {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): 48 kHz 1,669 ms; 96 kHz 1,523 ms; 192 kHz 1,414 ms.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
     numbers: { h: 'Números', items: [
       { n: '1,5 a 2 ms', t: 'ida e volta de áudio puro, Quantum ES 2, USB, loopback {m}' },
       { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },

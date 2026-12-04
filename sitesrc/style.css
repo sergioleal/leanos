@@ -383,3 +383,5 @@ svg.lines{background:var(--s1);border-radius:var(--r);padding:6px}
 @media(max-width:860px){.spotgrid{grid-template-columns:1fr;gap:18px}.spot{padding:22px 18px}}
 @media(max-width:640px){.nav nav>a.navcase{display:inline-block}}
 code{overflow-wrap:anywhere}
+
+.lead2{font-size:18px;line-height:1.5;color:var(--mute);max-width:860px;margin:0 0 6px}

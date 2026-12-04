@@ -109,7 +109,7 @@ function homeSections(L, from) {
   const H = L.home; const f = (x) => fx(x, L, from);
   const SP = H.spot; const CS = CASO[L.code];
   const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
-<div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span></div><div>${barsHtml(L, CS.chart, 1, 7)}</div></div>
+<div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, CS.chart, 1, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
 `;
   return spot + `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
@@ -170,6 +170,27 @@ function compareHtml(L, X) {
 <h3>${X.t5}</h3><p>${X.stab}</p>`;
 }
 
+
+// Por taxa de amostragem (rig de usuario, cadeia vazia): fonte docs/TAXAS_CONSOLIDADO.md (#0175).
+const RATES = [
+  { r: 48, n: 6, g125: { d: [1669, 1731], c: [1874, 1875], a: [205, 249] }, g0: { d: [1564, 1607], c: [1749, 1750], a: [186, 248] } },
+  { r: 96, n: 12, g125: { d: [1523, 1575], c: [1625, 1750], a: [102, 301] }, g0: { d: [1388, 1429], c: [1500, 1625], a: [111, 290] } },
+  { r: 192, n: 24, g125: { d: [1414, 1501], c: [1500, 1625], a: [86, 263] }, g0: { d: [1241, 1278], c: [1375, 1375], a: [133, 206] } },
+];
+function ratesHtml(L, X) {
+  const nf = (v) => String(v);
+  const cells = (g) => ['d', 'c', 'a'].map((k) => `<td>${nf(g[k][0])} / ${nf(g[k][1])}</td>`).join('');
+  const rows = RATES.map((R) => `<tr><td><b>${R.r} kHz</b> / N=${R.n}</td><td>125 µs</td>${cells(R.g125)}<td>0 / 0 / 0</td></tr><tr><td></td><td>0 <span class="lbl">${X.hint}</span></td>${cells(R.g0)}<td>0 / 0 / 0</td></tr>`).join('');
+  const table = `<div class="tbl"><table><thead><tr>${X.th.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const spec = (key, hl) => ({ unit: 'ms', alt: X.alt[key], bars: RATES.map((R, i) => ({ label: `${R.r} kHz`, v: R[key].d[0] / 1000, hl: i === RATES.length - 1 })) });
+  return `<p class="lead2">${X.intro}</p>
+<h3>${X.h125}</h3>${barsHtml(L, spec('g125'), 3, 2.0)}
+<h3>${X.h0}</h3>${barsHtml(L, spec('g0'), 3, 2.0)}<p class="note">${X.note0}</p>
+<h3>${X.t}</h3>${table}<p class="note">${X.cond}</p>
+<h3>${X.teachH}</h3><ul class="list">${X.teach.map((t) => `<li>${t}</li>`).join('')}</ul>
+<p class="note">${X.caveat}</p>`;
+}
+
 function casoPage(L) {
   const C = CASO[L.code]; const from = full(L, 'caso-quantum/');
   const ctxT = C.ctx;
@@ -183,6 +204,7 @@ function casoPage(L) {
   }).join('\n');
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
 <section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, C.chart, 1, 7)}<p class="note">${C.chart.caption}</p></section>
+<section class="hs" id="agora"><h2 class="verb">${C.rates.h}</h2>${ratesHtml(L, C.rates)}</section>
 ${secs}`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
