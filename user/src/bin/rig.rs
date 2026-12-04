@@ -1715,8 +1715,136 @@ fn taxa_run(out: &str, extra: &[String]) {
     let d = diag_kernel();
     res.info("taxa_ativa", &format!("pedida {hz} Hz, ativa {ativa} Hz, {} amostras por microquadro", ativa.div_ceil(8000)));
     res.info("diag_abertura", &d);
+    {
+        // P3: fase da abertura (op 10, gravado no start() do fluxo): MFINDEX das campainhas e dos 1os eventos, filas e feedback iniciais
+        let mut b = vec![0u8; 2048];
+        res.info("abertura_fase", ulib::audio_soak_text(10, &mut b));
+    }
     res.check("taxa", r.is_ok() && ativa == hz, &format!("pedida {hz} Hz, ativa {ativa} Hz (o kernel volta a 48 kHz se o aparelho ou o pacote nao servem)"));
     grava_res(out, &res);
+}
+
+// ---- P3: boots independentes (docs/ENVELOPE_OPERACIONAL_XHCI.md) --------------------------------
+
+/// Le um arquivo de texto pequeno (vazio se nao existe).
+fn le_txt(path: &str) -> String {
+    let mut b = vec![0u8; 24 * 1024];
+    match ulib::read_file(path, &mut b) {
+        Some(n) => String::from_utf8_lossy(&b[..n]).into_owned(),
+        None => String::new(),
+    }
+}
+
+/// Acrescenta uma linha ao log do P3 (o arquivo e pequeno: le e regrava).
+fn p3_log(out: &str, l: &str) {
+    println!("p3boot: {l}");
+    let path = join(out, "log.txt");
+    let mut t = le_txt(&path);
+    t.push_str(&format!("{} ms: {l}
+", ulib::uptime_ms()));
+    let _ = ulib::fs::write(&path, t.as_bytes());
+}
+
+/// Roda `/bin/rig <args>` como processo filho e espera (o mesmo `rig taxa`/`rig vivo` dos pacotes, um processo por medida).
+fn rig_filho(args: &str) -> Option<i64> {
+    println!("p3boot: rig {args}");
+    let pid = ulib::spawn("/bin/rig", args)?;
+    ulib::wait(pid)
+}
+
+/// `rig p3boot <pasta> pacote=NNNN [boots=10] [max=12] [secs=8]`: chamado pelo `/autostart` do pacote do P3. A cada boot: mede a
+/// abertura do BOOT (48 kHz, sem reinicio) e depois reabre a 96, 192 e 48 kHz (`rig taxa`), cada uma com `rig vivo ... malha` na
+/// guarda 0 e cadeia vazia; grava tudo em <pasta>/bNN e REINICIA o Pi. Protecoes (decisao do usuario, 2026-12-04):
+/// - so age se o `/pacote.txt` for o pacote `pacote=` (outro pacote gravado depois = inerte, o `/autostart` que sobrar nao faz nada);
+/// - a contagem de boots e gravada ANTES de medir: um travamento ou reboot no meio nao repete para sempre;
+/// - para em `boots` boots (ou `max`, o teto) e com a marca `<pasta>/parar` (criada tambem se o audio nao aparecer);
+/// - quando para, apenas termina: o kernel abre o menu (boot normal).
+fn p3boot(out: &str, extra: &[String]) {
+    let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+    let boots = get("boots=", 10).clamp(1, 30);
+    let max = get("max=", 12).clamp(boots, 32);
+    let secs = get("secs=", 8).clamp(3, 60);
+    let pac = extra.iter().find_map(|a| a.strip_prefix("pacote=")).unwrap_or("");
+    let pt = le_txt("/pacote.txt");
+    if pac.is_empty() || !pt.lines().next().unwrap_or("").contains(&format!("#{pac}")) {
+        println!("p3boot: o cartao nao e o pacote #{pac} do P3 ({}): nada a fazer", pt.lines().next().unwrap_or("sem /pacote.txt"));
+        return;
+    }
+    if ulib::fs::stat("/dados").is_none() {
+        println!("p3boot: /dados nao montado: nada a fazer (sem reinicio)");
+        return;
+    }
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    if ulib::fs::stat(&join(out, "parar")).is_some() {
+        p3_log(out, "marca parar presente: sem medida e sem reinicio (boot normal)");
+        return;
+    }
+    let k: u64 = le_txt(&join(out, "estado.txt")).trim().parse().unwrap_or(0);
+    if k >= boots || k >= max {
+        if ulib::fs::stat(&join(out, "fim.txt")).is_none() {
+            let _ = ulib::fs::write(&join(out, "fim.txt"), format!("P3 boots concluidos: {k} de {boots} (teto {max})
+").as_bytes());
+            p3_log(out, &format!("concluido: {k} boots; daqui em diante boot normal"));
+        }
+        return;
+    }
+    let n = k + 1;
+    // a contagem vai ANTES de qualquer medida (protecao contra laco)
+    let _ = ulib::fs::write(&join(out, "estado.txt"), format!("{n}
+").as_bytes());
+    p3_log(out, &format!("boot {n} de {boots}: iniciado"));
+    // espera o audio do boot (ate 40 s)
+    let mut ib = vec![0u8; 4096];
+    let t0 = ulib::uptime_ms();
+    let mut ok = false;
+    while ulib::uptime_ms() - t0 < 40_000 {
+        let i = ulib::audio_info(&mut ib).to_string();
+        if current_rate(&i).unwrap_or(0) != 0 && i.contains("entrada:") && !i.contains("entrada: desligada") {
+            ok = true;
+            break;
+        }
+        ulib::sleep(250);
+    }
+    // `semaudio=1` so para o QEMU (o aparelho falso nao informa taxa): mede mesmo sem audio ativo
+    if !ok && extra.iter().any(|a| a == "semaudio=1") {
+        ok = true;
+    }
+    if !ok {
+        let _ = ulib::fs::write(&join(out, "parar"), format!("boot {n}: sem audio USB ativo em 40 s
+").as_bytes());
+        p3_log(out, &format!("boot {n}: sem audio USB em 40 s: marca parar criada, sem reinicio"));
+        return;
+    }
+    let b = join(out, &format!("b{n:02}"));
+    let _ = ulib::fs::mkdir(&b);
+    ulib::sleep(3000);
+    {
+        // abertura do BOOT: o estado de inicio do fluxo (op 10) e a DIAG antes de qualquer reinicio
+        let mut sb = vec![0u8; 2048];
+        let f = ulib::audio_soak_text(10, &mut sb).to_string();
+        let d = diag_kernel();
+        let _ = ulib::fs::write(&join(&b, "abertura_boot.txt"), format!("INFO boot: {n} (uptime {} ms)
+INFO abertura_fase: {f}
+INFO diag_abertura: {d}
+", ulib::uptime_ms()).as_bytes());
+    }
+    let vivo = |pasta: &str, blk: u32| format!("vivo {pasta} passa malha block={blk} secs={secs} lat=0t cadeia=vazia prime=0 fila=1");
+    let r0 = rig_filho(&vivo(&join(&b, "boot48"), 6));
+    p3_log(out, &format!("boot {n}: abertura do boot (48 kHz) medida (codigo {r0:?})"));
+    for (hz, blk) in [(96000u32, 12u32), (192000, 24), (48000, 6)] {
+        let rt = rig_filho(&format!("taxa {} hz={hz}", join(&b, &format!("t{hz}"))));
+        let rv = rig_filho(&vivo(&join(&b, &format!("v{hz}")), blk));
+        p3_log(out, &format!("boot {n}: {hz} Hz reaberto e medido (codigos {rt:?} {rv:?})"));
+    }
+    if n < boots {
+        p3_log(out, &format!("boot {n}: reiniciando"));
+        ulib::sleep(1500);
+        ulib::reboot();
+    }
+    let _ = ulib::fs::write(&join(out, "fim.txt"), format!("P3 boots concluidos: {n} de {boots}
+").as_bytes());
+    p3_log(out, &format!("boot {n}: ultimo boot medido; fim (sem reinicio)"));
 }
 
 // ---- varredura do lead sozinha (`rig lead`, docs/AUDIO.md §6 e docs/TESTES.md) ---------------------
@@ -4430,6 +4558,7 @@ fn main() {
     let mut taxa_mode = false;
     let mut diag_mode = false;
     let mut vivo_mode = false;
+    let mut p3boot_mode = false;
     let mut portas_mode = false;
     let mut soak_mode = false;
     let mut taxas_mode: Option<bool> = None;
@@ -4485,6 +4614,8 @@ fn main() {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
         } else if t == "portas" {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
+        } else if t == "p3boot" {
+            p3boot_mode = true; // `rig p3boot <pasta> pacote=NNNN [boots=10]`: boots independentes do P3 (via /autostart)
         } else if t == "vivo" {
             vivo_mode = true; // `rig vivo <pasta> [secs=20]`: o rig ao vivo por alguns segundos, com contagem de perdas
         } else if t == "taxa" && !taxa_mode {
@@ -4559,6 +4690,11 @@ fn main() {
     if portas_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/usb_portas"));
         portas(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if p3boot_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/p3_boots"));
+        p3boot(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if vivo_mode {

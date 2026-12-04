@@ -128,3 +128,20 @@ fn bloco_atrasado_e_pulo_visivel_e_nao_corrompe_a_ordem() {
     }
     assert!(sim.cur.jumps > 0, "devia ter pulado");
 }
+
+#[test]
+fn guarda_0_nunca_conta_pulo_e_o_atraso_vai_para_late_done() {
+    // P4 (docs/ENVELOPE_OPERACIONAL_XHCI.md): com guarda 0, safe == done, entao a janela `done <= cursor < safe` do `jumps` e vazia.
+    // Um bloco atrasado deixa o cursor num pacote JA concluido: so `late_done` (novo no P4) mostra isso. A ordem continua intacta.
+    let (sim, _) = run(0, 32, 5000, 6);
+    let mut prev = 0;
+    for &v in &sim.sent {
+        assert!(v > prev, "quadro {v} depois de {prev}");
+        prev = v;
+    }
+    assert_eq!(sim.cur.jumps, 0, "guarda 0 nao pode contar pulo");
+    assert!(sim.cur.late_done > 0, "o atraso devia aparecer em late_done");
+    // e sem atraso de bloco, guarda 0 nao registra nada
+    let (sim0, _) = run(0, 32, 5000, 0);
+    assert_eq!((sim0.cur.jumps, sim0.cur.late_done), (0, 0));
+}

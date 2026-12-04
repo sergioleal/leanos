@@ -359,6 +359,13 @@ pub struct LateCursor {
     pub jumps: u32,
     /// Ha um fluxo continuo em andamento (houve escrita e o cursor nao ficou parado em silencio).
     pub active: bool,
+    /// P4 (docs/ENVELOPE_OPERACIONAL_XHCI.md): vezes em que havia audio esperando e o cursor estava num pacote JA CONCLUIDO
+    /// (`slot < done`). Com guarda 0 (`safe == done`) o `jumps` nunca conta (a janela `done <= slot < safe` e vazia): o atraso so
+    /// aparece aqui. Antes do P4 isso nao era contado.
+    pub late_done: u32,
+    /// O ultimo pulo desta chamada (para o registro do kernel): (tipo 1 = na guarda / 2 = pacote ja concluido, cursor, quadro no
+    /// pacote, done, safe, quadros esperando, quadros do pacote do cursor). `None` se nao houve pulo.
+    pub ev: Option<(u8, u64, usize, u64, u64, usize, usize)>,
 }
 
 impl LateCursor {
@@ -378,9 +385,14 @@ impl LateCursor {
         put: &mut dyn FnMut(u64, usize, usize),
     ) {
         if self.slot < safe {
-            if avail() > 0 {
+            let a = avail();
+            if a > 0 {
                 if self.active && self.slot >= done {
                     self.jumps += 1;
+                    self.ev = Some((1, self.slot, self.off, done, safe, a, n_of(self.slot)));
+                } else if self.active {
+                    self.late_done += 1;
+                    self.ev = Some((2, self.slot, self.off, done, safe, a, n_of(self.slot)));
                 }
             } else {
                 self.active = false; // parado em silencio: so acompanha a guarda
@@ -659,6 +671,71 @@ pub fn keep_tick() -> bool {
 }
 /// Quantas vezes o cursor do modo tardio teve que pular porque a janela de escrita ja tinha passado (audio atrasado).
 pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
+/// P4: vezes em que o audio esperava e o cursor estava num pacote JA CONCLUIDO (`LateCursor::late_done`; com guarda 0 e o unico atraso
+/// visivel, porque `LATE_JUMPS` exige `done <= cursor < safe`).
+pub static LATE_DONE: AtomicU32 = AtomicU32::new(0);
+/// Instante (us desde o boot) da primeira volta do modo tardio desta rodada (0 = ainda nao); zerado por `set_latency`.
+pub static LATE_T0_US: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Registro dos primeiros `JLOG_MAX` eventos (pulo na guarda ou pacote ja concluido) da rodada, 3 palavras por evento:
+/// [0] us desde o inicio do tardio; [1] MFINDEX << 32 | pacotes do cursor atras do ultimo concluido (tipo 2);
+/// [2] tipo << 56 | quadro no pacote << 48 | guarda em pacotes << 40 | quadros esperando << 24 | quadros do pacote << 16.
+pub const JLOG_MAX: usize = 24;
+pub static JLOG: [core::sync::atomic::AtomicU64; 3 * JLOG_MAX] = [const { core::sync::atomic::AtomicU64::new(0) }; 3 * JLOG_MAX];
+pub static JLOG_N: AtomicU32 = AtomicU32::new(0);
+/// Eventos por instante desde o inicio do tardio: [tipo-1][faixa], faixas < 1 s, 1-10 s, 10-60 s, >= 60 s. Separa inicio x regime.
+pub static JBINS: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+
+/// Registra um evento do cursor tardio (chamado pelo xHCI logo depois do `fill`, com o relogio e o MFINDEX que so ele tem).
+pub fn late_ev(now_us: u64, mf: u32, ev: (u8, u64, usize, u64, u64, usize, usize)) {
+    let (kind, slot, off, done, safe, avail, n) = ev;
+    let dt = now_us.saturating_sub(LATE_T0_US.load(Relaxed));
+    let faixa = if dt < 1_000_000 { 0 } else if dt < 10_000_000 { 1 } else if dt < 60_000_000 { 2 } else { 3 };
+    JBINS[(kind as usize).clamp(1, 2) * 4 - 4 + faixa].fetch_add(1, Relaxed);
+    let i = JLOG_N.fetch_add(1, Relaxed) as usize;
+    if i < JLOG_MAX {
+        let atras = done.saturating_sub(slot);
+        JLOG[3 * i].store(dt, Relaxed);
+        JLOG[3 * i + 1].store(((mf as u64 & 0x3FFF) << 32) | atras.min(0xFFFF_FFFF), Relaxed);
+        JLOG[3 * i + 2].store(
+            (kind as u64) << 56
+                | (off.min(255) as u64) << 48
+                | safe.saturating_sub(done).min(255) << 40
+                | (avail.min(0xFFFF) as u64) << 24
+                | (n.min(255) as u64) << 16,
+            Relaxed,
+        );
+    }
+}
+
+/// Texto dos eventos do cursor tardio (P4): contadores por tipo e faixa de tempo e os primeiros eventos.
+pub fn jlog_text() -> String {
+    let b = |k: usize| JBINS[k].load(Relaxed);
+    let mut s = format!(
+        "eventos do cursor tardio: pulos na guarda (done <= cursor < safe) <1 s {}, 1-10 s {}, 10-60 s {}, >=60 s {}; atrasos em pacote JA concluido (cursor < done, nao contados antes do P4) <1 s {}, 1-10 s {}, 10-60 s {}, >=60 s {} (total {})",
+        b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7), LATE_DONE.load(Relaxed)
+    );
+    let n = (JLOG_N.load(Relaxed) as usize).min(JLOG_MAX);
+    if n > 0 {
+        s.push_str("; primeiros eventos [us desde o inicio, tipo g=guarda/c=concluido, pacotes atras, quadro no pacote/quadros do pacote, guarda em pacotes, quadros esperando, MFINDEX]:");
+        for i in 0..n {
+            let dt = JLOG[3 * i].load(Relaxed);
+            let w1 = JLOG[3 * i + 1].load(Relaxed);
+            let w = JLOG[3 * i + 2].load(Relaxed);
+            s.push_str(&format!(
+                " [{dt} {} -{} {}/{} g{} q{} mf{}]",
+                if (w >> 56) == 1 { "g" } else { "c" },
+                w1 & 0xFFFF_FFFF,
+                (w >> 48) & 0xFF,
+                (w >> 16) & 0xFF,
+                (w >> 40) & 0xFF,
+                (w >> 24) & 0xFFFF,
+                (w1 >> 32) & 0x3FFF
+            ));
+        }
+    }
+    s
+}
+
 /// Menor numero de pacotes em fila vistos no modo tardio (a fila nunca deveria esvaziar).
 pub static LATE_MIN_DEPTH: AtomicU32 = AtomicU32::new(u32::MAX);
 
@@ -739,6 +816,13 @@ pub fn set_latency(arg: u32) {
         LATE.store(1, Relaxed);
         LATE_JUMPS.store(0, Relaxed);
         LATE_MIN_DEPTH.store(u32::MAX, Relaxed);
+        // P4: o registro de eventos vale para a rodada que comeca agora (o xHCI marca o inicio na 1a volta tardia)
+        LATE_DONE.store(0, Relaxed);
+        LATE_T0_US.store(0, Relaxed);
+        JLOG_N.store(0, Relaxed);
+        for b in JBINS.iter() {
+            b.store(0, Relaxed);
+        }
     } else {
         LEAD_PACKETS.store((lead_us / 125).clamp(8, 464), Relaxed);
         LOW_LAT.store(1, Relaxed);
@@ -1111,6 +1195,8 @@ pub fn diag_text() -> String {
         LATE_JUMPS.load(Relaxed),
         if late() { "tardio" } else if low_latency() { "atual" } else { "normal" }
     ));
+    s.push_str("; ");
+    s.push_str(&jlog_text());
     s
 }
 /// Pico (valor absoluto de 24 bits) por canal desde o ultimo `audio info`.

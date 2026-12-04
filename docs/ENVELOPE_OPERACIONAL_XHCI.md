@@ -26,6 +26,47 @@ Diretiva do usuário, recebida em 2026-12-04 pela sessão gestora.
 | P8 | Gargalos: quando degradar, achar a camada (barramento, agendamento do xHCI, anéis, IRQ, moderação, DMA, PCIe RP1↔BCM2712, memória, núcleos, locks, filas do áudio). Distinguir saturação física, limite do protocolo, limite do driver e limite da instrumentação. | correlação de eventos | o mesmo do P7 | a fazer |
 | P9 | Evolução do driver, uma mudança por vez contra a referência: interrupters e Event Rings por classe, afinidade de IRQ, prioridade isócrona, limite de trabalho não-áudio por ciclo, moderação seletiva, menos locks e cópias, reposição antecipada. Antes, verificar o que o RP1/xHCI suporta. | sim | nada | depois do P8 |
 
+## P4: LATE_JUMPS (estado em 2026-12-04, antes de medir)
+
+**Confirmado no código (não é medida):** com guarda 0, `LATE_JUMPS` não pode contar nada.
+- O pulo só é contado quando `done <= cursor < safe`. Com guarda 0, `safe = done`, então essa janela é vazia.
+- Um atraso com guarda 0 deixa o cursor num pacote JÁ concluído (`cursor < done`), e esse caso não era contado.
+- **Consequência:** o "0 pulos na guarda 0" do #0176 não prova ausência de atraso; só prova que o contador não olhava esse caso.
+- Teste no PC: `audiotest/tests/late.rs`, `guarda_0_nunca_conta_pulo_e_o_atraso_vai_para_late_done`.
+
+**Instrumento novo (kernel, só medida, nada muda no comportamento):**
+- `LateCursor::late_done` + `usb_audio::LATE_DONE`: atrasos em pacote já concluído.
+- Contagem por tipo (na guarda × já concluído) e por instante desde o início do modo tardio (< 1 s, 1–10 s, 10–60 s, ≥ 60 s): separa a inicialização do regime.
+- Os 24 primeiros eventos, cada um com instante, pacotes atrás, quadro no pacote / quadros do pacote (mostra pacote parcial e N+1), guarda, quadros esperando e MFINDEX.
+- Sai na linha DIAG (`eventos do cursor tardio: ...`).
+
+**Hipóteses ainda não confirmadas:**
+- (a) Os 6/12/24 pulos na guarda 125 µs acontecem no início do modo tardio (o número igual a N sugere uma contagem por quadro do 1º pacote, ou um acerto de fase).
+- (b) Um pacote preenchido em parte (por exemplo um N+1 de saída com o bloco de N) cruza a guarda e força o pulo.
+
+**Pacote:** `rig_p4` = o roteiro do P1 (60 s na guarda 0 e 60 s na guarda 125 µs por taxa, DIAG depois), com o registro novo.
+
+## P3: o que foi implementado (validado no QEMU)
+- **`rig taxa` grava `abertura_fase`.** É o estado de início do fluxo que o kernel registra no `start()` (op 10):
+  - MFINDEX das campainhas de captura e saída e dos 1ºs eventos;
+  - fila de saída e captura pendente;
+  - posição do anel de eventos;
+  - feedback inicial e primeiro;
+  - estado dos endpoints e dos anéis.
+- **`rig_p3`:** 30 aberturas seguidas por taxa (96/192/48 kHz), cada uma com `rig taxa` (reinício completo) e 5 s de `rig vivo ... malha` na guarda 0, cadeia vazia. Pastas `t<Hz>/aNN` e `t<Hz>/mNN`. ~26 min.
+- **`rig p3boot <pasta> pacote=NNNN boots=10 max=12 secs=8`**, chamado pelo `/autostart` só no pacote do P3. A cada boot:
+  - mede a abertura do BOOT (48 kHz, sem reinício, com `abertura_boot.txt`);
+  - reabre a 96, 192 e 48 kHz (`rig taxa` + `rig vivo`), cada um num processo filho;
+  - grava em `/dados/testes/p3_boots/bNN` e reinicia o Pi.
+- **Proteções (decisão do usuário):**
+  - só age se `/pacote.txt` for o pacote do P3; qualquer pacote gravado depois deixa o `/autostart` que sobrar inerte;
+  - a contagem é gravada ANTES de medir;
+  - para em `boots` (ou no teto `max`) e com a marca `/dados/testes/p3_boots/parar`;
+  - sem áudio em 40 s, cria `parar` e não reinicia;
+  - ao parar, só termina e o kernel abre o menu (boot normal).
+  - No QEMU: o laço de 2 boots rodou inteiro, e a falta de áudio criou `parar` e voltou ao menu.
+- **Duração estimada no Pi:** ~1,6 min por boot, ~16 min para 10 boots.
+
 ## O que o driver suporta hoje (2026-12-04)
 - **Suporta:** hubs (classe 9, até 5 níveis, com Transaction Translator), teclado HID boot, MIDI (classe 1/3) e áudio USB (a Quantum).
 - **O áudio já tem um interrupter próprio:** o interrupter 1, com Event Ring próprio, lido só pela thread de áudio.

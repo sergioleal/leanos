@@ -16,3 +16,11 @@ pub mod sync {
 
 #[path = "../../src/drivers/usb_audio.rs"]
 pub mod usb_audio;
+
+/// Substitui `crate::drivers::audio_soak` do kernel (o `usb_audio::owner_gone` desliga o soak): no PC nao ha soak.
+pub mod audio_soak {
+    pub fn stop() {}
+    pub fn set_continuous(_: bool) {}
+    pub fn set_align(_: bool) {}
+    pub fn set_malha(_: bool) {}
+}

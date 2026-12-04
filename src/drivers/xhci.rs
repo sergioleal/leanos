@@ -591,7 +591,10 @@ impl AudioStream {
     fn fill_late(&mut self) {
         use core::sync::atomic::Ordering::Relaxed;
         let safe = self.done + self.lead_max;
-        let mut cur = usb_audio::LateCursor { slot: self.cur_slot, off: self.cur_off, jumps: 0, active: self.cur_active };
+        if usb_audio::LATE_T0_US.load(Relaxed) == 0 {
+            usb_audio::LATE_T0_US.store(crate::arch::timer::uptime_us().max(1), Relaxed);
+        }
+        let mut cur = usb_audio::LateCursor { slot: self.cur_slot, off: self.cur_off, jumps: 0, active: self.cur_active, ..Default::default() };
         let (out_buf, slot_len, channels) = (self.out_buf, self.slot_len, self.channels);
         let slot_n = &self.slot_n;
         cur.fill(
@@ -632,6 +635,12 @@ impl AudioStream {
         self.cur_active = cur.active;
         if cur.jumps > 0 {
             usb_audio::LATE_JUMPS.fetch_add(cur.jumps, Relaxed);
+        }
+        if cur.late_done > 0 {
+            usb_audio::LATE_DONE.fetch_add(cur.late_done, Relaxed);
+        }
+        if let Some(ev) = cur.ev {
+            usb_audio::late_ev(crate::arch::timer::uptime_us(), usb_audio::mfindex(), ev);
         }
     }
 
