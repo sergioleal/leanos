@@ -64,3 +64,14 @@ etapas de construção nem "Release 1". As fases ficam só nos docs técnicos (`
 contexto de terceiros. Textos em `scripts/site-i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
 (rmmedia.ru/threads/72423, página 22) e PiPedal (github.com/rerdavies/pipedal/discussions/329) foram conferidos; o macOS (Gearspace) não foi confirmado na fonte (403); DAWbench **conferido** (PDF https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf, p. 15: 32=4,444; 64=5,147; 128=7,574; 256=12,494; 512=22,313, RTL calculado pelo utilitário; o PDF não informa taxa nem tem 16/48). macOS/Gearspace: só 32=6,583 e 64=7,917 (demais omitidos até haver fonte acessível). Sem medição própria no Windows. O comparativo tem 5 camadas (tabela por buffer, gráfico de linhas, conta 2N/48, o que mudaria, xrun).
 Fica sem ranking de sistemas nem manchete percentual.
+
+## Numeros da Quantum: vem do JSON, nunca escritos a mao
+O numero de destaque da Quantum (home, portas, trilhas, /latencia/, titulo e descricao do caso, graficos) e o **menor `direto.p50` valido**
+de `docs/resultados_quantum.json` (gerado pelo Player a cada analise de pacote; schema 1: `medidas[]` com taxa_hz, n, guarda_us, cliques,
+direto/cadeia/acrescimo {p50,p99}, erros/underruns/perdas, estavel, status confirmado|indicio|invalido, pacote, commit, xhci, porta).
+`scripts/site-quantum.mjs` le o JSON, valida o schema e calcula o melhor valor, o melhor a 48 kHz e a tabela por taxa (guarda 125 e 0);
+os textos usam tokens `@BEST_MS@`, `@BEST_RATE@`, `@BEST_GUARD@`, `@BEST_IND@`, `@BEST_NOTE@`, `@RATES125@`, `@G0_LIST@`... (nunca o numero).
+A ressalva "indicio, N cliques por passo, rodada longa por fazer" aparece sozinha enquanto o item de destaque for `indicio` e some quando for `confirmado`.
+`site-build.mjs` **falha o build** se: o JSON nao bate com o schema; algum numero de destaque do HTML diverge do JSON; sobra um numero antigo de
+destaque (1,5 a 2 ms, 1,514...); sobra token sem resolver; ou o destaque nao e o menor valido.
+Gatilho: quando `docs/resultados_quantum.json` mudar num commit, rebuilda e publica em prod (`SITE_ENV=prod node scripts/site-build.mjs` + deploy `--branch main`) e avisa a gestora.

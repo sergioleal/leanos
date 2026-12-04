@@ -21,9 +21,9 @@ export default {
     l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
   },
   home: {
-    spot: { h: 'PreSonus Quantum ES 2: 1,514 ms', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '1,514 ms', bigT: 'ida e volta, transporte direto, sem cadeia DSP; patamar de 1,639 ms nos reinícios. Quantum ES 2, USB, loopback, 48 kHz {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): 48 kHz 1,669 ms; 96 kHz 1,523 ms; 192 kHz 1,414 ms.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
+    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
     numbers: { h: 'Números', items: [
-      { n: '1,5 a 2 ms', t: 'ida e volta de áudio puro, Quantum ES 2, USB, loopback {m}' },
+      { n: '@BEST_MS@', t: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP, Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}' },
       { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },
       { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras no Pi 500 (NAM A2); NAM Lite ~24 µs; IR de caixa de 4 mil taps ~10 µs {m}' },
       { n: '2 × 30 min', t: 'sem perda, erro nem underrun {m}' } ],
@@ -35,7 +35,7 @@ export default {
       note: 'Hoje o cartão sai dos scripts; não há instalador.', cta: 'Ver o passo a passo', href: '@/musico/#monte' },
     inside: { h: 'O que há dentro', cards: [
       { ey: 'Kernel', h: 'Kernel em Rust', p: 'Do boot ao shell, direto no hardware.', href: '@/estudante/' },
-      { ey: 'Áudio', h: 'USB e áudio de baixa latência', p: 'xHCI e USB Audio Class: 1,5 a 2 ms de ida e volta {m}', href: '@/latencia/' },
+      { ey: 'Áudio', h: 'USB e áudio de baixa latência', p: 'xHCI e USB Audio Class: @BEST_MS@ de ida e volta@BEST_IND@ {m}', href: '@/latencia/' },
       { ey: 'Plugins', h: 'LOPS', p: 'Plugins por bloco de áudio; NAM Full ~68 µs {m}', href: '@/plugins/' },
       { ey: 'Rig', h: 'Rig', p: 'Toca pacotes de NAM e IR e liga direto no boot.', href: '@/musico/' },
       { ey: 'Editor', h: 'PluginBoard', p: 'Edita o rig no Windows; o cartão executa.', href: 'DOC:RIG.md' } ] },
@@ -46,7 +46,7 @@ export default {
       'Vídeo e robótica: sem medição ainda.' ] },
   },
   panels: [
-    { slug: 'musico', ey: 'Guitarra', ic: '🎸', kind: 'main', hook: 'Rig de guitarra num micro SD', sub: '1,5 a 2 ms de ida e volta, áudio puro (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
+    { slug: 'musico', ey: 'Guitarra', ic: '🎸', kind: 'main', hook: 'Rig de guitarra num micro SD', sub: '@BEST_MS@ de ida e volta@BEST_IND@, sem cadeia DSP (Quantum ES 2, USB, loopback) {m}', cta: 'Monte seu rig' },
     { slug: 'plugins', ey: 'Plugins', ic: '🧩', kind: 'second', hook: 'Plugins em microssegundos', sub: 'NAM Full: ~68 µs por bloco de 64 amostras {m}', cta: 'Escreva um plugin' },
     { slug: 'maker', ey: 'Aparelhos', ic: '🔌', kind: 'sm', hook: 'Aparelho dedicado, direto no hardware', sub: 'O arquivo /autostart abre o programa', cta: 'Monte um aparelho' },
     { slug: 'integrador', ey: 'Tempo real', ic: '⚙️', kind: 'sm', hook: 'Laço de tempo real num núcleo reservado', sub: 'Jitter de 3 a 6 µs dentro de uma partida, no áudio (Quantum ES 2) {m}', cta: 'Veja as medições' },
@@ -59,7 +59,7 @@ export default {
       title: 'Rig de guitarra num micro SD',
       promise: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele. Traga seus modelos NAM e IRs.',
       proof: [
-        { n: '1,5 a 2 ms', t: `ida e volta de áudio puro, ${SCOPE} {m}` },
+        { n: '@BEST_MS@', t: `ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia sem DSP, ${SCOPE}; @BEST_NOTE@ {m}` },
         { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
         { n: '~68 µs', t: 'custo do NAM A2 Full por bloco de 64 amostras no Pi 500; IR de caixa de 4 mil taps ~10 µs {m}' },
       ],
@@ -68,7 +68,8 @@ export default {
 <tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td></tr>
 <tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td></tr>
 <tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td></tr>
-<tr><td>Sob carga, dentro da thread de áudio</td><td><b>1,56 ms</b> {m}</td></tr></tbody></table>
+<tr><td>Sob carga, dentro da thread de áudio</td><td><b>1,56 ms</b> {m}</td></tr>
+<tr><td>Rig de usuário, melhor valor atual (@BEST_RATE@, guarda @BEST_GUARD@)</td><td><b>@BEST_MS@</b> {m}</td></tr></tbody></table>
 <p class="note">Valores só com a ${SCOPE}. Não é latência analógica externa e não vale para outras interfaces. A latência com NAM e IR na cadeia ainda não foi medida.</p>` },
         { h: 'Entenda o caminho do som', html: `<p>O programa escreve amostras numa fila e o driver USB do kernel as envia à interface <b>a cada 125 µs</b>. A thread de áudio roda sozinha em um núcleo (o 3), sem dormir; o resto do sistema usa os outros três.</p>
 <p>No computador, o PluginBoard (Windows) só edita o rig e gera o pacote. O que executa fica no cartão.</p>` },
@@ -187,13 +188,14 @@ export default {
   pages: {
     latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
 <p class="lead">Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
-<div class="stats"><div><b>1,5 a 2 ms</b><span>ida e volta de áudio puro; patamares entre partidas de 1,51 a 1,76 ms {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
+<div class="stats"><div><b>@BEST_MS@</b><span>ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; @BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
 <h2 class="verb">Do início ao estado atual</h2>
 <table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
 <tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td><td>programa de usuário</td></tr>
 <tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td><td>programa de usuário</td></tr>
 <tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário</td></tr>
-<tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr></tbody></table>
+<tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr>
+<tr><td>Rig de usuário, melhor valor atual</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia; @BEST_NOTE@</td></tr></tbody></table>
 <p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms entre elas não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
 <h2 class="verb">Teste de 30 minutos</h2>
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>

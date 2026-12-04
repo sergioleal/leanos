@@ -10,6 +10,10 @@ import pt from './site-i18n/pt.mjs';
 import en from './site-i18n/en.mjs';
 import casoPt from './site-i18n/caso-pt.mjs';
 import casoEn from './site-i18n/caso-en.mjs';
+import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, ms as qms } from './site-quantum.mjs';
+
+// Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
+for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en']]) inject(o, c);
 
 const ENV = process.env.SITE_ENV === 'prod' ? 'prod' : 'dev';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -109,7 +113,7 @@ function homeSections(L, from) {
   const H = L.home; const f = (x) => fx(x, L, from);
   const SP = H.spot; const CS = CASO[L.code];
   const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
-<div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, CS.chart, 1, 7)}</div></div>
+<div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
 `;
   return spot + `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
@@ -126,8 +130,8 @@ function homeSections(L, from) {
 
 
 function barsHtml(L, spec, dec, max) {
-  const fmt = (v) => v.toFixed(dec).replace('.', L.code === 'pt' ? ',' : '.') + ' ' + spec.unit;
-  return `<div class="bars" role="img" aria-label="${esc(spec.alt)}">${spec.bars.map((b) => `<div class="bar${b.hl ? ' hl' : ''}"><span class="bl">${esc(b.label)}</span><span class="bt"><i style="width:${(b.v / max * 100).toFixed(1)}%"></i>${b.mark ? `<em style="left:${(b.mark / max * 100).toFixed(1)}%"></em>` : ''}</span><b>${fmt(b.v)}</b>${b.markText ? `<small>${esc(b.markText)}</small>` : ''}</div>`).join('')}</div>`;
+  const fmt = (v, d) => v.toFixed(d ?? dec).replace('.', L.code === 'pt' ? ',' : '.') + ' ' + spec.unit;
+  return `<div class="bars" role="img" aria-label="${esc(spec.alt)}">${spec.bars.map((b) => `<div class="bar${b.hl ? ' hl' : ''}"><span class="bl">${esc(b.label)}</span><span class="bt"><i style="width:${(b.v / max * 100).toFixed(1)}%"></i>${b.mark ? `<em style="left:${(b.mark / max * 100).toFixed(1)}%"></em>` : ''}</span><b>${fmt(b.v, b.d)}</b>${b.markText ? `<small>${esc(b.markText)}</small>` : ''}</div>`).join('')}</div>`;
 }
 
 const SRCURL = { win: 'https://rmmedia.ru/threads/72423/page-22', daw: 'https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf', pi: 'https://github.com/rerdavies/pipedal/discussions/329', mac: 'https://gearspace.com/threads/audio-interface-low-latency-performance-data-base.618474/' };
@@ -161,7 +165,7 @@ function compareHtml(L, X) {
     for (const [i, v] of pts) svg += `<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="4" fill="${sty[k][0]}"/>`;
   }
   svg += `<text x="${px(0) + 8}" y="${py(3.1)}" font-size="12" fill="var(--mute)">xrun: Pi 5, 16</text>`;
-  svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(1.514)}" y2="${py(1.514)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(1.514) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">LeanOS ${nf(1.514, 1)} ms</text></svg>`;
+  svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(best48.direto.p50 / 1000)}" y2="${py(best48.direto.p50 / 1000)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(best48.direto.p50 / 1000) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">LeanOS ${nf(best48.direto.p50 / 1000, 1)} ms</text></svg>`;
   const swatch = (k) => `<svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''}/></svg>`;
   const leg = `<ul class="legend">${KEYS.map((k) => `<li>${swatch(k)}${X.leg[k]}</li>`).join('')}<li><svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="var(--accent)" stroke-width="5"/></svg>${X.leg.leanos}</li></ul>`;
   return `<p>${X.intro}</p>
@@ -172,23 +176,30 @@ function compareHtml(L, X) {
 
 
 // Por taxa de amostragem (rig de usuario, cadeia vazia): fonte docs/TAXAS_CONSOLIDADO.md (#0175).
-const RATES = [
-  { r: 48, n: 6, g125: { d: [1669, 1731], c: [1874, 1875], a: [205, 249] }, g0: { d: [1564, 1607], c: [1749, 1750], a: [186, 248] } },
-  { r: 96, n: 12, g125: { d: [1523, 1575], c: [1625, 1750], a: [102, 301] }, g0: { d: [1388, 1429], c: [1500, 1625], a: [111, 290] } },
-  { r: 192, n: 24, g125: { d: [1414, 1501], c: [1500, 1625], a: [86, 263] }, g0: { d: [1241, 1278], c: [1375, 1375], a: [133, 206] } },
-];
 function ratesHtml(L, X) {
-  const nf = (v) => String(v);
-  const cells = (g) => ['d', 'c', 'a'].map((k) => `<td>${nf(g[k][0])} / ${nf(g[k][1])}</td>`).join('');
-  const rows = RATES.map((R) => `<tr><td><b>${R.r} kHz</b> / N=${R.n}</td><td>125 µs</td>${cells(R.g125)}<td>0 / 0 / 0</td></tr><tr><td></td><td>0 <span class="lbl">${X.hint}</span></td>${cells(R.g0)}<td>0 / 0 / 0</td></tr>`).join('');
+  const cell = (r) => ['direto', 'cadeia', 'acrescimo'].map((k) => `<td>${r[k] && r[k].p50 != null ? r[k].p50 : 'N/A'} / ${r[k] && r[k].p99 != null ? r[k].p99 : 'N/A'}</td>`).join('');
+  const lbl = (r) => (r.status === 'indicio' ? ` <span class="lbl">${X.hint}</span>` : '');
+  const rows = RATES.map((R) => [R.g125, R.g0].filter(Boolean).map((r, i) => `<tr><td>${i === 0 ? `<b>${R.r} kHz</b> / N=${r.n}` : ''}</td><td>${r.guarda_us === 0 ? '0' : r.guarda_us + ' µs'}${lbl(r)}</td>${cell(r)}<td>${r.erros} / ${r.underruns} / ${r.perdas}</td></tr>`).join('')).join('');
   const table = `<div class="tbl"><table><thead><tr>${X.th.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  const spec = (key, hl) => ({ unit: 'ms', alt: X.alt[key], bars: RATES.map((R, i) => ({ label: `${R.r} kHz`, v: R[key].d[0] / 1000, hl: i === RATES.length - 1 })) });
+  const spec = (key) => ({ unit: 'ms', alt: `${X.alt[key]} ${RATES.filter((x) => x[key]).map((x) => `${x.r} kHz ${qms(x[key].direto.p50, L.code)} ms`).join(', ')}.`, bars: RATES.filter((x) => x[key]).map((x) => ({ label: `${x.r} kHz`, v: x[key].direto.p50 / 1000, hl: x[key] === BEST })) });
+  const any0 = RATES.some((x) => x.g0 && x.g0.status === 'indicio');
   return `<p class="lead2">${X.intro}</p>
 <h3>${X.h125}</h3>${barsHtml(L, spec('g125'), 3, 2.0)}
-<h3>${X.h0}</h3>${barsHtml(L, spec('g0'), 3, 2.0)}<p class="note">${X.note0}</p>
+<h3>${X.h0}</h3>${barsHtml(L, spec('g0'), 3, 2.0)}${any0 ? `<p class="note">${X.note0}</p>` : ''}
 <h3>${X.t}</h3>${table}<p class="note">${X.cond}</p>
 <h3>${X.teachH}</h3><ul class="list">${X.teach.map((t) => `<li>${t}</li>`).join('')}</ul>
 <p class="note">${X.caveat}</p>`;
+}
+
+// Barras do topo: LeanOS (melhor valor e melhor a 48 kHz, do JSON) + valores publicados por terceiros.
+function chartSpec(L, C) {
+  const lab = (r) => `${C.chart.lean} (${r.taxa_hz / 1000} kHz)`;
+  const lean = [{ label: lab(BEST), v: BEST.direto.p50 / 1000, d: 3, hl: true }];
+  if (best48 !== BEST) lean.push({ label: lab(best48), v: best48.direto.p50 / 1000, d: 3, hl: true });
+  return { ...C.chart, bars: [...lean, ...C.chart.bars] };
+}
+function trajSpec(C) {
+  return { ...C.traj, bars: C.traj.bars.map((b) => (b.best ? { label: b.label, v: BEST.direto.p50 / 1000, hl: true } : b)) };
 }
 
 function casoPage(L) {
@@ -200,10 +211,10 @@ function casoPage(L) {
     if (x.ctx) inner = compareHtml(L, ctxT);
     const out = `<section class="hs"><h2 class="verb">${x.h}</h2>${inner}</section>`;
     // a trajetoria entra logo depois do problema
-    return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, C.traj, 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
+    return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, trajSpec(C), 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
   }).join('\n');
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
-<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, C.chart, 1, 7)}<p class="note">${C.chart.caption}</p></section>
+<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, chartSpec(L, C), 2, 7)}<p class="note">${C.chart.caption}</p></section>
 <section class="hs" id="agora"><h2 class="verb">${C.rates.h}</h2>${ratesHtml(L, C.rates)}</section>
 ${secs}`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
@@ -265,6 +276,31 @@ ${fin}
     const body = `<section class="trailtop"><h1>${pg.title}</h1></section>\n${fx(pg.html, L, from)}`;
     emit(L, k + '/', { title: pg.title, desc: pg.desc, body });
   }
+}
+
+
+// ---- checagem: os numeros de destaque do HTML tem de bater com docs/resultados_quantum.json (falha o build) -----------
+{
+  const bad = (m) => { throw new Error(`site-check: ${m}`); };
+  const page = (c, p) => (pages.find(([L, q]) => L.code === c && q === p) || bad(`pagina ${c}:${p} ausente`))[2];
+  for (const c of ['pt', 'en']) {
+    const bm = `${qms(BEST.direto.p50, c)} ms`;
+    if (!page(c, '').includes(`<b>${bm}</b>`)) bad(`${c} home sem o numero de destaque ${bm}`);
+    if (!page(c, 'caso-quantum/').includes(`<h1>`) || !/<h1>[^<]*/.test(page(c, 'caso-quantum/')) || !page(c, 'caso-quantum/').match(/<h1>[^<]*/)[0].includes(bm)) bad(`${c} titulo do caso sem ${bm}`);
+    for (const k of ['latencia/', 'musico/']) if (!page(c, k).includes(`<b>${bm}</b>`)) bad(`${c} ${k} sem o numero de destaque ${bm}`);
+    // cada valor valido de guarda 125 e 0 aparece na pagina do caso
+    for (const R of RATES) for (const r of [R.g125, R.g0].filter(Boolean)) if (!page(c, 'caso-quantum/').includes(`>${r.direto.p50} / `)) bad(`${c} caso sem o direto p50 ${r.direto.p50} (${R.r} kHz, guarda ${r.guarda_us})`);
+  }
+  // nenhum numero antigo de destaque pode sobrar
+  const velho = /1[,.]5 a 2 ms|1[.]5 to 2 ms|1[,.]514/;
+  for (const [L, p, html] of pages) {
+    const txt = html.replace(/<[^>]+>/g, ' ');
+    const m = txt.match(velho); if (m) bad(`${L.code}:${p} ainda traz o numero antigo "${m[0]}"`);
+    const t = txt.match(/@[A-Z0-9_]+@/); if (t) bad(`${L.code}:${p} token sem resolver ${t[0]}`);
+  }
+  // o destaque e o menor entre os validos
+  if (BEST.direto.p50 !== Math.min(...ALL_P50)) bad('o destaque nao e o menor direto p50 valido');
+  console.log(`site-check: destaque ${BEST.direto.p50} us (${BEST.taxa_hz / 1000} kHz, guarda ${BEST.guarda_us}, ${BEST.status}, pacote ${BEST.pacote}); ${VALIDOS.length} registros validos`);
 }
 
 // ---- grava ------------------------------------------------------------------------------------

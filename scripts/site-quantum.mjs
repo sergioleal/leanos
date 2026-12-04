@@ -1,0 +1,89 @@
+// Numeros da Quantum para o site: LIDOS de docs/resultados_quantum.json (gerado pelo Player a cada analise de pacote).
+// Nada de numero de destaque escrito a mao: o melhor valor, as barras por taxa e os tokens dos textos saem daqui.
+// Qualquer inconsistencia com o JSON derruba o build (throw).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const FILE = fileURLToPath(new URL('../docs/resultados_quantum.json', import.meta.url));
+const J = JSON.parse(readFileSync(FILE, 'utf8'));
+const fail = (m) => { throw new Error(`site-quantum: ${m} (docs/resultados_quantum.json)`); };
+
+if (J.schema !== 1) fail(`schema ${J.schema} nao suportado`);
+if (!Array.isArray(J.medidas) || !J.medidas.length) fail('sem registros');
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+for (const [i, r] of J.medidas.entries()) {
+  for (const k of ['taxa_hz', 'n', 'guarda_us', 'cliques', 'erros', 'underruns', 'perdas']) if (!num(r[k])) fail(`registro ${i}: campo ${k} invalido`);
+  if (!r.direto || !num(r.direto.p50)) fail(`registro ${i}: direto.p50 invalido`);
+  if (typeof r.estavel !== 'boolean') fail(`registro ${i}: estavel`);
+  if (!['confirmado', 'indicio', 'invalido'].includes(r.status)) fail(`registro ${i}: status ${r.status}`);
+}
+
+const valido = (r) => r.estavel && r.erros === 0 && r.underruns === 0 && r.perdas === 0 && r.status !== 'invalido';
+export const VALIDOS = J.medidas.filter(valido);
+if (!VALIDOS.length) fail('nenhum registro valido');
+const menor = (xs) => xs.reduce((a, b) => (b.direto.p50 < a.direto.p50 ? b : a));
+export const BEST = menor(VALIDOS);
+export const best48 = menor(VALIDOS.filter((r) => r.taxa_hz === 48000)) ;
+
+// Por taxa: o pacote mais recente que tenha guarda 125 e guarda 0 validos.
+const pk = (r) => parseInt(String(r.pacote).replace(/\D/g, ''), 10) || 0;
+export const GUARDS = [125, 0];
+const taxas = [...new Set(VALIDOS.map((r) => r.taxa_hz))].sort((a, b) => a - b);
+export const RATES = taxas.map((t) => {
+  const row = { r: t / 1000, hz: t };
+  for (const g of GUARDS) {
+    const xs = VALIDOS.filter((r) => r.taxa_hz === t && r.guarda_us === g).sort((a, b) => pk(b) - pk(a));
+    row['g' + g] = xs[0] || null;
+  }
+  return row;
+}).filter((x) => x.g125 || x.g0);
+
+export const PACOTE = String(BEST.pacote);
+export const ALL_P50 = VALIDOS.map((r) => r.direto.p50);
+
+const dec = (L) => (L === 'pt' ? ',' : '.');
+export const ms = (us, L, d = 3) => (us / 1000).toFixed(d).replace('.', dec(L));
+const khz = (hz, L) => `${String(hz / 1000).replace('.', dec(L))} kHz`;
+const ind = (r, L) => (r.status === 'indicio' ? (L === 'pt' ? ' (indício)' : ' (indication)') : '');
+const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${r.cliques} cliques por passo, rodada longa por fazer` : `indication: ${r.cliques} clicks per step, long run still to be done`);
+const list = (key, L) => RATES.filter((x) => x[key]).map((x) => `${khz(x.hz, L)} ${ms(x[key].direto.p50, L)} ms`).join(L === 'pt' ? '; ' : '; ');
+const listUs = (key, L) => RATES.filter((x) => x[key]).map((x) => `${x[key].direto.p50} µs (${khz(x.hz, L)})`);
+const g0 = RATES.filter((x) => x.g0);
+const clq0 = g0.length ? Math.min(...g0.map((x) => x.g0.cliques)) : 0;
+
+// Tokens @X@ dos textos (por idioma).
+export function tokens(L) {
+  const lst = (key) => { const a = listUs(key, L); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (L === 'pt' ? ' e ' : ' and ') + a[a.length - 1]; };
+  return {
+    '@BEST_MS@': `${ms(BEST.direto.p50, L)} ms`,
+    '@BEST_US@': `${BEST.direto.p50} µs`,
+    '@BEST_RATE@': khz(BEST.taxa_hz, L),
+    '@BEST_GUARD@': String(BEST.guarda_us),
+    '@BEST_IND@': ind(BEST, L),
+    '@BEST_NOTE@': note(BEST, L),
+    '@BEST_PACOTE@': PACOTE,
+    '@BEST48_MS@': `${ms(best48.direto.p50, L)} ms`,
+    '@BEST48_GUARD@': String(best48.guarda_us),
+    '@BEST48_IND@': ind(best48, L),
+    '@RATES125@': list('g125', L),
+    '@G125_LIST@': lst('g125'),
+    '@G0_LIST@': lst('g0'),
+    '@CLIQUES@': String(clq0),
+    '@NPASSOS@': String(VALIDOS.length),
+    '@BEST_XHCI@': String(BEST.xhci || ''),
+    '@BEST_PORTA@': String(BEST.porta ?? ''),
+  };
+}
+
+// Aplica os tokens em todas as strings de um objeto (profundo, no lugar).
+export function inject(obj, L) {
+  const T = tokens(L);
+  const re = /@[A-Z0-9_]+@/g;
+  const fix = (s) => s.replace(re, (t) => { if (!(t in T)) fail(`token desconhecido ${t}`); return T[t]; });
+  const walk = (o) => {
+    if (Array.isArray(o)) { o.forEach((v, i) => { if (typeof v === 'string') o[i] = fix(v); else if (v && typeof v === 'object') walk(v); }); }
+    else if (o && typeof o === 'object') { for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'string') o[k] = fix(v); else if (v && typeof v === 'object') walk(v); } }
+  };
+  walk(obj);
+  return obj;
+}
