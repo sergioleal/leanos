@@ -792,7 +792,7 @@ fn selftest(dir: &str, o: &Opts) {
 /// Se o flag nao pegar, a rodada 2 diz FALHA. Em qualquer caso o proximo boot volta ao `config.txt` (o flag vale uma vez).
 fn tryboot_teste(dir: &str) {
     const EST: &str = "/dados/update/tryboot-estado.txt";
-    let mut sb = [0u8; 1024];
+    let mut sb = [0u8; 2048];
     let em_tryboot = ulib::sysinfo(&mut sb).contains("Tryboot   : sim");
     let mut eb = [0u8; 64];
     let pendente = ulib::read_file(EST, &mut eb).is_some();
@@ -924,11 +924,11 @@ impl updcore::ab::Fs for CartaoFs {
 }
 
 /// (este boot veio em tryboot?, linha de comando do kernel) segundo o sysinfo.
-fn boot_atual() -> (bool, Text<96>) {
-    let mut sb = [0u8; 1024];
+fn boot_atual() -> (bool, Text<512>) {
+    let mut sb = [0u8; 2048];
     let info = ulib::sysinfo(&mut sb);
     let tb = info.contains("Tryboot   : sim");
-    let mut ba = Text::<96>::new();
+    let mut ba = Text::<512>::new();
     if let Some(l) = info.lines().find_map(|l| l.strip_prefix("Bootargs  : ")) {
         ba.push_str(l.trim());
     }

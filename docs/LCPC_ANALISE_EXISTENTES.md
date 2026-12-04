@@ -341,6 +341,21 @@ Regras, fixadas antes de olhar os números desta tabela (mas os dados já existi
 - Fase 3: depende do instrumento, ~30 min por taxa.
 - Boots: as aberturas cobrem a variação de abertura. Variação de boot × abertura foi igual no #0179 (P3); 2 boots extras só se a fase 1 mostrar diferença entre aberturas.
 
+## Adendo pré-registrado (2026-12-04, antes da coleta do #0184)
+
+**Arredondamento da carga:**
+- carga = atraso × chamadas ÷ (Σ quadros ÷ N), com os quadros tirados do histograma `quadros por bloco executado` do passo;
+- a faixa "63+" conta como 63 quadros (limite inferior, porque o histograma para em 63), então a carga dessas linhas é um limite superior;
+- o valor exibido é o arredondamento ao inteiro mais próximo (Python `.0f`).
+- Na linha 192 kHz / S2 / 250 µs: 659 de 25 252 chamadas caíram em "63+", e o valor é 123,88 → 124 µs/mf.
+- Outra fonte de quadros (outra janela, ou "63+" com outro peso) dá ±1 µs. Isso está abaixo do passo da grade e não muda nenhum envelope.
+
+**Relatório do #0184 (rig_lcpc1) com duas variantes de "passo válido":**
+- **A (principal, já no teste.sh):** integridade dos quadros (0 perdidos, erros, underruns; sequência e bit a bit) E 100% dos cliques com retorno pela cadeia.
+- **B (secundária):** só a integridade dos quadros, sem exigir o retorno de todos os cliques. O número de cliques sem retorno é informado por passo.
+- O relatório mostra os envelopes A e B lado a lado. A decisão (S2 dominante / S1 superior / indeciso) usa a variante A; a B mostra quanto do limite vem de clique sem retorno e não de latência ou perda de quadros.
+- No #0182, a variante B sobe o envelope do S1 de 75 para 120 µs/mf a 192 kHz, por causa do passo de 90 µs com 11 de 16 cliques sem retorno e 0 quadros perdidos (dado reproduzido pela Lab, lab commit b1a5d24).
+
 ## O que muda no rig_p2d
 
 O rig_p2d foi liberado antes deste texto: S1/S2 de 60 a 125 µs, 3 repetições, C2, `crit=mf`. À luz desta análise, a proposta é que ele seja a **fase 1 acima** em vez da grade de 60–125 µs por chamada:
