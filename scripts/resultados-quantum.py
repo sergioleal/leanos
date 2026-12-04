@@ -1,4 +1,4 @@
-# Uso (na raiz do repo): python scripts/resultados-quantum.py  -- regenera docs/resultados_quantum.json (schema 1 do site) a partir de out	estes.
+# Uso (na raiz do repo): python scripts/resultados-quantum.py  -- regenera docs/resultados_quantum.json (schema 1 do site) a partir de out/testes.
 # Gera docs/resultados_quantum.json no schema 1 da sessao Website a partir dos resultado.txt do rig (varredura).
 import re, json, io, sys
 def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
@@ -17,7 +17,7 @@ def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
             sem = g(r"sem retorno direto (\d+), pela cadeia (\d+)")
             est = l.strip().split("=> ")[-1].startswith("ESTAVEL") and sem == [0, 0]
             nz = lambda v: v if n > 0 else None
-            regs.append({
+            item = {
                 "id": f"{pacote:04d}-{hz // 1000}-{lead}", "pacote": pacote, "commit": commit, "data": data,
                 "pasta": pastafmt.format(hz=hz), "xhci": "usb0 xhci0@0x1f00200000", "porta": 2,
                 "taxa_hz": hz, "n": N[hz], "guarda_us": lead, "cliques": n,
@@ -26,11 +26,34 @@ def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
                 "erros": e[0], "underruns": e[1], "perdas": e[2], "estavel": est,
                 # confirmado so quando o mesmo ponto (taxa, guarda) ja foi medido estavel em outro pacote; o resto e indicio (17 cliques)
                 "status": "confirmado" if (hz, lead) in repetidos else "indicio",
-            })
+            }
+            if lead == 0:
+                dc = decomp(f"{base}/v{hz}/resultado.txt", lead)
+                if dc:
+                    item["decomposicao"] = dc
+            regs.append(item)
+
+def decomp(path, lead):
+    """Bloco opcional `decomposicao` (p50, us) da linha varre_decomp do passo: [1a], [1b], [2]+[3], [4] e o total da cadeia."""
+    for l in io.open(path, encoding="utf-8", errors="replace"):
+        if not l.startswith(f"INFO varre_decomp: lead {lead} us:"):
+            continue
+        p = lambda tag: int(re.search(re.escape(tag) + r".*?p50 (\d+)", l).group(1))
+        try:
+            return {
+                "espera_bloco_us": p("[1a]"),
+                "software_laco_us": p("[1b]"),
+                "cadeia_escrita_us": p("[2]") + p("[3]"),
+                "escrita_ate_2o_retorno_us": p("[4]"),
+                "total_cadeia_us": p("TOTAL"),
+            }
+        except (AttributeError, ValueError):
+            return None  # sem cliques casados: o bloco fica fora (ausente, nunca 0)
+    return None
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
-varre("out/testes/20261204-080039/rig_192u", 175, "0cb88c1", "2026-12-04", "out\testes\20261204-080039\rig_192u\v{hz}", regs, rep)
+varre("out/testes/20261204-080039/rig_192u", 175, "0cb88c1", "2026-12-04", "out/testes/20261204-080039/rig_192u/v{hz}", regs, rep)
 out = {
     "schema": 1, "gerado": "2026-12-04", "interface": "PreSonus Quantum ES 2",
     "metodo": {
