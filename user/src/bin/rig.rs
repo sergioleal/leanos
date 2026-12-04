@@ -1600,13 +1600,17 @@ fn diag_kernel() -> String {
     ulib::audio_soak_text(18, &mut b).to_string()
 }
 
-/// `rig diag <pasta> [secs=2]`: zera as faixas, espera `secs` com o fluxo parado (sem clique) e grava a linha DIAG.
+/// `rig diag <pasta> [secs=2] [zera]`: espera `secs` e grava a linha DIAG. Sem `zera`, a linha cobre tudo desde a DIAG anterior (no
+/// rig_192u, a abertura do `rig taxa`): as faixas e o PICO por canal incluem os cliques da varredura. Com `zera`, so os `secs` sem clique
+/// (o pico vira o ruido de fundo: no #0175 deu c1=712, 0,0%).
 fn diag_run(out: &str, extra: &[String]) {
     let secs = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(2).clamp(1, 30);
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
-    let _ = diag_kernel();
+    if extra.iter().any(|a| a == "zera") {
+        let _ = diag_kernel();
+    }
     ulib::sleep(secs * 1000);
     res.info("diag", &diag_kernel());
     grava_res(out, &res);

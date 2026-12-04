@@ -2,7 +2,8 @@
 # varredura S1 (rig de usuario, cadeia vazia, sem folgas, sem tela, guarda 1,0 -> 0,125 ms e guarda 0, 4 s por passo) e DIAG depois.
 mkdir $1/t$2
 rig taxa $1/t$2 hz=$2
-ck taxa_$2 "grep '^OK taxa' $1/t$2/resultado.txt"
+# o grep do sh e TEXTO simples (sem ^ nem aspas): o check e "nenhuma linha FALHA no resultado do rig taxa" (arquivo ausente tambem falha)
+ckeq taxa_$2 0 "$(grep -c FALHA $1/t$2/resultado.txt)"
 tinfo taxa_$2 "$(grep 'taxa_ativa:' $1/t$2/resultado.txt)"
 tinfo reinicio_$2 "$(grep 'reinicio:' $1/t$2/resultado.txt)"
 tinfo diag_abertura_$2 "$(grep 'diag_abertura:' $1/t$2/resultado.txt)"
