@@ -34,7 +34,7 @@ uma linha, prova só medida, passos em verbos (ver, entender, fazer, aprofundar)
 outras interfaces; vídeo e robótica.
 
 ## Persona de privacidade (texto fixo, PT e EN)
-- O Pi 500 não tem driver de rede no LeanOS hoje; sem serviços em segundo plano nem telemetria.
+- O Pi 500 tem driver de rede validado (`src/net/rp1_gem.rs`, pacote #0042, plano `rede` 14/14; `update selftest` contra o Worker real no #0165: `UPDATE.md`), usado pelo app `update`; sem serviços em segundo plano nem telemetria.
 - Atualização pela nuvem só em staging/QEMU e não pronta no Pi; o relatório é opt-in e desligado por padrão; nada vai para a nuvem sem a pessoa ligar.
 - Firmware do Pi fechado e não distribuído: não prometer "100% auditável"; o código é aberto (Apache-2.0).
 - Dados (modelos, IRs, gravações) em `/dados` no cartão; a atualização (ainda não pronta) não os toca.

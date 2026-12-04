@@ -102,4 +102,6 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Sem U-Boot/UEFI, nao derivado de Linux/BSD | `PLAN.md` l.4 |
 | `/autostart`, FAT32 + exFAT `/dados` | `docs/RIG.md` §8, `docs/STORE.md` |
 | Tempo de boot | **nao medido** (o site diz isso) |
-| Sem telemetria / nada enviado sem voce ligar | regra do projeto (`docs/PERSONAS.md` l.37, `docs/UPDATE.md` regras); relatorio opt-in desligado |
+| Sem telemetria; o app `update` so baixa (GET do manifesto e dos arquivos assinados, `update selftest` no #0165) | `docs/UPDATE.md` ("Teste na rede real", #0165); `docs/PERSONAS.md` l.37 |
+| Nada seu e enviado sem voce ligar: o report de status do update e opt-in, **desligado por padrao** (so com `report=on`) | `docs/UPDATE.md` l.106, l.124 (o app ainda nao envia nada) e l.181; **regra de projeto + estado do codigo documentado, sem teste de envio** |
+| A nuvem atualiza so o sistema, nunca dados | `docs/UPDATE.md` "Regra: a nuvem atualiza SO o sistema" (lista de permissao em `pkg_publish.py` e `updcore::sistema`); o apply real em `/dados/update` e so staging |

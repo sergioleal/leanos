@@ -406,7 +406,7 @@ Objetivo: o LeanOS reconhecer e usar o seu setup de música, ligado nas portas U
   kernel e ao cartão se um app escolhido declarar `//@ usa: gfx`** (`build.rs`, `sd-stage.ps1`, `sd-install.ps1`).
   App de exemplo `gfxdemo` (menu, tecla 7). `qemu-apps-test.ps1` confere carga, mapeamento e os pixels da
   tela capturada (`scripts/check-gfx-screen.py`).
-- **R2.10 Pilha de rede TCP/IP compartilhada (`/lib/net`)** (2026-11-29, QEMU ok; sem driver no Pi ainda): para
+- **R2.10 Pilha de rede TCP/IP compartilhada (`/lib/net`)** (2026-11-29, QEMU ok; sem driver no Pi na época; o driver foi validado depois no Pi 500, pacote #0042, plano `rede` 14/14, ver `docs/UPDATE.md`): para
   apps que querem rede (por exemplo os de modo gráfico). Biblioteca compartilhada `user/lib/net.rs` (smoltcp sem
   heap: ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS), carregada pelo `shlib` como a `/lib/gfx`: só entra no kernel e no
   cartão se um app escolhido declara `//@ usa: net`. O kernel só fornece a placa crua (syscall `nic`, 30; posse
