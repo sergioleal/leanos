@@ -21,6 +21,47 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## Rodadas longas da guarda 0 (P1, #0176, out/testes/20261204-152450/rig_p1)
+
+**Régua:**
+- mesma régua da tabela do #0175 (rig de usuário, cadeia vazia, tela=0, sem folgas, N = 1 microquadro);
+- mesma Quantum em usb0 xhci0@0x1f00200000 porta 2, kernel normal, 1 boot, `rig taxa` por taxa (ordem 96, 192, 48 kHz);
+- em vez da varredura, uma rodada FIXA de 60 s (`rig vivo ... malha`, 297 cliques) por guarda, e a DIAG logo depois.
+
+| taxa / N | guarda | direto p50 / p99 | cadeia p50 / p99 | acréscimo p50 / p99 | erros / underruns / perdas | cliques perdidos | estável? |
+|---|---|---|---|---|---|---|---|
+| 48 kHz / N=6 | 0 | 1626 / 1731 µs | 1750 / 1875 µs | 124 / 353 µs | 0 / 0 / 0 | 0 | sim |
+| 48 kHz / N=6 | 125 µs | 1627 / 1732 µs | 1750 / 1875 µs | 123 / 352 µs | 0 / 0 / 0 | 0 | sim |
+| 96 kHz / N=12 | 0 | 1398 / 1505 µs | 1500 / 1625 µs | 112 / 341 µs | 0 / 0 / 0 | 0 | sim |
+| 96 kHz / N=12 | 125 µs | 1826 / 1940 µs | 2000 / 2000 µs | 154 / 279 µs | 0 / 0 / 0 | 0 | sim |
+| 192 kHz / N=24 | 0 | 1372 / 1476 µs | 1499 / 1624 µs | 122 / 316 µs | 0 / 0 / 0 | 0 | sim |
+| 192 kHz / N=24 | 125 µs | 1460 / 1565 µs | 1624 / 1626 µs | 149 / 279 µs | 0 / 0 / 0 | 0 | sim |
+
+**Leitura:**
+- **A guarda 0 está confirmada nas três taxas.** Ficou estável em 60 s e 297 cliques, repetindo o #0175 (17 cliques).
+  No JSON, os pontos da guarda 0 e 125 µs viram `confirmado`.
+- **O valor muda em patamares de 125 µs conforme a abertura do fluxo:**
+  - 192k na guarda 0: cadeia 1375 µs no #0175 e 1499 µs aqui (direto 1241 → 1372);
+  - 96k na guarda 125: cadeia 1625 µs no #0175 e 2000 µs aqui.
+  - A estabilidade se repete; o patamar exato não. O menor valor medido continua sendo o do #0175.
+- **Modo tardio:**
+  - na guarda 0, 0 pulos da janela nas três taxas, com fila mínima de 1 pacote;
+  - na guarda 125, 6/12/24 pulos (= N da taxa; ainda não explicado), com fila mínima de 2.
+- **Quadros por pacote IN (DIAG, cerca de 550 mil pacotes por rodada):**
+
+  | Taxa | N (pacotes) | N+1 (pacotes) |
+  |---|---|---|
+  | 48 kHz | 6: 548284 | 7: 75 |
+  | 96 kHz | 12: 550344 | 13: 146 |
+  | 192 kHz | 24: 550052 | 25: 298 |
+
+  - Nenhum N−1 (5/11/23). O OUT espelha o IN.
+  - O N+1 aparece ~1,1/s, 2,1/s e 4,3/s, o que dá ~22 ppm nas três taxas: é a deriva do relógio da Quantum contra o Pi.
+  - O feedback ficou em 6,000/12,000/24,000 (min = média = max, ~8600 leituras); 3 casas decimais não mostram 22 ppm.
+- **Leituras da captura (rig):** ~8% das leituras a 48 kHz pegam pacote PARCIAL (1 a 5 quadros). A 192 kHz a leitura raramente coincide
+  com o pacote. É aí que o bloco variável (S2, P2) pode diferir do fixo: o S2 processa a parte que chegou, o S1 espera fechar N.
+- **Decomposição:** [1a] espera do bloco p50 62–83 µs; software, cadeia e escrita ≤ 1 µs; o resto é [4] (escrita → 2º retorno).
+
 ## Tabela principal (#0175, out\testes\20261204-080039\rig_192u)
 
 Pastas: `v48000`, `v96000`, `v192000` (varredura) e `t*`/`d*` (DIAG). Ordem da rodada: 96k, 192k, 48k.

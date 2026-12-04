@@ -280,7 +280,7 @@
       "underruns": 0,
       "perdas": 0,
       "estavel": true,
-      "status": "indicio",
+      "status": "confirmado",
       "decomposicao": {
         "espera_bloco_us": 62,
         "software_laco_us": 0,
@@ -527,7 +527,7 @@
       "underruns": 0,
       "perdas": 0,
       "estavel": true,
-      "status": "indicio"
+      "status": "confirmado"
     },
     {
       "id": "0175-96-0",
@@ -557,7 +557,7 @@
       "underruns": 0,
       "perdas": 0,
       "estavel": true,
-      "status": "indicio",
+      "status": "confirmado",
       "decomposicao": {
         "espera_bloco_us": 72,
         "software_laco_us": 7,
@@ -834,13 +834,235 @@
       "underruns": 0,
       "perdas": 0,
       "estavel": true,
-      "status": "indicio",
+      "status": "confirmado",
       "decomposicao": {
         "espera_bloco_us": 57,
         "software_laco_us": 0,
         "cadeia_escrita_us": 1,
         "escrita_ate_2o_retorno_us": 1253,
         "total_cadeia_us": 1375
+      }
+    },
+    {
+      "id": "0176-96-0",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1398,
+        "p99": 1505
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p99": 1625
+      },
+      "acrescimo": {
+        "p50": 112,
+        "p99": 341
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1500,
+        "total_cadeia_us": 1500
+      }
+    },
+    {
+      "id": "0176-96-125",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1826,
+        "p99": 1940
+      },
+      "cadeia": {
+        "p50": 2000,
+        "p99": 2000
+      },
+      "acrescimo": {
+        "p50": 154,
+        "p99": 279
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 72,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 1,
+        "escrita_ate_2o_retorno_us": 1878,
+        "total_cadeia_us": 2000
+      }
+    },
+    {
+      "id": "0176-192-0",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1372,
+        "p99": 1476
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p99": 1624
+      },
+      "acrescimo": {
+        "p50": 122,
+        "p99": 316
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 1,
+        "escrita_ate_2o_retorno_us": 1498,
+        "total_cadeia_us": 1499
+      }
+    },
+    {
+      "id": "0176-192-125",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1460,
+        "p99": 1565
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p99": 1626
+      },
+      "acrescimo": {
+        "p50": 149,
+        "p99": 279
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 62,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 1,
+        "escrita_ate_2o_retorno_us": 1502,
+        "total_cadeia_us": 1624
+      }
+    },
+    {
+      "id": "0176-48-0",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "cliques": 297,
+      "direto": {
+        "p50": 1626,
+        "p99": 1731
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875
+      },
+      "acrescimo": {
+        "p50": 124,
+        "p99": 353
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 83,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1749,
+        "total_cadeia_us": 1750
+      }
+    },
+    {
+      "id": "0176-48-125",
+      "pacote": 176,
+      "commit": "cf6eb81",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-152450/rig_p1/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "cliques": 297,
+      "direto": {
+        "p50": 1627,
+        "p99": 1732
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p99": 1875
+      },
+      "acrescimo": {
+        "p50": 123,
+        "p99": 352
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "confirmado",
+      "decomposicao": {
+        "espera_bloco_us": 83,
+        "software_laco_us": 0,
+        "cadeia_escrita_us": 0,
+        "escrita_ate_2o_retorno_us": 1749,
+        "total_cadeia_us": 1750
       }
     }
   ]

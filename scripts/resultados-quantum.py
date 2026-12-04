@@ -50,10 +50,72 @@ def decomp(path, lead):
         except (AttributeError, ValueError):
             return None  # sem cliques casados: o bloco fica fora (ausente, nunca 0)
     return None
+def vivo(base, pacote, commit, data, regs):
+    """Rodadas longas do P1 (`rig vivo ... malha`, 60 s): g<guarda>_<Hz>/resultado.txt e a DIAG em dg<guarda>_<Hz>."""
+    N = {48000: 6, 96000: 12, 192000: 24}
+    for hz in (96000, 192000, 48000):
+        for gu in (0, 125):
+            nome = f"g{gu}_{hz}"
+            try:
+                t = io.open(f"{base}/{nome}/resultado.txt", encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            dg = io.open(f"{base}/d{nome}/resultado.txt", encoding="utf-8", errors="replace").read()
+            m = lambda pat, txt=t: [int(x) for x in re.search(pat, txt).groups()]
+            d = m(r"malha_direto:.*? n (\d+) min \d+ p50 (\d+) p99 (\d+)")
+            c = m(r"malha_cadeia:.*? n (\d+) min \d+ p50 (\d+) p99 (\d+)")
+            a = m(r"malha_acrescimo:.*? n \d+ min \d+ p50 (\d+) p99 (\d+)")
+            perdas = m(r"malha_tabela:.*?perdas=(\d+)")[0]
+            eu = m(r"erros (\d+) \(ultimo codigo \d+\), underruns (\d+)", dg)
+            perdidos = m(r"cliques perdidos: (\d+) no retorno direto, (\d+) pela cadeia") if "cliques perdidos:" in t else [0, 0]
+            n = c[0]
+            est = "RESULTADO rig OK" in t and perdas == 0 and eu == [0, 0] and perdidos == [0, 0] and "OK malha_sem_perda_clique" in t
+            item = {
+                "id": f"{pacote:04d}-{hz // 1000}-{gu}", "pacote": pacote, "commit": commit, "data": data,
+                "pasta": f"{base}/{nome}", "xhci": "usb0 xhci0@0x1f00200000", "porta": 2,
+                "taxa_hz": hz, "n": N[hz], "guarda_us": gu, "cliques": n,
+                "direto": {"p50": d[1], "p99": d[2]}, "cadeia": {"p50": c[1], "p99": c[2]},
+                "acrescimo": {"p50": a[0], "p99": a[1]},
+                "erros": eu[0], "underruns": eu[1], "perdas": perdas, "estavel": est, "status": "indicio",
+            }
+            l = re.search(r"INFO malha_decomposicao:.*", t)
+            if l:
+                dc = decomp_linha(l.group(0))
+                if dc:
+                    item["decomposicao"] = dc
+            regs.append(item)
+
+def decomp_linha(l):
+    p = lambda tag: int(re.search(re.escape(tag) + r".*?p50 (\d+)", l).group(1))
+    try:
+        return {
+            "espera_bloco_us": p("[1a]"),
+            "software_laco_us": p("[1b]"),
+            "cadeia_escrita_us": p("[2]") + p("[3]"),
+            "escrita_ate_2o_retorno_us": p("[4]"),
+            "total_cadeia_us": p("TOTAL"),
+        }
+    except (AttributeError, ValueError):
+        return None
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
 varre("out/testes/20261204-080039/rig_192u", 175, "0cb88c1", "2026-12-04", "out/testes/20261204-080039/rig_192u/v{hz}", regs, rep)
+# P1 (#0176): rodadas longas de 60 s (297 cliques) na guarda 0 e 125 us
+vivo("out/testes/20261204-152450/rig_p1", 176, "cf6eb81", "2026-12-04", regs)
+# confirmado: ponto (taxa, guarda) estavel em DOIS pacotes, ou numa rodada longa (>= 250 cliques) estavel; senao indicio
+from collections import defaultdict
+pac = defaultdict(set)
+for r in regs:
+    if r["estavel"]:
+        pac[(r["taxa_hz"], r["guarda_us"])].add(r["pacote"])
+for r in regs:
+    k = (r["taxa_hz"], r["guarda_us"])
+    if not r["estavel"]:
+        continue
+    if k in rep or len(pac[k]) >= 2 or r["cliques"] >= 250:
+        r["status"] = "confirmado"
 out = {
     "schema": 1, "gerado": "2026-12-04", "interface": "PreSonus Quantum ES 2",
     "metodo": {
