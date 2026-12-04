@@ -63,6 +63,23 @@ fn clock_tag(tag: u32, id: u32, rate: u32) -> Option<u32> {
     Some(b.0[6])
 }
 
+const TAG_SET_REBOOT_FLAGS: u32 = 0x0003_8064;
+
+/// Liga o flag `tryboot` (`flags` = 1) para o PROXIMO reinicio: o firmware do Pi 5/500 le `tryboot.txt` no lugar do
+/// `config.txt` (docs/UPDATE.md, A/B). O flag vale uma vez so e some num corte de energia. Retorna se o firmware aceitou.
+pub fn set_reboot_flags(flags: u32) -> bool {
+    let mut b = Buffer([0; 64]);
+    let m = &mut b.0;
+    m[0] = 8 * 4;
+    m[1] = REQUEST;
+    m[2] = TAG_SET_REBOOT_FLAGS;
+    m[3] = 4;
+    m[4] = 0;
+    m[5] = flags;
+    m[6] = TAG_END;
+    call(&mut b, CHANNEL_PROPERTY) && b.0[4] & 0x8000_0000 != 0
+}
+
 const TAG_GET_BOARD_MAC: u32 = 0x0001_0003;
 
 /// Endereço MAC (Ethernet) da placa, como o firmware o conhece (o mesmo do Linux).

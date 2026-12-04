@@ -297,6 +297,12 @@ pub fn reboot() -> ! {
     loop {}
 }
 
+/// Reinicia com o flag `tryboot` (o firmware le `tryboot.txt` no proximo boot; docs/UPDATE.md).
+pub fn reboot_tryboot() -> ! {
+    syscall(sys::REBOOT, 2, 0);
+    loop {}
+}
+
 pub fn poweroff() -> ! {
     syscall(sys::REBOOT, 1, 0);
     loop {}

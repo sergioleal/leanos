@@ -159,6 +159,20 @@ do cartão **não** é tocada) e confere: arquivos gravados com SHA-256, `pronto
 (`latencia_por_get`: conexão / 1º byte / corpo) e da verificação Ed25519 (`manifesto_gets`). Plano: `sdcard\planos\update.txt`
 (`update url=... grava limite=120`). O QEMU virt não tem disco, então esse caminho só se valida no Pi.
 
+### Etapa 2a da fase 3: prova inofensiva do `tryboot` (`update tryboot-teste`)
+Aprovação do usuário (2026-12-04) para a fase 3 inteira, com a regra nova no `CLAUDE.md`. Mecanismo (fontes: documentação do
+`config.txt` do Raspberry Pi e o tag de mailbox `0x00038064` SET_REBOOT_FLAGS): com o flag `tryboot` ligado o firmware do Pi 5/500
+lê **`tryboot.txt` em vez de `config.txt`** (e o filtro `[tryboot]` fica ativo); o flag vale **um boot só** e some num corte de
+energia. O kernel agora liga o flag (`drivers::mailbox::set_reboot_flags`, `SYS_REBOOT` modo 2, `ulib::reboot_tryboot()`) e sabe se o
+boot atual veio em tryboot (`/chosen/bootloader/tryboot` do device tree; linha `Tryboot   :` do `sysinfo`).
+Prova **sem risco** (mesmo kernel): rodada 1 grava `/tryboot.txt` = cópia do `config.txt` + comentário e reinicia com o flag; rodada
+2 (`source /testes.sh` de novo) confere `Tryboot: sim`, apaga o `/tryboot.txt`. Se o flag não pegar, a rodada 2 diz `FALHA`.
+Sessão `update_tryboot` (último item do plano `update`). **Ainda não** troca kernel nem mexe no `config.txt`.
+Desenho da etapa 2b (só depois da 2a passar no Pi): `leanos-novo.img` + `tryboot.txt` apontando para ele; o kernel novo, ao subir
+com tryboot e achar `pendente.txt`, confirma e só então instala `bin/`/`lib/` (por manifesto assinado, escrita em arquivo temporário +
+rename) e promove `leanos-novo.img`→`leanos.img` (guardando `leanos-ant.img`); sem confirmar (travou/cortou a energia) o boot normal
+usa o `config.txt` antigo, intacto. Risco residual documentado: queda de energia exatamente durante a promoção.
+
 ### O que falta para a fase 3
 1. `update apply` real com `stage=/dados/update` no Pi (valida gravação no exFAT, retomada, `pronto.txt`, `ultimo.txt` e o `ultimo_update` do relatório, C-01), com pacote de teste sem modelos.
 2. Medir a vazão por fase (acima) e, se preciso, keep-alive/blocos maiores.

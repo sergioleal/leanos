@@ -51,6 +51,13 @@ try {
     }
     if ($serial -match 'FALHA (?!relatorio)' -or $serial -match 'panic') { Write-Host '  FALHA no selftest'; $bad++ }
 
+    # prova do tryboot (A/B): no QEMU virt nao ha FAT nem DADOS, entao a rodada 1 tem de falhar LIMPO, sem reiniciar
+    Write-Host '== tryboot-teste (sem disco)'
+    & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features demo_update_tryboot -Net -Seconds 25 | Out-Null
+    $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
+    if ($serial.Contains('[tryboot-teste] RESULTADO update_tryboot FALHA')) { Write-Host '  ok     falha limpa sem disco' } else { Write-Host '  FALTA  falha limpa do tryboot-teste sem disco'; $bad++ }
+    if ($serial -match 'reiniciando|tryboot: flag' -or $serial -match 'panic') { Write-Host '  FALHA  reiniciou ou panic'; $bad++ }
+
     # manifesto adulterado: troca o commit; a assinatura nao pode bater
     $m = Join-Path $www 'latest\manifest.txt'
     [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($m) -replace 'commit teste1', 'commit hackeado'))

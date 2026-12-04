@@ -290,6 +290,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             console::set_fg(0xFF, 0xD0, 0x60);
             crate::println!("\n[kernel] {}...", if a[0] == 1 { "desligando" } else { "reiniciando" });
             timer::delay_us(300_000);
+            if a[0] == 2 {
+                // modo 2 = reiniciar com o flag tryboot (A/B do update): o firmware le tryboot.txt neste proximo boot
+                crate::println!("[kernel] tryboot: {}", if crate::drivers::mailbox::set_reboot_flags(1) { "flag ligado" } else { "o firmware recusou o flag" });
+            }
             if a[0] == 1 { crate::board::poweroff() } else { crate::board::reboot() }
         }
         SYS_SYSINFO => f.x[0] = copy_out(f, sysinfo_text().as_bytes(), a[0], a[1]),
@@ -517,7 +521,7 @@ fn sysinfo_text() -> String {
     alloc::format!(
         "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
          RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
-         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\n",
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\n",
         board::NAME,
         arch::cpu_name(),
         smp::online(),
@@ -532,6 +536,7 @@ fn sysinfo_text() -> String {
         drivers::usb::keyboard_count(),
         fs::resumo(),
         firmware_health(),
+        if mm::memmap::tryboot() { "sim (este boot leu tryboot.txt)" } else { "nao" },
     )
 }
 

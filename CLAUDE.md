@@ -12,6 +12,12 @@
 - **O único código que grava no cartão é `scripts\sd-install.ps1`**, que sincroniza `out\sdroot` com
   o cartão (copia só o que mudou, remove de `bin\` o que saiu, preserva o Linux). Nada de
   `Copy-Item`/`robocopy`/observador gravando direto em `D:`.
+- **Exceção aprovada pelo usuário (2026-12-04, fase 3 do `docs/UPDATE.md`): o app `update` rodando NO Pi pode gravar a
+  partição FAT**, e só ele, só a partir de um staging **completo e verificado** (assinatura Ed25519 do manifesto + SHA-256 de
+  cada arquivo), só arquivos de sistema da allowlist, com A/B (`tryboot`) e volta automática: o cartão nunca pode ficar sem
+  boot (o kernel/`config.txt` antigo só é trocado depois de o novo confirmar). No PC continua valendo: só o `sd-install.ps1`
+  grava (nada de `Copy-Item`/`robocopy`), e **a sessão nunca grava, zera nem ejeta o cartão**: monta o pacote em `out\sdroot`, avisa
+  a gestora com o procedimento exato **antes** de qualquer teste que mexa na FAT do Pi, e o usuário grava e roda.
 - `sd-stage.ps1` e `sd-install.ps1` usam um mutex (`Global\LeanOSSdroot`): duas sessões não montam a
   imagem nem gravam ao mesmo tempo.
 - **Antes de rodar `sd-install.ps1` no cartão real, pergunte ao usuário** (e use `-DryRun` para

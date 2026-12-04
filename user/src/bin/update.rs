@@ -780,6 +780,82 @@ fn selftest(dir: &str, o: &Opts) {
     ulib::fs::write(p2.as_str(), info_txt.as_str().as_bytes());
 }
 
+/// `update tryboot-teste <pasta>`: prova INOFENSIVA do mecanismo A/B (docs/UPDATE.md, fase 3, etapa 2a), em duas rodadas.
+/// Rodada 1: grava `/tryboot.txt` (copia do `/config.txt`: MESMO kernel, nada muda) e reinicia com o flag tryboot.
+/// Rodada 2 (depois do reinicio): confere que o firmware subiu em tryboot, apaga o `/tryboot.txt` e fecha o resultado.
+/// Se o flag nao pegar, a rodada 2 diz FALHA. Em qualquer caso o proximo boot volta ao `config.txt` (o flag vale uma vez).
+fn tryboot_teste(dir: &str) {
+    const EST: &str = "/dados/update/tryboot-estado.txt";
+    let mut sb = [0u8; 1024];
+    let em_tryboot = ulib::sysinfo(&mut sb).contains("Tryboot   : sim");
+    let mut eb = [0u8; 64];
+    let pendente = ulib::read_file(EST, &mut eb).is_some();
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let mut reiniciar = false;
+    if em_tryboot {
+        if !pendente {
+            r.info("tryboot", format_args!("este boot veio em tryboot sem teste pendente (limpando o que sobrou)"));
+        }
+        ulib::fs::remove("/tryboot.txt");
+        ulib::fs::remove(EST);
+        r.ok("tryboot_flag", format_args!("o firmware subiu com o flag tryboot (Tryboot: sim no sysinfo; /chosen/bootloader/tryboot)"));
+        let mut t = [0u8; 8];
+        if ulib::read_file("/tryboot.txt", &mut t).is_none() {
+            r.ok("tryboot_txt_removido", format_args!("/tryboot.txt apagado: o proximo boot volta ao config.txt"));
+        } else {
+            r.falha("tryboot_txt_removido", format_args!("nao consegui apagar /tryboot.txt"));
+        }
+        r.info("proximo_boot", format_args!("o flag vale uma vez; um novo reinicio usa o config.txt"));
+    } else if pendente {
+        ulib::fs::remove("/tryboot.txt");
+        ulib::fs::remove(EST);
+        r.falha("tryboot_flag", format_args!("reiniciei com o flag e este boot NAO veio em tryboot (firmware ignorou o flag, o tag do mailbox falhou ou o reinicio o apagou); /tryboot.txt removido"));
+    } else {
+        static mut CFG: [u8; 4096] = [0; 4096];
+        #[allow(static_mut_refs)]
+        let cfg = unsafe { &mut CFG };
+        match ulib::read_file("/config.txt", &mut cfg[..4000]) {
+            None => r.falha("config_txt", format_args!("nao consegui ler /config.txt da FAT")),
+            Some(n) => {
+                let mut tb = Text::<4300>::new();
+                let _ = write!(tb, "{}
+# tryboot-teste do update: copia do config.txt (mesmo kernel; nada muda)
+", core::str::from_utf8(&cfg[..n]).unwrap_or(""));
+                ulib::fs::remove("/tryboot.txt");
+                ulib::fs::mkdir("/dados/update");
+                let gravou = ulib::fs::write("/tryboot.txt", tb.as_str().as_bytes());
+                let mut rb = [0u8; 8];
+                if gravou && ulib::read_file("/tryboot.txt", &mut rb).is_some() {
+                    r.ok("tryboot_txt_gravado", format_args!("/tryboot.txt ({} bytes) = config.txt + comentario; mesmo kernel", tb.as_str().len()));
+                    if ulib::fs::write(EST, b"fase1
+") {
+                        r.manual("reinicio", format_args!("reiniciando em 5 s com o flag tryboot; depois rode `source /testes.sh` de novo (fase 2 confere o resultado)"));
+                        reiniciar = true;
+                    } else {
+                        ulib::fs::remove("/tryboot.txt");
+                        r.falha("estado", format_args!("nao consegui gravar o estado em /dados/update (DADOS montada?); nao reiniciei"));
+                    }
+                } else {
+                    ulib::fs::remove("/tryboot.txt");
+                    r.falha("tryboot_txt_gravado", format_args!("nao consegui gravar /tryboot.txt na FAT"));
+                }
+            }
+        }
+    }
+    let veredito = if r.falha > 0 { "FALHA" } else if reiniciar { "PARCIAL" } else { "OK" };
+    let mut out = Text::<1200>::new();
+    let _ = write!(out, "RESULTADO update_tryboot {veredito} {}/{}
+{}", r.ok, r.ok + r.falha, r.corpo.as_str());
+    println!("[tryboot-teste] RESULTADO update_tryboot {veredito} {}/{}", r.ok, r.ok + r.falha);
+    ulib::fs::mkdir(dir);
+    let p = path(format_args!("{dir}/resultado.txt"));
+    ulib::fs::write(p.as_str(), out.as_str().as_bytes());
+    if reiniciar {
+        ulib::sleep(5000);
+        ulib::reboot_tryboot();
+    }
+}
+
 fn main() {
     let args_all = ulib::args();
     // `nota=` leva o resto da linha (texto livre da pessoa)
@@ -812,7 +888,11 @@ fn main() {
         }
         return;
     }
-    let selftest_dir = if cmd == "selftest" { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    let selftest_dir = if cmd == "selftest" || cmd == "tryboot-teste" { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    if cmd == "tryboot-teste" {
+        tryboot_teste(selftest_dir.unwrap_or("/dados/testes/update_tryboot"));
+        return;
+    }
     if cmd != "check" && cmd != "apply" && cmd != "selftest" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update]");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");

@@ -2,6 +2,14 @@
 //! Vem do device tree (nós /memory, /reserved-memory e o bloco /memreserve/).
 
 use crate::board;
+use core::sync::atomic::{AtomicBool, Ordering};
+
+/// O firmware subiu com o flag `tryboot` (propriedade `tryboot` de `/chosen/bootloader` no device tree): este boot leu o
+/// `tryboot.txt` em vez do `config.txt` (docs/UPDATE.md).
+static TRYBOOT: AtomicBool = AtomicBool::new(false);
+pub fn tryboot() -> bool {
+    TRYBOOT.load(Ordering::Relaxed)
+}
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Region {
@@ -77,6 +85,9 @@ pub fn build(dtb: usize, framebuffer: Option<(usize, usize)>) -> MemoryMap {
     match fdt {
         Some(fdt) => {
             map.from_dtb = true;
+            if let Some(p) = fdt.find_node("/chosen/bootloader").and_then(|n| n.property("tryboot")) {
+                TRYBOOT.store(p.as_usize().unwrap_or(1) != 0, Ordering::Relaxed);
+            }
             map.model = Some(fdt.root().model());
             map.reserved.push(Region::new(dtb, fdt.total_size()));
             for r in fdt.memory().regions() {
