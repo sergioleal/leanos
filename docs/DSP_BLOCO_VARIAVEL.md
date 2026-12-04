@@ -19,11 +19,11 @@ O que se quer eliminar:
 
 | Taxa | N possíveis |
 |---|---|
-| 44,1 kHz | 5 ou 6 |
+| 44,1 kHz (fora do escopo, §6) | 5 ou 6 |
 | 48 kHz | 5, 6 ou 7 |
-| 88,2 kHz | 11 ou 12 |
+| 88,2 kHz (fora do escopo, §6) | 11 ou 12 |
 | 96 kHz | 11, 12 ou 13 |
-| 176,4 kHz | 22 ou 23 |
+| 176,4 kHz (fora do escopo, §6) | 22 ou 23 |
 | 192 kHz | 23, 24 ou 25 |
 
 - É preciso identificar os tamanhos EFETIVOS que a Quantum manda.
@@ -82,10 +82,9 @@ Ordem das rodadas:
 
 (S3 e S4, com plugin de ganho unitário, saíram do escopo por decisão do usuário.)
 
-## 6. Taxas fracionárias
-Depois de validar o principal, rodar 44,1, 88,2 e 176,4 kHz, que não têm N inteiro por microquadro.
-
-Pergunta: o bloco variável elimina a acumulação artificial que vem de formar blocos fixos?
+## 6. Taxas fracionárias: fora do escopo por decisão do usuário (2026-12-04)
+"Sem taxas fracionárias": 44,1, 88,2 e 176,4 kHz saíram da campanha do bloco variável. Não há pacote, código nem análise para elas.
+A campanha fica em 48, 96 e 192 kHz.
 
 ## 7. Compatibilidade (adiada: só depois da cadeia vazia)
 **Componentes a cobrir:**
@@ -149,7 +148,7 @@ Não presumir que as amostras do pacote de captura sejam as que o próximo pacot
 
 ## 11. Hipóteses
 - **H1:** o bloco variável dá latência menor.
-- **H2:** há benefício em 44,1, 88,2 e 176,4 kHz.
+- **H2:** (fora do escopo: era o benefício em 44,1, 88,2 e 176,4 kHz; ver o §6.)
 - **H3:** há menos acúmulo nas filas se a entrada e a saída estiverem sincronizadas.
 - **H4:** a eficiência computacional pode variar (NEON).
 - **H5:** o bloco variável pode permitir reduzir as margens temporais (precisa ser demonstrado).
