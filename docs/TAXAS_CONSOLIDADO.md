@@ -21,6 +21,95 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## P2 consolidado: S1 (bloco fixo) × S2 (bloco variável), #0178, out/testes/20261204-160332/rig_p2
+
+**Conclusão:**
+- O ganho do S2 é QUANTIZADO: em cada par, o p50 da cadeia cai 125 µs ou não cai nada, nunca um valor intermediário.
+  Nos 18 pares válidos, 13 caem 125 µs e 5 ficam iguais.
+- Os "−125 µs nas 6 combinações" do `ab.txt` vêm de agregar comportamentos diferentes:
+  - o resumo incluiu o 1º passo (aquecimento);
+  - a 48 kHz guarda 0 o S2 alterna entre dois patamares.
+- **Correção do report anterior:** "a 48 kHz guarda 0 o S2 não ganha" está errado.
+  - O p50 da cadeia cai 125 µs em 2 de 3 pares.
+  - O p99 e o máximo caem 125 µs em 3 de 3 pares.
+- **192 kHz guarda 0:** o acréscimo cai 94–136 µs em 3 de 3 pares. Mesmo assim, o total da cadeia fica igual em 2 de 3 pares, porque o direto do mesmo passo subiu 100–126 µs.
+- Classificação: **indício** (1 boot, 1 abertura por taxa, 27 cliques por passo).
+
+**O que rodou:**
+- pacote #0178, commit b2a9602;
+- Quantum ES 2 em usb0 xhci0@0x1f00200000, porta 2;
+- 1 boot, 1 `rig taxa` por taxa;
+- cadeia vazia, sem folgas;
+- A/B na mesma abertura: S1, S2, S1, S2…, 4 pares de 6,4 s, 27 cliques por passo.
+
+**Passo de aquecimento:** o 1º passo de cada A/B (sempre S1) herda a fila do início.
+- Fica de +750 a +1000 µs acima dos outros passos.
+- Tem anel máximo de 1125 µs e `fila_pcm` média de 410–590 µs.
+- Ficou FORA das tabelas abaixo (par 1 excluído).
+- **Defeito do roteiro:** o S1 vinha sempre primeiro. O próximo A/B alterna a ordem e descarta um passo de aquecimento.
+
+**S2 − S1 por par** (pares 2, 3 e 4; µs; 27 cliques por passo, 6,4 s por passo; p50 = mediana dos 27 cliques do passo):
+
+| Taxa kHz | N quadros (bloco µs) | Guarda µs | Cadeia p50 | Cadeia p99 (= máx) | Acréscimo p50 | Direto p50 | Acúmulo máx na entrada S1 → S2 |
+|---|---|---|---|---|---|---|---|
+| 48 | 6 (125) | 0 | −125, −124, 0 | −125, −125, −125 | −125, −165, +40 | −21, +20, −41 | 250 → 145 |
+| 96 | 12 (125) | 0 | −2, −125, −124 | −125, −125, −125 | −3, −106, −123 | 0, −20, −2 | 250 → 135 |
+| 192 | 24 (125) | 0 | −125, 0, 0 | −1, −2, +1 | −136, −94, −111 | +17, +100, +126 | 244 → 130 |
+| 48 | 6 (125) | 125 | −124, −125, −125 | −125, −126, −124 | −102, −104, −145 | −1, −20, +20 | 250 → 145 |
+| 96 | 12 (125) | 125 | −1, −124, −124 | −125, −125, −125 | −10, −33, −20 | +10, +11, −11 | 239–250 → 135 |
+| 192 | 24 (125) | 125 | −125, −124, −124 | 0, −124, −125 | −141, −125, −97 | +22, +5, −26 | 244 → 125–130 |
+
+**Mediana das diferenças pareadas × diferença das medianas:**
+- Sem o par 1, as duas coincidem (±20 µs) em todas as combinações.
+- Com o par 1 elas se separam. Por exemplo, a cadeia p50 a 192 kHz guarda 0 dá −62 µs (mediana das diferenças) contra −125 µs (diferença das medianas).
+- A mediana de 3 ou 4 valores que só podem ser 0 ou −125 não descreve o efeito. O que descreve é a contagem de pares (13 de 18).
+
+**Mecanismo (indício):**
+- **Acúmulo na entrada:** o S1 deixa juntar até 2 blocos (244–250 µs); o S2, até um pouco mais de 1 bloco (125–145 µs). Vale em 24 de 24 pares.
+- **Onde aparece a diferença:** os 125 µs aparecem na parte [4] da decomposição (escrita → 2º retorno), não na [1a] (espera do bloco).
+  - A escrita do S2 sai dezenas de µs antes, e às vezes isso basta para pegar uma oportunidade de saída mais cedo.
+  - **Hipótese:** o resultado (0 ou −125) depende de onde a escrita cai em relação ao prazo do microquadro de saída. Isso é o assunto das etapas (5) e (6).
+- **[1a] (S2 − S1, p50):**
+
+  | Taxa kHz | Guarda 0 µs | Guarda 125 µs |
+  |---|---|---|
+  | 48 | 0 | 0 |
+  | 96 | −10 | −41 |
+  | 192 | −32 | −11 |
+
+- **Leituras parciais da captura** (do total de leituras):
+
+  | Taxa kHz | Leituras parciais |
+  |---|---|
+  | 48 | 6–7% |
+  | 96 | 53–58% |
+  | 192 | 93–95% |
+
+  A 48 kHz quase toda leitura é um pacote inteiro: S1 e S2 escrevem quase no mesmo instante, e o desfecho fica por conta da fase da abertura.
+
+**Integridade (só contagens; continuidade e conteúdo NÃO medidos):**
+- **S2:** quadros processados = quadros lidos em 24 de 24 passos.
+- **S1:** deixa 0–3 quadros (menos que N) esperando o próximo bloco. É o esperado.
+- **Quadros por passo:** entre 0,9998 e 1,0001 × (6,4 s × taxa).
+- **Pacotes N+1:** de 0 a 9 leituras de N+1 por passo, executadas como bloco de N+1.
+- **Contadores:** erros, underruns, perdas e violações = 0; 27 de 27 cliques em todos os passos.
+- **DIAG:**
+  - os pacotes IN trazem só N e N+1;
+  - o feedback ficou em exatamente 6, 12 e 24,000 amostras por microquadro.
+
+**O que estes dados NÃO dão:**
+- **Percentis:** com 27 cliques, o p99 é o máximo e o p99,9 não é estimável.
+  - Não há distribuição completa por clique, só p50/p95/p99/máx.
+  - O jitter é só o "pior dentro do patamar".
+- **Ordem do roteiro:** o par 1 é sempre aquecimento do S1, então S1 × S2 nunca foi medido em ordem trocada.
+- **Contadores de atraso:** não há LATE_JUMPS nem atrasos em pacote já concluído (`late_done`) por passo.
+  - A DIAG só cobre a última rodada.
+  - O `late_done` não existia no #0178.
+- **Sequência das amostras:** não dá para verificar continuidade, duplicação, inversão nem enchimento; só há contagens.
+- **Instantes:** não há T0–T10, nem o microquadro de saída usado, nem a margem até o prazo do controlador.
+- **Filas:** a ocupação só tem mín/média/máx no instante da escrita, sem distribuição.
+- **Variação entre aberturas e boots:** fora do escopo deste pacote (é o P3).
+
 ## Rodadas longas da guarda 0 (P1, #0176, out/testes/20261204-152450/rig_p1)
 
 **Conclusão:** a guarda 0 ficou estável nas três taxas (48, 96 e 192 kHz), em rodadas de 60 s, sem erro, underrun, perda ou clique

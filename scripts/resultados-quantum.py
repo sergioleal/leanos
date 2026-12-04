@@ -98,6 +98,34 @@ def decomp_linha(l):
     except (AttributeError, ValueError):
         return None
 
+def ab_bloco(base, pacote, commit, data):
+    """P2 (#0178): A/B S1 (bloco fixo) x S2 (bloco variavel) na mesma abertura, um registro por passo.
+    Fica FORA de `medidas` (o site usa `medidas` para o destaque e a tabela por taxa; o A/B e outra regua: 6,4 s por passo).
+    `aquecimento` = 1o passo do A/B (sempre S1, herda a fila do inicio): nao entra em comparacao nenhuma."""
+    N = {48000: 6, 96000: 12, 192000: 24}
+    out = []
+    for gu in (0, 125):
+        for hz in (48000, 96000, 192000):
+            steps = [l for l in io.open(f"{base}/g{gu}_{hz}/resultado.txt", encoding="utf-8", errors="replace") if l.startswith("INFO varre: lead")]
+            for i, l in enumerate(steps):
+                g = lambda p: [int(x) for x in re.search(p, l).groups()]
+                d = g(r"direto min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) max (\d+)")
+                c = g(r"pela cadeia min (\d+) p50 (\d+) p95 (\d+) p99 (\d+) p99,9 (\d+) max (\d+)")
+                a = g(r"acrescimo p50 (-?\d+) p99 (-?\d+)")
+                e = g(r"erros \+(\d+) underruns \+(\d+) perdas (\d+)")
+                out.append({
+                    "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/g{gu}_{hz}",
+                    "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "taxa_hz": hz, "n": N[hz], "guarda_us": gu,
+                    "par": i // 2 + 1, "bloco": "var" if "bloco var" in l else "fixo", "aquecimento": i == 0,
+                    "cliques": g(r"cliques (\d+)")[0], "duracao_s": 6.4,
+                    "direto": {"p50": d[1], "p95": d[2], "p99": d[3], "max": d[4]},
+                    "cadeia": {"p50": c[1], "p95": c[2], "p99": c[3], "max": c[5]},
+                    "acrescimo": {"p50": a[0], "p99": a[1]},
+                    "erros": e[0], "underruns": e[1], "perdas": e[2],
+                    "estavel": l.strip().split("=> ")[-1].startswith("ESTAVEL"), "status": "indicio",
+                })
+    return out
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -123,6 +151,7 @@ out = {
         "loopback": "saida principal 1 -> entrada 1", "bloco": "1 microquadro USB (125 us)", "usb": "2.0 high-speed",
     },
     "medidas": regs,
+    "ab_bloco": ab_bloco("out/testes/20261204-160332/rig_p2", 178, "b2a9602", "2026-12-04"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

@@ -1065,5 +1065,1783 @@
         "total_cadeia_us": 1750
       }
     }
+  ],
+  "ab_bloco": [
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2564,
+        "p95": 2627,
+        "p99": 2648,
+        "max": 2648
+      },
+      "cadeia": {
+        "p50": 2626,
+        "p95": 2751,
+        "p99": 2751,
+        "max": 2751
+      },
+      "acrescimo": {
+        "p50": 103,
+        "p99": 312
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1586,
+        "p95": 1648,
+        "p99": 1648,
+        "max": 1648
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 163,
+        "p99": 206
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1627,
+        "p95": 1731,
+        "p99": 1752,
+        "max": 1752
+      },
+      "cadeia": {
+        "p50": 1750,
+        "p95": 1875,
+        "p99": 1875,
+        "max": 1875
+      },
+      "acrescimo": {
+        "p50": 143,
+        "p99": 331
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1606,
+        "p95": 1648,
+        "p99": 1648,
+        "max": 1648
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 18,
+        "p99": 206
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1585,
+        "p95": 1731,
+        "p99": 1731,
+        "max": 1731
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1875,
+        "p99": 1875,
+        "max": 1875
+      },
+      "acrescimo": {
+        "p50": 184,
+        "p99": 331
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1605,
+        "p95": 1648,
+        "p99": 1648,
+        "max": 1648
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 19,
+        "p99": 207
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1627,
+        "p95": 1711,
+        "p99": 1752,
+        "max": 1752
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1875,
+        "p99": 1875,
+        "max": 1875
+      },
+      "acrescimo": {
+        "p50": 123,
+        "p99": 310
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1586,
+        "p95": 1648,
+        "p99": 1648,
+        "max": 1648
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 163,
+        "p99": 206
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2033,
+        "p95": 2106,
+        "p99": 2115,
+        "max": 2115
+      },
+      "cadeia": {
+        "p50": 2125,
+        "p95": 2250,
+        "p99": 2250,
+        "max": 2250
+      },
+      "acrescimo": {
+        "p50": 122,
+        "p99": 330
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1222,
+        "p95": 1263,
+        "p99": 1273,
+        "max": 1273
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1375,
+        "p99": 1376,
+        "max": 1376
+      },
+      "acrescimo": {
+        "p50": 27,
+        "p99": 216
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1201,
+        "p95": 1273,
+        "p99": 1294,
+        "max": 1294
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p95": 1500,
+        "p99": 1500,
+        "max": 1500
+      },
+      "acrescimo": {
+        "p50": 175,
+        "p99": 330
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1201,
+        "p95": 1263,
+        "p99": 1273,
+        "max": 1273
+      },
+      "cadeia": {
+        "p50": 1373,
+        "p95": 1375,
+        "p99": 1375,
+        "max": 1375
+      },
+      "acrescimo": {
+        "p50": 172,
+        "p99": 206
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1231,
+        "p95": 1346,
+        "p99": 1356,
+        "max": 1356
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p95": 1500,
+        "p99": 1500,
+        "max": 1500
+      },
+      "acrescimo": {
+        "p50": 145,
+        "p99": 341
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1211,
+        "p95": 1252,
+        "p99": 1263,
+        "max": 1263
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1375,
+        "p99": 1375,
+        "max": 1375
+      },
+      "acrescimo": {
+        "p50": 39,
+        "p99": 217
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1232,
+        "p95": 1273,
+        "p99": 1274,
+        "max": 1274
+      },
+      "cadeia": {
+        "p50": 1374,
+        "p95": 1500,
+        "p99": 1500,
+        "max": 1500
+      },
+      "acrescimo": {
+        "p50": 144,
+        "p99": 342
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1230,
+        "p95": 1273,
+        "p99": 1273,
+        "max": 1273
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1375,
+        "p99": 1375,
+        "max": 1375
+      },
+      "acrescimo": {
+        "p50": 21,
+        "p99": 217
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2034,
+        "p95": 2121,
+        "p99": 2142,
+        "max": 2142
+      },
+      "cadeia": {
+        "p50": 2125,
+        "p95": 2250,
+        "p99": 2250,
+        "max": 2250
+      },
+      "acrescimo": {
+        "p50": 100,
+        "p99": 293
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1107,
+        "p95": 1148,
+        "p99": 1241,
+        "max": 1241
+      },
+      "cadeia": {
+        "p50": 1125,
+        "p95": 1250,
+        "p99": 1250,
+        "max": 1250
+      },
+      "acrescimo": {
+        "p50": 18,
+        "p99": 216
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1080,
+        "p95": 1215,
+        "p99": 1231,
+        "max": 1231
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1250,
+        "p99": 1251,
+        "max": 1251
+      },
+      "acrescimo": {
+        "p50": 164,
+        "p99": 237
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1097,
+        "p95": 1122,
+        "p99": 1123,
+        "max": 1123
+      },
+      "cadeia": {
+        "p50": 1125,
+        "p95": 1126,
+        "p99": 1250,
+        "max": 1250
+      },
+      "acrescimo": {
+        "p50": 28,
+        "p99": 249
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1241,
+        "p95": 1403,
+        "p99": 1444,
+        "max": 1444
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p95": 1500,
+        "p99": 1501,
+        "max": 1501
+      },
+      "acrescimo": {
+        "p50": 117,
+        "p99": 315
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1341,
+        "p95": 1373,
+        "p99": 1377,
+        "max": 1377
+      },
+      "cadeia": {
+        "p50": 1375,
+        "p95": 1376,
+        "p99": 1499,
+        "max": 1499
+      },
+      "acrescimo": {
+        "p50": 23,
+        "p99": 175
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1127,
+        "p95": 1205,
+        "p99": 1262,
+        "max": 1262
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1374,
+        "p99": 1375,
+        "max": 1375
+      },
+      "acrescimo": {
+        "p50": 118,
+        "p99": 326
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g0_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 0,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1253,
+        "p95": 1373,
+        "p99": 1378,
+        "max": 1378
+      },
+      "cadeia": {
+        "p50": 1250,
+        "p95": 1375,
+        "p99": 1376,
+        "max": 1376
+      },
+      "acrescimo": {
+        "p50": 7,
+        "p99": 43
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2523,
+        "p95": 2586,
+        "p99": 2587,
+        "max": 2587
+      },
+      "cadeia": {
+        "p50": 2624,
+        "p95": 2749,
+        "p99": 2749,
+        "max": 2749
+      },
+      "acrescimo": {
+        "p50": 102,
+        "p99": 268
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1835,
+        "p95": 1877,
+        "p99": 1878,
+        "max": 1878
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p95": 2000,
+        "p99": 2000,
+        "max": 2000
+      },
+      "acrescimo": {
+        "p50": 39,
+        "p99": 228
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1836,
+        "p95": 1960,
+        "p99": 1981,
+        "max": 1981
+      },
+      "cadeia": {
+        "p50": 1999,
+        "p95": 2124,
+        "p99": 2125,
+        "max": 2125
+      },
+      "acrescimo": {
+        "p50": 142,
+        "p99": 269
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1835,
+        "p95": 1857,
+        "p99": 1878,
+        "max": 1878
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p95": 2000,
+        "p99": 2000,
+        "max": 2000
+      },
+      "acrescimo": {
+        "p50": 40,
+        "p99": 228
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1835,
+        "p95": 1960,
+        "p99": 1981,
+        "max": 1981
+      },
+      "cadeia": {
+        "p50": 2000,
+        "p95": 2001,
+        "p99": 2126,
+        "max": 2126
+      },
+      "acrescimo": {
+        "p50": 163,
+        "p99": 271
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1815,
+        "p95": 1876,
+        "p99": 1877,
+        "max": 1877
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p95": 2000,
+        "p99": 2000,
+        "max": 2000
+      },
+      "acrescimo": {
+        "p50": 59,
+        "p99": 227
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1815,
+        "p95": 1960,
+        "p99": 1960,
+        "max": 1960
+      },
+      "cadeia": {
+        "p50": 2000,
+        "p95": 2000,
+        "p99": 2124,
+        "max": 2124
+      },
+      "acrescimo": {
+        "p50": 185,
+        "p99": 248
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_48000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 48000,
+      "n": 6,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1835,
+        "p95": 1877,
+        "p99": 1877,
+        "max": 1877
+      },
+      "cadeia": {
+        "p50": 1875,
+        "p95": 2000,
+        "p99": 2000,
+        "max": 2000
+      },
+      "acrescimo": {
+        "p50": 40,
+        "p99": 227
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2231,
+        "p95": 2294,
+        "p99": 2304,
+        "max": 2304
+      },
+      "cadeia": {
+        "p50": 2375,
+        "p95": 2375,
+        "p99": 2375,
+        "max": 2375
+      },
+      "acrescimo": {
+        "p50": 141,
+        "p99": 279
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1502,
+        "p95": 1575,
+        "p99": 1575,
+        "max": 1575
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 123,
+        "p99": 154
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1533,
+        "p95": 1669,
+        "p99": 1679,
+        "max": 1679
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 92,
+        "p99": 290
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1543,
+        "p95": 1585,
+        "p99": 1587,
+        "max": 1587
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 82,
+        "p99": 155
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1512,
+        "p95": 1669,
+        "p99": 1679,
+        "max": 1679
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 134,
+        "p99": 290
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1523,
+        "p95": 1576,
+        "p99": 1576,
+        "max": 1576
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 101,
+        "p99": 155
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1513,
+        "p95": 1659,
+        "p99": 1689,
+        "max": 1689
+      },
+      "cadeia": {
+        "p50": 1749,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 142,
+        "p99": 290
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_96000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 96000,
+      "n": 12,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1502,
+        "p95": 1576,
+        "p99": 1576,
+        "max": 1576
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 122,
+        "p99": 155
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "fixo",
+      "aquecimento": true,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 2216,
+        "p95": 2283,
+        "p99": 2305,
+        "max": 2305
+      },
+      "cadeia": {
+        "p50": 2375,
+        "p95": 2375,
+        "p99": 2376,
+        "max": 2376
+      },
+      "acrescimo": {
+        "p50": 159,
+        "p99": 268
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 1,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1461,
+        "p95": 1482,
+        "p99": 1488,
+        "max": 1488
+      },
+      "cadeia": {
+        "p50": 1499,
+        "p95": 1500,
+        "p99": 1501,
+        "max": 1501
+      },
+      "acrescimo": {
+        "p50": 38,
+        "p99": 134
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1455,
+        "p95": 1590,
+        "p99": 1606,
+        "max": 1606
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 164,
+        "p99": 238
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 2,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1477,
+        "p95": 1498,
+        "p99": 1503,
+        "max": 1503
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p95": 1625,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 23,
+        "p99": 196
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1482,
+        "p95": 1528,
+        "p99": 1570,
+        "max": 1570
+      },
+      "cadeia": {
+        "p50": 1625,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 139,
+        "p99": 227
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 3,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1487,
+        "p95": 1550,
+        "p99": 1627,
+        "max": 1627
+      },
+      "cadeia": {
+        "p50": 1501,
+        "p95": 1626,
+        "p99": 1626,
+        "max": 1626
+      },
+      "acrescimo": {
+        "p50": 14,
+        "p99": 196
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "fixo",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1502,
+        "p95": 1616,
+        "p99": 1637,
+        "max": 1637
+      },
+      "cadeia": {
+        "p50": 1624,
+        "p95": 1750,
+        "p99": 1750,
+        "max": 1750
+      },
+      "acrescimo": {
+        "p50": 122,
+        "p99": 342
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    },
+    {
+      "pacote": 178,
+      "commit": "b2a9602",
+      "data": "2026-12-04",
+      "pasta": "out/testes/20261204-160332/rig_p2/g125_192000",
+      "xhci": "usb0 xhci0@0x1f00200000",
+      "porta": 2,
+      "taxa_hz": 192000,
+      "n": 24,
+      "guarda_us": 125,
+      "par": 4,
+      "bloco": "var",
+      "aquecimento": false,
+      "cliques": 27,
+      "duracao_s": 6.4,
+      "direto": {
+        "p50": 1476,
+        "p95": 1503,
+        "p99": 1503,
+        "max": 1503
+      },
+      "cadeia": {
+        "p50": 1500,
+        "p95": 1624,
+        "p99": 1625,
+        "max": 1625
+      },
+      "acrescimo": {
+        "p50": 25,
+        "p99": 216
+      },
+      "erros": 0,
+      "underruns": 0,
+      "perdas": 0,
+      "estavel": true,
+      "status": "indicio"
+    }
   ]
 }

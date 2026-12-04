@@ -198,6 +198,14 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
 - O `ulib::capture::read` não marca fronteira de pacote. O S2 processa "o que chegou desde a última leitura". Para ter o pacote exato, a
   captura precisaria devolver os tamanhos de pacote, o que é código novo no kernel.
 
+## P2 no Pi (#0178): resultado
+
+Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2 consolidado"). Resumo (indício):
+- o S2 reduz a cadeia em 0 ou 125 µs por par (quantizado no microquadro), em 13 de 18 pares válidos;
+- o acúmulo máximo na entrada cai de 244–250 µs (S1) para 125–145 µs (S2) em 24 de 24 pares;
+- o S2 processou exatamente os quadros lidos em 24 de 24 passos; continuidade e conteúdo das amostras ainda não medidos;
+- o 1º passo de cada A/B (sempre S1) é aquecimento e não entra na comparação.
+
 ## P2: o que foi implementado (2026-12-04, validado só no QEMU)
 
 **No rig (`user/src/bin/rig.rs`):**
