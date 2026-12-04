@@ -459,6 +459,8 @@ struct Stats {
     pacote: u32,
     arquivos: u32,
     baixados: u32,
+    /// ja estavam no staging (retomada) e conferiram pelo SHA-256: nao precisaram baixar
+    reusados: u32,
     bytes: u64,
     ms: u64,
     novos: u32,
@@ -471,7 +473,7 @@ struct Stats {
     corpo_ms: u64,
     verif_ms: u64,
 }
-static mut STATS: Stats = Stats { dns_ms: 0, manifesto_ms: 0, pacote: 0, arquivos: 0, baixados: 0, bytes: 0, ms: 0, novos: 0, alterados: 0, iguais: 0, gets: 0, conn_ms: 0, ttfb_ms: 0, corpo_ms: 0, verif_ms: 0 };
+static mut STATS: Stats = Stats { dns_ms: 0, manifesto_ms: 0, pacote: 0, arquivos: 0, baixados: 0, reusados: 0, bytes: 0, ms: 0, novos: 0, alterados: 0, iguais: 0, gets: 0, conn_ms: 0, ttfb_ms: 0, corpo_ms: 0, verif_ms: 0 };
 #[allow(static_mut_refs)]
 fn stats() -> &'static mut Stats {
     unsafe { &mut STATS }
@@ -513,11 +515,13 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     }
     let t0 = uptime_ms();
     let mut baixados = 0u32;
+    let mut reusados = 0u32;
     let mut bytes_baixados = 0u64;
     let p = plan(&m, |e| {
         let hx = fmt_hash(&e.sha);
         let dest = path(format_args!("{}/{}", blobs.as_str(), hx.as_str()));
         if grava && local_hash(dest.as_str(), e.size) == Some(e.sha) {
+            reusados += 1;
             return Ok(()); // ja baixado antes (retomada)
         }
         let mut w = if grava {
@@ -561,6 +565,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     {
         let st = stats();
         st.baixados = baixados;
+        st.reusados = reusados;
         st.bytes = bytes_baixados;
         st.ms = uptime_ms() - t0;
         st.novos = p.new as u32;
@@ -721,10 +726,11 @@ fn selftest(dir: &str, o: &Opts) {
         match run_net("apply", &og, &mut net) {
             Ok(()) => {
                 let st = *stats();
-                if st.baixados == st.arquivos && st.baixados > 0 {
-                    r.ok("apply_real", format_args!("{} arquivos / {} bytes gravados no staging em {} ms", st.baixados, st.bytes, st.ms));
+                // staging de uma rodada anterior (2o `source /testes.sh`) conta como reaproveitado, nao como falha
+                if st.baixados + st.reusados == st.arquivos && st.arquivos > 0 {
+                    r.ok("apply_real", format_args!("{} arquivos no staging ({} baixados, {} reaproveitados da rodada anterior, {} bytes) em {} ms", st.arquivos, st.baixados, st.reusados, st.bytes, st.ms));
                 } else {
-                    r.falha("apply_real", format_args!("baixou {} de {} arquivos", st.baixados, st.arquivos));
+                    r.falha("apply_real", format_args!("baixou {} e reaproveitou {} de {} arquivos", st.baixados, st.reusados, st.arquivos));
                 }
                 let mut b = [0u8; 64];
                 let pr = path(format_args!("{}/pronto.txt", o.stage));
