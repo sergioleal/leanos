@@ -119,6 +119,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | 90 reaberturas + 10 boots: 4-5 patamares de 125 us; boot = reabertura; fase nao separa (indicio, #0179) | TAXAS_CONSOLIDADO.md "P4 e P3 consolidados"; JSON aberturas (3a3dbe7) |
 | 6 rodadas de 60 s, 297 cliques, 0 erros/underruns/perdas (#0179) | TAXAS_CONSOLIDADO.md "P4"; JSON medidas |
 | S1 sem perda a 120 us de atraso/bloco e com perda a 125 us (3 taxas); S2 sem perda ate 250 us; hipotese: orcamento ~120 us no S1; janela 10/1,8/21 us do S2 NAO publicada (criterio do rig, H2) (#0182) | TAXAS_CONSOLIDADO.md "P2c"; JSON atraso_sintetico_p2c (ade6633) |
+| LCPC fase 1 (#0184): 66/66 passos validos S1 e S2, carga 0-120 us/mf, 192 kHz; patamar carga 0 S1 1375 x S2 1125/1500/1250; pares -250:4, -125:13, 0:10, +125:6 (33); hipotese: limite 1250 us atendido pelo S2 em 2/3 aberturas e pelo S1 em 0/3; so 83 de 251 passos rodaram | TAXAS_CONSOLIDADO.md "LCPC fase 1"; JSON lcpc1 (c9585ba) |
 | Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
 
