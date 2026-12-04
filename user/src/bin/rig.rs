@@ -89,6 +89,9 @@ static HOST: lops::HostApi = lops::HostApi { abi: lops::ABI_VERSION, alloc: h_al
 static BLK: AtomicUsize = AtomicUsize::new(64);
 /// `block=N` na linha de comando: troca o bloco do pacote (para testar tamanhos diferentes sem editar o rig.txt).
 static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+/// `tela=0|1`: desenhar a tela do rig DENTRO do laco de audio (a cada 500 ms). A tela para o laco por ms (QEMU: 4-9 ms; a 1a e a maior) e o maior
+/// desses atrasos fica PARA SEMPRE na fila de saida (docs/RIG.md 13.10). 2 = padrao (o app desenha; o `rig vivo` nao desenha).
+static TELA: AtomicUsize = AtomicUsize::new(2);
 /// `cadeia=vazia|ganho` (campanha de frequencia/bloco, docs/RIG.md 13.7): 0 = cadeia do pacote; 1 = S1 cadeia vazia (so a copia do bloco, sem ganho nem EQ);
 /// 2 = S2 ganho unitario (um unico estagio de ganho 1.0, sem EQ).
 static CADEIA: AtomicUsize = AtomicUsize::new(0);
@@ -879,7 +882,9 @@ impl App for Rig {
         WD_WHERE.store(20, Ordering::Relaxed);
         self.midi_poll();
         WD_WHERE.store(21, Ordering::Relaxed);
-        self.draw();
+        if TELA.load(Ordering::Relaxed) != 0 {
+            self.draw();
+        }
         WD_WHERE.store(22, Ordering::Relaxed);
         true
     }
@@ -2527,6 +2532,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         ulib::audio_soak_ctl(12, 1); // o motor do kernel le a captura por um cursor proprio (o rig segue lendo pelo dele)
         ulib::audio_soak_ctl(0, 200); // um clique a cada 200 ms
     }
+    if TELA.load(Ordering::Relaxed) == 2 {
+        TELA.store(0, Ordering::Relaxed); // o `rig vivo` mede o audio: sem tela no laco, salvo `tela=1`
+    }
+    // aquecimento: a 1a volta paga custos de primeira vez (QEMU: ~3 ms) que virariam degrau; ela roda ANTES do dreno
+    let aq = ticks();
+    rig.on_tick();
+    let aquece_us = (ticks() - aq) * 1_000_000 / tick_freq().max(1);
     rig.drena_entrada();
     let mut qb = vec![0u8; 256];
     let _ = ulib::audio_soak_text(15, &mut qb); // zera a sonda da fila de saida
@@ -2536,8 +2548,17 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
     WD_PHASE.store(3, Ordering::Relaxed);
     let trava = extra.iter().any(|a| a == "trava=teste"); // so para testar o vigia: o laco prende depois de 3 s
+    // maiores voltas do laco (sonda do degrau: quanto tempo o rig ficou sem ler a captura, e quando)
+    let fq = tick_freq().max(1);
+    let mut voltas: Vec<(u64, u64)> = Vec::new(); // (us desde o inicio, duracao us)
+    let tk0 = ticks();
     while ulib::uptime_ms() - t0 < secs * 1000 {
+        let va = ticks();
         rig.on_tick();
+        let dv = (ticks() - va) * 1_000_000 / fq;
+        if dv > 700 && voltas.len() < 24 {
+            voltas.push(((va - tk0) * 1_000_000 / fq, dv));
+        }
         if trava && ulib::uptime_ms() - t0 > 3000 {
             loop {
                 core::hint::spin_loop();
@@ -2553,6 +2574,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     }
     WD_PHASE.store(4, Ordering::Relaxed);
     let fila_saida = ulib::audio_soak_text(15, &mut qb).to_string();
+    let tela_txt = format!(
+        "{}; volta de aquecimento antes do dreno {} us",
+        if TELA.load(Ordering::Relaxed) != 0 { "tela no laco: SIM (tela=1)" } else { "tela no laco: nao (tela=0, padrao do vivo)" },
+        aquece_us
+    );
+    let voltas_txt: Vec<String> = voltas.iter().map(|&(t, d)| format!("{} ms: {} us", t / 1000, d)).collect();
     let mut pares = String::new();
     if malha {
         ulib::audio_soak_ctl(1, 0);
@@ -2604,6 +2631,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     {
         // cada degrau e um atraso do laco (a captura acumulou, os blocos sairam de uma vez) que fica para sempre na fila PCM: a latencia so sobe
         let dg: Vec<String> = degraus.iter().map(|&(t, q)| format!("{} ms: {} us", t, q as u64 * 1_000_000 / 48_000)).collect();
+        res.info(
+            "laco_voltas_longas",
+            &format!(
+                "{tela_txt}; voltas do laco do rig acima de 700 us (uma volta normal = 0,5 ms de leitura + MIDI [+ tela a cada 500 ms]; instante desde o inicio -> duracao; o rig nao leu a captura nesse tempo): {}",
+                if voltas_txt.is_empty() { String::from("nenhuma") } else { voltas_txt.join("; ") }
+            ),
+        );
         res.info(
             "acumulo_degraus",
             &format!(
@@ -4189,6 +4223,8 @@ fn main() {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("tela=") {
+            TELA.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("dreno=") {
             DRENO.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("fila=") {
