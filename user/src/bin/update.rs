@@ -1364,6 +1364,20 @@ fn ab_include_teste(dir: &str) {
     }
 }
 
+/// Registra no relatorio o estado do `/config.txt` do cartao (tamanho, 4 bytes do SHA-256, quantas linhas `include`). O teste NAO regrava o
+/// config.txt (FAT sem troca atomica: um corte entre apagar e criar deixaria o cartao sem boot); o original volta com o proximo pacote do PC.
+fn registra_config(r: &mut Rel, quando: &str) {
+    use updcore::ab::Fs;
+    let sz = ulib::fs::stat("/config.txt").map(|s| s.0).unwrap_or(0);
+    let h = local_hash("/config.txt", sz);
+    let mut buf = [0u8; 4096];
+    let inc = CartaoFs.ler("/config.txt", &mut buf).and_then(|n| core::str::from_utf8(&buf[..n]).ok().map(|t| t.lines().filter(|l| l.trim_start().starts_with("include ")).count())).unwrap_or(0);
+    match h {
+        Some(h) => r.info("config_txt", format_args!("{quando}: {sz} bytes, sha256 {:02x}{:02x}{:02x}{:02x}.., {inc} linha(s) include (o original e este sem a linha `include slot.txt`)", h[0], h[1], h[2], h[3])),
+        None => r.info("config_txt", format_args!("{quando}: nao consegui ler /config.txt")),
+    }
+}
+
 /// `update ab-ciclo <pasta>` (5 rodadas, `source /testes.sh` depois de cada reinicio): ciclo COMPLETO do A/B com o MESMO kernel nos
 /// dois slots (A -> B -> A), usando as funcoes reais de `updcore::ab` e o `ab-boot` do kernel. Pre-requisito: `config.txt` do cartao
 /// com `include slot.txt` (pacote gravado pelo PC) e `ab-include-teste` OK. Se qualquer rodada falhar, volta ao slot A.
@@ -1394,6 +1408,7 @@ fn ab_ciclo(dir: &str) {
         0 => {
             ulib::fs::remove("/dados/update/update_ab_ciclo.log");
             let mut cfg = [0u8; 4096];
+            registra_config(&mut r, "no inicio (alterado pelo pacote)");
             let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
             if !cfg_ok {
                 bad(&mut r, "config_include", format_args!("o config.txt do cartao nao tem `include slot.txt` (grave o pacote com o novo config.txt pelo PC)"));
@@ -1460,6 +1475,9 @@ fn ab_ciclo(dir: &str) {
         }
     }
     let falhou = r.falha > 0;
+    if falhou || reboot.is_none() {
+        registra_config(&mut r, "no fim");
+    }
     if falhou {
         // volta ao estado de partida: slot A ativo, sem restos
         for f in ["/tryboot.txt", "/pendente.txt", "/slot.txt", EST] {
