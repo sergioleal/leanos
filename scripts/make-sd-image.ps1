@@ -156,6 +156,8 @@ $rootTaken = New-Object 'System.Collections.Generic.HashSet[string]'
 . (Join-Path $PSScriptRoot 'programs.ps1')
 foreach ($prog in Get-ProgramNames) {
     $path = Join-Path $UserDir $prog
+    # Com layout do estudio (LEANOS_DECK_DIR) so os apps das teclas sao compilados: o resto fica de fora do cartao simulado.
+    if (-not (Test-Path $path) -and $env:LEANOS_DECK_DIR) { continue }
     if (-not (Test-Path $path)) { throw "programa nao encontrado: $path (rode scripts\build.ps1 antes)" }
     $data = [IO.File]::ReadAllBytes($path)
     $c = Write-File $data
