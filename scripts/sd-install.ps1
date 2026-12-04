@@ -49,6 +49,11 @@ foreach ($req in 'config.txt', 'leanos.img', 'bin\home') {
     if (-not (Test-Path (Join-Path $src $req))) { throw "imagem local incompleta: falta $req (rode sd-stage.ps1 -Build)" }
 }
 if ((Get-Item (Join-Path $src 'leanos.img')).Length -eq 0) { throw 'leanos.img da imagem local esta vazio' }
+# A/B do update (docs/UPDATE.md, fase 3): com /pendente.txt o Pi esta no meio de uma troca de kernel (tryboot). Gravar agora
+# poderia sobrescrever o slot em teste ou apagar o tryboot.txt; avisa e NAO grava. Ligue o Pi, deixe o update terminar e tente de novo.
+if (Test-Path (Join-Path $d 'pendente.txt')) {
+    throw "ha uma atualizacao A/B pendente no cartao ($d" + "pendente.txt): ligue o Pi, deixe o update confirmar ou voltar, e rode de novo. Nada foi gravado."
+}
 $free = (Get-PSDrive $Drive.Substring(0, 1)).Free
 $need = (Get-ChildItem $src -Recurse -File | Measure-Object Length -Sum).Sum
 if ($null -ne $free -and $free -lt $need) { throw "espaco insuficiente no cartao ($free livres, ate $need necessarios)" }
@@ -128,6 +133,13 @@ foreach ($old in Get-ChildItem (Join-Path $d 'lib') -File -ErrorAction SilentlyC
 }
 if (-not $DryRun -and (Test-Path (Join-Path $d 'lib')) -and -not (Get-ChildItem (Join-Path $d 'lib') -ErrorAction SilentlyContinue)) {
     Remove-Item (Join-Path $d 'lib') -Force   # nenhuma biblioteca em uso: some a pasta
+}
+# Estado do A/B do update e restos de testes na RAIZ do cartao que NAO estao na imagem local: slot.txt (um slot B ativo esconderia o
+# leanos.img que acabamos de gravar), slot-a/b.txt, tryboot.txt, o kernel do slot B e o /autostart que um teste deixou. So chega aqui
+# se NAO ha pendente.txt (verificado antes de copiar). slot.txt sai DEPOIS do leanos.img e do config.txt novos.
+foreach ($est in 'slot.txt', 'slot-a.txt', 'slot-b.txt', 'tryboot.txt', 'leanos-b.img', 'autostart') {
+    $p = Join-Path $d $est
+    if ((Test-Path $p) -and -not (Test-Path (Join-Path $src $est))) { $removed++; Write-Host "  remove   $est (estado do A/B / resto de teste)"; if (-not $DryRun) { Remove-Item $p -Force } }
 }
 # STATE (maiusculas) e o estado antigo, de antes de o sistema distinguir a caixa: o kernel agora usa /state.
 foreach ($legacy in 'rustos.img', 'DECK', 'STATE') {
