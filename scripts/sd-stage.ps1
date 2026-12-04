@@ -12,7 +12,7 @@
 #                                                 (o plano da campanha de audio fica intacto)
 #
 # Pode abrir out\sdroot no Explorer para conferir o que vai para o cartao.
-param([switch]$Build, [switch]$Rig, [switch]$BootRig, [string]$Plano = '')
+param([switch]$Build, [switch]$Rig, [switch]$BootRig, [string]$Plano = '', [switch]$SemLayout)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $root 'out\sdroot'
@@ -24,8 +24,35 @@ try {
 
 # Layout do estudio D6 (exportado por sd-run -Step stage): APPS.TXT decide quais programas vao ao
 # kernel e ao cartao; o menu sai do LAYOUT.TXT, embutido no leanos.img. Sem a pasta, vale tudo.
+# O DECK e gerado (fora do git): um worktree limpo nao o tem. Ordem: (1) exporta de novo do estudio D6
+# (C:\tmp\d6\exportar-leanos.py le d6-layout.json, nao precisa do estudio aberto); (2) senao o DECK do checkout
+# principal; (3) senao FALHA: nunca monta um pacote GENERICO (todos os apps, menu padrao) sem que se peca -SemLayout.
 $deckDir = Join-Path $root 'sdcard\files\DECK'
+$deckOrigem = ''
+$exportador = 'C:\tmp\d6\exportar-leanos.py'
+if (Test-Path $exportador) {
+    & python $exportador --out $deckDir
+    if ($LASTEXITCODE -ne 0) { throw 'exportar-leanos.py falhou (layout do estudio D6 nao exportado)' }
+    $deckOrigem = 'estudio D6 (exportado agora)'
+} else {
+    $comum = (& git -C $root rev-parse --git-common-dir 2>$null)
+    $principal = if ($comum) { Split-Path -Parent (Resolve-Path (Join-Path $root $comum)).Path } else { '' }
+    $deckPrincipal = if ($principal) { Join-Path $principal 'sdcard\files\DECK' } else { '' }
+    if ($deckPrincipal -and (Test-Path (Join-Path $deckPrincipal 'LAYOUT.TXT')) -and ($deckPrincipal -ne $deckDir)) {
+        if (Test-Path $deckDir) { Remove-Item $deckDir -Recurse -Force }
+        New-Item -ItemType Directory -Force $deckDir | Out-Null
+        Copy-Item (Join-Path $deckPrincipal '*') $deckDir -Force
+        $deckOrigem = 'copia do checkout principal (' + $principal + ')'
+    } elseif (Test-Path (Join-Path $deckDir 'LAYOUT.TXT')) {
+        $deckOrigem = 'sdcard\files\DECK local (pode estar velho)'
+    }
+}
+if ($SemLayout) { Remove-Item $deckDir -Recurse -Force -ErrorAction SilentlyContinue; $deckOrigem = '' }
 $useDeck = Test-Path (Join-Path $deckDir 'LAYOUT.TXT')
+if (-not $useDeck -and -not $SemLayout) {
+    throw 'sem layout do estudio D6 (sdcard\files\DECK nao existe aqui nem no checkout principal e C:\tmp\d6\exportar-leanos.py nao foi achado): o pacote sairia GENERICO (todos os apps, menu padrao). Corrija o acesso ao estudio ou use -SemLayout de proposito.'
+}
+if ($useDeck) { Write-Host ('Layout do estudio D6: ' + $deckOrigem) } else { Write-Host '*** ATENCAO: pacote GENERICO (-SemLayout): todos os apps e menu padrao ***' }
 if ($useDeck -and -not $Build) { Write-Host 'AVISO: ha layout do estudio, mas sem -Build o leanos.img atual nao o reflete.' }
 
 # Apps dos testes do plano (apps.txt por sessao): entram em APPS.TXT mesmo fora das teclas do Menu, antes do build (o kernel filtra por ele).
@@ -157,6 +184,7 @@ Set-Content (Join-Path $stage 'pacote.txt') @(
     "pacote #$($pkgId.Substring(1))",
     "montado: $(Get-Date -Format 'yyyy-MM-dd HH:mm')",
     "commit: $commit$dirty",
+    ("layout: " + $(if ($useDeck) { 'estudio D6 (LAYOUT.TXT ' + (Get-FileHash (Join-Path $deckDir 'LAYOUT.TXT') -Algorithm SHA256).Hash.ToLower().Substring(0, 8) + ')' } else { 'GENERICO (todos os apps, menu padrao)' })),
     ("apps: " + (($apps | ForEach-Object { $_.ToLower() }) -join ', '))
 ) -Encoding ascii
 $lines = @("# imagem local do cartao LeanOS - commit $commit$dirty - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")

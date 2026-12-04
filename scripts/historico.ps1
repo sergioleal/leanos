@@ -74,7 +74,7 @@ function Write-PackageHistory([string]$Root, [string]$Stage, [string]$Id, [strin
     [void]$t.AppendLine("## $nid - montado $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
     [void]$t.AppendLine("- commit: $commit ($dirty)")
     [void]$t.AppendLine("- apps ($($Apps.Count)): " + ($Apps -join ', '))
-    [void]$t.AppendLine('- layout do estudio D6: ' + $(if ($UseDeck) { 'sim (so os apps das teclas foram embutidos)' } else { 'nao (todos os apps)' }))
+    [void]$t.AppendLine('- layout do estudio D6: ' + $(if ($UseDeck) { 'sim (so os apps das teclas foram embutidos)' } else { 'NAO - pacote GENERICO (todos os apps, menu padrao)' }))
     [void]$t.AppendLine(("- leanos.img: {0:N0} bytes (hash {1}); pacote: {2} arquivos, {3:N0} bytes" -f [int64]$img[0], $img[1], $cur.Count, $total))
     if ($prevId) {
         $pn = '#' + $prevId.Substring(1)
