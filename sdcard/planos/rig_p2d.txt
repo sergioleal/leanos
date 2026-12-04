@@ -1,0 +1,4 @@
+# Pacote rig_p2d (sd-stage.ps1 -Build -Plano rig_p2d): decide H1-H4 do #0182 (TAXAS_CONSOLIDADO, secao P2c): criterio do microquadro,
+# atrasos finos no S2, S1 perto da quebra (subindo e descendo) e atraso proporcional aos quadros. ~30 min. Cabo Main 1 -> entrada 1,
+# ganho 0 dB, volume baixo, sem guitarra. Quantum na posicao 3, posicao 1 vazia.
+rig_p2d limite=2100

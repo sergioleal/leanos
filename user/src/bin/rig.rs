@@ -117,6 +117,12 @@ const VMAX: usize = 512;
 /// contador (spin_loop, sem syscall, sem desligar interrupcoes, so no nucleo do audio) dentro do `process_block`, entao entra no custo
 /// medido por bloco (histograma e violacoes) e no [T5-T4] do traco. Custo FIXO por chamada (no S2 a chamada pode juntar mais de um pacote).
 static ATRASO_NS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// `atraso_por=quadro` (P2d, H3 do #0182): o atraso vale por MICROQUADRO e cada chamada espera atraso x n / N (custo proporcional aos
+/// quadros, como uma cadeia real); sem a opcao o atraso e fixo por chamada.
+static ATRASO_PROP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// `crit=mf` (P2d, H2 do #0182): o passo so e instavel por violacao do MICROQUADRO (custo > max(n, N) / taxa). A violacao antiga
+/// (custo > n / taxa) segue contada e informada, mas no S2 ela dispara em chamadas de 1 quadro (10,4 us a 96 kHz).
+static CRIT_MF: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 /// Quadros por bloco EXECUTADO no laco (indice = quadros, 63 = 63 ou mais), desde o dreno: a distribuicao dos blocos do DSP (item 10).
 static BL_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomic::AtomicU64::new(0) }; 64];
 
@@ -623,6 +629,9 @@ struct Rig {
     /// Custo por bloco (histograma de 0,25 us) e blocos que estouraram a janela do bloco (violacao de deadline).
     hist: Hist,
     viol: u64,
+    /// das `viol`, as de chamadas com menos de N quadros; e as chamadas acima da janela do microquadro (max(n, N) / taxa)
+    viol_curta: u64,
+    viol_mf: u64,
     pre_peak: f32,
     /// Amostras de saida acima de 0 dBFS (|x| > 1, ANTES do corte duro de `to_i24`) e total de amostras: o `vivo` as informa (`vivo_clip`).
     clip: u64,
@@ -705,6 +714,8 @@ impl Rig {
             open_k0: 0,
             hist: Hist::new(),
             viol: 0,
+            viol_curta: 0,
+            viol_mf: 0,
             pre_peak: 0.0,
             clip: 0,
             out_samples: 0,
@@ -889,6 +900,7 @@ impl Rig {
         let n = x.len();
         let atr = ATRASO_NS.load(Ordering::Relaxed);
         if atr > 0 {
+            let atr = if ATRASO_PROP.load(Ordering::Relaxed) { atr.saturating_mul(n as u64) / (blk().max(1) as u64) } else { atr };
             let alvo = atr.saturating_mul(self.f) / 1_000_000_000;
             while ticks().wrapping_sub(t0) < alvo {
                 core::hint::spin_loop();
@@ -923,6 +935,12 @@ impl Rig {
         self.hist.add(dt, self.f);
         if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
             self.viol += 1;
+            if n < blk() {
+                self.viol_curta += 1;
+            }
+        }
+        if dt.saturating_mul(hz() as u64) > (n.max(blk()) as u64).saturating_mul(self.f) {
+            self.viol_mf += 1;
         }
     }
 
@@ -3032,7 +3050,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let atrasos: Vec<u64> = extra
         .iter()
         .find_map(|a| a.strip_prefix("atrasos="))
-        .map(|v| v.split(',').filter_map(|x| x.trim().parse::<u64>().ok()).map(|u| u * 1000).collect())
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).map(|u| (u.clamp(0.0, 10_000.0) * 1000.0) as u64).collect())
         .unwrap_or_default();
     let refino_n = if atrasos.is_empty() { 0 } else { get("refino=", 3).min(8) as usize };
     let modos: Vec<usize> = if ab { vec![0, 1] } else { vec![BLOCO.load(Ordering::Relaxed).min(1)] };
@@ -3123,6 +3141,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         rig.lost_out = 0;
         rig.hist = Hist::new();
         rig.viol = 0;
+        rig.viol_curta = 0;
+        rig.viol_mf = 0;
         rig.click_log.clear();
         rig.open_us = 0;
         rig.after_us = 0;
@@ -3194,9 +3214,10 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let eff = (lat / 125).clamp(0, 464) * 125;
         let (jit, trans, npat) = dispersao(&t2);
         let perdas = rig.lost_in as u64 + rig.lost_out as u64;
-        let ok = de == 0 && du == 0 && perdas == 0 && rig.viol == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5 && ig_seq && ig_igual != Some(false);
+        let viol_crit = if CRIT_MF.load(Ordering::Relaxed) { rig.viol_mf } else { rig.viol };
+        let ok = de == 0 && du == 0 && perdas == 0 && viol_crit == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5 && ig_seq && ig_igual != Some(false);
         let texto = format!(
-            "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms => {}",
+            "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms; violacoes em chamada curta (n < N) {}, do microquadro (custo > max(n, N) / taxa) {}, criterio {} => {}",
             t2.len(),
             pr(&t1, 0.0),
             pr(&t1, 0.5),
@@ -3215,6 +3236,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             rig.hist.max_us(f),
             rig.viol,
             ulib::uptime_ms().saturating_sub(passo_t0),
+            rig.viol_curta,
+            rig.viol_mf,
+            if CRIT_MF.load(Ordering::Relaxed) { "microquadro" } else { "chamada" },
             if ok { "ESTAVEL" } else { "INSTAVEL" }
         );
         let dec = decompor(&pares, &rig.click_log);
@@ -5365,6 +5389,10 @@ fn main() {
             BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {
             CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("atraso_por=") {
+            ATRASO_PROP.store(v == "quadro", Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("crit=") {
+            CRIT_MF.store(v == "mf", Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("atraso=") {
             // atraso sintetico da cadeia em us por chamada (aceita decimais), ver ATRASO_NS
             ATRASO_NS.store((v.parse::<f64>().unwrap_or(0.0).clamp(0.0, 10_000.0) * 1000.0) as u64, Ordering::Relaxed);
