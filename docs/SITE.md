@@ -114,3 +114,17 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Patamar muda 125 us por abertura; causa sem explicacao | AUDIO.md secao 22; caso Quantum (#0175 x #0176) |
 | Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
+
+## Fontes do site (self-host, 2026-12-04)
+Sem Google Fonts nem outra requisicao a terceiros para fontes. Arquivos em `sitesrc/fonts/` (copiados para `/fonts/`, cache imutavel),
+subset `latin`, woff2, `font-display: swap`, obtidos do pacote npm `@fontsource/*` (fonte: Google Fonts, mesmos arquivos de antes).
+
+| Familia | Pesos | Licenca | Autores / origem |
+|---|---|---|---|
+| Barlow | 500, 700 | SIL Open Font License 1.1 (`LICENSE-Barlow-OFL.txt`) | The Barlow Project Authors, github.com/jpt/barlow |
+| Barlow Condensed | 800, 900 | SIL OFL 1.1 (`LICENSE-BarlowCondensed-OFL.txt`) | The Barlow Project Authors |
+| JetBrains Mono | 500, 700, 800 | SIL OFL 1.1 (`LICENSE-JetBrainsMono-OFL.txt`) | The JetBrains Mono Project Authors, github.com/JetBrains/JetBrainsMono |
+
+A OFL permite redistribuir e embutir. Conferido no deploy cd9ef842: nenhum recurso de fonte vem de fora do dominio.
+**Achado:** o Cloudflare injeta `static.cloudflareinsights.com/beacon.min.js` (Web Analytics) nas paginas, fora do nosso HTML; a sessao do site nao mexe nessa
+configuracao (regra), mas ela destoa de "sem telemetria" e precisa de decisao do usuario no painel da Cloudflare.

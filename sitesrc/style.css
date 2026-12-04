@@ -1,3 +1,11 @@
+/* Fontes proprias (SIL OFL 1.1), subset latin, woff2; licencas em fonts/LICENSE-*.txt. Sem requisicao a terceiros. */
+@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url("fonts/barlow-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/barlow-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/barlow-condensed-latin-800-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/barlow-condensed-latin-900-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/jetbrains-mono-latin-800-normal.woff2") format("woff2")}
 /* LeanOS: estrutura comum. As cores e as fontes vêm de theme-a.css ou theme-b.css. */
 :root{
   --bg:#0a0a0b;--bg2:#141416;--text:#f4f4f1;--mute:#b4b4ae;--line:#3a3a3e;

@@ -63,8 +63,7 @@ ${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<lin
 <link rel="alternate" hreflang="en" href="${alt('en')}">
 <link rel="alternate" hreflang="x-default" href="${alt('pt')}">
 <link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@800;900&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="preload" href="${r('/fonts/barlow-latin-500-normal.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${r('/style.css')}?v=${V}">
 </head>`;
 }
@@ -338,7 +337,9 @@ for (const [L, path, html] of pages) {
 }
 copyFileSync(join(SRC, 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'favicon.svg'), join(OUT, 'favicon.svg'));
-const cache = '/*.css\n  Cache-Control: public, max-age=0, must-revalidate\n/*.html\n  Cache-Control: public, max-age=0, must-revalidate\n';
+mkdirSync(join(OUT, 'fonts'), { recursive: true });
+for (const n of readdirSync(join(SRC, 'fonts'))) copyFileSync(join(SRC, 'fonts', n), join(OUT, 'fonts', n));
+const cache = '/*.css\n  Cache-Control: public, max-age=0, must-revalidate\n/*.html\n  Cache-Control: public, max-age=0, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n';
 if (ENV === 'dev') {
   writeFileSync(join(OUT, '_headers'), `/*\n  X-Robots-Tag: noindex, nofollow\n${cache}`);
   writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
