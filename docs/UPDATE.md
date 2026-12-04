@@ -24,8 +24,7 @@ update apply stage=-                                     dry-run: baixa e confer
 - Núcleo testável no PC: `cargo test --manifest-path updcore/Cargo.toml --target x86_64-pc-windows-msvc`.
 - Teste de ponta a ponta no QEMU: `.\scripts\qemu-update-test.ps1` (pacote de mentira assinado com a chave real, servido em
   127.0.0.1:8090; confere o pacote bom, o manifesto adulterado e o arquivo corrompido). O QEMU virt não tem disco, por isso usa `stage=-`.
-- Para o app ir ao cartão precisa estar numa tecla do estúdio D6 (`d6-leanos-app.ps1 -App update` já pôs na página Testes 3) e o
-  layout ser exportado por "Montar imagem" no painel.
+- O app `update` vai ao cartão pelo `apps.txt` das sessões `update*` (`sdcardiles	estespps.txt`, ver `docs/TESTES.md` regra 6), sem tecla no estúdio D6.
 
 ## Teste na rede real do Pi: plano `update` (pacote próprio)
 O Pi 500 tem **driver de rede validado** (`src/net/rp1_gem.rs`, pacote #0042, plano `rede` 14/14: link 1000 Mb/s, DHCP, ping,

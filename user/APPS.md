@@ -320,6 +320,8 @@ houver app sem linha, e o estúdio mostra o app como "sem ícone" e não o deixa
 
 ## Pôr um app numa tecla sem abrir o estúdio (`scripts/d6-leanos-app.ps1`)
 
+> **Testes não usam mais isto:** as páginas `Testes` do perfil LeanOS foram esvaziadas (o pacote leva só os apps das teclas do Menu). Apps de teste entram por `apps.txt` das sessões (`docs/TESTES.md` regra 6).
+
 Só entram no pacote (no kernel e no cartão) os apps que estão numa tecla do perfil **LeanOS** do estúdio D6. Uma sessão que
 precisa de um app no pacote (por exemplo, para um teste automático) não abre o estúdio: roda o script.
 

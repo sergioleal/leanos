@@ -40,3 +40,44 @@ function Get-AppsWithoutIcon([string]$BinDir = '', [string]$IconsFile = '') {
     @(Get-ChildItem $BinDir -Filter '*.rs' | ForEach-Object { $_.BaseName } |
         Where-Object { $_ -ne 'home' -and $have -notcontains $_.ToLower() } | Sort-Object)
 }
+
+# Apps que as sessoes do PLANO da rodada precisam (sem estarem em tecla do Menu). Fontes:
+#   sdcard\files\testes\<sessao>\apps.txt   um app por linha (# comenta)
+#   sdcard\files\testes\apps.txt            "padrao: app app" (padrao tipo -like, ex.: rig*: rig)
+# A lista da rodada e sdcard\planos\<Plano>.txt (se -Plano) ou sdcard\files\testes\lista.txt (primeira palavra de cada linha).
+function Get-TestApps([string]$Root, [string]$Plano = '') {
+    $tdir = Join-Path $Root 'sdcard\files\testes'
+    $lista = if ($Plano) { Join-Path $Root ('sdcard\planos\' + $Plano + '.txt') } else { Join-Path $tdir 'lista.txt' }
+    if (-not (Test-Path $lista)) { return @() }
+    $sess = @(Get-Content $lista | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') } |
+        ForEach-Object { ($_ -split '\s+')[0].ToLower() } | Sort-Object -Unique)
+    $global = Join-Path $tdir 'apps.txt'
+    $out = @()
+    foreach ($s in $sess) {
+        $f = Join-Path $tdir ($s + '\apps.txt')
+        if (Test-Path $f) {
+            $out += @(Get-Content $f | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+        }
+        if (Test-Path $global) {
+            foreach ($l in Get-Content $global) {
+                $l = $l.Trim(); if (-not $l -or $l.StartsWith('#') -or -not $l.Contains(':')) { continue }
+                $pat, $names = $l.Split(':', 2)
+                if ($s -like $pat.Trim().ToLower()) { $out += @($names.Trim().ToLower() -split '\s+' | Where-Object { $_ }) }
+            }
+        }
+    }
+    @($out | Sort-Object -Unique)
+}
+
+# Acrescenta ao APPS.TXT do estudio (bloco final, refeito a cada montagem) os apps dos testes do plano.
+function Merge-TestApps([string]$AppsFile, [string[]]$TestApps) {
+    $mark = '# --- apps dos testes do plano (sd-stage, refeito a cada montagem)'
+    $lines = @(Get-Content $AppsFile)
+    $i = [array]::IndexOf($lines, $mark)
+    if ($i -ge 0) { $lines = if ($i -eq 0) { @() } else { $lines[0..($i - 1)] } }
+    $have = @($lines | ForEach-Object { $_.Trim().ToLower() })
+    $add = @($TestApps | Where-Object { $have -notcontains $_ })
+    if ($add.Count -gt 0) { $lines += $mark; $lines += $add.ToUpper() }
+    [IO.File]::WriteAllText($AppsFile, (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $add
+}

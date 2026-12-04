@@ -1,0 +1,10 @@
+# Apps dos testes sem tecla no Menu: "padrao: app app" (padrao tipo -like, vale para as sessoes do plano da rodada).
+# Um apps.txt dentro da pasta da sessao tambem vale (um app por linha). So entra no pacote a sessao que esta no plano.
+rig*: rig
+cartao: cartao
+dados: dtest rdbench
+gfx: espectro gfxdemo raytrace showcase sysmon
+mem: calc gfxdemo showcase sysmon
+rede: netdemo
+sh: cat ls
+update*: update

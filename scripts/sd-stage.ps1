@@ -28,6 +28,13 @@ $deckDir = Join-Path $root 'sdcard\files\DECK'
 $useDeck = Test-Path (Join-Path $deckDir 'LAYOUT.TXT')
 if ($useDeck -and -not $Build) { Write-Host 'AVISO: ha layout do estudio, mas sem -Build o leanos.img atual nao o reflete.' }
 
+# Apps dos testes do plano (apps.txt por sessao): entram em APPS.TXT mesmo fora das teclas do Menu, antes do build (o kernel filtra por ele).
+if ($useDeck -and (Test-Path (Join-Path $deckDir 'APPS.TXT'))) {
+    . (Join-Path $PSScriptRoot 'programs.ps1')
+    $extraTest = @(Merge-TestApps (Join-Path $deckDir 'APPS.TXT') @(Get-TestApps $root $Plano))
+    if ($extraTest.Count -gt 0) { Write-Host ('Apps so dos testes do plano: ' + ($extraTest -join ', ')) }
+}
+
 if ($Build) {
     if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Deck $deckDir }
     else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 }
