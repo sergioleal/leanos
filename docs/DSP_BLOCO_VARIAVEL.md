@@ -282,6 +282,45 @@ O DSP adapta a granularidade ao fluxo real: processa as amostras quando chegam, 
   - DIAG.
 - Duração: ~16 min.
 
+## Itens 6 e 7 (pacote rig_p2c): orçamento de tempo e atraso sintético (2026-12-04, validado só no QEMU)
+
+**Orçamento (item 6): o último envio seguro é medido, não suposto.**
+- Não se supõe "orçamento = microquadro − incremento". O traço dá, para cada bloco, o FILL que de fato levou o 1º quadro do bloco para um pacote OUT (T8).
+- O último envio seguro do bloco é o instante desse FILL: se a escrita terminasse depois dele, o bloco iria para o FILL seguinte, 125 µs depois. Então:
+  - **folga** = T8 − T7e (escrita concluída → FILL que levou o bloco);
+  - **orçamento da cadeia** = [T5−T4] + [T8−T7e], o máximo que a cadeia poderia ter gasto sem o bloco perder esse FILL;
+  - **prazo** = T8 − T3, desde o início do bloco no rig.
+- Como o que importa é o lado de baixo, a linha `ORCAMENTO` do `varre_traco` traz min, p0,1, p1 e p50 (µs, n blocos).
+- O orçamento previsto no atraso 0 (folga mínima e p1) é comparado com a transição medida pela varredura do item 7.
+
+**Atraso sintético (item 7).**
+- `atraso=D` (µs por chamada, aceita decimais) ou `atrasos=a,b,c` (lista de µs) no `rig vivo … varre`.
+- É uma espera ocupada no contador (`spin_loop`) dentro do `process_block`:
+  - sem syscall, sem desligar interrupções, só no núcleo do áudio;
+  - entra no custo por bloco (histograma, violações) e no [T5−T4] do traço;
+  - custo **fixo por chamada**; no S2 uma chamada pode juntar mais de um pacote.
+  - Um DSP real tem custo por quadro além do fixo: isso fica fora deste passo.
+- Com `atrasos=` e `bloco=ab`, na mesma abertura do fluxo:
+  - 1 passo de aquecimento descartado;
+  - para cada atraso, 1 passo S1 e 1 passo S2, com a ordem alternada de um atraso para o outro;
+  - depois, `refino=R` (padrão 3) passos por modo na **1ª transição**, por bissecção. A referência é o passo do atraso 0 do mesmo modo.
+  - "Muda" quando:
+    - a cadeia p50 sobe ≥ 62 µs (meio microquadro);
+    - o passo fica instável, se o atraso 0 era estável;
+    - o passo fica sem cliques pela cadeia.
+  - O número de passos é fixo, por causa do `#passos`: sem transição, o refino só publica as linhas.
+- Saída:
+  - `varre_atraso`: tabela por modo com atraso, estado, cadeia p50/p99, direto p50, folga mín/p1 e orçamento p1;
+  - `varre_orcamento`: último atraso no patamar do atraso 0 e primeiro que muda, contra o previsto pelo traço no atraso 0.
+  - As duas linhas vão também em `<pasta>/atraso.txt`.
+- **No QEMU** (aparelho falso), a lógica roda de ponta a ponta. Mas as latências do aparelho falso variam centenas de µs entre passos e quase todo passo tem uma violação isolada. Por isso a transição achada no QEMU não tem significado físico: é só teste do mecanismo.
+
+**Pacote `rig_p2c`:**
+- Taxas 96, 192 e 48 kHz; só guarda 0; cadeia vazia; 6 s por passo, todos com traço.
+- Atrasos: 0, 5, 10, 20, 30, 40, 50, 60, 75, 90, 100, 110, 120, 125, 150 e 250 µs, mais 3 passos de refino por modo.
+- `#passos 120`: por taxa, 1 troca + 1 aquecimento + 32 + 6.
+- Duração: ~17 min.
+
 ## P2 no Pi (#0178): resultado
 
 Consolidado por par em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md) (seção "P2 consolidado"). Resumo (indício):

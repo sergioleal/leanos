@@ -113,6 +113,10 @@ static RD_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomi
 static BLOCO: AtomicUsize = AtomicUsize::new(0);
 /// Maior bloco do modo variavel (quadros): os buffers do laco sao pre-alocados para isso (sem alocacao no caminho critico).
 const VMAX: usize = 512;
+/// Atraso sintetico da cadeia (item 7 do P2, docs/DSP_BLOCO_VARIAVEL.md), em NANOSSEGUNDOS por chamada da cadeia: espera ocupada no
+/// contador (spin_loop, sem syscall, sem desligar interrupcoes, so no nucleo do audio) dentro do `process_block`, entao entra no custo
+/// medido por bloco (histograma e violacoes) e no [T5-T4] do traco. Custo FIXO por chamada (no S2 a chamada pode juntar mais de um pacote).
+static ATRASO_NS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 /// Quadros por bloco EXECUTADO no laco (indice = quadros, 63 = 63 ou mais), desde o dreno: a distribuicao dos blocos do DSP (item 10).
 static BL_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomic::AtomicU64::new(0) }; 64];
 
@@ -883,6 +887,13 @@ impl Rig {
     fn process_block(&mut self, x: &[f32]) {
         let t0 = ticks();
         let n = x.len();
+        let atr = ATRASO_NS.load(Ordering::Relaxed);
+        if atr > 0 {
+            let alvo = atr.saturating_mul(self.f) / 1_000_000_000;
+            while ticks().wrapping_sub(t0) < alvo {
+                core::hint::spin_loop();
+            }
+        }
         let Some(b) = self.boards.get_mut(self.cur).and_then(|b| b.as_mut()) else {
             self.o_new[..n].fill(0.0);
             return;
@@ -2617,6 +2628,11 @@ struct PassoLead {
     fila: String,
     /// 0 = bloco fixo (S1), 1 = bloco variavel (S2)
     bm: usize,
+    /// atraso sintetico da cadeia no passo (ns por chamada) e se o passo foi do refino da transicao
+    atr: u64,
+    refino: bool,
+    /// orcamento medido pelo traco no passo (folga min, folga p1, orcamento da cadeia p1, p50, n), ver `TracoWs::orc`
+    orc: Option<(i64, i64, i64, i64, usize)>,
 }
 
 /// Varre o adiantamento (lead) do rig em passos de `passo` us, de `ini` para baixo, ate o primeiro passo instavel (underrun, erro, perda,
@@ -2682,8 +2698,10 @@ struct TracoWs {
     ev: Vec<(u8, u64, u32, u32, u64, u64)>,
     unw: Vec<(u64, i64)>,
     k: [Vec<i64>; 5],
-    d: [Vec<i64>; 13],
+    d: [Vec<i64>; 15],
     csv: String,
+    /// Orcamento do ultimo passo analisado (us): (folga T8-T7e min, p1, orcamento da cadeia p1, p50, n). None = sem blocos casados.
+    orc: Option<(i64, i64, i64, i64, usize)>,
 }
 
 /// Capacidade do anel do kernel (drivers/traco.rs).
@@ -2698,6 +2716,7 @@ impl TracoWs {
             k: core::array::from_fn(|_| Vec::with_capacity(TRACO_CAP)),
             d: core::array::from_fn(|_| Vec::with_capacity(16384)),
             csv: String::with_capacity(640 * 1024),
+            orc: None,
         }
     }
 }
@@ -2853,6 +2872,10 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
             fase_de(e1.1),
             fase_de(t7),
             fase_de(e8.1),
+            // orcamento (item 6): o que a cadeia gastou + a folga ate o FILL que de fato levou o bloco = o maximo que a cadeia poderia
+            // gastar sem o bloco perder esse FILL (o ultimo envio seguro e o instante do FILL, medido, nao "microquadro - incremento")
+            (r(t5) - r(t4)) + (r(e8.1) - r(e7.1)),
+            r(e8.1) - r(t3),
         ];
         for (d, v) in ws.d.iter_mut().zip(vals) {
             if d.len() < d.capacity() {
@@ -2890,7 +2913,20 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
         }
         if s.is_empty() { String::from("N/A") } else { s }
     };
-    let [d21, d32, d54, d75, d77e, d87e, d108, d101, dmf, ahead, f1, f7, f8] = &mut ws.d;
+    let [d21, d32, d54, d75, d77e, d87e, d108, d101, dmf, ahead, f1, f7, f8, dorc, dprazo] = &mut ws.d;
+    // lado de baixo da distribuicao (o que importa para o orcamento): min, p0,1, p1, p50
+    let baixo = |v: &mut Vec<i64>| -> String {
+        if v.is_empty() {
+            return String::from("N/A");
+        }
+        v.sort_unstable();
+        format!("min {} p0,1 {} p1 {} p50 {} (n {})", v[0], pct_i64(v, 0.001), pct_i64(v, 0.01), pct_i64(v, 0.5), v.len())
+    };
+    let orc_txt = format!(
+        "ORCAMENTO (us, por bloco): folga escrita -> FILL que levou o bloco [T8-T7e] {}; orcamento da cadeia [T5-T4]+[T8-T7e] {}; prazo desde o inicio do bloco [T8-T3] {}",
+        baixo(d87e), baixo(dorc), baixo(dprazo)
+    );
+    ws.orc = if d87e.is_empty() { None } else { Some((d87e[0], pct_i64(d87e, 0.01), pct_i64(dorc, 0.01), pct_i64(dorc, 0.5), d87e.len())) };
     let resumo = format!(
         "janela {} ms, eventos IN {} OUT {} FILL {} RD {} WR {}{}; blocos casados {} de {} (fora da janela ou sem par {}); fase do microquadro inferida (largura dos restos {:.0} us, deriva {:+.4} us por microquadro); \
 OBSERVADO (us): [T2-T1] IN tratado -> app leu {}; [T3-T2] leu -> bloco comeca {}; [T5-T4] cadeia {}; [T7-T5] saida pronta -> escrita {}; [T7e-T7] chamada de escrita {}; \
@@ -2906,6 +2942,7 @@ INFERIDO (fase no microquadro, us): T1 {}; T7 {}; T8 {}; T0 e T9 nao observaveis
         traco_kv(&est2, "cap_pulo=").saturating_sub(base.pulo0),
         traco_kv(&est2, "pcm_silencio=").saturating_sub(base.sil0),
     );
+    let resumo = format!("{resumo}; {orc_txt}");
     let _ = writeln!(csv, "RESUMO: {resumo}");
     resumo
 }
@@ -2942,32 +2979,76 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     // (no #0178 o 1o passo herdava a fila do inicio e ficava +750 a +1000 us acima; e era sempre o S1)
     let alt = extra.iter().any(|a| a == "ordem=alt");
     let aquece = get("aquece=", 0) != 0;
-    // (modo do bloco, aquecimento, par)
-    let mut plano: Vec<(usize, bool, usize)> = Vec::new();
+    // (modo do bloco, aquecimento, par, atraso sintetico em ns)
+    let atr_fixo = ATRASO_NS.load(Ordering::Relaxed);
+    let mut plano: Vec<(usize, bool, usize, u64)> = Vec::new();
     if ab {
         if aquece {
-            plano.push((0, true, 0));
+            plano.push((0, true, 0, atr_fixo));
         }
         for r in 0..rodadas {
             let o = if alt && r % 2 == 1 { [1, 0] } else { [0, 1] };
-            plano.push((o[0], false, r + 1));
-            plano.push((o[1], false, r + 1));
+            plano.push((o[0], false, r + 1, atr_fixo));
+            plano.push((o[1], false, r + 1, atr_fixo));
         }
     } else {
-        plano.push((BLOCO.load(Ordering::Relaxed).min(1), false, 0));
+        plano.push((BLOCO.load(Ordering::Relaxed).min(1), false, 0, atr_fixo));
     }
+    // `atrasos=0,5,10,...` (us; item 7 do P2): varredura do atraso sintetico da cadeia no MESMO lead. Para cada atraso, um passo de cada
+    // modo (S1 e S2 com `bloco=ab`, ordem alternada de um atraso para o outro com `ordem=alt`), depois do aquecimento. Em seguida
+    // `refino=R` passos por modo (padrao 3) bisseccionam a PRIMEIRA transicao: o ultimo atraso com o mesmo patamar do atraso 0 e o primeiro
+    // que muda (cadeia p50 >= patamar do atraso 0 + 62 us, ou passo instavel). Sem transicao na lista o refino so publica os R passos.
+    // O numero de passos e fixo: 1 (aquecimento) + atrasos x modos + R x modos, para o `#passos` do roteiro.
+    let atrasos: Vec<u64> = extra
+        .iter()
+        .find_map(|a| a.strip_prefix("atrasos="))
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse::<u64>().ok()).map(|u| u * 1000).collect())
+        .unwrap_or_default();
+    let refino_n = if atrasos.is_empty() { 0 } else { get("refino=", 3).min(8) as usize };
+    let modos: Vec<usize> = if ab { vec![0, 1] } else { vec![BLOCO.load(Ordering::Relaxed).min(1)] };
+    if !atrasos.is_empty() {
+        plano.clear();
+        if aquece {
+            plano.push((modos[0], true, 0, 0));
+        }
+        for (i, &a) in atrasos.iter().enumerate() {
+            if modos.len() == 2 && alt && i % 2 == 1 {
+                plano.push((1, false, 0, a));
+                plano.push((0, false, 0, a));
+            } else {
+                for &m in modos.iter() {
+                    plano.push((m, false, 0, a));
+                }
+            }
+        }
+    }
+    let n_grosso = plano.len();
+    // refino: (modo, ultimo atraso igual, primeiro diferente, passos que faltam); `ref_i` = item em curso
+    let mut refs: Vec<(usize, u64, u64, usize)> = Vec::new();
+    let mut ref_i = 0usize;
+    let fmt_us = |ns: u64| format!("{}.{}", ns / 1000, ns % 1000 / 100);
     while lat >= minimo {
       let mut falhou = false;
-      for &(bm, aq, par) in plano.iter() {
+      let mut ip = 0usize;
+      while ip < plano.len() {
+        let (bm, aq, par, atr) = plano[ip];
+        let refino = ip >= n_grosso;
+        ip += 1;
         BLOCO.store(bm, Ordering::Relaxed);
+        ATRASO_NS.store(atr, Ordering::Relaxed);
+        let atr_txt = if atrasos.is_empty() && atr == 0 { String::new() } else { format!(" atraso {} us{}", fmt_us(atr), if refino { " (refino)" } else { "" }) };
         if progresso {
             let qual = if aq { String::from("aquecimento") } else if par > 0 { format!("par {par} de {rodadas}, {}", if bm == 1 { "S2" } else { "S1" }) } else { String::from(if bm == 1 { "S2" } else { "S1" }) };
-            ulib::passo(&format!("{} kHz, guarda {lat} us{}: {qual}", hz() / 1000, if traco { ", com traco" } else { ", controle" }));
+            if atrasos.is_empty() {
+                ulib::passo(&format!("{} kHz, guarda {lat} us{}: {qual}", hz() / 1000, if traco { ", com traco" } else { ", controle" }));
+            } else {
+                ulib::passo(&format!("{} kHz,{atr_txt}: {qual}", hz() / 1000));
+            }
         }
-        let tag = if !ab && bm == 0 {
+        let tag = if !ab && bm == 0 && atr_txt.is_empty() {
             String::new()
         } else {
-            format!(" bloco {}{}", if bm == 1 { "var" } else { "fixo" }, if aq { " aquecimento".to_string() } else if par > 0 { format!(" par {par}") } else { String::new() })
+            format!(" bloco {}{}{atr_txt}", if bm == 1 { "var" } else { "fixo" }, if aq { " aquecimento".to_string() } else if par > 0 { format!(" par {par}") } else { String::new() })
         };
         zera_dist(&BL_HIST);
         zera_dist(&RD_HIST);
@@ -3120,13 +3201,16 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
+        let mut orc = None;
         if traco {
             rig.tb_on = false;
             ulib::audio_soak_ctl(19, 0);
             if let Some(ws) = ws.as_mut() {
+                ws.orc = None;
                 let resumo = traco_analise(ws, &rig.tb, tbase, &format!("lead {lat} us{tag} passo {passo_k}"));
                 res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}"));
                 let _ = ulib::fs::write(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes());
+                orc = ws.orc;
             }
         }
         parcial.push_str(&format!("{texto}
@@ -3136,9 +3220,60 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let _ = ulib::fs::write(&join(out_dir, "varre_parcial.txt"), parcial.as_bytes());
         println!("{texto}
   {dtxt}; fila {fila}");
-        let p = PassoLead { bm, aq, par, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
+        let p = PassoLead { bm, aq, par, atr, refino, orc, lat, eff, dec, fila, texto, ok, t2_p50: pr(&t2, 0.5), t2_p99: pr(&t2, 0.99), t1_p50: pr(&t1, 0.5), acr_p50: pr(&acr, 0.5), jit_dentro: jit, trans };
         falhou |= !ok && !aq;
         out.push(p);
+        // refino da transicao do atraso: no fim da lista grossa, acha a 1a transicao de cada modo; depois, um passo por vez (bisseccao)
+        if refino_n > 0 && ip == plano.len() {
+            // referencia = o passo do atraso 0 do modo (mesmo instavel: entao so a latencia conta, nao o estado)
+            // passo sem cliques pela cadeia (p50 0) nao prova o mesmo patamar: conta como mudanca
+            let muda = |q: &PassoLead, base: (u32, bool)| q.t2_p50 == 0 || (!q.ok && base.1) || q.t2_p50 >= base.0 + 62;
+            let base_de = |m: usize| out.iter().find(|q| q.bm == m && !q.aq && !q.refino && q.atr == 0 && q.t2_p50 > 0).map(|q| (q.t2_p50, q.ok));
+            if refino {
+                // resultado do passo de refino que acabou de rodar
+                let ultimo = out.last().unwrap();
+                if let (Some(r), Some(b)) = (refs.get_mut(ref_i), base_de(bm)) {
+                    if muda(ultimo, b) {
+                        r.2 = atr;
+                    } else {
+                        r.1 = atr;
+                    }
+                }
+            } else {
+                for &m in modos.iter() {
+                    let mut g: Vec<&PassoLead> = out.iter().filter(|q| q.bm == m && !q.aq && !q.refino).collect();
+                    g.sort_by_key(|q| q.atr);
+                    let ach = base_de(m).and_then(|b| g.iter().position(|q| muda(q, b)).filter(|&i| i > 0).map(|i| (g[i - 1].atr, g[i].atr)));
+                    match ach {
+                        Some((lo, hi)) => refs.push((m, lo, hi, refino_n)),
+                        None => {
+                            res.info("varre_refino", &format!("bloco {}: sem transicao na lista de atrasos (ou sem passo de atraso 0 com cliques): refino nao roda", if m == 1 { "var" } else { "fixo" }));
+                            if progresso {
+                                for k in 0..refino_n {
+                                    ulib::passo(&format!("{} kHz, refino {} {}/{refino_n}: sem transicao, nao roda", hz() / 1000, if m == 1 { "S2" } else { "S1" }, k + 1));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            while let Some(r) = refs.get_mut(ref_i) {
+                if r.3 > 0 && r.2 > r.1 + 200 {
+                    r.3 -= 1;
+                    let meio = (r.1 + r.2) / 2 / 100 * 100;
+                    plano.push((r.0, false, 0, meio));
+                    break;
+                }
+                // acabou (ou o intervalo ja esta abaixo de 0,2 us): os passos que sobraram so sao publicados
+                if progresso {
+                    for k in 0..r.3 {
+                        ulib::passo(&format!("{} kHz, refino {}: intervalo ja resolvido ({})", hz() / 1000, if r.0 == 1 { "S2" } else { "S1" }, refino_n - r.3 + k + 1));
+                    }
+                }
+                r.3 = 0;
+                ref_i += 1;
+            }
+        }
       }
         if falhou && !extra.iter().any(|a| a == "continua") {
             break;
@@ -3147,6 +3282,65 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             break;
         }
         lat -= passo;
+    }
+    ATRASO_NS.store(atr_fixo, Ordering::Relaxed);
+    if !atrasos.is_empty() {
+        // o resumo do atraso vai tambem para <pasta>/atraso.txt (o resultado.txt passa dos 16 KB que o `grep` do sh le)
+        let mut atxt = String::new();
+        for &m in modos.iter() {
+            let nome = if m == 1 { "var (S2)" } else { "fixo (S1)" };
+            let mut g: Vec<&PassoLead> = out.iter().filter(|q| q.bm == m && !q.aq).collect();
+            g.sort_by_key(|q| q.atr);
+            let mut tab = String::new();
+            for q in g.iter() {
+                let o = q.orc.map_or(String::from("N/A"), |o| format!("{} {} {}", o.0, o.1, o.2));
+                tab.push_str(&format!(
+                    "{}{}{}: {} cadeia p50 {} p99 {} direto p50 {} folga_min/p1/orc_p1 {o}",
+                    if tab.is_empty() { "" } else { "; " },
+                    fmt_us(q.atr),
+                    if q.refino { "r" } else { "" },
+                    if q.ok { "estavel" } else { "INSTAVEL" },
+                    q.t2_p50,
+                    q.t2_p99,
+                    q.t1_p50
+                ));
+            }
+            res.info("varre_atraso", &format!("{} kHz N={n} lead {} bloco {nome} (atraso us: estado, latencias us, orcamento do traco us; r = refino): {tab}", hz() / 1000, ini));
+            let base = g.iter().find(|q| q.atr == 0 && !q.refino && q.t2_p50 > 0).map(|q| (q.t2_p50, q.ok));
+            let muda = |q: &&PassoLead| base.map_or(true, |b| q.t2_p50 == 0 || (!q.ok && b.1) || q.t2_p50 >= b.0 + 62);
+            let primeiro = g.iter().find(|q| muda(q));
+            let ultimo_igual = primeiro.and_then(|p| g.iter().filter(|q| q.atr < p.atr && !muda(q)).last()).or_else(|| if primeiro.is_none() { g.last() } else { None });
+            let prev = g.iter().find(|q| q.atr == 0 && !q.refino).and_then(|q| q.orc);
+            let medido = match (ultimo_igual, primeiro) {
+                (Some(a), Some(b)) => format!(
+                    "ultimo atraso no patamar do atraso 0: {} us; primeiro que muda: {} us ({})",
+                    fmt_us(a.atr),
+                    fmt_us(b.atr),
+                    if b.t2_p50 == 0 { "sem cliques pela cadeia".to_string() } else if b.t2_p50 < base.map_or(0, |x| x.0) + 62 { "instavel no mesmo patamar".to_string() } else { format!("cadeia p50 {} -> {} us{}", base.map_or(0, |x| x.0), b.t2_p50, if b.ok { "" } else { ", instavel" }) }
+                ),
+                (Some(a), None) => format!("nenhuma transicao ate {} us (o maior da lista)", fmt_us(a.atr)),
+                (None, Some(b)) => format!("ja muda no primeiro atraso ({} us) ou falta o passo do atraso 0", fmt_us(b.atr)),
+                _ => String::from("N/A"),
+            };
+            res.info(
+                "varre_orcamento",
+                &format!(
+                    "{} kHz N={n} bloco {nome}: MEDIDO pela varredura (referencia = atraso 0{}): {medido}; PREVISTO pelo traco no atraso 0 (folga escrita -> FILL, us): {}",
+                    hz() / 1000,
+                    match base { Some((_, true)) => "", Some((_, false)) => ", que ficou INSTAVEL: so a latencia conta", None => ", ausente" },
+                    prev.map_or(String::from("N/A (sem traco)"), |o| format!("min {} p1 {}; orcamento da cadeia p1 {} p50 {} (n {})", o.0, o.1, o.2, o.3, o.4))
+                ),
+            );
+            let k = res.lines.len();
+            for l in res.lines[k.saturating_sub(2)..].iter() {
+                atxt.push_str(l);
+                atxt.push_str("\n");
+            }
+        }
+        let _ = ulib::fs::write(&join(out_dir, "atraso.txt"), atxt.as_bytes());
+        if ab {
+            BLOCO.store(2, Ordering::Relaxed);
+        }
     }
     let janela = n as f64 * 1e6 / hz() as f64;
     // piso = ultimo passo estavel ANTES do primeiro instavel (descendo); com `continua` os passos abaixo da falha tambem rodam e sao listados
@@ -3196,7 +3390,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let _ = pk;
         res.info("varre_evitavel", &format!("sondagem da fila de saida no piso: {}; o lead minimo estavel ({} us) vs 1 pacote (125 us) e o que ainda se pode espremer", p.fila, p.lat));
     }
-    if ab {
+    if ab && atrasos.is_empty() {
         // resumo A/B por lead: medianas dos passos fixo x variavel (cada passo ja e um p50 de cliques); diferenca = var - fixo
         let mut leads: Vec<u64> = out.iter().map(|p| p.lat).collect();
         leads.dedup();
@@ -3369,7 +3563,14 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / hz() as u64) / 125 + 1) * 125);
         let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
         let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
-        let sub = if BLOCO.load(Ordering::Relaxed) == 2 { 2 * extra.iter().find_map(|a| a.strip_prefix("rodadas=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(2).clamp(1, 8) } else { 1 };
+        let modos = if BLOCO.load(Ordering::Relaxed) == 2 { 2 } else { 1 };
+        let n_atr = extra.iter().find_map(|a| a.strip_prefix("atrasos=")).map(|v| v.split(',').count());
+        let sub = match n_atr {
+            // varredura do atraso: aquecimento + atrasos x modos + refino x modos
+            Some(k) => 1 + (k + extra.iter().find_map(|a| a.strip_prefix("refino=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(3).min(8)) * modos,
+            None if modos == 2 => 2 * extra.iter().find_map(|a| a.strip_prefix("rodadas=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(2).clamp(1, 8),
+            None => 1,
+        };
         WD_SECS.store((ini / passo + 2) as usize * sub * (seg as usize + 3) + 30, Ordering::Relaxed);
         WD_T3.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         WD_PHASE.store(3, Ordering::Relaxed);
@@ -5134,6 +5335,9 @@ fn main() {
             BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {
             CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("atraso=") {
+            // atraso sintetico da cadeia em us por chamada (aceita decimais), ver ATRASO_NS
+            ATRASO_NS.store((v.parse::<f64>().unwrap_or(0.0).clamp(0.0, 10_000.0) * 1000.0) as u64, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("block=") {
             BLK_OVERRIDE.store(v.parse().unwrap_or(0), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("lat=") {
