@@ -64,6 +64,7 @@ etapas de construção nem "Release 1". As fases ficam só nos docs técnicos (`
 contexto de terceiros. Textos em `scripts/site-i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
 (rmmedia.ru/threads/72423, página 22) e PiPedal (github.com/rerdavies/pipedal/discussions/329) foram conferidos; o macOS (Gearspace) não foi confirmado na fonte (403); DAWbench **conferido** (PDF https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf, p. 15: 32=4,444; 64=5,147; 128=7,574; 256=12,494; 512=22,313, RTL calculado pelo utilitário; o PDF não informa taxa nem tem 16/48). macOS/Gearspace: só 32=6,583 e 64=7,917 (demais omitidos até haver fonte acessível). Sem medição própria no Windows. O comparativo tem 5 camadas (tabela por buffer, gráfico de linhas, conta 2N/48, o que mudaria, xrun).
 Fica sem ranking de sistemas nem manchete percentual.
+O caso é texto corrido em seções expansíveis (`<details>`, sem JS): só "Visão geral" e "Resultado por taxa" abrem por padrão; o resto (problema, setup, método, caminho, significado, limites/próximos passos, contexto de terceiros, como reproduzir) começa recolhido. Hipótese só rotulada e documentada; nada de "parte fixa" (o build falha). Os números da decomposição (guarda 0) vêm do bloco `decomposicao` do JSON (tokens `@DEC_*@`).
 
 ## Numeros da Quantum: vem do JSON, nunca escritos a mao
 O numero de destaque da Quantum (home, portas, trilhas, /latencia/, titulo e descricao do caso, graficos) e o **menor `direto.p50` valido**

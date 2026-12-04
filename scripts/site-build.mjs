@@ -10,7 +10,7 @@ import pt from './site-i18n/pt.mjs';
 import en from './site-i18n/en.mjs';
 import casoPt from './site-i18n/caso-pt.mjs';
 import casoEn from './site-i18n/caso-en.mjs';
-import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, ms as qms } from './site-quantum.mjs';
+import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
 for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en']]) inject(o, c);
@@ -202,21 +202,26 @@ function trajSpec(C) {
   return { ...C.traj, bars: C.traj.bars.map((b) => (b.best ? { label: b.label, v: BEST.direto.p50 / 1000, hl: true } : b)) };
 }
 
+// Secao expansivel (details/summary: funciona sem JS e em tela estreita).
+const exp = (h, inner, open = false) => `<details class="exp"${open ? ' open' : ''}><summary><span>${h}</span></summary><div class="exp-b">${inner}</div></details>`;
 function casoPage(L) {
   const C = CASO[L.code]; const from = full(L, 'caso-quantum/');
   const ctxT = C.ctx;
-  const secs = C.sections.map((x, i) => {
+  const secs = C.sections.map((x) => {
     let inner = x.html || '';
+    if (x.traj) inner = `${barsHtml(L, trajSpec(C), 2, 4.2)}<p class="note">${C.traj.note}</p>${inner}`;
     if (x.steps) inner += barsHtml(L, C.steps, 3, 2.0);
     if (x.ctx) inner = compareHtml(L, ctxT);
-    const out = `<section class="hs"><h2 class="verb">${x.h}</h2>${inner}</section>`;
-    // a trajetoria entra logo depois do problema
-    return i === 0 ? out + `<section class="hs"><h2 class="verb">${C.traj.h}</h2>${barsHtml(L, trajSpec(C), 2, 4.2)}<p class="note">${C.traj.note}</p></section>` : out;
+    return exp(x.h, inner);
   }).join('\n');
+  const overview = exp(C.overview.h, `${C.overview.html}<h3>${C.chart.h}</h3>${barsHtml(L, chartSpec(L, C), 2, 7)}<p class="note">${C.chart.caption}</p>`, true);
+  const result = exp(C.rates.h, ratesHtml(L, C.rates), true);
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
-<section class="hs0"><h2 class="verb">${C.chart.h}</h2>${barsHtml(L, chartSpec(L, C), 2, 7)}<p class="note">${C.chart.caption}</p></section>
-<section class="hs" id="agora"><h2 class="verb">${C.rates.h}</h2>${ratesHtml(L, C.rates)}</section>
-${secs}`;
+<section class="expl" id="agora">
+${overview}
+${result}
+${secs}
+</section>`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
 
@@ -290,6 +295,15 @@ ${fin}
     for (const k of ['latencia/', 'musico/']) if (!page(c, k).includes(`<b>${bm}</b>`)) bad(`${c} ${k} sem o numero de destaque ${bm}`);
     // cada valor valido de guarda 125 e 0 aparece na pagina do caso
     for (const R of RATES) for (const r of [R.g125, R.g0].filter(Boolean)) if (!page(c, 'caso-quantum/').includes(`>${r.direto.p50} / `)) bad(`${c} caso sem o direto p50 ${r.direto.p50} (${R.r} kHz, guarda ${r.guarda_us})`);
+  }
+  // texto corrido do caso: decomposicao vinda do JSON, secoes expansiveis (so visao geral e resultado abertas), sem hipotese de "parte fixa"
+  for (const c of ['pt', 'en']) {
+    const h = page(c, 'caso-quantum/'); const T = tokens(c);
+    for (const k of ['@DEC_ESCRITA@', '@DEC_TOTAL@']) if (!h.includes(T[k])) bad(`${c} caso sem a decomposicao ${T[k]}`);
+    const det = h.match(/<details/g) || []; const sum = h.match(/<summary>/g) || []; const op = h.match(/<details class="exp" open>/g) || [];
+    if (det.length < 8 || det.length !== sum.length) bad(`${c} caso: secoes expansiveis incompletas (${det.length} details, ${sum.length} summary)`);
+    if (op.length !== 2) bad(`${c} caso: devem abrir por padrao so 2 secoes, ha ${op.length}`);
+    if (/parte fixa|fixed part|sample part|parte em amostras/i.test(h)) bad(`${c} caso traz a divisao parte fixa/amostras (estimativa)`);
   }
   // nenhum numero antigo de destaque pode sobrar
   const velho = /1[,.]5 a 2 ms|1[.]5 to 2 ms|1[,.]514/;

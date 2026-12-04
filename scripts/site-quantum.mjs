@@ -41,6 +41,7 @@ export const RATES = taxas.map((t) => {
 export const PACOTE = String(BEST.pacote);
 export const ALL_P50 = VALIDOS.map((r) => r.direto.p50);
 
+const pnum = (p) => '#' + String(pk({ pacote: p })).padStart(4, '0');
 const dec = (L) => (L === 'pt' ? ',' : '.');
 export const ms = (us, L, d = 3) => (us / 1000).toFixed(d).replace('.', dec(L));
 const khz = (hz, L) => `${String(hz / 1000).replace('.', dec(L))} kHz`;
@@ -48,6 +49,14 @@ const ind = (r, L) => (r.status === 'indicio' ? (L === 'pt' ? ' (indício)' : ' 
 const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${r.cliques} cliques por passo, rodada longa por fazer` : `indication: ${r.cliques} clicks per step, long run still to be done`);
 const list = (key, L) => RATES.filter((x) => x[key]).map((x) => `${khz(x.hz, L)} ${ms(x[key].direto.p50, L)} ms`).join(L === 'pt' ? '; ' : '; ');
 const listUs = (key, L) => RATES.filter((x) => x[key]).map((x) => `${x[key].direto.p50} µs (${khz(x.hz, L)})`);
+// Decomposicao (p50, guarda 0): bloco opcional dos registros; o site exige que exista.
+const DEC = VALIDOS.filter((r) => r.decomposicao && r.guarda_us === 0).sort((a, b) => a.taxa_hz - b.taxa_hz);
+if (DEC.length < 3) fail('faltam registros de guarda 0 com o bloco decomposicao');
+for (const r of DEC) for (const k of ['espera_bloco_us', 'software_laco_us', 'cadeia_escrita_us', 'escrita_ate_2o_retorno_us', 'total_cadeia_us']) if (!num(r.decomposicao[k])) fail(`decomposicao ${r.id}: ${k} invalido`);
+const decs = (k) => DEC.map((r) => r.decomposicao[k]);
+const faixa = (xs, L) => { const lo = Math.min(...xs), hi = Math.max(...xs); return lo === hi ? String(lo) : `${lo} ${L === 'pt' ? 'a' : 'to'} ${hi}`; };
+const junta = (xs, L) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + (L === 'pt' ? ' e ' : ' and ') + xs[xs.length - 1]);
+export const DEC_NUMS = DEC.flatMap((r) => Object.values(r.decomposicao)).map(String);
 const g0 = RATES.filter((x) => x.g0);
 const clq0 = g0.length ? Math.min(...g0.map((x) => x.g0.cliques)) : 0;
 
@@ -61,7 +70,7 @@ export function tokens(L) {
     '@BEST_GUARD@': String(BEST.guarda_us),
     '@BEST_IND@': ind(BEST, L),
     '@BEST_NOTE@': note(BEST, L),
-    '@BEST_PACOTE@': PACOTE,
+    '@BEST_PACOTE@': pnum(BEST.pacote),
     '@BEST48_MS@': `${ms(best48.direto.p50, L)} ms`,
     '@BEST48_GUARD@': String(best48.guarda_us),
     '@BEST48_IND@': ind(best48, L),
@@ -70,6 +79,12 @@ export function tokens(L) {
     '@G0_LIST@': lst('g0'),
     '@CLIQUES@': String(clq0),
     '@NPASSOS@': String(VALIDOS.length),
+    '@DEC_ESPERA@': faixa(decs('espera_bloco_us'), L),
+    '@DEC_SW@': faixa(decs('software_laco_us'), L),
+    '@DEC_CADEIA_MAX@': String(Math.max(...decs('cadeia_escrita_us'))),
+    '@DEC_ESCRITA@': junta(decs('escrita_ate_2o_retorno_us'), L),
+    '@DEC_TOTAL@': junta(decs('total_cadeia_us'), L),
+    '@DEC_PACOTE@': pnum(DEC[0].pacote),
     '@BEST_XHCI@': String(BEST.xhci || ''),
     '@BEST_PORTA@': String(BEST.porta ?? ''),
   };
