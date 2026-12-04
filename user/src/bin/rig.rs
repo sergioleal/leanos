@@ -103,6 +103,9 @@ static DRENO: AtomicUsize = AtomicUsize::new(1);
 /// Mostra se o fluxo entrega pacotes na quantidade nominal; `RD_N` = quadros lidos no total.
 static RD_MOD: [core::sync::atomic::AtomicU64; 6] = [const { core::sync::atomic::AtomicU64::new(0) }; 6];
 static RD_N: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Quadros por leitura da captura (indice = quadros, 63 = 63 ou mais), contados a partir do dreno: o "bloco" que o modo variavel processaria
+/// (docs/DSP_BLOCO_VARIAVEL.md). Uma leitura pode juntar mais de um pacote se o laco atrasou.
+static RD_HIST: [core::sync::atomic::AtomicU64; 64] = [const { core::sync::atomic::AtomicU64::new(0) }; 64];
 
 fn blk() -> usize {
     BLK.load(Ordering::Relaxed)
@@ -912,6 +915,9 @@ impl Rig {
         }
         self.inq.clear();
         self.inq_max = 0; // o acumulo reportado passa a ser so o do laco (o de antes do dreno foi descartado)
+        for h in RD_HIST.iter() {
+            h.store(0, Ordering::Relaxed);
+        }
     }
 
     /// Sem entrada USB: gera o sinal de demonstracao no ritmo de 48 kHz (para testar o rig sem a Quantum).
@@ -951,6 +957,7 @@ impl Rig {
                 Some(n) if n > 0 => {
                     RD_MOD[n % 6].fetch_add(1, Ordering::Relaxed);
                     RD_N.fetch_add(n as u64, Ordering::Relaxed);
+                    RD_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
                     self.has_input = true;
                     for k in 0..if self.inject { 0 } else { n } {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
@@ -2522,7 +2529,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
 }
 
 fn vivo(out: &str, extra: &[String], lat_us: u32) {
-    let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(20u64).clamp(5, 45);
+    let secs: u64 = extra.iter().find_map(|a| a.strip_prefix("secs=")).and_then(|v| v.parse().ok()).unwrap_or(20u64).clamp(5, 120); // ate 120 s (P1 de docs/DSP_BLOCO_VARIAVEL.md: 60 s por guarda)
     let _ = ulib::fs::mkdir("/dados/testes");
     let _ = ulib::fs::mkdir(out);
     // vigia: arma antes de qualquer coisa que possa prender
@@ -2792,6 +2799,16 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 m[0], m[1], m[2], m[3], m[4], m[5], RD_N.load(Ordering::Relaxed)
             ),
         );
+    }
+    {
+        let mut d = String::new();
+        for (q, c) in RD_HIST.iter().enumerate() {
+            let c = c.load(Ordering::Relaxed);
+            if c > 0 {
+                d.push_str(&format!("{}{q}:{c}", if d.is_empty() { "" } else { " " }));
+            }
+        }
+        res.info("leituras_dist", &format!("quadros por leitura da captura desde o dreno (quadros:leituras): {}", if d.is_empty() { String::from("N/A") } else { d }));
     }
     res.info("fila_saida", &format!("audio a frente do ultimo pacote concluido (anel) e esperando na fila PCM entre o rig e o anel, amostrado a cada volta da thread de audio: {fila_saida}; dreno da entrada antes do laco: {}", if DRENO.load(Ordering::Relaxed) == 0 { "DESLIGADO (dreno=0)" } else { "ligado" }));
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
@@ -4398,7 +4415,8 @@ fn main() {
                 _ => (v, true), // sem sufixo: tardio (padrao)
             };
             let us = (num.parse::<f32>().unwrap_or(1.0).clamp(0.0, 58.0) * 1000.0) as u32;
-            lat_us = if us == 0 { 0 } else { us | if late { ulib::audio::LATE_FLAG } else { 0 } };
+            // `lat=0t` (sufixo explicito) = modo tardio com GUARDA 0; `lat=0` sem sufixo continua sendo o modo normal (58 ms)
+            lat_us = if us == 0 && !v.ends_with('t') { 0 } else { us | if late { ulib::audio::LATE_FLAG } else { 0 } };
         } else {
             dir = Some(t.to_string());
             positional.push(t.to_string());

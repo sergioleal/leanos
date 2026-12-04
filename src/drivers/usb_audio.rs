@@ -1030,6 +1030,34 @@ pub static CLOCK_GOT: AtomicU32 = AtomicU32::new(0);
 pub static CLOCK_VALID: AtomicU32 = AtomicU32::new(0xFE);
 pub static CAP_CH: AtomicU32 = AtomicU32::new(0); /// pico por canal SO para a DIAG (o `audio info` zera o PEAK_IN a cada leitura)
 pub static PEAK_DG: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+/// Histogramas para a DIAG (docs/DSP_BLOCO_VARIAVEL.md, P1): quadros por pacote IN recebido e por pacote OUT enfileirado (indice = quadros,
+/// 31 = 31 ou mais), e o feedback (16.16) min/max/soma/leituras. Zerados a cada DIAG.
+pub static CAP_HIST: [AtomicU32; 32] = [const { AtomicU32::new(0) }; 32];
+pub static OUT_HIST: [AtomicU32; 32] = [const { AtomicU32::new(0) }; 32];
+pub static FB_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static FB_MAX: AtomicU32 = AtomicU32::new(0);
+pub static FB_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static FB_N: AtomicU32 = AtomicU32::new(0);
+pub fn fb_stat(v: u32) {
+    FB_MIN.fetch_min(v, Relaxed);
+    FB_MAX.fetch_max(v, Relaxed);
+    FB_SUM.fetch_add(v as u64, Relaxed);
+    FB_N.fetch_add(1, Relaxed);
+}
+/// "q:contagem" dos indices nao vazios (e zera).
+fn hist_text(h: &[AtomicU32; 32]) -> String {
+    let mut s = String::new();
+    for (q, c) in h.iter().enumerate() {
+        let n = c.swap(0, Relaxed);
+        if n > 0 {
+            s.push_str(&format!("{}{q}:{n}", if s.is_empty() { "" } else { " " }));
+        }
+    }
+    if s.is_empty() { String::from("N/A") } else { s }
+}
+fn fb_txt(v: u64) -> String {
+    format!("{}.{:03}", v >> 16, ((v & 0xFFFF) * 1000) >> 16)
+}
 /// Taxa pedida em tempo de execucao (syscall audio_soak_ctl op 17; 0 = padrao 48 kHz). Vale no proximo `setup_audio`, ou seja, depois de
 /// um reinicio COMPLETO do fluxo (op 9 arg 1: reset da porta + enumeracao). Um boot novo sempre volta a 0 (48 kHz).
 pub static WANT_RATE: AtomicU32 = AtomicU32::new(0);
@@ -1067,6 +1095,22 @@ pub fn diag_text() -> String {
         let v = p.swap(0, Relaxed) as u64;
         s.push_str(&format!(" c{}={} ({}.{}%)", c + 1, v, v * 100 / 8_388_607, (v * 1000 / 8_388_607) % 10));
     }
+    // distribuicao de quadros por pacote, feedback e o modo tardio (desde a DIAG anterior)
+    s.push_str(&format!("; hist IN quadros:pacotes {}; hist OUT quadros:pacotes {}", hist_text(&CAP_HIST), hist_text(&OUT_HIST)));
+    let (fmin, fmax, fsum, fnn) = (FB_MIN.swap(u32::MAX, Relaxed), FB_MAX.swap(0, Relaxed), FB_SUM.swap(0, Relaxed), FB_N.swap(0, Relaxed));
+    if fnn == 0 {
+        s.push_str("; feedback N/A");
+    } else {
+        s.push_str(&format!("; feedback min {} media {} max {} ({fnn} leituras)", fb_txt(fmin as u64), fb_txt(fsum / fnn as u64), fb_txt(fmax as u64)));
+    }
+    // valores da ULTIMA rodada no modo tardio (zerados quando o tardio e ligado; o programa ja pode ter voltado ao modo normal)
+    let md = LATE_MIN_DEPTH.load(Relaxed);
+    s.push_str(&format!(
+        "; ultima rodada tardia: fila minima {} pacotes, pulos da janela {} (modo agora: {})",
+        if md == u32::MAX { String::from("N/A") } else { format!("{md}") },
+        LATE_JUMPS.load(Relaxed),
+        if late() { "tardio" } else if low_latency() { "atual" } else { "normal" }
+    ));
     s
 }
 /// Pico (valor absoluto de 24 bits) por canal desde o ultimo `audio info`.

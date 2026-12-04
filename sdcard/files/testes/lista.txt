@@ -1,2 +1,2 @@
-# Taxas no rig de usuario, kernel normal, 1 boot (sem trocar config): 96k/N=12, 192k/N=24 e 48k/N=6 (48 por ultimo), cadeia vazia, sem folgas, sem tela, varredura S1 da guarda 1,0 a 0,125 ms e guarda 0, DIAG por taxa. ~5,5 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
-rig_192u limite=600
+# P1 (docs/DSP_BLOCO_VARIAVEL.md): rig de usuario, kernel normal, 1 boot: 96k/N=12, 192k/N=24 e 48k/N=6 (48 por ultimo), cadeia vazia, sem folgas, sem tela; por taxa 60 s na guarda 0 e 60 s na guarda 125 us, DIAG com histograma de quadros por pacote IN/OUT, feedback e pulos do tardio. ~8,5 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+rig_p1 limite=720

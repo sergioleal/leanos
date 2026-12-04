@@ -503,6 +503,7 @@ impl AudioStream {
         self.slot_n[idx] = n as u8;
         usb_audio::OUT_N_MIN.fetch_min(n as u32, core::sync::atomic::Ordering::Relaxed);
         usb_audio::OUT_N_MAX.fetch_max(n as u32, core::sync::atomic::Ordering::Relaxed);
+        usb_audio::OUT_HIST[n.min(31)].fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         let late = usb_audio::late();
         let mut pcm = [0i32; 64];
         if !late {
@@ -667,6 +668,7 @@ impl AudioStream {
                 if v > self.nominal - self.nominal / 8 && v < self.nominal + self.nominal / 8 {
                     self.fb = v;
                     usb_audio::FB_VALUE.store(v, Relaxed);
+                    usb_audio::fb_stat(v);
                     if usb_audio::START_INFO[usb_audio::ST_FLAGS].load(Relaxed) & 8 == 0 {
                         usb_audio::st_once(8, usb_audio::ST_FB_FIRST, v);
                         usb_audio::st_set(usb_audio::ST_MF_FB_EV1, usb_audio::mfindex());
@@ -698,6 +700,7 @@ impl AudioStream {
             usb_audio::CAP_LAST_LEN.store(got as u32, Relaxed);
             usb_audio::CAP_LEN_MIN.fetch_min(got as u32, Relaxed);
             usb_audio::CAP_LEN_MAX.fetch_max(got as u32, Relaxed);
+            usb_audio::CAP_HIST[(got / (4 * c.channels.max(1))).min(31)].fetch_add(1, Relaxed);
             if got == 0 {
                 usb_audio::CAP_ZERO.fetch_add(1, Relaxed);
             }
