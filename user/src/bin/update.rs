@@ -1491,6 +1491,12 @@ fn main() {
         ab_include_teste(selftest_dir.unwrap_or("/dados/testes/update_ab_include"));
         return;
     }
+    if cmd == "ab-ciclo-passo" {
+        // so devolve o passo do ciclo como codigo de saida (o teste.sh escolhe o `tstep` da tela)
+        let mut eb = [0u8; 16];
+        let p = ulib::read_file("/dados/update/ab-ciclo.txt", &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse::<i32>().ok()).unwrap_or(0);
+        ulib::exit(p as i64);
+    }
     if cmd == "ab-ciclo" {
         ab_ciclo(selftest_dir.unwrap_or("/dados/testes/update_ab_ciclo"));
         return;
