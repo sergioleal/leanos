@@ -521,7 +521,7 @@ fn sysinfo_text() -> String {
     alloc::format!(
         "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
          RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
-         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\n",
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\nBootargs  : {}\n",
         board::NAME,
         arch::cpu_name(),
         smp::online(),
@@ -537,6 +537,7 @@ fn sysinfo_text() -> String {
         fs::resumo(),
         firmware_health(),
         if mm::memmap::tryboot() { "sim (este boot leu tryboot.txt)" } else { "nao" },
+        mm::memmap::bootargs(),
     )
 }
 

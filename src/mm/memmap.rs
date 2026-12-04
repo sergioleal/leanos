@@ -11,6 +11,18 @@ pub fn tryboot() -> bool {
     TRYBOOT.load(Ordering::Relaxed)
 }
 
+/// Linha de comando que o firmware passou (`cmdline=` do config.txt; `/chosen/bootargs`). O `update` usa `leanos_slot=a|b`
+/// para saber qual kernel o firmware carregou (A/B, docs/UPDATE.md).
+static mut BOOTARGS: [u8; 96] = [0; 96];
+static BOOTARGS_LEN: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+pub fn bootargs() -> &'static str {
+    let n = BOOTARGS_LEN.load(Ordering::Acquire);
+    #[allow(static_mut_refs)]
+    unsafe {
+        core::str::from_utf8(&BOOTARGS[..n]).unwrap_or("")
+    }
+}
+
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Region {
     pub start: usize,
@@ -87,6 +99,15 @@ pub fn build(dtb: usize, framebuffer: Option<(usize, usize)>) -> MemoryMap {
             map.from_dtb = true;
             if let Some(p) = fdt.find_node("/chosen/bootloader").and_then(|n| n.property("tryboot")) {
                 TRYBOOT.store(p.as_usize().unwrap_or(1) != 0, Ordering::Relaxed);
+            }
+            if let Some(b) = fdt.chosen().bootargs() {
+                let b = b.trim_matches(|c: char| c == '\0' || c.is_whitespace()).as_bytes();
+                let n = b.len().min(96);
+                #[allow(static_mut_refs)]
+                unsafe {
+                    BOOTARGS[..n].copy_from_slice(&b[..n])
+                };
+                BOOTARGS_LEN.store(n, Ordering::Release);
             }
             map.model = Some(fdt.root().model());
             map.reserved.push(Region::new(dtb, fdt.total_size()));
