@@ -10,6 +10,7 @@ export default {
   tags: { m: 'measured', e: 'estimated', g: 'target' },
   ui: {
     devbar: 'Draft · not published',
+    skip: 'Skip to content',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
     nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
     also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
@@ -21,9 +22,9 @@ export default {
     l1: 'Built from scratch. For low latency.', l2: 'On a microSD.', sub: 'Own kernel, not derived from Linux or BSD: the whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it.',
   },
   home: {
-    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'USB audio round trip on the Pi 500, measured by LeanOS, next to the values published by third parties for the same interface.', big: '@BEST_MS@', bigT: 'direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP; Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}', rates: 'By rate, in the user-space rig (125 µs guard, empty chain): @RATES125@.', src: 'Sources and methodology in the case study.', cta: 'Read the case study' },
+    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'USB audio round trip on the Pi 500, measured by LeanOS, next to the values published by third parties for the same interface.', big: '@BEST_MS@', bigT: 'direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'By rate, in the user-space rig (125 µs guard, empty chain): @RATES125@.', src: 'Sources and methodology in the case study.', cta: 'Read the case study' },
     numbers: { h: 'Numbers', items: [
-      { n: '@BEST_MS@', t: 'direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP, Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}' },
+      { n: '@BEST_MS@', t: 'direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP, Quantum ES 2, USB, loopback@BEST_NOTE@ {m}' },
       { n: '3 to 6 µs', t: 'jitter per minute within a run, Quantum ES 2 {m}' },
       { n: '~68 µs', t: 'NAM Full per 64-sample block on the Pi 500 (NAM A2); NAM Lite ~24 µs; 4,000-tap cabinet IR ~10 µs {m}' },
       { n: '2 × 30 min', t: 'with no drops, errors or underruns {m}' } ],
@@ -59,7 +60,7 @@ export default {
       title: 'Guitar rig on a micro SD',
       promise: 'The whole of LeanOS fits on a micro SD and the Pi 500 boots straight into it. Bring your own NAM models and IRs.',
       proof: [
-        { n: '@BEST_MS@', t: `direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, empty chain with no DSP, ${SCOPE}; @BEST_NOTE@ {m}` },
+        { n: '@BEST_MS@', t: `direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, empty chain with no DSP, ${SCOPE}@BEST_NOTE@ {m}` },
         { n: '2 × 30 min', t: 'without a single drop, error or underrun {m}' },
         { n: '~68 µs', t: 'cost of NAM A2 Full per 64-sample block on the Pi 500; 4,000-tap cabinet IR ~10 µs {m}' },
       ],
@@ -188,25 +189,46 @@ export default {
   pages: {
     latencia: { title: 'Audio latency', desc: 'LeanOS audio latency measurements on the Pi 500: what was measured and what has not been yet.', html: `
 <p class="lead">The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
-<div class="stats"><div><b>@BEST_MS@</b><span>direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP; @BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full per 64-sample block, on the Pi 500 {m}</span></div></div>
+<div class="stats"><div><b>@BEST_MS@</b><span>direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP@BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full per 64-sample block, on the Pi 500 {m}</span></div></div>
 <h2 class="verb">From the start to today</h2>
-<table><thead><tr><th>Milestone</th><th>Round trip</th><th>How</th></tr></thead><tbody>
-<tr><td>Original (2.5 ms lead)</td><td><b>3.98 ms</b> {m}</td><td>user program</td></tr>
-<tr><td>Late mode</td><td><b>2.08 ms</b> {m}</td><td>user program</td></tr>
-<tr><td>No load, scheduler fixed</td><td><b>1.71 ms</b> {m}</td><td>user program</td></tr>
-<tr><td>Under load</td><td><b>1.56 ms</b> {m}</td><td>inside the audio thread</td></tr>
-<tr><td>User-space rig, best current value</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guard @BEST_GUARD@, empty chain; @BEST_NOTE@</td></tr></tbody></table>
+<table><thead><tr><th>Milestone</th><th>Round trip (median)</th><th>How</th></tr></thead><tbody>
+<tr><td>Original (2.5 ms lead)</td><td><b>3.98 ms</b> {m}</td><td>user program, 48 kHz</td></tr>
+<tr><td>Late mode</td><td><b>2.08 ms</b> {m}</td><td>user program, 48 kHz</td></tr>
+<tr><td>No load, scheduler fixed</td><td><b>1.71 ms</b> {m}</td><td>user program, 48 kHz</td></tr>
+<tr><td>Under load</td><td><b>1.56 ms</b> {m}</td><td>inside the audio thread, 48 kHz</td></tr>
+<tr><td>User-space rig, best current value</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guard @BEST_GUARD@, empty chain@BEST_NOTE@</td></tr></tbody></table>
 <p class="note">The rows use different measurement points and loads: "No load" is from the user program and "Under load" is inside the audio thread (the 0.15 ms difference between them cannot be attributed to the instrument alone) and the last is from the user-space rig, direct p50, empty chain. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
 <h2 class="verb">30-minute test</h2>
 <table><thead><tr><th>Criterion</th><th>Result</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 packet) {m}</td></tr><tr><td>Median round trip</td><td>1.69 to 1.81 ms {m}</td></tr><tr><td>Jitter per minute within a run (aligned click)</td><td>3 to 6 µs; unaligned, 116 µs {m}</td></tr><tr><td>Plateau between runs</td><td>1510 to 1763 µs, in 125 µs steps {m}</td></tr>
 <tr><td>Drops, errors and underruns</td><td>0, in two runs {m}</td></tr><tr><td>P99.9</td><td>2000 µs: at the 2.0 ms limit, not below {m}</td></tr></tbody></table>
+<p class="note">Test configuration: Quantum ES 2, 48 kHz, 1-microframe block (125 µs), loopback, controller usb0, 9002 clicks per run (packages #0082 and #0085).</p>
 <h2 class="verb">What is not measured yet</h2>
 <table><thead><tr><th>Item</th><th>Status</th></tr></thead><tbody>
 <tr><td>Latency with NAM and IR in the chain</td><td>not measured</td></tr>
 <tr><td>External analog latency</td><td>not measured</td></tr>
 <tr><td>Video and robotics</td><td>not measured</td></tr></tbody></table>
 <p class="note">Bring your own NAM model and IR: LeanOS ships none, and each one's license belongs to whoever made it.</p>
+<h2 class="verb">Terms and acronyms</h2>
+<table><thead><tr><th>Term</th><th>What it is</th></tr></thead><tbody>
+<tr><td>Round trip</td><td>time (in ms or µs) between the sample written to the interface output and its return through the input, with the output cabled to the input (loopback)</td></tr>
+<tr><td>p50, p99, p99.9</td><td>p50 is the median (half of the measurements fell below it); p99 and p99.9 are the values below which 99% and 99.9% of the measurements fell</td></tr>
+<tr><td>µs, ms</td><td>microsecond (one millionth of a second) and millisecond (one thousandth); 1 ms = 1000 µs</td></tr>
+<tr><td>Microframe</td><td>a 125 µs slice of high-speed USB 2.0; audio moves one at a time</td></tr>
+<tr><td>Lead, guard</td><td>slack time the audio waits before entering the output queue; in the current campaign the guard goes from 1000 µs to 0</td></tr>
+<tr><td>Underrun, drop</td><td>underrun: the output ran out of data in time; drop: a sample that did not arrive</td></tr>
+<tr><td>Empty chain, DSP</td><td>DSP is signal processing; empty chain is pass-through, with no plugin at all</td></tr>
+<tr><td>xHCI</td><td>the Pi 500 USB controller; usb0 and usb1 are the two controllers used in the tests</td></tr>
+<tr><td>NAM, IR</td><td>NAM is a neural amplifier model; IR is the impulse response of a cabinet</td></tr>
+</tbody></table>
+<h2 class="verb">Under investigation</h2>
+<p>Open fronts of the measurement campaign. <b>No number below is a result:</b> each row says only what is already fact, and values will be added here when the results are recorded in the repository.</p>
+<table><thead><tr><th>Front</th><th>What it is</th><th>What is already fact</th><th>Status</th></tr></thead><tbody>
+<tr><td>Variable block (S0, S1, S2)</td><td>S0 is direct transport; S1 processes in fixed blocks of one microframe; S2 processes what arrived in each USB packet, without waiting to fill a block. Empty chain only</td><td>S2 is implemented in the rig and was exercised only in the emulator (QEMU), which does not measure latency. In the long run of #0176, the input packets carried only N and N+1 frames, never N−1</td><td>not measured on the Pi</td></tr>
+<tr><td>Determinism of opening the stream</td><td>why the latency plateau shifts in 125 µs steps from one stream opening to another</td><td>the shift happens (see the case study); the cause is still unexplained, and two experiments to reproduce a plateau had no effect</td><td>under investigation</td></tr>
+<tr><td>Long-run stability</td><td>repeat the long runs at guard 0, including under CPU load</td><td>two 30 min runs (48 kHz, rig kernel) and one 60 s run per rate, without load, closed with 0 errors, 0 underruns and 0 drops</td><td>without load: done; with load: to be measured</td></tr>
+<tr><td>USB topology and xHCI envelope</td><td>the effect of the port and the controller, and how far the controller can go, on latency and stability</td><td>every measurement cited here uses the Quantum on controller usb0, port 2, and the keyboard on usb1, port 2; no other topology was compared</td><td>not measured</td></tr>
+</tbody></table>
 <p class="next"><a class="btn" href="@/musico/">Build your rig</a></p>` },
     zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, not derived from Linux or BSD.', html: `
 <p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. Own kernel, not derived from Linux or BSD, with no U-Boot and no UEFI.</p>

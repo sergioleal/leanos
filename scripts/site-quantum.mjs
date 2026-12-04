@@ -46,7 +46,7 @@ const dec = (L) => (L === 'pt' ? ',' : '.');
 export const ms = (us, L, d = 3) => (us / 1000).toFixed(d).replace('.', dec(L));
 const khz = (hz, L) => `${String(hz / 1000).replace('.', dec(L))} kHz`;
 const ind = (r, L) => (r.status === 'indicio' ? (L === 'pt' ? ' (indício)' : ' (indication)') : '');
-const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${r.cliques} cliques por passo, rodada longa por fazer` : `indication: ${r.cliques} clicks per step, long run still to be done`);
+const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${r.cliques} cliques por passo, rodada longa por fazer` : `; indication: ${r.cliques} clicks per step, long run still to be done`);
 const list = (key, L) => RATES.filter((x) => x[key]).map((x) => `${khz(x.hz, L)} ${ms(x[key].direto.p50, L)} ms`).join(L === 'pt' ? '; ' : '; ');
 const listUs = (key, L) => RATES.filter((x) => x[key]).map((x) => `${x[key].direto.p50} µs (${khz(x.hz, L)})`);
 // Decomposicao (p50, guarda 0): bloco opcional dos registros; o site exige que exista.

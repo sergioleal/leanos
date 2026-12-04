@@ -10,6 +10,7 @@ export default {
   tags: { m: 'medido', e: 'estimado', g: 'meta' },
   ui: {
     devbar: 'Esboço · não publicado',
+    skip: 'Pular para o conteúdo',
     langhint: 'This site is also in English.', langhintGo: 'Read in English',
     nav: { caso: 'Estudo de caso', rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
     also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
@@ -21,9 +22,9 @@ export default {
     l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
   },
   home: {
-    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
+    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
     numbers: { h: 'Números', items: [
-      { n: '@BEST_MS@', t: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP, Quantum ES 2, USB, loopback; @BEST_NOTE@ {m}' },
+      { n: '@BEST_MS@', t: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP, Quantum ES 2, USB, loopback@BEST_NOTE@ {m}' },
       { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },
       { n: '~68 µs', t: 'NAM Full por bloco de 64 amostras no Pi 500 (NAM A2); NAM Lite ~24 µs; IR de caixa de 4 mil taps ~10 µs {m}' },
       { n: '2 × 30 min', t: 'sem perda, erro nem underrun {m}' } ],
@@ -59,7 +60,7 @@ export default {
       title: 'Rig de guitarra num micro SD',
       promise: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele. Traga seus modelos NAM e IRs.',
       proof: [
-        { n: '@BEST_MS@', t: `ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia sem DSP, ${SCOPE}; @BEST_NOTE@ {m}` },
+        { n: '@BEST_MS@', t: `ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia sem DSP, ${SCOPE}@BEST_NOTE@ {m}` },
         { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
         { n: '~68 µs', t: 'custo do NAM A2 Full por bloco de 64 amostras no Pi 500; IR de caixa de 4 mil taps ~10 µs {m}' },
       ],
@@ -188,25 +189,46 @@ export default {
   pages: {
     latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
 <p class="lead">Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
-<div class="stats"><div><b>@BEST_MS@</b><span>ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; @BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
+<div class="stats"><div><b>@BEST_MS@</b><span>ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP@BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
 <h2 class="verb">Do início ao estado atual</h2>
-<table><thead><tr><th>Marco</th><th>Ida e volta</th><th>Como</th></tr></thead><tbody>
-<tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td><td>programa de usuário</td></tr>
-<tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td><td>programa de usuário</td></tr>
-<tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário</td></tr>
-<tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr>
-<tr><td>Rig de usuário, melhor valor atual</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia; @BEST_NOTE@</td></tr></tbody></table>
+<table><thead><tr><th>Marco</th><th>Ida e volta (mediana)</th><th>Como</th></tr></thead><tbody>
+<tr><td>Original (lead de 2,5 ms)</td><td><b>3,98 ms</b> {m}</td><td>programa de usuário, 48 kHz</td></tr>
+<tr><td>Modo tardio</td><td><b>2,08 ms</b> {m}</td><td>programa de usuário, 48 kHz</td></tr>
+<tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário, 48 kHz</td></tr>
+<tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio, 48 kHz</td></tr>
+<tr><td>Rig de usuário, melhor valor atual</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia@BEST_NOTE@</td></tr></tbody></table>
 <p class="note">As linhas usam pontos de medida e cargas diferentes: "Sem carga" é do programa de usuário e "Sob carga" é dentro da thread de áudio (a diferença de 0,15 ms entre elas não dá para atribuir só ao instrumento) e a última é do rig de usuário, direto p50, cadeia vazia. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
 <h2 class="verb">Teste de 30 minutos</h2>
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter por minuto dentro de uma partida (clique alinhado)</td><td>3 a 6 µs; sem alinhar, 116 µs {m}</td></tr><tr><td>Patamar entre partidas</td><td>1510 a 1763 µs, em passos de 125 µs {m}</td></tr>
 <tr><td>Perdas, erros e underruns</td><td>0, em duas execuções {m}</td></tr><tr><td>P99,9</td><td>2000 µs: no limite de 2,0 ms, não abaixo {m}</td></tr></tbody></table>
+<p class="note">Configuração do teste: Quantum ES 2, 48 kHz, bloco de 1 microquadro (125 µs), loopback, controlador usb0, 9002 cliques por execução (pacotes #0082 e #0085).</p>
 <h2 class="verb">O que ainda não está medido</h2>
 <table><thead><tr><th>Item</th><th>Situação</th></tr></thead><tbody>
 <tr><td>Latência com NAM e IR na cadeia</td><td>sem medida</td></tr>
 <tr><td>Latência analógica externa</td><td>sem medida</td></tr>
 <tr><td>Vídeo e robótica</td><td>sem medida</td></tr></tbody></table>
 <p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
+<h2 class="verb">Siglas e termos</h2>
+<table><thead><tr><th>Termo</th><th>O que é</th></tr></thead><tbody>
+<tr><td>Ida e volta</td><td>tempo (em ms ou µs) entre a amostra escrita na saída da interface e o seu retorno pela entrada, com a saída ligada à entrada por um cabo (loopback)</td></tr>
+<tr><td>p50, p99, p99,9</td><td>o p50 é a mediana (metade das medidas ficou abaixo); p99 e p99,9 são os valores abaixo dos quais ficaram 99% e 99,9% das medidas</td></tr>
+<tr><td>µs, ms</td><td>microssegundo (1 milionésimo de segundo) e milissegundo (1 milésimo); 1 ms = 1000 µs</td></tr>
+<tr><td>Microquadro</td><td>fatia de 125 µs do USB 2.0 de alta velocidade; o áudio anda de um em um</td></tr>
+<tr><td>Lead, guarda</td><td>folga de tempo que o áudio espera antes de entrar na fila de saída; na campanha atual a guarda vai de 1000 µs a 0</td></tr>
+<tr><td>Underrun, perda</td><td>underrun: a saída ficou sem dados a tempo; perda: amostra que não chegou</td></tr>
+<tr><td>Cadeia vazia, DSP</td><td>DSP é o processamento do sinal; cadeia vazia é a passagem direta, sem plugin nenhum</td></tr>
+<tr><td>xHCI</td><td>o controlador USB do Pi 500; usb0 e usb1 são os dois controladores usados nos testes</td></tr>
+<tr><td>NAM, IR</td><td>NAM é um modelo neural de amplificador; IR é a resposta ao impulso de uma caixa</td></tr>
+</tbody></table>
+<h2 class="verb">Em investigação</h2>
+<p>Frentes abertas da campanha de medição. <b>Nenhum número abaixo é resultado:</b> cada linha diz só o que já é fato, e os valores entram aqui quando os resultados forem registrados no repositório.</p>
+<table><thead><tr><th>Frente</th><th>O que é</th><th>O que já é fato</th><th>Situação</th></tr></thead><tbody>
+<tr><td>Bloco variável (S0, S1, S2)</td><td>S0 é o transporte direto; S1 processa em blocos fixos de um microquadro; S2 processa o que chegou em cada pacote USB, sem esperar formar bloco. Só com a cadeia vazia</td><td>o modo S2 está implementado no rig e foi exercitado só no emulador (QEMU), que não mede latência. Na rodada longa do #0176, os pacotes de entrada trouxeram só N e N+1 quadros, nunca N−1</td><td>sem medida no Pi</td></tr>
+<tr><td>Determinismo da abertura do fluxo</td><td>por que o patamar de latência muda em passos de 125 µs de uma abertura do fluxo para outra</td><td>a mudança acontece (ver o estudo de caso); a causa continua sem explicação, e dois experimentos para reproduzir um patamar não tiveram efeito</td><td>em investigação</td></tr>
+<tr><td>Estabilidade longa</td><td>repetir as rodadas longas com a guarda 0, inclusive sob carga de CPU</td><td>duas execuções de 30 min (48 kHz, kernel do rig) e uma rodada de 60 s por taxa, sem carga, fecharam com 0 erros, 0 underruns e 0 perdas</td><td>sem carga: feita; com carga: por medir</td></tr>
+<tr><td>Topologia USB e envelope do xHCI</td><td>o efeito da porta e do controlador, e até onde o controlador aguenta, sobre a latência e a estabilidade</td><td>todas as medidas citadas aqui usam a Quantum no controlador usb0, porta 2, e o teclado no usb1, porta 2; nenhuma outra topologia foi comparada</td><td>sem medida</td></tr>
+</tbody></table>
 <p class="next"><a class="btn" href="@/musico/">Monte seu rig</a></p>` },
     zero: { title: 'Do zero, direto no hardware', desc: 'Kernel em Rust escrito do zero para o Raspberry Pi 500, não derivado de Linux nem de BSD.', html: `
 <p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Kernel próprio, não derivado de Linux nem de BSD, sem U-Boot e sem UEFI.</p>

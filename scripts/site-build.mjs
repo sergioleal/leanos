@@ -84,11 +84,11 @@ if(!p&&((navigator.language||'').toLowerCase().indexOf(o)===0)){h.style.display=
   return `${head(L, from, { title, desc, path })}
 <body>
 ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
-<header class="nav"><div class="wrap nav-in">
+<a class="skip" href="#conteudo">${L.ui.skip}</a><header class="nav"><div class="wrap nav-in">
   <a class="logo" href="${r('')}"><span class="dot"></span>LeanOS</a>
   <nav>${nav}</nav>
 </div></header>
-<main class="wrap page">
+<main id="conteudo" class="wrap page" tabindex="-1">
 ${body}
 </main>
 <footer><div class="wrap foot">
@@ -324,7 +324,17 @@ for (const n of readdirSync(OUT)) rmSync(join(OUT, n), { recursive: true, force:
 for (const [L, path, html] of pages) {
   const f = join(OUT, full(L, path), 'index.html');
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, html);
+  // Acessibilidade: sem saltos de nivel de titulo (h1 -> h3): o nivel semantico vai em aria-level, o visual nao muda.
+  let ult = 0, off = 0, from = 0;
+  const html2 = html.replace(/<h([1-6])(\s[^>]*)?>/g, (m, n, at = '') => {
+    const lv = Number(n);
+    if (off && lv < from) off = 0;
+    if (!off && ult && lv > ult + 1) { off = lv - (ult + 1); from = lv; }
+    const eff = off ? lv - off : lv;
+    ult = eff;
+    return off && !/aria-level/.test(at) ? `<h${n}${at} aria-level="${eff}">` : m;
+  });
+  writeFileSync(f, html2);
 }
 copyFileSync(join(SRC, 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'favicon.svg'), join(OUT, 'favicon.svg'));
