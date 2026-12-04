@@ -201,8 +201,9 @@ Riscos que sobram (nenhum deixa o cartão sem boot): (a) entre apagar e renomear
 `leanos-b.img` ao gravar um pacote (senão um slot B ativo esconderia o kernel gravado pelo PC no A); ainda não alterei o script.
 
 Pacotes de teste para o Pi (nenhum monta sozinho; o usuário grava):
-1. `-Plano update_ab1` (sessão `update_ab_include`, 2 rodadas, inofensivo, config.txt intacto): `/tryboot.txt` = config + `include naoexiste.txt`
-   + `include slot-teste.txt` (que dá `cmdline=slot-t.txt`); prova que o firmware tolera include ausente e honra include (Bootargs `leanos_slot=t`).
+1. `-Plano update_ab1` (sessão `update_ab_include`, 4 rodadas, inofensivo, config.txt intacto; 3 variantes de `/tryboot.txt`: `cmdline=` direto, `include` existente, `include` ausente).
+   **Medido no Pi real:** #0183 (buffer de bootargs 96 B) FALHA 1/3; #0185 (buffer 512 B, 57166a4) OK 3/3: nas variantes 1 e 2 `leanos_slot=t` chegou ao kernel em tryboot, na 3 o boot veio em tryboot.
+   Hipótese sustentada pela inversão: o #0183 falhou por truncamento (o firmware põe ~90 B de padrões antes do `cmdline=`). Ainda não testado: slot B real, troca de kernel.
 2. `-Plano update_ab2` (sessão `update_ab_ciclo`, 5 rodadas): usa `sdcard/planos/update_ab2.config.txt` (config.txt + `include slot.txt`) e faz o ciclo
    A→B→A com o **mesmo kernel** nos dois slots, confirmando por `Bootargs` e `Tryboot` a cada boot. Só depois do 1 passar.
 3. Troca real: `update apply` (baixa) + `update instalar`, com um pacote publicado de teste cujo kernel difere.
