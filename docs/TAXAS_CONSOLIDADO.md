@@ -18,6 +18,9 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - **acréscimo** = cadeia − direto, por clique.
 - Medida ausente = N/A (nunca 0). Cada número traz o pacote e a pasta de onde veio.
 
+**Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
+`melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
+
 ## Tabela principal (#0175, out\testes\20261204-080039\rig_192u)
 
 Pastas: `v48000`, `v96000`, `v192000` (varredura) e `t*`/`d*` (DIAG). Ordem da rodada: 96k, 192k, 48k.
