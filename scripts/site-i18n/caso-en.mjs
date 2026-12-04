@@ -132,7 +132,7 @@ export default {
   ctx: {
     intro: 'Third-party numbers for the same interface at 48 kHz, as context only. Each source uses its own tool, computer and setup, and a DAW driver has a configurable buffer; LeanOS does not.',
     t1: 'Table by buffer size',
-    colHead: ['Buffer (samples)', 'Windows, ASIO', 'Windows, Universal Control 4.3.2.1', 'Linux (Raspberry Pi 5, ALSA)', 'macOS, generic driver'],
+    colHead: ['Buffer of the other systems (samples)', 'Windows, ASIO', 'Windows, Universal Control 4.3.2.1', 'Linux (Raspberry Pi 5, ALSA)', 'macOS, generic driver'],
     colSrc: ['RMmedia, Dec 2024', 'DAWbench, Jan 2025', 'PiPedal, Nov 2025', 'Gearspace'],
     leanosRow: 'LeanOS (no configurable buffer): @BEST48_MS@ at 48 kHz, best measured case (guard @BEST48_GUARD@@BEST48_IND@); overall best @BEST_MS@ (@BEST_RATE@).',
     caption: 'Same interface; different computers, settings and methodologies; not a controlled comparison. LeanOS has no configurable buffer the way a DAW driver does. Round trip at 48 kHz in ms; "xrun" where the source records a failure. The RMmedia post does not name the tool; the PiPedal one uses <code>pipedal_latency_test</code>. The DAWbench values (RTL calculated by the utility, Windows 10 x64) are on page 15 of the Jan 2025 PDF, which does not state the sample rate. For macOS (Gearspace) only the two sizes whose source was checked are shown.',
@@ -141,6 +141,6 @@ export default {
     chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. LeanOS has no configurable buffer and appears as a horizontal line, measured as direct transport with no DSP chain; it does not yet have a curve by buffer size with the chain on. Each curve has its own methodology.',
     leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'LeanOS (direct transport, no DSP chain)' },
     t5: 'When the smaller buffer still gives xruns',
-    stab: 'On the Raspberry Pi 5 with ALSA, the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the lead is fixed, one 125 µs packet, and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
+    stab: 'The 16 to 512 sample buffers are those of the other systems, configurable in the driver; they are not the LeanOS configuration. On the Raspberry Pi 5 with ALSA, the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the block is one USB microframe, 125 µs (6, 12 and 24 samples at 48, 96 and 192 kHz), and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
   },
 };
