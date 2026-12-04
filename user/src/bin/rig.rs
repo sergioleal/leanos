@@ -2222,6 +2222,18 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         WD_T3.store(passo_t0 as usize, Ordering::Relaxed);
         WD_SECS.store(seg as usize + 30, Ordering::Relaxed);
         let arg = lat as u32 | ulib::audio::LATE_FLAG;
+        // entre passos o rig ficou parado (analise + gravar varre_parcial.txt): a captura acumulou. Descartar ANTES de bombear de novo, senao o
+        // acomodar le tudo de uma vez e o atraso fica na fila de saida o passo inteiro (docs/RIG.md 13.10). Fora da medida: nao e descarte no laco.
+        {
+            let mut rd = [0i32; 1024];
+            for _ in 0..512 {
+                match ulib::capture::read(&mut rd) {
+                    Some(k) if k > 0 => {}
+                    _ => break,
+                }
+            }
+            rig.inq.clear();
+        }
         ulib::audio_latency(arg);
         // acomoda: o rig segue bombeando 400 ms com o lead novo (dormir deixaria a saida sem dados)
         let t = ulib::uptime_ms();
@@ -2498,7 +2510,23 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     if malha {
         rig.gate = true; // so o clique do kernel passa pela cadeia ate a saida
     }
+    if TELA.load(Ordering::Relaxed) == 2 {
+        TELA.store(0, Ordering::Relaxed); // o `rig vivo` mede o audio: sem tela no laco, salvo `tela=1` (docs/RIG.md 13.10)
+    }
     if malha && extra.iter().any(|a| a == "varre") {
+        // aquecimento + dreno antes da varredura (a 1a volta paga custos de primeira vez que virariam degrau na fila de saida)
+        let aq = ticks();
+        rig.on_tick();
+        let aquece_us = (ticks() - aq) * 1_000_000 / tick_freq().max(1);
+        rig.drena_entrada();
+        res.info(
+            "laco_voltas_longas",
+            &format!(
+                "{}; volta de aquecimento antes do dreno {} us (a varredura mede por passo; voltas longas no laco nao sao listadas aqui)",
+                if TELA.load(Ordering::Relaxed) != 0 { "tela no laco: SIM (tela=1)" } else { "tela no laco: nao (tela=0, padrao do vivo)" },
+                aquece_us
+            ),
+        );
         // varredura do lead (docs/RIG.md 13.3): o vigia ganha o tempo de todos os passos
         let n = blk() as u64;
         let ini = extra.iter().find_map(|a| a.strip_prefix("ini=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(((2000 + n * 1_000_000 / 48_000) / 125 + 1) * 125);
@@ -2531,9 +2559,6 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     if malha {
         ulib::audio_soak_ctl(12, 1); // o motor do kernel le a captura por um cursor proprio (o rig segue lendo pelo dele)
         ulib::audio_soak_ctl(0, 200); // um clique a cada 200 ms
-    }
-    if TELA.load(Ordering::Relaxed) == 2 {
-        TELA.store(0, Ordering::Relaxed); // o `rig vivo` mede o audio: sem tela no laco, salvo `tela=1`
     }
     // aquecimento: a 1a volta paga custos de primeira vez (QEMU: ~3 ms) que virariam degrau; ela roda ANTES do dreno
     let aq = ticks();

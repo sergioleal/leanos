@@ -411,6 +411,10 @@ Pedido do usuario (6 execucoes): 48 kHz/N=6, 96 kHz/N=12, 192 kHz/N=24, cada uma
   3 ms); sem tela + volta de aquecimento antes do dreno 1,72 ms, 0 perdas (sobram degraus de ~1 ms do proprio QEMU).
 - Conserto no `rig vivo`: `tela=0` por padrao (o vivo mede audio; `tela=1` reproduz o defeito) e 1 volta de aquecimento antes do dreno.
   O APP rig ao vivo ainda desenha no laco: o conserto la e tirar a tela do laco de audio (thread propria, syscalls 44/46) - pendente.
+- A VARREDURA (`varre`) tinha o mesmo defeito por outro caminho: entre passos o rig fica parado (analise + gravar varre_parcial.txt) e o
+  acomodar de 400 ms lia a captura acumulada de uma vez. Agora a captura e descartada no INICIO do passo, antes de bombear (fora da medida),
+  e a varredura tambem roda sem tela e com aquecimento. QEMU, N=6 sem folgas: 8,4 ms -> 1,6-1,8 ms de direto em todos os passos.
+- Backlog: tirar a tela do laco do app (docs/BACKLOG_RIG.md). #0169 = rig_folgas + a varredura S1 N=6 sem tela.
 - Hipotese refutada: PRIME/guarda/fila de 32 do tardio NAO explicam os ~8 ms (sao us, nao ms; o kernel com as mesmas folgas mede 1,8 ms).
 - A sonda antiga (`q_med` 250 us) so amostrava com a fila PCM vazia: era cega para esse acumulo. A nova (op 15) amostra a cada volta da
   thread de audio o anel a frente do ultimo pacote concluido e a fila PCM (min/media/max, us); no QEMU (aparelho falso) ela fica n 0.
