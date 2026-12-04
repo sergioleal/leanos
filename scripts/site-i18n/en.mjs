@@ -96,7 +96,7 @@ export default {
       ],
       sections: [
         { h: 'See a whole plugin', html: `<p>The gain plugin is the smallest complete example: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. The IR and NAM plugins sit next to it.</p>` },
-        { h: 'Understand the format', html: `<p>The module is an ELF loaded by the host. ABI version 1 is in <a href="${doc('LOPS.md')}">LOPS.md</a>${PTDOC} and <code>lops/include/lops.h</code>. NEON and floating point are fine in user space. NAM and IR accept blocks of 16, 32, 64 and 128 samples.</p>` },
+        { h: 'Understand the format', html: `<p>The module is an ELF loaded by the host. ABI version 1 is in <a href="${doc('LOPS.md')}">LOPS.md</a>${PTDOC} and <code>lops/include/lops.h</code>. NEON and floating point are fine in user space. NAM and IR (v2) accept blocks of 16, 32, 64 and 128 samples as a plugin capability; the measured LeanOS audio path uses blocks of one USB microframe (125 µs).</p>` },
         { h: 'Write your first plugin', id: 'primeiro', html: `<ol class="steps-n">
 <li><b>Clone</b> the repository and open <code>plugins/gain</code> as a template.</li>
 <li><b>Build</b> with <code>.\\scripts\\build-plugins.ps1</code>: it makes the <code>.plg</code> files in <code>out\\plugins</code>.</li>
@@ -115,7 +115,7 @@ export default {
         { n: 'FAT32 + exFAT', t: 'a boot card plus a <code>/dados</code> partition for your files' },
       ],
       sections: [
-        { h: 'Understand how it boots', html: `<p>If a file <code>/autostart</code> exists at the card root, LeanOS opens the program it names. Without it, the menu opens. Your files live in <code>/dados</code>, and a system update does not touch them.</p>` },
+        { h: 'Understand how it boots', html: `<p>If a file <code>/autostart</code> exists at the card root, LeanOS opens the program it names. Without it, the menu opens. Your files live in <code>/dados</code>, and the system update (not ready on the Pi yet) was designed not to touch them.</p>` },
         { h: 'Build your card', id: 'cartao', html: `<ol class="steps-n"><li><b>Build:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Stage the image:</b> <code>.\\scripts\\sd-stage.ps1 -Build</code>.</li><li><b>See what changes on the card:</b> <code>.\\scripts\\sd-install.ps1 -Drive D: -DryRun</code>, and only then write.</li><li><b>Pick the program</b> with an <code>/autostart</code>.</li></ol>` },
         { h: 'Go deeper', html: `<ul class="list"><li><a href="${doc('STORE.md')}">STORE.md</a>: storage in <code>/dados</code></li><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a>: the kernel roadmap</li></ul>` },
       ],
@@ -196,7 +196,7 @@ export default {
 <tr><td>No load, scheduler fixed</td><td><b>1.71 ms</b> {m}</td><td>user program</td></tr>
 <tr><td>Under load</td><td><b>1.56 ms</b> {m}</td><td>inside the audio thread</td></tr>
 <tr><td>User-space rig, best current value</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guard @BEST_GUARD@, empty chain; @BEST_NOTE@</td></tr></tbody></table>
-<p class="note">The last two rows use different measurement points and loads; the 0.15 ms difference between them cannot be attributed to the instrument alone. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
+<p class="note">The rows use different measurement points and loads: "No load" is from the user program and "Under load" is inside the audio thread (the 0.15 ms difference between them cannot be attributed to the instrument alone) and the last is from the user-space rig, direct p50, empty chain. Details in <a href="${doc('AUDIO.md')}">AUDIO.md</a>${PTDOC}.</p>
 <h2 class="verb">30-minute test</h2>
 <table><thead><tr><th>Criterion</th><th>Result</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 packet) {m}</td></tr><tr><td>Median round trip</td><td>1.69 to 1.81 ms {m}</td></tr><tr><td>Jitter per minute within a run (aligned click)</td><td>3 to 6 µs; unaligned, 116 µs {m}</td></tr><tr><td>Plateau between runs</td><td>1510 to 1763 µs, in 125 µs steps {m}</td></tr>

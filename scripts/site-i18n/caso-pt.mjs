@@ -30,7 +30,7 @@ export default {
       { label: 'Rig de usuário, melhor valor atual (@BEST_RATE@, guarda @BEST_GUARD@)', best: true, hl: true },
     ],
     alt: 'Barras: 3,98 ms no início, 2,08 ms com modo tardio, 1,71 ms sem carga, 1,56 ms sob carga e @BEST_MS@ no melhor valor atual do rig de usuário.',
-    note: 'As linhas usam instrumentos, pontos de medida e cargas diferentes: as três primeiras e a quarta são do kernel; a última é do rig de usuário, direto p50, cadeia vazia.',
+    note: 'As linhas usam instrumentos, pontos de medida e cargas diferentes: as três primeiras são do laço de usuário no kernel normal, a quarta é dentro da thread de áudio e a última é do rig de usuário, direto p50, cadeia vazia (AUDIO.md, TAXAS_CONSOLIDADO.md).',
   },
   steps: {
     unit: 'ms',
@@ -141,6 +141,6 @@ export default {
     chartCap: 'Eixo horizontal: tamanho do buffer em amostras, espaçamento uniforme entre os pontos publicados. O LeanOS não tem buffer configurável e aparece como linha horizontal, medido em transporte direto, sem cadeia DSP; ainda não tem curva por tamanho de buffer com a cadeia ligada. Cada curva tem metodologia própria.',
     leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, driver genérico (Gearspace)', leanos: 'LeanOS (transporte direto, sem cadeia DSP)' },
     t5: 'Quando o buffer menor ainda dá xrun',
-    stab: 'Os buffers de 16 a 512 amostras são os dos outros sistemas, configuráveis no driver; não são a configuração do LeanOS. No Raspberry Pi 5 com ALSA, a fonte registra xrun no buffer de 16 amostras; na tabela entra o menor valor estável por buffer. No LeanOS o bloco é de um microquadro USB, 125 µs (6, 12 e 24 amostras a 48, 96 e 192 kHz), e foram duas execuções de 30 minutos sem perda, erro nem underrun (AUDIO.md).',
+    stab: 'Os buffers de 16 a 512 amostras são os dos outros sistemas, configuráveis no driver; não são a configuração do LeanOS. No Raspberry Pi 5 com ALSA (PiPedal, dado de terceiros, não do LeanOS), a fonte registra xrun no buffer de 16 amostras; na tabela entra o menor valor estável por buffer. No LeanOS o bloco é de um microquadro USB, 125 µs (6, 12 e 24 amostras a 48, 96 e 192 kHz), e foram duas execuções de 30 minutos sem perda, erro nem underrun (AUDIO.md).',
   },
 };

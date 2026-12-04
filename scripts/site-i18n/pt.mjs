@@ -96,7 +96,7 @@ export default {
       ],
       sections: [
         { h: 'Veja um plugin inteiro', html: `<p>O plugin de ganho é o menor exemplo completo: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. Os plugins de IR e NAM estão ao lado.</p>` },
-        { h: 'Entenda o formato', html: `<p>O módulo é um ELF carregado pelo host. A ABI versão 1 está em <a href="${doc('LOPS.md')}">LOPS.md</a> e em <code>lops/include/lops.h</code>. NEON e ponto flutuante valem no espaço de usuário. NAM e IR aceitam blocos de 16, 32, 64 e 128 amostras.</p>` },
+        { h: 'Entenda o formato', html: `<p>O módulo é um ELF carregado pelo host. A ABI versão 1 está em <a href="${doc('LOPS.md')}">LOPS.md</a> e em <code>lops/include/lops.h</code>. NEON e ponto flutuante valem no espaço de usuário. O NAM e a IR (v2) aceitam blocos de 16, 32, 64 e 128 amostras como capacidade do plugin; o caminho de áudio medido do LeanOS usa blocos de um microquadro USB (125 µs).</p>` },
         { h: 'Escreva o seu primeiro plugin', id: 'primeiro', html: `<ol class="steps-n">
 <li><b>Clone</b> o repositório e abra <code>plugins/gain</code> como modelo.</li>
 <li><b>Compile</b> com <code>.\\scripts\\build-plugins.ps1</code>: gera os <code>.plg</code> em <code>out\\plugins</code>.</li>
@@ -115,7 +115,7 @@ export default {
         { n: 'FAT32 + exFAT', t: 'um cartão de boot e uma partição <code>/dados</code> para os seus arquivos' },
       ],
       sections: [
-        { h: 'Entenda como liga', html: `<p>Se existir o arquivo <code>/autostart</code> na raiz do cartão, o LeanOS abre direto no programa indicado nele. Sem o arquivo, abre o menu. Seus arquivos ficam em <code>/dados</code>, e a atualização do sistema não os toca.</p>` },
+        { h: 'Entenda como liga', html: `<p>Se existir o arquivo <code>/autostart</code> na raiz do cartão, o LeanOS abre direto no programa indicado nele. Sem o arquivo, abre o menu. Seus arquivos ficam em <code>/dados</code>, e a atualização do sistema (ainda não pronta no Pi) foi desenhada para não os tocar.</p>` },
         { h: 'Monte o seu cartão', id: 'cartao', html: `<ol class="steps-n"><li><b>Compile:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Monte a imagem:</b> <code>.\\scripts\\sd-stage.ps1 -Build</code>.</li><li><b>Veja o que muda no cartão:</b> <code>.\\scripts\\sd-install.ps1 -Drive D: -DryRun</code>, e só então grave.</li><li><b>Escolha o programa</b> com um <code>/autostart</code>.</li></ol>` },
         { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('STORE.md')}">STORE.md</a>: o armazenamento em <code>/dados</code></li><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a>: o roteiro do kernel</li></ul>` },
       ],
@@ -196,7 +196,7 @@ export default {
 <tr><td>Sem carga, escalonador corrigido</td><td><b>1,71 ms</b> {m}</td><td>programa de usuário</td></tr>
 <tr><td>Sob carga</td><td><b>1,56 ms</b> {m}</td><td>dentro da thread de áudio</td></tr>
 <tr><td>Rig de usuário, melhor valor atual</td><td><b>@BEST_MS@</b> {m}</td><td>@BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia; @BEST_NOTE@</td></tr></tbody></table>
-<p class="note">As duas últimas linhas usam pontos de medida e cargas diferentes; a diferença de 0,15 ms entre elas não dá para atribuir só ao instrumento. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
+<p class="note">As linhas usam pontos de medida e cargas diferentes: "Sem carga" é do programa de usuário e "Sob carga" é dentro da thread de áudio (a diferença de 0,15 ms entre elas não dá para atribuir só ao instrumento) e a última é do rig de usuário, direto p50, cadeia vazia. Detalhes em <a href="${doc('AUDIO.md')}">AUDIO.md</a>.</p>
 <h2 class="verb">Teste de 30 minutos</h2>
 <table><thead><tr><th>Critério</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Lead</td><td>125 µs (1 pacote) {m}</td></tr><tr><td>Ida e volta mediana</td><td>1,69 a 1,81 ms {m}</td></tr><tr><td>Jitter por minuto dentro de uma partida (clique alinhado)</td><td>3 a 6 µs; sem alinhar, 116 µs {m}</td></tr><tr><td>Patamar entre partidas</td><td>1510 a 1763 µs, em passos de 125 µs {m}</td></tr>

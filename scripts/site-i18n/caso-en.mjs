@@ -30,7 +30,7 @@ export default {
       { label: 'User-space rig, best current value (@BEST_RATE@, guard @BEST_GUARD@)', best: true, hl: true },
     ],
     alt: 'Bars: 3.98 ms at the start, 2.08 ms with late mode, 1.71 ms with no load, 1.56 ms under load and @BEST_MS@ as the current best of the user-space rig.',
-    note: 'The rows use different instruments, measurement points and loads: the first four are from the kernel; the last is from the user-space rig, direct p50, empty chain.',
+    note: 'The rows use different instruments, measurement points and loads: the first three are from the user-space loop on the regular kernel, the fourth is inside the audio thread and the last is from the user-space rig, direct p50, empty chain (AUDIO.md, TAXAS_CONSOLIDADO.md).',
   },
   steps: {
     unit: 'ms',
@@ -141,6 +141,6 @@ export default {
     chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. LeanOS has no configurable buffer and appears as a horizontal line, measured as direct transport with no DSP chain; it does not yet have a curve by buffer size with the chain on. Each curve has its own methodology.',
     leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'LeanOS (direct transport, no DSP chain)' },
     t5: 'When the smaller buffer still gives xruns',
-    stab: 'The 16 to 512 sample buffers are those of the other systems, configurable in the driver; they are not the LeanOS configuration. On the Raspberry Pi 5 with ALSA, the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the block is one USB microframe, 125 µs (6, 12 and 24 samples at 48, 96 and 192 kHz), and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
+    stab: 'The 16 to 512 sample buffers are those of the other systems, configurable in the driver; they are not the LeanOS configuration. On the Raspberry Pi 5 with ALSA (PiPedal, third-party data, not LeanOS), the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the block is one USB microframe, 125 µs (6, 12 and 24 samples at 48, 96 and 192 kHz), and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
   },
 };
