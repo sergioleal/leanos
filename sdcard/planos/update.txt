@@ -1,3 +1,3 @@
 # Plano do pacote PROPRIO do update (sd-stage.ps1 -Plano update): so o app update, sem rig/audio.
-# O update baixa de http://leanos-pkg.sergio-leal.workers.dev (pacote de teste #0001) em dry-run: nada e gravado no cartao.
-update url=leanos-pkg.sergio-leal.workers.dev limite=90
+# O update baixa de http://leanos-pkg.sergio-leal.workers.dev (pacote de teste #0001) (dry-run e depois apply REAL no staging /dados/update; a FAT do cartao nao e tocada).
+update url=leanos-pkg.sergio-leal.workers.dev grava limite=120

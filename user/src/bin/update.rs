@@ -317,6 +317,8 @@ struct Opts<'a> {
     pub_hex: &'a str,
     /// `forcar`: trata o pacote instalado como #0000 (so para o teste de rede: sempre baixa, em dry-run).
     forcar: bool,
+    /// `grava` (so no selftest): alem do dry-run, faz `apply` REAL no staging (`stage=`, padrao /dados/update) e confere o resultado.
+    grava: bool,
 }
 
 /// Imprime a linha de resultado e a guarda em `<stage>/ultimo.txt` (o relatorio de problema a le). Sem disco (`stage=-`)
@@ -673,7 +675,7 @@ fn selftest(dir: &str, o: &Opts) {
         r.info("gateway", format_args!("{}", kv(inf, "gw").unwrap_or("(nenhum)")));
         r.info("dns_servidor", format_args!("{}", kv(inf, "dns").unwrap_or("(nenhum)")));
         // 1) update check (DNS + TCP + manifesto + assinatura)
-        let oc = Opts { url: o.url, stage: "-", pub_hex: o.pub_hex, forcar: true };
+        let oc = Opts { url: o.url, stage: "-", pub_hex: o.pub_hex, forcar: true, grava: false };
         *stats() = Stats::default();
         match run_net("check", &oc, &mut net) {
             Ok(()) => {
@@ -709,7 +711,60 @@ fn selftest(dir: &str, o: &Opts) {
             }
             Err(e) => r.falha("update_apply", format_args!("{e}")),
         }
-        r.info("cartao", format_args!("nada foi gravado (stage=-)"));
+        if !o.grava {
+            r.info("cartao", format_args!("nada foi gravado (stage=-)"));
+            break 'run;
+        }
+        // 3) apply REAL no staging (so a particao DADOS; o cartao FAT nao e tocado): grava, confere, retoma e relata
+        let og = Opts { url: o.url, stage: o.stage, pub_hex: o.pub_hex, forcar: true, grava: true };
+        *stats() = Stats::default();
+        match run_net("apply", &og, &mut net) {
+            Ok(()) => {
+                let st = *stats();
+                if st.baixados == st.arquivos && st.baixados > 0 {
+                    r.ok("apply_real", format_args!("{} arquivos / {} bytes gravados no staging em {} ms", st.baixados, st.bytes, st.ms));
+                } else {
+                    r.falha("apply_real", format_args!("baixou {} de {} arquivos", st.baixados, st.arquivos));
+                }
+                let mut b = [0u8; 64];
+                let pr = path(format_args!("{}/pronto.txt", o.stage));
+                match ulib::read_file(pr.as_str(), &mut b) {
+                    Some(n) if core::str::from_utf8(&b[..n]).unwrap_or("").starts_with("pacote ") => r.ok("pronto_txt", format_args!("{}", core::str::from_utf8(&b[..n]).unwrap_or("").trim())),
+                    _ => r.falha("pronto_txt", format_args!("pronto.txt ausente ou ilegivel em {}", o.stage)),
+                }
+                // ultimo.txt tem de sobreviver ao filtro de privacidade (C-01)
+                let mut ub = [0u8; 300];
+                let ult = path(format_args!("{}/ultimo.txt", o.stage));
+                match ulib::read_file(ult.as_str(), &mut ub) {
+                    Some(n) => {
+                        let mut out = [0u8; 320];
+                        let mut w = updcore::BufW::new(&mut out);
+                        updcore::limpar_nota(core::str::from_utf8(&ub[..n]).unwrap_or(""), 280, &mut w);
+                        if w.as_str().contains("RESULTADO update: pacote") {
+                            r.ok("ultimo_update_c01", format_args!("sobrevive ao filtro: {}", w.as_str().trim()));
+                        } else {
+                            r.falha("ultimo_update_c01", format_args!("o filtro de privacidade descartou o ultimo.txt (C-01 de volta?)"));
+                        }
+                    }
+                    None => r.falha("ultimo_update_c01", format_args!("ultimo.txt nao foi gravado")),
+                }
+            }
+            Err(e) => r.falha("apply_real", format_args!("{e}")),
+        }
+        // 4) segundo apply: retomada (tudo ja esta no staging e confere pelo hash; nao baixa nada)
+        *stats() = Stats::default();
+        match run_net("apply", &og, &mut net) {
+            Ok(()) => {
+                let st = *stats();
+                if st.baixados == 0 {
+                    r.ok("retomada", format_args!("segundo apply nao baixou nada (staging conferido pelo SHA-256)"));
+                } else {
+                    r.falha("retomada", format_args!("baixou {} arquivos de novo", st.baixados));
+                }
+            }
+            Err(e) => r.falha("retomada", format_args!("{e}")),
+        }
+        r.info("cartao", format_args!("FAT intocada; staging em {} (particao DADOS)", o.stage));
     }
     let veredito = if r.falha == 0 && r.ok > 0 { "OK" } else if r.ok > 0 { "PARCIAL" } else if r.falha == 0 { "PARCIAL" } else { "FALHA" };
     let mut out = Text::<3400>::new();
@@ -734,7 +789,7 @@ fn main() {
     };
     let mut it = args.split(' ').filter(|t| !t.is_empty());
     let cmd = it.next().unwrap_or("");
-    let mut o = Opts { url: Text::new(), stage: DEFAULT_STAGE, pub_hex: PUB_HEX, forcar: false };
+    let mut o = Opts { url: Text::new(), stage: DEFAULT_STAGE, pub_hex: PUB_HEX, forcar: false, grava: false };
     for t in it {
         if let Some(v) = t.strip_prefix("url=") {
             o.url.clear();
@@ -743,6 +798,8 @@ fn main() {
             o.stage = v;
         } else if let Some(v) = t.strip_prefix("pub=") {
             o.pub_hex = v;
+        } else if t == "grava" {
+            o.grava = true;
         } else if t == "forcar" {
             o.forcar = true;
         }
