@@ -51,7 +51,7 @@ export default {
     t: 'The full numbers',
     th: ['Rate / block', 'Guard', 'Direct p50 / p99', 'Empty chain p50 / p99', 'Added p50 / p99', 'Errors / underruns / drops'],
     hint: 'indication',
-    cond: 'Values in µs. Direct: from the written click to the first return. Empty chain: to the second return, through capture, a chain with no DSP and the rig output. Added: chain minus direct. Sweep of the guard from 1000 µs to 0, @NPASSOS@ valid steps, all stable, with 0 errors, 0 underruns and 0 drops. No NAM, IR or gain has been measured on this path yet.',
+    cond: 'Values in µs. Direct: from the written click to the first return. Empty chain: to the second return, through capture, a chain with no DSP and the rig output. Added: chain minus direct. At each rate and guard, the row is from the most recent package (@PACOTE_TABELA@); the lowest measured value, from #0175, is in the highlight. Sweep of the guard from 1000 µs to 0, @NPASSOS@ valid steps, all stable, with 0 errors, 0 underruns and 0 drops. No NAM, IR or gain has been measured on this path yet.',
     teachH: 'What each rate shows',
     teach: [
       '<b>A higher rate lowers the floor.</b> At guard 0, direct goes from @G0_LIST@; at the 125 µs guard, from @G125_LIST@.',
@@ -90,7 +90,7 @@ export default {
 <li><b>Added:</b> chain minus direct, click by click.</li></ul>
 <p><b>p50 and p99.</b> p50 is the middle value: half the clicks were below it. p99 is the value below which 99% of the clicks fell; with few clicks per step, p99 is practically the maximum.</p>
 <p><b>Block.</b> Audio moves in blocks of one USB microframe, 125 µs, at all three rates: 6, 12 and 24 frames at 48, 96 and 192 kHz.</p>
-<p><b>Guard.</b> It is the slack time the audio waits before entering the output queue. The <b>sweep</b> starts at 1000 µs and goes down in 125 µs steps to 0, with 4 s and 17 clicks per step, at each rate: @NPASSOS@ valid steps in total.</p>
+<p><b>Guard.</b> It is the slack time the audio waits before entering the output queue. The <b>sweep</b> starts at 1000 µs and goes down in 125 µs steps to 0, with 4 s and 17 clicks per step, at each rate: @NPASSOS@ valid steps in total, counting the fixed 60 s runs of #0176 (@CLIQUES_MAX@ clicks per point, guards 0 and 125 µs).</p>
 <p><b>Valid, confirmed, indication.</b> A step only counts if it was stable and had 0 errors, 0 underruns and 0 drops; a missing measurement shows as N/A, never as 0. A point is <b>confirmed</b> when it was already measured stable in more than one package; it is an <b>indication</b> when it was measured once, with few clicks, and the long run is still missing.</p>` },
     { h: '4. The path so far', traj: true, html: `<p>In order, only with what was measured and documented:</p>
 <ul class="list">
@@ -106,18 +106,18 @@ export default {
 <p>Between one start and another, the plateau shifts in <b>125 µs steps</b>: from 1513 to 1763 µs, 1888 µs in one case, and 1638 and 1639 µs on restarts; within a start, jitter is 3 to 6 µs per minute. The cause of those plateaus remains unexplained: two experiments to reproduce the 1514 µs plateau of the first start (restarting the endpoints and zeroing the event ring) had no effect.</p>`, steps: true },
     { h: '5. What the result means', html: `<p>At guard 0, the breakdown of package @DEC_PACOTE@ (p50) shows where the time goes:</p>
 <ul class="list">
-<li><b>The rig software costs close to zero:</b> the chain and the write call add up to @DEC_CADEIA_MAX@ µs and the loop software is between @DEC_SW@ µs. The block wait is between @DEC_ESPERA@ µs, at most one microframe.</li>
+<li><b>The rig software costs close to zero:</b> the chain and the write call add up to @DEC_CADEIA_MAX@ µs and the loop software is @DEC_SW@ µs. The block wait is @DEC_ESPERA@ µs, at most one microframe.</li>
 <li><b>The rest is USB and hardware:</b> the part from the write to the second return (queue, USB, interface hardware and back) measures @DEC_ESCRITA@ µs at 48, 96 and 192 kHz, out of a total of @DEC_TOTAL@ µs.</li>
 <li><b>The guard is pure time in the output queue:</b> at all three rates, the chain p50 drops 125 µs at each guard step.</li></ul>
 <p>For a player, what the result shows is that software is no longer the big part of the delay on this path. For a builder, the ways the documentation points to from here down are fewer microframes between the write and the output (the guard is already at 0), a higher rate and another device.</p>` },
     { h: '6. Limits and next steps', html: `<p>What this result does not cover:</p>
 <ul class="list">
 <li>It is the case of <b>one</b> interface, one port, one loopback cable and an empty chain.</li>
-<li>The highlighted value is at guard 0, measured with @CLIQUES@ clicks per step and no failures: an indication, not proof.</li>
+<li>The highlighted value (@BEST_MS@, guard @BEST_GUARD@) is the <b>lowest measured</b>, not a guaranteed value. Stability repeated: 17 clicks per step in the #0175 sweep and a fixed 60 s run with @CLIQUES_MAX@ clicks per point in #0176, with no error, underrun or drop. The plateau, however, shifts in 125 µs steps each time the stream is opened: at the same point, direct was @BEST_VAR@.</li>
 <li>Latency with NAM, IR or gain on this path has not been measured yet (DSP comes in stages), nor external analog latency, nor other interfaces.</li></ul>
 <p>Next steps, which are not results yet:</p>
 <ul class="list">
-<li>Long runs at guard 0, about 60 s per rate, first without and then with CPU load, recording whether the late-mode cursor had to jump.</li>
+<li>Long runs under CPU load at guard 0 (the 60 s runs without load were already done in #0176).</li>
 <li>Variable block size (documented in <a href="${doc('DSP_BLOCO_VARIAVEL.md')}">DSP_BLOCO_VARIAVEL.md</a>).</li>
 <li>Fractional rates: the interface clock accepts 44.1, 88.2 and 176.4 kHz, which are not in this package's table.</li>
 <li>DSP on the path (gain, NAM, IR), measured at each stage.</li></ul>` },

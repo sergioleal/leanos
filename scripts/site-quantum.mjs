@@ -50,7 +50,7 @@ const note = (r, L) => (r.status !== 'indicio' ? '' : L === 'pt' ? `indício: ${
 const list = (key, L) => RATES.filter((x) => x[key]).map((x) => `${khz(x.hz, L)} ${ms(x[key].direto.p50, L)} ms`).join(L === 'pt' ? '; ' : '; ');
 const listUs = (key, L) => RATES.filter((x) => x[key]).map((x) => `${x[key].direto.p50} µs (${khz(x.hz, L)})`);
 // Decomposicao (p50, guarda 0): bloco opcional dos registros; o site exige que exista.
-const DEC = VALIDOS.filter((r) => r.decomposicao && r.guarda_us === 0).sort((a, b) => a.taxa_hz - b.taxa_hz);
+const DEC = VALIDOS.filter((r) => r.decomposicao && r.guarda_us === 0 && r.pacote === BEST.pacote).sort((a, b) => a.taxa_hz - b.taxa_hz);
 if (DEC.length < 3) fail('faltam registros de guarda 0 com o bloco decomposicao');
 for (const r of DEC) for (const k of ['espera_bloco_us', 'software_laco_us', 'cadeia_escrita_us', 'escrita_ate_2o_retorno_us', 'total_cadeia_us']) if (!num(r.decomposicao[k])) fail(`decomposicao ${r.id}: ${k} invalido`);
 const decs = (k) => DEC.map((r) => r.decomposicao[k]);
@@ -59,6 +59,10 @@ const junta = (xs, L) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', 
 export const DEC_NUMS = DEC.flatMap((r) => Object.values(r.decomposicao)).map(String);
 const g0 = RATES.filter((x) => x.g0);
 const clq0 = g0.length ? Math.min(...g0.map((x) => x.g0.cliques)) : 0;
+const PTAB = Math.max(...RATES.flatMap((x) => [x.g125, x.g0]).filter(Boolean).map(pk));
+// Mesmo ponto (taxa e guarda do destaque) em cada pacote em que foi medido valido, do mais antigo ao mais novo.
+const MESMO = VALIDOS.filter((r) => r.taxa_hz === BEST.taxa_hz && r.guarda_us === BEST.guarda_us).sort((a, b) => pk(a) - pk(b));
+const CLQ_MAX = Math.max(...VALIDOS.map((r) => r.cliques));
 
 // Tokens @X@ dos textos (por idioma).
 export function tokens(L) {
@@ -78,6 +82,9 @@ export function tokens(L) {
     '@G125_LIST@': lst('g125'),
     '@G0_LIST@': lst('g0'),
     '@CLIQUES@': String(clq0),
+    '@CLIQUES_MAX@': String(CLQ_MAX),
+    '@PACOTE_TABELA@': pnum(PTAB),
+    '@BEST_VAR@': junta(MESMO.map((r) => `${r.direto.p50} µs (${pnum(r.pacote)}, ${r.cliques} ${L === 'pt' ? 'cliques' : 'clicks'})`), L),
     '@NPASSOS@': String(VALIDOS.length),
     '@DEC_ESPERA@': faixa(decs('espera_bloco_us'), L),
     '@DEC_SW@': faixa(decs('software_laco_us'), L),

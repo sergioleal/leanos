@@ -51,7 +51,7 @@ export default {
     t: 'Os números completos',
     th: ['Taxa / bloco', 'Guarda', 'Direto p50 / p99', 'Cadeia vazia p50 / p99', 'Acréscimo p50 / p99', 'Erros / underruns / perdas'],
     hint: 'indício',
-    cond: 'Valores em µs. Direto: do clique escrito ao primeiro retorno. Cadeia vazia: até o segundo retorno, passando pela captura, por uma cadeia sem DSP e pela saída do rig. Acréscimo: cadeia menos direto. Varredura da guarda de 1000 µs a 0, @NPASSOS@ passos válidos, todos estáveis, com 0 erros, 0 underruns e 0 perdas. Ainda não há NAM, IR nem ganho medidos neste caminho.',
+    cond: 'Valores em µs. Direto: do clique escrito ao primeiro retorno. Cadeia vazia: até o segundo retorno, passando pela captura, por uma cadeia sem DSP e pela saída do rig. Acréscimo: cadeia menos direto. Em cada taxa e guarda, a linha é a do pacote mais recente (@PACOTE_TABELA@); o menor valor medido, do #0175, está no destaque. Varredura da guarda de 1000 µs a 0, @NPASSOS@ passos válidos, todos estáveis, com 0 erros, 0 underruns e 0 perdas. Ainda não há NAM, IR nem ganho medidos neste caminho.',
     teachH: 'O que cada taxa mostra',
     teach: [
       '<b>A taxa maior baixa o piso.</b> Na guarda 0, o direto vai de @G0_LIST@; na guarda de 125 µs, de @G125_LIST@.',
@@ -90,7 +90,7 @@ export default {
 <li><b>Acréscimo:</b> cadeia menos direto, clique a clique.</li></ul>
 <p><b>p50 e p99.</b> O p50 é o valor do meio: metade dos cliques ficou abaixo dele. O p99 é o valor abaixo do qual ficaram 99% dos cliques; com poucos cliques por passo, o p99 fica praticamente igual ao máximo.</p>
 <p><b>Bloco.</b> O áudio anda em blocos de um microquadro USB, 125 µs, nas três taxas: 6, 12 e 24 quadros a 48, 96 e 192 kHz.</p>
-<p><b>Guarda.</b> É o tempo de folga que o áudio espera antes de entrar na fila de saída. A <b>varredura</b> começa em 1000 µs e desce em passos de 125 µs até 0, com 4 s e 17 cliques por passo, em cada taxa: @NPASSOS@ passos válidos no total.</p>
+<p><b>Guarda.</b> É o tempo de folga que o áudio espera antes de entrar na fila de saída. A <b>varredura</b> começa em 1000 µs e desce em passos de 125 µs até 0, com 4 s e 17 cliques por passo, em cada taxa: @NPASSOS@ passos válidos no total, contando as rodadas fixas de 60 s do #0176 (@CLIQUES_MAX@ cliques por ponto, guardas 0 e 125 µs).</p>
 <p><b>Válido, confirmado, indício.</b> Um passo só conta se ficou estável e teve 0 erros, 0 underruns e 0 perdas; medida ausente aparece como N/A, nunca como 0. Um ponto é <b>confirmado</b> quando já foi medido estável em mais de um pacote; é <b>indício</b> quando foi medido uma vez, com poucos cliques, e ainda falta a rodada longa.</p>` },
     { h: '4. O caminho até aqui', traj: true, html: `<p>Em ordem, só com o que foi medido e documentado:</p>
 <ul class="list">
@@ -106,18 +106,18 @@ export default {
 <p>Entre uma partida e outra, o patamar muda em <b>passos de 125 µs</b>: de 1513 a 1763 µs, 1888 µs em um caso e 1638 e 1639 µs nos reinícios; dentro de uma partida, o jitter é de 3 a 6 µs por minuto. A causa desses patamares segue sem explicação: dois experimentos para reproduzir o patamar de 1514 µs do primeiro início (reiniciar os endpoints e zerar o anel de eventos) não tiveram efeito.</p>`, steps: true },
     { h: '5. O que o resultado significa', html: `<p>Na guarda 0, a decomposição do pacote @DEC_PACOTE@ (p50) mostra para onde vai o tempo:</p>
 <ul class="list">
-<li><b>O software do rig custa perto de zero:</b> a cadeia e a chamada de escrita somam até @DEC_CADEIA_MAX@ µs e o software do laço fica entre @DEC_SW@ µs. A espera do bloco fica entre @DEC_ESPERA@ µs, no máximo um microquadro.</li>
+<li><b>O software do rig custa perto de zero:</b> a cadeia e a chamada de escrita somam até @DEC_CADEIA_MAX@ µs e o software do laço fica em @DEC_SW@ µs. A espera do bloco fica em @DEC_ESPERA@ µs, no máximo um microquadro.</li>
 <li><b>O resto é USB e hardware:</b> a parcela da escrita até o segundo retorno (fila, USB, hardware da interface e volta) mede @DEC_ESCRITA@ µs a 48, 96 e 192 kHz, de um total de @DEC_TOTAL@ µs.</li>
 <li><b>A guarda é tempo puro na fila de saída:</b> nas três taxas, o p50 da cadeia cai 125 µs a cada passo de guarda.</li></ul>
 <p>Para quem toca, o que o resultado mostra é que o software deixou de ser a parte grande do atraso neste caminho. Para quem constrói, os caminhos que a documentação aponta daqui para baixo são menos microquadros entre a escrita e a saída (a guarda já está em 0), uma taxa mais alta e outro aparelho.</p>` },
     { h: '6. Limites e próximos passos', html: `<p>O que este resultado não cobre:</p>
 <ul class="list">
 <li>É o caso de <b>uma</b> interface, uma porta, um cabo de loopback e uma cadeia vazia.</li>
-<li>O valor de destaque está na guarda 0, medida com @CLIQUES@ cliques por passo e nenhuma falha: é indício, não prova.</li>
+<li>O valor de destaque (@BEST_MS@, guarda @BEST_GUARD@) é o <b>menor medido</b>, não um valor garantido. A estabilidade se repetiu: 17 cliques por passo na varredura do #0175 e uma rodada fixa de 60 s, com @CLIQUES_MAX@ cliques por ponto, no #0176, sem erro, underrun nem perda. O patamar, porém, muda em passos de 125 µs a cada abertura do fluxo: no mesmo ponto, o direto foi @BEST_VAR@.</li>
 <li>Latência com NAM, IR ou ganho neste caminho ainda não foi medida (o DSP entra em etapas), nem a latência analógica externa, nem outras interfaces.</li></ul>
 <p>Próximos passos, que ainda não são resultado:</p>
 <ul class="list">
-<li>Rodadas longas na guarda 0, cerca de 60 s por taxa, primeiro sem e depois com carga de CPU, registrando se o cursor do modo tardio precisou pular.</li>
+<li>Rodadas longas com carga de CPU na guarda 0 (as de 60 s sem carga já foram feitas no #0176).</li>
 <li>Bloco de tamanho variável (documentado em <a href="${doc('DSP_BLOCO_VARIAVEL.md')}">DSP_BLOCO_VARIAVEL.md</a>).</li>
 <li>Taxas fracionárias: o clock da interface aceita 44,1, 88,2 e 176,4 kHz, que não entram na tabela deste pacote.</li>
 <li>DSP no caminho (ganho, NAM, IR), medido a cada etapa.</li></ul>` },
