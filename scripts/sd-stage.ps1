@@ -36,13 +36,15 @@ if (Test-Path $exportador) {
     $deckOrigem = 'estudio D6 (exportado agora)'
 } else {
     $comum = (& git -C $root rev-parse --git-common-dir 2>$null)
-    $principal = if ($comum) { Split-Path -Parent (Resolve-Path (Join-Path $root $comum)).Path } else { '' }
+    $comumAbs = if (-not $comum) { '' } elseif ([IO.Path]::IsPathRooted($comum)) { $comum } else { [IO.Path]::GetFullPath((Join-Path $root $comum)) }   # o git devolve absoluto num worktree
+    $principal = if ($comumAbs) { Split-Path -Parent $comumAbs.TrimEnd('\', '/') } else { '' }
     $deckPrincipal = if ($principal) { Join-Path $principal 'sdcard\files\DECK' } else { '' }
     if ($deckPrincipal -and (Test-Path (Join-Path $deckPrincipal 'LAYOUT.TXT')) -and ($deckPrincipal -ne $deckDir)) {
         if (Test-Path $deckDir) { Remove-Item $deckDir -Recurse -Force }
         New-Item -ItemType Directory -Force $deckDir | Out-Null
         Copy-Item (Join-Path $deckPrincipal '*') $deckDir -Force
-        $deckOrigem = 'copia do checkout principal (' + $principal + ')'
+        $idade = [int]((Get-Date) - (Get-Item (Join-Path $deckPrincipal 'LAYOUT.TXT')).LastWriteTime).TotalMinutes
+        $deckOrigem = 'copia do checkout principal (' + $principal + '), exportada ha ' + $idade + ' min: se o estudio mudou depois, rode sd-run -Step stage no principal'
     } elseif (Test-Path (Join-Path $deckDir 'LAYOUT.TXT')) {
         $deckOrigem = 'sdcard\files\DECK local (pode estar velho)'
     }
