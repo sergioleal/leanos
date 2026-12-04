@@ -5,7 +5,7 @@ use crate::drivers::framebuffer::Framebuffer;
 use crate::drivers::uart;
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use alloc::vec::Vec;
 use font8x8::legacy::{BASIC_LEGACY, BLOCK_LEGACY, LATIN_LEGACY};
 
@@ -304,6 +304,30 @@ static QUIET_GROUP: AtomicU64 = AtomicU64::new(0);
 
 pub fn set_quiet(group: u64) {
     QUIET_GROUP.store(group, Ordering::Relaxed);
+}
+
+/// Contador de passos do plano de testes na tela (shell fixa; filhos avancam por `print_step`).
+static STEP_I: AtomicU32 = AtomicU32::new(0);
+static STEP_N: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_steps(i: u32, n: u32) {
+    STEP_I.store(i, Ordering::Relaxed);
+    STEP_N.store(n, Ordering::Relaxed);
+}
+
+pub fn steps() -> (u32, u32) {
+    (STEP_I.load(Ordering::Relaxed), STEP_N.load(Ordering::Relaxed))
+}
+
+/// Linha de progresso de um filho: avanca o contador e mostra `n/N texto` (sem plano, so o texto).
+pub fn print_step(text: &str) {
+    let (n, total) = (STEP_I.load(Ordering::Relaxed), STEP_N.load(Ordering::Relaxed));
+    if total == 0 {
+        print_user(format_args!("{text}\n"));
+        return;
+    }
+    STEP_I.store(n + 1, Ordering::Relaxed);
+    print_user(format_args!("{}/{} {text}\n", n + 1, total));
 }
 
 /// A escrita deste grupo deve ser descartada?

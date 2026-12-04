@@ -68,6 +68,13 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
   outros processos escrevem na tela (`SYS_QUIET`, 49; só o shell dono imprime). O mudo some quando o shell sai e volta ao prompt
   (Ctrl+C no meio não deixa a tela muda). Builtins do shell: `tconta` (N), `tabre SESSAO`, `tstep DESCRICAO`, `tmarca`, `tfecha`,
   `tfim` (linha final e desliga o mudo). `scripts\qemu-testes-test.ps1` confere no QEMU que a tela tem **só** essas linhas.
+- **Progresso de dentro de um programa (rodada longa):** um app mudo publica o próprio passo com `ulib::passo("par 3 de 8")`
+  (uma linha, ~200 bytes): o kernel a mostra como `n/N par 3 de 8` (passa pelo mudo) e avança o contador do plano; o shell o
+  adota no próximo `tstep`/`tfecha`/`tfim`. O roteiro conta esses passos no `#passos K` da sessão (ex.: `rig_p2b` com 8 pares =
+  `#passos 8`, uma chamada só do `rig`, que chama `ulib::passo` a cada par). Sessão que só tem passos de filhos falha na linha
+  final com o nome da sessão se alguma verificação falhar ou o roteiro for cortado. Só o texto da linha vai à tela; o detalhe
+  continua nos arquivos. Sem plano (app rodado à mão) `passo` imprime só o texto. Teste: `hello passo texto` (o
+  `qemu-testes-test.ps1` confere).
 - Para depurar vendo tudo: rode `source /testes/um.sh <sessao>` direto (sem plano e sem mudo) ou `tquiet off` no roteiro.
 
 ## Como o `/testes.sh` roda (implementação da sessão do shell)

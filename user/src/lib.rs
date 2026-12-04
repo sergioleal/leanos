@@ -380,6 +380,27 @@ pub fn quiet(on: bool) {
     syscall(sys::QUIET, on as u64, 0);
 }
 
+/// Contador de passos do plano na tela (runner de testes): `n` = passos ja mostrados, `total` = N. Devolve o contador do kernel.
+pub fn quiet_steps(n: u32, total: u32) -> u32 {
+    syscall4(sys::QUIET, 2, n as u64, total as u64, 0) as u32
+}
+
+/// Le o contador de passos do kernel (os filhos o avancam com `passo`).
+pub fn quiet_get() -> u32 {
+    syscall(sys::QUIET, 3, 0) as u32
+}
+
+/// Publica um passo do plano de testes de dentro de um programa mudo: o kernel mostra `n/N texto` na tela
+/// (passa pelo mudo) e avanca o contador. Sem plano, so mostra o texto. Uma linha so, ate ~200 bytes.
+pub fn passo(texto: &str) {
+    let mut buf = [0u8; 224];
+    buf[0] = 0x1E;
+    let n = texto.len().min(200);
+    buf[1..1 + n].copy_from_slice(&texto.as_bytes()[..n]);
+    buf[1 + n] = b'\n';
+    write(unsafe { core::str::from_utf8_unchecked(&buf[..n + 2]) });
+}
+
 /// Marca este processo como "tempo real" (audio): ele passa a rodar so nos cores reservados (2 e 3)
 /// enquanto a marca estiver ligada, e o resto do sistema (interface, USB...) fica nos cores 0 e 1.
 pub fn rt(on: bool) {

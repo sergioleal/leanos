@@ -112,6 +112,11 @@ struct Shell {
     tp_marked: bool,
     tp_base: u32,
     tfail_all: u32,
+    /// Sessao em andamento (`tabre`): falhas ja contadas, base de falhas e marca, para o caso de a sessao so ter passos de filhos.
+    tp_sfail: u32,
+    tp_sbase: u32,
+    tp_smarked: bool,
+    tp_sname: Text<80>,
     /// Teclas simuladas por `tedit` (a edição de linha as lê antes do teclado).
     keys: [u8; 96],
     nkeys: usize,
@@ -495,6 +500,10 @@ impl Shell {
             tp_marked: false,
             tp_base: 0,
             tfail_all: 0,
+            tp_sfail: 0,
+            tp_sbase: 0,
+            tp_smarked: false,
+            tp_sname: Text::<80>::new(),
             keys: [0; 96],
             nkeys: 0,
             kpos: 0,
@@ -1598,11 +1607,16 @@ impl Shell {
                 self.tp_fail = 0;
                 self.tp_first = Text::<80>::new();
                 self.tp_open = false;
+                ulib::quiet_steps(0, total);
                 true
             }
             "tabre" => {
                 self.passo_fecha();
                 let s = rest.trim();
+                self.tp_sfail = self.tp_fail;
+                self.tp_sbase = self.tfail_all;
+                self.tp_smarked = false;
+                self.tp_sname = Text::<80>::from_str(s);
                 if !self.passos_de(s).1 {
                     self.passo_abre(s);
                 }
@@ -1615,14 +1629,23 @@ impl Shell {
             }
             "tmarca" => {
                 self.tp_marked = true;
+                self.tp_smarked = true;
                 true
             }
             "tfecha" => {
                 self.passo_fecha();
+                // sessao que so tem passos publicados pelos filhos (`ulib::passo`): a falha conta na sessao
+                if self.tp_fail == self.tp_sfail && (self.tfail_all > self.tp_sbase || self.tp_smarked) {
+                    self.tp_fail += 1;
+                    if self.tp_first.as_str().is_empty() {
+                        self.tp_first = Text::<80>::from_str(self.tp_sname.as_str());
+                    }
+                }
                 true
             }
             _ => {
                 self.passo_fecha();
+                self.passo_sync();
                 let (n, i, f) = (self.tp_n, self.tp_i, self.tp_fail);
                 let mut l = Text::<160>::new();
                 if f == 0 && i >= n {
@@ -1637,6 +1660,7 @@ impl Shell {
                 println!("{}", l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
+                ulib::quiet_steps(0, 0);
                 true
             }
         }
@@ -1658,7 +1682,16 @@ impl Shell {
         (1, false)
     }
 
+    /// Os filhos avancam o contador no kernel (`ulib::passo`): traz o valor para ca.
+    fn passo_sync(&mut self) {
+        let k = ulib::quiet_get();
+        if k > self.tp_i {
+            self.tp_i = k;
+        }
+    }
+
     fn passo_fecha(&mut self) {
+        self.passo_sync();
         if self.tp_open {
             if self.tp_marked || self.tfail_all > self.tp_base {
                 self.tp_fail += 1;
@@ -1673,6 +1706,7 @@ impl Shell {
     fn passo_abre(&mut self, desc: &str) {
         self.passo_fecha();
         self.tp_i += 1;
+        ulib::quiet_steps(self.tp_i, self.tp_n);
         self.tp_cur = Text::<80>::from_str(desc);
         self.tp_open = true;
         self.tp_marked = false;

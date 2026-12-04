@@ -273,9 +273,16 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_AUDIO_INFO => f.x[0] = copy_out(f, crate::drivers::usb_audio::status().as_bytes(), a[0], a[1]),
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
         SYS_WRITE => f.x[0] = sys_write(f, a[0], a[1]),
+        // op 0 desliga o mudo, 1 liga (dono = o grupo que chamou), 2 fixa o contador de passos (a[1] = n atual, a[2] = N), 3 so le.
+        // Devolve o contador atual (os filhos o avancam com `ulib::passo`).
         SYS_QUIET => {
-            console::set_quiet(if a[0] != 0 { task::current_group() } else { 0 });
-            f.x[0] = 0;
+            match a[0] {
+                0 => console::set_quiet(0),
+                1 => console::set_quiet(task::current_group()),
+                2 => console::set_steps(a[1] as u32, a[2] as u32),
+                _ => {}
+            }
+            f.x[0] = console::steps().0 as u64;
         }
         SYS_GETPID => f.x[0] = task::current_id(),
         SYS_UPTIME => f.x[0] = timer::uptime_us() / 1000,
@@ -375,6 +382,11 @@ fn sys_write(f: &TrapFrame, ptr: usize, len: usize) -> u64 {
         return ERR;
     }
     let bytes = unsafe { core::slice::from_raw_parts(ptr as *const u8, len) };
+    // Linha de progresso de um filho (`ulib::passo`): comeca com 0x1E; passa pelo mudo e vira `n/N texto` (ou so o texto sem plano).
+    if bytes.first() == Some(&0x1E) {
+        console::print_step(core::str::from_utf8(&bytes[1..]).unwrap_or("").trim_end());
+        return len as u64;
+    }
     if console::quiet_drops(task::current_group()) {
         return len as u64;
     }
