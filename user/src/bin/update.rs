@@ -1273,37 +1273,50 @@ fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     let mut out = Text::<3800>::new();
     let oks = tudo.as_str().lines().filter(|l| l.starts_with("OK ")).count() as u32 + extra_ok;
     let fs_ = tudo.as_str().lines().filter(|l| l.starts_with("FALHA ")).count();
+    let veredito = if fs_ > 0 { "FALHA" } else { veredito };
     let _ = write!(out, "RESULTADO {nome} {veredito} {oks}/{}\n{}", oks as usize + fs_, tudo.as_str());
     println!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
     ulib::fs::mkdir(dir);
     ulib::fs::write(path(format_args!("{dir}/resultado.txt")).as_str(), out.as_str().as_bytes());
 }
 
-/// `update ab-include-teste <pasta>` (2 rodadas, INOFENSIVO: mesmo kernel, o config.txt nao muda): prova que o firmware do Pi 500
-/// (1) tolera `include` de arquivo que nao existe e (2) honra `include` + `cmdline=` dentro do tryboot.txt (o kernel le
-/// `leanos_slot=t` em /chosen/bootargs). E o pre-requisito do A/B: sem isso o `config.txt` com `include slot.txt` nao pode ir ao cartao.
+/// `update ab-include-teste <pasta>` (4 rodadas, INOFENSIVO: mesmo kernel, o config.txt nao muda): descobre o que o firmware do Pi 500
+/// aceita dentro do `tryboot.txt`, UMA variante por reinicio, separando as causas: (1) `cmdline=` direto (o kernel le
+/// `leanos_slot=t` em /chosen/bootargs), (2) `include` de arquivo que existe, (3) `include` de arquivo que NAO existe. Cada rodada
+/// confere a variante anterior (o boot veio em tryboot? o bootargs mudou?) e liga a seguinte. Variante que faz o firmware ignorar o
+/// flag aparece como FALHA e as seguintes continuam. E o pre-requisito do A/B: sem `include` honrado o `config.txt` nao leva `include slot.txt`.
 fn ab_include_teste(dir: &str) {
     const EST: &str = "/dados/update/ab-incl-estado.txt";
+    const NOMES: [&str; 3] = ["cmdline_direto", "include_existente", "include_ausente"];
     let (tb, ba) = boot_atual();
     let mut eb = [0u8; 16];
-    let pendente = ulib::read_file(EST, &mut eb).is_some();
+    let v: usize = ulib::read_file(EST, &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
     let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
-    let mut reiniciar = false;
+    if v == 0 {
+        ulib::fs::remove("/dados/update/update_ab_include.log"); // rodada nova: o diario comeca vazio
+    }
     let limpa = || {
-        for f in ["/tryboot.txt", "/slot-teste.txt", "/slot-t.txt", EST] {
+        for f in ["/tryboot.txt", "/slot-teste.txt", "/slot-t.txt"] {
             ulib::fs::remove(f);
         }
     };
-    if pendente {
+    if (1..=3).contains(&v) {
         limpa();
-        if !tb {
-            r.falha("ab_include", format_args!("reiniciei com o flag e este boot NAO veio em tryboot (flag ignorado); restos removidos"));
-        } else if ba.as_str().contains("leanos_slot=t") {
-            r.ok("ab_include", format_args!("tryboot.txt com `include naoexiste.txt` (tolerado) e `include slot-teste.txt` (honrado): bootargs = {}", ba.as_str()));
+        let nome = NOMES[v - 1];
+        let marca = ba.as_str().contains("leanos_slot=t");
+        let (ok, txt) = match v {
+            1 => (tb && marca, "tryboot.txt com `cmdline=slot-t.txt` direto: o kernel deve ler leanos_slot=t"),
+            2 => (tb && marca, "tryboot.txt com `include slot-teste.txt` (arquivo existente, que traz cmdline=): o kernel deve ler leanos_slot=t"),
+            _ => (tb, "tryboot.txt com `include naoexiste.txt` (arquivo ausente): o boot deve vir em tryboot"),
+        };
+        if ok {
+            r.ok(nome, format_args!("{txt}: confirmado (tryboot={}, bootargs='{}')", tb, ba.as_str()));
         } else {
-            r.falha("ab_include", format_args!("subiu em tryboot mas o include/cmdline NAO foi honrado (bootargs = '{}'): nao grave config.txt com include", ba.as_str()));
+            r.falha(nome, format_args!("{txt}: NAO (tryboot={}, bootargs='{}'){}", tb, ba.as_str(), if !tb { "; o firmware ignorou o flag ou descartou o tryboot.txt" } else { "" }));
         }
-    } else {
+    }
+    let mut reiniciar = false;
+    if v < 3 {
         static mut CFG: [u8; 4096] = [0; 4096];
         #[allow(static_mut_refs)]
         let cfg = unsafe { &mut CFG };
@@ -1311,25 +1324,39 @@ fn ab_include_teste(dir: &str) {
             None => r.falha("config_txt", format_args!("nao consegui ler /config.txt")),
             Some(n) => {
                 let base = core::str::from_utf8(&cfg[..n]).unwrap_or("");
+                let prox = v + 1;
+                let extra = match prox {
+                    1 => "cmdline=slot-t.txt\n",
+                    2 => "include slot-teste.txt\n",
+                    _ => "include naoexiste.txt\n",
+                };
                 let mut tb_txt = Text::<4300>::new();
-                let _ = write!(tb_txt, "{base}\n# ab-include-teste do update: so vale um boot\ninclude naoexiste.txt\ninclude slot-teste.txt\n");
+                let _ = write!(tb_txt, "{base}\n# ab-include-teste do update (variante {prox}): so vale um boot\n{extra}");
                 let mut fs = CartaoFs;
                 use updcore::ab::Fs;
                 ulib::fs::mkdir("/dados/update");
-                let gravou = fs.gravar("/slot-t.txt", b"leanos_slot=t\n") && fs.gravar("/slot-teste.txt", b"cmdline=slot-t.txt\n")
-                    && fs.gravar(EST, b"fase1\n")
+                let mut num = Text::<8>::new();
+                let _ = write!(num, "{prox}\n");
+                let gravou = fs.gravar("/slot-t.txt", b"leanos_slot=t\n")
+                    && (prox != 2 || fs.gravar("/slot-teste.txt", b"cmdline=slot-t.txt\n"))
+                    && fs.gravar(EST, num.as_str().as_bytes())
                     && fs.gravar("/tryboot.txt", tb_txt.as_str().as_bytes());
                 if gravou {
-                    r.manual("reinicio", format_args!("reiniciando em 5 s com o flag tryboot; depois rode `source /testes.sh` de novo"));
+                    r.manual("reinicio", format_args!("variante {} ({}): reiniciando em 5 s com o flag tryboot; depois rode `source /testes.sh` de novo", prox, NOMES[prox - 1]));
                     reiniciar = true;
                 } else {
                     limpa();
+                    ulib::fs::remove(EST);
                     r.falha("gravar", format_args!("nao consegui gravar os arquivos do teste; nada mudou"));
                 }
             }
         }
+    } else {
+        ulib::fs::remove(EST);
+        r.info("fim", format_args!("as 3 variantes foram testadas; arquivos temporarios removidos"));
     }
-    let veredito = if r.falha > 0 { "FALHA" } else if reiniciar { "PARCIAL" } else { "OK" };
+    let tudo_falha = r.falha > 0;
+    let veredito = if reiniciar { if tudo_falha { "FALHA" } else { "PARCIAL" } } else if tudo_falha { "FALHA" } else { "OK" };
     fecha_teste(dir, "update_ab_include", &r, veredito, 0);
     if reiniciar {
         ulib::sleep(5000);
@@ -1365,6 +1392,7 @@ fn ab_ciclo(dir: &str) {
     let tem_a = ba.as_str().contains("leanos_slot=a");
     match passo {
         0 => {
+            ulib::fs::remove("/dados/update/update_ab_ciclo.log");
             let mut cfg = [0u8; 4096];
             let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
             if !cfg_ok {

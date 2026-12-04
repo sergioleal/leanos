@@ -12,4 +12,6 @@ test $TS_AB -ge 4 && tstep "A/B 5 de 5: confere o boot normal no slot A e limpa"
 test -f /bin/update && update ab-ciclo $1
 test -f /bin/update || echo "RESULTADO update_ab_ciclo PARCIAL 0/0" > $1/resultado.txt
 test -f /bin/update || echo "MANUAL falta /bin/update" >> $1/resultado.txt
+# O runner so marca o passo como falho por ck/resultado ausente/tempo: um RESULTADO FALHA no arquivo tambem tem de refletir na tela.
+test -f $1/resultado.txt && grep -q "RESULTADO update_ab_ciclo FALHA" $1/resultado.txt && tmarca
 exit 0
