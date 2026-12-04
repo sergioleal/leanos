@@ -51,7 +51,7 @@ export default {
     { slug: 'maker', ey: 'Aparelhos', ic: '🔌', kind: 'sm', hook: 'Aparelho dedicado, direto no hardware', sub: 'O arquivo /autostart abre o programa', cta: 'Monte um aparelho' },
     { slug: 'integrador', ey: 'Tempo real', ic: '⚙️', kind: 'sm', hook: 'Laço de tempo real num núcleo reservado', sub: 'Jitter de 3 a 6 µs dentro de uma partida, no áudio (Quantum ES 2) {m}', cta: 'Veja as medições' },
     { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Kernel legível do boot ao shell', sub: 'Boot, 4 núcleos, SD, USB, áudio e shell no Pi 500', cta: 'Leia o kernel' },
-    { slug: 'privacidade', ey: 'Privacidade', ic: '🔒', kind: 'half', hook: 'Dados só no cartão', sub: 'Sem rede, sem telemetria', cta: 'Veja o que fica onde' },
+    { slug: 'privacidade', ey: 'Privacidade', ic: '🔒', kind: 'half', hook: 'Dados só no cartão', sub: 'Sem telemetria; relatório só se você enviar', cta: 'Veja o que fica onde' },
     { slug: 'rust', ey: 'Rust', ic: '🦀', kind: 'half', hook: 'Drivers do Pi 500 em Rust', sub: 'Código aberto, Apache-2.0', cta: 'Leia os drivers' },
   ],
   trails: {
@@ -80,7 +80,7 @@ export default {
 <li><b>Copie para o cartão</b> em <code>/dados/&lt;pacote&gt;</code>.</li>
 <li><b>Ligue direto no rig:</b> um arquivo <code>/autostart</code> na raiz do cartão faz o Pi abrir o <code>rig</code> em vez do menu.</li></ol>
 <p class="note">Hoje o cartão é montado pelos scripts do repositório; ainda não há instalador pronto.</p>` },
-        { h: 'Seus dados ficam com você', html: `<p>Modelos, IRs e gravações vivem no cartão, em <code>/dados</code>. Nada sai pela rede: o Pi 500 ainda não tem driver de rede no LeanOS. <a href="@/privacidade/">Veja o que fica onde</a>.</p>` },
+        { h: 'Seus dados ficam com você', html: `<p>Modelos, IRs e gravações vivem no cartão, em <code>/dados</code>. O Pi 500 tem driver de rede validado (pacote #0042), usado pelo app <code>update</code> para baixar atualizações assinadas; por regra do projeto, nada seu é enviado sem você ligar. <a href="@/privacidade/">Veja o que fica onde</a>.</p>` },
         { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: USB, latência medida, rodadas de teste</li><li><a href="${doc('RIG.md')}">RIG.md</a>: o player de boards e o pacote</li><li><a href="${doc('LOPS.md')}">LOPS.md</a>: o formato dos plugins</li></ul>` },
       ],
       falta: ['Latência com NAM e IR na cadeia (hoje a medida é de áudio puro).', 'Demonstração em áudio.', 'Outras interfaces além da Quantum ES 2.', 'Um instalador (hoje o cartão sai dos scripts).'],
@@ -154,9 +154,9 @@ export default {
     },
     privacidade: {
       title: 'Dados só no cartão',
-      promise: 'Modelos, IRs e gravações ficam no cartão. O Pi não fala com a internet.',
+      promise: 'Modelos, IRs e gravações ficam no cartão. Por regra do projeto, nada seu é enviado sem você ligar.',
       proof: [
-        { n: 'Sem rede', t: 'o Pi 500 ainda não tem driver de rede no LeanOS: nada sai por ele' },
+        { n: 'Rede só para o sistema', t: 'o Pi 500 tem driver de rede validado (pacote #0042); o app update o usa para baixar atualizações assinadas do sistema, nunca dados' },
         { n: 'Sem telemetria', t: 'nenhum serviço em segundo plano e nenhuma coleta de uso' },
       ],
       sections: [
@@ -167,7 +167,7 @@ export default {
 <li><b>Reportar um problema:</b> está planejado como uma ação sua: você vê o texto exato e decide se envia ou salva em arquivo. Ainda não está pronto; hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>.</li></ul>` },
         { h: 'Confira você mesmo', html: `<p>O código do LeanOS é aberto (Apache-2.0): dá para ler e compilar. O firmware do Raspberry Pi (Broadcom e VideoCore) é fechado e o projeto não o distribui, então não prometemos um sistema 100% auditável.</p>` },
       ],
-      falta: ['A atualização pela rede ainda não está pronta no Pi, e o driver de rede também não.', 'O envio de relatório de problemas (opt-in) é só um plano.'],
+      falta: ['A atualização pela rede ainda não está pronta no Pi: o download e a gravação em staging funcionam, falta a troca do kernel no cartão (A/B com tryboot).', 'O envio de relatório de problemas (opt-in) é só um plano.'],
       final: { h: 'Leia o código', p: 'Tudo o que roda no Pi está no repositório.', label: 'Abrir o repositório', href: GH },
     },
     rust: {

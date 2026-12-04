@@ -51,7 +51,7 @@ export default {
     { slug: 'maker', ey: 'Devices', ic: '🔌', kind: 'sm', hook: 'Dedicated device, straight on the hardware', sub: 'The /autostart file opens the program', cta: 'Build a device' },
     { slug: 'integrador', ey: 'Real time', ic: '⚙️', kind: 'sm', hook: 'Real-time loop on a reserved core', sub: '3 to 6 µs of jitter within a run, in audio (Quantum ES 2) {m}', cta: 'See the measurements' },
     { slug: 'estudante', ey: 'Kernel', ic: '📖', kind: 'sm', hook: 'Readable kernel, boot to shell', sub: 'Boot, 4 cores, SD, USB, audio and shell on the Pi 500', cta: 'Read the kernel' },
-    { slug: 'privacidade', ey: 'Privacy', ic: '🔒', kind: 'half', hook: 'Data only on the card', sub: 'No network, no telemetry', cta: 'See what lives where' },
+    { slug: 'privacidade', ey: 'Privacy', ic: '🔒', kind: 'half', hook: 'Data only on the card', sub: 'No telemetry; reports only if you send them', cta: 'See what lives where' },
     { slug: 'rust', ey: 'Rust', ic: '🦀', kind: 'half', hook: 'Pi 500 drivers in Rust', sub: 'Open source, Apache-2.0', cta: 'Read the drivers' },
   ],
   trails: {
@@ -80,7 +80,7 @@ export default {
 <li><b>Copy it to the card</b> at <code>/dados/&lt;package&gt;</code>.</li>
 <li><b>Boot straight into the rig:</b> an <code>/autostart</code> file at the card root makes the Pi open <code>rig</code> instead of the menu.</li></ol>
 <p class="note">Today the card is assembled by the repository scripts; there is no installer yet.</p>` },
-        { h: 'Your data stays with you', html: `<p>Models, IRs and recordings live on the card, in <code>/dados</code>. Nothing leaves over the network: the Pi 500 has no network driver in LeanOS yet. <a href="@/privacidade/">See what lives where</a>.</p>` },
+        { h: 'Your data stays with you', html: `<p>Models, IRs and recordings live on the card, in <code>/dados</code>. The Pi 500 has a validated network driver (package #0042), used by the <code>update</code> app to download signed updates; by project rule, nothing of yours is sent unless you turn it on. <a href="@/privacidade/">See what lives where</a>.</p>` },
         { h: 'Go deeper', html: `<ul class="list"><li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: USB, measured latency, test rounds</li><li><a href="${doc('RIG.md')}">RIG.md</a>: the board player and the package</li><li><a href="${doc('LOPS.md')}">LOPS.md</a>: the plugin format</li></ul>` },
       ],
       falta: ['Latency with NAM and IR in the chain (today the measurement is pure audio).', 'An audio demo.', 'Interfaces other than the Quantum ES 2.', 'An installer (today the card comes from scripts).'],
@@ -154,9 +154,9 @@ export default {
     },
     privacidade: {
       title: 'Data only on the card',
-      promise: 'Models, IRs and recordings stay on the card. The Pi does not talk to the internet.',
+      promise: 'Models, IRs and recordings stay on the card. By project rule, nothing of yours is sent unless you turn it on.',
       proof: [
-        { n: 'No network', t: 'the Pi 500 has no network driver in LeanOS yet: nothing leaves through it' },
+        { n: 'Network only for the system', t: 'the Pi 500 has a validated network driver (package #0042); the update app uses it to download signed system updates, never data' },
         { n: 'No telemetry', t: 'no background services and no usage collection' },
       ],
       sections: [
@@ -167,7 +167,7 @@ export default {
 <li><b>Reporting a problem:</b> planned as an action of yours: you see the exact text and decide whether to send it or save it to a file. Not ready yet; today the way is to open a <a href="${GH}/issues/new">GitHub issue</a>.</li></ul>` },
         { h: 'Check it yourself', html: `<p>LeanOS code is open (Apache-2.0): you can read and build it. The Raspberry Pi firmware (Broadcom and VideoCore) is closed and the project does not distribute it, so we do not promise a 100% auditable system.</p>` },
       ],
-      falta: ['Network updates are not ready on the Pi yet, and neither is the network driver.', 'Sending problem reports (opt-in) is only a plan.'],
+      falta: ['Network updates are not ready on the Pi yet: download and writing to staging work, the kernel swap on the card (A/B with tryboot) is missing.', 'Sending problem reports (opt-in) is only a plan.'],
       final: { h: 'Read the code', p: 'Everything that runs on the Pi is in the repository.', label: 'Open the repository', href: GH },
     },
     rust: {

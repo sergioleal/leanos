@@ -76,3 +76,30 @@ A ressalva "indicio, N cliques por passo, rodada longa por fazer" aparece sozinh
 `site-build.mjs` **falha o build** se: o JSON nao bate com o schema; algum numero de destaque do HTML diverge do JSON; sobra um numero antigo de
 destaque (1,5 a 2 ms, 1,514...); sobra token sem resolver; ou o destaque nao e o menor valido.
 Gatilho: quando `docs/resultados_quantum.json` mudar num commit, rebuilda e publica em prod (`SITE_ENV=prod node scripts/site-build.mjs` + deploy `--branch main`) e avisa a gestora.
+
+## Afirmacao -> evidencia (revisao de 2026-12-04)
+
+Regra do usuario: o site so mantem o que tem EVIDENCIA CONCRETA (medida nossa registrada em doc/teste com pacote/commit/data, ou fonte
+publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evidencia, remover ou rotular "planejado/nao medido".
+
+| Afirmacao no site | Evidencia |
+|---|---|
+| Ida e volta por taxa (melhor 1,241 ms a 192 kHz, 1,564 ms a 48 kHz, guardas 125 e 0, indicio/confirmado) | `docs/resultados_quantum.json` (eae12a5, #0175, 2026-12-04); `docs/TAXAS_CONSOLIDADO.md` (9e2a683) |
+| Decomposicao na guarda 0 (espera do bloco, software ~0, escrita -> 2o retorno, total) | bloco `decomposicao` do mesmo JSON (#0175) |
+| 3,98 / 2,08 / 1,71 / 1,56 ms (original, tardio, sem carga, sob carga) | `docs/AUDIO.md` (tabela do §), rodadas #0057, #0066, #0074 |
+| Jitter 3 a 6 us por minuto; patamares 1513 a 1888 us em passos de 125 us | `docs/AUDIO.md` §25 (l.908, 1007, 1016) |
+| 2 x 30 min sem perda/erro/underrun; P99,9 2000 us; mediana 1,69 a 1,81 ms; jitter sem alinhar 116 us | `docs/AUDIO.md` (l.805 e §22/§26) |
+| Reinicio com carga 217 s -> 125 ms | `docs/AUDIO.md` §26.1 (#0134) |
+| Tela do rig ~1,67 ms por desenho, degrau 1,1-1,2 ms; varredura acumulando ate 384 quadros (8 ms); 9,6-10,4 ms invalidos (#0166/#0167) | `docs/RIG.md` §13.10 (#0169), `docs/TAXAS_CONSOLIDADO.md` |
+| 96 kHz no kernel-rig 2,8-3,1 ms com picos e erros; 192 kHz em user space | `docs/TAXAS_CONSOLIDADO.md` (#0167), `docs/RIG.md` §13.11 (#0172/#0175) |
+| NAM Full ~68 us por bloco de 64, NAM Lite ~24, IR 4 mil taps ~10 | `docs/RIG.md` l.115 (conferido com `rig sim` no Pi) |
+| +0,9% de sobrecusto, 600 blocos bit a bit; NAM/IR aceitam blocos 16/32/64/128 | `docs/PLUGINS.md` P3, `docs/PERSONAS.md` l.30; `docs/RIG.md` l.173 |
+| Laco de leitura 438 us com cache, 183.834 us sem | `PLAN.md` l.61 (commit 667e511, 2026-11-28, Pi real) |
+| 8 GB lidos do DTB; firmware entrega 16 bpp por padrao | `PLAN.md` l.21 e l.34 ("Licao do Pi real"; commit cd5ddd4, 2026-11-28) |
+| Driver de rede validado no Pi 500 | `docs/UPDATE.md` ("Teste na rede real"): pacote #0042, plano `rede` 14/14 |
+| Update: check e apply em staging ok no Pi; troca A/B/tryboot pendente | `docs/UPDATE.md` (Estado; #0165, apply real em `/dados/update`) |
+| Valores de Windows, Linux (Pi 5) e macOS | RMmedia (dez/2024), DAWbench (PDF jan/2025, p.15), PiPedal (nov/2025), Gearspace; links no case |
+| Sem U-Boot/UEFI, nao derivado de Linux/BSD | `PLAN.md` l.4 |
+| `/autostart`, FAT32 + exFAT `/dados` | `docs/RIG.md` §8, `docs/STORE.md` |
+| Tempo de boot | **nao medido** (o site diz isso) |
+| Sem telemetria / nada enviado sem voce ligar | regra do projeto (`docs/PERSONAS.md` l.37, `docs/UPDATE.md` regras); relatorio opt-in desligado |
