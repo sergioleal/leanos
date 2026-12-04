@@ -1,2 +1,2 @@
-# 192 kHz no rig de usuario, kernel normal, 1 boot (sem trocar config): 96k (controle), 192k, 176,4k e 88,2k, cadeia vazia, sem folgas, sem tela, varredura S1, DIAG por taxa; volta a 48k no fim. ~6 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
-rig_192u limite=600
+# Taxas no rig de usuario, kernel normal, 1 boot (sem trocar config): 96k/N=12, 176,4k/N=22 e 88,2k/N=11 (o 192k rodou no #0172), cadeia vazia, sem folgas, sem tela, varredura S1, DIAG por taxa; volta a 48k no fim. ~4,5 min. Cabo Main 1 -> entrada 1, ganho da placa 0 dB, volume baixo, sem guitarra.
+rig_192u limite=480

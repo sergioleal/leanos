@@ -23,8 +23,8 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 |---|---|---|---|---|---|---|---|
 | 48 kHz / N=6 (varredura, passo 125 µs) | 1731 µs | 1874 µs | N/A (a varredura dá p95 do direto: 1774) | 143 / 331 µs | 0 | sim, todos os passos de 1000 a 125 µs | #0169, out\testes\20261203-213416\rig_folgas\varre_n6 |
 | 48 kHz / N=6 (rodada fixa de 15 s) | 1815 µs | 1997 µs | 2001 µs | 141 / 290 µs | 0 | sim (0 violações) | #0169, rig_folgas\n6_sem |
-| 96 kHz / N=12 | (em branco até a medida) | | | | | | pacote rig_192u (#0173); antes disso nenhuma medida no rig de usuário (veja abaixo) |
-| 192 kHz / N=24 | (em branco até a medida) | | | | | | pacote rig_192u (#0173) |
+| 96 kHz / N=12 | (em branco até a medida) | | | | | | próximo pacote rig_192u (96k/176,4k/88,2k); antes disso nenhuma medida no rig de usuário (veja abaixo) |
+| 192 kHz / N=24 | (em branco até a medida) | | | | | | #0172, rig_192u só com 192000/N=24 (gravado 2026-12-04 06:40) |
 
 ## Referências que NÃO são a mesma régua (não misturar com a tabela)
 
@@ -51,5 +51,5 @@ Estes números ajudam a ler a tabela, mas vêm de outro caminho:
 | 32 com folgas (prime=1, fila=32) | 2374 µs | 688 / 832 µs | 0 |
 
 ## Para fechar a tabela
-- **192 kHz e 96 kHz no rig de usuário:** pacote rig_192u (#0173, kernel normal, 1 boot, ~5–6 min) mede 96000/N=12, 192000/N=24,
-  176400/N=22 e 88200/N=11 na mesma régua; a linha de 96 kHz desta tabela sai dele.
+- **192 kHz:** #0172 (só 192000/N=24, kernel normal, 1 boot).
+- **96 kHz:** o pacote seguinte, rig_192u com 96000/N=12, 176400/N=22 e 88200/N=11 (~4,5 min), na mesma régua.
