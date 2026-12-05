@@ -233,6 +233,8 @@ pub const KNOWN: &[KnownPlugin] = &[
     // cost_us: estimativa provisoria (= estagio interno, 1 us); substituir pelo valor medido com `rig sim`.
     KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 1.0 },
     KnownPlugin { id: "com.leanos.eq", assets: &[], params: &[("kind", 0.0, 4.0, 4.0), ("freq", 10.0, 20000.0, 1000.0), ("gain", -24.0, 24.0, 0.0), ("q", 0.1, 20.0, 0.707)], cost_us: 1.0 },
+    // octave: octaver mono (porte do Octave do PluginBoard); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.octave", assets: &[], params: &[("shift", -36.0, 36.0, -12.0), ("dry", -60.0, 12.0, 0.0), ("wet", -60.0, 12.0, 0.0)], cost_us: 1.0 },
 ];
 
 pub fn known(id: &str) -> Option<&'static KnownPlugin> {
