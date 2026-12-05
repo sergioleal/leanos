@@ -1,0 +1,29 @@
+[package]
+name = "plg-metronome"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: metronome, porte mono do PluginBoard (projeto de origem: lops-plugins/metronome)"
+
+[workspace]
+
+[lib]
+name = "plg_metronome"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-metronome"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
