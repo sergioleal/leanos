@@ -23,7 +23,8 @@ fn glyph_for(ch: char) -> [u8; 8] {
 
 /// Tamanho do log do kernel (anel): guarda as mensagens do boot e dos drivers
 /// para o comando `dmesg`, já que um aplicativo pode ocupar a tela inteira.
-const LOG_SIZE: usize = 16 * 1024;
+/// 64 KiB (era 16): com a tela minima (regra do usuario 2026-12-05 15:05) os descritores USB e o audio-diag vao SO para ca.
+const LOG_SIZE: usize = 64 * 1024;
 
 /// Cada glifo 8x8 é desenhado ampliado neste fator (8x8 fica minúsculo em 1080p).
 const SCALE: u32 = 2;
@@ -44,6 +45,8 @@ pub struct Console {
     /// O que está sendo impresso agora vem do kernel (vai para o log) ou de um
     /// programa (não vai)?
     record: bool,
+    /// So log: grava na UART e no anel do dmesg, sem desenhar na tela (`log_only`).
+    nofb: bool,
     log: [u8; LOG_SIZE],
     /// Total de bytes já gravados no log (anel: o mais antigo é sobrescrito).
     log_total: usize,
@@ -59,6 +62,7 @@ static CONSOLE: SpinLock<Console> = SpinLock::new(Console {
     bg: 0,
     reverse: false,
     record: false,
+    nofb: false,
     log: [0; LOG_SIZE],
     log_total: 0,
 });
@@ -274,7 +278,7 @@ impl Write for Console {
                 }
             }
         }
-        if self.fb.is_some() && !crate::gfx::active() {
+        if self.fb.is_some() && !crate::gfx::active() && !self.nofb {
             for ch in s.chars() {
                 self.put_char(ch);
             }
@@ -339,6 +343,17 @@ pub fn quiet_drops(group: u64) -> bool {
 /// O dono saiu: volta a imprimir normalmente. So atomos (chamado com a trava do escalonador presa).
 pub fn owner_gone(group: u64) {
     let _ = QUIET_GROUP.compare_exchange(group, 0, Ordering::Relaxed, Ordering::Relaxed);
+}
+
+/// Mensagem do kernel SO para o log (UART + anel do `dmesg`), sem aparecer na tela: descritores, diagnosticos e eventos
+/// normais (tela minima, regra do usuario 2026-12-05 15:05). O que exige acao continua no `println`.
+pub fn log_only(args: fmt::Arguments) {
+    CONSOLE.lock(|c| {
+        c.record = true;
+        c.nofb = true;
+        let _ = c.write_fmt(args);
+        c.nofb = false;
+    });
 }
 
 /// Impressão de um programa de usuário: igual à do kernel, mas não entra no log.

@@ -34,6 +34,8 @@ test $TS_OK -eq 1 || echo "RESULTADO $TS_NOME FALHA 0/0" > $TS_DIR/resultado.txt
 test $TS_OK -eq 1 || echo "FALHA roteiro: $TS_MOTIVO (codigo $TS_RC, limite $TS_LIM s)" >> $TS_DIR/resultado.txt
 test $TS_OK -eq 1 && test $TS_RC -eq 124 && echo "FALHA roteiro: cortado_por_tempo (limite $TS_LIM s; o resultado acima pode estar incompleto)" >> $TS_DIR/resultado.txt
 echo "$(date) | $(head 1 /pacote.txt) | limite $TS_LIM s$TS_CUT" > $TS_DIR/quando.txt
+# log do kernel (descritores USB, audio-diag, eventos de porta: fora da tela desde 2026-12-05 15:05) ao fim do roteiro, FORA do limite
+test -f /bin/klog && klog $TS_DIR/dmesg.txt
 # passo falho para a linha final: o VEREDITO do resultado.txt manda (1a linha tem que ser "RESULTADO <sessao> OK"; FALHA/PARCIAL, roteiro
 # sem resultado ou cortado por tempo tambem marcam), nao so as verificacoes ck/ckeq feitas pelo shell
 # PARCIAL (teste de varios reinicios, rodada intermediaria) e NEUTRO: nao falha, a linha final pede rodar de novo

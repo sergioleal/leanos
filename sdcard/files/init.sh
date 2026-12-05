@@ -12,6 +12,8 @@
 #   Agora: (1) unset das variaveis que os roteiros do cartao deixam; (2) o env e o estado vao para /dados/testes (a colheita traz);
 #   (3) sem conseguir ler o pacote ou o marcador = NAO roda (ERRO e shell), nunca repete por duvida.
 test -d /dados/testes && env > /dados/testes/autorun_env.txt
+# log do kernel do boot (enumeracao USB, audio-diag: fora da tela desde 2026-12-05 15:05)
+test -d /dados/testes && test -f /bin/klog && klog /dados/testes/dmesg_boot.txt
 test -d /dados/testes && test -f /state/sh.bin && cp /state/sh.bin /dados/testes/autorun_sh_estado.bin
 unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO
 unset TA_GO TA_P TA_L TA_K TA_M TA_W

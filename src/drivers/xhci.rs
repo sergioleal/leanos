@@ -1260,7 +1260,7 @@ impl Xhci {
         match result {
             Ok(()) => self.known_ports.push(port),
             Err(e) => {
-                super::usb::log_t(format!("{} porta {port}: {e} (tentativa {})", self.tag, *tries));
+                super::usb::aviso_t(format!("{} porta {port}: {e} (tentativa {})", self.tag, *tries));
                 if *tries >= 6 {
                     self.known_ports.push(port); // desiste até desconectar e conectar de novo
                 }
@@ -1425,7 +1425,7 @@ impl Xhci {
         // Isolamento (/rig.cfg `audio_xhci=N`): neste controlador so se configura aparelho de AUDIO; os outros ficam so enderecados.
         let iso = super::usb::ISOLATE_XHCI.load(core::sync::atomic::Ordering::Relaxed);
         if iso >= 0 && self.tag.starts_with(&format!("xhci{iso}@")) && !usb_audio::has_audio(cfg_bytes.as_slice()) {
-            super::usb::log_t(format!("{place}: ISOLAMENTO: dispositivo {vid:04x}:{pid:04x} ignorado (este controlador esta reservado ao audio)"));
+            super::usb::aviso_t(format!("{place}: ISOLAMENTO: dispositivo {vid:04x}:{pid:04x} ignorado (este controlador esta reservado ao audio)"));
             return Ok(());
         }
         // 6) Ativa a configuração.
@@ -1443,7 +1443,7 @@ impl Xhci {
                 super::usb::log(l.clone());
             }
         } else if vid == 0x1235 {
-            super::usb::log(format!("audio-diag: {vid:04x}:{pid:04x} Focusrite SEM interface de audio no descritor (modo Easy Start/armazenamento? veja docs/SCARLETT.md)"));
+            super::usb::aviso(format!("audio-diag: {vid:04x}:{pid:04x} Focusrite SEM interface de audio no descritor (modo Easy Start/armazenamento? veja docs/SCARLETT.md)"));
         }
         let mut dev = Device { slot, last_hid_log_us: 0, reports: 0, root_port: loc.root_port, input: None, tx: None, class: None, description: String::new(), audio_info };
         if is_hub {
@@ -1468,7 +1468,7 @@ impl Xhci {
                         None => String::from("nao achei"),
                     }
                 )),
-                Err(e) => super::usb::log(format!("audio: nao consegui ligar a saida: {e}")),
+                Err(e) => super::usb::aviso(format!("audio: nao consegui ligar a saida: {e}")),
             }
             usb_audio::PLACE.lock(|pl| *pl = String::from(place));
             // guarda uma copia do estado do anel do endpoint 0 para o reinicio leve (o audio nao usa mais o ep0 daqui em diante)
@@ -1602,7 +1602,7 @@ impl Xhci {
                 rate = want;
                 super::usb::log(format!("audio: taxa {want} Hz pedida (rig taxa ou audio.cfg do kernel-rig) ({per_packet} amostras por pacote de 125 us)"));
             } else {
-                super::usb::log(format!("audio: taxa {want} Hz pedida mas NAO serve (clock ou tamanho de pacote): ficando em 48000 Hz"));
+                super::usb::aviso(format!("audio: taxa {want} Hz pedida mas NAO serve (clock ou tamanho de pacote): ficando em 48000 Hz"));
             }
         }
         for (i, b) in rate.to_le_bytes().iter().enumerate() {
@@ -1624,7 +1624,8 @@ impl Xhci {
             Err(_) => 0xFF,
         };
         usb_audio::CLOCK_VALID.store(valido, core::sync::atomic::Ordering::Relaxed);
-        super::usb::log(format!("audio-diag: GET_CUR da taxa {got} Hz; clock valido (CS_CLOCK_VALID) = {}", match valido { 0 => "NAO", 1 => "sim", _ => "sem resposta" }));
+        let msg = format!("audio-diag: GET_CUR da taxa {got} Hz; clock valido (CS_CLOCK_VALID) = {}", match valido { 0 => "NAO", 1 => "sim", _ => "sem resposta" });
+        if valido == 0 { super::usb::aviso(msg) } else { super::usb::log(msg) }
 
         // Endpoints isocronos.
         let cs = self.ctx_size;
@@ -1912,7 +1913,7 @@ impl Xhci {
             let Some(report) = deck_d6::next_tx() else { break };
             if let Err(e) = self.deck_write(&report) {
                 if deck_d6::note_write_error() {
-                    super::usb::log(format!("D6: erro ao escrever: {e}"));
+                    super::usb::aviso(format!("D6: erro ao escrever: {e}"));
                 }
                 deck_d6::drop_tx();
                 break;
@@ -1987,7 +1988,7 @@ impl Xhci {
             }
             let child_place = format!("{place}.{p}");
             if status & (1 << 1) == 0 {
-                super::usb::log(format!("{child_place}: porta do hub nao habilitou (status {status:#06x})"));
+                super::usb::aviso(format!("{child_place}: porta do hub nao habilitou (status {status:#06x})"));
                 continue;
             }
             timer::delay_us(20_000);
@@ -2012,7 +2013,7 @@ impl Xhci {
                 tt,
             };
             if let Err(e) = self.attach(child, &child_place) {
-                super::usb::log(format!("{child_place}: {e}"));
+                super::usb::aviso(format!("{child_place}: {e}"));
             }
         }
         Ok(())

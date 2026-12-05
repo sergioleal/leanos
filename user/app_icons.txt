@@ -32,3 +32,4 @@ sysmon|📊|Sysmon|#3e63dd
 tela2|🖥️|tela2|#2b2f38
 autoconf|🧭|AutoConfig|#3e63dd
 update|⬇️|Atualizar|#30a46c
+klog|📜|Log do kernel|#6e6e6e

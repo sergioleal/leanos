@@ -7,4 +7,5 @@ gfx: espectro gfxdemo raytrace showcase sysmon
 mem: calc gfxdemo showcase sysmon
 rede: netdemo
 sh: cat ls hello spin
+*: klog
 update*: update

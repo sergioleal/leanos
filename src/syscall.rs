@@ -360,7 +360,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_STATS => f.x[0] = sys_stats(f),
         SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
-            let text = console::log_tail(a[2].clamp(1, 500));
+            let text = console::log_tail(a[2].clamp(1, 100_000)); // ate o anel inteiro (klog); o shell pede 40
             // Se não couber, entrega o FIM do log (o mais recente).
             let from = text.len().saturating_sub(a[1]);
             f.x[0] = copy_out(f, &text[from..], a[0], a[1]);

@@ -11,15 +11,25 @@ use core::ptr::read_volatile;
 
 static CONTROLLERS: SpinLock<Vec<Xhci>> = SpinLock::new(Vec::new());
 
-/// Mostra uma mensagem do USB na hora (se algo travar depois, ela já está na tela).
+/// Evento ou diagnostico NORMAL: so no log do kernel (`dmesg`, e o arquivo dmesg*.txt que os roteiros gravam), fora da tela.
 pub fn log(msg: String) {
+    crate::console::log_only(format_args!("USB        : {msg}\n"));
+}
+
+/// ERRO/aviso que exige acao: uma linha na TELA (e no log).
+pub fn aviso(msg: String) {
     crate::println!("USB        : {msg}");
+}
+
+/// Como `aviso`, com o instante do kernel em ms.
+pub fn aviso_t(msg: String) {
+    crate::println!("USB        : [{} ms] {msg}", crate::arch::timer::uptime_us() / 1000);
 }
 
 /// Como `log`, com o instante do kernel em ms (`[1234 ms]`): eventos de porta/enumeracao, para `rig portas` ordenar e medir
 /// o tempo relativo a partir do `dmesg`.
 pub fn log_t(msg: String) {
-    crate::println!("USB        : [{} ms] {msg}", crate::arch::timer::uptime_us() / 1000);
+    crate::console::log_only(format_args!("USB        : [{} ms] {msg}\n", crate::arch::timer::uptime_us() / 1000));
 }
 
 /// Politica de ISOLAMENTO (docs/AUDIO.md §14): indice do controlador xHCI reservado ao audio (`audio_xhci=N` em `/rig.cfg`);
@@ -37,7 +47,7 @@ fn dwc3_check(base: usize) -> bool {
     let r = |off: usize| unsafe { read_volatile((base + off) as *const u32) };
     let id = r(GSNPSID);
     if id >> 16 != 0x5533 {
-        log(format!("DWC3 em {base:#x}: nao responde (id {id:#010x})"));
+        aviso(format!("DWC3 em {base:#x}: nao responde (id {id:#010x})"));
         return false;
     }
     log(format!("DWC3 em {base:#x}: id {id:#010x}, GCTL {:#x}", r(GCTL)));
@@ -55,7 +65,7 @@ fn bring_up_southbridge() -> bool {
             true
         }
         Err(e) => {
-            log(format!("PCIe do RP1 falhou: {e}"));
+            aviso(format!("PCIe do RP1 falhou: {e}"));
             false
         }
     }
@@ -171,7 +181,7 @@ pub extern "C" fn poll_thread(_: usize) {
                         }
                         Err(e) => {
                             super::usb_audio::RESTART_FAIL.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-                            log_t(format!("audio: reinicio do fluxo FALHOU: {e}"));
+                            aviso_t(format!("audio: reinicio do fluxo FALHOU: {e}"));
                         }
                     }
                     super::usb_audio::RESTART_MS.store(((crate::arch::timer::uptime_us() - t0) / 1000) as u32, core::sync::atomic::Ordering::Relaxed);
