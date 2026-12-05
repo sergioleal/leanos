@@ -1113,19 +1113,21 @@ pub fn find_capture(cfg: &[u8]) -> Option<Capture> {
 /// nunca zerados (quem le faz o delta): so incrementos atomicos nos pontos em que o evento ja e tratado, sem tocar anel, buffer ou
 /// agendamento. IN: concluidos com sucesso/curto, com erro, missed service (cc 23), overrun (cc 15) e ESPERADOS (microquadros
 /// decorridos pelo MFINDEX entre eventos IN, com volta de 14 bits; o 1o evento depois de (re)iniciar a captura so marca a referencia).
+/// O tempo vem do contador arquitetural (leitura de registrador da CPU, sem MMIO no barramento: o MFINDEX do xHCI custaria uma
+/// leitura PCIe a mais por pacote); esperados = tempo decorrido / 125 us (1 pacote IN por microquadro).
 /// OUT: submetidos (TDs postos no anel), concluidos (avanco do `done`), com erro, missed service e underrun (cc 14).
 pub static PK_IN_OK: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static PK_IN_ERR: AtomicU32 = AtomicU32::new(0);
 pub static PK_IN_MISS: AtomicU32 = AtomicU32::new(0);
 pub static PK_IN_OVR: AtomicU32 = AtomicU32::new(0);
 pub static PK_IN_ESP: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
-pub static PK_IN_MF: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static PK_IN_T: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(u64::MAX);
 pub static PK_OUT_SUB: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static PK_OUT_DONE: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static PK_OUT_ERR: AtomicU32 = AtomicU32::new(0);
 pub static PK_OUT_MISS: AtomicU32 = AtomicU32::new(0);
 pub static PK_OUT_UND: AtomicU32 = AtomicU32::new(0);
-/// Evento IN concluido: conta pelo codigo e soma os microquadros decorridos desde o evento IN anterior.
+/// Evento IN concluido: conta pelo codigo e soma o tempo (contador arquitetural) decorrido desde o evento IN anterior.
 pub fn pk_in(cc: u32) {
     match cc {
         1 | 13 => PK_IN_OK.fetch_add(1, Relaxed),
@@ -1139,10 +1141,10 @@ pub fn pk_in(cc: u32) {
             0
         }
     };
-    let mf = mfindex();
-    let ant = PK_IN_MF.swap(mf, Relaxed);
-    if ant != u32::MAX {
-        PK_IN_ESP.fetch_add((mf.wrapping_sub(ant) & 0x3FFF) as u64, Relaxed);
+    let t = crate::arch::timer::counter();
+    let ant = PK_IN_T.swap(t, Relaxed);
+    if ant != u64::MAX {
+        PK_IN_ESP.fetch_add(t.wrapping_sub(ant), Relaxed);
     }
 }
 /// Evento OUT: conta erros pelo codigo; `feitos` = quanto o `done` avancou neste evento.
@@ -1159,13 +1161,14 @@ pub fn pk_out(cc: u32, feitos: u64) {
 }
 /// Captura (re)iniciada: o proximo evento IN so marca a referencia do MFINDEX (sem contar a pausa como pacotes faltando).
 pub fn pk_reinicio() {
-    PK_IN_MF.store(u32::MAX, Relaxed);
+    PK_IN_T.store(u64::MAX, Relaxed);
 }
 /// Texto acumulado (nao zera; o rig faz o delta antes/depois do passo): syscall audio_soak_text op 22.
 pub fn pkt_text() -> String {
     format!(
         "IN ok {} erro {} missed {} overrun {} esperados {} | OUT submetidos {} concluidos {} erro {} missed {} underrun {} | mf {}",
-        PK_IN_OK.load(Relaxed), PK_IN_ERR.load(Relaxed), PK_IN_MISS.load(Relaxed), PK_IN_OVR.load(Relaxed), PK_IN_ESP.load(Relaxed),
+        PK_IN_OK.load(Relaxed), PK_IN_ERR.load(Relaxed), PK_IN_MISS.load(Relaxed), PK_IN_OVR.load(Relaxed),
+        (PK_IN_ESP.load(Relaxed) as u128 * 8000 / crate::arch::timer::frequency().max(1) as u128) as u64,
         PK_OUT_SUB.load(Relaxed), PK_OUT_DONE.load(Relaxed), PK_OUT_ERR.load(Relaxed), PK_OUT_MISS.load(Relaxed), PK_OUT_UND.load(Relaxed),
         mfindex()
     )
