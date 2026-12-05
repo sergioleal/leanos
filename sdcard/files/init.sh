@@ -30,61 +30,14 @@ test -d /dados/testes && echo "== $(date) boot: /init.sh (autorun) ==" > /dados/
 # log do kernel do boot (enumeracao USB, audio-diag: fora da tela desde 2026-12-05 15:05)
 test -d /dados/testes && test -f /bin/klog && klog /dados/testes/dmesg_boot.txt
 test -d /dados/testes && test -f /state/sh.bin && cp /state/sh.bin /dados/testes/autorun_sh_estado.bin
-unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO TS_ST
-unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R
-TA_GO=1
+# O app `testes` (user/src/bin/testes.rs) decide (pacote, marcador, /dados/sem_autorun), roda o plano SEM o limite de 1023 bytes do
+# eachline e grava o marcador so com o plano inteiro rodado; tudo vai para /dados/testes/autorun.log (mesmo arquivo deste init).
+# A ponte antiga continua: `source /testes.sh`.
 test -d /dados || echo "ERRO: /dados nao montou (particao DADOS): os testes nao rodam. Shell livre."
-test -d /dados || TA_GO=0
-test $TA_GO -eq 1 && test -f /dados/sem_autorun && echo "autorun desligado (/dados/sem_autorun); para rodar: source /testes.sh"
-test $TA_GO -eq 1 && test -f /dados/sem_autorun && echo "$(date) init: NAO roda: /dados/sem_autorun existe" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test -f /dados/sem_autorun && TA_GO=0
-TA_P=sem_pacote
-test -f /pacote.txt && TA_P=$(head 1 /pacote.txt)
-TA_L=sem_montado
-test -f /pacote.txt && grep -q montado: /pacote.txt && TA_L=$(grep montado: /pacote.txt)
-TA_K=
-for TA_W in $TA_L do TA_K=$TA_K$TA_W
-TA_L=nenhum
-test $TA_GO -eq 1 && test -f /dados/testes/autorun.txt && TA_L=$(head 1 /dados/testes/autorun.txt)
-TA_M=
-for TA_W in $TA_L do TA_M=$TA_M$TA_W
-test $TA_GO -eq 1 && test x$TA_K = x && echo "ERRO autorun: nao li o pacote ou o marcador (tabela de variaveis do sh cheia? veja /dados/testes/autorun_env.txt): nao rodo; para rodar: source /testes.sh"
-test $TA_GO -eq 1 && test x$TA_K = x && echo "$(date) init: NAO roda: ERRO lendo a linha montado: do /pacote.txt (pacote [$TA_P])" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test x$TA_K = x && TA_GO=0
-test $TA_GO -eq 1 && test x$TA_M = x && echo "ERRO autorun: nao li o pacote ou o marcador (tabela de variaveis do sh cheia? veja /dados/testes/autorun_env.txt): nao rodo; para rodar: source /testes.sh"
-test $TA_GO -eq 1 && test x$TA_M = x && echo "$(date) init: NAO roda: ERRO lendo o marcador /dados/testes/autorun.txt" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test x$TA_M = x && TA_GO=0
-test $TA_GO -eq 1 && test $TA_K = $TA_M && echo "testes do $TA_P ja rodaram; para repetir: source /testes.sh"
-test $TA_GO -eq 1 && test $TA_K = $TA_M && echo "$(date) init: NAO roda: o pacote [$TA_P] ja rodou (marcador [$TA_M])" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test $TA_K = $TA_M && TA_GO=0
-test -d /dados/testes && echo "$(date) init: pacote [$TA_P] chave [$TA_K] marcador [$TA_M] rodar=$TA_GO" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && echo "testes do $TA_P em 5 s (Ctrl+C cancela)"
-test $TA_GO -eq 1 && sleep 1
-test $TA_GO -eq 1 && sleep 1
-test $TA_GO -eq 1 && sleep 1
-test $TA_GO -eq 1 && sleep 1
-test $TA_GO -eq 1 && sleep 1
-test $TA_GO -eq 1 && echo "$(date) init: source /testes.sh" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && source /testes.sh
+test -d /dados && test -f /bin/testes || echo "ERRO autorun: /bin/testes ausente (app nao embutido): nao rodo; ponte: source /testes.sh"
+test -d /dados && test -f /bin/testes || echo "$(date) init: NAO roda: /bin/testes ausente" >> /dados/testes/autorun.log
+test -d /dados && test -f /bin/testes && testes autorun
 TA_X=$?
-test $TA_GO -eq 1 && echo "$(date) init: /testes.sh voltou com codigo $TA_X" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test -d /dados/testes || TA_GO=0
-test $TA_GO -eq 1 && grep -q " PARCIAL " /dados/testes/resumo.txt && echo "$(date) init: plano PARCIAL: marcador NAO gravado (roda de novo no proximo boot)" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && grep -q " PARCIAL " /dados/testes/resumo.txt && TA_GO=0
-TA_E=0
-test $TA_GO -eq 1 && eachline TA_X /testes/lista.txt TA_E=$((TA_E+1))
-TA_R=0
-test $TA_GO -eq 1 && test -f /dados/testes/rodada.txt && TA_R=$(grep -c feito /dados/testes/rodada.txt)
-test $TA_GO -eq 1 && test $TA_E -eq 0 && echo "ERRO autorun: nao li nenhuma linha do plano (/testes/lista.txt vazio ou acima de 1 KiB): marcador NAO gravado"
-test $TA_GO -eq 1 && test $TA_E -eq 0 && echo "$(date) init: plano incompleto: nenhuma linha lida do /testes/lista.txt (vazio ou acima de 1023 bytes): marcador NAO gravado" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test $TA_E -eq 0 && echo "autorun: plano incompleto: nenhuma linha lida (lista vazia ou acima de 1023 bytes): marcador NAO gravado" >> /dados/testes/resumo.txt
-test $TA_GO -eq 1 && test $TA_E -eq 0 && TA_GO=0
-test $TA_GO -eq 1 && test $TA_R -ne $TA_E && echo "ERRO autorun: rodaram $TA_R de $TA_E linhas do plano: marcador NAO gravado (roda de novo no proximo boot)"
-test $TA_GO -eq 1 && test $TA_R -ne $TA_E && echo "$(date) init: plano incompleto: linhas rodadas $TA_R de $TA_E: marcador NAO gravado" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && test $TA_R -ne $TA_E && echo "autorun: plano incompleto: linhas rodadas $TA_R de $TA_E: marcador NAO gravado" >> /dados/testes/resumo.txt
-test $TA_GO -eq 1 && test $TA_R -ne $TA_E && TA_GO=0
-test $TA_GO -eq 1 && echo "$(date) init: plano completo: linhas rodadas $TA_R de $TA_E: marcador [$TA_K] gravado" >> /dados/testes/autorun.log
-test $TA_GO -eq 1 && echo "autorun: plano completo: linhas rodadas $TA_R de $TA_E: marcador gravado" >> /dados/testes/resumo.txt
-test $TA_GO -eq 1 && write /dados/testes/autorun.txt $TA_K
+test -d /dados && test -f /bin/testes && echo "$(date) init: testes voltou com codigo $TA_X" >> /dados/testes/autorun.log
 unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO TS_ST
 unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R

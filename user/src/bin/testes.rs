@@ -1,0 +1,478 @@
+//! `testes [autorun]`: o executor do plano de testes (substitui /testes.sh + /testes/um.sh + `eachline`; docs/TESTES.md).
+//!
+//! Plano: /testes/lista.txt (SEM o limite de 1023 bytes do `eachline`; ate 64 KiB), uma sessao por linha: `sessao [limite=SEG] [args]`;
+//! `#` e linhas vazias sao ignoradas. Cada sessao roda num `sh script LIMITE /testes/<sessao>/teste.sh /dados/testes/<sessao> args` (um
+//! shell novo por sessao: tabela de variaveis e pilha zeradas) e o app tambem corta o shell se ele passar do limite + margem.
+//! Arquivos por sessao iguais aos de antes (o testes-colher e o Lab nao mudam): resultado.txt, parcial.txt, quando.txt, dmesg.txt,
+//! <sessao>.ant; e /dados/testes/resumo.txt. LOG: /dados/testes/autorun.log (mesmo arquivo e formato do /init.sh: uma linha por
+//! evento com a data e a hora; o /init.sh abre um por boot, o anterior em autorun.log.ant), gravado a cada evento.
+//! `testes autorun` (chamado pelo /init.sh): decide se roda (pacote, marcador, /dados/sem_autorun), contagem de 5 s e marcador
+//! /dados/testes/autorun.txt SO com o plano inteiro rodado (sem PARCIAL). `testes` sem argumento: roda o plano, sem marcador.
+//! Tela minima: `n/N sessao` e a linha final `RESULTADO plano ...`; o detalhe fica no log e nos arquivos.
+#![no_std]
+#![no_main]
+
+use core::fmt::Write;
+use ulib::{clock, fs, println};
+
+ulib::entry!(main);
+
+const PLANO_MAX: usize = 64 * 1024;
+const LOG_MAX: usize = 56 * 1024; // fs::write grava ate 60 KiB por chamada
+const LIMITE_PADRAO: u64 = 60;
+const LIMITE_TETO: u64 = 86_400; // igual ao teto do tplano do sh
+const MARGEM_S: u64 = 30; // o sh corta no limite; o app so mata o sh se ele nao cortar ate limite + margem
+
+static mut PLANO: [u8; PLANO_MAX] = [0; PLANO_MAX];
+static mut LOG: [u8; LOG_MAX] = [0; LOG_MAX];
+static mut LOG_N: usize = 0;
+static mut LOG_CHEIO: bool = false;
+static mut TMP: [u8; 4096] = [0; 4096];
+static mut RES: [u8; 8192] = [0; 8192];
+static mut ARR: [u8; 8192] = [0; 8192];
+static mut RSM: [u8; 12 * 1024] = [0; 12 * 1024];
+
+const LOG_ARQ: &str = "/dados/testes/autorun.log";
+
+/// Escritor de texto em fatia fixa (buffers estaticos grandes: a pilha do app tem so 64 KiB).
+struct SBuf<'a> {
+    b: &'a mut [u8],
+    n: usize,
+}
+
+impl Write for SBuf<'_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let k = s.len().min(self.b.len() - self.n);
+        self.b[self.n..self.n + k].copy_from_slice(&s.as_bytes()[..k]);
+        self.n += k;
+        Ok(())
+    }
+}
+
+/// Escritor de texto em buffer fixo (sem alocacao).
+struct Buf<const N: usize> {
+    b: [u8; N],
+    n: usize,
+}
+
+impl<const N: usize> Buf<N> {
+    fn new() -> Self {
+        Buf { b: [0; N], n: 0 }
+    }
+    fn s(&self) -> &str {
+        core::str::from_utf8(&self.b[..self.n]).unwrap_or("")
+    }
+}
+
+impl<const N: usize> Write for Buf<N> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let k = s.len().min(N - self.n);
+        self.b[self.n..self.n + k].copy_from_slice(&s.as_bytes()[..k]);
+        self.n += k;
+        Ok(())
+    }
+}
+
+macro_rules! fmt {
+    ($n:literal, $($a:tt)*) => {{
+        let mut b = Buf::<$n>::new();
+        let _ = write!(b, $($a)*);
+        b
+    }};
+}
+
+fn agora() -> Buf<24> {
+    let (y, mo, d, h, mi, s) = clock::civil(clock::now());
+    fmt!(24, "{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}")
+}
+
+/// Carrega o log que o /init.sh ja abriu (se houver) para acrescentar sem perder as linhas dele.
+fn log_inicia() {
+    let buf = unsafe { &mut *(&raw mut LOG) };
+    let n = ulib::read_file(LOG_ARQ, &mut buf[..LOG_MAX - 2048]).unwrap_or(0);
+    unsafe { LOG_N = n };
+}
+
+/// Acrescenta uma linha `AAAA-MM-DD HH:MM:SS testes: texto` e regrava o arquivo inteiro (nao ha append no fs): o log
+/// existe no cartao depois de cada evento, mesmo se o teste seguinte travar o sistema.
+fn log(msg: &str) {
+    let buf = unsafe { &mut *(&raw mut LOG) };
+    let n = unsafe { LOG_N };
+    let linha = fmt!(640, "{} testes: {}\n", agora().s(), msg);
+    if n + linha.n > LOG_MAX - 128 {
+        if unsafe { !LOG_CHEIO } {
+            unsafe { LOG_CHEIO = true };
+            let aviso = "LOG CHEIO (56 KiB): eventos seguintes nao gravados\n";
+            if n + aviso.len() <= LOG_MAX {
+                buf[n..n + aviso.len()].copy_from_slice(aviso.as_bytes());
+                unsafe { LOG_N = n + aviso.len() };
+                fs::write(LOG_ARQ, &buf[..n + aviso.len()]);
+            }
+        }
+        return;
+    }
+    buf[n..n + linha.n].copy_from_slice(&linha.b[..linha.n]);
+    unsafe { LOG_N = n + linha.n };
+    if !fs::write(LOG_ARQ, &buf[..n + linha.n]) {
+        println!("ERRO testes: nao gravei {LOG_ARQ}");
+    }
+}
+
+fn le(path: &str) -> Option<&'static str> {
+    let b = unsafe { &mut *(&raw mut RES) };
+    let n = ulib::read_file(path, b)?;
+    core::str::from_utf8(&b[..n]).ok()
+}
+
+fn primeira_linha(t: &str) -> &str {
+    t.lines().next().unwrap_or("")
+}
+
+/// Chave sem espacos: junta as palavras (o /init.sh faz o mesmo para comparar com o marcador).
+fn sem_espacos(t: &str) -> Buf<256> {
+    let mut b = Buf::<256>::new();
+    for w in t.split_whitespace() {
+        let _ = b.write_str(w);
+    }
+    b
+}
+
+/// Apaga arquivo ou pasta (recursivo, ate 4 niveis).
+fn remove_tudo(path: &str, nivel: usize) {
+    if nivel >= 4 {
+        return;
+    }
+    if let Some((_, true)) = fs::stat(path) {
+        let arr = unsafe { &mut *(&raw mut ARR) };
+        let n = match ulib::readdir(path, arr) {
+            Some(t) => t.len(),
+            None => 0,
+        };
+        let mut copia = [0u8; 2048];
+        let n = n.min(copia.len());
+        copia[..n].copy_from_slice(&arr[..n]);
+        for nome in core::str::from_utf8(&copia[..n]).unwrap_or("").lines() {
+            let nome = nome.trim_end_matches('/');
+            if nome.is_empty() {
+                continue;
+            }
+            let filho = fmt!(256, "{}/{}", path, nome);
+            remove_tudo(filho.s(), nivel + 1);
+        }
+    }
+    fs::remove(path);
+}
+
+struct Linha<'a> {
+    sessao: &'a str,
+    limite: u64,
+    /// texto do limite= como veio no plano, se foi ajustado ou invalido (nunca corta em silencio: vai ao log)
+    ajuste: Buf<64>,
+    resto: Buf<256>,
+}
+
+fn parse_linha(l: &str) -> Option<Linha<'_>> {
+    let l = l.trim();
+    if l.is_empty() || l.starts_with('#') {
+        return None;
+    }
+    let mut it = l.split_whitespace();
+    let sessao = it.next()?;
+    let mut limite = LIMITE_PADRAO;
+    let mut resto = Buf::<256>::new();
+    let mut ajuste = Buf::<64>::new();
+    for t in it {
+        if let Some(v) = t.strip_prefix("limite=") {
+            match v.parse::<u64>() {
+                Ok(n) => {
+                    limite = n.clamp(1, LIMITE_TETO);
+                    if limite != n {
+                        let _ = write!(ajuste, "limite={} ajustado para {} s (faixa 1..{})", v, limite, LIMITE_TETO);
+                    }
+                }
+                Err(_) => {
+                    let _ = write!(ajuste, "limite={} invalido: vale o padrao {} s", v, LIMITE_PADRAO);
+                }
+            }
+            continue;
+        }
+        if resto.n > 0 {
+            let _ = resto.write_str(" ");
+        }
+        let _ = resto.write_str(t);
+    }
+    Some(Linha { sessao, limite, ajuste, resto })
+}
+
+fn nome_ok(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 48 && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Veredito {
+    Ok,
+    Parcial,
+    Falha,
+}
+
+fn pacote() -> Buf<96> {
+    let mut b = Buf::<96>::new();
+    let _ = b.write_str(le("/pacote.txt").map(primeira_linha).unwrap_or("sem_pacote"));
+    b
+}
+
+/// resumo.txt: pacote, hora, plano e uma linha por sessao do plano com resultado (igual ao resumo.sh).
+fn resumo(plano: &str, extra: &str) {
+    let mut b = SBuf { b: unsafe { &mut *(&raw mut RSM) }, n: 0 };
+    let _ = writeln!(b, "pacote: {}", pacote().s());
+    let _ = writeln!(b, "atualizado: {}", agora().s());
+    let _ = write!(b, "plano:");
+    for l in plano.lines().filter(|l| !l.trim().is_empty() && !l.trim().starts_with('#')) {
+        let _ = write!(b, " {}", l.trim());
+    }
+    let _ = writeln!(b);
+    let _ = writeln!(b, "log: /dados/testes/autorun.log (decisoes do autorun, cada linha do plano com o codigo de saida)");
+    for l in plano.lines() {
+        let Some(p) = parse_linha(l) else { continue };
+        let r = fmt!(128, "/dados/testes/{}/resultado.txt", p.sessao);
+        let q = fmt!(128, "/dados/testes/{}/quando.txt", p.sessao);
+        let Some(res) = le(r.s()) else { continue };
+        let prim = fmt!(200, "{}", primeira_linha(res));
+        let quando = le(q.s()).map(primeira_linha).unwrap_or("");
+        let _ = writeln!(b, "{} | {}", prim.s(), quando);
+    }
+    if !extra.is_empty() {
+        let _ = writeln!(b, "{extra}");
+    }
+    fs::write("/dados/testes/resumo.txt", &b.b[..b.n]);
+}
+
+/// Roda UMA linha do plano. Devolve o veredito.
+fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
+    let s = p.sessao;
+    if !nome_ok(s) {
+        log(fmt!(200, "linha do plano: nome de sessao invalido [{}]: nao roda", s).s());
+        return Veredito::Falha;
+    }
+    let dir = fmt!(128, "/dados/testes/{}", s);
+    let ant = fmt!(128, "/dados/testes/{}.ant", s);
+    let roteiro = fmt!(128, "/testes/{}/teste.sh", s);
+    ulib::passo(fmt!(100, "{}", s).s());
+    log(fmt!(400, "{}/{} sessao [{}]: limite {} s, args [{}], roteiro {}, pasta {}", n, total, s, p.limite, p.resto.s(), roteiro.s(), dir.s()).s());
+    if p.ajuste.n > 0 {
+        log(fmt!(200, "AVISO {}: {}", s, p.ajuste.s()).s());
+    }
+    remove_tudo(ant.s(), 0);
+    if fs::stat(dir.s()).is_some() {
+        fs::rename(dir.s(), ant.s());
+        remove_tudo(dir.s(), 0);
+    }
+    fs::mkdir(dir.s());
+    let mut motivo = "nao_gravou_resultado";
+    let mut rc: i64 = 0;
+    let tem_roteiro = fs::stat(roteiro.s()).is_some();
+    if !tem_roteiro {
+        motivo = "roteiro_ausente";
+    } else {
+        let args = fmt!(512, "script {} {} {} {}", p.limite, roteiro.s(), dir.s(), p.resto.s());
+        match ulib::spawn("/bin/sh", args.s()) {
+            None => {
+                motivo = "nao_iniciou_sh";
+                rc = -1;
+                log("ERRO: spawn do sh falhou");
+            }
+            Some(pid) => {
+                ulib::state::set_foreground(pid);
+                let fim = ulib::uptime_ms() + (p.limite + MARGEM_S) * 1000;
+                rc = loop {
+                    if let Some(c) = ulib::util::try_wait(pid) {
+                        break c;
+                    }
+                    if ulib::uptime_ms() > fim {
+                        ulib::kill(pid);
+                        let _ = ulib::wait(pid);
+                        log(fmt!(160, "{}: o sh nao cortou no limite; app matou o sh (limite {} s + {} s)", s, p.limite, MARGEM_S).s());
+                        break 124;
+                    }
+                    ulib::sleep(20);
+                };
+                ulib::state::set_foreground(0);
+            }
+        }
+    }
+    let cortado = rc == 124;
+    if cortado {
+        motivo = "cortado_por_tempo";
+    }
+    let resf = fmt!(160, "{}/resultado.txt", dir.s());
+    let parf = fmt!(160, "{}/parcial.txt", dir.s());
+    let ok = le(resf.s()).map(|t| t.contains("RESULTADO ")).unwrap_or(false);
+    if !ok && fs::stat(resf.s()).is_some() {
+        fs::rename(resf.s(), parf.s());
+    }
+    if !ok {
+        let t = fmt!(300, "RESULTADO {} FALHA 0/0\nFALHA roteiro: {} (codigo {}, limite {} s)\n", s, motivo, rc, p.limite);
+        fs::write(resf.s(), &t.b[..t.n]);
+    } else if cortado {
+        let atual = le(resf.s()).unwrap_or("");
+        let mut t = SBuf { b: unsafe { &mut *(&raw mut ARR) }, n: 0 };
+        let _ = t.write_str(atual);
+        if !atual.ends_with('\n') {
+            let _ = t.write_str("\n");
+        }
+        let _ = writeln!(t, "FALHA roteiro: cortado_por_tempo (limite {} s; o resultado acima pode estar incompleto)", p.limite);
+        fs::write(resf.s(), &t.b[..t.n]);
+    }
+    let qf = fmt!(160, "{}/quando.txt", dir.s());
+    let q = fmt!(300, "{} | {} | limite {} s{}\n", agora().s(), pacote().s(), p.limite, if cortado { " | CORTADO POR TEMPO" } else { "" });
+    fs::write(qf.s(), &q.b[..q.n]);
+    let prim = le(resf.s()).map(primeira_linha).unwrap_or("");
+    log(fmt!(500, "{}: terminou com codigo {} (124 = cortado por tempo); motivo se faltou resultado: {}; {}", s, rc, motivo, prim).s());
+    if fs::stat("/bin/klog").is_some() {
+        let a = fmt!(160, "{}/dmesg.txt", dir.s());
+        if let Some(pid) = ulib::spawn("/bin/klog", a.s()) {
+            let _ = ulib::wait(pid);
+        }
+    }
+    let ok_txt = fmt!(160, "RESULTADO {} OK ", s);
+    let parc_txt = fmt!(160, "RESULTADO {} PARCIAL ", s);
+    let res = le(resf.s()).unwrap_or("");
+    let v = if cortado || !ok {
+        Veredito::Falha
+    } else if res.contains(ok_txt.s()) {
+        Veredito::Ok
+    } else if res.contains(parc_txt.s()) {
+        Veredito::Parcial
+    } else {
+        Veredito::Falha
+    };
+    v
+}
+
+fn main() {
+    let autorun = ulib::args().split_whitespace().any(|a| a == "autorun");
+    if fs::stat("/dados").is_none() {
+        println!("ERRO: /dados nao esta montado (particao DADOS): os testes nao rodam");
+        return;
+    }
+    if fs::stat("/dados/testes").is_none() {
+        fs::mkdir("/dados/testes");
+    }
+    log_inicia();
+    log(fmt!(200, "inicio ({}): pacote [{}]", if autorun { "autorun" } else { "manual" }, pacote().s()).s());
+
+    // ---- decisao do autorun (mesmas regras do /init.sh: nunca repete por duvida)
+    let chave = {
+        let p = le("/pacote.txt").unwrap_or("");
+        let l = p.lines().find(|l| l.contains("montado:")).unwrap_or("");
+        sem_espacos(l)
+    };
+    if autorun {
+        if fs::stat("/dados/sem_autorun").is_some() {
+            println!("autorun desligado (/dados/sem_autorun); para rodar: testes");
+            log("NAO roda: /dados/sem_autorun existe");
+            return;
+        }
+        if chave.n == 0 {
+            println!("ERRO autorun: nao li o pacote (linha montado: do /pacote.txt): nao rodo; para rodar: testes");
+            log(fmt!(200, "NAO roda: ERRO lendo a linha montado: do /pacote.txt (pacote [{}])", pacote().s()).s());
+            return;
+        }
+        let marcador = match fs::stat("/dados/testes/autorun.txt") {
+            None => fmt!(256, "nenhum"),
+            Some(_) => match le("/dados/testes/autorun.txt") {
+                Some(t) => {
+                    let m = sem_espacos(primeira_linha(t));
+                    if m.n == 0 {
+                        println!("ERRO autorun: marcador ilegivel: nao rodo; para rodar: testes");
+                        log("NAO roda: ERRO lendo o marcador /dados/testes/autorun.txt (vazio)");
+                        return;
+                    }
+                    fmt!(256, "{}", m.s())
+                }
+                None => {
+                    println!("ERRO autorun: nao li o marcador: nao rodo; para rodar: testes");
+                    log("NAO roda: ERRO lendo o marcador /dados/testes/autorun.txt");
+                    return;
+                }
+            },
+        };
+        if chave.s() == marcador.s() {
+            println!("testes do pacote ja rodaram; para repetir: testes");
+            log(fmt!(300, "NAO roda: o pacote [{}] ja rodou (marcador [{}])", pacote().s(), marcador.s()).s());
+            return;
+        }
+        log(fmt!(400, "pacote [{}] chave [{}] marcador [{}] rodar=1", pacote().s(), chave.s(), marcador.s()).s());
+    }
+
+    // ---- plano
+    let pl = unsafe { &mut *(&raw mut PLANO) };
+    let n = match ulib::read_file("/testes/lista.txt", pl) {
+        Some(n) => n,
+        None => {
+            println!("ERRO testes: nao li /testes/lista.txt: nada rodou");
+            log("ERRO: nao li /testes/lista.txt: nada rodou; marcador NAO gravado");
+            return;
+        }
+    };
+    if n >= PLANO_MAX {
+        println!("ERRO testes: /testes/lista.txt passa de {} bytes: nada rodou", PLANO_MAX);
+        log("ERRO: /testes/lista.txt acima de 64 KiB: nada rodou; marcador NAO gravado");
+        return;
+    }
+    let Ok(plano) = core::str::from_utf8(&pl[..n]) else {
+        println!("ERRO testes: /testes/lista.txt nao e texto");
+        log("ERRO: /testes/lista.txt nao e texto UTF-8: nada rodou; marcador NAO gravado");
+        return;
+    };
+    let total = plano.lines().filter(|l| parse_linha(l).is_some()).count();
+    log(fmt!(300, "plano lido: {} bytes, {} linha(s) de sessao", n, total).s());
+    if total == 0 {
+        println!("ERRO testes: plano sem nenhuma linha de sessao: marcador NAO gravado");
+        log("ERRO: plano sem linhas de sessao: marcador NAO gravado");
+        resumo(plano, "autorun: plano incompleto: nenhuma linha de sessao: marcador NAO gravado");
+        return;
+    }
+    if autorun {
+        println!("testes do pacote em 5 s (Ctrl+C cancela)");
+        ulib::sleep(5000);
+    }
+    resumo(plano, "");
+    ulib::quiet(true);
+    ulib::quiet_steps(0, total as u32);
+    let (mut feitas, mut falhas, mut parciais) = (0usize, 0usize, 0usize);
+    for l in plano.lines() {
+        let Some(p) = parse_linha(l) else { continue };
+        let v = roda_sessao(&p, feitas + 1, total);
+        feitas += 1;
+        match v {
+            Veredito::Ok => {}
+            Veredito::Parcial => parciais += 1,
+            Veredito::Falha => falhas += 1,
+        }
+        resumo(plano, "");
+    }
+    ulib::quiet(false);
+    let veredito = if falhas > 0 { "FALHA" } else if parciais > 0 { "PARCIAL" } else { "OK" };
+    println!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
+    log(fmt!(300, "fim do plano: {} (rodadas {} de {}; falhas {}; parciais {})", veredito, feitas, total, falhas, parciais).s());
+    if !autorun {
+        return;
+    }
+    if parciais > 0 {
+        log("plano PARCIAL: marcador NAO gravado (roda de novo no proximo boot)");
+        resumo(plano, "autorun: plano PARCIAL: marcador NAO gravado");
+        return;
+    }
+    if feitas != total {
+        log(fmt!(200, "plano incompleto: linhas rodadas {} de {}: marcador NAO gravado", feitas, total).s());
+        resumo(plano, "autorun: plano incompleto: marcador NAO gravado");
+        return;
+    }
+    if fs::write("/dados/testes/autorun.txt", chave.s().as_bytes()) {
+        log(fmt!(300, "plano completo: linhas rodadas {} de {}: marcador [{}] gravado", feitas, total, chave.s()).s());
+        resumo(plano, &fmt!(200, "autorun: plano completo: linhas rodadas {} de {}: marcador gravado", feitas, total).s());
+    } else {
+        log("ERRO: nao gravei o marcador /dados/testes/autorun.txt");
+    }
+}
