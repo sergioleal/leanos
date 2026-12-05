@@ -176,7 +176,7 @@ Estado (2026-12-04): a 2a passou no Pi (#0177: `Tryboot: sim`, FAT intocada). Im
 `cmdline=slot-b.txt`) = B. Trocar de slot é criar ou apagar esse arquivo (uma operação de diretório). Só o slot **inativo** é regravado.
 O kernel sabe qual slot subiu pela linha de comando que o firmware passa (`cmdline=slot-b.txt` → `leanos_slot=b`; linha `Bootargs` do `sysinfo`).
 
-Fluxo (`updcore::ab`, testado com FAT simulada): 1) `update instalar` confere o staging (assinatura Ed25519 do manifesto **e**
+Fluxo (`updcore::ab`, testado com FAT simulada): 1) `update install` (apelido `instalar`) confere o staging (assinatura Ed25519 do manifesto **e**
 SHA-256 de cada arquivo), grava o kernel novo no slot inativo **relendo e conferindo o hash**, cria `/pendente.txt` (`pacote`, `alvo`,
 `fase tentando`) e `/tryboot.txt` (cópia do `config.txt` + `kernel=<slot novo>` + `cmdline=`), e reinicia com o flag tryboot
 (vale **um boot**). 2) O kernel, ao subir com `/pendente.txt`, roda `update ab-boot` em segundo plano (`src/main.rs`): se subiu em
@@ -206,7 +206,7 @@ Pacotes de teste para o Pi (nenhum monta sozinho; o usuário grava):
    Hipótese sustentada pela inversão: o #0183 falhou por truncamento (o firmware põe ~90 B de padrões antes do `cmdline=`). Ainda não testado: slot B real, troca de kernel.
 2. `-Plano update_ab2` (sessão `update_ab_ciclo`, 5 rodadas): usa `sdcard/planos/update_ab2.config.txt` (config.txt + `include slot.txt`) e faz o ciclo
    A→B→A com o **mesmo kernel** nos dois slots, confirmando por `Bootargs` e `Tryboot` a cada boot. Só depois do 1 passar.
-3. Troca real: `update apply` (baixa) + `update instalar`, com um pacote publicado de teste cujo kernel difere.
+3. Troca real: `update apply` (baixa) + `update install`, com um pacote publicado de teste cujo kernel difere.
 
 ### Fase 4: status anônimo opcional (`update report`), DESLIGADO por padrão (código pronto; Worker não publicado)
 O que sai, e só se o usuário ligar (linha `report=on` em `/update.cfg`, com `report_url=host` do Worker de status): **um GET
@@ -257,7 +257,7 @@ Limite conhecido: sem TLS o report trafega em claro (o HMAC impede forjar/altera
 - Os pacotes de teste da atualização real saem do worktree `os-upd` (branch `semente2`) com numeração ALTA: `real1` = **#0251** e `ruim` = #0252
   (o cartão estava em #0199; um placeholder em `historico\pacotes\p0249.txt` reserva a faixa). Depois do teste o cartão fica com
   `/pacote.txt` = #0251: **a main precisa passar de #0251 antes de depender do update por versão** (o app só instala pacote mais novo que o do cartão).
-- Procedimento no Pi (cartão-semente, sem o comando `real`): rodada de sucesso (#0251, marca=real1) = `update apply`, `update instalar`, e depois do boot
+- Procedimento no Pi (cartão-semente, sem o comando `real`): rodada de sucesso (#0251, marca=real1) = `update apply`, `update instalar` (o app semente do cartão só conhece este nome; de pacotes novos em diante vale `update install`), e depois do boot
   `update real /dados/testes/update_real marca=real1 conferir`; rodada de falha (#0252, marca=ruim; com o app novo) = `update real /dados/testes/update_real marca=ruim`,
   desligar e ligar o Pi, mesmo comando de novo. Todo resultado e decisão vão para `/dados/update/progresso-acum.txt` e `<pasta>/progresso.txt`.
 - Canal de retorno de logs (`cloud/retorno`, `scripts\cf-log.ps1`): `retorno=on` + `retorno_url=` no `/update.cfg` e a chave de escrita em

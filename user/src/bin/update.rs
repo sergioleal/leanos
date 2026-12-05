@@ -2101,7 +2101,7 @@ fn main() {
         ab_boot(&o);
         return;
     }
-    if cmd == "instalar" {
+    if matches!(cmd, "install" | "instalar") {
         if let Err(e) = instalar(&o) {
             println!("FALHA update: {e}");
             guarda_ultimo(&o, "FALHA update: ", e);
@@ -2111,7 +2111,7 @@ fn main() {
     }
     if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
-        println!("     update instalar [stage=/dados/update]   aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
+        println!("     update install [stage=/dados/update]   (apelido: instalar) aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
         println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
         ulib::exit(2);
