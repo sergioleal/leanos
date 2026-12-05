@@ -11,7 +11,7 @@
 # #0191 (2026-12-05 10:01) FALHOU no instrumento, sem dado de carga: o vigia do rig lia o prazo uma vez (20 s do vivo) e cortou o
 # 1o passo de 30 s em 28 s nas 3 aberturas. Corrigido no rig (vigia rele o prazo do passo); vigia_aN confere o prazo usado. 17 ck.
 # MATRIZ PLANEJADA: troca de taxa (1) + 3 aberturas x (1 aquecimento + 10 cargas x 2 modos = 21) = 64 passos de tela; 60 de dados
-# (3 x 20). Duracao estimada: 63 x ~32,7 s = ~35 min + troca e diag; limite 3000 s.
+# (3 x 20). Duracao estimada: 63 x ~32,7 s = ~35 min + troca e diag; limite 8400 s (4x; era 3000 s, regra 2026-12-05 14:22).
 # CRITERIOS PRE-REGISTRADOS (2026-12-05, antes de rodar; nao mudar depois de ver os dados):
 # - PASSO VALIDO: igual ao rig_lcpc1b (0 perdas, 0 perdidos na entrada, erros +0, underruns +0, sequencia OK, bit a bit OK, todos os
 #   cliques com retorno pela cadeia, 0 recusados).

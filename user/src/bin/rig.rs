@@ -3061,6 +3061,12 @@ INFERIDO (fase no microquadro, us): T1 {}; T7 {}; T8 {}; T0 e T9 nao observaveis
     resumo
 }
 
+/// Prazo do vigia de um passo (s): max(4 x seg, seg + 30). Regra do usuario 2026-12-05 14:22: nenhum limite sem base medida, padrao
+/// >= 4x o esperado. Medido: o passo dura seg + ~0,4 s (#0192, passos de 30 s); o vigia so pega laco parado, nao encurta passo.
+fn prazo_passo(seg: u64) -> usize {
+    (seg as usize * 4).max(seg as usize + 30)
+}
+
 fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_dir: &str) -> Vec<PassoLead> {
     let mut parcial = String::new();
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
@@ -3183,11 +3189,11 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         };
         zera_dist(&BL_HIST);
         zera_dist(&RD_HIST);
-        // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
+        // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem max(4 x seg, seg + 30 s)
         let passo_t0 = ulib::uptime_ms();
         WD_T3.store(passo_t0 as usize, Ordering::Relaxed);
         let seg_passo = if aq { seg_aq } else { seg };
-        WD_SECS.store(seg_passo as usize + 30, Ordering::Relaxed);
+        WD_SECS.store(prazo_passo(seg_passo), Ordering::Relaxed);
         let arg = lat as u32 | ulib::audio::LATE_FLAG;
         // entre passos o rig ficou parado (analise + gravar varre_parcial.txt): a captura acumulou. Descartar ANTES de bombear de novo, senao o
         // acomodar le tudo de uma vez e o atraso fica na fila de saida o passo inteiro (docs/RIG.md 13.10). Fora da medida: nao e descarte no laco.
@@ -3290,7 +3296,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         ulib::audio_soak_ctl(1, 0);
         let visto = WD_VISTO.load(Ordering::Relaxed);
         vig_n += 1;
-        vig_ok += (visto == seg_passo as usize + 30) as usize;
+        vig_ok += (visto == prazo_passo(seg_passo)) as usize;
         vig_min = vig_min.min(visto);
         vig_max = vig_max.max(visto);
         let (w1, k1) = (rig.tot_work, ticks());

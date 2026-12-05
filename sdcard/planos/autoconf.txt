@@ -2,5 +2,7 @@
 # 1) sh (~10 s): prova a correcao dos apps da sessao sh (cat ls hello spin; o #0193 deu 85/87 sem hello/spin);
 # 2) autoconf (docs/AUTOCONFIG_PROPOSTA.md secao 0): modelo (simula=1, segundos) e a busca real (S2 e S1 com N=1, passos de 30 s:
 #    ~45 min, tempo=75 no maximo). Nada e aplicado sozinho. O autoconf nao depende do resultado do sh.
+# Limites (regra do usuario 2026-12-05 14:22: nenhum limite sem base medida, >= 4x o esperado): sh 120 s = 12x os ~10 s medidos no
+# QEMU (87/87); autoconf 14400 s = 4x ~60 min (o autoconf ja para sozinho no tempo=75 min e grava o que mediu).
 sh limite=120
-autoconf limite=5400
+autoconf limite=14400
