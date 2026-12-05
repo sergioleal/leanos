@@ -2339,6 +2339,10 @@ fn pk_delta(a: Option<[u64; 11]>, b: Option<[u64; 11]>) -> String {
         return String::from("N/A (kernel sem a op 22 dos contadores por pacote)");
     };
     let d: Vec<i64> = (0..11).map(|i| b[i].wrapping_sub(a[i]) as i64).collect();
+    if d[0] + d[1] == 0 && d[6] == 0 {
+        // nenhum pacote passou pelo xHCI no passo (aparelho falso do QEMU, ou fluxo parado): contador parado nao e prova de integridade
+        return String::from("N/A (contadores parados: nenhum pacote IN/OUT pelo xHCI neste passo)");
+    }
     format!(
         "IN ok {} erro {} missed {} overrun {} esperados {} faltando {} | OUT submetidos {} concluidos {} pendentes {} erro {} missed {} underrun {}",
         d[0], d[1], d[2], d[3], d[4], d[4] - d[0] - d[1], d[5], d[6], d[5] - d[6], d[7], d[8], d[9]
@@ -3067,7 +3071,33 @@ fn prazo_passo(seg: u64) -> usize {
     (seg as usize * 4).max(seg as usize + 30)
 }
 
+/// Custo dos contadores por pacote (Core fase 1) medido NO Pi: o mesmo trabalho que o kernel faz por evento IN (leitura do contador
+/// arquitetural + 1 contagem pelo codigo + troca do instante anterior + soma do tempo), 1.000.000 de vezes, em estaticas proprias.
+/// Mede a instrucao com a linha de cache quente (o kernel faz o mesmo numa interrupcao; o custo real la pode ser maior se a linha
+/// estiver fria: limite declarado). Por OUT: 1 contagem no push + 1 soma por evento (menos que o IN).
+fn custo_contadores(res: &mut Res) {
+    use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static A: AtomicU64 = AtomicU64::new(0);
+    static T: AtomicU64 = AtomicU64::new(0);
+    static E: AtomicU64 = AtomicU64::new(0);
+    const N: u64 = 1_000_000;
+    let mut melhor = u64::MAX;
+    for _ in 0..3 {
+        let t0 = ticks();
+        for _ in 0..N {
+            A.fetch_add(1, Relaxed);
+            let t = ticks();
+            let ant = T.swap(t, Relaxed);
+            E.fetch_add(t.wrapping_sub(ant), Relaxed);
+        }
+        melhor = melhor.min(ticks().wrapping_sub(t0));
+    }
+    let ns = melhor as f64 * 1e9 / ulib::util::tick_freq().max(1) as f64 / N as f64;
+    res.info("custo_contadores", &format!("{ns:.1} ns por evento IN (melhor de 3 x {N}, cache quente; 1 microquadro = 125000 ns: {:.4}% por pacote IN)", ns * 100.0 / 125000.0));
+}
+
 fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_dir: &str) -> Vec<PassoLead> {
+    custo_contadores(res);
     let mut parcial = String::new();
     let get = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
     let n = blk() as u64;
@@ -3260,7 +3290,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let (w0, k0) = (rig.tot_work, ticks());
         // contadores por pacote do kernel (Core fase 1, op 22; acumulados: o passo e o delta). Kernel antigo: texto vazio = N/A.
         let mut pkb = vec![0u8; 512];
-        let pk0 = if ac { pk_campos(ulib::audio_soak_text(22, &mut pkb)) } else { None };
+        let pk0 = pk_campos(ulib::audio_soak_text(22, &mut pkb));
         let mut serie_v: Vec<(u64, [u64; 7], usize, usize)> = Vec::new();
         let mut serie_buf = if serie { vec![0u8; 256] } else { Vec::new() };
         let mut serie_prox = 1000u64;
@@ -3329,7 +3359,7 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
             let pm: Vec<u64> = serie_v.iter().filter(|x| x.1[6] > 0).map(|x| x.1[5]).collect();
             res.info("varre_serie", &format!("lead {lat} us{tag} passo {passo_k}: {} amostras; fila_pcm max no 1o s {} us, no ultimo s {} us, maior {} us (fila_{passo_k:03}.txt)", serie_v.len(), pm.first().copied().unwrap_or(0), pm.last().copied().unwrap_or(0), pm.iter().max().copied().unwrap_or(0)));
         }
-        let pk1 = if ac { pk_campos(ulib::audio_soak_text(22, &mut pkb)) } else { None };
+        let pk1 = pk_campos(ulib::audio_soak_text(22, &mut pkb));
         ulib::audio_soak_ctl(12, 0);
         let after = ulib::audio_info(&mut ib).to_string();
         let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
@@ -3400,7 +3430,7 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
-        if ac {
+        {
             res.info("varre_pacotes", &format!("lead {lat} us{tag} passo {passo_k}: {}", pk_delta(pk0, pk1)));
         }
         if let Some(t) = ac_txt.as_deref() {
