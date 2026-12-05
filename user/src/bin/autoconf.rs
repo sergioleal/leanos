@@ -1041,11 +1041,13 @@ fn main() {
         }
         c.nota(&format!("{} (1a perda real na fase 2: {}): {t}", cand.nome(), snap.perda1.map_or(String::from("nenhuma"), |x| format!("{x:.2} us/mf"))));
     }
-    // finalistas: maior carga de operacao, depois menor piso, menor guarda, menor N, S2
+    // finalistas (decisao do usuario 2026-12-05 20:25: a LATENCIA decide; pre-registro para o pacote de 96 kHz): menor piso p50
+    // (a latencia conhecida antes da confirmacao), depois maior carga de operacao (folga), menor guarda, menor N, S2. Antes: maior
+    // carga de operacao primeiro (um candidato de menor latencia podia ficar fora dos 3 finalistas).
     let mut fin: Vec<Cand> = cands.iter().filter(|k| k.nota.is_empty()).cloned().collect();
     fin.sort_by(|a, b| {
-        b.op.partial_cmp(&a.op).unwrap_or(core::cmp::Ordering::Equal)
-            .then(a.piso_p50.cmp(&b.piso_p50))
+        a.piso_p50.unwrap_or(i64::MAX).cmp(&b.piso_p50.unwrap_or(i64::MAX))
+            .then(b.op.partial_cmp(&a.op).unwrap_or(core::cmp::Ordering::Equal))
             .then(a.guarda.cmp(&b.guarda))
             .then(a.nmf.cmp(&b.nmf))
             .then(((a.modo == Modo::S1) as u8).cmp(&((b.modo == Modo::S1) as u8)))
@@ -1064,10 +1066,13 @@ fn main() {
         return;
     }
     // FASE 4: confirmacao (N_ABERT aberturas x 3 passos seguidos na carga de operacao, com traco)
-    c.nota(&format!("## fase 4: confirmacao ({} finalistas; {N_ABERT} aberturas x 3 passos de {seg3} s na carga de operacao, traco T0-T10: estabilidade por passo de {seg3} s; previsibilidade DENTRO da abertura elimina; dispersao ENTRE aberturas medida (desempate; elimina so relativamente); p99 agrupado exploratorio, entra na decisao so com N >= {N_P99})", fin.len()));
+    c.nota(&format!("## fase 4: confirmacao ({} finalistas; {N_ABERT} aberturas x 3 passos de {seg3} s na carga de operacao, traco T0-T10: estabilidade por passo de {seg3} s; previsibilidade DENTRO da abertura elimina; dispersao ENTRE aberturas medida (desempate; elimina so relativamente); p99 agrupado exploratorio, entra na decisao so com N >= {N_P99}; finalistas pelo menor piso p50; escolha: LATENCIA primeiro = menor p99 agrupado, depois menor p50 agrupado; folga so desempata (decisao do usuario 2026-12-05 20:25))", fin.len()));
+    c.resumo.push_str("criterio de escolha: LATENCIA primeiro (decisao do usuario 2026-12-05 20:25): integras e recuperaveis; finalistas pelo menor piso p50; vence o menor p99 agrupado, depois o menor p50 agrupado; folga so desempata
+");
     c.n_med_max = c.n_med + fin.len() * N_ABERT;
     c.traco = true;
-    let mut res: Vec<(Cand, Option<i64>, usize, String)> = Vec::new();
+    // (candidato, p99 agrupado, cliques, motivo de saida, p50 agrupado da cadeia na carga de operacao)
+    let mut res: Vec<(Cand, Option<i64>, usize, String, Option<i64>)> = Vec::new();
     // dispersao entre aberturas por finalista: (patamares, min, max) do p50 por abertura (mediana dos 3 passos)
     let mut disp: Vec<(usize, i64, i64)> = Vec::new();
     for cand in fin.iter() {
@@ -1128,7 +1133,7 @@ fn main() {
             motivo.clear();
         }
         c.nota(&format!("{}: carga de operacao {op:.2} us/mf; {} cliques; p99 agrupado (exploratorio) {}; p50 por passo {:?} => {}", cand.nome(), todos.len(), p99.map_or(String::from("N/A"), |v| format!("{v} us")), p50s, if motivo.is_empty() { String::from("passou nas 3 aberturas") } else { format!("sai: {motivo}") }));
-        res.push((cand.clone(), p99, todos.len(), motivo));
+        res.push((cand.clone(), p99, todos.len(), motivo, pct(&todos, 0.5)));
     }
     c.traco = false;
     // eliminacao RELATIVA pela dispersao: se algum finalista que passou tem 1 patamar so, os que passaram com mais de 1 saem
@@ -1142,7 +1147,7 @@ fn main() {
         }
     }
     let disp_de = |k: &Cand| fin.iter().position(|f| f.nome() == k.nome()).map(|i| disp[i]).unwrap_or((99, 0, 0));
-    let mut bons: Vec<&(Cand, Option<i64>, usize, String)> = res.iter().filter(|r| r.3.is_empty()).collect();
+    let mut bons: Vec<&(Cand, Option<i64>, usize, String, Option<i64>)> = res.iter().filter(|r| r.3.is_empty()).collect();
     if bons.is_empty() {
         c.n_med_max = c.n_med + 2;
         let (vt, _) = validacao(&mut c, fin.first(), None, false);
@@ -1152,12 +1157,14 @@ fn main() {
         fim(&mut c, None, "nao decidido: nenhum finalista passou na confirmacao", mudou_taxa, hz0);
         return;
     }
-    // escolha: menor p99 agrupado; desempate: menor dispersao entre aberturas, maior distancia a agregacao, maior distancia a
-    // recuperacao, menor guarda, menor N, S2
+    // escolha (decisao do usuario 2026-12-05 20:25: entre as integras e recuperaveis vence a MENOR LATENCIA; folga e USB so
+    // desempatam): menor p99 agrupado da cadeia na carga de operacao, depois menor p50 agrupado; desempate: menor dispersao entre
+    // aberturas (variacao de latencia), maior distancia a agregacao, maior distancia a recuperacao, menor guarda, menor N, S2
     let d_ag = |k: &Cand| k.agreg().bom.zip(k.op).map(|(b, o)| b - o).unwrap_or(-1.0);
     let d_rec = |k: &Cand| if k.recupera == Some(true) { k.sobrecarga.zip(k.op).map(|(s, o)| s - o).unwrap_or(-1.0) } else { -1.0 };
     bons.sort_by(|a, b| {
         a.1.cmp(&b.1)
+            .then(a.4.unwrap_or(i64::MAX).cmp(&b.4.unwrap_or(i64::MAX)))
             .then({ let (x, y) = (disp_de(&a.0), disp_de(&b.0)); (x.2 - x.1).cmp(&(y.2 - y.1)) })
             .then(d_ag(&b.0).partial_cmp(&d_ag(&a.0)).unwrap_or(core::cmp::Ordering::Equal))
             .then(d_rec(&b.0).partial_cmp(&d_rec(&a.0)).unwrap_or(core::cmp::Ordering::Equal))
@@ -1169,6 +1176,7 @@ fn main() {
     let k = &e.0;
     let op = k.op.unwrap_or(0.0);
     let empate = bons.len() > 1 && bons[1].1 == e.1;
+    let empate_p50 = empate && bons[1].4 == e.4;
     // fronteiras nao medidas rebaixam a confianca (nada de "nao medida = OK")
     let mut faltam: Vec<&str> = (0..4).filter(|&i| !k.fr[i].medida).map(|i| FR_NOMES[i]).collect();
     if k.recupera.is_none() || k.recup_txt.contains("fila nao medida") {
@@ -1209,7 +1217,7 @@ fn main() {
     let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em {N_ABERT} aberturas a {} Hz; sensivel a abertura: {} ({} patamares){}",
         k.nome(), k.guarda.unwrap_or(0), 100.0 * op / MF_US, k.op_base, k.margem, e.1.unwrap_or(0), e.2, c.hz,
         if disp_de(k).0 > 1 { "sim" } else { "nao" }, disp_de(k).0,
-        if empate { " (empate no p99 com o 2o: decidido pelo desempate dispersao entre aberturas > agregacao > recuperacao > guarda > N > S2)" } else { "" });
+        if empate_p50 { " (empate no p99 e no p50 com o 2o: decidido pelo desempate dispersao entre aberturas > agregacao > recuperacao > guarda > N > S2)" } else if empate { " (empate no p99 com o 2o: decidido pelo menor p50 agrupado)" } else { "" });
     let _ = faltam;
     fim(&mut c, Some(cfg), &txt, mudou_taxa, hz0);
 }
