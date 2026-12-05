@@ -5,5 +5,11 @@
 #    em 5 aberturas com traco: ~45 min, orcamento interno tempo=180 min. Nada e aplicado sozinho. O autoconf nao depende do sh.
 # Limites (regra do usuario 2026-12-05 14:22: nenhum limite sem base medida, >= 4x o esperado): sh 120 s = 12x os ~10 s medidos no
 # QEMU (87/87); autoconf 14400 s (4h) acima do orcamento interno de 180 min (4x ~45 min): o autoconf para sozinho e grava o que mediu.
+# 0) semente (~1 s, sem rede): o cartao leva /bin/update, /lib/net, /config.txt com include slot.txt e /update.cfg (gestora 15:31:
+#    este pacote leva as linhas do updater; se a atualizacao real provar, ele vai pelo Worker). Limite 60 s (>= 4x; so test/grep).
+# 1b) rig_core1 (~14 min estimados: 26 passos x ~32,7 s + troca e diag; limite 3600 s = 4x): mesma bateria do #0198 com o Core v1 da
+#    main (esperados pelo MFINDEX): A/B arch x MFINDEX decide a H1 do "faltando 12" (gestora 15:34). Antes do autoconf.
+semente limite=60
 sh limite=120
+rig_core1 limite=3600
 autoconf limite=14400 taxa=192000

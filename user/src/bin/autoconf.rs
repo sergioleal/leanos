@@ -220,17 +220,20 @@ struct Passo {
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
     /// contadores por pacote do kernel no passo (rig `varre_pacotes`, Core fase 1): IN erro, IN missed, IN overrun, IN faltando
-    /// (esperados - concluidos), OUT erro, OUT underrun. None = kernel sem os contadores (integridade so pelo rig, confianca media).
-    pk: Option<[i64; 6]>,
+    /// (esperados - concluidos), OUT erro, OUT underrun, OUT pendentes (submetidos - concluidos), IN esperados.
+    /// None = kernel sem os contadores (integridade so pelo rig, confianca media).
+    pk: Option<[i64; 8]>,
 }
 /// Passos de dados com / sem os contadores por pacote (decide a confianca da INTEGRIDADE: alta so com todos com contadores).
 static PK_COM: AtomicUsize = AtomicUsize::new(0);
 static PK_SEM: AtomicUsize = AtomicUsize::new(0);
-/// Tolerancia do IN faltando (pacotes): o 1o/ultimo evento do passo cai na borda da leitura antes/depois.
-const PK_FALTA_TOL: i64 = 2;
 impl Passo {
+    /// Provas DIRETAS de perda nos contadores (eliminatorias): IN erro/missed/overrun 0, OUT erro/underrun 0, OUT submetidos =
+    /// concluidos. O IN "faltando" e SO INFORMATIVO (decisao da gestora 2026-12-05 15:34): no #0198 deu 12-13 em 26/26 passos (~50 ppm),
+    /// inclusive na carga 0, com zero erro e integridade bit a bit; H1 (relogio arquitetural x relogio de microquadro do xHCI) pendente.
+    /// Quando H1 for decidida, volta ao criterio com o esperado correto.
     fn pk_ok(&self) -> bool {
-        self.pk.map_or(true, |k| k[0] == 0 && k[4] == 0 && k[5] == 0 && k[3].abs() <= PK_FALTA_TOL)
+        self.pk.map_or(true, |k| k[0] == 0 && k[1] == 0 && k[2] == 0 && k[4] == 0 && k[5] == 0 && k[6] == 0)
     }
     fn integro(&self) -> bool {
         self.cliques >= 5 && self.sem_ret == 0 && self.erros == 0 && self.underruns == 0 && self.perdas == 0 && self.seq_ok && self.bit_ok
@@ -241,7 +244,8 @@ impl Passo {
             "cliques {}, sem retorno {}, erros {}, underruns {}, perdas {}, sequencia {}, bit a bit {}, recusados {}, perdidos na entrada {}, a mais na saida {}, pacotes {}",
             self.cliques, self.sem_ret, self.erros, self.underruns, self.perdas, ok(self.seq_ok), ok(self.bit_ok), self.recusados, self.perd_ent,
             self.a_mais.map_or(String::from("N/A"), |v| v.to_string()),
-            self.pk.map_or(String::from("N/A"), |k| format!("IN erro {} missed {} overrun {} faltando {} OUT erro {} underrun {}", k[0], k[1], k[2], k[3], k[4], k[5]))
+            self.pk.map_or(String::from("N/A"), |k| format!("IN erro {} missed {} overrun {} faltando {} ({}; so informativo, H1 pendente) OUT erro {} underrun {} pendentes {}",
+                k[0], k[1], k[2], k[3], if k[7] > 0 { format!("{:.1} ppm", k[3] as f64 * 1e6 / k[7] as f64) } else { String::from("ppm N/A") }, k[4], k[5], k[6]))
         )
     }
     /// motivo de reprovar na INTEGRIDADE (vazio = passa): integridade do rig ou acumulo na entrada
@@ -378,6 +382,7 @@ fn le_passos(dir: &str, fpm: u64, leitura: bool) -> Vec<Passo> {
                     p.pk = Some([
                         num_apos(a, " erro ").unwrap_or(-1), num_apos(a, " missed ").unwrap_or(-1), num_apos(a, " overrun ").unwrap_or(-1),
                         num_apos(a, " faltando ").unwrap_or(i64::MAX / 4), num_apos(b, " erro ").unwrap_or(-1), num_apos(b, " underrun ").unwrap_or(-1),
+                        num_apos(b, " pendentes ").unwrap_or(-1), num_apos(a, " esperados ").unwrap_or(0),
                     ]);
                 }
             } else if l.starts_with("INFO varre_acumulo:") {
@@ -644,7 +649,7 @@ fn simula(cand: &Cand, guarda: Option<i64>, cargas: &[f64], seg: u64, serie: boo
     };
     let residual = cand.modo == Modo::S1 && cand.nmf == 4;
     let mk = |g: i64, carga: f64, depois: bool| {
-        let mut p = Passo { guarda: g, carga, cliques: (seg as i64 * 49) / 10, seq_ok: true, bit_ok: true, jitter: 3, npat: 1, a_mais: Some(0), fora_pct: Some(1.0), pk: Some([0; 6]), ..Default::default() };
+        let mut p = Passo { guarda: g, carga, cliques: (seg as i64 * 49) / 10, seq_ok: true, bit_ok: true, jitter: 3, npat: 1, a_mais: Some(0), fora_pct: Some(1.0), pk: Some([0, 0, 0, 0, 0, 0, 0, 240000]), ..Default::default() };
         let ok = carga <= 123.0;
         p.perdas = if ok { 0 } else { 9000 };
         p.seq_ok = ok;
@@ -1248,7 +1253,13 @@ fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>
     linhas.push(format!("camada 3 (dado independente: aberturas reservadas): {v3}"));
     cfg.push(format!("validacao_3={}", v3.split(':').next().unwrap_or("").split(' ').next().unwrap_or("")));
     let ci = conf_integ();
-    let v4 = if ci.starts_with("alta") { format!("OK ({ci})") } else { format!("nao medido ({ci})") };
+    let v4 = if ci.starts_with("alta") {
+        format!("OK ({ci})")
+    } else if ci.contains("H1 pendente") {
+        format!("parcial ({ci})")
+    } else {
+        format!("nao medido ({ci})")
+    };
     linhas.push(format!("camada 4 (contadores do Core): {v4}"));
     cfg.push(format!("validacao_4={}", v4.split(' ').next().unwrap_or("")));
     linhas.push(String::from("camada 5 (soak longo com a escolha): nao medido (proxima etapa)"));
@@ -1262,7 +1273,8 @@ fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>
 fn conf_integ() -> String {
     let (com, sem) = (PK_COM.load(Ordering::Relaxed), PK_SEM.load(Ordering::Relaxed));
     if com > 0 && sem == 0 {
-        format!("alta (contadores por pacote IN/OUT do kernel em {com} passos)")
+        // nao sobe a "alta" enquanto o faltando for so informativo (gestora 2026-12-05 15:34)
+        format!("media (contadores de erro IN/OUT do kernel em {com} passos; integridade: faltando so informativo (H1 pendente))")
     } else if com == 0 {
         format!("media (sem contadores por pacote: kernel sem a op 22; {sem} passos so pela integridade do rig)")
     } else {

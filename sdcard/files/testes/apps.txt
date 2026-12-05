@@ -9,3 +9,4 @@ rede: netdemo
 sh: cat ls hello spin
 *: klog
 update*: update
+semente: update
