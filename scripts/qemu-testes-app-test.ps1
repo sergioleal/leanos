@@ -16,6 +16,7 @@ Copy-Item (Join-Path $files 'init.sh') (Join-Path $extra 'x_init.sh')
 $ini = Get-Content (Join-Path $files 'init.sh') -Raw
 [IO.File]::WriteAllText((Join-Path $extra 'x_init_nb.sh'), (($ini.Replace('test -f /bin/testes ||', 'test -f /bin/nao_existe_testes ||')) -replace "`r", ''))
 [IO.File]::WriteAllText((Join-Path $extra 'x_init_fb.sh'), (($ini.Replace('testes autorun', 'testes autorun simula_erro')) -replace "`r", ''))
+[IO.File]::WriteAllText((Join-Path $extra 'x_parada.sh'), "sleep 125`necho RESULTADO parada OK 1/1 > `$1/resultado.txt`n")
 Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
@@ -32,6 +33,8 @@ mkdir /testes/ok
 mkdir /testes/parc
 mkdir /testes/lenta
 mkdir /testes/ciclo
+mkdir /testes/parada
+cp /x_parada.sh /testes/parada/teste.sh
 cp /x_ciclo.sh /testes/ciclo/teste.sh
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
@@ -79,6 +82,14 @@ source /x_init.sh
 echo "==CMARCA2== [$(head 1 /dados/testes/autorun.txt)]"
 source /x_init.sh
 echo "==CMARCA3== [$(head 1 /dados/testes/autorun.txt)]"
+echo ==PARADA==
+write /pacote.txt pacote #TESTE6 commit 6666666
+echo montado: 2026-12-05 15:00 >> /pacote.txt
+write /testes/lista.txt parada limite=200
+source /x_init.sh
+echo ==LOGS-INI==
+cat /dados/testes/autorun.log
+echo ==LOGS-FIM==
 echo ==FBA==
 write /pacote.txt pacote #TESTE3 commit 3333333
 echo montado: 2026-12-05 12:00 >> /pacote.txt
@@ -115,7 +126,7 @@ try {
     $fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
     & $storepack mkexfat $img 131072 131072 | Out-Null
     foreach ($b in 1, 2) {
-        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds 150 -SdImage $img | Out-Null
+        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $(if ($b -eq 1) { 150 } else { 420 }) -SdImage $img | Out-Null
         Copy-Item (Join-Path $root 'out\sd.img') $img -Force
         $serial[$b] = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
         Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root "out\test-serial-testes$b.txt") -Force
@@ -149,5 +160,11 @@ Confere 'fallback (app sai com codigo 2): marcador gravado pela ponte' ($s2 -mat
 $lb = Trecho $s2 '==LOGB-INI==' '==LOGB-FIM=='
 Confere 'fallback (app ausente): log registra e a ponte roda o plano' ($lb -match 'FALLBACK para source /testes.sh: /bin/testes ausente' -and $lb -match 'um.sh: linha do plano')
 Confere 'fallback (app ausente): marcador gravado pela ponte' ($s2 -match '==FMARCA2== \[montado:2026-12-0513:00\]')
+$pd = Trecho $s2 '==PARADA==' '==LOGS-INI=='
+Confere 'tela: linha da sessao com prefixo hh:mm:ss e n/N' ($pd -match '(?m)^\d\d:\d\d:\d\d 1/1 parada')
+Confere 'tela: "sem progresso ha 1 min" e "ha 2 min" com prefixo hh:mm:ss' ($pd -match '\d\d:\d\d:\d\d parada: sem progresso ha 1 min' -and $pd -match '\d\d:\d\d:\d\d parada: sem progresso ha 2 min')
+Confere 'tela: RESULTADO plano com prefixo hh:mm:ss' ($pd -match '(?m)^\d\d:\d\d:\d\d RESULTADO plano OK 1/1')
+$ls = Trecho $s2 '==LOGS-INI==' '==LOGS-FIM=='
+Confere 'log: sem progresso ha 1 min e ha 2 min' ($ls -match 'parada: sem progresso ha 1 min' -and $ls -match 'parada: sem progresso ha 2 min')
 if ($bad -gt 0) { Write-Host "$bad problema(s) (veja out\test-serial-testes1..2.txt)"; exit 1 }
 Write-Host "App testes: ok."

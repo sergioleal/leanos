@@ -17,6 +17,12 @@
 use core::fmt::Write;
 use ulib::{clock, fs, println};
 
+macro_rules! tp {
+    ($($a:tt)*) => {
+        println!("{} {}", hms().s(), format_args!($($a)*))
+    };
+}
+
 ulib::entry!(main);
 
 const PLANO_MAX: usize = 64 * 1024;
@@ -84,6 +90,12 @@ macro_rules! fmt {
     }};
 }
 
+/// Prefixo de tela (pedido do usuario 2026-12-05): uptime `hh:mm:ss` em toda linha, para ver quanto tempo ficou parado.
+fn hms() -> Buf<10> {
+    let t = ulib::uptime_ms() / 1000;
+    fmt!(10, "{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+}
+
 fn agora() -> Buf<24> {
     let (y, mo, d, h, mi, s) = clock::civil(clock::now());
     fmt!(24, "{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}")
@@ -117,7 +129,7 @@ fn log(msg: &str) {
     buf[n..n + linha.n].copy_from_slice(&linha.b[..linha.n]);
     unsafe { LOG_N = n + linha.n };
     if !fs::write(LOG_ARQ, &buf[..n + linha.n]) {
-        println!("ERRO testes: nao gravei {LOG_ARQ}");
+        tp!("ERRO testes: nao gravei {LOG_ARQ}");
     }
 }
 
@@ -250,6 +262,19 @@ fn resumo(plano: &str, extra: &str) {
     fs::write("/dados/testes/resumo.txt", &b.b[..b.n]);
 }
 
+/// Assinatura do progresso de uma sessao: contador de passos do kernel (os filhos o avancam com `ulib::passo`) e a listagem da pasta
+/// da sessao (nomes e tamanhos). Mudou = houve progresso.
+fn progresso_sig(dir: &str) -> u64 {
+    let mut h: u64 = 1469598103934665603 ^ ulib::quiet_get() as u64;
+    let b = unsafe { &mut *(&raw mut TMP) };
+    if let Some(t) = fs::list(dir, b) {
+        for c in t.bytes() {
+            h = (h ^ c as u64).wrapping_mul(1099511628211);
+        }
+    }
+    h
+}
+
 /// Roda UMA linha do plano. Devolve o veredito.
 fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
     let s = p.sessao;
@@ -260,7 +285,8 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
     let dir = fmt!(128, "/dados/testes/{}", s);
     let ant = fmt!(128, "/dados/testes/{}.ant", s);
     let roteiro = fmt!(128, "/testes/{}/teste.sh", s);
-    ulib::passo(fmt!(100, "{}", s).s());
+    ulib::quiet_steps(n as u32 - 1, total as u32);
+    tp!("{}/{} {}", n, total, s);
     log(fmt!(400, "{}/{} sessao [{}]: limite {} s, args [{}], roteiro {}, pasta {}", n, total, s, p.limite, p.resto.s(), roteiro.s(), dir.s()).s());
     if p.ajuste.n > 0 {
         log(fmt!(200, "AVISO {}: {}", s, p.ajuste.s()).s());
@@ -288,6 +314,7 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
             Some(pid) => {
                 ulib::state::set_foreground(pid);
                 let fim = ulib::uptime_ms() + (p.limite + MARGEM_S) * 1000;
+                let (mut prox_sig, mut ult_sig, mut ult_prog, mut hb_min, mut hb_aberto) = (0u64, 0u64, ulib::uptime_ms(), 0u64, false);
                 rc = loop {
                     if let Some(c) = ulib::util::try_wait(pid) {
                         break c;
@@ -299,8 +326,34 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
                         break 124;
                     }
                     ulib::sleep(20);
+                // sem progresso: mesma linha reescrita a cada minuto (retorno de carro, sem rolar a tela) e uma linha no log
+                let agora_ms = ulib::uptime_ms();
+                if agora_ms >= prox_sig {
+                    prox_sig = agora_ms + 1000;
+                    let sig = progresso_sig(dir.s());
+                    if sig != ult_sig {
+                        ult_sig = sig;
+                        ult_prog = agora_ms;
+                        hb_min = 0;
+                        if hb_aberto {
+                            println!();
+                            hb_aberto = false;
+                        }
+                    } else {
+                        let min = (agora_ms - ult_prog) / 60_000;
+                        if min >= 1 && min > hb_min {
+                            hb_min = min;
+                            hb_aberto = true;
+                            ulib::print!("\r{} {}: sem progresso ha {} min          ", hms().s(), s, min);
+                            log(fmt!(160, "{}: sem progresso ha {} min (nenhum arquivo novo na pasta, contador de passos parado)", s, min).s());
+                        }
+                    }
+                }
                 };
                 ulib::state::set_foreground(0);
+                if hb_aberto {
+                    println!();
+                }
             }
         }
     }
@@ -356,7 +409,7 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
 fn main() {
     let autorun = ulib::args().split_whitespace().any(|a| a == "autorun");
     if fs::stat("/dados").is_none() {
-        println!("ERRO: /dados nao esta montado (particao DADOS): os testes nao rodam");
+        tp!("ERRO: /dados nao esta montado (particao DADOS): os testes nao rodam");
         return;
     }
     if fs::stat("/dados/testes").is_none() {
@@ -377,12 +430,12 @@ fn main() {
     };
     if autorun {
         if fs::stat("/dados/sem_autorun").is_some() {
-            println!("autorun desligado (/dados/sem_autorun); para rodar: testes");
+            tp!("autorun desligado (/dados/sem_autorun); para rodar: testes");
             log("NAO roda: /dados/sem_autorun existe");
             return;
         }
         if chave.n == 0 {
-            println!("ERRO autorun: nao li o pacote (linha montado: do /pacote.txt): nao rodo; para rodar: testes");
+            tp!("ERRO autorun: nao li o pacote (linha montado: do /pacote.txt): nao rodo; para rodar: testes");
             log(fmt!(200, "NAO roda: ERRO lendo a linha montado: do /pacote.txt (pacote [{}])", pacote().s()).s());
             return;
         }
@@ -392,21 +445,21 @@ fn main() {
                 Some(t) => {
                     let m = sem_espacos(primeira_linha(t));
                     if m.n == 0 {
-                        println!("ERRO autorun: marcador ilegivel: nao rodo; para rodar: testes");
+                        tp!("ERRO autorun: marcador ilegivel: nao rodo; para rodar: testes");
                         log("NAO roda: ERRO lendo o marcador /dados/testes/autorun.txt (vazio)");
                         return;
                     }
                     fmt!(256, "{}", m.s())
                 }
                 None => {
-                    println!("ERRO autorun: nao li o marcador: nao rodo; para rodar: testes");
+                    tp!("ERRO autorun: nao li o marcador: nao rodo; para rodar: testes");
                     log("NAO roda: ERRO lendo o marcador /dados/testes/autorun.txt");
                     return;
                 }
             },
         };
         if chave.s() == marcador.s() {
-            println!("testes do pacote ja rodaram; para repetir: testes");
+            tp!("testes do pacote ja rodaram; para repetir: testes");
             log(fmt!(300, "NAO roda: o pacote [{}] ja rodou (marcador [{}])", pacote().s(), marcador.s()).s());
             return;
         }
@@ -418,31 +471,31 @@ fn main() {
     let n = match ulib::read_file("/testes/lista.txt", pl) {
         Some(n) => n,
         None => {
-            println!("ERRO testes: nao li /testes/lista.txt: nada rodou");
+            tp!("ERRO testes: nao li /testes/lista.txt: nada rodou");
             log("ERRO: nao li /testes/lista.txt: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
             ulib::exit(2);
         }
     };
     if n >= PLANO_MAX {
-        println!("ERRO testes: /testes/lista.txt passa de {} bytes: nada rodou", PLANO_MAX);
+        tp!("ERRO testes: /testes/lista.txt passa de {} bytes: nada rodou", PLANO_MAX);
         log("ERRO: /testes/lista.txt acima de 64 KiB: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
         ulib::exit(2);
     }
     let Ok(plano) = core::str::from_utf8(&pl[..n]) else {
-        println!("ERRO testes: /testes/lista.txt nao e texto");
+        tp!("ERRO testes: /testes/lista.txt nao e texto");
         log("ERRO: /testes/lista.txt nao e texto UTF-8: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
         ulib::exit(2);
     };
     let total = plano.lines().filter(|l| parse_linha(l).is_some()).count();
     log(fmt!(300, "plano lido: {} bytes, {} linha(s) de sessao", n, total).s());
     if total == 0 {
-        println!("ERRO testes: plano sem nenhuma linha de sessao: marcador NAO gravado");
+        tp!("ERRO testes: plano sem nenhuma linha de sessao: marcador NAO gravado");
         log("ERRO: plano sem linhas de sessao: marcador NAO gravado");
         resumo(plano, "autorun: plano incompleto: nenhuma linha de sessao: marcador NAO gravado");
         return;
     }
     if autorun {
-        println!("testes do pacote em 5 s (Ctrl+C cancela)");
+        tp!("testes do pacote em 5 s (Ctrl+C cancela)");
         ulib::sleep(5000);
     }
     resumo(plano, "");
@@ -461,8 +514,9 @@ fn main() {
         resumo(plano, "");
     }
     ulib::quiet(false);
+    ulib::quiet_steps(0, 0); // a barra de status deixa de mostrar o passo (como o sh faz no tfim)
     let veredito = if falhas > 0 { "FALHA" } else if parciais > 0 { "PARCIAL" } else { "OK" };
-    println!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
+    tp!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
     log(fmt!(300, "fim do plano: {} (rodadas {} de {}; falhas {}; parciais {})", veredito, feitas, total, falhas, parciais).s());
     if unsafe { ERRO_EXEC } {
         log("ERRO DE EXECUCAO: o sh nao iniciou numa sessao; marcador NAO gravado (codigo 2: o /init.sh cai na ponte source /testes.sh)");
