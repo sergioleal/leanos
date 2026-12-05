@@ -10,7 +10,7 @@ compatibility_date = "2026-11-01"
 
 [[kv_namespaces]]
 binding = "RETORNO"
-id = "COLE-AQUI-O-ID-DO-KV"
+id = "366fa6a2f93b42efbf53a7aee385b15e"
 
 [vars]
 CAP_DIA = "300"
