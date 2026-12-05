@@ -9,7 +9,7 @@ const LN10: f64 = core::f64::consts::LN_10;
 const PI: f64 = core::f64::consts::PI;
 
 /// e^x por reducao de argumento (x = k ln2 + r) e serie de Taylor.
-pub(crate) fn exp(x: f64) -> f64 {
+pub fn exp(x: f64) -> f64 {
     if x < -700.0 {
         return 0.0;
     }
@@ -36,7 +36,7 @@ pub fn sqrt(x: f64) -> f64 {
 }
 
 /// (cos x, sin x) para |x| <= pi.
-pub(crate) fn cos_sin(x: f64) -> (f64, f64) {
+pub fn cos_sin(x: f64) -> (f64, f64) {
     let x2 = x * x;
     let (mut c, mut s, mut tc, mut ts) = (1.0f64, x, 1.0f64, x);
     for n in 1..30u32 {
