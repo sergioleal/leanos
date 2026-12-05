@@ -8,6 +8,8 @@
 # Limites do instrumento (declarados): o passo do rig vai ate 30 s, entao 60 s por variante = 2 passos de 30 s com ~2,7 s de pausa
 # entre eles (a pausa descarta a captura acumulada); 5 min e 30 min continuos exigem mudar o limite do rig (decisao do usuario). O estado
 # das filas ANTES de cada passo nao e registrado (o rig da a fila do anel e o acumulo DURANTE o passo).
+# #0191 (2026-12-05 10:01) FALHOU no instrumento, sem dado de carga: o vigia do rig lia o prazo uma vez (20 s do vivo) e cortou o
+# 1o passo de 30 s em 28 s nas 3 aberturas. Corrigido no rig (vigia rele o prazo do passo); vigia_aN confere o prazo usado. 17 ck.
 # MATRIZ PLANEJADA: troca de taxa (1) + 3 aberturas x (1 aquecimento + 10 cargas x 2 modos = 21) = 64 passos de tela; 60 de dados
 # (3 x 20). Duracao estimada: 63 x ~32,7 s = ~35 min + troca e diag; limite 3000 s.
 # CRITERIOS PRE-REGISTRADOS (2026-12-05, antes de rodar; nao mudar depois de ver os dados):

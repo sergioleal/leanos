@@ -2337,6 +2337,8 @@ static WD_ITER: AtomicUsize = AtomicUsize::new(0);
 static WD_LASTMS: AtomicUsize = AtomicUsize::new(0);
 static WD_CORES: AtomicUsize = AtomicUsize::new(0);
 static WD_SECS: AtomicUsize = AtomicUsize::new(0);
+// prazo (s) que o vigia USOU na ultima volta (0 = o vigia nao rodou): o varre confere a cada passo que e o prazo do passo (#0191)
+static WD_VISTO: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT_LEN: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT: [core::sync::atomic::AtomicU8; 128] = [const { core::sync::atomic::AtomicU8::new(0) }; 128];
 static WD_STACK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
@@ -2346,12 +2348,15 @@ fn vivo_vigia(_: usize) {
     // inicio do vivo gerou falso "travou" no #0152, com o laco ainda rodando: 5860 blocos = 7,8 s de laco, 28 s desde o inicio).
     //   fases 0-2 (carga, settle, ligar o rig): 120 s desde o inicio; fase 3 (laco): secs + 8 s desde a entrada no laco; fase 4: 10 s.
     let t0 = ulib::uptime_ms();
-    let secs = WD_SECS.load(Ordering::Relaxed) as u64;
     loop {
         let ph = WD_PHASE.load(Ordering::Relaxed);
         if ph >= 5 {
             return; // terminou normalmente
         }
+        // relido a cada volta: o varre arma o prazo POR PASSO (seg + 30 s). Lido uma vez so (secs= do vivo, padrao 20 s), o
+        // vigia cortava todo passo com seg > 20 em 28 s (#0191: vivo_travou nas 3 aberturas com seg=30, blocos 224163 = 28 s)
+        let secs = WD_SECS.load(Ordering::Relaxed) as u64;
+        WD_VISTO.store(secs as usize, Ordering::Relaxed);
         let now = ulib::uptime_ms();
         let estourou = match ph {
             3 => now.saturating_sub(WD_T3.load(Ordering::Relaxed) as u64) > (secs + 8) * 1000,
@@ -3089,6 +3094,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     }
     let n_grosso = plano.len();
     let mut n_tracos = 0usize; // arquivos traco_* gravados (o roteiro confere: colhidos = previstos)
+    let (mut vig_ok, mut vig_n, mut vig_min, mut vig_max) = (0usize, 0usize, usize::MAX, 0usize); // prazo visto pelo vigia no fim de cada passo
     let n_previstos = n_grosso + if atrasos.is_empty() { 0 } else { refino_n * modos.len() };
     if !atrasos.is_empty() {
         // o roteiro confere estes numeros (ckeq): lista cortada no caminho (sh, arquivo) vira FALHA, nao passo a menos calado
@@ -3126,7 +3132,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         // vigia por PASSO (o #0163 morreu no vigia global com a varredura ainda andando): cada passo tem seg + 30 s
         let passo_t0 = ulib::uptime_ms();
         WD_T3.store(passo_t0 as usize, Ordering::Relaxed);
-        WD_SECS.store(seg as usize + 30, Ordering::Relaxed);
+        let seg_passo = if aq { seg_aq } else { seg };
+        WD_SECS.store(seg_passo as usize + 30, Ordering::Relaxed);
         let arg = lat as u32 | ulib::audio::LATE_FLAG;
         // entre passos o rig ficou parado (analise + gravar varre_parcial.txt): a captura acumulou. Descartar ANTES de bombear de novo, senao o
         // acomodar le tudo de uma vez e o atraso fica na fila de saida o passo inteiro (docs/RIG.md 13.10). Fora da medida: nao e descarte no laco.
@@ -3191,7 +3198,6 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         ulib::audio_soak_ctl(0, 200);
         let t0 = ulib::uptime_ms();
         let (w0, k0) = (rig.tot_work, ticks());
-        let seg_passo = if aq { seg_aq } else { seg };
         while ulib::uptime_ms() - t0 < seg_passo * 1000 {
             rig.on_tick();
             if traco {
@@ -3211,6 +3217,11 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             WD_LASTMS.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         }
         ulib::audio_soak_ctl(1, 0);
+        let visto = WD_VISTO.load(Ordering::Relaxed);
+        vig_n += 1;
+        vig_ok += (visto == seg_passo as usize + 30) as usize;
+        vig_min = vig_min.min(visto);
+        vig_max = vig_max.max(visto);
         let (w1, k1) = (rig.tot_work, ticks());
         let (ig_seq, ig_igual, ig_txt) = rig.ig.relatorio(&rig.inq, rig.lost_in, rig.lost_out, CADEIA.load(Ordering::Relaxed) == 1, hz() as u64);
         let ac_txt = if ac {
@@ -3403,7 +3414,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     }
     ATRASO_NS.store(atr_fixo, Ordering::Relaxed);
     if !atrasos.is_empty() {
-        let feitos = format!("passos executados {} de {} previstos; atrasos lidos {} (conta={}/{}/{}); tracos gravados {} (tracos={})", out.len(), n_previstos, atrasos.len(), out.len(), n_previstos, atrasos.len(), n_tracos, n_tracos);
+        // vigia=OK: em todo passo o vigia usava o prazo do passo (seg + 30 s); o roteiro confere (`grep vigia=OK`)
+        let vig = if vig_ok == vig_n && vig_n > 0 { "OK" } else { "FALHA" };
+        let feitos = format!("passos executados {} de {} previstos; atrasos lidos {} (conta={}/{}/{}); tracos gravados {} (tracos={}); prazo do vigia {}..{} s em {}/{} passos (vigia={vig})", out.len(), n_previstos, atrasos.len(), out.len(), n_previstos, atrasos.len(), n_tracos, n_tracos, if vig_min == usize::MAX { 0 } else { vig_min }, vig_max, vig_ok, vig_n);
         res.info("varre_feitos", &feitos);
         // o resumo do atraso vai tambem para <pasta>/atraso.txt (o resultado.txt passa dos 16 KB que o `grep` do sh le)
         // 1a linha: contagem conferida pelo roteiro (`ck ... grep conta=FEITOS/PREVISTOS/ATRASOS`)

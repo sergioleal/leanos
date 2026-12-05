@@ -2,6 +2,8 @@
 # em /testes/rig_lcpc2/LISTA.txt, passos de SEG segundos. Mesmas conferencias do rig_lcpc1b (FALHA se a rodada encolher):
 # - passos_: o rig leu ATRASOS cargas e EXECUTOU os PREVISTOS passos (linha "conta=" do atraso.txt);
 # - colhidos_: o rig gravou PREVISTOS arquivos de traco (um por passo; linha "tracos=" do atraso.txt).
+# - vigia_: em todo passo o vigia usava o prazo do passo (seg + 30 s). No #0191 original o vigia lia o prazo uma vez so (20 s do vivo)
+#   e cortou o 1o passo de 30 s em 28 s nas 3 aberturas (vivo_travou, sem dado de carga): corrigido no rig, conferido aqui.
 # A linha do rig vivo expandida tem ~246 bytes com a pasta do Pi (limite do sh: 512; argumentos de programa: 255; o sh da ERRO se passar):
 # por isso os nomes curtos (aberturas a1..a3, lista a.txt).
 mkdir $1/$2
@@ -9,4 +11,5 @@ rig vivo $1/$2 passa malha varre block=24 seg=$6 ini=0 min=0 cadeia=vazia prime=
 ck rodou_$2 "grep varre_atraso: $1/$2/atraso.txt"
 ck passos_$2 "grep conta=$4/$4/$5 $1/$2/atraso.txt"
 ck colhidos_$2 "grep tracos=$4 $1/$2/atraso.txt"
+ck vigia_$2 "grep vigia=OK $1/$2/atraso.txt"
 ckeq naotravou_$2 0 "$(grep -c vivo_travou $1/$2/resultado.txt)"

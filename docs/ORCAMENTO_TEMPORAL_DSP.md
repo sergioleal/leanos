@@ -13,7 +13,8 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
 |---|---|---|---|---|
 | #0184 | rig_lcpc1 | **dado parcial**: o `sh` cortou a lista de cargas | 251 / 83 / 83 (78 de dados) | registro; não decide H1/H2 |
 | #0189 | rig_lcpc1b | **colhido e analisado** (out/testes/20261204-222549/rig_lcpc1b) | 287 / 287 / 287 (282 de dados; traços 91/91/91/13) | resultado da fase 1 |
-| #0191 | rig_lcpc2 | roteiro pronto (QEMU + commit), **não montado**: espera a colheita do #0190 (P0 da Fase 2) | 64 / — / — (60 de dados) | etapa 1 do P4 da Fase 2: 0/100/120/123 µs/mf, 60 s por variante, 124 como controle |
+| #0191 | rig_lcpc2 | **FALHA do instrumento, sem dado de carga** (out/testes/20261205-100120/rig_lcpc2): o vigia do `rig` cortou o 1º passo de 30 s em 28 s nas 3 aberturas (`vivo_travou`) | 64 / 1 (troca de taxa) / 0 | não é resultado S1/S2; corrigido no `rig` e repetido no pacote seguinte |
+| #0192 | rig_lcpc2 | mesmo roteiro com o `rig` corrigido (vigia relê o prazo do passo; `vigia_aN` confere) | 64 / — / — (60 de dados) | etapa 1 do P4 da Fase 2: 0/100/120/123 µs/mf, 60 s por variante, 124 como controle |
 
 ## Conclusão (#0189, fase 1 completa)
 
@@ -106,7 +107,13 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
   - Teste: estado das filas antes de cada rodada (instrumento no `rig`) e D.
 - **[limitação]** Sem estado das filas antes do passo, sem tamanho de pacote IN/OUT por bloco e sem contador de ocioso do núcleo.
 
-**P4, etapa 1 = #0191 (`rig_lcpc2`), roteiro pronto e NÃO montado** (espera a colheita do #0190, P0):
+**#0191 = FALHA do instrumento (2026-12-05 10:01, sem dado de carga):**
+- **[medido]** Nas 3 aberturas o `rig vivo` parou no 1º passo (aquecimento, 30 s) com `vivo_travou` "o laço não terminou em 68 s", fase 3, blocos 224 163, perdas 0, última volta do laço há 0 ms. Kernel: erros 0, underruns 0. A troca de taxa (192 kHz, 24 amostras/microquadro) e o diag passaram: FALHA 2/14.
+- **[medido]** Causa no código (`rig.rs`, desde o 64b9d50): a thread vigia lia o prazo uma vez ao nascer (`secs=` do vivo, padrão 20 s → corte em 28 s) e não via o prazo por passo (seg + 30 s) que o varre arma. 224 163 blocos de 1 microquadro = 28,0 s: o laço estava vivo. No #0189 (seg = 8) o passo terminava antes.
+- **Correção (só `rig`):** o vigia relê o prazo a cada volta; o prazo do passo usa o seg do passo; o varre confere o prazo usado em cada passo (`vigia=OK` no atraso.txt, `ck vigia_aN`).
+- **[hipótese] H-Q1:** o QEMU não pegou porque lá a thread vigia rodou pela 1ª vez depois de o varre gravar o prazo total da varredura. Refutaria: o vigia não rodar no QEMU. Teste: `vigia=OK` no QEMU com o `rig` corrigido.
+
+**P4, etapa 1 = #0192 (`rig_lcpc2`, repetição do #0191 com o `rig` corrigido):**
 - **Escopo:** 192 kHz; cargas 0, 100, 120 e 123 µs/mf; 60 s por variante (2 passos de 30 s); ordem S1/S2 alternada; mesma abertura nos pares; 3 aberturas.
 - **Controle negativo:** 124 µs/mf, 30 s por variante, seguido de carga 0 para verificar a recuperação.
 - **Tamanho:** 64 passos de tela, 60 de dados; ~35 min; limite 3000 s.
