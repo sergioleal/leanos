@@ -1,0 +1,6 @@
+# b.txt = parte B do rig_lcpc2 (#0191): fronteira fina 120-123,5 us/mf (H11, H5), 5 repeticoes alternando subindo/descendo na mesma abertura.
+120 121 122 122.5 123 123.5
+123.5 123 122.5 122 121 120
+120 121 122 122.5 123 123.5
+123.5 123 122.5 122 121 120
+120 121 122 122.5 123 123.5

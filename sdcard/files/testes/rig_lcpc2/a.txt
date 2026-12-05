@@ -1,0 +1,10 @@
+# a.txt = parte A do rig_lcpc2 (#0191): p99/p99,9 com >= 1000 cliques por ponto. Cargas C2 (us por microquadro) 0 60 100 118 122,
+# 8 varreduras alternando subindo/descendo na MESMA abertura = 8 passos de 30 s (~132 cliques cada, ~1056 por ponto e modo).
+0 60 100 118 122
+122 118 100 60 0
+0 60 100 118 122
+122 118 100 60 0
+0 60 100 118 122
+122 118 100 60 0
+0 60 100 118 122
+122 118 100 60 0

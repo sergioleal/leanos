@@ -1,0 +1,1 @@
+rig_lcpc2 limite=5700

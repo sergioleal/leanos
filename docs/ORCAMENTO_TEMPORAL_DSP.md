@@ -13,6 +13,7 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
 |---|---|---|---|---|
 | #0184 | rig_lcpc1 | **dado parcial**: o `sh` cortou a lista de cargas | 251 / 83 / 83 (78 de dados) | registro; não decide H1/H2 |
 | #0189 | rig_lcpc1b | **colhido e analisado** (out/testes/20261204-222549/rig_lcpc1b) | 287 / 287 / 287 (282 de dados; traços 91/91/91/13) | resultado da fase 1 |
+| #0191 | rig_lcpc2 | roteiro pronto (QEMU + commit), **não montado**: espera a colheita do #0190 (P0 da Fase 2) e a revisão do escopo pelo P4 | 265 / — / — (260 de dados) | questão 10: p99/p99,9 com ≥ 1000 cliques e fronteira fina 120–123,5 |
 
 ## Conclusão (#0189, fase 1 completa)
 
@@ -83,6 +84,27 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
     - H9: 10 aberturas (origem do patamar, H6);
     - LATE_DONE do diag por passo, porque o LATE_JUMPS é vazio com guarda 0;
     - 48/96 kHz e C3 (DSP real). Só com liberação do usuário.
+
+## Validação prolongada: #0191 (rig_lcpc2), o que mede
+
+- Mesmas condições do #0189. Sem mudança no rig, no Core, no caminho de áudio, no S1/S2, no agendamento nem no xHCI: só roteiro e listas.
+- **Parte A** (abertura `a`): cargas C2 0, 60, 100, 118 e 122 µs/mf, 8 repetições alternando subindo/descendo, S1/S2 alternados.
+  - 80 passos de 30 s, o máximo do rig (`seg` ≤ 30), com ~132 cliques por passo e ~1056 cliques por ponto e modo.
+  - O rig só dá o resumo por passo. O p99 e o p99,9 agrupados (~1056 cliques) saem como intervalo:
+    - p99: entre o 11º maior dos 16 valores conhecidos (8 máximos e 8 p99) e o maior p99 de passo;
+    - p99,9: entre o 2º maior conhecido e o maior máximo.
+  - O ponto fica decidido quando os dois extremos caem no mesmo patamar de 125 µs.
+- **Parte B** (aberturas `b1`, `b2`, `b3`): fronteira fina 120, 121, 122, 122,5, 123 e 123,5 µs/mf, 5 repetições, S1/S2, passos de 8 s.
+  - Testa H11 e H5.
+  - O `n` de cada chamada já está no traço por bloco (coluna `p n`, 1,2 s por passo), junto com T1..T10, sem instrumento novo.
+- **Tamanho:** 265 passos de tela, 260 de dados; ~78 min; limite 5700 s.
+- **Critérios pré-registrados:** no cabeçalho de `sdcard/files/testes/rig_lcpc2/teste.sh`.
+- **Fora do escopo:**
+  - p99,9 exato (precisaria gravar os cliques brutos, o que é mudança de instrumento);
+  - D (microquadro de saída por quadro);
+  - H9 em 10 aberturas;
+  - 48/96 kHz;
+  - C3.
 
 ## Conclusão provisória anterior (só #0184, parcial; mantida como registro)
 
