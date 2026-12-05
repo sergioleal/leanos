@@ -1,4 +1,14 @@
-# Site leanos.dev: fontes, ambientes e publicação
+# Site inscenity.dev (antes leanos.dev): fontes, ambientes e publicação
+
+## Rebrand para "inscenity" (pedido do usuário, 2026-12-05)
+Marca/site/dominio = **inscenity** (minusculas); **LeanOS continua o nome do kernel/SO** nos textos tecnicos. Mudou: wordmark do topo,
+sufixo do `<title>` (`— inscenity`), `og:site_name`, rodape, `ORIGIN` (sitemap, hreflang, robots) = `https://inscenity.dev`, chave do
+localStorage do idioma (`inscenity-lang`, com leitura da antiga), item "Este site" de /privacidade/. Nao mudou (de proposito): o nome do
+repositorio/URL do GitHub (`sergioleal/leanos`), `out/leanos.img` e demais nomes de arquivo do SO, o selo da marca no CSS e o favicon
+(quadrado verde, sem letra), textos que descrevem o SO ("O LeanOS inteiro cabe num micro SD"). Nao existem OG image, JSON-LD nem feed.
+**Estado do dominio (2026-12-05 10:3x):** `inscenity.dev` nao resolve no DNS publico (sem NS nem A): o dominio nao esta registrado/delegado.
+Producao em inscenity.dev depende do usuario (registrar, colocar a zona na conta Cloudflare, anexar ao projeto Pages `leanos`).
+`leanos.dev` continua no ar com a marca antiga ate o inscenity.dev responder 200; o 301 so com ok do usuario.
 
 ## Regra: sempre em dev
 Todo trabalho do site acontece no **ambiente dev**. A produção (`leanos.dev`) só muda com **ok explícito do usuário**,

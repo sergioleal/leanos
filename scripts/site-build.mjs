@@ -1,4 +1,4 @@
-﻿// Gera o site leanos.dev (v2): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
+﻿// Gera o site inscenity.dev (v2; marca inscenity, o SO continua LeanOS): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
 // Uso:  SITE_ENV=dev node scripts/site-build.mjs   (padrao: dev; saida em out/site-dev/)
 //       SITE_ENV=prod node scripts/site-build.mjs  (saida em out/site-prod/; publicar so com ok explicito)
 // A pasta site/ e a producao antiga (congelada); este gerador nao a toca. Veja docs/SITE.md.
@@ -20,7 +20,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'out', `site-${ENV}`);
 const SRC = join(ROOT, 'sitesrc');
 const GH = 'https://github.com/sergioleal/leanos';
-const ORIGIN = 'https://leanos.dev';
+const ORIGIN = 'https://inscenity.dev';
 const V = createHash('md5').update(readFileSync(join(SRC, 'style.css'))).digest('hex').slice(0, 8);
 const LANGS = { pt, en };
 const ORDER = ['musico', 'plugins', 'maker', 'integrador', 'estudante', 'privacidade', 'rust'];
@@ -57,7 +57,8 @@ function head(L, from, { title, desc, path }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} — LeanOS</title>
+<title>${esc(title)} — inscenity</title>
+<meta property="og:site_name" content="inscenity">
 <meta name="description" content="${esc(desc)}">
 ${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
 <link rel="alternate" hreflang="en" href="${alt('en')}">
@@ -77,14 +78,14 @@ function shell(L, path, { title, desc, body, bar = true }) {
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
   const script = `<script>try{var o='${O.code}',c='${L.code}',h=document.getElementById('langhint');
-document.querySelectorAll('[data-lang]').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('leanos-lang',a.getAttribute('data-lang'))}catch(e){}})});
-var p=null;try{p=localStorage.getItem('leanos-lang')}catch(e){}
+document.querySelectorAll('[data-lang]').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('inscenity-lang',a.getAttribute('data-lang'))}catch(e){}})});
+var p=null;try{p=localStorage.getItem('inscenity-lang')||localStorage.getItem('leanos-lang')}catch(e){}
 if(!p&&((navigator.language||'').toLowerCase().indexOf(o)===0)){h.style.display='block'}}catch(e){}</script>`;
   return `${head(L, from, { title, desc, path })}
 <body>
 ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 <a class="skip" href="#conteudo">${L.ui.skip}</a><header class="nav"><div class="wrap nav-in">
-  <a class="logo" href="${r('')}"><span class="dot"></span>LeanOS</a>
+  <a class="logo" href="${r('')}"><span class="dot"></span>inscenity</a>
   <nav>${nav}</nav>
 </div></header>
 <main id="conteudo" class="wrap page" tabindex="-1">

@@ -13,7 +13,7 @@ export default {
     skip: 'Skip to content',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
     nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
-    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
+    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: built from scratch, for low latency',
     descHome: 'LeanOS: an own kernel in Rust, written from scratch, that runs directly on the Raspberry Pi 500. The whole of LeanOS fits on a micro SD card.',
     scope: SCOPE,
@@ -165,7 +165,7 @@ export default {
 <li><b>On the card (<code>/dados</code>):</b> your models, IRs and recordings. The system update, which is not ready on the Pi yet, is designed not to touch that partition.</li>
 <li><b>On your computer:</b> PluginBoard, on Windows, keeps the editing projects. What runs lives on the card.</li>
 <li><b>Project rule:</b> LeanOS sends nothing to the cloud unless you turn it on. The update status report is off by default.</li>
-<li><b>This site:</b> LeanOS collects no usage data from the site. It is hosted on Cloudflare, which, like any hosting provider, sees the visits and may receive connection-error reports from the browser (when the site cannot be opened).</li>
+<li><b>This site:</b> inscenity collects no usage data from the site. It is hosted on Cloudflare, which, like any hosting provider, sees the visits and may receive connection-error reports from the browser (when the site cannot be opened).</li>
 <li><b>Reporting a problem:</b> planned as an action of yours: you see the exact text and decide whether to send it or save it to a file. Not ready yet; today the way is to open a <a href="${GH}/issues/new">GitHub issue</a>.</li></ul>` },
         { h: 'Check it yourself', html: `<p>LeanOS code is open (Apache-2.0): you can read and build it. The Raspberry Pi firmware (Broadcom and VideoCore) is closed and the project does not distribute it, so we do not promise a 100% auditable system.</p>` },
       ],

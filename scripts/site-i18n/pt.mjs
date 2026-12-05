@@ -13,7 +13,7 @@ export default {
     skip: 'Pular para o conteúdo',
     langhint: 'This site is also in English.', langhintGo: 'Read in English',
     nav: { caso: 'Estudo de caso', rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
-    also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · LeanOS ·', license: 'Apache License 2.0',
+    also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · inscenity ·', license: 'Apache License 2.0',
     titleHome: 'LeanOS: feito do zero, para baixa latência',
     descHome: 'LeanOS: kernel próprio em Rust, escrito do zero, que roda direto no Raspberry Pi 500. O LeanOS inteiro cabe num cartão micro SD.',
     scope: SCOPE,
@@ -165,7 +165,7 @@ export default {
 <li><b>No cartão (<code>/dados</code>):</b> os seus modelos, IRs e gravações. A atualização do sistema, que ainda não está pronta no Pi, foi desenhada para não tocar nessa partição.</li>
 <li><b>No computador:</b> o PluginBoard, no Windows, guarda os projetos de edição. O que executa fica no cartão.</li>
 <li><b>Regra do projeto:</b> o LeanOS não envia nada para a nuvem sem você ligar. O relatório de status da atualização fica desligado por padrão.</li>
-<li><b>Este site:</b> o LeanOS não coleta dados de uso do site. Ele fica na Cloudflare, que, como qualquer provedor de hospedagem, vê os acessos e pode receber do navegador relatórios de erro de conexão (quando o site não consegue abrir).</li>
+<li><b>Este site:</b> o inscenity não coleta dados de uso do site. Ele fica na Cloudflare, que, como qualquer provedor de hospedagem, vê os acessos e pode receber do navegador relatórios de erro de conexão (quando o site não consegue abrir).</li>
 <li><b>Reportar um problema:</b> está planejado como uma ação sua: você vê o texto exato e decide se envia ou salva em arquivo. Ainda não está pronto; hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>.</li></ul>` },
         { h: 'Confira você mesmo', html: `<p>O código do LeanOS é aberto (Apache-2.0): dá para ler e compilar. O firmware do Raspberry Pi (Broadcom e VideoCore) é fechado e o projeto não o distribui, então não prometemos um sistema 100% auditável.</p>` },
       ],
