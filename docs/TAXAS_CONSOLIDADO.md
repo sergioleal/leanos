@@ -21,12 +21,224 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## LCPC fase 1 completa (#0189, rig_lcpc1b): S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (out/testes/20261204-222549/rig_lcpc1b)
+
+Reexecução completa do #0184, que fica registrado mais abaixo como dado parcial. Texto do pedido: `lab/experimentos/LCPC_reexecucao_0184.md`.
+As respostas às 10 questões da seção 11 estão em [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md).
+
+**Conclusão (dado primeiro, leitura como hipótese):**
+- **Dado: o S2 não espera para começar o bloco; o S1 espera 1 microquadro.** [T3−T2] p50 = 0 µs em 114 de 114 passos válidos do S2 e 125–126 µs em 113 de 113 do S1.
+- **Dado: na cadeia medida, o S2 fica abaixo ou igual ao S1 na maioria dos pares, mas não em todos.** Nos 108 pares válidos (mesma abertura, carga e repetição):
+  - S2 abaixo em 57 (−125 µs em 42, −250 µs em 14, −375 µs em 1);
+  - igual em 38;
+  - acima em 13 (+125 µs).
+  - Mediana S2 − S1 = −125 µs; média −69 µs.
+- **Dado: o teto de carga é o mesmo nos dois modos.** O último ponto válido é 123 µs/mf nas 3 aberturas, nos dois modos. A 124 µs/mf os dois perdem quadros (S1 0,59%, S2 0,01%).
+- **Veredito pré-registrado (p50, 3 passos por ponto):** S2 dominante nos limites 1250, 1375, 1500, 1625 e 2000 µs. **Indeciso em 1750 µs:** na c2a, S1 123 contra S2 122 µs/mf, 1 ponto da grade.
+- **Leitura (hipótese H1′, abaixo):** o S2 tira a espera inicial sempre. Ela chega à latência total em cerca de metade dos pares. Na outra metade, o quadro do S2 espera o mesmo pacote OUT que o S1 usaria.
+  - O ganho de orçamento só aparece nos limites apertados, onde o S1 muda de patamar antes.
+  - No teto (123 µs/mf) não há ganho.
+
+**O que rodou:**
+- Pacote #0189, commit a80c9c8, 2026-12-04.
+- Roteiro `rig_lcpc1b`: 287 passos de tela planejados, 287 executados.
+- Passos de dados: 282 planejados = 3 aberturas × 15 cargas × 3 repetições × 2 modos + C1 (6 cargas × 2 modos). Executados 282.
+- Traços colhidos: 91, 91 e 91 nas aberturas C2 e 13 na C1. Conferência do rig: `conta=91/91/45` e `conta=13/13/6`, `tracos=91` e `tracos=13`.
+- Faltou: nada. A Lab conferiu em separado (`lab/data/derived/rel_lcpc1b_rig_lcpc1b/resultado.json`: estado COMPLETO, faltam [], inesperados []).
+
+**Configuração (vale para todas as tabelas desta seção):**
+- Quantum ES 2 em usb0 xhci0@0x1f00200000, porta 2 (posição 3 com a posição 1 vazia);
+- 192 kHz, N = 24, cadeia vazia, guarda 0, modo tardio, prime=0, fila=1, tela=0;
+- 8,4 s e ~37 cliques por passo;
+- S1 e S2 alternados em cada carga, aquecimento S1 descartado;
+- C2: espera de carga × n/24 µs em cada chamada de n quadros. Cargas 0, 20, 40, 60, 80, 100, 110, 115, 118, 120, 122, 123, 124, 125 e 126 µs/mf, na ordem subindo, descendo, subindo (3 repetições na mesma abertura);
+- C1: espera fixa por chamada (0, 20, 40, 60, 120 e 124 µs), 1 abertura, 1 passo por ponto;
+- passo válido = 0 perdas, 0 perdidos na entrada, 0 erros, 0 underruns, sequência OK, bit a bit OK, 0 cliques sem retorno pela cadeia, 0 recusados.
+
+### Integridade
+
+| faixa C2 (µs/mf) | passos | válidos | perdas S1 por passo (quadros, %) | perdas S2 por passo (quadros, %) |
+|---|---|---|---|---|
+| 0–123 | 216 (3 aberturas × 12 cargas × 3 rep. × 2 modos) | 216 | 0 | 0 |
+| 124 | 18 | 0 | 9085–9180 (0,59%) | 147–173 (0,01%) |
+| 125 | 18 | 0 | ~21300 (1,39%) | ~12200 (0,79%) |
+| 126 | 18 | 0 | ~33200 (2,16%) | ~24200 (1,57%) |
+
+- Nos passos inválidos, a sequência falha e o bit a bit dá OK: os quadros que saem estão certos, mas faltam quadros.
+- Contas fechadas em todos os 282 passos: recebidos − processados − na fila = 0 e processados − escritos = 0.
+- Violação do microquadro: 0 em todos os passos válidos. O S1 teve 1–2 a 124 µs/mf (c2b, c2c).
+- Violação de chamada curta (critério antigo, n < N): 0–3 por passo no S2, entre 115 e 122 µs/mf. Não houve perda nesses passos.
+- C1 (1 abertura, 1 passo por ponto): o S1 é válido até 120 µs e perde 9133 quadros a 124 µs. O S2 é válido a 124 µs, o topo da grade.
+
+**Limitações declaradas:**
+- **LATE_JUMPS = 0 nos 282 passos, mas o contador é vazio por construção com guarda 0 (P4):** não prova ausência de atraso. O contador que conta (LATE_DONE) só sai no diag do kernel.
+- Fila mínima do tardio: 0 pacotes em cerca de 1 de cada 2 passos.
+- A sequência e o bit a bit cobrem a saída da cadeia. Não há contagem de duplicação ou inserção por pacote nem de amostras em fila no fim do passo. Ausência de cliques perdidos não prova integridade integral.
+- **p99 = máximo por passo:** com 37 cliques por passo, o p99 do passo é o próprio máximo. O p99 dos 3 passos juntos (N = 111) não sai dos resumos. Ele fica entre o 2º maior e o maior dos 3 máximos.
+- [T3−T2], [T10−T1] e as fases do microquadro são inferidos pelo traço do host. Não são latência medida na ponta; a cadeia é.
+
+### Curvas por carga (C2, 3 aberturas × 3 repetições = 9 passos por modo e carga)
+
+Cadeia medida no aparelho, µs. p50 = mediana das 9 p50 de passo. p99 e máx = o maior entre os 9 passos. Jitter = pior jitter dentro do patamar. LATE_JUMPS = 0 em todos (vazio por construção).
+
+| carga (µs/mf) | S1 p50 | S1 p99 | S1 máx | S1 jitter | S2 p50 | S2 p99 | S2 máx | S2 jitter | válidos S1 · S2 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 1375 | 1876 | 1876 | 6 | 1251 | 1750 | 1750 | 3 | 9/9 · 9/9 |
+| 20 | 1499 | 1751 | 1751 | 2 | 1375 | 1750 | 1750 | 2 | 9/9 · 9/9 |
+| 40 | 1500 | 1750 | 1750 | 2 | 1375 | 1626 | 1626 | 4 | 9/9 · 9/9 |
+| 60 | 1499 | 1750 | 1750 | 5 | 1375 | 1625 | 1625 | 3 | 9/9 · 9/9 |
+| 80 | 1499 | 1875 | 1875 | 2 | 1375 | 1750 | 1750 | 5 | 9/9 · 9/9 |
+| 100 | 1500 | 1875 | 1875 | 5 | 1499 | 1751 | 1751 | 2 | 9/9 · 9/9 |
+| 110 | 1624 | 1876 | 1876 | 2 | 1624 | 1751 | 1751 | 3 | 9/9 · 9/9 |
+| 115 | 1625 | 1875 | 1875 | 2 | 1499 | 1751 | 1751 | 3 | 9/9 · 9/9 |
+| 118 | 1625 | 1875 | 1875 | 2 | 1501 | 1876 | 1876 | 3 | 9/9 · 9/9 |
+| 120 | 1500 | 2000 | 2000 | 2 | 1625 | 1876 | 1876 | 3 | 9/9 · 9/9 |
+| 122 | 1625 | 1876 | 1876 | 2 | 1625 | 2000 | 2000 | 4 | 9/9 · 9/9 |
+| 123 | 1750 | 2000 | 2000 | 2 | 1625 | 2000 | 2000 | 4 | 9/9 · 9/9 |
+| 124 | 9376 | 9626 | 9626 | 4 | 9125 | 12250 | 12250 | 5 | 0/9 · 0/9 |
+| 125 | 9500 | 10002 | 10002 | 6 | 12001 | 12376 | 12376 | 8 | 0/9 · 0/9 |
+| 126 | 9625 | 10000 | 10000 | 6 | 12125 | 12501 | 12501 | 7 | 0/9 · 0/9 |
+
+**Host: [T10−T1] p50 por passo** (mesmos 9 passos; contagem por patamar, µs):
+
+| carga (µs/mf) | S1 | S2 |
+|---|---|---|
+| 0 | 250×9 | 125×7, 250×2 |
+| 20 | 250×9 | 125×3, 250×6 |
+| 40 | 250×9 | 125×2, 250×7 |
+| 60 | 250×9 | 125×2, 250×7 |
+| 80 | 250×9 | 250×9 |
+| 100 | 250×9 | 250×9 |
+| 110 | 375×9 | 250×7, 375×2 |
+| 115 | 375×9 | 250×8, 375×1 |
+| 118 | 375×9 | 250×7, 375×2 |
+| 120 | 375×9 | 250×7, 375×2 |
+| 122 | 375×9 | 250×5, 375×4 |
+| 123 | 500×9 | 500×8, 625×1 |
+
+- A curva não é monótona nos dois modos: S1 a 120 tem mediana 1500, abaixo da de 118 (1625). Os patamares mudam entre repetições (ver H6).
+- A 124–126 µs/mf os dois modos acumulam fila (cadeia 9–12,5 ms) e perdem quadros.
+
+### Por abertura (indicadores da seção 8)
+
+Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem o critério, para todas as cargas menores também (envelope). Tolerância +5 µs. "—" = não atendido nem na carga 0 (diferente de orçamento 0). Formato S1/S2.
+
+| indicador | c2a | c2b | c2c |
+|---|---|---|---|
+| latência sem carga, cadeia p50 dos 3 passos (µs), S1 | 1375 / 1499 / 1374 | 1625 / 1750 / 1750 | 1375 / 1375 / 1374 |
+| latência sem carga, cadeia p50 dos 3 passos (µs), S2 | 1250 / 1250 / 1500 | 1375 / 1375 / 1624 | 1251 / 1250 / 1125 |
+| espera inicial [T3−T2] p50 (µs), S1/S2 | 125/0 | 125/0 | 125/0 |
+| p50 ≤ 1250 µs | —/— | —/— | —/0 |
+| p50 ≤ 1375 µs (L1) | —/— | —/— | 0/80 |
+| p50 ≤ 1500 µs (L2) | 100/100 | —/— | 100/120 |
+| p50 ≤ 1625 µs (L3) | 122/122 | —/80 | 123/123 |
+| p50 ≤ 1750 µs (L4) | 123/122 | 100/120 | 123/123 |
+| p50 ≤ 2000 µs | 123/123 | 123/123 | 123/123 |
+| todas as observações ≤ 1500 µs | —/40 | —/— | 20/118 |
+| todas as observações ≤ 1625 µs | 100/118 | —/— | 122/120 |
+| todas as observações ≤ 1750 µs | 122/122 | —/115 | 123/123 |
+| sem perdas, underruns nem violação do microquadro | 123/123 | 123/123 | 123/123 |
+| sem violação de chamada curta (critério antigo) | 123/123 | 123/115 | 123/110 |
+
+- **C1** (1 abertura, 1 passo por ponto, cargas em µs de espera por chamada): latência sem carga S1 1499, S2 1500 µs. p50 ≤ 1500: S1 40, S2 60. p50 ≤ 1625: S1 120, S2 120. Sem perdas: S1 120, S2 ≥ 124 (topo da grade, limite inferior). A Lab converte para µs/mf pelas chamadas por microquadro (S2: 110,4 e 122,7).
+- **p99 agrupado:** N insuficiente nos resumos (ver limitações). A Lab também marca "N insuficiente".
+- **Cruzamento com a Lab:** as capacidades por limite (mediana e todas as observações), H5, H6 e os vereditos batem com `lab/data/derived/rel_lcpc1b_rig_lcpc1b/resultado.json`. A Lab não lista 1625 µs nos vereditos (variantes A e B usam 1250/1375/1500/1750/2000).
+
+### Pares S1 × S2 (108 pares válidos, cargas 0–123 µs/mf)
+
+| faixa (µs/mf) | pares | host [T10−T1] S1 − S2 = +125 µs | cadeia S2 − S1 (µs: pares) |
+|---|---|---|---|
+| 0–40 | 27 | 12 | −375: 1, −250: 5, −125: 14, 0: 6, +125: 1 |
+| 60–100 | 27 | 2 | −250: 3, −125: 8, 0: 13, +125: 3 |
+| 110–120 | 36 | 29 | −250: 6, −125: 16, 0: 12, +125: 2 |
+| 122–123 | 18 | 5 (e −125 em 1) | −125: 4, 0: 7, +125: 7 |
+| **todas** | **108** | **48 (igual em 59, −125 em 1)** | **−375: 1, −250: 14, −125: 42, 0: 38, +125: 13** |
+
+| abertura | pares | host S1 − S2 = +125 µs | cadeia S2 − S1 (µs: pares) |
+|---|---|---|---|
+| c2a | 36 | 17 | −250: 2, −125: 13, 0: 15, +125: 6 |
+| c2b | 36 | 14 | −375: 1, −250: 4, −125: 15, 0: 13, +125: 3 |
+| c2c | 36 | 17 | −250: 8, −125: 14, 0: 10, +125: 4 |
+
+### Para onde vai a espera do S1 (empates)
+
+- **Host igual ([T10−T1] S1 = S2): 59 de 108 pares.**
+  - [T10−T8] do S2 fica +125 µs em 58 (+250 em 1).
+  - [T8−T7e] fica igual em 57.
+  - Por faixa: 0–40: 15 de 27; 60–100: 25 de 27; 110–120: 7 de 36; 122–123: 12 de 18.
+- **Empates na cadeia: 38 pares.** Decomposição:
+  - 24: host igual, e o [T10−T8] do S2 +125 µs;
+  - 7: host do S1 +125 µs, e o [T10−T8] igual;
+  - 7: host do S1 +125 µs, e o [T10−T8] do S2 +125 µs.
+  - Por faixa: 0–40: 6; 60–100: 13; 110–120: 12; 122–123: 7.
+- **#0184 (12 empates no host):** mesmo desenho. O S2 ganha 125 µs no [T3−T2] e os perde no [T10−T8], com o [T8−T7e] igual.
+
+### Fronteira 110–126 µs/mf
+
+- Primeira carga inválida: 124 nas 3 aberturas e nos 2 modos. Último ponto válido: 123.
+- Jitter dentro do patamar nos passos válidos da fronteira: 1–4 µs.
+- Acúmulo máximo na entrada:
+  - S1: até 250 µs de 110 a 122, 369 µs a 123;
+  - S2: 218–255 µs;
+  - a 124: ~8000 µs (S1 e S2).
+- Fila do anel de saída: máximo 250 µs em todos os passos válidos.
+- **Custo efetivo consumido por chamada** (medido pelo rig):
+  - p99,9 ≈ carga + 0,2 µs nos dois modos até 122 µs/mf;
+  - máximo do S2 cresce com o tamanho do bloco (até ~225 µs a 120);
+  - S2 a 123: p99,9 = 246 µs (blocos fundidos).
+- **Blocos do S2** (quadros por chamada, soma das 9 por carga):
+
+| carga (µs/mf) | chamadas por microquadro | blocos com n < 24 | blocos com n > 24 |
+|---|---|---|---|
+| ≤ 120 | ~1,86 | ~92% | 0% |
+| 122 | 1,54 | 70% | 0% |
+| 123 | 0,87 | 0,6% | 28,8% (n máx. 49) |
+
+- A 124 µs/mf, o host do S2 fica em 6250 µs e a cadeia em ~9000 µs.
+
+### Hipóteses
+
+- **H1′ (latência total): o S2 tira a espera inicial sempre, mas ela só chega ao total quando o bloco do S2 cabe num pacote OUT anterior.**
+  - Sustenta: [T3−T2] 0 contra 125 µs em todos os passos. Host S1 +125 µs em 48 de 108 pares. Nos 59 pares com host igual, o [T10−T8] do S2 fica +125 µs (58 de 59).
+  - Refutaria: pares com host igual em que o [T10−T8] também é igual (a espera sumiria sem rastro). Houve 1 de 59 (+250).
+  - Teste que decide: D (microquadro de saída usado × pretendido, por quadro).
+- **H2 (orçamento): com o mesmo limite, o S2 sustenta carga maior ou igual à do S1.**
+  - Sustenta: S2 ≥ S1 nas 3 aberturas em 1250, 1375, 1500, 1625 e 2000 µs.
+  - Contra: c2a a 1750 µs (S1 123, S2 122). É 1 ponto da grade, dentro da tolerância do pré-registro ("indeciso").
+  - Refutaria: S1 > S2 nas 3 aberturas por mais de 1 ponto da grade em algum limite. Não aconteceu.
+  - Teste: grade fina 120–123 com mais repetições; p99 com N ≥ 100 por ponto.
+- **H5 (teto comum): o teto é o próprio microquadro (125 µs de áudio por 125 µs de CPU), não o modo.** Pré-registro: sustentada.
+  - Sustenta: último ponto válido 123 µs/mf nos 6 cenários, dentro de 120–124.
+  - Refutaria: um modo válido a 124–126 com o outro inválido nas 3 aberturas.
+- **H6 (patamar sorteado): o patamar da cadeia muda entre repetições da mesma carga, abertura e modo.** Pré-registro (≥ 20% dos pontos com carga ≤ 100): sustentada.
+  - Sustenta: patamares diferentes em 15 de 18 pontos no S1 (83%) e 16 de 18 no S2 (89%). A Lab dá 31 de 36 (86%).
+  - Teste que decide a origem (host ou xHCI): H9 (10 aberturas) e D. Só com liberação.
+- **H10 (carga média): sob 60–100 µs/mf, o S2 perde na saída o microquadro que ganhou na entrada.**
+  - Sustenta: host igual em 25 de 27 pares nessa faixa.
+  - Contra: na faixa 0–40 também ocorre (15 de 27). A dependência da carga existe, mas não é exclusiva.
+  - Refutaria: frequência de host igual sem relação com a carga. Não é o que se vê: 110–120 tem 7 de 36.
+- **H11 (nova, fronteira): a 123 µs/mf, o S2 funde blocos (n até 49) e perde a vantagem de latência.**
+  - Sustenta: n > 24 em 28,8% dos blocos; host 500 µs em 8 de 9 passos, igual ao S1; cadeia S2 − S1 = +125 µs em 7 de 18 pares a 122–123.
+  - Teste: grade fina 122,0–123,5 µs/mf.
+
+**Siglas:**
+- S1 = bloco fixo de 24 quadros; S2 = bloco variável.
+- C1 = espera fixa por chamada; C2 = espera proporcional (µs por microquadro, µs/mf).
+- L0..L4 = limites absolutos de latência 1250/1375/1500/1625/1750 µs.
+- [T3−T2] = espera do bloco; [T8−T7e] = escrita → quadro posto no OUT; [T10−T8] = posto → conclusão do OUT; [T10−T1] = caminho no host.
+- LATE_JUMPS = pulos da janela do modo tardio; LATE_DONE = conclusões tardias (diag do kernel).
+
+**O que não foi medido:**
+- microquadro de saída por quadro (D);
+- p99/p99,9 agrupado (precisa dos cliques brutos ou ≥ 1000 cliques por ponto);
+- 48/96 kHz, C3 (DSP real), H9 em 10 aberturas: só com liberação.
+
 ## DADO PARCIAL do #0184 (rig_lcpc1, LCPC fase 1 incompleta): S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (out/testes/20261204-202317/rig_lcpc1)
 
 > **Não é o resultado da fase 1 da LCPC.** O `sh` cortou a lista de cargas em dois pontos: o argumento de script tem 48 bytes (`args: [Text<48>; 10]`, user/src/bin/sh.rs:89) e a linha expandida, 256 (`expand`, sh.rs:621). Por isso rodaram 11 cargas C2 × 1 passo por modo em cada abertura (78 passos de dados no total, não 251).
 > Os vereditos abaixo são o critério pré-registrado aplicado a esse dado parcial, só como registro; eles **não decidem** H2, H5 nem H6.
 > O `ck rodou_` só conferia se havia uma linha `varre_atraso:`, e o `#passos 251` só alimenta a tela; nada conferia o número de passos, por isso deu `OK 5/5`.
-> A repetição com a grade completa (15 cargas C2, 123 e 125 incluídos; 287 passos) é o `rig_lcpc1b`, pacote #0189, autorizado pelo usuário e montado depois do #0188. A lista vem de arquivo (`atrasos=@arquivo`), e os `ck passos_`/`colhidos_` conferem cargas lidas, passos executados e traços gravados. O `sh` agora dá ERRO explícito em vez de cortar. Plano e leitura: [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md).
+> A repetição com a grade completa (15 cargas C2, 123 e 125 incluídos; 287 passos) é o `rig_lcpc1b`, pacote #0189, autorizado pelo usuário e montado depois do #0188. A lista vem de arquivo (`atrasos=@arquivo`), e os `ck passos_`/`colhidos_` conferem cargas lidas, passos executados e traços gravados. O `sh` agora dá ERRO explícito em vez de cortar. Plano e leitura: [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md). **Colhido e analisado: seção "LCPC fase 1 completa (#0189)" acima.**
 
 **Dados medidos (conclusão primeiro; leituras nas hipóteses, abaixo):**
 - **Integridade: 66 de 66 passos C2 válidos (0 a 120 µs/microquadro, S1 e S2, 3 aberturas).**

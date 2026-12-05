@@ -1,6 +1,7 @@
 # Uso (na raiz do repo): python scripts/resultados-quantum.py  -- regenera docs/resultados_quantum.json (schema 1 do site) a partir de out/testes.
 # Gera docs/resultados_quantum.json no schema 1 da sessao Website a partir dos resultado.txt do rig (varredura).
 import re, json, io, sys
+from collections import Counter
 def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
     N = {48000: 6, 96000: 12, 192000: 24}
     for hz in (48000, 96000, 192000):
@@ -178,7 +179,7 @@ def parcial(regs, motivo):
     return regs
 
 
-def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", duracao=6.4):
+def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", duracao=6.4, reps=False):
     """P2c (#0182): atraso sintetico FIXO por chamada da cadeia (busy-wait), S1 x S2, guarda 0, um passo de 6,4 s por atraso.
     Dado por passo; a leitura (onde cada modo quebra e por que) fica nas hipoteses do TAXAS_CONSOLIDADO."""
     N = {48000: 6, 96000: 12, 192000: 24}
@@ -187,16 +188,34 @@ def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", dur
     pastas = pastas or [(f"a{hz}", hz, None, "chamada") for hz in (96000, 192000, 48000)]
     for sub, hz, abertura, modelo in pastas:
         t = io.open(f"{base}/{sub}/resultado.txt", encoding="utf-8", errors="replace").read()
-        integ = {}
+        # chave (modo, aquecimento, atraso, k-esima vez): o rig_lcpc1b (#0189) repete cada carga 3 vezes na mesma abertura
+        integ, blocos, traco = {}, {}, {}
+        ki, kb, kt = Counter(), Counter(), Counter()
         for l in re.findall(r"^INFO varre_integridade: (lead 0 us bloco .*)$", t, re.M):
             m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us", l)
-            integ[(m.group(1), bool(m.group(2)), float(m.group(3)))] = ("sequencia OK" in l, "bit a bit sim" in l,
+            k0 = (m.group(1), bool(m.group(2)), float(m.group(3)))
+            ki[k0] += 1
+            integ[k0 + (ki[k0],)] = ("sequencia OK" in l, "bit a bit sim" in l,
                 int(re.search(r"perdidos na entrada (\d+)", l).group(1)))
-        blocos = {}
         for l in re.findall(r"^INFO varre_blocos: (lead 0 us bloco .*)$", t, re.M):
             m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us(?: \(refino\))?: quadros por bloco executado ([^;]*)", l)
             if m:
-                blocos[(m.group(1), bool(m.group(2)), float(m.group(3)))] = m.group(4).strip()
+                k0 = (m.group(1), bool(m.group(2)), float(m.group(3)))
+                kb[k0] += 1
+                blocos[k0 + (kb[k0],)] = m.group(4).strip()
+        for l in re.findall(r"^INFO varre_traco: (lead 0 us bloco .*)$", t, re.M):
+            m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us", l)
+            if not m:
+                continue
+            k0 = (m.group(1), bool(m.group(2)), float(m.group(3)))
+            kt[k0] += 1
+            tp = {}
+            for tag in ("T3-T2", "T8-T7e", "T10-T8", "T10-T1"):
+                mm = re.search(r"\[" + tag + r"\][^;]*?p50 (-?\d+)", l)
+                tp[tag] = int(mm.group(1)) if mm else None
+            lj = re.search(r"LATE_JUMPS (\d+)", l)
+            traco[k0 + (kt[k0],)] = (tp, int(lj.group(1)) if lj else None)
+        kv = Counter()
         prev = {}
         for l in re.findall(r"^INFO varre_orcamento: (.*)$", t, re.M):
             m = re.search(r"bloco (\w+) \(S\d\).*ultimo atraso no patamar do atraso 0: ([\d.]+) us; primeiro que muda: ([\d.]+) us.*?min (\d+) p1 (\d+)", l)
@@ -206,14 +225,17 @@ def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", dur
         for l in re.findall(r"^INFO varre: (lead 0 us bloco .*)$", t, re.M):
             m = re.match(r"lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us( \(refino\))?", l)
             modo, aq, atr, ref = m.group(1), bool(m.group(2)), float(m.group(3)), bool(m.group(4))
+            kv[(modo, aq, atr)] += 1
+            kk = (modo, aq, atr, kv[(modo, aq, atr)])
             g = lambda pat: [int(x) for x in re.search(pat, l).groups()]
             cl = g(r"cliques (\d+) \(sem retorno direto (\d+), pela cadeia (\d+)\)")
             d = g(r"direto min (\d+) p50 (\d+) p95 (\d+) p99 (\d+)")
             c = g(r"pela cadeia min (\d+) p50 (\d+) p95 (\d+) p99 (\d+)")
             cu = [float(x) for x in re.search(r"custo por bloco P99,9 ([\d.]+) us max ([\d.]+) us", l).groups()]
             v = g(r"violacoes (\d+); erros \+(\d+) underruns \+(\d+) perdas (\d+)")
-            ig = integ.get((modo, aq, atr))
-            qpc = blocos.get((modo, aq, atr))
+            ig = integ.get(kk)
+            qpc = blocos.get(kk)
+            tr = traco.get(kk)
             # carga por microquadro de audio = atraso x chamadas / (quadros / N); faixa "63+" do histograma conta como 63 (limite inferior)
             carga = None
             if qpc:
@@ -223,7 +245,8 @@ def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", dur
             vm = re.search(r"violacoes em chamada curta \(n < N\) (\d+), do microquadro \(custo > max\(n, N\) / taxa\) (\d+), criterio (\w+)", l)
             jt = re.search(r"jitter_dentro_patamar \(pior, cadeia\) (\d+) us", l)
             out.append({
-                "id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-{atr:g}{'-aq' if aq else ''}",
+                "id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-{atr:g}{'-aq' if aq else ''}{'-r' + str(kk[3]) if reps and not aq else ''}",
+                "repeticao": kk[3] if reps and not aq else None,
                 "pacote": pacote, "commit": commit, "data": data, "pasta": f"{base}/{sub}", "abertura": abertura,
                 "modelo_carga": modelo, "carga_por_mf_us": round(carga, 2) if carga is not None else None,
                 "violacoes_chamada_curta": int(vm.group(1)) if vm else None, "violacoes_microquadro": int(vm.group(2)) if vm else None,
@@ -238,6 +261,7 @@ def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", dur
                 "perdidos_na_entrada": ig[2] if ig else None,
                 "quadros_por_chamada": qpc,
                 "estado_do_rig": l.strip().split("=> ")[-1],
+                **({"traco_p50_us": tr[0], "late_jumps": tr[1]} if reps and tr else {}),
             })
         for modo, v in prev.items():
             out.append({"id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-criterio", "pacote": pacote,
@@ -344,6 +368,11 @@ out = {
                                ("c1", 192000, "c1", "chamada")], "lcpc1", 8.4),
                      "dado parcial do #0184: a grade da LCPC fase 1 foi cortada pelo sh (11 cargas C2 x 1 passo por abertura, sem 122-126 nem "
                      "repeticoes na abertura); nao e o resultado da fase 1 e nao decide H2/H5/H6"),
+    # LCPC fase 1 COMPLETA (#0189, rig_lcpc1b): reexecucao do #0184; 15 cargas C2 (0-126 us/mf) x 3 repeticoes (subindo, descendo,
+    # subindo) na MESMA abertura x 3 aberturas + C1 de ligacao; 8,4 s e 37 cliques por passo; 287 passos de tela, 282 de dados, todos colhidos.
+    "lcpc1b": atraso_sintetico("out/testes/20261204-222549/rig_lcpc1b", 189, "a80c9c8", "2026-12-04",
+                               [("c2a", 192000, "c2a", "quadro"), ("c2b", 192000, "c2b", "quadro"), ("c2c", 192000, "c2c", "quadro"),
+                                ("c1", 192000, "c1", "chamada")], "lcpc1b", 8.4, reps=True),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

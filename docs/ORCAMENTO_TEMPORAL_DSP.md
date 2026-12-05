@@ -7,14 +7,84 @@ este documento junta as conclusões e responde às questões da seção 11 do te
 
 Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o que a sustenta, o que a refutaria e o teste que decide.
 
-## Situação (2026-12-04)
+## Situação (2026-12-04, 23h)
 
 | pacote | roteiro | estado | passos planejados / executados / colhidos | uso |
 |---|---|---|---|---|
 | #0184 | rig_lcpc1 | **dado parcial**: o `sh` cortou a lista de cargas | 251 / 83 / 83 (78 de dados) | registro; não decide H1/H2 |
-| #0189 | rig_lcpc1b | pronto (roteiro + QEMU + commit), montagem depois de "gravado #0188" | 287 / — / — | reexecução completa do #0184 |
+| #0189 | rig_lcpc1b | **colhido e analisado** (out/testes/20261204-222549/rig_lcpc1b) | 287 / 287 / 287 (282 de dados; traços 91/91/91/13) | resultado da fase 1 |
 
-## Conclusão até agora (só #0184, parcial)
+## Conclusão (#0189, fase 1 completa)
+
+Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 porta 2, 192 kHz, N = 24, cadeia vazia, guarda 0,
+8,4 s e ~37 cliques por passo, 3 aberturas × 3 repetições por carga. Detalhes e tabelas: seção do #0189 no [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md).
+
+- **Dado:** o S2 não espera para começar o bloco ([T3−T2] p50 = 0 µs em 114 de 114 passos válidos); o S1 espera 125–126 µs (113 de 113).
+- **Dado:** na cadeia medida, 108 pares válidos: S2 abaixo em 57, igual em 38, acima em 13. Mediana −125 µs, média −69 µs.
+- **Dado:** o teto é o mesmo: 123 µs/mf válido e 124 inválido nos dois modos e nas 3 aberturas.
+- **Veredito pré-registrado (p50):** S2 dominante em 1250, 1375, 1500, 1625 e 2000 µs. Indeciso em 1750 µs (c2a: S1 123 × S2 122 µs/mf).
+- **Leitura (hipótese):** o S2 dá latência menor ou igual, quase nunca maior, abaixo de ~120 µs/mf. Não dá mais carga no teto.
+  - A escolha do S2 é sustentada para latência, não para capacidade máxima.
+  - Ela ainda depende de validação prolongada (fim deste documento).
+
+## Respostas às 10 questões (seção 11)
+
+1. **O S2 elimina sistematicamente a espera inicial?**
+   - Dado: sim no traço. [T3−T2] p50 = 0 µs em 114 de 114 passos válidos do S2, contra 125–126 µs em 113 de 113 do S1, nas 3 aberturas e em todas as cargas de 0 a 123 µs/mf.
+   - Limitação: [T3−T2] é inferido pelo host, não medido na ponta.
+2. **Em que condições isso reduz a latência total?**
+   - Dado: host S1 +125 µs em 48 de 108 pares. Por faixa: 0–40 µs/mf em 12 de 27; 60–100 em 2 de 27; 110–120 em 29 de 36; 122–123 em 5 de 18.
+   - Hipótese H1′: reduz quando o bloco do S2 termina antes do pacote OUT de um microquadro antes. Isso acontece com carga leve, e a 110–120 µs/mf, onde o S1 sobe para 375 µs no host e o S2 fica em 250.
+   - Refutaria: redução sem relação com o [T10−T8]. Teste: D (microquadro de saída por quadro).
+3. **Quando a espera do S1 é absorvida?**
+   - Dado: host igual em 59 de 108 pares. Nesses, o [T10−T8] do S2 fica +125 µs em 58 e o [T8−T7e] fica igual em 57: o quadro do S2 é posto antes e espera o mesmo pacote OUT.
+   - Por faixa: 0–40: 15 de 27; 60–100: 25 de 27; 110–120: 7 de 36; 122–123: 12 de 18.
+   - Nos 12 empates do #0184 o desenho foi o mesmo.
+   - Hipótese H10: com 60–100 µs/mf a absorção é quase total. Ela também ocorre sem carga, por patamar (H6).
+4. **No empate, o S2 dá mais orçamento?**
+   - Dado: nos 24 empates de cadeia com host igual, o S2 deixa ~125 µs entre "posto" e "conclusão do OUT".
+   - Dado: a capacidade medida no teto é a mesma (123 µs/mf).
+   - Hipótese: essa folga não vira carga extra acima de 123 µs/mf, porque o limite é a vazão (125 µs de CPU por 125 µs de áudio, H5). Ela vira orçamento só nos limites apertados, onde o S1 sai do patamar antes: c2c a 1375 µs (S1 0, S2 80 µs/mf) e c2b a 1625 µs (S1 —, S2 80).
+   - Teste: C3 (DSP real) com custo variável. Só com liberação.
+5. **Qual o ganho absoluto em µs?**
+   - Latência na cadeia (108 pares): mediana −125 µs, média −69 µs. Por par: −375 (1), −250 (14), −125 (42), 0 (38), +125 (13).
+   - Host: média −54 µs.
+   - Orçamento de carga (p50, mesmo limite):
+     - 0 a +80 µs/mf abaixo do teto;
+     - −1 ponto da grade em c2a a 1750 µs (−1 µs/mf);
+     - 0 no teto.
+6. **Depende da abertura?**
+   - Dado: sim no nível. Sem carga, a c2b ficou 1625–1750 µs (S1) e 1375–1624 (S2); a c2a e a c2c ficaram em 1250–1500. As capacidades por limite mudam com isso (c2b não atende 1500 µs em nenhum modo).
+   - O sentido da diferença é o mesmo nas 3 aberturas: S2 abaixo em 15, 20 e 22 pares; acima em 6, 3 e 4 (c2a, c2b, c2c).
+   - Hipótese H6/H9: o patamar é sorteado na abertura e também entre repetições (H6 sustentada: 83% e 89% dos pontos).
+   - Teste: H9 em 10 aberturas. Só com liberação.
+7. **O S2 tem desvantagem de estabilidade, integridade ou previsibilidade?**
+   - Integridade: nenhuma até 123 µs/mf (216 de 216 passos válidos). A 124 µs/mf o S2 perde menos (0,01% contra 0,59%), mas acumula mais fila (cadeia ~9–12,5 ms contra ~9,4–9,6 ms).
+   - Estabilidade: jitter dentro do patamar 2–5 µs no S2 e 2–6 µs no S1.
+   - Previsibilidade:
+     - o S2 tem 0–3 violações de chamada curta (critério antigo) de 115 a 122 µs/mf, sem perda;
+     - o custo máximo por chamada do S2 cresce com o bloco (até ~225 µs a 120);
+     - a 123 µs/mf o S2 funde blocos (n até 49, 28,8% com n > 24) e o p99,9 do custo vai a 246 µs.
+   - Hipótese H11: perto do teto, o S2 perde regularidade de bloco antes do S1.
+8. **Há condições em que o S1 é superior?**
+   - Dado: em 13 de 108 pares a cadeia do S1 fica 125 µs abaixo. 7 deles estão a 122–123 µs/mf.
+   - Dado: a 120 µs/mf a mediana do S1 (1500) ficou abaixo da do S2 (1625).
+   - Dado: na c2a a 1750 µs, S1 123 × S2 122 µs/mf.
+   - Pelo critério pré-registrado (S1 > S2 nas 3 aberturas por mais de 1 ponto) o S1 não é superior em nenhum limite.
+   - Hipótese: perto do teto (122–123 µs/mf) a vantagem do S2 some (H11).
+9. **Já há evidência para escolher o S2?**
+   - Hipótese sustentada por 282 passos em 3 aberturas: o S2 é preferível para latência abaixo de ~120 µs/mf, sem custo de integridade.
+   - Não decide para capacidade máxima (empate no teto) nem para o p99 (N insuficiente).
+   - Refutaria: o p99 agrupado (≥ 100 cliques por ponto) ou uma abertura longa com o S2 acima do S1.
+10. **O que precisa de validação prolongada?**
+    - p99/p99,9 com ≥ 1000 cliques por ponto (~200 s por passo) a 0, 60, 100, 118 e 122 µs/mf;
+    - a fronteira 120–123,5 µs/mf em passos finos, com mais repetições (H11);
+    - D: microquadro de saída usado × pretendido por quadro (H1′, H10);
+    - H9: 10 aberturas (origem do patamar, H6);
+    - LATE_DONE do diag por passo, porque o LATE_JUMPS é vazio com guarda 0;
+    - 48/96 kHz e C3 (DSP real). Só com liberação do usuário.
+
+## Conclusão provisória anterior (só #0184, parcial; mantida como registro)
 
 - **Espera inicial do bloco** ([T3−T2], p50 por passo, ~9600 blocos por passo):
   - S1: 125 µs em 38 de 38 passos válidos;
@@ -41,7 +111,7 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
   - 3 aberturas.
 - **Carga C1** (espera fixa por chamada) em 1 abertura (0, 20, 40, 60, 120 e 124 µs), para ligar ao #0182.
 - **Passos:**
-  - planejados 287 (276 de dados);
+  - planejados 287 (282 de dados), executados 287, colhidos 287;
   - 8,4 s e ~37 cliques por passo;
   - ~51 min, com limite de 3600 s.
 - **Conferência** (FALHA se encolher):
@@ -63,7 +133,7 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
 - **Empates:** em cada par com cadeia igual, decompor [T3−T2], [T8−T7e] e [T10−T8] para ver onde o S2 perdeu o microquadro que ganhou na entrada.
 - **Tabela por abertura** (seção 8 do texto), sem agregar aberturas antes.
 
-## Hipóteses em aberto (do #0184)
+## Hipóteses do #0184 (registro; a situação no #0189 está nas respostas acima e no TAXAS)
 
 - **H1 (latência total):** o S2 usa uma oportunidade de saída anterior.
   - Sustenta: [T10−T1] do S1 +125 µs em 21 de 33 pares.
@@ -76,7 +146,7 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
 - **H10:** sob carga de 60–100 µs/mf, o S2 perde na saída ([T10−T8] +125 µs) o microquadro que ganhou na entrada. Teste: #0189.
 - **H9/H6:** o patamar de entrada é sorteado por passo ou abertura, fora do host. Teste: as repetições dentro da abertura (#0189).
 
-## O que não cabe no #0189 (instrumentação futura)
+## O que o #0189 não cobre (instrumentação futura)
 
 - **Microquadro de saída usado × pretendido, por quadro (D):**
   - o traço tem MFINDEX nos eventos do kernel, mas não casa cada quadro com o microquadro em que saiu;
@@ -87,7 +157,7 @@ Regra de leitura: dado medido é dado. Toda interpretação é hipótese, com o 
   - a sequência e o bit a bit (hash por posição) cobrem a saída da cadeia;
   - não há contagem de duplicações ou inserções por pacote N+1, nem amostras em fila no fim do passo.
   - Ausência de cliques perdidos não prova integridade integral; a limitação fica declarada.
-- **LATE_JUMP:** o rig não tem esse contador. O mais próximo é `transicoes_entre_patamares` por passo.
+- **LATE_JUMP:** desde o #0189 o rig imprime LATE_JUMPS por passo, mas com guarda 0 ele é vazio por construção (0 nos 282 passos). O contador que importa, LATE_DONE, só sai no diag do kernel.
 - **p99,9:** precisa de ≥ 1000 cliques por ponto (~200 s). Não cabe nesta grade.
 - **C3 (DSP real), 48/96 kHz, H9 em 10 aberturas:** só com liberação, depois de consolidar 192 kHz.
 

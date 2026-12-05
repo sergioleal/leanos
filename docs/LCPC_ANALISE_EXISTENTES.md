@@ -6,7 +6,7 @@ Nada foi medido para ele; nenhum pacote foi montado por causa dele.
 
 Ordem: dados → interpretações → hipóteses (H1–H4 do texto e H5–H8 do Player) → método e protocolo.
 
-> **#0184 = dado parcial, não é a fase 1:** o `sh` cortou a lista de cargas (argumento de script em 48 bytes, linha expandida em 256). Rodaram 11 cargas C2 × 1 passo por abertura, sem 122–126 µs/mf e sem as repetições dentro da abertura. O dado está em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "DADO PARCIAL do #0184". A fase 1 completa é o `rig_lcpc1b` (#0189: lista em arquivo, conferência do número de passos, 123 e 125 incluídos); ver [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md).
+> **#0184 = dado parcial, não é a fase 1:** o `sh` cortou a lista de cargas (argumento de script em 48 bytes, linha expandida em 256). Rodaram 11 cargas C2 × 1 passo por abertura, sem 122–126 µs/mf e sem as repetições dentro da abertura. O dado está em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "DADO PARCIAL do #0184". A fase 1 completa é o `rig_lcpc1b` (#0189: lista em arquivo, conferência do número de passos, 123 e 125 incluídos); ver [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md). Colhido (out/testes/20261204-222549/rig_lcpc1b) e analisado no TAXAS_CONSOLIDADO.
 
 ## Conclusões parciais com os dados que já existem
 
