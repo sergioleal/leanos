@@ -9,8 +9,9 @@ param(
     [string]$Url = $(if ($env:LEANOS_CF_RETORNO_URL) { $env:LEANOS_CF_RETORNO_URL } else { 'https://leanos-retorno.sergio-leal.workers.dev' })
 )
 $ErrorActionPreference = 'Stop'
-if (-not $env:LEANOS_CF_READ_KEY) { throw 'Defina a variavel de ambiente LEANOS_CF_READ_KEY (chave de leitura do Worker de retorno; nao esta no repo).' }
-$h = @{ Authorization = "Bearer $($env:LEANOS_CF_READ_KEY)" }
+$chave = if ($env:LEANOS_CF_READ_KEY) { $env:LEANOS_CF_READ_KEY } else { [Environment]::GetEnvironmentVariable('LEANOS_CF_READ_KEY', 'User') }   # sessao aberta antes de a variavel existir
+if (-not $chave) { throw 'Defina a variavel de ambiente LEANOS_CF_READ_KEY (chave de leitura do Worker de retorno; nao esta no repo).' }
+$h = @{ Authorization = "Bearer $chave" }
 $p = '{0:D4}' -f $Pacote
 $txt = (Invoke-WebRequest -UseBasicParsing -Headers $h -Uri "$Url/r/$p").Content
 $linhas = @($txt -split "`n" | Where-Object { $_.Trim() })
