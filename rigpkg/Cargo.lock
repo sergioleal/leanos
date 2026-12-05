@@ -43,6 +43,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-mute"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-nam"
 version = "0.1.0"
 dependencies = [
@@ -67,6 +75,7 @@ dependencies = [
  "plg-eq",
  "plg-gate",
  "plg-ir",
+ "plg-mute",
  "plg-nam",
  "plg-octave",
 ]

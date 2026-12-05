@@ -61,17 +61,22 @@ end
 board "plugin: delay 0-100 detune 50"
   plugin com.leanos.delay min=0 max=100 detune=50 dynamics=12 tone=1
 end
+board "plugin: mute ligado"
+  plugin com.leanos.mute mute=1
+end
 "@ | Set-Content (Join-Path $extra 'pk_rig.txt') -Encoding ASCII
 Copy-Item (Join-Path $root 'out\plugins\gate.plg') (Join-Path $extra 'gate.plg')
 Copy-Item (Join-Path $root 'out\plugins\eq.plg') (Join-Path $extra 'eq.plg')
 Copy-Item (Join-Path $root 'out\plugins\octave.plg') (Join-Path $extra 'octave.plg')
 Copy-Item (Join-Path $root 'out\plugins\delay.plg') (Join-Path $extra 'delay.plg')
+Copy-Item (Join-Path $root 'out\plugins\mute.plg') (Join-Path $extra 'mute.plg')
 @"
 mkdir /plugins
 cp /gate.plg /plugins/gate.plg
 cp /eq.plg /plugins/eq.plg
 cp /octave.plg /plugins/octave.plg
 cp /delay.plg /plugins/delay.plg
+cp /mute.plg /plugins/mute.plg
 mkdir /pk
 cp /pk_rig.txt /pk/rig.txt
 date

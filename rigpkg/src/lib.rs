@@ -237,6 +237,8 @@ pub const KNOWN: &[KnownPlugin] = &[
     KnownPlugin { id: "com.leanos.octave", assets: &[], params: &[("shift", -36.0, 36.0, -12.0), ("dry", -60.0, 12.0, 0.0), ("wet", -60.0, 12.0, 0.0)], cost_us: 1.0 },
     // delay: dobra humanizada mono sem spread (porte do Delay do PluginBoard); cost_us provisorio ate medir no Pi.
     KnownPlugin { id: "com.leanos.delay", assets: &[], params: &[("min", 0.0, 100.0, 12.0), ("max", 0.0, 100.0, 25.0), ("level", -60.0, 12.0, 0.0), ("detune", 0.0, 50.0, 6.0), ("dynamics", 0.0, 12.0, 1.5), ("tone", 0.0, 1.0, 0.6)], cost_us: 1.0 },
+    // mute: porte mono do PluginBoard (lops-plugins/mute); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.mute", assets: &[], params: &[("mute", 0.0, 1.0, 0.0)], cost_us: 1.0 },
 ];
 
 pub fn known(id: &str) -> Option<&'static KnownPlugin> {
