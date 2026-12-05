@@ -2317,6 +2317,33 @@ fn q_campos(t: &str) -> [u64; 7] {
     let (an, pc) = t.split_once("fila_pcm").unwrap_or((t, ""));
     [num_after_s(an, "min "), num_after_s(an, "media "), num_after_s(an, "max "), num_after_s(pc, "min "), num_after_s(pc, "media "), num_after_s(pc, "max "), num_after_s(pc, "| n ")]
 }
+/// Os 11 numeros do texto da op 22 (contadores por pacote; ver `usb_audio::pkt_text`), na ordem; None se o kernel nao tem a op.
+fn pk_campos(t: &str) -> Option<[u64; 11]> {
+    if !t.starts_with("IN ok ") {
+        return None;
+    }
+    let mut v = [0u64; 11];
+    let mut i = 0;
+    for w in t.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()) {
+        if i < 11 {
+            v[i] = w.parse().unwrap_or(0);
+        }
+        i += 1;
+    }
+    if i < 11 { None } else { Some(v) }
+}
+/// Linha `varre_pacotes`: delta dos contadores no passo. Faltando = esperados pelo MFINDEX - concluidos (ok + erro), so IN
+/// (1 pacote por microquadro na captura); OUT pendente = submetidos - concluidos (o anel adiante, nao e perda).
+fn pk_delta(a: Option<[u64; 11]>, b: Option<[u64; 11]>) -> String {
+    let (Some(a), Some(b)) = (a, b) else {
+        return String::from("N/A (kernel sem a op 22 dos contadores por pacote)");
+    };
+    let d: Vec<i64> = (0..11).map(|i| b[i].wrapping_sub(a[i]) as i64).collect();
+    format!(
+        "IN ok {} erro {} missed {} overrun {} esperados {} faltando {} | OUT submetidos {} concluidos {} pendentes {} erro {} missed {} underrun {}",
+        d[0], d[1], d[2], d[3], d[4], d[4] - d[0] - d[1], d[5], d[6], d[5] - d[6], d[7], d[8], d[9]
+    )
+}
 /// Soma das amostras da serie no formato do q_text (min dos min, max dos max, media ponderada por n).
 fn q_soma(v: &[(u64, [u64; 7], usize, usize)]) -> String {
     let (mut amn, mut amx, mut asum, mut pmn, mut pmx, mut psum, mut n) = (u64::MAX, 0, 0, u64::MAX, 0, 0, 0);
@@ -3225,6 +3252,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         ulib::audio_soak_ctl(0, 200);
         let t0 = ulib::uptime_ms();
         let (w0, k0) = (rig.tot_work, ticks());
+        // contadores por pacote do kernel (Core fase 1, op 22; acumulados: o passo e o delta). Kernel antigo: texto vazio = N/A.
+        let mut pkb = vec![0u8; 512];
+        let pk0 = if ac { pk_campos(ulib::audio_soak_text(22, &mut pkb)) } else { None };
         let mut serie_v: Vec<(u64, [u64; 7], usize, usize)> = Vec::new();
         let mut serie_buf = if serie { vec![0u8; 256] } else { Vec::new() };
         let mut serie_prox = 1000u64;
@@ -3293,6 +3323,7 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
             let pm: Vec<u64> = serie_v.iter().filter(|x| x.1[6] > 0).map(|x| x.1[5]).collect();
             res.info("varre_serie", &format!("lead {lat} us{tag} passo {passo_k}: {} amostras; fila_pcm max no 1o s {} us, no ultimo s {} us, maior {} us (fila_{passo_k:03}.txt)", serie_v.len(), pm.first().copied().unwrap_or(0), pm.last().copied().unwrap_or(0), pm.iter().max().copied().unwrap_or(0)));
         }
+        let pk1 = if ac { pk_campos(ulib::audio_soak_text(22, &mut pkb)) } else { None };
         ulib::audio_soak_ctl(12, 0);
         let after = ulib::audio_info(&mut ib).to_string();
         let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
@@ -3363,6 +3394,9 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
+        if ac {
+            res.info("varre_pacotes", &format!("lead {lat} us{tag} passo {passo_k}: {}", pk_delta(pk0, pk1)));
+        }
         if let Some(t) = ac_txt.as_deref() {
             res.info("varre_ac", &format!("lead {lat} us{tag} passo {passo_k}: {t}"));
             // cliques brutos (1o e 2o retorno por clique, us; 0 = sem retorno) para percentis agrupados entre passos
