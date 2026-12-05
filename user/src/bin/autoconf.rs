@@ -9,6 +9,7 @@
 //! Uso: `autoconf [pasta] [taxa=192000] [meta=50] [lim=0] [tempo=75] [todos=1] [rapido=1] [simula=1]`
 //!   pasta   onde gravar (padrao /dados/autoconfig/rNNN);
 //!   taxa    taxa do setup (padrao: a ativa); se mudar, volta a original no fim;
+//!   degrau  degrau da cadeia (D0 vazia, padrao; D1 ganho ... D4), so rotulo na linha 2 do relatorio (o Lab compara taxa x degrau);
 //!   meta    orcamento minimo da carga de operacao, % do microquadro de 125 us (padrao 50);
 //!   lim     limite absoluto de latencia da cadeia no p99 agrupado (us; 0 = sem limite);
 //!   tempo   orcamento total em minutos (padrao 180 = 4x os ~45 min esperados; regra do usuario 2026-12-05 14:22);
@@ -428,10 +429,14 @@ fn pct(v: &[i64], p: f64) -> Option<i64> {
     if v.is_empty() {
         return None;
     }
+    // posto mais proximo (nearest rank): posto = ceil(n * p), sem interpolacao; a MESMA definicao do rig (pct_exato), para o Lab
+    // comparar sem conversao (percentil_def no relatorio)
     let mut s = v.to_vec();
     s.sort_unstable();
-    let i = ((s.len() - 1) as f64 * p + 0.5) as usize;
-    Some(s[i.min(s.len() - 1)])
+    let x = s.len() as f64 * p;
+    let r0 = x as usize;
+    let posto = (if (r0 as f64) < x { r0 + 1 } else { r0 }).clamp(1, s.len());
+    Some(s[posto - 1])
 }
 
 // ---- fronteiras ----
@@ -747,10 +752,14 @@ fn main() {
         return;
     }
     let mut dir = String::new();
+    // degrau da cadeia (D0 vazia .. D4; docs: AutoConfig por degrau): vai na linha 2 do relatorio para o Lab comparar taxa x degrau
+    let mut degrau = String::from("D0");
     let (mut taxa, mut meta, mut lim, mut tempo_min, mut rapido, mut simula_, mut todos, mut exercita) = (0u32, 50.0f64, 0i64, 180u64, false, false, false, false);
     for t in it {
         if let Some(v) = t.strip_prefix("taxa=") {
             taxa = v.parse().unwrap_or(0);
+        } else if let Some(v) = t.strip_prefix("degrau=") {
+            degrau = String::from(v);
         } else if let Some(v) = t.strip_prefix("meta=") {
             meta = v.parse().unwrap_or(50.0);
         } else if let Some(v) = t.strip_prefix("lim=") {
@@ -806,6 +815,7 @@ fn main() {
     let seg2 = if rapido { 3 } else { 30 };
     let seg3 = if rapido { 3 } else { 30 };
     c.nota("# autoconf: o LeanOS descobre a propria configuracao de audio (docs/AUTOCONFIG_PROPOSTA.md, secao 0)");
+    c.nota(&format!("degrau {degrau}{}; taxa {} Hz; percentil_def=posto_mais_proximo (posto = ceil(n*p), sem interpolacao; igual ao rig); p99 por passo vem do rig, p99 agrupado e calculado aqui com a mesma definicao", if degrau == "D0" { " (cadeia vazia)" } else { "" }, c.hz));
     c.nota(&format!("pasta {dir}; taxa pedida {} Hz (ativa no inicio {hz0} Hz); meta de orcamento {meta}% do microquadro; limite de latencia {}; tempo {tempo_min} min; estabilidade por passo de {seg1} s (piso e fronteiras) e de {seg3} s (recuperacao e confirmacao){}{}",
         c.hz, if lim > 0 { format!("p99 agrupado <= {lim} us") } else { String::from("nenhum") }, if rapido { "; RAPIDO (passos de 3 s: so testa o procedimento)" } else { "" }, if simula_ { "; SIMULA (modelo no lugar do rig: nao decide nada real)" } else { "" }));
     // FASE 0: descoberta e ultima boa
@@ -1082,6 +1092,11 @@ fn main() {
     let disp_de = |k: &Cand| fin.iter().position(|f| f.nome() == k.nome()).map(|i| disp[i]).unwrap_or((99, 0, 0));
     let mut bons: Vec<&(Cand, Option<i64>, usize, String)> = res.iter().filter(|r| r.3.is_empty()).collect();
     if bons.is_empty() {
+        c.n_med_max = c.n_med + 2;
+        let (vt, _) = validacao(&mut c, fin.first(), None, false);
+        c.nota(&vt);
+        c.resumo.push_str(&vt);
+        c.resumo.push('\n');
         fim(&mut c, None, "nao decidido: nenhum finalista passou na confirmacao", mudou_taxa, hz0);
         return;
     }
@@ -1121,15 +1136,22 @@ fn main() {
     c.nota(&distancias);
     c.resumo.push_str(&distancias);
     c.resumo.push('\n');
+    let k_val = k.clone();
+    let banda = { let d = disp_de(&k_val); Some((d.1, d.2, e.1)) };
+    c.n_med_max = c.n_med + 4;
+    let (vt, vcfg) = validacao(&mut c, Some(&k_val), banda, true);
+    c.nota(&vt);
+    c.resumo.push_str(&vt);
+    c.resumo.push('\n');
     let conf_cfg = if c.simula || c.rapido { String::from("teste (simula/rapido: nao aplicavel)") } else if faltam.is_empty() { String::from("media") } else { format!("baixa (nao medida: {})", faltam.join(", ")) };
     let cfg = format!(
         "# sugestao do autoconf ({dir}); aplicar: autoconf aplica {dir}\nrate={}\nblock={}\nmodo={}\nguarda={}\ncarga_operacao_us_mf={:.2}\nfonte_carga_operacao={}\nenvelope_us_mf={:.2}\n\
          distancia_latencia_us_mf={}\ndistancia_previsibilidade_us_mf={}\ndistancia_agregacao_us_mf={}\ndistancia_integridade_us_mf={}\nrecupera_apos_us_mf={}\n\
-         p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\nsensivel_abertura={}\ndispersao_aberturas_mf={:.1}\n",
+         p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\nsensivel_abertura={}\ndispersao_aberturas_mf={:.1}\n{}",
         c.hz, k.nmf * c.fpm() as usize, if k.modo == Modo::S1 { "s1" } else { "s2" }, k.guarda.unwrap_or(0), op, k.op_base, k.integ().bom.unwrap_or(0.0),
         dist(&k.fr[0]), dist(&k.fr[1]), dist(&k.fr[2]), dist(&k.fr[3]),
         if k.recupera == Some(true) { k.sobrecarga.map_or(String::from("N/A"), |s| format!("{s:.2}")) } else { String::from("N/A") },
-        e.1.unwrap_or(0), e.2, conf_cfg, conf_integ(), if disp_de(k).0 > 1 { "sim" } else { "nao" }, (disp_de(k).2 - disp_de(k).1) as f64 / MF_US
+        e.1.unwrap_or(0), e.2, conf_cfg, conf_integ(), if disp_de(k).0 > 1 { "sim" } else { "nao" }, (disp_de(k).2 - disp_de(k).1) as f64 / MF_US, vcfg
     );
     let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em {N_ABERT} aberturas a {} Hz; sensivel a abertura: {} ({} patamares){}",
         k.nome(), k.guarda.unwrap_or(0), 100.0 * op / MF_US, k.op_base, k.margem, e.1.unwrap_or(0), e.2, c.hz,
@@ -1137,6 +1159,101 @@ fn main() {
         if empate { " (empate no p99 com o 2o: decidido pelo desempate dispersao entre aberturas > agregacao > recuperacao > guarda > N > S2)" } else { "" });
     let _ = faltam;
     fim(&mut c, Some(cfg), &txt, mudou_taxa, hz0);
+}
+
+/// Validacao em camadas (usuario 2026-12-05 15:24, via gestora). Cada camada sai OK / FALHA / nao medido:
+///   1 controles: com o candidato escolhido (ou o 1o finalista), 124 us/mf tem de dar INVALIDO, a carga 0 logo depois INTEGRA, e o
+///     S1 N=4mf tem de ser RECUSADO pela recuperabilidade: o metodo precisa recusar o sabidamente ruim;
+///   2 outro boot: a mesma busca (mesma taxa) num boot anterior, em /dados/autoconfig/escolhas.txt, escolheu o mesmo (modo, N, guarda)
+///     ou esta diz "nao decidido";
+///   3 dado independente: 2 aberturas reservadas (3 passos cada, na carga de operacao, com traco), medidas DEPOIS da escolha, ficam na
+///     faixa da confirmacao (p50 entre o menor e o maior p50 por abertura +- meio patamar, p99 ate o da confirmacao + 1 patamar) e integras;
+///   4 contadores por pacote do Core (confianca da integridade alta); 5 soak longo com a escolha (proxima etapa).
+fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>)>, decidido: bool) -> (String, String) {
+    let seg = if c.rapido { 3 } else { 30 };
+    let sn = |v: Option<bool>| match v { Some(true) => "sim", Some(false) => "NAO", None => "N/A" };
+    let ver = |v: &[Option<bool>]| if v.iter().any(|x| *x == Some(false)) { "FALHA" } else if v.iter().any(|x| x.is_none()) { "nao medido (parcial)" } else { "OK" };
+    let mut linhas: Vec<String> = Vec::new();
+    let mut cfg: Vec<String> = Vec::new();
+    // camada 1
+    let mut base = k.cloned().unwrap_or_else(|| Cand::novo(Modo::S2, 1));
+    if base.guarda.is_none() {
+        base.guarda = Some(0);
+    }
+    let bloco = base.nmf as f64 * MF_US;
+    let ps = medir(c, "validacao 1: controles 124 e 0", &base, base.guarda, &[124.0, 0.0], seg, 2, false);
+    let inval = ps.first().map(|p| !p.reprova_integ(bloco).is_empty());
+    let ok0 = ps.get(1).map(|p| p.reprova_integ(bloco).is_empty());
+    let mut n4 = Cand::novo(Modo::S1, 4);
+    n4.guarda = base.guarda;
+    let ps4 = medir(c, "validacao 1: controle S1 N=4mf", &n4, n4.guarda, &[0.0, 125.0, 0.0, 0.0, 0.0], seg, 5, true);
+    let (r4, t4) = avalia_recup(&ps4, 4.0 * MF_US);
+    let rec4 = r4.map(|x| !x);
+    let v1 = ver(&[inval, ok0, rec4]);
+    linhas.push(format!("camada 1 (controles, com {} guarda {} us): {v1}: 124 us/mf invalido {}; carga 0 integra depois {}; S1 N=4mf recusado pela recuperabilidade {} ({})",
+        base.nome(), base.guarda.unwrap_or(0), sn(inval), sn(ok0), sn(rec4), t4.lines().next().unwrap_or("")));
+    cfg.push(format!("validacao_1={v1}"));
+    // camada 2
+    let v2 = if c.simula || c.rapido {
+        String::from("nao medido (simula/rapido nao entra no historico)")
+    } else {
+        let boot = ulib::clock::now().saturating_sub(ulib::uptime_ms() / 1000);
+        let hist = "/dados/autoconfig/escolhas.txt";
+        let _ = ulib::fs::mkdir("/dados/autoconfig");
+        let antes = le(hist);
+        let minha = match k { Some(x) if decidido => format!("{}/{}", x.chave(), x.guarda.unwrap_or(0)), _ => String::from("nao_decidido") };
+        let ant = antes.lines().rev().find_map(|l| {
+            let b: u64 = l.split("boot=").nth(1)?.split(' ').next()?.parse().ok()?;
+            let t: u32 = l.split("taxa=").nth(1)?.split(' ').next()?.parse().ok()?;
+            let e = l.split("escolha=").nth(1)?.split(' ').next()?.to_string();
+            (t == c.hz && b.abs_diff(boot) > 120).then_some((b, e))
+        });
+        let mut novo = antes.clone();
+        novo.push_str(&format!("boot={boot} taxa={} escolha={minha} pasta={}\n", c.hz, c.dir));
+        let _ = grava(hist, &novo);
+        match ant {
+            None => String::from("nao medido (nenhuma busca desta taxa em outro boot ainda; esta ficou registrada)"),
+            Some((_, e)) if minha == "nao_decidido" => format!("OK (esta diz nao decidido; o boot anterior escolheu {e})"),
+            Some((_, e)) if e == minha => format!("OK (mesma escolha do boot anterior: {e})"),
+            Some((_, e)) => format!("FALHA (boot anterior {e}, este {minha})"),
+        }
+    };
+    linhas.push(format!("camada 2 (outro boot): {v2}"));
+    cfg.push(format!("validacao_2={}", v2.split(' ').next().unwrap_or("")));
+    // camada 3
+    let v3 = match (k, banda) {
+        (Some(x), Some((mn, mx, p99c))) if decidido => {
+            let op = x.op.unwrap_or(0.0);
+            let bl = x.nmf as f64 * MF_US;
+            c.traco = true;
+            let mut ps = Vec::new();
+            for ab in 1..=2 {
+                ps.extend(medir(c, &format!("validacao 3: abertura reservada {ab}"), x, x.guarda, &[op, op, op], seg, 3, false));
+            }
+            c.traco = false;
+            let meio = PATAMAR_US / 2 + TOL_US;
+            let integ = ps.len() == 6 && ps.iter().all(|p| p.reprova_integ(bl).is_empty());
+            let p50s: Vec<i64> = ps.iter().map(|p| p.p50).collect();
+            let faixa = !p50s.is_empty() && p50s.iter().all(|&v| v >= mn - meio && v <= mx + meio);
+            let todos: Vec<i64> = ps.iter().flat_map(|p| p.cadeia.iter().copied()).collect();
+            let p99 = pct(&todos, 0.99);
+            let p99ok = match (p99, p99c) { (Some(a), Some(b)) => Some(a <= b + PATAMAR_US + TOL_US), _ => None };
+            let v = ver(&[Some(ps.len() == 6), Some(integ), Some(faixa), p99ok]);
+            format!("{v}: {} passos de 6; integros {}; p50 {:?} us na faixa {}..{} us +-{meio}: {}; p99 {} us (confirmacao {}): {}",
+                ps.len(), sn(Some(integ)), p50s, mn, mx, sn(Some(faixa)), p99.map_or(String::from("N/A"), |v| v.to_string()),
+                p99c.map_or(String::from("N/A"), |v| v.to_string()), sn(p99ok))
+        }
+        _ => String::from("nao medido (nada escolhido)"),
+    };
+    linhas.push(format!("camada 3 (dado independente: aberturas reservadas): {v3}"));
+    cfg.push(format!("validacao_3={}", v3.split(':').next().unwrap_or("").split(' ').next().unwrap_or("")));
+    let ci = conf_integ();
+    let v4 = if ci.starts_with("alta") { format!("OK ({ci})") } else { format!("nao medido ({ci})") };
+    linhas.push(format!("camada 4 (contadores do Core): {v4}"));
+    cfg.push(format!("validacao_4={}", v4.split(' ').next().unwrap_or("")));
+    linhas.push(String::from("camada 5 (soak longo com a escolha): nao medido (proxima etapa)"));
+    cfg.push(String::from("validacao_5=nao"));
+    (format!("## validacao em camadas\n{}", linhas.join("\n")), cfg.join("\n") + "\n")
 }
 
 /// Confianca do criterio de INTEGRIDADE: alta so se TODOS os passos de dados lidos trouxeram os contadores por pacote do kernel

@@ -8,8 +8,9 @@
 # Com `curto` (QEMU, aparelho falso): a busca real roda com rapido=1 exercita=1 (passos de 3 s; criterios no relatorio sem eliminar),
 # so para as fases 1-4 rodarem com o rig de verdade (vigia real, serie da fila); nada disso decide.
 # Matriz: 1 passo de tela por chamada do rig (o autoconf publica "autoconf n/N: ..."), numero variavel (busca adaptativa): o #passos
-# abaixo e o maximo (simula com todos=1: 4 x 4 + 3 x 5 = 31 medidas; real: 2 x 4 + 2 x 5 = 18; mais o resultado de cada execucao).
-#passos 51
+# abaixo e o maximo (simula com todos=1: 4 x 4 + 3 x 5 + 4 de validacao = 35 medidas; real: 2 x 4 + 2 x 5 + 4 = 22; mais o resultado
+# de cada execucao). Validacao em camadas (usuario 2026-12-05 15:24): 1 controles, 2 outro boot, 3 aberturas reservadas, 4 contadores.
+#passos 59
 tstart
 autoconf $1/simula simula=1 todos=1
 ck simula_decidiu "grep sugerido: $1/simula/resumo.txt"
@@ -24,6 +25,8 @@ tinfo simula_eliminado "$(grep 'fora: recuperabilidade' $1/simula/resumo.txt)"
 ck simula_distancias "grep 'distancias do ponto' $1/simula/resumo.txt"
 ck simula_aberturas "grep 'sensivel_abertura=nao' $1/simula/sugestao.cfg"
 ck simula_dispersao "grep 'dispersao entre aberturas' $1/simula/resumo.txt"
+ck simula_validacao_1 "grep 'validacao_1=OK' $1/simula/sugestao.cfg"
+ck simula_validacao_3 "grep 'validacao_3=OK' $1/simula/sugestao.cfg"
 ckeq simula_matriz 0 "$(grep -c DIVERGE $1/simula/matriz.txt)"
 tinfo simula "$(grep sugerido: $1/simula/resumo.txt)"
 test x$2 = xcurto && autoconf $1/real rapido=1 exercita=1 tempo=40
@@ -36,6 +39,11 @@ tinfo real_matriz "$(cat $1/real/matriz.txt)"
 tinfo real_confianca "$(grep confianca: $1/real/resumo.txt)"
 tinfo real_veredito "$(grep decidi $1/real/resumo.txt)"
 ck real_dispersao "grep 'dispersao entre aberturas' $1/real/resumo.txt"
+ck real_validacao "grep 'validacao em camadas' $1/real/resumo.txt"
+tinfo real_camada_1 "$(grep 'camada 1' $1/real/resumo.txt)"
+tinfo real_camada_2 "$(grep 'camada 2' $1/real/resumo.txt)"
+tinfo real_camada_3 "$(grep 'camada 3' $1/real/resumo.txt)"
+tinfo real_camada_4 "$(grep 'camada 4' $1/real/resumo.txt)"
 tinfo real_taxa "$(grep 'taxa:' $1/real/resumo.txt)"
 test x$2 = xcurto && ck real_exercita_chegou_ao_fim "grep sugerido: $1/real/resumo.txt"
 tinfo real_sugerido "$(grep sugerido: $1/real/resumo.txt)"
