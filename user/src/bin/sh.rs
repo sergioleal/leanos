@@ -31,6 +31,15 @@ macro_rules! println {
     ($($a:tt)*) => { crate::linha_sh(format_args!($($a)*)) };
 }
 
+/// Uptime em hh:mm:ss (prefixo das linhas de progresso e do RESULTADO; o Pi nao tem hora de parede confiavel).
+struct Hms(u64);
+impl core::fmt::Display for Hms {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+        let s = self.0 / 1000;
+        write!(f, "{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    }
+}
+
 #[inline(never)]
 fn linha_sh(a: core::fmt::Arguments) {
     ulib::println!("{}", a);
@@ -1778,7 +1787,7 @@ impl Shell {
                 }
                 ulib::redirect::mute(false);
                 ulib::quiet(false);
-                println!("{}", l.as_str());
+                println!("{} {}", Hms(ulib::uptime_ms()), l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
                 self.tp_parcial = false;
@@ -1836,7 +1845,8 @@ impl Shell {
         if self.tp_n > 0 {
             let mudo = ulib::redirect::muted();
             ulib::redirect::mute(false);
-            println!("{}/{} {}", self.tp_i, self.tp_n, desc);
+            // uptime hh:mm:ss na frente (pedido do usuario 2026-12-05 18:25: ver ha quanto tempo esta parado)
+            println!("{} {}/{} {}", Hms(ulib::uptime_ms()), self.tp_i, self.tp_n, desc);
             ulib::redirect::mute(mudo);
         }
     }
