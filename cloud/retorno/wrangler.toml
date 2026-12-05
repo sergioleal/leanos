@@ -1,0 +1,16 @@
+# Worker de retorno de logs do update (docs/UPDATE.md). NAO publicado ainda. Passos (so o primeiro precisa de login do wrangler):
+#   cd cloud\retorno; npx wrangler kv namespace create RETORNO      (copie o "id" que ele imprime para abaixo)
+#   npx wrangler secret put WRITE_KEY     (chave de escrita: vai SO no cartao dos pacotes de teste, /retorno.key)
+#   npx wrangler secret put READ_KEY      (chave de leitura: fica no PC, variavel de ambiente LEANOS_CF_READ_KEY, fora do repo)
+#   npx wrangler deploy                   (URL: https://leanos-retorno.<subdominio>.workers.dev)
+# No Pi: /update.cfg com `retorno=on` e `retorno_url=leanos-retorno.<subdominio>.workers.dev` (HTTP puro, o kernel nao tem TLS).
+name = "leanos-retorno"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "RETORNO"
+id = "COLE-AQUI-O-ID-DO-KV"
+
+[vars]
+CAP_DIA = "300"
