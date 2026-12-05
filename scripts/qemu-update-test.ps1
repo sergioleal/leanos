@@ -10,6 +10,18 @@ param([int]$Seconds = 40)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+# Serializa as execucoes (porta 8090 fixa no host e no kernel: duas execucoes simultaneas se corrompem; a fase 'arquivo corrompido' altera o blob servido).
+# O mutex some sozinho se o processo for morto (timeout/cancelamento); a checagem da porta pega servidor orfao ou execucao antiga sem mutex.
+$mx = New-Object Threading.Mutex($false, 'Global\leanos-qemu-update-test')
+$mxTem = $false
+try { $mxTem = $mx.WaitOne(1800000) } catch [Threading.AbandonedMutexException] { $mxTem = $true }
+if (-not $mxTem) { throw 'outra execucao do qemu-update-test em andamento (mutex Global\leanos-qemu-update-test); esperei 30 min' }
+$dono = Get-NetTCPConnection -State Listen -LocalPort 8090 -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($dono) {
+    $pn = (Get-Process -Id $dono.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    $mx.ReleaseMutex()
+    throw "porta 8090 ocupada (PID $($dono.OwningProcess) $pn): outra execucao ou servidor orfao; nao iniciei (nada foi alterado)"
+}
 $py = Join-Path $PSScriptRoot 'pkg_publish.py'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('leanos-upd-' + (Get-Random))
 $sd = Join-Path $tmp 'sdroot'; $www = Join-Path $tmp 'www'; $outp = Join-Path $tmp 'pkg'
@@ -25,6 +37,13 @@ if ($LASTEXITCODE -ne 0) { throw 'falha ao exportar o pacote de teste (existe ~\
 
 $server = Start-Process python -ArgumentList @('-I', '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', "`"$www`"") -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $tmp 'srv.log')
 Start-Sleep -Seconds 1
+# o servidor que responde na 8090 tem de ser o NOSSO (mesmo manifesto da pasta desta execucao)
+if ($server.HasExited) { throw ('servidor http nao subiu: ' + (Get-Content (Join-Path $tmp 'srv.log') -Raw -ErrorAction SilentlyContinue)) }
+$esp = (Get-FileHash (Join-Path $www 'latest\manifest.txt') -Algorithm SHA256).Hash
+$ms = (Invoke-WebRequest 'http://127.0.0.1:8090/latest/manifest.txt' -UseBasicParsing -TimeoutSec 10).RawContentStream
+$ms.Position = 0
+$got = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($ms)).Replace('-', '')
+if ($got -ne $esp) { & taskkill /T /F /PID $server.Id 2>&1 | Out-Null; $mx.ReleaseMutex(); throw "a 8090 responde com outro manifesto ($got, esperado $esp): outro servidor na porta" }
 $bad = 0
 # A/B do kernel (updcore::ab): maquina de estados testada no PC com a FAT simulada, incluindo kernel ruim -> volta ao antigo e
 # queda de energia em cada passo (o QEMU virt nao tem disco, entao a prova da logica do A/B e esta).
@@ -116,8 +135,10 @@ try {
     if ($serial -match 'RESULTADO relatorio: salvo') { Write-Host '  ERRO   disse que salvou sem disco'; $bad++ }
     if ($serial -match 'panic') { Write-Host '  FALHA  panic'; $bad++ }
 } finally {
-    Stop-Process $server -Force -ErrorAction SilentlyContinue
+    # /T: o launcher do python cria um processo filho que segura a 8090; matar so o pai deixaria o servidor vivo
+    & taskkill /T /F /PID $server.Id 2>&1 | Out-Null
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($mxTem) { try { $mx.ReleaseMutex() } catch {} }
 }
 if ($bad -gt 0) { Write-Host "update: $bad verificacao(oes) falharam" -ForegroundColor Red; exit 1 }
 Write-Host 'update: tudo certo' -ForegroundColor Green
