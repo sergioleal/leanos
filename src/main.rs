@@ -158,7 +158,7 @@ pub extern "C" fn kernel_main(dtb: usize, boot_el: u64) -> ! {
     // Atualizacao A/B pendente (docs/UPDATE.md, fase 3): `/pendente.txt` na FAT => roda `update ab-boot` em segundo plano ANTES
     // do menu: confirma o kernel novo (boot em tryboot) ou registra que voltou ao antigo, e termina a instalacao.
     #[cfg(not(feature = "rig_kernel"))]
-    if fs::read_file_limited("/pendente.txt", 256).is_ok() {
+    if syscall::MARCA != "ruim" && fs::read_file_limited("/pendente.txt", 256).is_ok() {
         match fs::read_file_limited("/bin/update", fs::MAX_EXEC_BYTES).and_then(|img| task::spawn_user("update", &img, b"ab-boot")) {
             Ok(_) => println!("Sistema    : atualizacao pendente: update ab-boot em segundo plano"),
             Err(e) => println!("Sistema    : atualizacao pendente mas /bin/update nao subiu: {e}"),

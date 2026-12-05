@@ -1487,6 +1487,168 @@ fn registra_config(r: &mut Rel, quando: &str) {
     }
 }
 
+/// Procura arquivos `.novo` orfaos (restos de uma instalacao cortada) em /, /bin e /lib.
+fn novos_orfaos() -> u32 {
+    let mut n = 0;
+    for d in ["/", "/bin", "/lib"] {
+        let mut b = [0u8; 2048];
+        if let Some(t) = ulib::fs::list(d, &mut b) {
+            n += t.lines().filter(|l| l.split('\t').next().is_some_and(|nome| nome.ends_with(".novo"))).count() as u32;
+        }
+    }
+    n
+}
+
+/// `update real <pasta> marca=<m>` (docs/UPDATE.md, fase 3, ATUALIZACAO REAL pelo Worker). Duas rodadas, `source /testes.sh` em cada:
+/// rodada 1 (sem estado): `apply` baixa o pacote publicado no Worker, `instalar` grava o kernel novo no slot inativo e reinicia em tryboot;
+/// rodada 2 (com estado): confere. `marca=real1` (rodada FELIZ): o kernel novo sobe, o ab-boot confirma, o slot ativo vira B, os arquivos de
+/// bin/lib sao instalados, /pacote.txt avanca, nenhum `.novo` orfao. `marca=ruim` (rodada NEGATIVA): o kernel novo sobe mas NAO confirma
+/// (sem ab-boot); a pessoa desliga e liga o Pi; o boot normal volta ao slot A e o ab-boot registra VOLTOU; /pacote.txt NAO avanca.
+fn real(dir: &str, marca: &str, o: &Opts) {
+    const NOME: &str = "update_real";
+    let est = path(format_args!("/dados/update/real-{marca}.txt"));
+    let ruim = marca == "ruim";
+    #[allow(static_mut_refs)]
+    unsafe {
+        PROG_DIR.clear();
+        PROG_DIR.push_str(dir);
+    }
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let mut eb = [0u8; 64];
+    let estado = ulib::read_file(est.as_str(), &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).map(|t| {
+        let mut it = t.split_whitespace().filter_map(|x| x.parse::<u32>().ok());
+        (it.next().unwrap_or(0), it.next().unwrap_or(0))
+    });
+    let log = path(format_args!("/dados/update/{NOME}.log"));
+    let Some((pacote, anterior)) = estado else {
+        // ---- rodada 1: baixar e instalar
+        ulib::fs::remove(PROG_ACUM);
+        ulib::fs::remove(log.as_str());
+        let ant = installed();
+        prog(format_args!("real {marca}: rodada 1; pacote instalado #{ant}; baixando de {}", o.url.as_str()));
+        let t0 = ulib::uptime_ms();
+        if let Err(e) = run("apply", o) {
+            r.falha("apply", format_args!("{e}"));
+            fecha_teste(dir, NOME, &r, "FALHA", 0);
+            return;
+        }
+        let pacote = match staging_manifesto(o) {
+            Ok(m) => m.pacote,
+            Err(e) => {
+                r.falha("manifesto", format_args!("{e}"));
+                fecha_teste(dir, NOME, &r, "FALHA", 0);
+                return;
+            }
+        };
+        prog(format_args!("real {marca}: pacote #{pacote} baixado e verificado em {} ms", ulib::uptime_ms() - t0));
+        r.ok("apply", format_args!("pacote #{pacote} baixado e verificado em {} ms (instalado hoje: #{ant})", ulib::uptime_ms() - t0));
+        if pacote <= ant {
+            r.falha("pacote", format_args!("o Worker tem o pacote #{pacote}, nao mais novo que o do cartao (#{ant})"));
+            fecha_teste(dir, NOME, &r, "FALHA", 0);
+            return;
+        }
+        let mut sv = Text::<64>::new();
+        let _ = write!(sv, "{pacote} {ant}\n");
+        ulib::fs::write(est.as_str(), sv.as_str().as_bytes());
+        r.manual("reinicio", format_args!("instalando o kernel do pacote #{pacote} no slot inativo e reiniciando em tryboot; depois rode `source /testes.sh` de novo{}", if ruim { " (kernel ruim: ele NAO confirma; desligue e ligue o Pi e rode de novo)" } else { "" }));
+        fecha_teste(dir, NOME, &r, "PARCIAL", 0);
+        if let Err(e) = instalar(o) {
+            ulib::fs::remove(est.as_str());
+            let mut r2 = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+            r2.falha("instalar", format_args!("{e}"));
+            fecha_teste(dir, NOME, &r2, "FALHA", 0);
+            return;
+        }
+        // instalar() so volta sem reiniciar quando o kernel do pacote e igual ao que roda (ou o pacote ja esta instalado): nao e a troca real
+        ulib::fs::remove(est.as_str());
+        let mut r2 = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+        r2.falha("troca", format_args!("instalar() terminou sem reiniciar: o kernel do pacote #{pacote} e igual ao que roda (publique um pacote com marca diferente)"));
+        fecha_teste(dir, NOME, &r2, "FALHA", 0);
+        return;
+    };
+    // ---- rodada 2: conferir
+    let (tb, ba) = boot_atual();
+    let mut sb = [0u8; 2048];
+    let info = ulib::sysinfo(&mut sb);
+    let marca_rodando = info.lines().find_map(|l| l.strip_prefix("Marca     : ")).unwrap_or("").trim();
+    let ativo = updcore::ab::slot_ativo(&CartaoFs);
+    prog(format_args!("real {marca}: rodada 2; marca rodando '{marca_rodando}', slot ativo {}, tryboot {tb}, pendente {}", ativo.letra(), updcore::ab::ler_pendente(&CartaoFs).is_some()));
+    if ruim && marca_rodando == "ruim" {
+        // ainda no kernel ruim (tryboot, nao confirma): pede o desligar/ligar e mantem o estado
+        r.manual("desligar", format_args!("este e o kernel ruim (marca ruim, tryboot={tb}, bootargs '{}'): desligue e ligue o Pi e rode `source /testes.sh` de novo", ba.as_str()));
+        fecha_teste(dir, NOME, &r, "PARCIAL", 0);
+        return;
+    }
+    // espera o ab-boot do kernel (segundo plano) terminar de instalar/registrar
+    for _ in 0..120 {
+        if updcore::ab::ler_pendente(&CartaoFs).is_none() {
+            break;
+        }
+        ulib::sleep(500);
+    }
+    let pend = updcore::ab::ler_pendente(&CartaoFs).is_some();
+    if pend {
+        r.falha("pendente", format_args!("o /pendente.txt continua depois de 60 s (o ab-boot nao terminou)"));
+    } else {
+        r.ok("pendente", format_args!("sem /pendente.txt"));
+    }
+    let inst = installed();
+    let orf = novos_orfaos();
+    if orf == 0 {
+        r.ok("sem_orfaos", format_args!("nenhum .novo em /, /bin, /lib"));
+    } else {
+        r.falha("sem_orfaos", format_args!("{orf} arquivo(s) .novo orfao(s)"));
+    }
+    if !ruim {
+        if marca_rodando == marca {
+            r.ok("marca", format_args!("o kernel rodando tem a marca '{marca}'"));
+        } else {
+            r.falha("marca", format_args!("marca rodando '{marca_rodando}', esperava '{marca}'"));
+        }
+        if ativo == updcore::ab::Slot::B && ba.as_str().contains("leanos_slot=b") && !tb {
+            r.ok("slot", format_args!("slot ativo B, boot normal (bootargs com leanos_slot=b)"));
+        } else {
+            r.falha("slot", format_args!("slot ativo {}, tryboot={tb}, bootargs '{}'", ativo.letra(), ba.as_str()));
+        }
+        if inst == pacote {
+            r.ok("pacote_instalado", format_args!("/pacote.txt = #{pacote}"));
+        } else {
+            r.falha("pacote_instalado", format_args!("/pacote.txt = #{inst}, esperava #{pacote}"));
+        }
+        if ulib::fs::stat("/instalado.txt").is_some() {
+            r.ok("instalado_txt", format_args!("/instalado.txt gravado"));
+        } else {
+            r.falha("instalado_txt", format_args!("falta /instalado.txt"));
+        }
+    } else {
+        if marca_rodando != "ruim" {
+            r.ok("marca", format_args!("o kernel rodando NAO e o ruim (marca '{marca_rodando}')"));
+        } else {
+            r.falha("marca", format_args!("o kernel ruim continua rodando"));
+        }
+        if ativo == updcore::ab::Slot::A && !tb {
+            r.ok("slot", format_args!("voltou ao slot A em boot normal"));
+        } else {
+            r.falha("slot", format_args!("slot ativo {}, tryboot={tb}", ativo.letra()));
+        }
+        if inst == anterior {
+            r.ok("pacote_instalado", format_args!("/pacote.txt continua #{anterior} (o pacote ruim NAO foi instalado)"));
+        } else {
+            r.falha("pacote_instalado", format_args!("/pacote.txt = #{inst}, esperava #{anterior}"));
+        }
+        let mut ub = [0u8; 400];
+        let ult = ulib::read_file("/dados/update/ultimo.txt", &mut ub).and_then(|n| core::str::from_utf8(&ub[..n]).ok()).unwrap_or("");
+        if ult.contains("VOLTOU") {
+            r.ok("voltou", format_args!("o app registrou VOLTOU (ultimo.txt)"));
+        } else {
+            r.falha("voltou", format_args!("ultimo.txt nao registra VOLTOU: '{}'", ult.trim()));
+        }
+    }
+    ulib::fs::remove(est.as_str());
+    let veredito = if r.falha > 0 { "FALHA" } else { "OK" };
+    fecha_teste(dir, NOME, &r, veredito, 0);
+}
+
 /// `update hash-medida <pasta>`: UMA rodada curta (sem reinicio, sem escrita na FAT) so para MEDIR onde vai o tempo ao ler o kernel da FAT
 /// de boot (docs/UPDATE.md): H-A custo ~ posicao (prefixo relido a cada read_at), H-B setor lento, H-C o caminho da copia e rapido.
 /// Cada etapa vai para o resultado.txt (INFO com ms) e para o progresso.txt.
@@ -1762,7 +1924,7 @@ fn main() {
         }
         return;
     }
-    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo" | "hash-medida") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo" | "hash-medida" | "real") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
     if cmd == "ab-include-teste" {
         ab_include_teste(selftest_dir.unwrap_or("/dados/testes/update_ab_include"));
         return;
@@ -1801,7 +1963,7 @@ fn main() {
         }
         return;
     }
-    if cmd != "check" && cmd != "apply" && cmd != "selftest" {
+    if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
         println!("     update instalar [stage=/dados/update]   aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
         println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
@@ -1820,6 +1982,11 @@ fn main() {
     if o.url.as_str().is_empty() {
         println!("FALHA update: sem servidor (use url=host[:porta]/prefixo ou /update.cfg com a linha url=...)");
         ulib::exit(1);
+    }
+    if cmd == "real" {
+        let marca = args.split(' ').find_map(|t| t.strip_prefix("marca=")).unwrap_or("real1");
+        real(selftest_dir.unwrap_or("/dados/testes/update_real"), marca, &o);
+        return;
     }
     if cmd == "selftest" {
         selftest(selftest_dir.unwrap_or("/dados/testes/update"), &o);
