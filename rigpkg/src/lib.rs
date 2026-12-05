@@ -229,6 +229,10 @@ pub struct KnownPlugin {
 pub const KNOWN: &[KnownPlugin] = &[
     KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 68.0 },
     KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
+    // gate e eq: o mesmo codigo dos estagios internos do rig, agora como modulos .plg (plugins/gate, plugins/eq).
+    // cost_us: estimativa provisoria (= estagio interno, 1 us); substituir pelo valor medido com `rig sim`.
+    KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 1.0 },
+    KnownPlugin { id: "com.leanos.eq", assets: &[], params: &[("kind", 0.0, 4.0, 4.0), ("freq", 10.0, 20000.0, 1000.0), ("gain", -24.0, 24.0, 0.0), ("q", 0.1, 20.0, 0.707)], cost_us: 1.0 },
 ];
 
 pub fn known(id: &str) -> Option<&'static KnownPlugin> {
