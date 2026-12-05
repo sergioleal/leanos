@@ -314,9 +314,33 @@ pub fn set_quiet(group: u64) {
 static STEP_I: AtomicU32 = AtomicU32::new(0);
 static STEP_N: AtomicU32 = AtomicU32::new(0);
 
+/// Uptime (ms) do ultimo avanco de passo: a barra de status mostra ha quanto tempo o plano nao progride (pedido do usuario
+/// 2026-12-05 18:25: "cada linha deveria ter um time stamp pra saber quanto tempo esta parado"; sem rolar a tela).
+static STEP_T: AtomicU64 = AtomicU64::new(0);
+
+fn agora_ms() -> u64 {
+    crate::arch::timer::uptime_us() / 1000
+}
+
+/// Uptime em hh:mm:ss (o Pi nao tem hora de parede confiavel): prefixo das linhas de progresso.
+pub struct Hms(pub u64);
+impl fmt::Display for Hms {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = self.0 / 1000;
+        write!(f, "{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    }
+}
+
 pub fn set_steps(i: u32, n: u32) {
     STEP_I.store(i, Ordering::Relaxed);
     STEP_N.store(n, Ordering::Relaxed);
+    STEP_T.store(agora_ms(), Ordering::Relaxed);
+}
+
+/// Para a barra de status: (passo, total, segundos sem avancar), so com um plano de testes na tela.
+pub fn step_status() -> Option<(u32, u32, u64)> {
+    let (i, n) = steps();
+    (n > 0).then(|| (i, n, agora_ms().saturating_sub(STEP_T.load(Ordering::Relaxed)) / 1000))
 }
 
 pub fn steps() -> (u32, u32) {
@@ -326,12 +350,14 @@ pub fn steps() -> (u32, u32) {
 /// Linha de progresso de um filho: avanca o contador e mostra `n/N texto` (sem plano, so o texto).
 pub fn print_step(text: &str) {
     let (n, total) = (STEP_I.load(Ordering::Relaxed), STEP_N.load(Ordering::Relaxed));
+    let t = agora_ms();
+    STEP_T.store(t, Ordering::Relaxed);
     if total == 0 {
-        print_user(format_args!("{text}\n"));
+        print_user(format_args!("{} {text}\n", Hms(t)));
         return;
     }
     STEP_I.store(n + 1, Ordering::Relaxed);
-    print_user(format_args!("{}/{} {text}\n", n + 1, total));
+    print_user(format_args!("{} {}/{} {text}\n", Hms(t), n + 1, total));
 }
 
 /// A escrita deste grupo deve ser descartada?

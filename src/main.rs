@@ -330,11 +330,20 @@ fn update_status_bar(secs: u64, idle_before: &[u64], idle_now: &[u64]) {
         let busy = 100 - idle * 100 / timer::TICK_HZ;
         cpu.push_str(&format!(" {busy:>3}%"));
     }
+    // Plano de testes na tela: ha quanto tempo o passo atual nao avanca (pedido do usuario 2026-12-05 18:25). Na barra, que ja e
+    // redesenhada a cada segundo: uma linha fixa, sem rolar a tela. Acima de 60 s vira "SEM PROGRESSO ha N min". Logo depois do
+    // uptime: no fim da barra a 1280 px (QEMU) o texto era cortado.
+    let passo = match console::step_status() {
+        Some((i, n, s)) if s >= 60 => format!("  passo {i}/{n} SEM PROGRESSO ha {} min |", s / 60),
+        Some((i, n, s)) => format!("  passo {i}/{n} ha {:02}:{:02} |", s / 60, s % 60),
+        None => String::new(),
+    };
     console::status(&format!(
-        " LeanOS  {:02}:{:02}:{:02}  threads {}  RAM livre {} MiB  CPU{}",
+        " LeanOS  {:02}:{:02}:{:02}{}  threads {}  RAM livre {} MiB  CPU{}",
         secs / 3600,
         secs / 60 % 60,
         secs % 60,
+        passo,
         task::count(),
         (free * mm::PAGE_SIZE) >> 20,
         cpu
