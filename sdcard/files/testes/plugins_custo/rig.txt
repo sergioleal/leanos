@@ -1,0 +1,34 @@
+lops-rig 1
+name "medicao plugins LOPS"
+sample_rate 48000
+block 64
+
+# Cada board isola um plugin (custo por bloco de 64 amostras a 48 kHz; orcamento 1333 us). Medir com:  rig sim /pk n=6000
+# Criterio pre-registrado do octave: pior bloco > 667 us (50%) ou qualquer bloco > 1333 us (100%) => espalhar a busca do SOLA.
+board "plugin: gate (so)"
+  plugin com.leanos.gate
+end
+board "plugin: 1 eq"
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+end
+board "plugin: gate + 3 eq"
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.eq kind=3 freq=6000 gain=-3 q=0.707
+end
+board "plugin: octave -12 st"
+  plugin com.leanos.octave shift=-12 dry=0 wet=0
+end
+board "plugin: octave +12 st"
+  plugin com.leanos.octave shift=12 dry=0 wet=0
+end
+board "plugin: octave +7 st"
+  plugin com.leanos.octave shift=7 dry=-6 wet=-3
+end
+board "plugin: delay padrao"
+  plugin com.leanos.delay
+end
+board "plugin: delay 0-100 detune 50"
+  plugin com.leanos.delay min=0 max=100 detune=50 dynamics=12 tone=1
+end

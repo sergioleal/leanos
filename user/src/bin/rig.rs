@@ -499,12 +499,17 @@ fn to_i24(x: f32) -> i32 {
 
 // ---- modo sim ----------------------------------------------------------------------------
 
-fn sim(dir: &str, runs: usize) {
+fn sim(dir: &str, runs: usize, resultado: Option<&str>) {
     println!("rig sim: pacote em {dir}");
     let l = match load_package(dir) {
         Ok(l) => l,
         Err(e) => {
             println!("  ERRO: {e}");
+            if let Some(r) = resultado {
+                grava(&format!("{r}/resultado.txt"), format!("RESULTADO plugins_custo FALHA 0/1
+FALHA pacote: {e}
+").as_bytes());
+            }
             return;
         }
     };
@@ -515,10 +520,20 @@ fn sim(dir: &str, runs: usize) {
     let f = tick_freq();
     let sig = test_signal(blk() * 64);
     let mut out = vec![0.0f32; blk()];
+    let budget = blk() as f64 * 1e6 / hz() as f64;
+    // Resultado no formato do runner (docs/TESTES.md): INFO por board e uma verificacao por board (nenhum bloco acima do
+    // orcamento; boards "octave": pior bloco tambem <= 50% do orcamento, criterio pre-registrado).
+    let (mut passou, mut total) = (0u32, 0u32);
+    let mut corpo = String::new();
+    corpo.push_str(&format!("INFO config: N {runs} blocos de {} amostras, {} Hz, orcamento {budget:.0} us por bloco
+", blk(), hz()));
     println!("  board                        custo medio/pior (us)   % do bloco (med/pior)   estimado (us)");
     for (i, b) in l.boards.into_iter().enumerate() {
         let Some(mut b) = b else {
             println!("  {:<28} pulado (erro)", l.pkg.boards[i].name);
+            total += 1;
+            corpo.push_str(&format!("FALHA {}: board pulado (erro no pacote)
+", l.pkg.boards[i].name));
             continue;
         };
         for k in 0..30 {
@@ -530,10 +545,13 @@ fn sim(dir: &str, runs: usize) {
             b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
             *d = (ticks() - t0) as u32;
         }
-        dt.sort_unstable();
         let us = |t: u32| t as f64 * 1e6 / f as f64;
+        let media = dt.iter().map(|&t| us(t)).sum::<f64>() / runs as f64;
+        let acima100 = dt.iter().filter(|&&t| us(t) > budget).count();
+        let acima50 = dt.iter().filter(|&&t| us(t) > budget / 2.0).count();
+        dt.sort_unstable();
         let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
-        let budget = blk() as f64 * 1e6 / hz() as f64;
+        let p99 = us(dt[(runs * 99 / 100).min(runs - 1)]);
         println!(
             "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
             b.name,
@@ -543,6 +561,33 @@ fn sim(dir: &str, runs: usize) {
             100.0 * worst / budget,
             rigpkg::board_cost_us_at(&l.pkg.boards[i], l.pkg.block) * blk() as f32 / 64.0
         );
+        corpo.push_str(&format!(
+            "INFO {}: media {media:.1} us, p50 {med:.1} us, p99 {p99:.1} us, pior {worst:.1} us ({:.1}% do bloco); blocos acima de 50%: {acima50}, acima de 100%: {acima100} (N {runs})
+",
+            b.name,
+            100.0 * worst / budget
+        ));
+        total += 1;
+        let octave = b.name.contains("octave");
+        if acima100 > 0 {
+            corpo.push_str(&format!("FALHA {}: {acima100} bloco(s) acima do orcamento de {budget:.0} us (pior {worst:.0} us)
+", b.name));
+        } else if octave && worst > budget / 2.0 {
+            corpo.push_str(&format!("FALHA {}: pior bloco {worst:.0} us passa de 50% do orcamento ({:.0} us): espalhar a busca do SOLA
+", b.name, budget / 2.0));
+        } else {
+            passou += 1;
+            corpo.push_str(&format!("OK {}
+", b.name));
+        }
+    }
+    if let Some(r) = resultado {
+        let veredito = if passou == total { "OK" } else { "FALHA" };
+        let txt = format!("RESULTADO plugins_custo {veredito} {passou}/{total}
+{corpo}");
+        if !grava(&format!("{r}/resultado.txt"), txt.as_bytes()) {
+            println!("  ERRO: nao gravou {r}/resultado.txt");
+        }
     }
 }
 
@@ -5519,6 +5564,7 @@ fn main() {
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
+    let mut sim_resultado: Option<String> = None;
     // Padrao: modo TARDIO com guarda de 1,0 ms (docs/AUDIO.md §11: estavel sem carga ate 0,5 ms). `lat=2.5a` = modo atual (fallback).
     let mut lat_us = 1000u32 | ulib::audio::LATE_FLAG;
     let mut jit: Option<u64> = None;
@@ -5584,6 +5630,8 @@ fn main() {
             selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
+        } else if let Some(v) = t.strip_prefix("resultado=") {
+            sim_resultado = Some(v.to_string()); // `rig sim <pacote> n=6000 resultado=<pasta>`: grava <pasta>/resultado.txt (docs/TESTES.md)
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("tela=") {
@@ -5694,7 +5742,7 @@ fn main() {
     }
     let dir = dir.unwrap_or_else(find_package);
     if sim_mode {
-        sim(&dir, runs);
+        sim(&dir, runs, sim_resultado.as_deref());
         println!("fim.");
         return;
     }

@@ -26,3 +26,6 @@ scripts/__pycache__/
 /updcore/target/
 /cloud/pkgsite/public/
 /cloud/httptest/node_modules/
+
+# chave de escrita do canal de retorno: so no cartao dos pacotes de teste, nunca no repo
+sdcard/files/retorno.key

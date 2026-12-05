@@ -9,7 +9,7 @@ const LN10: f64 = core::f64::consts::LN_10;
 const PI: f64 = core::f64::consts::PI;
 
 /// e^x por reducao de argumento (x = k ln2 + r) e serie de Taylor.
-pub(crate) fn exp(x: f64) -> f64 {
+pub fn exp(x: f64) -> f64 {
     if x < -700.0 {
         return 0.0;
     }
@@ -36,7 +36,7 @@ pub fn sqrt(x: f64) -> f64 {
 }
 
 /// (cos x, sin x) para |x| <= pi.
-pub(crate) fn cos_sin(x: f64) -> (f64, f64) {
+pub fn cos_sin(x: f64) -> (f64, f64) {
     let x2 = x * x;
     let (mut c, mut s, mut tc, mut ts) = (1.0f64, x, 1.0f64, x);
     for n in 1..30u32 {
@@ -103,6 +103,17 @@ impl Gate {
         self.gain = 1.0;
         self.hold = 0;
         self.open = true;
+    }
+
+    /// Troca os parametros SEM zerar o estado (detector, ganho, hold): mudar o controle ao vivo nao gera salto.
+    /// Os mesmos argumentos de `new`; nao aloca.
+    pub fn set_params(&mut self, sample_rate: f32, open_db: f32, hyst_db: f32, attack_ms: f32, hold_ms: f32, release_ms: f32, floor_db: f32) {
+        self.open_thr = db_to_lin(open_db);
+        self.close_thr = db_to_lin(open_db - hyst_db.max(0.0));
+        self.attack = pole(sample_rate, attack_ms);
+        self.release = pole(sample_rate, release_ms);
+        self.floor = db_to_lin(floor_db);
+        self.hold_len = (hold_ms * 1e-3 * sample_rate) as u32;
     }
 
     /// Fator de ganho atual (1.0 = aberto, `floor` = fechado).
@@ -248,6 +259,15 @@ impl Eq {
         for b in &mut self.bands {
             b.z1 = 0.0;
             b.z2 = 0.0;
+        }
+    }
+
+    /// Troca a banda `index` (coeficientes novos) mantendo o estado do filtro: sem clique ao mover o controle e
+    /// sem alocar. Indice fora da faixa e ignorado.
+    pub fn set_band(&mut self, index: usize, sample_rate: f32, band: &Band) {
+        if let Some(old) = self.bands.get_mut(index) {
+            let nb = Biquad::new(band, sample_rate);
+            *old = Biquad { z1: old.z1, z2: old.z2, ..nb };
         }
     }
 

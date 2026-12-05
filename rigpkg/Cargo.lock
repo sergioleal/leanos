@@ -11,6 +11,30 @@ name = "nam"
 version = "0.1.0"
 
 [[package]]
+name = "plg-delay"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
+name = "plg-eq"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
+name = "plg-gate"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-ir"
 version = "0.1.0"
 dependencies = [
@@ -27,10 +51,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-octave"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "rigpkg"
 version = "0.1.0"
 dependencies = [
  "lops",
+ "plg-delay",
+ "plg-eq",
+ "plg-gate",
  "plg-ir",
  "plg-nam",
+ "plg-octave",
 ]

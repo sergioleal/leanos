@@ -31,7 +31,7 @@ num comando separado. Nada de publicar em produção por conta própria.
 ## Ambientes
 | | dev | prod |
 |---|---|---|
-| URL | https://dev.leanos-2ce.pages.dev (preview do Pages, branch `dev`) | https://leanos.dev e www |
+| URL | https://dev.inscenity.pages.dev (preview de branch `dev` do projeto Pages `inscenity`; o host exato aparece no fim do deploy) | https://inscenity.dev e www (o leanos.dev so faz 301 para ca) |
 | indexação | `noindex` (meta + `X-Robots-Tag` + `robots.txt` Disallow) | sitemap PT+EN, hreflang |
 | faixa | "ESBOÇO · NÃO PUBLICADO" / "DRAFT · NOT PUBLISHED" | nenhuma |
 
@@ -41,11 +41,16 @@ num comando separado. Nada de publicar em produção por conta própria.
 $env:SITE_ENV='dev'; node scripts/site-build.mjs; cd out/site-dev; python -m http.server 8782
 
 # publicar no DEV (seguro)
-npx --yes wrangler@4 pages deploy out/site-dev --project-name leanos --branch dev --commit-dirty=true
+# (sem projeto novo: e o preview de branch do proprio projeto inscenity; nao toca a producao)
+npx --yes wrangler@4 pages deploy out/site-dev --project-name inscenity --branch dev --commit-dirty=true
 
 # publicar em PRODUCAO (só com ok explícito do usuário)
 $env:SITE_ENV='prod'; node scripts/site-build.mjs
-npx --yes wrangler@4 pages deploy out/site-prod --project-name leanos --branch main --commit-dirty=true
+npx --yes wrangler@4 pages deploy out/site-prod --project-name inscenity --branch main --commit-dirty=true
+
+# 301 do dominio antigo (projeto leanos; so o _redirects, nada de regras da conta): out/site-leanos-redirect
+# npx --yes wrangler@4 pages deploy out/site-leanos-redirect --project-name leanos --branch main --commit-dirty=true
+# reverter o 301: redeploy do deploy 3b8b55b4 no projeto leanos
 ```
 
 ## Idiomas

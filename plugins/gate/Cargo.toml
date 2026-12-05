@@ -1,0 +1,29 @@
+[package]
+name = "plg-gate"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: noise gate com histerese e hold (o mesmo codigo do estagio gate do rig)"
+
+[workspace]
+
+[lib]
+name = "plg_gate"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-gate"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false

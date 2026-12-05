@@ -560,6 +560,13 @@ fn sys_display(f: &TrapFrame) -> u64 {
     }
 }
 
+/// Marca de build para os testes de atualizacao real (docs/UPDATE.md): `LEANOS_MARCA=real1` no ambiente do build. Vazia = kernel normal.
+/// Aparece na linha `Marca` do sysinfo. A marca `ruim` simula um kernel que sobe mas NAO confirma o A/B (nao roda o `ab-boot`).
+pub const MARCA: &str = match option_env!("LEANOS_MARCA") {
+    Some(m) => m,
+    None => "",
+};
+
 /// Texto do comando `info`.
 fn sysinfo_text() -> String {
     use crate::{arch, board, drivers, mm, smp};
@@ -569,7 +576,7 @@ fn sysinfo_text() -> String {
     alloc::format!(
         "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
          RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
-         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\nBootargs  : {}\n",
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\nBootargs  : {}\nMarca     : {}\n",
         board::NAME,
         arch::cpu_name(),
         smp::online(),
@@ -586,6 +593,7 @@ fn sysinfo_text() -> String {
         firmware_health(),
         if mm::memmap::tryboot() { "sim (este boot leu tryboot.txt)" } else { "nao" },
         mm::memmap::bootargs(),
+        MARCA,
     )
 }
 

@@ -18,6 +18,10 @@ path = "src/lib.rs"
 lops = { path = "../lops" }
 plg-nam = { path = "../plugins/nam" }
 plg-ir = { path = "../plugins/ir" }
+plg-gate = { path = "../plugins/gate" }
+plg-eq = { path = "../plugins/eq" }
+plg-octave = { path = "../plugins/octave" }
+plg-delay = { path = "../plugins/delay" }
 
 [profile.release]
 opt-level = 3
