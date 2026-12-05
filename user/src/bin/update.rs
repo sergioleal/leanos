@@ -100,9 +100,13 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
 
 fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let (host, port, prefix) = parse_url(url)?;
-    if !wait(net, 20_000, |n| n.configured()) {
-        return Err("sem rede: o DHCP nao configurou em 20 s");
+    let t_rede = uptime_ms();
+    prog(format_args!("rede: iniciando; dhcp: iniciando (espera ate 60 s) para falar com {}", host.as_str()));
+    if !wait(net, 60_000, |n| n.configured()) {
+        prog(format_args!("dhcp: FALHOU, sem endereco em 60 s"));
+        return Err("sem rede: o DHCP nao configurou em 60 s");
     }
+    prog(format_args!("dhcp: ok em {} ms", uptime_ms() - t_rede));
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
         None => {
@@ -118,6 +122,7 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
             }
         }
     };
+    prog(format_args!("rede: servidor {}.{}.{}.{} porta {} resolvido, {} ms desde o inicio", ip[0], ip[1], ip[2], ip[3], port, uptime_ms() - t_rede));
     Ok(Server { ip, port, host, prefix })
 }
 
@@ -271,6 +276,15 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
 /// para o /dados numa unica passada do kernel (`ulib::fs::copy`) e o hash sai da copia (la `read_at` le so a faixa pedida). Sem /dados
 /// ou se a copia falhar, cai na leitura em pedacos (lenta, mas correta).
 fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
+    // Tamanho diferente do esperado: o hash nunca vai bater; nao gasta a copia (nem arrisca travar nela, como o /bin/sh do #0200)
+    if let Some((tam, false)) = ulib::fs::stat64(p) {
+        if tam != expect_size {
+            if expect_size > 64 * 1024 {
+                prog(format_args!("hash: pulado ({p}: tamanho local {tam} diferente do esperado {expect_size}; o arquivo mudou)"));
+            }
+            return None;
+        }
+    }
     if !p.starts_with("/dados") && expect_size > 64 * 1024 {
         const TMP: &str = "/dados/update/hash.tmp";
         ulib::fs::mkdir("/dados/update");
@@ -539,6 +553,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     let t_man = uptime_ms();
     let n = fetch_manifest(net, &s, o.pub_hex, &mut sig)?;
     stats().manifesto_ms = uptime_ms() - t_man;
+    prog(format_args!("manifesto baixado e com assinatura conferida em {} ms", stats().manifesto_ms));
     let text = core::str::from_utf8(&mani_buf()[..n]).map_err(|_| "manifesto nao e texto")?;
     let m = Manifest::parse(text)?;
     let atual = if o.forcar { 0 } else { installed() };
@@ -584,6 +599,10 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         };
         let mut h = Sha256::new();
         let rel = path(format_args!("blobs/{}", hx.as_str()));
+        if e.size >= 65536 {
+            prog(format_args!("baixando {} ({} bytes)", e.path, e.size));
+        }
+        let t_arq = uptime_ms();
         let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
             w.as_mut().is_none_or(|w| w.write(c))
@@ -611,6 +630,9 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         baixados += 1;
         bytes_baixados += e.size;
+        if e.size >= 65536 {
+            prog(format_args!("baixado {} em {} ms ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_arq, baixados, bytes_baixados));
+        }
         eco!("OK baixado {} ({} bytes)", e.path, e.size);
         Ok(())
     })?;
@@ -653,15 +675,15 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
 
 /// Linhas do resultado.txt: `OK nome: detalhe`, `FALHA ...`, `INFO ...`, `MANUAL ...`.
 struct Rel {
-    corpo: Text<3072>,
+    corpo: Text<6000>,
     ok: u32,
     falha: u32,
 }
 impl Rel {
     fn linha(&mut self, tipo: &str, nome: &str, a: core::fmt::Arguments) {
-        let mut t = Text::<240>::new();
+        let mut t = Text::<760>::new();
         let _ = write!(t, "{tipo} {nome}");
-        let mut d = Text::<200>::new();
+        let mut d = Text::<700>::new();
         let _ = d.write_fmt(a);
         if !d.as_str().is_empty() {
             let _ = write!(t, ": {}", d.as_str());
@@ -946,7 +968,7 @@ fn prog(a: core::fmt::Arguments) {
         buf.copy_within(ini..n, 0);
         n -= ini;
     }
-    let mut l = Text::<400>::new();
+    let mut l = Text::<800>::new();
     let _ = core::fmt::write(&mut l, format_args!("{} ms: ", ulib::uptime_ms()));
     let _ = core::fmt::write(&mut l, a);
     l.push_str("\n");
@@ -955,6 +977,7 @@ fn prog(a: core::fmt::Arguments) {
     n += b.len();
     ulib::fs::mkdir("/dados/update");
     ulib::fs::write(PROG_ACUM, &buf[..n]);
+    ulib::fs::mkdir(dir); // a pasta do teste pode ainda nao existir (o progresso vem antes do resultado.txt)
     let p = path(format_args!("{dir}/progresso.txt"));
     ulib::fs::write(p.as_str(), &buf[..n]);
 }
@@ -1515,14 +1538,14 @@ fn retorno_enviar(dir: &str) {
 /// Fecha um teste de varias rodadas: grava `<dir>/resultado.txt` (veredito + o diario acumulado em `/dados/update/<nome>.log`).
 fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     let log = path(format_args!("/dados/update/{nome}.log"));
-    let mut ant = [0u8; 3000];
+    let mut ant = [0u8; 6000];
     let n = ulib::read_file(log.as_str(), &mut ant).unwrap_or(0);
-    let mut tudo = Text::<3600>::new();
+    let mut tudo = Text::<7000>::new();
     tudo.push_str(core::str::from_utf8(&ant[..n]).unwrap_or(""));
     tudo.push_str(r.corpo.as_str());
     ulib::fs::mkdir("/dados/update");
     ulib::fs::write(log.as_str(), tudo.as_str().as_bytes());
-    let mut out = Text::<3800>::new();
+    let mut out = Text::<7400>::new();
     let oks = tudo.as_str().lines().filter(|l| l.starts_with("OK ")).count() as u32 + extra_ok;
     let fs_ = tudo.as_str().lines().filter(|l| l.starts_with("FALHA ")).count();
     let veredito = if fs_ > 0 { "FALHA" } else { veredito };
@@ -1645,8 +1668,8 @@ fn novos_orfaos() -> u32 {
 
 /// `update real <pasta> marca=<m>` (docs/UPDATE.md, fase 3, ATUALIZACAO REAL pelo Worker). Duas rodadas, `source /testes.sh` em cada:
 /// rodada 1 (sem estado): `apply` baixa o pacote publicado no Worker, `instalar` grava o kernel novo no slot inativo e reinicia em tryboot;
-/// rodada 2 (com estado): confere. `marca=real1` (rodada FELIZ): o kernel novo sobe, o ab-boot confirma, o slot ativo vira B, os arquivos de
-/// bin/lib sao instalados, /pacote.txt avanca, nenhum `.novo` orfao. `marca=ruim` (rodada NEGATIVA): o kernel novo sobe mas NAO confirma
+/// rodada 2 (com estado): confere. `marca=real1` (rodada de SUCESSO): o kernel novo sobe, o ab-boot confirma, o slot ativo vira B, os arquivos de
+/// bin/lib sao instalados, /pacote.txt avanca, nenhum `.novo` orfao. `marca=ruim` (rodada de FALHA): o kernel novo sobe mas NAO confirma
 /// (sem ab-boot); a pessoa desliga e liga o Pi; o boot normal volta ao slot A e o ab-boot registra VOLTOU; /pacote.txt NAO avanca.
 fn real(dir: &str, marca: &str, o: &Opts) {
     const NOME: &str = "update_real";
@@ -1745,16 +1768,26 @@ fn real(dir: &str, marca: &str, o: &Opts) {
     } else {
         r.falha("sem_orfaos", format_args!("{orf} arquivo(s) .novo orfao(s)"));
     }
+    let mut parcial = false;
     if !ruim {
         if marca_rodando == marca {
             r.ok("marca", format_args!("o kernel rodando tem a marca '{marca}'"));
         } else {
             r.falha("marca", format_args!("marca rodando '{marca_rodando}', esperava '{marca}'"));
         }
-        if ativo == outro && ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" }) && !tb {
-            r.ok("slot", format_args!("slot ativo {} (o outro do inicio), boot normal", ativo.letra()));
+        // A confirmacao acontece NO boot em tryboot (o flag so some no boot seguinte): nesse boot tryboot=true e o bootargs ja traz o slot
+        // novo; a prova de que o slot ficou PERMANENTE e um 2o boot, normal (tryboot=false), com o mesmo bootargs.
+        let tem = ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" });
+        if ativo == outro && tem {
+            if tb {
+                r.ok("slot", format_args!("confirmado no boot em tryboot: slot.txt aponta o slot {} e o bootargs traz leanos_slot={}", ativo.letra(), ativo.letra()));
+                r.manual("segundo_boot", format_args!("falta provar que o slot ficou permanente: reinicie UMA vez (boot normal) e rode o mesmo comando de novo"));
+                parcial = true;
+            } else {
+                r.ok("slot", format_args!("slot {} permanente: boot normal (tryboot=false), slot.txt e bootargs com leanos_slot={}", ativo.letra(), ativo.letra()));
+            }
         } else {
-            r.falha("slot", format_args!("slot ativo {}, tryboot={tb}, bootargs '{}'", ativo.letra(), ba.as_str()));
+            r.falha("slot", format_args!("slot ativo {} (esperava {}), bootargs com o slot esperado: {tem}, tryboot={tb}, bootargs '{}'", ativo.letra(), outro.letra(), ba.as_str()));
         }
         if inst == pacote {
             r.ok("pacote_instalado", format_args!("/pacote.txt = #{pacote}"));
@@ -1790,8 +1823,10 @@ fn real(dir: &str, marca: &str, o: &Opts) {
             r.falha("voltou", format_args!("ultimo.txt nao registra VOLTOU: '{}'", ult.trim()));
         }
     }
-    ulib::fs::remove(est.as_str());
-    let veredito = if r.falha > 0 { "FALHA" } else { "OK" };
+    let veredito = if r.falha > 0 { "FALHA" } else if parcial { "PARCIAL" } else { "OK" };
+    if !parcial {
+        ulib::fs::remove(est.as_str()); // PARCIAL guarda o estado para a conferencia do 2o boot
+    }
     fecha_teste(dir, NOME, &r, veredito, 0);
 }
 
@@ -1851,6 +1886,7 @@ fn hash_medida(dir: &str) {
     let mut copia_ok = false;
     for k in 0..2 {
         ulib::fs::remove(TMP);
+        prog(format_args!("copia {k} FAT -> /dados: INICIANDO (se esta for a ultima linha do diario, a copia travou ou o app foi interrompido aqui)"));
         let t0 = ulib::uptime_ms();
         let ok = ulib::fs::copy(KERNEL, TMP);
         let d = ulib::uptime_ms() - t0;
@@ -2101,7 +2137,7 @@ fn main() {
         ab_boot(&o);
         return;
     }
-    if cmd == "instalar" {
+    if matches!(cmd, "install" | "instalar") {
         if let Err(e) = instalar(&o) {
             println!("FALHA update: {e}");
             guarda_ultimo(&o, "FALHA update: ", e);
@@ -2111,7 +2147,7 @@ fn main() {
     }
     if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
-        println!("     update instalar [stage=/dados/update]   aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
+        println!("     update install [stage=/dados/update]   (apelido: instalar) aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
         println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
         ulib::exit(2);

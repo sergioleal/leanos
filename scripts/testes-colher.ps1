@@ -51,6 +51,18 @@ $pasta = Join-Path $Destino $stamp
 if (Test-Path -LiteralPath $pasta) { Falha "ja existe $pasta (rode de novo em um segundo)" }
 New-Item -ItemType Directory -Force $pasta | Out-Null
 Copy-Item -Path (Join-Path $fonte '*') -Destination $pasta -Recurse -Force
+# Diario do update (so no cartao real): /dados/update fica FORA de \testes; traz o diario acumulado, os .log dos testes, os estados
+# real-*.txt e ultimo.txt para <colheita>\update_dados\ (arquivos pequenos, so leitura).
+if (-not $Origem) {
+    $du = "${letra}:\update"
+    if (Test-Path -LiteralPath $du) {
+        $dd = Join-Path $pasta 'update_dados'
+        New-Item -ItemType Directory -Force $dd | Out-Null
+        foreach ($f in @(Get-ChildItem -LiteralPath $du -File | Where-Object { $_.Name -in @('progresso-acum.txt', 'ultimo.txt') -or $_.Extension -eq '.log' -or $_.Name -like 'real-*.txt' })) {
+            if ($f.Length -le 1MB) { Copy-Item -LiteralPath $f.FullName -Destination $dd -Force }
+        }
+    }
+}
 $arquivos = @(Get-ChildItem -LiteralPath $pasta -Recurse -File)
 if ($arquivos.Count -eq 0) { Falha "a pasta \testes de $rotulo esta vazia: nada a colher" }
 
