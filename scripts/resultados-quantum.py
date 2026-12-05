@@ -262,6 +262,9 @@ def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", dur
                 "quadros_por_chamada": qpc,
                 "estado_do_rig": l.strip().split("=> ")[-1],
                 **({"traco_p50_us": tr[0], "late_jumps": tr[1]} if reps and tr else {}),
+                # correcoes de 2026-12-05 (usuario): p99 de ~37 cliques e o proprio maximo; so vale como indicador com N >= 100
+                **({"cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+                    "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"} if reps else {}),
             })
         for modo, v in prev.items():
             out.append({"id": f"{pacote:04d}-{prefixo}-{hz // 1000}-{abertura + '-' if abertura else ''}{'s1' if modo == 'fixo' else 's2'}-criterio", "pacote": pacote,

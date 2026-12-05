@@ -34,10 +34,36 @@ As respostas às 10 questões da seção 11 estão em [ORCAMENTO_TEMPORAL_DSP.md
   - acima em 13 (+125 µs).
   - Mediana S2 − S1 = −125 µs; média −69 µs.
 - **Dado: o teto de carga é o mesmo nos dois modos.** O último ponto válido é 123 µs/mf nas 3 aberturas, nos dois modos. A 124 µs/mf os dois perdem quadros (S1 0,59%, S2 0,01%).
-- **Veredito pré-registrado (p50, 3 passos por ponto):** S2 dominante nos limites 1250, 1375, 1500, 1625 e 2000 µs. **Indeciso em 1750 µs:** na c2a, S1 123 contra S2 122 µs/mf, 1 ponto da grade.
+- **Veredito pré-registrado (regra: cada um dos 3 passos válido e com p50 ≤ L + 5 µs):** S2 dominante nos limites 1250, 1375, 1500, 1625 e 2000 µs. **Indeciso em 1750 µs:** na c2a, S1 123 contra S2 122 µs/mf, 1 ponto da grade. Pela mediana dos 3 passos (leitura alternativa, ver as correções abaixo), 1750 µs vira empate (S2 ≥ S1).
 - **Leitura (hipótese H1′, abaixo):** o S2 tira a espera inicial sempre. Ela chega à latência total em cerca de metade dos pares. Na outra metade, o quadro do S2 espera o mesmo pacote OUT que o S1 usaria.
   - O ganho de orçamento só aparece nos limites apertados, onde o S1 muda de patamar antes.
   - No teto (123 µs/mf) não há ganho.
+
+**Correções de 2026-12-05 (pedido do usuário, antes de o AutoConfig usar este relatório):**
+1. **48 + 59 = 107, não 108** (classe: resultado medido; erro de apresentação). São dois critérios diferentes:
+   - **cadeia** (clique medido no aparelho): S2 menor em 57, igual em 38, maior em 13 = 108;
+   - **host** ([T10−T1] p50, inferido pelo traço): S1 maior em 48, igual em 59, **S2 maior em 1** = 108.
+   - A célula que faltava: c2a, 123 µs/mf, repetição 1. Host S1 503 × S2 627 µs; cadeia S1 1750 × S2 1874 µs.
+   - O cruzamento dos dois critérios está na tabela "cadeia × host" da seção de pares.
+2. **Fusão separada do pacote natural N+1** (classe: resultado medido + limitação experimental). Ver a tabela de blocos.
+   - O traço não registra o tamanho nem o limite de cada pacote IN.
+   - O S2 executa blocos menores que 24 (92% sem carga), então uma chamada não coincide com um pacote.
+   - Separação possível:
+     - n = 25: ambíguo (pacote natural de 25 quadros, ou dois pedaços);
+     - n ≥ 26: abrange ≥ 2 pacotes IN, supondo pacote IN ≤ 25 quadros. A suposição se apoia no S2 sem carga: n máximo 25 em 1,12 milhão de blocos;
+     - n ≥ 48: ≥ 2 microquadros de áudio inteiros.
+3. **Critério do limite de 1250 µs no S2 da c2a** (classe: limitação experimental, regra ambígua nos textos).
+   - A regra pré-registrada no `teste.sh` é "os 3 passos válidos e **cada** p50 ≤ L + 5 µs" (inclusiva, com +5 µs de tolerância; usa p50, não máximo).
+   - Valor que decidiu: c2a, S2, carga 0, repetição 3, p50 = 1500 µs (as outras duas: 1250 e 1250).
+   - O texto de leitura (ORCAMENTO, "na mediana dos 3 passos") e o rótulo "mediana" das tabelas contradizem essa regra. As tabelas seguem a regra pré-registrada.
+   - Pela mediana, a c2a S2 atende 1250 µs com carga 0: mediana exatamente 1250 = **limite exato**.
+   - As 12 células em que as duas regras diferem estão listadas na seção por abertura.
+4. **p99 com 37 cliques por passo é EXPLORATÓRIO** (classe: limitação experimental). O p99 de 37 cliques é o próprio máximo.
+   - N mínimo para o percentil não ser o máximo: p99 com N ≥ 100; p99,9 com N ≥ 1000.
+   - Para uma estimativa estável (~10 observações na cauda): p99 com N ≥ 1000; p99,9 com N ≥ 10 000.
+5. **Integridade por pacote: ainda NÃO instrumentada** (classe: limitação experimental). Não há contadores de pacotes IN esperados × recebidos × submetidos ao OUT, nem de duplicados ou inseridos.
+   - Ausência de cliques perdidos e sequência/bit a bit OK não bastam para escolher configuração.
+   - A instrumentação entra no desenho do AutoConfig.
 
 **O que rodou:**
 - Pacote #0189, commit a80c9c8, 2026-12-04.
@@ -75,14 +101,14 @@ As respostas às 10 questões da seção 11 estão em [ORCAMENTO_TEMPORAL_DSP.md
 - **LATE_JUMPS = 0 nos 282 passos, mas o contador é vazio por construção com guarda 0 (P4):** não prova ausência de atraso. O contador que conta (LATE_DONE) só sai no diag do kernel.
 - Fila mínima do tardio: 0 pacotes em cerca de 1 de cada 2 passos.
 - A sequência e o bit a bit cobrem a saída da cadeia. Não há contagem de duplicação ou inserção por pacote nem de amostras em fila no fim do passo. Ausência de cliques perdidos não prova integridade integral.
-- **p99 = máximo por passo:** com 37 cliques por passo, o p99 do passo é o próprio máximo. O p99 dos 3 passos juntos (N = 111) não sai dos resumos. Ele fica entre o 2º maior e o maior dos 3 máximos.
+- **p99 EXPLORATÓRIO = máximo por passo:** com 37 cliques por passo, o p99 do passo é o próprio máximo (p99 só vale como indicador com N ≥ 100; p99,9 com N ≥ 1000). O p99 dos 3 passos juntos (N = 111) não sai dos resumos. Ele fica entre o 2º maior e o maior dos 3 máximos.
 - [T3−T2], [T10−T1] e as fases do microquadro são inferidos pelo traço do host. Não são latência medida na ponta; a cadeia é.
 
 ### Curvas por carga (C2, 3 aberturas × 3 repetições = 9 passos por modo e carga)
 
-Cadeia medida no aparelho, µs. p50 = mediana das 9 p50 de passo. p99 e máx = o maior entre os 9 passos. Jitter = pior jitter dentro do patamar. LATE_JUMPS = 0 em todos (vazio por construção).
+Cadeia medida no aparelho, µs. p50 = mediana das 9 p50 de passo. p99 (EXPLORATÓRIO: 37 cliques por passo, é o próprio máximo) e máx = o maior entre os 9 passos. Jitter = pior jitter dentro do patamar. LATE_JUMPS = 0 em todos (vazio por construção).
 
-| carga (µs/mf) | S1 p50 | S1 p99 | S1 máx | S1 jitter | S2 p50 | S2 p99 | S2 máx | S2 jitter | válidos S1 · S2 |
+| carga (µs/mf) | S1 p50 | S1 p99 (expl.) | S1 máx | S1 jitter | S2 p50 | S2 p99 (expl.) | S2 máx | S2 jitter | válidos S1 · S2 |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 1375 | 1876 | 1876 | 6 | 1251 | 1750 | 1750 | 3 | 9/9 · 9/9 |
 | 20 | 1499 | 1751 | 1751 | 2 | 1375 | 1750 | 1750 | 2 | 9/9 · 9/9 |
@@ -122,7 +148,7 @@ Cadeia medida no aparelho, µs. p50 = mediana das 9 p50 de passo. p99 e máx = o
 
 ### Por abertura (indicadores da seção 8)
 
-Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem o critério, para todas as cargas menores também (envelope). Tolerância +5 µs. "—" = não atendido nem na carga 0 (diferente de orçamento 0). Formato S1/S2.
+Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e **cada um** atende o critério (regra pré-registrada), para todas as cargas menores também (envelope). Tolerância +5 µs, limite inclusivo. "—" = não atendido nem na carga 0 (diferente de orçamento 0). Formato S1/S2.
 
 | indicador | c2a | c2b | c2c |
 |---|---|---|---|
@@ -142,6 +168,13 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
 | sem violação de chamada curta (critério antigo) | 123/123 | 123/115 | 123/110 |
 
 - **C1** (1 abertura, 1 passo por ponto, cargas em µs de espera por chamada): latência sem carga S1 1499, S2 1500 µs. p50 ≤ 1500: S1 40, S2 60. p50 ≤ 1625: S1 120, S2 120. Sem perdas: S1 120, S2 ≥ 124 (topo da grade, limite inferior). A Lab converte para µs/mf pelas chamadas por microquadro (S2: 110,4 e 122,7).
+- **Regra dos 3 passos × mediana dos 3 passos** (p50 ≤ L + 5 µs). As 12 células que mudam (S1/S2; regra pré-registrada → mediana):
+  - 1250 µs: c2a S2 — → 0 (limite exato: mediana 1250);
+  - 1375 µs: c2a S1 — → 0; c2a S2 — → 80; c2b S2 — → 0; c2c S2 80 → 120;
+  - 1500 µs: c2b S2 — → 20; c2c S1 100 → 110; c2c S2 120 → 122;
+  - 1625 µs: c2a S2 122 → 123;
+  - 1750 µs: c2a S2 122 → 123; c2b S1 100 → 122; c2b S2 120 → 122.
+  - Pela mediana, o veredito em 1750 µs passa de indeciso para S2 ≥ S1 nas 3 aberturas. Nos outros limites, não muda.
 - **p99 agrupado:** N insuficiente nos resumos (ver limitações). A Lab também marca "N insuficiente".
 - **Cruzamento com a Lab:** as capacidades por limite (mediana e todas as observações), H5, H6 e os vereditos batem com `lab/data/derived/rel_lcpc1b_rig_lcpc1b/resultado.json`. A Lab não lista 1625 µs nos vereditos (variantes A e B usam 1250/1375/1500/1750/2000).
 
@@ -153,7 +186,18 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
 | 60–100 | 27 | 2 | −250: 3, −125: 8, 0: 13, +125: 3 |
 | 110–120 | 36 | 29 | −250: 6, −125: 16, 0: 12, +125: 2 |
 | 122–123 | 18 | 5 (e −125 em 1) | −125: 4, 0: 7, +125: 7 |
-| **todas** | **108** | **48 (igual em 59, −125 em 1)** | **−375: 1, −250: 14, −125: 42, 0: 38, +125: 13** |
+| **todas** | **108** | **48 (igual em 59; S2 maior em 1: c2a 123 r1)** | **−375: 1, −250: 14, −125: 42, 0: 38, +125: 13** |
+
+**Cadeia × host nos 108 pares** (S2 − S1, µs; os dois critérios não são o mesmo):
+
+| cadeia S2 − S1 | host −125 | host 0 | host +125 | total |
+|---|---|---|---|---|
+| −375 | 1 | 0 | 0 | 1 |
+| −250 | 10 | 4 | 0 | 14 |
+| −125 | 21 | 21 | 0 | 42 |
+| 0 | 14 | 24 | 0 | 38 |
+| +125 | 2 | 10 | 1 | 13 |
+| **total** | **48** | **59** | **1** | **108** |
 
 | abertura | pares | host S1 − S2 = +125 µs | cadeia S2 − S1 (µs: pares) |
 |---|---|---|---|
@@ -189,12 +233,17 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
   - S2 a 123: p99,9 = 246 µs (blocos fundidos).
 - **Blocos do S2** (quadros por chamada, soma das 9 por carga):
 
-| carga (µs/mf) | chamadas por microquadro | blocos com n < 24 | blocos com n > 24 |
-|---|---|---|---|
-| ≤ 100 | ~1,86 | ~92,6% | 0% |
-| 120 | 1,85 | 91,6% | 0,01% (n máx. 45) |
-| 122 | 1,54 | 70,4% | 0,01% (n máx. 43) |
-| 123 | 0,87 | 0,6% | 28,8% (n máx. 49) |
+| carga (µs/mf) | chamadas por microquadro | n < 24 | n = 24 | n = 25 (ambíguo: pacote natural ou 2 pedaços) | n 26–47 (≥ 2 pacotes IN) | n = 48 (2 microquadros inteiros) | n ≥ 49 | n máx. |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1,86 | 92,45% | 7,54% | 0,003% (34 blocos) | 0% | 0% | 0% | 25 |
+| 100 | 1,86 | 92,65% | 7,35% | 0,003% | 0,002% | 0% | 0% | 42 |
+| 120 | 1,85 | 91,64% | 8,35% | 0,003% | 0,004% | 0% | 0% | 45 |
+| 122 | 1,54 | 70,35% | 29,65% | 0,005% | 0,005% | 0% | 0% | 43 |
+| 123 | 0,87 | 0,63% | 70,55% | 0,91% | 26,39% | 1,53% | 0,001% | 49 |
+
+- No S1, n = 24 em 100% das chamadas em todas as cargas.
+- Fusão efetiva (≥ 2 pacotes IN) a 123 µs/mf: 27,9% (n ≥ 26). O "28,8% com n > 24" de antes somava os 0,91% ambíguos de n = 25.
+- Limitação: o traço não registra o tamanho dos pacotes IN. A separação supõe pacote IN ≤ 25 quadros.
 
 - A 124 µs/mf, o host do S2 fica em 6250 µs e a cadeia em ~9000 µs.
 
@@ -220,7 +269,7 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
   - Contra: na faixa 0–40 também ocorre (15 de 27). A dependência da carga existe, mas não é exclusiva.
   - Refutaria: frequência de host igual sem relação com a carga. Não é o que se vê: 110–120 tem 7 de 36.
 - **H11 (nova, fronteira): a 123 µs/mf, o S2 funde blocos (n até 49) e perde a vantagem de latência.**
-  - Sustenta: n > 24 em 28,8% dos blocos; host 500 µs em 8 de 9 passos, igual ao S1; cadeia S2 − S1 = +125 µs em 7 de 18 pares a 122–123.
+  - Sustenta: n > 24 em 28,8% dos blocos (fusão efetiva, n ≥ 26: 27,9%); host 500 µs em 8 de 9 passos, igual ao S1; cadeia S2 − S1 = +125 µs em 7 de 18 pares a 122–123.
   - A 123 µs/mf, a fração com n > 24 fica entre 27,7% e 30,8% em todos os 9 passos. A tabela por passo é da Lab: `lab/data/derived/blocos_0189_rig_lcpc1b.csv`, e bate com estes números.
   - Contra (Lab): o único passo do S2 com host 627 µs (c2a r1) tem 27,9% de fusão, a mesma faixa dos passos com 502 µs. A fusão sozinha não explica o patamar do host.
   - Refutaria: um passo a 123 µs/mf com n > 24 abaixo de 5% e host 502 µs.

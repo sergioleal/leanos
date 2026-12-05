@@ -22745,7 +22745,9 @@
         "T10-T8": 248,
         "T10-T1": 1002
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-0-r1",
@@ -22800,7 +22802,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-0-r1",
@@ -22855,7 +22859,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-20-r1",
@@ -22910,7 +22916,9 @@
         "T10-T8": 105,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-20-r1",
@@ -22965,7 +22973,9 @@
         "T10-T8": 105,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-40-r1",
@@ -23020,7 +23030,9 @@
         "T10-T8": 85,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-40-r1",
@@ -23075,7 +23087,9 @@
         "T10-T8": 85,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-60-r1",
@@ -23130,7 +23144,9 @@
         "T10-T8": 80,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-60-r1",
@@ -23185,7 +23201,9 @@
         "T10-T8": 65,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-80-r1",
@@ -23240,7 +23258,9 @@
         "T10-T8": 45,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-80-r1",
@@ -23295,7 +23315,9 @@
         "T10-T8": 170,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-100-r1",
@@ -23350,7 +23372,9 @@
         "T10-T8": 150,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-100-r1",
@@ -23405,7 +23429,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-110-r1",
@@ -23460,7 +23486,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-110-r1",
@@ -23515,7 +23543,9 @@
         "T10-T8": 196,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-115-r1",
@@ -23570,7 +23600,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-115-r1",
@@ -23625,7 +23657,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-118-r1",
@@ -23680,7 +23714,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-118-r1",
@@ -23735,7 +23771,9 @@
         "T10-T8": 192,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-120-r1",
@@ -23790,7 +23828,9 @@
         "T10-T8": 248,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-120-r1",
@@ -23845,7 +23885,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-122-r1",
@@ -23900,7 +23942,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-122-r1",
@@ -23955,7 +23999,9 @@
         "T10-T8": 165,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-123-r1",
@@ -24010,7 +24056,9 @@
         "T10-T8": 248,
         "T10-T1": 627
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-123-r1",
@@ -24065,7 +24113,9 @@
         "T10-T8": 123,
         "T10-T1": 503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-124-r1",
@@ -24120,7 +24170,9 @@
         "T10-T8": 85,
         "T10-T1": 17503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-124-r1",
@@ -24175,7 +24227,9 @@
         "T10-T8": 124,
         "T10-T1": 6252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-125-r1",
@@ -24230,7 +24284,9 @@
         "T10-T8": 77,
         "T10-T1": 26253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-125-r1",
@@ -24285,7 +24341,9 @@
         "T10-T8": 74,
         "T10-T1": 38879
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-126-r1",
@@ -24340,7 +24398,9 @@
         "T10-T8": 84,
         "T10-T1": 59130
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-126-r1",
@@ -24395,7 +24455,9 @@
         "T10-T8": 74,
         "T10-T1": 46504
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-126-r2",
@@ -24450,7 +24512,9 @@
         "T10-T8": 76,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-126-r2",
@@ -24505,7 +24569,9 @@
         "T10-T8": 84,
         "T10-T1": 59130
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-125-r2",
@@ -24560,7 +24626,9 @@
         "T10-T8": 72,
         "T10-T1": 38754
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-125-r2",
@@ -24615,7 +24683,9 @@
         "T10-T8": 76,
         "T10-T1": 26253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-124-r2",
@@ -24670,7 +24740,9 @@
         "T10-T8": 124,
         "T10-T1": 6252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-124-r2",
@@ -24725,7 +24797,9 @@
         "T10-T8": 85,
         "T10-T1": 17503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-123-r2",
@@ -24780,7 +24854,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-123-r2",
@@ -24835,7 +24911,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-122-r2",
@@ -24890,7 +24968,9 @@
         "T10-T8": 124,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-122-r2",
@@ -24945,7 +25025,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-120-r2",
@@ -25000,7 +25082,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-120-r2",
@@ -25055,7 +25139,9 @@
         "T10-T8": 248,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-118-r2",
@@ -25110,7 +25196,9 @@
         "T10-T8": 152,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-118-r2",
@@ -25165,7 +25253,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-115-r2",
@@ -25220,7 +25310,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-115-r2",
@@ -25275,7 +25367,9 @@
         "T10-T8": 223,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-110-r2",
@@ -25330,7 +25424,9 @@
         "T10-T8": 167,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-110-r2",
@@ -25385,7 +25481,9 @@
         "T10-T8": 123,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-100-r2",
@@ -25440,7 +25538,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-100-r2",
@@ -25495,7 +25595,9 @@
         "T10-T8": 150,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-80-r2",
@@ -25550,7 +25652,9 @@
         "T10-T8": 201,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-80-r2",
@@ -25605,7 +25709,9 @@
         "T10-T8": 46,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-60-r2",
@@ -25660,7 +25766,9 @@
         "T10-T8": 66,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-60-r2",
@@ -25715,7 +25823,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-40-r2",
@@ -25770,7 +25880,9 @@
         "T10-T8": 211,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-40-r2",
@@ -25825,7 +25937,9 @@
         "T10-T8": 86,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-20-r2",
@@ -25880,7 +25994,9 @@
         "T10-T8": 106,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-20-r2",
@@ -25935,7 +26051,9 @@
         "T10-T8": 229,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-0-r2",
@@ -25990,7 +26108,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-0-r2",
@@ -26045,7 +26165,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-0-r3",
@@ -26100,7 +26222,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-0-r3",
@@ -26155,7 +26279,9 @@
         "T10-T8": 248,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-20-r3",
@@ -26210,7 +26336,9 @@
         "T10-T8": 230,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-20-r3",
@@ -26265,7 +26393,9 @@
         "T10-T8": 106,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-40-r3",
@@ -26320,7 +26450,9 @@
         "T10-T8": 86,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-40-r3",
@@ -26375,7 +26507,9 @@
         "T10-T8": 210,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-60-r3",
@@ -26430,7 +26564,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-60-r3",
@@ -26485,7 +26621,9 @@
         "T10-T8": 66,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-80-r3",
@@ -26540,7 +26678,9 @@
         "T10-T8": 46,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-80-r3",
@@ -26595,7 +26735,9 @@
         "T10-T8": 170,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-100-r3",
@@ -26650,7 +26792,9 @@
         "T10-T8": 201,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-100-r3",
@@ -26705,7 +26849,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-110-r3",
@@ -26760,7 +26906,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-110-r3",
@@ -26815,7 +26963,9 @@
         "T10-T8": 159,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-115-r3",
@@ -26870,7 +27020,9 @@
         "T10-T8": 223,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-115-r3",
@@ -26925,7 +27077,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-118-r3",
@@ -26980,7 +27134,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-118-r3",
@@ -27035,7 +27191,9 @@
         "T10-T8": 177,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-120-r3",
@@ -27090,7 +27248,9 @@
         "T10-T8": 222,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-120-r3",
@@ -27145,7 +27305,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-122-r3",
@@ -27200,7 +27362,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-122-r3",
@@ -27255,7 +27419,9 @@
         "T10-T8": 164,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-123-r3",
@@ -27310,7 +27476,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-123-r3",
@@ -27365,7 +27533,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-124-r3",
@@ -27420,7 +27590,9 @@
         "T10-T8": 85,
         "T10-T1": 17628
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-124-r3",
@@ -27475,7 +27647,9 @@
         "T10-T8": 127,
         "T10-T1": 6252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-125-r3",
@@ -27530,7 +27704,9 @@
         "T10-T8": 77,
         "T10-T1": 26129
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-125-r3",
@@ -27585,7 +27761,9 @@
         "T10-T8": 80,
         "T10-T1": 38754
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s1-126-r3",
@@ -27640,7 +27818,9 @@
         "T10-T8": 84,
         "T10-T1": 59130
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2a-s2-126-r3",
@@ -27695,7 +27875,9 @@
         "T10-T8": 74,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-0-aq",
@@ -27750,7 +27932,9 @@
         "T10-T8": 248,
         "T10-T1": 1002
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-0-r1",
@@ -27805,7 +27989,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-0-r1",
@@ -27860,7 +28046,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-20-r1",
@@ -27915,7 +28103,9 @@
         "T10-T8": 105,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-20-r1",
@@ -27970,7 +28160,9 @@
         "T10-T8": 105,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-40-r1",
@@ -28025,7 +28217,9 @@
         "T10-T8": 85,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-40-r1",
@@ -28080,7 +28274,9 @@
         "T10-T8": 86,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-60-r1",
@@ -28135,7 +28331,9 @@
         "T10-T8": 81,
         "T10-T1": 128
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-60-r1",
@@ -28190,7 +28388,9 @@
         "T10-T8": 66,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-80-r1",
@@ -28245,7 +28445,9 @@
         "T10-T8": 46,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-80-r1",
@@ -28300,7 +28502,9 @@
         "T10-T8": 225,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-100-r1",
@@ -28355,7 +28559,9 @@
         "T10-T8": 226,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-100-r1",
@@ -28410,7 +28616,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-110-r1",
@@ -28465,7 +28673,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-110-r1",
@@ -28520,7 +28730,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-115-r1",
@@ -28575,7 +28787,9 @@
         "T10-T8": 223,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-115-r1",
@@ -28630,7 +28844,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-118-r1",
@@ -28685,7 +28901,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-118-r1",
@@ -28740,7 +28958,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-120-r1",
@@ -28795,7 +29015,9 @@
         "T10-T8": 222,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-120-r1",
@@ -28850,7 +29072,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-122-r1",
@@ -28905,7 +29129,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-122-r1",
@@ -28960,7 +29186,9 @@
         "T10-T8": 248,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-123-r1",
@@ -29015,7 +29243,9 @@
         "T10-T8": 248,
         "T10-T1": 503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-123-r1",
@@ -29070,7 +29300,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-124-r1",
@@ -29125,7 +29357,9 @@
         "T10-T8": 85,
         "T10-T1": 17503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-124-r1",
@@ -29180,7 +29414,9 @@
         "T10-T8": 124,
         "T10-T1": 6252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-125-r1",
@@ -29235,7 +29471,9 @@
         "T10-T8": 78,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-125-r1",
@@ -29290,7 +29528,9 @@
         "T10-T8": 94,
         "T10-T1": 38630
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-126-r1",
@@ -29345,7 +29585,9 @@
         "T10-T8": 84,
         "T10-T1": 59131
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-126-r1",
@@ -29400,7 +29642,9 @@
         "T10-T8": 75,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-126-r2",
@@ -29455,7 +29699,9 @@
         "T10-T8": 75,
         "T10-T1": 46628
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-126-r2",
@@ -29510,7 +29756,9 @@
         "T10-T8": 84,
         "T10-T1": 58882
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-125-r2",
@@ -29565,7 +29813,9 @@
         "T10-T8": 94,
         "T10-T1": 38880
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-125-r2",
@@ -29620,7 +29870,9 @@
         "T10-T8": 77,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-124-r2",
@@ -29675,7 +29927,9 @@
         "T10-T8": 124,
         "T10-T1": 6253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-124-r2",
@@ -29730,7 +29984,9 @@
         "T10-T8": 84,
         "T10-T1": 17380
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-123-r2",
@@ -29785,7 +30041,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-123-r2",
@@ -29840,7 +30098,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-122-r2",
@@ -29895,7 +30155,9 @@
         "T10-T8": 248,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-122-r2",
@@ -29950,7 +30212,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-120-r2",
@@ -30005,7 +30269,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-120-r2",
@@ -30060,7 +30326,9 @@
         "T10-T8": 221,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-118-r2",
@@ -30115,7 +30383,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-118-r2",
@@ -30170,7 +30440,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-115-r2",
@@ -30225,7 +30497,9 @@
         "T10-T8": 123,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-115-r2",
@@ -30280,7 +30554,9 @@
         "T10-T8": 124,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-110-r2",
@@ -30335,7 +30611,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-110-r2",
@@ -30390,7 +30668,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-100-r2",
@@ -30445,7 +30725,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-100-r2",
@@ -30500,7 +30782,9 @@
         "T10-T8": 184,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-80-r2",
@@ -30555,7 +30839,9 @@
         "T10-T8": 201,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-80-r2",
@@ -30610,7 +30896,9 @@
         "T10-T8": 46,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-60-r2",
@@ -30665,7 +30953,9 @@
         "T10-T8": 66,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-60-r2",
@@ -30720,7 +31010,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-40-r2",
@@ -30775,7 +31067,9 @@
         "T10-T8": 211,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-40-r2",
@@ -30830,7 +31124,9 @@
         "T10-T8": 86,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-20-r2",
@@ -30885,7 +31181,9 @@
         "T10-T8": 106,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-20-r2",
@@ -30940,7 +31238,9 @@
         "T10-T8": 229,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-0-r2",
@@ -30995,7 +31295,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-0-r2",
@@ -31050,7 +31352,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-0-r3",
@@ -31105,7 +31409,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-0-r3",
@@ -31160,7 +31466,9 @@
         "T10-T8": 248,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-20-r3",
@@ -31215,7 +31523,9 @@
         "T10-T8": 229,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-20-r3",
@@ -31270,7 +31580,9 @@
         "T10-T8": 105,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-40-r3",
@@ -31325,7 +31637,9 @@
         "T10-T8": 86,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-40-r3",
@@ -31380,7 +31694,9 @@
         "T10-T8": 210,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-60-r3",
@@ -31435,7 +31751,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-60-r3",
@@ -31490,7 +31808,9 @@
         "T10-T8": 66,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-80-r3",
@@ -31545,7 +31865,9 @@
         "T10-T8": 46,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-80-r3",
@@ -31600,7 +31922,9 @@
         "T10-T8": 211,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-100-r3",
@@ -31655,7 +31979,9 @@
         "T10-T8": 177,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-100-r3",
@@ -31710,7 +32036,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-110-r3",
@@ -31765,7 +32093,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-110-r3",
@@ -31820,7 +32150,9 @@
         "T10-T8": 173,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-115-r3",
@@ -31875,7 +32207,9 @@
         "T10-T8": 194,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-115-r3",
@@ -31930,7 +32264,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-118-r3",
@@ -31985,7 +32321,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-118-r3",
@@ -32040,7 +32378,9 @@
         "T10-T8": 162,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-120-r3",
@@ -32095,7 +32435,9 @@
         "T10-T8": 150,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-120-r3",
@@ -32150,7 +32492,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-122-r3",
@@ -32205,7 +32549,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-122-r3",
@@ -32260,7 +32606,9 @@
         "T10-T8": 124,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-123-r3",
@@ -32315,7 +32663,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-123-r3",
@@ -32370,7 +32720,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-124-r3",
@@ -32425,7 +32777,9 @@
         "T10-T8": 85,
         "T10-T1": 17504
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-124-r3",
@@ -32480,7 +32834,9 @@
         "T10-T8": 128,
         "T10-T1": 6253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-125-r3",
@@ -32535,7 +32891,9 @@
         "T10-T8": 77,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-125-r3",
@@ -32590,7 +32948,9 @@
         "T10-T8": 93,
         "T10-T1": 38630
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s1-126-r3",
@@ -32645,7 +33005,9 @@
         "T10-T8": 84,
         "T10-T1": 59006
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2b-s2-126-r3",
@@ -32700,7 +33062,9 @@
         "T10-T8": 74,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-0-aq",
@@ -32755,7 +33119,9 @@
         "T10-T8": 248,
         "T10-T1": 1127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-0-r1",
@@ -32810,7 +33176,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-0-r1",
@@ -32865,7 +33233,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-20-r1",
@@ -32920,7 +33290,9 @@
         "T10-T8": 122,
         "T10-T1": 128
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-20-r1",
@@ -32975,7 +33347,9 @@
         "T10-T8": 106,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-40-r1",
@@ -33030,7 +33404,9 @@
         "T10-T8": 86,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-40-r1",
@@ -33085,7 +33461,9 @@
         "T10-T8": 211,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-60-r1",
@@ -33140,7 +33518,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-60-r1",
@@ -33195,7 +33575,9 @@
         "T10-T8": 66,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-80-r1",
@@ -33250,7 +33632,9 @@
         "T10-T8": 46,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-80-r1",
@@ -33305,7 +33689,9 @@
         "T10-T8": 170,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-100-r1",
@@ -33360,7 +33746,9 @@
         "T10-T8": 151,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-100-r1",
@@ -33415,7 +33803,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-110-r1",
@@ -33470,7 +33860,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-110-r1",
@@ -33525,7 +33917,9 @@
         "T10-T8": 224,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-115-r1",
@@ -33580,7 +33974,9 @@
         "T10-T8": 124,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-115-r1",
@@ -33635,7 +34031,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-118-r1",
@@ -33690,7 +34088,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-118-r1",
@@ -33745,7 +34145,9 @@
         "T10-T8": 223,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-120-r1",
@@ -33800,7 +34202,9 @@
         "T10-T8": 161,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-120-r1",
@@ -33855,7 +34259,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-122-r1",
@@ -33910,7 +34316,9 @@
         "T10-T8": 123,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-122-r1",
@@ -33965,7 +34373,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-123-r1",
@@ -34020,7 +34430,9 @@
         "T10-T8": 221,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-123-r1",
@@ -34075,7 +34487,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-124-r1",
@@ -34130,7 +34544,9 @@
         "T10-T8": 85,
         "T10-T1": 17503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-124-r1",
@@ -34185,7 +34601,9 @@
         "T10-T8": 124,
         "T10-T1": 6253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-125-r1",
@@ -34240,7 +34658,9 @@
         "T10-T8": 77,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-125-r1",
@@ -34295,7 +34715,9 @@
         "T10-T8": 96,
         "T10-T1": 38754
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-126-r1",
@@ -34350,7 +34772,9 @@
         "T10-T8": 84,
         "T10-T1": 59006
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-126-r1",
@@ -34405,7 +34829,9 @@
         "T10-T8": 76,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-126-r2",
@@ -34460,7 +34886,9 @@
         "T10-T8": 73,
         "T10-T1": 46629
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-126-r2",
@@ -34515,7 +34943,9 @@
         "T10-T8": 84,
         "T10-T1": 59006
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-125-r2",
@@ -34570,7 +35000,9 @@
         "T10-T8": 74,
         "T10-T1": 39004
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-125-r2",
@@ -34625,7 +35057,9 @@
         "T10-T8": 77,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-124-r2",
@@ -34680,7 +35114,9 @@
         "T10-T8": 142,
         "T10-T1": 6252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-124-r2",
@@ -34735,7 +35171,9 @@
         "T10-T8": 86,
         "T10-T1": 17628
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-123-r2",
@@ -34790,7 +35228,9 @@
         "T10-T8": 123,
         "T10-T1": 503
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-123-r2",
@@ -34845,7 +35285,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-122-r2",
@@ -34900,7 +35342,9 @@
         "T10-T8": 248,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-122-r2",
@@ -34955,7 +35399,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-120-r2",
@@ -35010,7 +35456,9 @@
         "T10-T8": 123,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-120-r2",
@@ -35065,7 +35513,9 @@
         "T10-T8": 191,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-118-r2",
@@ -35120,7 +35570,9 @@
         "T10-T8": 222,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-118-r2",
@@ -35175,7 +35627,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-115-r2",
@@ -35230,7 +35684,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-115-r2",
@@ -35285,7 +35741,9 @@
         "T10-T8": 213,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-110-r2",
@@ -35340,7 +35798,9 @@
         "T10-T8": 124,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-110-r2",
@@ -35395,7 +35855,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-100-r2",
@@ -35450,7 +35912,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-100-r2",
@@ -35505,7 +35969,9 @@
         "T10-T8": 150,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-80-r2",
@@ -35560,7 +36026,9 @@
         "T10-T8": 208,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-80-r2",
@@ -35615,7 +36083,9 @@
         "T10-T8": 46,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-60-r2",
@@ -35670,7 +36140,9 @@
         "T10-T8": 66,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-60-r2",
@@ -35725,7 +36197,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-40-r2",
@@ -35780,7 +36254,9 @@
         "T10-T8": 209,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-40-r2",
@@ -35835,7 +36311,9 @@
         "T10-T8": 86,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-20-r2",
@@ -35890,7 +36368,9 @@
         "T10-T8": 105,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-20-r2",
@@ -35945,7 +36425,9 @@
         "T10-T8": 229,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-0-r2",
@@ -36000,7 +36482,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-0-r2",
@@ -36055,7 +36539,9 @@
         "T10-T8": 123,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-0-r3",
@@ -36110,7 +36596,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-0-r3",
@@ -36165,7 +36653,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-20-r3",
@@ -36220,7 +36710,9 @@
         "T10-T8": 229,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-20-r3",
@@ -36275,7 +36767,9 @@
         "T10-T8": 106,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-40-r3",
@@ -36330,7 +36824,9 @@
         "T10-T8": 86,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-40-r3",
@@ -36385,7 +36881,9 @@
         "T10-T8": 210,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-60-r3",
@@ -36440,7 +36938,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-60-r3",
@@ -36495,7 +36995,9 @@
         "T10-T8": 66,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-80-r3",
@@ -36550,7 +37052,9 @@
         "T10-T8": 46,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-80-r3",
@@ -36605,7 +37109,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-100-r3",
@@ -36660,7 +37166,9 @@
         "T10-T8": 150,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-100-r3",
@@ -36715,7 +37223,9 @@
         "T10-T8": 26,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-110-r3",
@@ -36770,7 +37280,9 @@
         "T10-T8": 124,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-110-r3",
@@ -36825,7 +37337,9 @@
         "T10-T8": 196,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-115-r3",
@@ -36880,7 +37394,9 @@
         "T10-T8": 193,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-115-r3",
@@ -36935,7 +37451,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-118-r3",
@@ -36990,7 +37508,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-118-r3",
@@ -37045,7 +37565,9 @@
         "T10-T8": 124,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-120-r3",
@@ -37100,7 +37622,9 @@
         "T10-T8": 196,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-120-r3",
@@ -37155,7 +37679,9 @@
         "T10-T8": 123,
         "T10-T1": 378
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-122-r3",
@@ -37210,7 +37736,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-122-r3",
@@ -37265,7 +37793,9 @@
         "T10-T8": 124,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-123-r3",
@@ -37320,7 +37850,9 @@
         "T10-T8": 222,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-123-r3",
@@ -37375,7 +37907,9 @@
         "T10-T8": 123,
         "T10-T1": 502
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-124-r3",
@@ -37430,7 +37964,9 @@
         "T10-T8": 85,
         "T10-T1": 17504
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-124-r3",
@@ -37485,7 +38021,9 @@
         "T10-T8": 124,
         "T10-T1": 6253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-125-r3",
@@ -37540,7 +38078,9 @@
         "T10-T8": 77,
         "T10-T1": 26254
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-125-r3",
@@ -37595,7 +38135,9 @@
         "T10-T8": 75,
         "T10-T1": 38630
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-126-r3",
@@ -37650,7 +38192,9 @@
         "T10-T8": 84,
         "T10-T1": 59006
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s2-126-r3",
@@ -37705,7 +38249,9 @@
         "T10-T8": 76,
         "T10-T1": 46505
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c2c-s1-criterio",
@@ -37790,7 +38336,9 @@
         "T10-T8": 248,
         "T10-T1": 1127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-0-r1",
@@ -37845,7 +38393,9 @@
         "T10-T8": 123,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-0-r1",
@@ -37900,7 +38450,9 @@
         "T10-T8": 123,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-20-r1",
@@ -37955,7 +38507,9 @@
         "T10-T8": 105,
         "T10-T1": 127
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-20-r1",
@@ -38010,7 +38564,9 @@
         "T10-T8": 105,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-40-r1",
@@ -38065,7 +38621,9 @@
         "T10-T8": 85,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-40-r1",
@@ -38120,7 +38678,9 @@
         "T10-T8": 86,
         "T10-T1": 128
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-60-r1",
@@ -38175,7 +38735,9 @@
         "T10-T8": 190,
         "T10-T1": 252
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-60-r1",
@@ -38230,7 +38792,9 @@
         "T10-T8": 66,
         "T10-T1": 253
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-120-r1",
@@ -38285,7 +38849,9 @@
         "T10-T8": 123,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-120-r1",
@@ -38340,7 +38906,9 @@
         "T10-T8": 197,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s2-124-r1",
@@ -38395,7 +38963,9 @@
         "T10-T8": 186,
         "T10-T1": 377
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-124-r1",
@@ -38450,7 +39020,9 @@
         "T10-T8": 85,
         "T10-T1": 17504
       },
-      "late_jumps": 0
+      "late_jumps": 0,
+      "cadeia_p99_rotulo": "exploratorio (p99 de 1 passo com menos de 100 cliques = maximo; p99 pede N >= 100, p99,9 N >= 1000)",
+      "integridade_por_pacote": "nao instrumentada (limitacao: sem contadores de pacotes IN esperados x recebidos x submetidos)"
     },
     {
       "id": "0189-lcpc1b-192-c1-s1-criterio",

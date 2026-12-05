@@ -23,7 +23,14 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
 - **Dado:** o S2 não espera para começar o bloco ([T3−T2] p50 = 0 µs em 114 de 114 passos válidos); o S1 espera 125–126 µs (113 de 113).
 - **Dado:** na cadeia medida, 108 pares válidos: S2 abaixo em 57, igual em 38, acima em 13. Mediana −125 µs, média −69 µs.
 - **Dado:** o teto é o mesmo: 123 µs/mf válido e 124 inválido nos dois modos e nas 3 aberturas.
-- **Veredito pré-registrado (p50):** S2 dominante em 1250, 1375, 1500, 1625 e 2000 µs. Indeciso em 1750 µs (c2a: S1 123 × S2 122 µs/mf).
+- **Veredito pré-registrado** (regra: cada um dos 3 passos válido e com p50 ≤ L + 5 µs): S2 dominante em 1250, 1375, 1500, 1625 e 2000 µs. Indeciso em 1750 µs (c2a: S1 123 × S2 122 µs/mf).
+  - Pela mediana dos 3 passos, 1750 µs vira S2 ≥ S1, e a c2a S2 atende 1250 µs no limite exato (mediana 1250).
+  - A regra ambígua e as 12 células que mudam estão nas correções de 2026-12-05 do TAXAS.
+- **Correções de 2026-12-05** (detalhe no TAXAS):
+  - host: S1 maior em 48, igual em 59, S2 maior em 1 (108). É um critério diferente da cadeia (57/38/13);
+  - fusão efetiva (n ≥ 26) a 123 µs/mf: 27,9%, contra 0,91% de n = 25, que é ambíguo;
+  - o p99 de 37 cliques por passo é EXPLORATÓRIO;
+  - integridade por pacote: não instrumentada (limitação).
 - **Leitura (hipótese):** o S2 dá latência menor ou igual, quase nunca maior, abaixo de ~120 µs/mf. Não dá mais carga no teto.
   - A escolha do S2 é sustentada para latência, não para capacidade máxima.
   - Ela ainda depende de validação prolongada (fim deste documento).
@@ -34,7 +41,7 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
    - Dado: sim no traço. [T3−T2] p50 = 0 µs em 114 de 114 passos válidos do S2, contra 125–126 µs em 113 de 113 do S1, nas 3 aberturas e em todas as cargas de 0 a 123 µs/mf.
    - Limitação: [T3−T2] é inferido pelo host, não medido na ponta.
 2. **Em que condições isso reduz a latência total?**
-   - Dado: host S1 +125 µs em 48 de 108 pares. Por faixa: 0–40 µs/mf em 12 de 27; 60–100 em 2 de 27; 110–120 em 29 de 36; 122–123 em 5 de 18.
+   - Dado: host S1 +125 µs em 48 de 108 pares (igual em 59; S2 +125 em 1, c2a 123 r1). Por faixa: 0–40 µs/mf em 12 de 27; 60–100 em 2 de 27; 110–120 em 29 de 36; 122–123 em 5 de 18.
    - Hipótese H1′: reduz quando o bloco do S2 termina antes do pacote OUT de um microquadro antes. Isso acontece com carga leve, e a 110–120 µs/mf, onde o S1 sobe para 375 µs no host e o S2 fica em 250.
    - Refutaria: redução sem relação com o [T10−T8]. Teste: D (microquadro de saída por quadro).
 3. **Quando a espera do S1 é absorvida?**
@@ -65,7 +72,7 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
    - Previsibilidade:
      - o S2 tem 0–3 violações de chamada curta (critério antigo) de 115 a 122 µs/mf, sem perda;
      - o custo máximo por chamada do S2 cresce com o bloco (até ~225 µs a 120);
-     - a 123 µs/mf o S2 funde blocos (n até 49, 28,8% com n > 24) e o p99,9 do custo vai a 246 µs.
+     - a 123 µs/mf o S2 funde blocos (n até 49; 27,9% com n ≥ 26, mais 0,91% com n = 25, ambíguo) e o p99,9 do custo por chamada vai a 246 µs.
    - Hipótese H11: perto do teto, o S2 perde regularidade de bloco antes do S1.
 8. **Há condições em que o S1 é superior?**
    - Dado: em 13 de 108 pares a cadeia do S1 fica 125 µs abaixo. 7 deles estão a 122–123 µs/mf.
@@ -75,7 +82,7 @@ Configuração de todos os números: Quantum ES 2 em usb0 xhci0@0x1f00200000 por
    - Hipótese: perto do teto (122–123 µs/mf) a vantagem do S2 some (H11).
 9. **Já há evidência para escolher o S2?**
    - Hipótese sustentada por 282 passos em 3 aberturas: o S2 é preferível para latência abaixo de ~120 µs/mf, sem custo de integridade.
-   - Não decide para capacidade máxima (empate no teto) nem para o p99 (N insuficiente).
+   - Não decide para capacidade máxima (empate no teto) nem para o p99: com 37 cliques por passo o p99 é EXPLORATÓRIO. O p99 pede N ≥ 100 e o p99,9 pede N ≥ 1000; uma estimativa estável pede 10 vezes isso.
    - Refutaria: o p99 agrupado (≥ 100 cliques por ponto) ou uma abertura longa com o S2 acima do S1.
 10. **O que precisa de validação prolongada?**
     - p99/p99,9 com ≥ 1000 cliques por ponto (~200 s por passo) a 0, 60, 100, 118 e 122 µs/mf;
