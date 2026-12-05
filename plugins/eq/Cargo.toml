@@ -1,0 +1,29 @@
+[package]
+name = "plg-eq"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: EQ de uma banda (biquad, Audio EQ Cookbook; o mesmo codigo do estagio eq do rig)"
+
+[workspace]
+
+[lib]
+name = "plg_eq"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-eq"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
