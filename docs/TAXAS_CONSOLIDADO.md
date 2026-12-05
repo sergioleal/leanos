@@ -21,6 +21,152 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## LCPC Fase 2, P4 etapa 1 (#0192, rig_lcpc2): estabilidade por passo de 30 s, 192 kHz (out/testes/20261205-113525/rig_lcpc2)
+
+**Configuração de todos os números:**
+- Quantum ES 2 em usb0 xhci0@0x1f00200000, porta 2 (posição 3, posição 1 vazia); 192 kHz, N = 24; cadeia vazia; guarda 0; modo tardio; prime=0, fila=1, tela=0.
+- Carga C2 (`atraso_por=quadro`, µs por microquadro; P2: consumido = pedido ±0,3%).
+- 3 aberturas (a1, a2, a3); por abertura, S1/S2 alternados, a lista 0, 0, 100, 100, 120, 120, 123, 123, 124, 0 µs/mf e aquecimento S1 descartado.
+- Passos de 30 s com 147 cliques (146 em 1 passo). Traço T0–T10 de 1,2 s por passo (até 3000 blocos casados).
+- Commit 823de60; RESULTADO rig_lcpc2 OK 17/17; 63 passos de tela, 60 de dados, 21 traços por abertura (vigia: prazo de 60 s em 21/21 passos).
+
+**Rótulos (usuário, 2026-12-05):**
+- 2 passos de 30 s por variante, com pausa e descarte da captura entre eles, **não** equivalem a 60 s contínuos. O nome aqui é **estabilidade por passo de 30 s**.
+- p99 **exploratório**: ~147 cliques por passo, ~294 por abertura e variante, ~882 nas 3 aberturas (abaixo de 1000).
+- Matriz diferente da do #0189 (8,4 s e 37 cliques por passo, 3 repetições): a comparação vale só com essa ressalva.
+
+Classes: **[medido]**, **[reproduzido]** (igual ao #0189), **[indício]**, **[hipótese]**, **[limitação]**, **[proposta]**.
+
+**Conclusão:**
+- **[medido]** 54 de 60 passos de dados válidos. Os 6 inválidos são os do controle negativo de 124 µs/mf (3 aberturas × 2 modos).
+- **[medido]** A 0, 100, 120 e 123 µs/mf, as **24 variantes são íntegras** pelo critério pré-registrado: os 2 passos de 30 s válidos, 0 perdas, 0 perdidos na entrada, erros +0, underruns +0, sequência e bit a bit OK, todos os cliques com retorno pela cadeia.
+- **[reproduzido]** O teto de integridade observado continua em **123 µs/mf** (#0189: 123 com passos de 8,4 s). A 124 µs/mf há perdas nas 3 aberturas e nos 2 modos.
+- **[medido]** Recuperação depois do 124, pelo critério pré-registrado (passo de carga 0 válido e cadeia p50 a ±5 µs de algum 0 inicial da mesma abertura e modo): **5 de 6**. Falhou a1 S2: 1375 µs contra 1250/1250 nos iniciais, +125 µs.
+- **[medido]** Na recuperação, a fila PCM máxima do S2 foi **2375–2458 µs**, contra **104–114 µs** nos passos de 0 iniciais (~21–23×), nas 3 aberturas. No S1 ficou em 125 µs (os iniciais 520–692 µs são o 1º passo de cada abertura).
+  - [limitação] O máximo isolado não mostra se a fila ficou cheia ou se foi um pico no começo do passo: falta a série temporal (H-R1, abaixo).
+- **[medido]** Pares S1 × S2 válidos (mesma abertura, carga e repetição; ±5 µs = igual): **27**.
+  - Cadeia: S2 menor 13 (48,1%), igual 12 (44,4%), S2 maior 2 (7,4%).
+  - Host [T10−T1]: S2 menor 14, igual 13, **S2 maior 0**.
+  - #0189: 108 pares (S2 menor 57 = 52,8%, igual 38 = 35,2%, maior 13 = 12,0%). Matrizes diferentes.
+- **[medido]** Agregação a 123 µs/mf, S2: blocos com n > 24 em **37,1–39,2%** das chamadas (6 passos), contra ≤ 0,008% de 0 a 120. Chamadas por microquadro: 1,84–1,87 de 0 a 120, **0,83** a 123, **0,056** a 124.
+
+### Por carga e modo (passos válidos; 2 passos por abertura × 3 aberturas = 6 por célula)
+
+Cadeia medida no aparelho, µs. "Mediana dos p50" = mediana dos 6 p50 de passo (descritivo, não é a mediana agrupada de cliques).
+
+| carga (µs/mf) | modo | válidos | cadeia: mediana dos p50 (mín–máx) | host [T10−T1] p50 (mediana) | [T10−T8] p50 (mediana) | chamadas por microquadro (mediana) | blocos n > 24 (% das chamadas, mín–máx) | cliques |
+|---|---|---|---|---|---|---|---|---|
+| 0 | S1 | 6/6 | 1375 (1374–1500) | 252 | 123 | 1,00 | 0 | 882 |
+| 0 | S2 | 6/6 | 1312,5 (1250–1375) | 127 | 123 | 1,86 | 0,002–0,004 | 882 |
+| 100 | S1 | 6/6 | 1500 (1375–1625) | 253 | 26 | 1,00 | 0 | 882 |
+| 100 | S2 | 6/6 | 1437 (1374–1500) | 252 | 150 | 1,86 | 0,001–0,004 | 882 |
+| 120 | S1 | 6/6 | 1500 (1375–1750) | 377 | 123 | 1,00 | 0 | 882 |
+| 120 | S2 | 6/6 | 1499,5 (1374–1626) | 252 | 124 | 1,85 | 0,001–0,008 | 882 |
+| 123 | S1 | 6/6 | 1625 (1625–1875) | 502 | 123 | 1,00 | 0 | 881 |
+| 123 | S2 | 6/6 | 1625,5 (1625–1750) | 502 | 201 | 0,83 | 37,1–39,2 | 882 |
+| 124 | S1 | 0/3 | 9500 (9250–9500) | 17 753 | 85 | 1,00 | 0 | 316 |
+| 124 | S2 | 0/3 | 11 875 (11 751–11 876) | 6627 | 124 | 0,056 | 98,0 (63+ quadros: 95,7–95,8%) | 441 |
+
+- **[medido]** A 124: perdas S1 38 602–38 941 e S2 4998–5144 por passo, todas como perdidos na entrada. Cliques sem retorno pela cadeia: S1 18–24, S2 0. Acúmulo máximo de 8000 µs nos dois modos.
+- **[medido]** A 123, o host p50 é 502 µs nos dois modos (a2 S1 r1: 627). A vantagem do S2 no host, que existe de 0 a 120 (127 contra 252 a 0 µs/mf; 252 contra 377 a 120), desaparece a 123.
+- Comparação com o #0189 nas mesmas cargas (mediana dos p50 de 9 passos de 8,4 s): S1 1375/1500/1500/1750 e S2 1251/1499/1625/1625 µs a 0/100/120/123. **[reproduzido]** só no S2 a 123 (1625); os outros pontos mudam de patamar (±125 µs) entre as duas matrizes, como já mudavam entre repetições no #0189 (H6).
+
+### Variante íntegra por abertura (critério pré-registrado: os 2 passos de 30 s válidos)
+
+| carga (µs/mf) | S1 a1 · a2 · a3 | S2 a1 · a2 · a3 |
+|---|---|---|
+| 0 | íntegra · íntegra · íntegra | íntegra · íntegra · íntegra |
+| 100 | íntegra · íntegra · íntegra | íntegra · íntegra · íntegra |
+| 120 | íntegra · íntegra · íntegra | íntegra · íntegra · íntegra |
+| 123 | íntegra · íntegra · íntegra | íntegra · íntegra · íntegra |
+| 124 (controle, 1 passo) | inválido · inválido · inválido | inválido · inválido · inválido |
+
+Pelo critério, as 24 variantes de 0–123 são candidatas a 5 min (próxima etapa do P4).
+
+### Controle 124 e recuperação
+
+| abertura | modo | 124 | perdas a 124 | recuperação: válido | recuperação: cadeia p50 (µs) | 0 iniciais: p50 (µs) | fila PCM máx. recuperação / iniciais (µs) | recuperação (±5 µs) |
+|---|---|---|---|---|---|---|---|---|
+| a1 | S1 | inválido | 38 602 | sim | 1500 | 1500, 1375 | 125 / 520, 125 | OK |
+| a1 | S2 | inválido | 4998 | sim | 1375 | 1250, 1250 | 2458 / 109, 109 | **NÃO (+125)** |
+| a2 | S1 | inválido | 38 941 | sim | 1375 | 1375, 1374 | 125 / 692, 125 | OK |
+| a2 | S2 | inválido | 5072 | sim | 1249 | 1250, 1375 | 2375 / 109, 114 | OK |
+| a3 | S1 | inválido | 38 893 | sim | 1375 | 1375, 1375 | 125 / 557, 125 | OK |
+| a3 | S2 | inválido | 5144 | sim | 1375 | 1375, 1375 | 2375 / 109, 109 | OK |
+
+### Pares S1 × S2 por abertura (S2 − S1, µs; cadeia / host; r3 = recuperação)
+
+| abertura | 0 (r1, r2, r3) | 100 (r1, r2) | 120 (r1, r2) | 123 (r1, r2) |
+|---|---|---|---|---|
+| a1 | −250/−125, −125/−125, −125/0 | −124/0, −1/−1 | −250/0, +1/−124 | **+125/0**, −125/0 |
+| a2 | −125/−125, +1/−125, −126/−125 | −125/−1, −125/−1 | −1/−125, −124/−125 | −125/−125, +1/0 |
+| a3 | 0/−125, 0/−125, 0/−125 | **+125/0**, −251/−1 | +1/−125, −1/−125 | 0/0, 0/0 |
+
+- No #0189, a 122–123 o S2 ficou acima na cadeia em 7 de 18 pares (S1 melhor). No #0192, a 123: **1 de 6** (a1 r1, +125 na cadeia com o host igual). **[indício]** Os pares com S1 melhor a 123 voltam, mas em menor proporção. Com 6 pares e matrizes diferentes, isso não decide.
+- A 123, a mediana dos 6 p50 é praticamente igual nos dois modos (1625 contra 1625,5 µs). Isso é compatível com a H11 do #0189, mas **sem relação causal estabelecida** com a fusão.
+
+### Hipóteses pré-registradas do #0192
+
+- **H-I (vigia) [medido]:** o vigia usou o prazo do passo (60 s) em 21/21 passos nas 3 aberturas, com 0 `vivo_travou`. A falha de instrumento do #0191 não se repetiu.
+- **H-L1 (vantagem do S2 nas cargas 0/100/120/123, por abertura) [hipótese, parcialmente sustentada]:**
+  - Sustenta: no host, o S2 nunca ficou acima (0 de 24 pares fora da recuperação). Na cadeia, S2 ≤ S1 em 22 de 24 pares.
+  - Contra: por abertura, a vantagem na cadeia varia. a1 tem S2 menor em 5 de 8 pares, a2 em 5 de 8, **a3 em 1 de 8** (6 iguais e 1 S2 maior). A 123, o host é igual em 5 de 6 pares.
+  - Refutaria: S2 acima de S1 na maioria dos pares de uma abertura.
+  - Teste: 5 min contínuos por variante (P6), por abertura, com o p50 agrupado dos cliques (`ac=1` grava os cliques brutos).
+- **H-L2 (teto de 123 µs/mf íntegro na estabilidade por passo de 30 s) [medido + reproduzido]:** 12/12 passos válidos a 123 nas 3 aberturas e nos 2 modos.
+  - [limitação] Vale para passos de 30 s com pausa entre eles, não para 60 s contínuos.
+- **H-L3 (124 inválido e recuperação a ±5 µs) [medido]:** 124 inválido em 6 de 6. Recuperação em 5 de 6; a falha é a1 S2 (+125 µs).
+  - **H-R1 [hipótese]:** depois da sobrecarga, o S2 fica com ocupação residual na fila de saída (histerese), e é por isso que a1 S2 subiu 125 µs e a fila PCM máxima ficou ~21–23× maior.
+    - Sustenta: a fila PCM máx. de 2375–2458 µs nas 3 aberturas e o +125 µs em a1.
+    - Contra: a2 e a3 voltaram ao p50 inicial com a mesma fila máxima. O máximo pode ser só um pico no começo do passo (H-R2).
+    - Refutaria: a série temporal da fila voltar ao nível inicial nos primeiros segundos do passo.
+    - Teste (rig, sem Core): fila registrada antes de cada passo (`ac=1`) e ao longo do passo; sequência sobe/desce/sobe de cargas na mesma abertura; mais de 2 passos de recuperação.
+  - **H-R2 [hipótese]:** o máximo é um pico transitório no começo do passo, sem ocupação residual. Mesmo teste.
+
+### H-ônibus: a 123 µs/mf o S2 perde o microquadro OUT seguinte (hipótese do usuário, 2026-12-05)
+
+**Números verificados [medido]:**
+- Chamadas do S2 por microquadro (chamadas × 24 / quadros processados): #0189 1,86 a 0–118, 1,85 a 120, 1,54 a 122, 0,87 a 123 e **0,08 a 124**. Os números do usuário batem. O de 124 só sai da conta com os quadros processados: o histograma tem a classe aberta "63+", que só dá um teto de ≤ 0,40.
+- #0192: 1,84–1,87 a 0–120, 0,83 a 123 e 0,056 a 124.
+- Blocos n > 24: #0192 ≤ 0,008% até 120, 37,1–39,2% a 123 e 98,0% a 124. #0189: 27,7–30,8% a 123 e 94,5–96,8% a 124.
+
+**O que o traço já mede [código: `src/drivers/traco.rs`]:**
+- Evento FILL (T8): o número do pacote OUT em que o quadro foi posto (`s`), quantos pacotes à frente do último concluído (`s − done`) e o MFINDEX no instante.
+- Evento de conclusão do OUT (T10): pacotes concluídos (`done`) e o MFINDEX.
+- O casamento é **por bloco**, não por quadro (`rig.rs`, traço): o bloco é casado com o FILL da sua posição de escrita.
+- Assim, **o pacote OUT, e com ele o microquadro OUT usado por cada bloco, é observável com o traço atual**, pelo número `s` do pacote e por mf_T10 − mf_T1 (microquadros entre a captura IN e a conclusão do OUT). Isso já está nos `traco_0_NN.txt` do #0192.
+- **[limitação]** Sem Core não se observa: o microquadro em que o xHCI de fato transmitiu o pacote (o MFINDEX da conclusão é lido quando a thread trata o evento, não no barramento), o quadro a quadro dentro de um bloco dividido entre pacotes, e mais de 1,2 s por passo (o anel do traço enche).
+
+**O que os traços do #0192 mostram [medido]** (mf_T10 − mf_T1, microquadros; até 3000 blocos casados por passo, 6 passos por célula):
+
+| carga (µs/mf) | S1 | S2 (todos os blocos) | S2 só n > 24 | S2: s − done no FILL (n ≤ 24 · n > 24) |
+|---|---|---|---|---|
+| 0 | 2: 100% | 1: 88,3%, 2: 11,5% | — (1 bloco) | 0: 88,3%, 1: 11,7% · — |
+| 100 | 2: 82,7%, 3: 17,2% | 2: 93,7%, 3: 6,3% | — (1 bloco) | 1: 99,9% · — |
+| 120 | 3: 100% | 2: 78,1%, 3: 21,7% | — (3 blocos) | 0: 45,1%, 1: 54,9% · — |
+| 123 | 4: 92,8%, 5: 7,1% | **4: 99,9%** | 4: 99,8% (11 140 blocos) | 1: 100% · 0: 58,6%, 1: 41,4% |
+
+- **[medido]** De 120 para 123, o S2 passa de 2–3 para 4 microquadros entre a captura e a conclusão do OUT. O S1 passa de 3 para 4. **A 123, os dois modos usam o mesmo microquadro OUT** (4 depois da captura), o que bate com o host p50 de 502 µs nos dois.
+- **[medido]** No traço, 61,9% dos blocos casados do S2 a 123 têm n > 24. No passo inteiro, são 37–39% das chamadas. A janela do traço (1,2 s, até 3000 blocos) não é uma amostra uniforme do passo.
+
+**Hipóteses (para a fronteira "agregação" do AutoConfig):**
+- **H1 (H-ônibus) [hipótese]:** a 123 µs/mf, os 2 µs de margem nominal até 125 µs (sem descontar o resto do caminho de áudio) não bastam para o bloco do S2 entrar no pacote OUT seguinte. Os quadros chegam, mas esperam mais um microquadro OUT, e as chamadas se fundem (n > 24). Perder o ônibus não é perder passageiros: as perdas só vêm a 124.
+  - Sustenta: mf_T10 − mf_T1 do S2 sobe de 2–3 para 4 microquadros entre 120 e 123; o host p50 do S2 sobe de 252 para 502 µs; as chamadas por microquadro caem de 1,85 para 0,83; os blocos n > 24 vão de ≤ 0,008% para 37–39%; as perdas só a 124.
+  - Contra: o S1 também ganha 1 microquadro (3 → 4) entre 120 e 123, sem fusão nenhuma. O salto não é exclusivo do S2.
+  - Refutaria: blocos n ≤ 24 e n > 24 do mesmo passo saírem no mesmo microquadro OUT relativo, ou o salto de 3 para 4 aparecer antes da fusão (ex.: a 121–122, com n > 24 ainda ≈ 0).
+  - Teste (sem Core, com o traço atual): grade fina 120–123,5 µs/mf (P2 das prioridades) com o traço e `ac=1`. Por passo: distribuição de mf_T10 − mf_T1 e de `s − done` separada por n ≤ 24 e n > 24, e o instante do salto contra o início da fusão.
+- **H2 (custo do driver) [hipótese]:** o que falta a 123 é o custo fixo do caminho do driver (tratamento do IN e do OUT, FILL), não a formação do bloco.
+  - Sustenta: o S1 (sem fusão) também perde um microquadro.
+  - Refutaria: o salto do S1 e o do S2 em cargas diferentes, com o mesmo custo do driver.
+  - Teste: [T8−T7e] e [T10−T8] por bloco a 120–123,5, e o custo do tratamento da conclusão (Core: contadores, proposta já escrita).
+- **H3 (fila de saída do S2 mais cheia, H-P1b) [hipótese]:** a 123, a fila de saída do S2 fica mais cheia, e o quadro espera mais um pacote.
+  - Sustenta: `s − done` = 1 em 100% dos blocos n ≤ 24 do S2 a 123 (54,9% a 120); fila PCM máx. 218–250 µs a 123 contra 104–208 µs a 120.
+  - Refutaria: `s − done` igual entre 120 e 123.
+  - Teste: estado da fila antes de cada passo (`ac=1`) e `s − done` por bloco na grade fina.
+- **H4 (outra) [hipótese]:** fase entre o início do bloco e o MFINDEX (o S2 começa logo depois do IN e o S1 espera a formação do bloco). A carga empurra o fim da escrita para depois do instante em que o xHCI busca o pacote.
+  - Teste: fase_T7/fase_T8 do traço por carga e por modo.
+- **Para o AutoConfig [proposta]:** a fronteira "agregação" (início da fusão n > 24, aqui entre 120 e 123) chega **antes** da fronteira de integridade (124). O ponto ótimo tem de ficar antes da saturação, com margem, e não só antes da primeira perda.
+
 ## LCPC Fase 2: P1 e P2, reanálise do #0189 sem pacote novo (2026-12-05)
 
 Pedido: `lab/experimentos/LCPC_fase2.md`, seções P1 e P2. A P2 é obrigatória antes de interpretar a fronteira 123–124.

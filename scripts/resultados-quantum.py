@@ -179,6 +179,21 @@ def parcial(regs, motivo):
     return regs
 
 
+def lcpc2(regs):
+    """#0192: rotulos do usuario (2026-12-05 11:47): 2 passos de 30 s com pausa e descarte da captura entre eles NAO sao 60 s continuos;
+    p99 de ~147 cliques por passo (~294 por abertura e variante, ~882 nas 3) e exploratorio; o 0 depois do 124 e a recuperacao."""
+    for r in regs:
+        if "cadeia_p99_rotulo" in r:
+            r["cadeia_p99_rotulo"] = ("exploratorio (p99 de 1 passo de 30 s com ~147 cliques; ~294 por abertura e variante, ~882 nas 3 aberturas: "
+                                      "abaixo de 1000, nao decide)")
+            r["duracao_rotulo"] = "estabilidade por passo de 30 s (2 passos por variante com pausa e descarte da captura entre eles; nao equivale a 60 s continuos)"
+        if r.get("atraso_us") == 0 and r.get("repeticao") == 3:
+            r["papel"] = "recuperacao (carga 0 logo depois do controle negativo de 124 us/mf)"
+        elif r.get("atraso_us") == 124:
+            r["papel"] = "controle negativo (perdas esperadas)"
+    return regs
+
+
 def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", duracao=6.4, reps=False):
     """P2c (#0182): atraso sintetico FIXO por chamada da cadeia (busy-wait), S1 x S2, guarda 0, um passo de 6,4 s por atraso.
     Dado por passo; a leitura (onde cada modo quebra e por que) fica nas hipoteses do TAXAS_CONSOLIDADO."""
@@ -376,6 +391,11 @@ out = {
     "lcpc1b": atraso_sintetico("out/testes/20261204-222549/rig_lcpc1b", 189, "a80c9c8", "2026-12-04",
                                [("c2a", 192000, "c2a", "quadro"), ("c2b", 192000, "c2b", "quadro"), ("c2c", 192000, "c2c", "quadro"),
                                 ("c1", 192000, "c1", "chamada")], "lcpc1b", 8.4, reps=True),
+    # P4 etapa 1 (#0192, rig_lcpc2): cargas C2 0/100/120/123 us/mf, 2 passos de 30 s por variante (S1/S2 alternados na mesma abertura),
+    # 124 como controle negativo e 0 depois dele (recuperacao); 3 aberturas; 147 cliques por passo; 60 passos de dados, todos colhidos.
+    "lcpc2": lcpc2(atraso_sintetico("out/testes/20261205-113525/rig_lcpc2", 192, "823de60", "2026-12-05",
+                                    [("a1", 192000, "a1", "quadro"), ("a2", 192000, "a2", "quadro"), ("a3", 192000, "a3", "quadro")],
+                                    "lcpc2", 30.0, reps=True)),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

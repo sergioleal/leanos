@@ -1,0 +1,4 @@
+# Analises do #0192 (rig_lcpc2, P4 etapa 1 da LCPC Fase 2)
+# 1) python scripts/lcpc192/x192.py out/testes/20261205-113525/rig_lcpc2 passos192.json   (1 registro por passo; o json nao vai ao git)
+# 2) python scripts/lcpc192/a192.py passos192.json   (tabelas por passo, variante integra, 124 e recuperacao, pares, por carga; grava passos192_a.json)
+# 3) python scripts/lcpc192/onibus.py out/testes/20261205-113525/rig_lcpc2 passos192_a.json   (H-onibus: mf_T10-mf_T1 e s-done por n<=24 / n>24)
