@@ -653,15 +653,15 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
 
 /// Linhas do resultado.txt: `OK nome: detalhe`, `FALHA ...`, `INFO ...`, `MANUAL ...`.
 struct Rel {
-    corpo: Text<3072>,
+    corpo: Text<6000>,
     ok: u32,
     falha: u32,
 }
 impl Rel {
     fn linha(&mut self, tipo: &str, nome: &str, a: core::fmt::Arguments) {
-        let mut t = Text::<240>::new();
+        let mut t = Text::<760>::new();
         let _ = write!(t, "{tipo} {nome}");
-        let mut d = Text::<200>::new();
+        let mut d = Text::<700>::new();
         let _ = d.write_fmt(a);
         if !d.as_str().is_empty() {
             let _ = write!(t, ": {}", d.as_str());
@@ -946,7 +946,7 @@ fn prog(a: core::fmt::Arguments) {
         buf.copy_within(ini..n, 0);
         n -= ini;
     }
-    let mut l = Text::<400>::new();
+    let mut l = Text::<800>::new();
     let _ = core::fmt::write(&mut l, format_args!("{} ms: ", ulib::uptime_ms()));
     let _ = core::fmt::write(&mut l, a);
     l.push_str("\n");
@@ -955,6 +955,7 @@ fn prog(a: core::fmt::Arguments) {
     n += b.len();
     ulib::fs::mkdir("/dados/update");
     ulib::fs::write(PROG_ACUM, &buf[..n]);
+    ulib::fs::mkdir(dir); // a pasta do teste pode ainda nao existir (o progresso vem antes do resultado.txt)
     let p = path(format_args!("{dir}/progresso.txt"));
     ulib::fs::write(p.as_str(), &buf[..n]);
 }
@@ -1515,14 +1516,14 @@ fn retorno_enviar(dir: &str) {
 /// Fecha um teste de varias rodadas: grava `<dir>/resultado.txt` (veredito + o diario acumulado em `/dados/update/<nome>.log`).
 fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     let log = path(format_args!("/dados/update/{nome}.log"));
-    let mut ant = [0u8; 3000];
+    let mut ant = [0u8; 6000];
     let n = ulib::read_file(log.as_str(), &mut ant).unwrap_or(0);
-    let mut tudo = Text::<3600>::new();
+    let mut tudo = Text::<7000>::new();
     tudo.push_str(core::str::from_utf8(&ant[..n]).unwrap_or(""));
     tudo.push_str(r.corpo.as_str());
     ulib::fs::mkdir("/dados/update");
     ulib::fs::write(log.as_str(), tudo.as_str().as_bytes());
-    let mut out = Text::<3800>::new();
+    let mut out = Text::<7400>::new();
     let oks = tudo.as_str().lines().filter(|l| l.starts_with("OK ")).count() as u32 + extra_ok;
     let fs_ = tudo.as_str().lines().filter(|l| l.starts_with("FALHA ")).count();
     let veredito = if fs_ > 0 { "FALHA" } else { veredito };
@@ -1745,16 +1746,26 @@ fn real(dir: &str, marca: &str, o: &Opts) {
     } else {
         r.falha("sem_orfaos", format_args!("{orf} arquivo(s) .novo orfao(s)"));
     }
+    let mut parcial = false;
     if !ruim {
         if marca_rodando == marca {
             r.ok("marca", format_args!("o kernel rodando tem a marca '{marca}'"));
         } else {
             r.falha("marca", format_args!("marca rodando '{marca_rodando}', esperava '{marca}'"));
         }
-        if ativo == outro && ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" }) && !tb {
-            r.ok("slot", format_args!("slot ativo {} (o outro do inicio), boot normal", ativo.letra()));
+        // A confirmacao acontece NO boot em tryboot (o flag so some no boot seguinte): nesse boot tryboot=true e o bootargs ja traz o slot
+        // novo; a prova de que o slot ficou PERMANENTE e um 2o boot, normal (tryboot=false), com o mesmo bootargs.
+        let tem = ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" });
+        if ativo == outro && tem {
+            if tb {
+                r.ok("slot", format_args!("confirmado no boot em tryboot: slot.txt aponta o slot {} e o bootargs traz leanos_slot={}", ativo.letra(), ativo.letra()));
+                r.manual("segundo_boot", format_args!("falta provar que o slot ficou permanente: reinicie UMA vez (boot normal) e rode o mesmo comando de novo"));
+                parcial = true;
+            } else {
+                r.ok("slot", format_args!("slot {} permanente: boot normal (tryboot=false), slot.txt e bootargs com leanos_slot={}", ativo.letra(), ativo.letra()));
+            }
         } else {
-            r.falha("slot", format_args!("slot ativo {}, tryboot={tb}, bootargs '{}'", ativo.letra(), ba.as_str()));
+            r.falha("slot", format_args!("slot ativo {} (esperava {}), bootargs com o slot esperado: {tem}, tryboot={tb}, bootargs '{}'", ativo.letra(), outro.letra(), ba.as_str()));
         }
         if inst == pacote {
             r.ok("pacote_instalado", format_args!("/pacote.txt = #{pacote}"));
@@ -1790,8 +1801,10 @@ fn real(dir: &str, marca: &str, o: &Opts) {
             r.falha("voltou", format_args!("ultimo.txt nao registra VOLTOU: '{}'", ult.trim()));
         }
     }
-    ulib::fs::remove(est.as_str());
-    let veredito = if r.falha > 0 { "FALHA" } else { "OK" };
+    let veredito = if r.falha > 0 { "FALHA" } else if parcial { "PARCIAL" } else { "OK" };
+    if !parcial {
+        ulib::fs::remove(est.as_str()); // PARCIAL guarda o estado para a conferencia do 2o boot
+    }
     fecha_teste(dir, NOME, &r, veredito, 0);
 }
 
