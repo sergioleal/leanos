@@ -1,6 +1,6 @@
 // Textos do site em português (idioma da raiz). Marcadores: {m} {e} {g} = selos medido/estimado/meta;
 // href="@/caminho/" = link interno (o gerador resolve idioma e profundidade).
-// Regra de conteúdo: só o medido; vídeo e robótica sem medição; o LeanOS não distribui modelos NAM/IR.
+// Regra de conteúdo: só o medido; vídeo e robótica sem medição; o InscenityOS não distribui modelos NAM/IR.
 const GH = 'https://github.com/sergioleal/leanos';
 const doc = (f) => `${GH}/blob/main/docs/${f}`;
 const SCOPE = 'PreSonus Quantum ES 2 (USB), num Pi 500, em loopback (cabo Main 1 → entrada 1)';
@@ -14,15 +14,15 @@ export default {
     langhint: 'This site is also in English.', langhintGo: 'Read in English',
     nav: { caso: 'Estudo de caso', rig: 'Monte seu rig', plugin: 'Escreva um plugin', measure: 'Medições', docs: 'Docs' },
     also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · inscenity ·', license: 'Apache License 2.0',
-    titleHome: 'LeanOS: feito do zero, para baixa latência',
-    descHome: 'LeanOS: kernel próprio em Rust, escrito do zero, que roda direto no Raspberry Pi 500. O LeanOS inteiro cabe num cartão micro SD.',
+    titleHome: 'InscenityOS: feito do zero, para baixa latência',
+    descHome: 'inscenity é o projeto; o InscenityOS é o sistema dentro dele: kernel próprio em Rust, escrito do zero, que roda direto no Raspberry Pi 500. O InscenityOS inteiro cabe num cartão micro SD.',
     scope: SCOPE,
   },
   hero: {
-    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
+    l1: 'Feito do zero. Para baixa latência.', l2: 'Num microSD.', sub: 'Kernel próprio, não derivado de Linux nem de BSD: o InscenityOS inteiro cabe num micro SD e o Pi 500 liga direto nele.',
   },
   home: {
-    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo LeanOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
+    spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo InscenityOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
     numbers: { h: 'Números', items: [
       { n: '@BEST_MS@', t: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP, Quantum ES 2, USB, loopback@BEST_NOTE@ {m}' },
       { n: '3 a 6 µs', t: 'jitter por minuto dentro de uma partida, Quantum ES 2 {m}' },
@@ -58,7 +58,7 @@ export default {
   trails: {
     musico: {
       title: 'Rig de guitarra num micro SD',
-      promise: 'O LeanOS inteiro cabe num micro SD e o Pi 500 liga direto nele. Traga seus modelos NAM e IRs.',
+      promise: 'O InscenityOS inteiro cabe num micro SD e o Pi 500 liga direto nele. Traga seus modelos NAM e IRs.',
       proof: [
         { n: '@BEST_MS@', t: `ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, cadeia vazia sem DSP, ${SCOPE}@BEST_NOTE@ {m}` },
         { n: '2 × 30 min', t: 'sem uma perda, um erro ou um underrun {m}' },
@@ -75,7 +75,7 @@ export default {
         { h: 'Entenda o caminho do som', html: `<p>O programa escreve amostras numa fila e o driver USB do kernel as envia à interface <b>a cada 125 µs</b>. A thread de áudio roda sozinha em um núcleo (o 3), sem dormir; o resto do sistema usa os outros três.</p>
 <p>No computador, o PluginBoard (Windows) só edita o rig e gera o pacote. O que executa fica no cartão.</p>` },
         { h: 'Monte seu rig', id: 'monte', html: `<ol class="steps-n">
-<li><b>Traga o seu modelo NAM (<code>.nam</code>) e a sua IR (<code>.wav</code>).</b> O LeanOS não distribui nenhum; a licença de cada um é de quem o criou.</li>
+<li><b>Traga o seu modelo NAM (<code>.nam</code>) e a sua IR (<code>.wav</code>).</b> O InscenityOS não distribui nenhum; a licença de cada um é de quem o criou.</li>
 <li><b>Converta</b> com os scripts do repositório: <code>scripts/nam2nbn.py</code> gera o <code>.nbn</code> e <code>scripts/ir2nbi.py</code> gera o <code>.nbi</code>.</li>
 <li><b>Monte o pacote:</b> uma pasta com <code>rig.txt</code>, <code>models/</code> e <code>ir/</code> (formato em <a href="${doc('RIG.md')}">RIG.md</a>).</li>
 <li><b>Copie para o cartão</b> em <code>/dados/&lt;pacote&gt;</code>.</li>
@@ -97,7 +97,7 @@ export default {
       ],
       sections: [
         { h: 'Veja um plugin inteiro', html: `<p>O plugin de ganho é o menor exemplo completo: <a href="${GH}/tree/main/plugins/gain">plugins/gain</a>. Os plugins de IR e NAM estão ao lado.</p>` },
-        { h: 'Entenda o formato', html: `<p>O módulo é um ELF carregado pelo host. A ABI versão 1 está em <a href="${doc('LOPS.md')}">LOPS.md</a> e em <code>lops/include/lops.h</code>. NEON e ponto flutuante valem no espaço de usuário. O NAM e a IR (v2) aceitam blocos de 16, 32, 64 e 128 amostras como capacidade do plugin; o caminho de áudio medido do LeanOS usa blocos de um microquadro USB (125 µs).</p>` },
+        { h: 'Entenda o formato', html: `<p>O módulo é um ELF carregado pelo host. A ABI versão 1 está em <a href="${doc('LOPS.md')}">LOPS.md</a> e em <code>lops/include/lops.h</code>. NEON e ponto flutuante valem no espaço de usuário. O NAM e a IR (v2) aceitam blocos de 16, 32, 64 e 128 amostras como capacidade do plugin; o caminho de áudio medido do InscenityOS usa blocos de um microquadro USB (125 µs).</p>` },
         { h: 'Escreva o seu primeiro plugin', id: 'primeiro', html: `<ol class="steps-n">
 <li><b>Clone</b> o repositório e abra <code>plugins/gain</code> como modelo.</li>
 <li><b>Compile</b> com <code>.\\scripts\\build-plugins.ps1</code>: gera os <code>.plg</code> em <code>out\\plugins</code>.</li>
@@ -116,7 +116,7 @@ export default {
         { n: 'FAT32 + exFAT', t: 'um cartão de boot e uma partição <code>/dados</code> para os seus arquivos' },
       ],
       sections: [
-        { h: 'Entenda como liga', html: `<p>Se existir o arquivo <code>/autostart</code> na raiz do cartão, o LeanOS abre direto no programa indicado nele. Sem o arquivo, abre o menu. Seus arquivos ficam em <code>/dados</code>, e a atualização do sistema (ainda não pronta no Pi) foi desenhada para não os tocar.</p>` },
+        { h: 'Entenda como liga', html: `<p>Se existir o arquivo <code>/autostart</code> na raiz do cartão, o InscenityOS abre direto no programa indicado nele. Sem o arquivo, abre o menu. Seus arquivos ficam em <code>/dados</code>, e a atualização do sistema (ainda não pronta no Pi) foi desenhada para não os tocar.</p>` },
         { h: 'Monte o seu cartão', id: 'cartao', html: `<ol class="steps-n"><li><b>Compile:</b> <code>.\\scripts\\build.ps1</code>.</li><li><b>Monte a imagem:</b> <code>.\\scripts\\sd-stage.ps1 -Build</code>.</li><li><b>Veja o que muda no cartão:</b> <code>.\\scripts\\sd-install.ps1 -Drive D: -DryRun</code>, e só então grave.</li><li><b>Escolha o programa</b> com um <code>/autostart</code>.</li></ol>` },
         { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('STORE.md')}">STORE.md</a>: o armazenamento em <code>/dados</code></li><li><a href="${GH}/blob/main/PLAN.md">PLAN.md</a>: o roteiro do kernel</li></ul>` },
       ],
@@ -135,7 +135,7 @@ export default {
         { h: 'Vá fundo', html: `<ul class="list"><li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: as rodadas de medida</li><li><a href="${doc('RIG_KERNEL.md')}">RIG_KERNEL.md</a>: o kernel enxuto do rig</li></ul>` },
       ],
       falta: ['Toda a medição de robótica: GPIO, I2C, SPI e PWM ainda não têm driver nem teste.', 'Um caso real de uso.'],
-      final: { h: 'Diga o que você precisa', p: 'Conte o seu caso: ele decide o que o LeanOS mede e implementa primeiro.', label: 'Abrir uma issue', href: `${GH}/issues/new` },
+      final: { h: 'Diga o que você precisa', p: 'Conte o seu caso: ele decide o que o InscenityOS mede e implementa primeiro.', label: 'Abrir uma issue', href: `${GH}/issues/new` },
     },
     estudante: {
       title: 'Kernel legível do boot ao shell',
@@ -164,10 +164,10 @@ export default {
         { h: 'Entenda o que fica onde', html: `<ul class="list">
 <li><b>No cartão (<code>/dados</code>):</b> os seus modelos, IRs e gravações. A atualização do sistema, que ainda não está pronta no Pi, foi desenhada para não tocar nessa partição.</li>
 <li><b>No computador:</b> o PluginBoard, no Windows, guarda os projetos de edição. O que executa fica no cartão.</li>
-<li><b>Regra do projeto:</b> o LeanOS não envia nada para a nuvem sem você ligar. O relatório de status da atualização fica desligado por padrão.</li>
+<li><b>Regra do projeto:</b> o InscenityOS não envia nada para a nuvem sem você ligar. O relatório de status da atualização fica desligado por padrão.</li>
 <li><b>Este site:</b> o inscenity não coleta dados de uso do site. Ele fica na Cloudflare, que, como qualquer provedor de hospedagem, vê os acessos e pode receber do navegador relatórios de erro de conexão (quando o site não consegue abrir).</li>
 <li><b>Reportar um problema:</b> está planejado como uma ação sua: você vê o texto exato e decide se envia ou salva em arquivo. Ainda não está pronto; hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>.</li></ul>` },
-        { h: 'Confira você mesmo', html: `<p>O código do LeanOS é aberto (Apache-2.0): dá para ler e compilar. O firmware do Raspberry Pi (Broadcom e VideoCore) é fechado e o projeto não o distribui, então não prometemos um sistema 100% auditável.</p>` },
+        { h: 'Confira você mesmo', html: `<p>O código do InscenityOS é aberto (Apache-2.0): dá para ler e compilar. O firmware do Raspberry Pi (Broadcom e VideoCore) é fechado e o projeto não o distribui, então não prometemos um sistema 100% auditável.</p>` },
       ],
       falta: ['A atualização pela rede ainda não está pronta no Pi: o download e a gravação em staging funcionam, falta a troca do kernel no cartão (A/B com tryboot).', 'O envio de relatório de problemas (opt-in) é só um plano.'],
       final: { h: 'Leia o código', p: 'Tudo o que roda no Pi está no repositório.', label: 'Abrir o repositório', href: GH },
@@ -188,7 +188,7 @@ export default {
     },
   },
   pages: {
-    latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do LeanOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
+    latencia: { title: 'Latência de áudio', desc: 'Medições de latência de áudio do InscenityOS no Pi 500: o que foi medido e o que ainda não foi.', html: `
 <p class="lead">Os valores abaixo valem para a ${SCOPE}: não é latência analógica externa e não vale para outras interfaces.</p>
 <div class="stats"><div><b>@BEST_MS@</b><span>ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP@BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>sem perdas, erros nem underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full por bloco de 64 amostras, no Pi 500 {m}</span></div></div>
 <h2 class="verb">Do início ao estado atual</h2>
@@ -209,7 +209,7 @@ export default {
 <tr><td>Latência com NAM e IR na cadeia</td><td>sem medida</td></tr>
 <tr><td>Latência analógica externa</td><td>sem medida</td></tr>
 <tr><td>Vídeo e robótica</td><td>sem medida</td></tr></tbody></table>
-<p class="note">Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
+<p class="note">Traga o seu modelo NAM e a sua IR: o InscenityOS não distribui nenhum, e a licença de cada um é de quem o criou.</p>
 <h2 class="verb">Siglas e termos</h2>
 <table><thead><tr><th>Termo</th><th>O que é</th></tr></thead><tbody>
 <tr><td>Ida e volta</td><td>tempo (em ms ou µs) entre a amostra escrita na saída da interface e o seu retorno pela entrada, com a saída ligada à entrada por um cabo (loopback)</td></tr>
@@ -245,20 +245,20 @@ export default {
 <h2 class="verb">Três placas, um código</h2>
 <table><thead><tr><th>Placa</th><th>Para quê</th></tr></thead><tbody><tr><td>Raspberry Pi 500</td><td>O alvo real</td></tr><tr><td>QEMU <code>raspi4b</code></td><td>Mailbox, SDHCI, spin table</td></tr><tr><td>QEMU <code>virt</code></td><td>PCIe, xHCI, teclado USB</td></tr></tbody></table>
 <p class="next"><a class="btn" href="@/estudante/">Leia o kernel</a></p>` },
-    aberto: { title: 'Aberto e gratuito', desc: 'O código do LeanOS é público sob a Apache License 2.0.', html: `
-<p class="lead">O código do LeanOS é público e está sob a <b>Apache License 2.0</b>: você pode usar, estudar, modificar e redistribuir, inclusive em projetos comerciais, mantendo os avisos.</p>
-<div class="grid"><article class="card"><h3>Licença</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>, só para o código do LeanOS. Os componentes de terceiros estão no <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
+    aberto: { title: 'Aberto e gratuito', desc: 'O código do InscenityOS é público sob a Apache License 2.0.', html: `
+<p class="lead">O código do InscenityOS é público e está sob a <b>Apache License 2.0</b>: você pode usar, estudar, modificar e redistribuir, inclusive em projetos comerciais, mantendo os avisos.</p>
+<div class="grid"><article class="card"><h3>Licença</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>, só para o código do InscenityOS. Os componentes de terceiros estão no <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
 <article class="card"><h3>Código</h3><p>Kernel, programas, plugins e scripts em <a href="${GH}">github.com/sergioleal/leanos</a>.</p></article></div>
 <h2 class="verb">Modelos NAM e IRs</h2>
-<p><b>Traga o seu modelo NAM e a sua IR: o LeanOS não distribui nenhum.</b> A licença de cada um é de quem o criou. Modelos e IRs de terceiros não fazem parte do projeto e não são cobertos pela Apache License 2.0.</p>
+<p><b>Traga o seu modelo NAM e a sua IR: o InscenityOS não distribui nenhum.</b> A licença de cada um é de quem o criou. Modelos e IRs de terceiros não fazem parte do projeto e não são cobertos pela Apache License 2.0.</p>
 <h2 class="verb">Compile e contribua</h2>
 <ol class="steps-n"><li><code>git clone ${GH}.git</code></li><li><code>.\\scripts\\build.ps1</code> gera <code>out\\leanos.img</code>.</li><li>Rode no QEMU (veja o <a href="${GH}/blob/main/README.md">README</a>).</li></ol>
 <ul class="list"><li>Nomes de arquivo e caminhos do sistema em minúsculas.</li><li>Todo app em <code>user/src/bin</code> precisa de uma linha em <code>user/app_icons.txt</code>.</li><li>Comentários e documentação em português.</li></ul>
 <h2 class="verb">Reportar um problema</h2>
-<p>Hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>. Um relatório dentro do próprio LeanOS está planejado como uma ação sua, com o texto exato à vista e envio só se você confirmar; ainda não está pronto.</p>
+<p>Hoje o caminho é abrir uma <a href="${GH}/issues/new">issue no GitHub</a>. Um relatório dentro do próprio InscenityOS está planejado como uma ação sua, com o texto exato à vista e envio só se você confirmar; ainda não está pronto.</p>
 <p class="next"><a class="btn" href="${GH}">Abrir o repositório</a></p>` },
-    docs: { title: 'Documentação técnica', desc: 'Os documentos técnicos do LeanOS no repositório.', html: `
-<p class="lead">Os documentos técnicos ficam no repositório, no GitHub.</p>
+    docs: { title: 'Documentação técnica', desc: 'Os documentos técnicos do InscenityOS no repositório.', html: `
+<p class="lead">Os documentos técnicos ficam no repositório, no GitHub. Os documentos ainda usam o nome anterior do sistema, LeanOS.</p>
 <h2 class="verb">Rig, latência e plugins</h2>
 <ul class="list"><li><a href="${doc('AUDIO.md')}"><code>AUDIO.md</code></a>: áudio USB, latência medida, rodadas de teste</li><li><a href="${doc('RIG.md')}"><code>RIG.md</code></a>: o player de boards e o pacote</li><li><a href="${doc('RIG_KERNEL.md')}"><code>RIG_KERNEL.md</code></a>: o kernel enxuto do rig</li><li><a href="${doc('LOPS.md')}"><code>LOPS.md</code></a>: a especificação dos plugins</li><li><a href="${doc('PLUGINS.md')}"><code>PLUGINS.md</code></a>: plano e arquitetura dos plugins</li><li><a href="${doc('UAC.md')}"><code>UAC.md</code></a>: USB Audio Class</li></ul>
 <h2 class="verb">Kernel</h2>

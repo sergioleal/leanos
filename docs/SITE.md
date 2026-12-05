@@ -6,6 +6,10 @@ sufixo do `<title>` (`— inscenity`), `og:site_name`, rodape, `ORIGIN` (sitemap
 localStorage do idioma (`inscenity-lang`, com leitura da antiga), item "Este site" de /privacidade/. Nao mudou (de proposito): o nome do
 repositorio/URL do GitHub (`sergioleal/leanos`), `out/leanos.img` e demais nomes de arquivo do SO, o selo da marca no CSS e o favicon
 (quadrado verde, sem letra), textos que descrevem o SO ("O LeanOS inteiro cabe num micro SD"). Nao existem OG image, JSON-LD nem feed.
+**Decisao do usuario (2026-12-05 10:40): no SITE o nome do SO passa de "LeanOS" para "InscenityOS"** (I e OS maiusculos); a marca/projeto
+segue "inscenity". Home: "inscenity e o projeto; o InscenityOS e o sistema dentro dele". Ficam como estao os identificadores literais
+(`leanos.img`, caminhos, URL `sergioleal/leanos`, nomes de comandos/arquivos) e os docs/*.md citados como fonte (a pagina /docs/ avisa que os
+documentos ainda usam o nome anterior, LeanOS). Nome do repositorio e 301 de leanos.dev: ainda nao decididos.
 **Estado do dominio (2026-12-05 10:3x):** `inscenity.dev` nao resolve no DNS publico (sem NS nem A): o dominio nao esta registrado/delegado.
 Producao em inscenity.dev depende do usuario (registrar, colocar a zona na conta Cloudflare, anexar ao projeto Pages `leanos`).
 `leanos.dev` continua no ar com a marca antiga ate o inscenity.dev responder 200; o 301 so com ok do usuario.

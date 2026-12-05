@@ -9,15 +9,15 @@ export default {
   chart: {
     h: 'Lowest round trip, same interface, on each system',
     unit: 'ms',
-    lean: 'LeanOS, direct transport, no DSP chain',
+    lean: 'InscenityOS, direct transport, no DSP chain',
     bars: [
       { label: 'Windows, ASIO', v: 4.00 },
       { label: 'Windows, Universal Control', v: 4.444 },
       { label: 'Linux (Raspberry Pi 5, ALSA)', v: 5.60 },
       { label: 'macOS, generic driver', v: 6.583 },
     ],
-    alt: 'Horizontal bar chart: LeanOS @BEST_MS@ (@BEST_RATE@) and @BEST48_MS@ (48 kHz), Windows with ASIO 4.00 ms, Windows with Universal Control 4.444 ms, Linux (Raspberry Pi 5, ALSA) 5.60 ms and macOS with the generic driver 6.583 ms.',
-    caption: 'Same interface (PreSonus Quantum ES 2), round trip; different computers, settings and methodologies; sources below. LeanOS: direct transport, no DSP chain, user-space rig; best measured value @BEST_MS@ (@BEST_RATE@, guard @BEST_GUARD@@BEST_IND@) and, at 48 kHz, @BEST48_MS@. LeanOS does not yet have a curve by buffer size with the chain on.',
+    alt: 'Horizontal bar chart: InscenityOS @BEST_MS@ (@BEST_RATE@) and @BEST48_MS@ (48 kHz), Windows with ASIO 4.00 ms, Windows with Universal Control 4.444 ms, Linux (Raspberry Pi 5, ALSA) 5.60 ms and macOS with the generic driver 6.583 ms.',
+    caption: 'Same interface (PreSonus Quantum ES 2), round trip; different computers, settings and methodologies; sources below. InscenityOS: direct transport, no DSP chain, user-space rig; best measured value @BEST_MS@ (@BEST_RATE@, guard @BEST_GUARD@@BEST_IND@) and, at 48 kHz, @BEST48_MS@. InscenityOS does not yet have a curve by buffer size with the chain on.',
   },
   traj: {
     h: 'The trajectory',
@@ -58,25 +58,25 @@ export default {
       '<b>The rig software costs close to zero.</b> At guard 0: chain and write call up to @DEC_CADEIA_MAX@ µs; block wait @DEC_ESPERA@ µs; loop software @DEC_SW@ µs (p50, breakdown of package @DEC_PACOTE@).',
       '<b>Most of the time is in USB and the Quantum.</b> The part from the write to the second return (queue, USB, hardware and back) measures @DEC_ESCRITA@ µs at 48, 96 and 192 kHz, out of a total of @DEC_TOTAL@ µs (package @DEC_PACOTE@).',
       '<b>The block is one 125 µs microframe at all three rates</b>, with packets of 6–7, 12–13 and 24–25 frames. At all three, the chain p50 drops 125 µs at each guard step (#0175 sweep).',
-      '<b>Rates.</b> The Quantum clock accepts 44.1, 48, 88.2, 96, 176.4 and 192 kHz; LeanOS switches the rate at run time and runs up to 192 kHz.',
+      '<b>Rates.</b> The Quantum clock accepts 44.1, 48, 88.2, 96, 176.4 and 192 kHz; InscenityOS switches the rate at run time and runs up to 192 kHz.',
     ],
     caveat: 'Values depend on the setup (hardware, cable, port, screen off). Quantum ES 2 on @BEST_XHCI@, port @BEST_PORTA@. Package of the best value: @BEST_PACOTE@.',
     alt: { g125: 'Bars of direct p50 with 125 µs guard:', g0: 'Bars of direct p50 with zero guard:' },
   },
   overview: {
     h: 'Overview',
-    html: `<p>The PreSonus Quantum ES 2 is a USB audio interface. Here it is connected to a Raspberry Pi 500 running LeanOS: main output 1 is cabled to input 1, and what is measured is how long a sample takes to go out and come back. The best measured value is <b>@BEST_MS@</b> at @BEST_RATE@@BEST_IND@, and <b>@BEST48_MS@</b> at 48 kHz@BEST48_IND@.</p>
+    html: `<p>The PreSonus Quantum ES 2 is a USB audio interface. Here it is connected to a Raspberry Pi 500 running InscenityOS: main output 1 is cabled to input 1, and what is measured is how long a sample takes to go out and come back. The best measured value is <b>@BEST_MS@</b> at @BEST_RATE@@BEST_IND@, and <b>@BEST48_MS@</b> at 48 kHz@BEST48_IND@.</p>
 <p>For a player, this round trip is the delay between the gesture and the sound heard when monitoring through the computer: the lower it is, the closer the sound comes to the hand. For a system builder, it is the measurement that says how much of the delay comes from software and how much from USB and the interface hardware. Every number here has a package and date of origin, and values for other systems are only those published by third parties, with a source.</p>`,
   },
   sections: [
     { h: '1. The problem: round-trip latency', html: `<p>When you play an instrument and hear it through the computer, the sound goes through three stages: it enters the interface, is processed by the computer and returns to the interface output. The sum of those times is the round-trip latency. The larger it is, the harder it is to play in time.</p>
-<p>With the same interface, values published by third parties on other systems range from 4.00 to 6.583 ms (the context section further down gives each source). The goal of LeanOS on this path is to measure how far the system can lower that time and whether the audio stays free of failures while doing so: so, along with time, the measurement records errors, underruns (the output ran out of data in time) and drops (samples that did not arrive).</p>` },
+<p>With the same interface, values published by third parties on other systems range from 4.00 to 6.583 ms (the context section further down gives each source). The goal of InscenityOS on this path is to measure how far the system can lower that time and whether the audio stays free of failures while doing so: so, along with time, the measurement records errors, underruns (the output ran out of data in time) and drops (samples that did not arrive).</p>` },
     { h: '2. The equipment and the setup', html: `<ul class="list">
-<li><b>Computer:</b> Raspberry Pi 500, with LeanOS on the regular kernel, one boot per measurement.</li>
+<li><b>Computer:</b> Raspberry Pi 500, with InscenityOS on the regular kernel, one boot per measurement.</li>
 <li><b>Interface:</b> PreSonus Quantum ES 2, USB Audio Class 2, USB 2.0 high-speed, on controller @BEST_XHCI@, port @BEST_PORTA@. The keyboard is on another controller (usb1, xhci1, port 2).</li>
 <li><b>Wiring:</b> loopback, cable from main output 1 to input 1.</li>
 <li><b>Rig screen off</b> during the measurement, and a warm-up lap before counting.</li></ul>
-<p>How LeanOS handles audio on this path:</p>
+<p>How InscenityOS handles audio on this path:</p>
 <ul class="list">
 <li><b>Core 3 reserved.</b> Only the audio thread runs there; the rest of the system uses the other three.</li>
 <li><b>Tick off on that core</b> while low-latency mode is on.</li>
@@ -130,17 +130,17 @@ export default {
 <li><a href="${doc('AUDIO.md')}">AUDIO.md</a>: the kernel history, late mode and stability.</li></ul>` },
   ],
   ctx: {
-    intro: 'Third-party numbers for the same interface at 48 kHz, as context only. Each source uses its own tool, computer and setup, and a DAW driver has a configurable buffer; LeanOS does not.',
+    intro: 'Third-party numbers for the same interface at 48 kHz, as context only. Each source uses its own tool, computer and setup, and a DAW driver has a configurable buffer; InscenityOS does not.',
     t1: 'Table by buffer size',
     colHead: ['Buffer of the other systems (samples)', 'Windows, ASIO', 'Windows, Universal Control 4.3.2.1', 'Linux (Raspberry Pi 5, ALSA)', 'macOS, generic driver'],
     colSrc: ['RMmedia, Dec 2024', 'DAWbench, Jan 2025', 'PiPedal, Nov 2025', 'Gearspace'],
-    leanosRow: 'LeanOS (no configurable buffer): @BEST48_MS@ at 48 kHz, best measured case (guard @BEST48_GUARD@@BEST48_IND@); overall best @BEST_MS@ (@BEST_RATE@).',
-    caption: 'Same interface; different computers, settings and methodologies; not a controlled comparison. LeanOS has no configurable buffer the way a DAW driver does. Round trip at 48 kHz in ms; "xrun" where the source records a failure. The RMmedia post does not name the tool; the PiPedal one uses <code>pipedal_latency_test</code>. The DAWbench values (RTL calculated by the utility, Windows 10 x64) are on page 15 of the Jan 2025 PDF, which does not state the sample rate. For macOS (Gearspace) only the two sizes whose source was checked are shown.',
+    leanosRow: 'InscenityOS (no configurable buffer): @BEST48_MS@ at 48 kHz, best measured case (guard @BEST48_GUARD@@BEST48_IND@); overall best @BEST_MS@ (@BEST_RATE@).',
+    caption: 'Same interface; different computers, settings and methodologies; not a controlled comparison. InscenityOS has no configurable buffer the way a DAW driver does. Round trip at 48 kHz in ms; "xrun" where the source records a failure. The RMmedia post does not name the tool; the PiPedal one uses <code>pipedal_latency_test</code>. The DAWbench values (RTL calculated by the utility, Windows 10 x64) are on page 15 of the Jan 2025 PDF, which does not state the sample rate. For macOS (Gearspace) only the two sizes whose source was checked are shown.',
     t2: 'Latency by buffer size',
-    chartAlt: 'Line chart: round-trip latency in ms by buffer size from 16 to 512 samples for Windows (RMmedia and DAWbench), Linux (Raspberry Pi 5, ALSA) and macOS, with LeanOS as a horizontal line at the best measured value at 48 kHz.',
-    chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. LeanOS has no configurable buffer and appears as a horizontal line, measured as direct transport with no DSP chain; it does not yet have a curve by buffer size with the chain on. Each curve has its own methodology.',
-    leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'LeanOS (direct transport, no DSP chain)' },
+    chartAlt: 'Line chart: round-trip latency in ms by buffer size from 16 to 512 samples for Windows (RMmedia and DAWbench), Linux (Raspberry Pi 5, ALSA) and macOS, with InscenityOS as a horizontal line at the best measured value at 48 kHz.',
+    chartCap: 'Horizontal axis: buffer size in samples, evenly spaced between the published points. InscenityOS has no configurable buffer and appears as a horizontal line, measured as direct transport with no DSP chain; it does not yet have a curve by buffer size with the chain on. Each curve has its own methodology.',
+    leg: { win: 'Windows, ASIO (RMmedia)', daw: 'Windows, Universal Control (DAWbench)', pi: 'Linux (Raspberry Pi 5, ALSA; PiPedal)', mac: 'macOS, generic driver (Gearspace)', leanos: 'InscenityOS (direct transport, no DSP chain)' },
     t5: 'When the smaller buffer still gives xruns',
-    stab: 'The 16 to 512 sample buffers are those of the other systems, configurable in the driver; they are not the LeanOS configuration. On the Raspberry Pi 5 with ALSA (PiPedal, third-party data, not LeanOS), the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In LeanOS the block is one USB microframe, 125 µs (6, 12 and 24 samples at 48, 96 and 192 kHz), and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
+    stab: 'The 16 to 512 sample buffers are those of the other systems, configurable in the driver; they are not the InscenityOS configuration. On the Raspberry Pi 5 with ALSA (PiPedal, third-party data, not InscenityOS), the source records an xrun at the 16-sample buffer; the table shows the lowest stable value per buffer. In InscenityOS the block is one USB microframe, 125 µs (6, 12 and 24 samples at 48, 96 and 192 kHz), and there were two 30-minute runs with no drops, errors or underruns (AUDIO.md).',
   },
 };

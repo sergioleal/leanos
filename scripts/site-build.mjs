@@ -1,4 +1,4 @@
-﻿// Gera o site inscenity.dev (v2; marca inscenity, o SO continua LeanOS): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
+﻿// Gera o site inscenity.dev (v2; marca inscenity, o SO continua InscenityOS): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
 // Uso:  SITE_ENV=dev node scripts/site-build.mjs   (padrao: dev; saida em out/site-dev/)
 //       SITE_ENV=prod node scripts/site-build.mjs  (saida em out/site-prod/; publicar so com ok explicito)
 // A pasta site/ e a producao antiga (congelada); este gerador nao a toca. Veja docs/SITE.md.
@@ -165,7 +165,7 @@ function compareHtml(L, X) {
     for (const [i, v] of pts) svg += `<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="4" fill="${sty[k][0]}"/>`;
   }
   svg += `<text x="${px(0) + 8}" y="${py(3.1)}" font-size="12" fill="var(--mute)">xrun: Pi 5, 16</text>`;
-  svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(best48.direto.p50 / 1000)}" y2="${py(best48.direto.p50 / 1000)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(best48.direto.p50 / 1000) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">LeanOS ${nf(best48.direto.p50 / 1000, 1)} ms</text></svg>`;
+  svg += `<line x1="${ml}" x2="${W - mr}" y1="${py(best48.direto.p50 / 1000)}" y2="${py(best48.direto.p50 / 1000)}" stroke="var(--accent)" stroke-width="5"/><text x="${W - mr}" y="${py(best48.direto.p50 / 1000) - 8}" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">InscenityOS ${nf(best48.direto.p50 / 1000, 1)} ms</text></svg>`;
   const swatch = (k) => `<svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="${sty[k][0]}" stroke-width="3" ${sty[k][1] ? `stroke-dasharray="${sty[k][1]}"` : ''}/></svg>`;
   const leg = `<ul class="legend">${KEYS.map((k) => `<li>${swatch(k)}${X.leg[k]}</li>`).join('')}<li><svg width="40" height="8" aria-hidden="true"><line x1="0" x2="40" y1="4" y2="4" stroke="var(--accent)" stroke-width="5"/></svg>${X.leg.leanos}</li></ul>`;
   return `<p>${X.intro}</p>
@@ -191,7 +191,7 @@ function ratesHtml(L, X) {
 <p class="note">${X.caveat}</p>`;
 }
 
-// Barras do topo: LeanOS (melhor valor e melhor a 48 kHz, do JSON) + valores publicados por terceiros.
+// Barras do topo: InscenityOS (melhor valor e melhor a 48 kHz, do JSON) + valores publicados por terceiros.
 function chartSpec(L, C) {
   const lab = (r) => `${C.chart.lean} (${r.taxa_hz / 1000} kHz)`;
   const lean = [{ label: lab(BEST), v: BEST.direto.p50 / 1000, d: 3, hl: true }];
