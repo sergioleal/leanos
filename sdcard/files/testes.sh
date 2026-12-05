@@ -21,7 +21,7 @@ eachline TS_N /testes/lista.txt source /testes/um.sh $TS_N $TS_N_ARGS
 TS_ST=$?
 # eachline com ERRO (plano acima de 1023 bytes, aninhado demais) volta 2 sem rodar nada: o motivo vai ao log e a tela
 test $TS_ST -eq 2 && echo "ERRO plano: o eachline nao rodou o /testes/lista.txt (acima de 1023 bytes?): nenhuma linha rodou"
-echo "$(date) testes.sh: eachline terminou com codigo $TS_ST (2 = ERRO do eachline: plano acima de 1023 bytes ou aninhado demais); linhas feitas $(grep -c feito /dados/testes/rodada.txt)" >> /dados/testes/autorun.log
+echo "$(date) testes.sh: eachline terminou com codigo $TS_ST (2 = falha do eachline: plano acima de 1023 bytes ou aninhado demais); linhas feitas $(grep -c feito /dados/testes/rodada.txt)" >> /dados/testes/autorun.log
 unset TS_N TS_N_ARGS TS_ST
 tfim
 exit 0

@@ -19,7 +19,60 @@
 use ulib::app::{self, Deck};
 use ulib::state::{StateReader, StateWriter};
 use ulib::text::Text;
-use ulib::{print, println};
+use ulib::print;
+
+// Toda linha que o sh imprime passa por aqui: vai a tela como antes e, se for ERRO do sh (ERRO, arquivo/comando nao encontrado,
+// tabela cheia), vai TAMBEM ao log persistente /dados/testes/autorun.log (decisao do usuario 2026-12-05 16:29, via gestora: "nao pode
+// depender de foto da tela, tudo deve ir pro log"; no #0199 o ERRO do eachline so passou pela tela e nao ficou registrado).
+// O texto e montado numa funcao NAO inline: um buffer por site de println estourava a pilha do sh (64 KiB) nos scripts aninhados
+// (QEMU, 2026-12-05: processo 1 (sh) morto, translation fault no topo da pilha).
+macro_rules! println {
+    () => { ulib::println!() };
+    ($($a:tt)*) => { crate::linha_sh(format_args!($($a)*)) };
+}
+
+#[inline(never)]
+fn linha_sh(a: core::fmt::Arguments) {
+    ulib::println!("{}", a);
+    let mut l = Text::<320>::new();
+    let _ = core::fmt::Write::write_fmt(&mut l, a);
+    erro_no_log(l.as_str());
+}
+
+/// Log persistente dos erros do sh (ver o `println!` acima). So grava se /dados/testes existe (cartao com DADOS); le o log inteiro
+/// (ate ~23 KiB, o /init.sh abre um por boot) e regrava com a linha nova: o FAT/exFAT do kernel nao tem append. Nunca imprime (sem
+/// recursao) e nunca para o sh: se nao der para gravar, a linha so fica na tela, como antes.
+#[inline(never)]
+fn erro_no_log(s: &str) {
+    if !(s.contains("ERRO") || s.contains("nao encontrad") || s.contains("cheia")) {
+        return;
+    }
+    const LOG: &str = "/dados/testes/autorun.log";
+    if !matches!(ulib::fs::stat("/dados/testes"), Some((_, true))) {
+        return;
+    }
+    static mut ELOG: [u8; 24 * 1024] = [0; 24 * 1024];
+    let buf = unsafe { &mut *(&raw mut ELOG) };
+    let n = ulib::read_file(LOG, &mut buf[..]).unwrap_or(0);
+    // a linha do log cabe sempre inteira (com a quebra de linha): a mensagem e cortada em 300 bytes numa fronteira de caractere
+    let mut m = s.trim_end();
+    if m.len() > 300 {
+        let mut k = 300;
+        while !m.is_char_boundary(k) {
+            k -= 1;
+        }
+        m = &m[..k];
+    }
+    let mut l = Text::<400>::new();
+    let (y, mo, d, h, mi, se) = ulib::clock::civil(ulib::clock::now());
+    let _ = core::fmt::Write::write_fmt(&mut l, format_args!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{se:02} sh: {m}\n"));
+    let b = l.as_str().as_bytes();
+    if n + b.len() > buf.len() {
+        return;
+    }
+    buf[n..n + b.len()].copy_from_slice(b);
+    let _ = ulib::fs::write(LOG, &buf[..n + b.len()]);
+}
 
 ulib::entry!(main);
 
