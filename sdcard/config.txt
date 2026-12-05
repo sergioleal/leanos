@@ -31,3 +31,6 @@ hdmi_mode:1=16
 # reset do RP1 feito pelo kernel). Depois mude UART_BASE em src/board.rs.
 #pciex4_reset=0
 #enable_rp1_uart=1
+
+# A/B do update (docs/UPDATE.md): o slot ativo vem de /slot.txt (ausente = kernel=leanos.img acima). SEMPRE por ultimo.
+include slot.txt
