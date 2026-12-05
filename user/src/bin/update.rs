@@ -267,12 +267,23 @@ fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
     }
     let mut h = Sha256::new();
     let chunk: &mut [u8] = if grande { unsafe { &mut LOTE[..] } } else { &mut chunk_buf()[..] };
+    let (mut tot, mut k) = (0u64, 0u32);
     loop {
+        let t0 = ulib::uptime_ms();
+        if grande {
+            prog(format_args!("hash FAT: pedaco {k}: pedindo a leitura (posicao {tot})"));
+        }
         let n = r.read(chunk)?;
+        let t1 = ulib::uptime_ms();
         if n == 0 {
             break;
         }
         h.update(&chunk[..n]);
+        if grande {
+            tot += n as u64;
+            prog(format_args!("hash FAT: pedaco {k}: {n} bytes, leitura {} ms, SHA-256 {} ms, total {tot}", t1 - t0, ulib::uptime_ms() - t1));
+            k += 1;
+        }
     }
     if grande {
         prog(format_args!("hash FAT: {p} pronto"));
@@ -1466,6 +1477,15 @@ fn ab_ciclo(dir: &str) {
             let mut cfg = [0u8; 4096];
             registra_config(&mut r, "no inicio (alterado pelo pacote)");
             prog(format_args!("config.txt registrado"));
+            // medida isolada da velocidade do SHA-256 em memoria (sem cartao): separa "SHA lento" de "leitura da FAT lenta"
+            #[allow(static_mut_refs)]
+            {
+                let t0 = ulib::uptime_ms();
+                let mut h = Sha256::new();
+                h.update(unsafe { &LOTE[..256 * 1024] });
+                let _ = h.finish();
+                prog(format_args!("SHA-256 em RAM: 256 KiB em {} ms", ulib::uptime_ms() - t0));
+            }
             let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
             if !cfg_ok {
                 bad(&mut r, "config_include", format_args!("o config.txt do cartao nao tem `include slot.txt` (grave o pacote com o novo config.txt pelo PC)"));
