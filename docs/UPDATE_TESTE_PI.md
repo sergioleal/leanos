@@ -5,11 +5,14 @@ for ruim, volta sozinho ao kernel antigo. São duas rodadas: **sucesso** e **fal
 é só para acompanhar. Não precisa tirar foto da tela: quem lê os resultados são os arquivos colhidos e o retorno pela Cloudflare.
 
 ## Antes de começar
-- O cartão já tem o pacote da sequência (o #0201 do Player) com o `update` novo (comandos `install` e `real`).
+- O cartão tem um `update`: se for o antigo (#0200, só `instalar`), use `update instalar` no passo 2; o `update` novo (comandos `install` e `real`)
+  chega junto com o pacote de sucesso, e é ele que roda os passos 4 e 5. Se o cartão já tiver o `update` novo, `install` também serve.
 - O Pi está com o **cabo de rede ligado** e acha a internet (o `update` espera até 60 s o endereço da rede).
 - Os dois pacotes de teste estão publicados no Worker, com números **maiores** que o do cartão (o `update` só instala número maior).
   Quem monta e confere é o script `scripts\pkg-teste-real.ps1` (sucesso: `-Marca real1`; falha: `-Marca ruim`); quem publica é o usuário,
   na aba do Terminal dele: `cd <pasta da worktree>; .\scripts\pkg-publish.ps1 -Site`.
+- Números de hoje: sucesso = **#0202** (`marca=real1`, publicado) e falha = **#0203** (`marca=ruim`, montado, só publicado depois da rodada de sucesso OK). Os dois saem do mesmo commit `016d637`; só muda a marca do kernel (o `bin/update` é idêntico). Se o número do cartão passar de 202, o teste não acha pacote novo: remonte com números maiores (`pkg-teste-real.ps1`).
+- O manifesto publicado pode diferir do guardado em `out\pkg-<marca>-manifest.txt` **só na linha `data`** (o `-Site` reconstrói e reassina o manifesto na hora de publicar; a lista de arquivos e hashes é a mesma). Vale o que está no Worker: confira com `curl` (hash do manifesto baixado).
 - Publique **primeiro o de sucesso**. O da falha só depois de a rodada de sucesso fechar OK (o Worker serve sempre o pacote mais novo).
 
 ## Rodada de sucesso (kernel novo bom)
@@ -18,7 +21,7 @@ Digite no shell do Pi, um comando por vez, esperando cada um terminar (de 3 a 5 
    Baixa o pacote e confere a assinatura e o SHA-256 de cada arquivo. No fim aparece que o pacote está pronto.
 2. `update install verbose`  
    Grava o kernel novo no slot B e **reinicia sozinho** em modo de teste (tryboot).
-3. O Pi sobe no kernel novo. Espere cerca de 1 minuto (o `update` confirma o kernel e instala os arquivos em segundo plano).
+3. O Pi sobe no kernel novo. Espere cerca de 1 minuto (o `update` confirma o kernel e instala os arquivos em segundo plano) **e espere aparecer `RESULTADO update_hash` na tela**: o plano do pacote roda o `update_hash` (até uns 20 s, sem reinício) no primeiro boot; digitar outro comando antes interrompe esse teste (foi o que aconteceu na colheita de 17:28).
 4. `update real /dados/testes/update_real marca=real1 conferir verbose`  
    Resultado esperado: **PARCIAL** (o kernel confirmou, falta provar o slot permanente).
 5. Reinicie o Pi **uma vez** (boot normal: desligar e ligar, ou o comando de reinício do shell) e rode **o mesmo comando** de novo.  
