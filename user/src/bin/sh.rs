@@ -179,7 +179,10 @@ fn main() {
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (S-F3, ou o comando exit).");
     // Primeira abertura depois do boot: roda o /init.sh (se existir) para montar o ambiente.
-    if !restored && ulib::fs::stat("/init.sh").is_some() {
+    // `sh autorun` (linha do /autostart do pacote): roda o /init.sh MESMO com estado restaurado. Sem isso o autorun dos testes
+    // parava em silencio depois do 1o desligamento pelo menu (o estado do sh vai para /state/sh.bin). docs/TESTES.md, "Autorun".
+    let autorun = ulib::args().split_whitespace().any(|a| a == "autorun");
+    if (!restored || autorun) && ulib::fs::stat("/init.sh").is_some() {
         sh.run_script("/init.sh", "");
     }
     loop {

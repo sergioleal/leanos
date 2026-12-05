@@ -1,0 +1,3 @@
+# /autostart: o LeanOS liga direto no shell, que roda o /init.sh (autorun dos testes). Sem este arquivo: menu.
+# Um pacote com /autostart proprio (ex.: P3, rig p3boot) troca esta linha pela dele.
+sh autorun

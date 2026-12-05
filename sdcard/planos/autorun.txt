@@ -1,0 +1,4 @@
+# Plano do #0193 (sd-stage.ps1 -Plano autorun): valida o AUTORUN no Pi. O boot ja entra no shell e roda este plano sozinho, uma vez
+# por pacote (docs/TESTES.md, "Autorun"). So a sessao sh (~10 s, sem audio): o que se confere e o boot direto, a contagem com Ctrl+C
+# e, num 2o boot, a linha "ja rodaram" sem repetir.
+sh limite=120

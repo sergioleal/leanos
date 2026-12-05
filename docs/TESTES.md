@@ -103,6 +103,26 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
   faça `unset`), linha até 256 caracteres depois de expandida, arquivo de texto redirecionado até 24 KiB.
 - Teste no PC: `.\scripts\qemu-testes-test.ps1` (QEMU com cartão FAT32 + exFAT simulado; ~3 min).
 
+## Autorun: o boot já entra no plano (pedido do usuário, 2026-12-05)
+
+- O pacote leva `/autostart` (`sh autorun`): o LeanOS liga direto no shell em vez do menu, e o shell roda o `/init.sh`.
+  Com o argumento `autorun`, ele roda o `/init.sh` mesmo com estado restaurado (`/state/sh.bin`); aberto pelo menu, continua como antes
+  (só sem estado). A tecla Menu sai para o home, como sempre.
+- A lógica fica no próprio `/init.sh`, sem outro `source`: cada nível de script gasta pilha do `sh` (64 KiB), e com um nível a
+  mais (init > autorun > testes > um > teste) o `sh` estourou no QEMU.
+- **Uma vez por pacote:** o `/init.sh` roda `source /testes.sh` e, quando o plano **termina sem PARCIAL**, grava em
+  `/dados/testes/autorun.txt` a linha `montado:` do `/pacote.txt` (única por pacote), sem espaços: no `sh`, `test "$A" = "$B"` com valores de `$(...)` com espaços dá falso mesmo com textos iguais (medido no QEMU). No boot seguinte, com o mesmo pacote, mostra só
+  `testes do pacote #NNNN ja rodaram; para repetir: source /testes.sh` e fica no shell. Pacote novo = roda de novo.
+- **PARCIAL roda de novo no próximo boot**: é o caso dos testes que reiniciam o Pi entre rodadas (`update_ab_ciclo`), que antes
+  pediam `source /testes.sh` à mão depois de cada reinício. Um reinício no meio do plano (queda) também roda de novo; o `um.sh`
+  guarda a execução anterior em `<sessao>.ant`.
+- **Cancelar sem tirar o cartão:** Ctrl+C na contagem de 5 s (ou entre linhas do roteiro) cai no shell. Para desligar de vez:
+  `touch /dados/sem_autorun` (apagar o arquivo religa).
+- **Sem `/dados`:** uma linha de ERRO e o shell. O `/init.sh` roda uma vez por boot, então não há laço.
+- **`/autostart` de um teste** (P3, `rig p3boot`): o pacote desse plano traz o seu `/autostart` no lugar deste, e quem manda é o teste.
+- **Tela:** uma linha antes do plano (`testes do pacote #NNNN em 5 s (Ctrl+C cancela)`), depois só `n/N descrição` e `RESULTADO`.
+- Teste no PC: `.\scripts\qemu-autorun-test.ps1` (quatro boots no mesmo cartão simulado: roda, não repete, `sem_autorun`, PARCIAL, pacote novo, `sh autorun` com estado restaurado e `sh` sem `autorun`).
+
 ## Esqueleto de roteiro
 
 ```
