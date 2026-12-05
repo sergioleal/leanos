@@ -1,0 +1,6 @@
+# Plano do 1o prototipo do AutoConfig (sd-stage.ps1 -Plano autoconf): o autorun do boot roda este plano uma vez por pacote.
+# 1) sh (~10 s): prova a correcao dos apps da sessao sh (cat ls hello spin; o #0193 deu 85/87 sem hello/spin);
+# 2) autoconf (docs/AUTOCONFIG_PROPOSTA.md secao 0): modelo (simula=1, segundos) e a busca real (S2 e S1 com N=1, passos de 30 s:
+#    ~45 min, tempo=75 no maximo). Nada e aplicado sozinho. O autoconf nao depende do resultado do sh.
+sh limite=120
+autoconf limite=5400

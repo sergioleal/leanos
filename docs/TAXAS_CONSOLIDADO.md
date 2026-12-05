@@ -42,7 +42,7 @@ Classes: **[medido]**, **[reproduzido]** (igual ao #0189), **[indício]**, **[hi
 - **[medido]** A 0, 100, 120 e 123 µs/mf, as **24 variantes são íntegras** pelo critério pré-registrado: os 2 passos de 30 s válidos, 0 perdas, 0 perdidos na entrada, erros +0, underruns +0, sequência e bit a bit OK, todos os cliques com retorno pela cadeia.
 - **[reproduzido]** O teto de integridade observado continua em **123 µs/mf** (#0189: 123 com passos de 8,4 s). A 124 µs/mf há perdas nas 3 aberturas e nos 2 modos.
 - **[medido]** Recuperação depois do 124, pelo critério pré-registrado (passo de carga 0 válido e cadeia p50 a ±5 µs de algum 0 inicial da mesma abertura e modo): **5 de 6**. Falhou a1 S2: 1375 µs contra 1250/1250 nos iniciais, +125 µs.
-- **[medido]** Na recuperação, a fila PCM máxima do S2 foi **2375–2458 µs**, contra **104–114 µs** nos passos de 0 iniciais (~21–23×), nas 3 aberturas. No S1 ficou em 125 µs (os iniciais 520–692 µs são o 1º passo de cada abertura).
+- **[medido]** Na recuperação, a fila PCM máxima do S2 foi **2375–2458 µs**, contra **109–114 µs** nos passos de 0 iniciais (~21–23×; conferido pela Lab, 91185de: o 104 era de S2 a 120), nas 3 aberturas. No S1 ficou em 125 µs (os iniciais 520–692 µs são o 1º passo de cada abertura).
   - [limitação] O máximo isolado não mostra se a fila ficou cheia ou se foi um pico no começo do passo: falta a série temporal (H-R1, abaixo).
 - **[medido]** Pares S1 × S2 válidos (mesma abertura, carga e repetição; ±5 µs = igual): **27**.
   - Cadeia: S2 menor 13 (48,1%), igual 12 (44,4%), S2 maior 2 (7,4%).

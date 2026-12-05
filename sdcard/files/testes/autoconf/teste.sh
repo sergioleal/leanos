@@ -1,23 +1,36 @@
-# autoconf (docs/AUTOCONFIG_PROPOSTA.md): o LeanOS descobre a propria configuracao de audio. Este roteiro testa o PROCEDIMENTO:
-# 1) simula=1: o modelo do #0189 (teto 123 us/mf nos dois modos, S2 125 us abaixo) no lugar do rig: a busca e a decisao precisam achar
-#    S2, guarda 0, envelope 122,5 us/mf e carga de operacao 116,25 us/mf (o mesmo que a campanha; so exercita o codigo);
-# 2) a busca real com o rig (Quantum, cadeia vazia, taxa ativa, tempo= minutos). Nada e aplicado: a sugestao fica em sugestao.cfg.
+# autoconf (docs/AUTOCONFIG_PROPOSTA.md, secao 0): o LeanOS descobre a propria configuracao de audio. Este roteiro testa o PROCEDIMENTO:
+# 1) simula=1: modelo do #0189/#0192 no lugar do rig (teto de integridade 123 us/mf, agregacao a partir de 120, S2 125 us abaixo, S1 N=4mf
+#    com ocupacao residual depois da sobrecarga). A busca precisa achar S2, guarda 0, integridade ate 122,50, agregacao ate 119,38,
+#    carga de operacao 113,13 us/mf, e eliminar o S1 N=4mf pela recuperabilidade (so exercita o codigo);
+# 2) a busca real com o rig (Quantum, cadeia vazia, taxa ativa; S2 e S1 com N=1; passos de 30 s; ~45 min, tempo=75 no maximo): piso, 4 fronteiras com refino,
+#    recuperacao com a fila amostrada 1/s (rig serie=1), confirmacao em 3 aberturas. Nada e aplicado: a sugestao fica em sugestao.cfg.
+# Com `curto` (QEMU, aparelho falso): a busca real roda com rapido=1 exercita=1 (passos de 3 s; criterios no relatorio sem eliminar),
+# so para as fases 1-4 rodarem com o rig de verdade (vigia real, serie da fila); nada disso decide.
 # Matriz: 1 passo de tela por chamada do rig (o autoconf publica "autoconf n/N: ..."), numero variavel (busca adaptativa): o #passos
-# abaixo e o maximo (3 + 4 x 3 + 9 = 24 medidas, mais o resultado de cada execucao).
-#passos 26
+# abaixo e o maximo (simula com todos=1: 4 x 4 + 9 = 25 medidas; real: 2 x 4 + 6 = 14; mais o resultado de cada execucao).
+#passos 41
 tstart
-autoconf $1/simula simula=1
-ck simula_decidiu "grep sugerido: $1/simula/relatorio.txt"
+autoconf $1/simula simula=1 todos=1
+ck simula_decidiu "grep sugerido: $1/simula/resumo.txt"
 ck simula_s2 "grep 'modo=s2' $1/simula/sugestao.cfg"
 ck simula_guarda0 "grep 'guarda=0' $1/simula/sugestao.cfg"
-ck simula_envelope "grep 'envelope_us_mf=122.50' $1/simula/sugestao.cfg"
+ck simula_integridade "grep 'envelope_us_mf=122.50' $1/simula/sugestao.cfg"
+ck simula_operacao "grep 'carga_operacao_us_mf=113.13' $1/simula/sugestao.cfg"
+ck simula_fonte "grep 'fonte_carga_operacao=agregacao' $1/simula/sugestao.cfg"
+ck simula_recup_elimina "grep 'recuperacao NAO recupera (fora: recuperabilidade' $1/simula/resumo.txt"
+tinfo simula_eliminado "$(grep 'fora: recuperabilidade' $1/simula/resumo.txt)"
+ck simula_distancias "grep 'distancias do ponto' $1/simula/resumo.txt"
 ckeq simula_matriz 0 "$(grep -c DIVERGE $1/simula/matriz.txt)"
-tinfo simula "$(grep sugerido: $1/simula/relatorio.txt)"
-autoconf $1/real tempo=100
-ck real_relatorio "grep '## resultado' $1/real/relatorio.txt"
+tinfo simula "$(grep sugerido: $1/simula/resumo.txt)"
+test x$2 = xcurto && autoconf $1/real rapido=1 exercita=1 tempo=40
+test x$2 = xcurto || autoconf $1/real tempo=75
+ck real_relatorio "test -f $1/real/resumo.txt"
 ckeq real_matriz 0 "$(grep -c DIVERGE $1/real/matriz.txt)"
-tinfo real_confianca "$(grep confianca: $1/real/relatorio.txt)"
-tinfo real_veredito "$(grep decidi $1/real/relatorio.txt)"
-tinfo real_sugerido "$(grep sugerido: $1/real/relatorio.txt)"
+ck real_series "grep 'series da fila previstas' $1/real/matriz.txt"
+tinfo real_matriz "$(cat $1/real/matriz.txt)"
+tinfo real_confianca "$(grep confianca: $1/real/resumo.txt)"
+tinfo real_veredito "$(grep decidi $1/real/resumo.txt)"
+test x$2 = xcurto && ck real_exercita_chegou_ao_fim "grep sugerido: $1/real/resumo.txt"
+tinfo real_sugerido "$(grep sugerido: $1/real/resumo.txt)"
 tend autoconf $1/resultado.txt
 exit 0

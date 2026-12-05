@@ -6,5 +6,5 @@ dados: dtest rdbench
 gfx: espectro gfxdemo raytrace showcase sysmon
 mem: calc gfxdemo showcase sysmon
 rede: netdemo
-sh: cat ls
+sh: cat ls hello spin
 update*: update

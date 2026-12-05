@@ -7,7 +7,18 @@ O produto é um **procedimento que roda no LeanOS**, em qualquer setup (interfac
 e decide sem humano. As campanhas LCPC (#0189) e a Fase 2 viram **dados de validação e de calibração do método**; não são a resposta.
 
 Estado: o app `autoconf` e o `rig ac=1` foram codificados com o ok do usuário de 06:46 (commit 6389dde; app fora das teclas do D6).
-A revisão abaixo (seção 0) é **só proposta**: muda o desenho, e o código segue depois do ok.
+A revisão da seção 0 foi **codificada para o próximo pacote do AutoConfig** (1º protótipo) com o ok da gestora de 12:03 (itens a, b, c; nada de Core/kernel/xHCI/sh.rs):
+- `rig serie=1` (só com `ac=1`, desligada por padrão): fila do anel/PCM e acúmulo amostrados 1/s em `fila_<passo>.txt`; a linha
+  `fila de saída` do passo vira a soma das amostras (mesmo formato). Sem a opção os passos do #0189/#0192 não mudam.
+- `autoconf`: fases 1 piso, 2 fronteiras (latência, previsibilidade, agregação, integridade; grade grossa + 3 pontos de refino em cada
+  fronteira, até 9 por candidato), 3 recuperação eliminatória (carga 0, sobrecarga = 1ª carga com perda, 3 passos de carga 0 com a série
+  da fila), 4 confirmação (3 aberturas × 3 passos de 30 s). Carga de operação = fronteira de agregação − margem; distâncias às 5
+  fronteiras no `relatorio.txt` e no `sugestao.cfg`. Fronteira não medida rebaixa a confiança para "baixa" (o `aplica` recusa).
+- Padrão do protótipo: S2 e S1 com N = 1, estabilidade por passo de 30 s em todas as fases, ~45 min (`tempo=75` no máximo); `todos=1`
+  inclui N = 2 e 4. O plano `autoconf` (sessão `sh` de ~10 s e depois o `autoconf`) é o do autorun desse pacote. Nada é aplicado sozinho.
+- Limites declarados: refino em uma rodada (resolução ≈ intervalo/4, ~0,9 µs/mf na fronteira de 120–124, não 0,5); agregação do S1
+  pelas leituras da captura (o bloco fixo não agrega por construção); recuperabilidade com uma só sobrecarga (distância é limite
+  inferior); amostrar a fila 1/s custa uma leitura do kernel por segundo dentro do laço [limitação]; confiança "média" (sem Core).
 
 Classes: **[proposta]**; **[existe]** já existe no código; **[instrumento]** mudança no `rig` (espaço de usuário); **[Core]** mudança no
 kernel (decisão do usuário); **[hipótese]**; **[medido]**.
@@ -15,7 +26,7 @@ kernel (decisão do usuário); **[hipótese]**; **[medido]**.
 ## 0. Revisão de 2026-12-05 (direção do usuário, 11:47 e 11:50): recuperabilidade e cinco fronteiras
 
 **Por quê [medido, #0192]:**
-- Depois do controle de 124 µs/mf, a fila PCM máxima do S2 foi 2375–2458 µs, contra 104–114 µs nos passos de carga 0 iniciais (~21–23×), nas 3 aberturas.
+- Depois do controle de 124 µs/mf, a fila PCM máxima do S2 foi 2375–2458 µs, contra 109–114 µs nos passos de carga 0 iniciais (~21–23×; conferido pela Lab, 91185de: o 104 era de S2 a 120), nas 3 aberturas.
 - a1 S2 voltou 125 µs acima do inicial.
 - A 123 µs/mf os blocos n > 24 do S2 já estão em 37–39% das chamadas, sem nenhuma perda. As perdas só vêm a 124.
 
@@ -58,13 +69,13 @@ temporal depois de uma perturbação**.
   - Refutaria: volta ao nível inicial nos primeiros segundos de todos os passos de recuperação.
   - Alternativa H-R2: só pico transitório.
 
-### 0.4 Prioridades do usuário (P0–P7) no #0194+ [proposta]
+### 0.4 Prioridades do usuário (P0–P7) nos próximos pacotes [proposta]
 
 A próxima campanha é o **1º protótipo do motor de calibração**, não outra matriz estática.
 
-| prioridade | o que | como, no #0194+ | sem Core? |
+| prioridade | o que | como, nos próximos pacotes | sem Core? |
 |---|---|---|---|
-| P0 motor de exploração automática | o `autoconf` decide o próximo passo a partir do anterior (busca adaptativa já codificada) | **#0194 = `autoconf` no autorun** (plano `autoconf`; o boot roda sozinho uma vez por pacote, #0193). Na tecla do D6, depois, quando o usuário quiser | sim |
+| P0 motor de exploração automática | o `autoconf` decide o próximo passo a partir do anterior (busca adaptativa já codificada) | **1º protótipo = `autoconf` no autorun** (plano `autoconf`; o boot roda sozinho uma vez por pacote, #0193). Na tecla do D6, depois, quando o usuário quiser | sim |
 | P1 patamares de latência | fronteira "latência" por config | já sai do `rig varre` (cadeia p50, patamares) | sim |
 | P2 fronteira 120–124 µs/mf | refino por bissecção entre a última carga boa e a 1ª que muda qualquer fronteira, até 0,5 µs/mf | `autoconf`: refino por fronteira (hoje só pela integridade) | sim |
 | P3 agregação como indicador antecipado | n > N e chamadas por microquadro por passo; traço com mf_T10 − mf_T1 e `s − done` (H-ônibus) | `autoconf` lê o histograma do `rig`; traço nos passos da fronteira | sim |
@@ -74,12 +85,12 @@ A próxima campanha é o **1º protótipo do motor de calibração**, não outra
 | P7 perfil calibrado persistido e reutilizado | `/state/audio.cfg` (+ `audio_ultima_boa.cfg`) lido pelo `rig` e pelos apps | `autoconf aplica` já grava | sim para `rig`/apps; **Core** para o kernel normal ler a config no boot |
 
 **Proposta de pacotes:**
-- **#0194:** `autoconf` em modo protótipo, 192 kHz, Quantum na mesma porta.
+- **1º protótipo:** `autoconf` em modo protótipo, 192 kHz, Quantum na mesma porta.
   - N = 1 microquadro, S1 e S2, guarda 0.
   - Grade grossa 0/60/100/120 µs/mf, refino 120–124 por fronteira, controle negativo + 3 passos de recuperação com série temporal, traço nos passos da fronteira.
   - Limite de ~60 min. Roda pelo autorun.
   - Validação: comparar as fronteiras achadas com o #0189/#0192 (H-AC1).
-- **#0195:** finalistas em 5 min (P6) e repetição do #0194 em outro boot (reprodutibilidade).
+- **pacote seguinte:** finalistas em 5 min (P6) e repetição do 1º protótipo em outro boot (reprodutibilidade).
 - **Depois:** 30 min (P6), 48/96 kHz (H-AC2) e o perfil no boot (P7, Core).
 
 **O que pede Core (decisão do usuário; proposta em docs/CORE_CONTADORES_PROPOSTA.md):**

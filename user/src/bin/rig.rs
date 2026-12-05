@@ -2312,6 +2312,29 @@ fn lead(out: &str, extra: &[String]) {
 }
 
 /// Primeiro numero depois de `key` no texto.
+/// Campos do q_text do kernel ("anel min A media B max C | fila_pcm min D media E max F | n N (us)"): [A, B, C, D, E, F, N].
+fn q_campos(t: &str) -> [u64; 7] {
+    let (an, pc) = t.split_once("fila_pcm").unwrap_or((t, ""));
+    [num_after_s(an, "min "), num_after_s(an, "media "), num_after_s(an, "max "), num_after_s(pc, "min "), num_after_s(pc, "media "), num_after_s(pc, "max "), num_after_s(pc, "| n ")]
+}
+/// Soma das amostras da serie no formato do q_text (min dos min, max dos max, media ponderada por n).
+fn q_soma(v: &[(u64, [u64; 7], usize, usize)]) -> String {
+    let (mut amn, mut amx, mut asum, mut pmn, mut pmx, mut psum, mut n) = (u64::MAX, 0, 0, u64::MAX, 0, 0, 0);
+    for (_, q, _, _) in v.iter().filter(|x| x.1[6] > 0) {
+        amn = amn.min(q[0]);
+        amx = amx.max(q[2]);
+        asum += q[1] * q[6];
+        pmn = pmn.min(q[3]);
+        pmx = pmx.max(q[5]);
+        psum += q[4] * q[6];
+        n += q[6];
+    }
+    if n == 0 {
+        return String::from("anel min 0 media 0 max 0 | fila_pcm min 0 media 0 max 0 | n 0");
+    }
+    format!("anel min {amn} media {} max {amx} | fila_pcm min {pmn} media {} max {pmx} | n {n} (us)", asum / n, psum / n)
+}
+
 fn num_after_s(text: &str, key: &str) -> u64 {
     let Some(i) = text.find(key) else { return 0 };
     text[i + key.len()..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))
@@ -3026,6 +3049,10 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let ac = get("ac=", 0) != 0;
     let seg = if ac { get("seg=", 6).clamp(3, 450) } else { get("seg=", 6).clamp(3, 30) };
     let seg_aq = if ac { get("seg_aq=", seg).clamp(3, 450) } else { seg };
+    // `serie=1` (so com `ac=1`; AutoConfig 0.3): a fila do anel/PCM e o acumulo na entrada amostrados 1 vez por segundo ao longo do
+    // passo, em `fila_<passo>.txt` (pico transitorio x ocupacao residual). O q_text zera ao ler: a linha `fila de saida` do passo passa a ser
+    // a soma das amostras (mesmo formato, mesmo intervalo). Desligada por padrao: os passos do #0189/#0192 nao mudam.
+    let serie = ac && get("serie=", 0) != 0;
     // `min=0` inclui a GUARDA 0 (modo tardio com 0 pacote de guarda: o kernel aceita LATE_FLAG com lead 0)
     let minimo = get("min=", 125);
     let f = tick_freq();
@@ -3198,8 +3225,22 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         ulib::audio_soak_ctl(0, 200);
         let t0 = ulib::uptime_ms();
         let (w0, k0) = (rig.tot_work, ticks());
+        let mut serie_v: Vec<(u64, [u64; 7], usize, usize)> = Vec::new();
+        let mut serie_buf = if serie { vec![0u8; 256] } else { Vec::new() };
+        let mut serie_prox = 1000u64;
+        if serie {
+            let _ = ulib::audio_soak_text(15, &mut serie_buf); // zera: a 1a amostra cobre so o 1o segundo do passo
+        }
         while ulib::uptime_ms() - t0 < seg_passo * 1000 {
             rig.on_tick();
+            if serie {
+                let dt = ulib::uptime_ms() - t0;
+                if dt >= serie_prox {
+                    serie_prox += 1000;
+                    let q = q_campos(ulib::audio_soak_text(15, &mut serie_buf));
+                    serie_v.push((dt, q, rig.inq.len(), rig.inq_max));
+                }
+            }
             if traco {
                 let dt = ulib::uptime_ms() - t0;
                 if tr_fase == 0 && dt >= 2000 {
@@ -3235,7 +3276,23 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let mut pb = vec![0u8; 32768];
         let pares = ulib::audio_soak_text(13, &mut pb).to_string();
         let mut qb = vec![0u8; 256];
-        let fila = ulib::audio_soak_text(15, &mut qb).to_string();
+        let mut fila = ulib::audio_soak_text(15, &mut qb).to_string();
+        if serie {
+            // o resto do ultimo segundo entra como a ultima amostra; a linha do passo vira a soma de todas (mesmo formato)
+            serie_v.push((ulib::uptime_ms() - t0, q_campos(&fila), rig.inq.len(), rig.inq_max));
+            fila = q_soma(&serie_v);
+            let us = |q: usize| q as u64 * 1_000_000 / hz() as u64;
+            let mut st = format!("# lead {lat} us{tag} passo {}: fila amostrada 1/s (us; cada linha cobre o intervalo desde a anterior)
+t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acumulo_us,acumulo_max_us
+", passo_k);
+            for (t, q, a, am) in serie_v.iter() {
+                st.push_str(&format!("{t},{},{},{},{},{},{},{},{},{}
+", q[0], q[1], q[2], q[3], q[4], q[5], q[6], us(*a), us(*am)));
+            }
+            let _ = grava(&join(out_dir, &format!("fila_{passo_k:03}.txt")), st.as_bytes());
+            let pm: Vec<u64> = serie_v.iter().filter(|x| x.1[6] > 0).map(|x| x.1[5]).collect();
+            res.info("varre_serie", &format!("lead {lat} us{tag} passo {passo_k}: {} amostras; fila_pcm max no 1o s {} us, no ultimo s {} us, maior {} us (fila_{passo_k:03}.txt)", serie_v.len(), pm.first().copied().unwrap_or(0), pm.last().copied().unwrap_or(0), pm.iter().max().copied().unwrap_or(0)));
+        }
         ulib::audio_soak_ctl(12, 0);
         let after = ulib::audio_info(&mut ib).to_string();
         let (de, du) = (num_after_s(&after, "erros ").saturating_sub(e0), num_after_s(&after, "underruns ").saturating_sub(u0));
