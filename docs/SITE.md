@@ -10,6 +10,10 @@ repositorio/URL do GitHub (`sergioleal/leanos`), `out/leanos.img` e demais nomes
 segue "inscenity". Home: "inscenity e o projeto; o InscenityOS e o sistema dentro dele". Ficam como estao os identificadores literais
 (`leanos.img`, caminhos, URL `sergioleal/leanos`, nomes de comandos/arquivos) e os docs/*.md citados como fonte (a pagina /docs/ avisa que os
 documentos ainda usam o nome anterior, LeanOS). Nome do repositorio e 301 de leanos.dev: ainda nao decididos.
+**Decisao do usuario (2026-12-05 10:43): "morre o nome leanos".** Nenhum "LeanOS" em texto visivel (a nota de /docs/ agora diz so "os documentos foram
+escritos com o nome anterior do sistema"). Sobra `leanos` so como identificador tecnico em fonte de codigo/URL: `github.com/sergioleal/leanos`
+(rodape, /aberto/, links), `out\leanos.img`, links para docs/*.md no repositorio, e a leitura da chave antiga `leanos-lang` do localStorage
+(invisivel). O 301 de leanos.dev e www -> https://inscenity.dev/$1 esta AUTORIZADO, mas so depois de 200 no apex e no www do inscenity.dev.
 **Estado do dominio (2026-12-05 10:3x):** `inscenity.dev` nao resolve no DNS publico (sem NS nem A): o dominio nao esta registrado/delegado.
 Producao em inscenity.dev depende do usuario (registrar, colocar a zona na conta Cloudflare, anexar ao projeto Pages `leanos`).
 `leanos.dev` continua no ar com a marca antiga ate o inscenity.dev responder 200; o 301 so com ok do usuario.

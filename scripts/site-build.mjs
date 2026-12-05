@@ -93,7 +93,7 @@ ${body}
 </main>
 <footer><div class="wrap foot">
   <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a></span>
-  <span><a href="${GH}">github.com/sergioleal/leanos</a></span>
+  <span><a href="${GH}"><code>github.com/sergioleal/leanos</code></a></span>
 </div></footer>
 ${script}
 </body>

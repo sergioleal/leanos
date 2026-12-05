@@ -248,7 +248,7 @@ export default {
     aberto: { title: 'Open and free', desc: 'InscenityOS code is public under the Apache License 2.0.', html: `
 <p class="lead">InscenityOS code is public under the <b>Apache License 2.0</b>: you may use, study, modify and redistribute it, including in commercial projects, keeping the notices.</p>
 <div class="grid"><article class="card"><h3>License</h3><p><a href="${GH}/blob/main/LICENSE">Apache License 2.0</a>, for InscenityOS code only. Third-party components are listed in <a href="${GH}/blob/main/NOTICE">NOTICE</a>.</p></article>
-<article class="card"><h3>Code</h3><p>Kernel, programs, plugins and scripts at <a href="${GH}">github.com/sergioleal/leanos</a>.</p></article></div>
+<article class="card"><h3>Code</h3><p>Kernel, programs, plugins and scripts at <a href="${GH}"><code>github.com/sergioleal/leanos</code></a>.</p></article></div>
 <h2 class="verb">NAM models and IRs</h2>
 <p><b>Bring your own NAM model and IR: InscenityOS ships none.</b> The license of each belongs to whoever made it. Third-party models and IRs are not part of the project and are not covered by the Apache License 2.0.</p>
 <h2 class="verb">Build and contribute</h2>
@@ -258,7 +258,7 @@ export default {
 <p>Today the way is to open a <a href="${GH}/issues/new">GitHub issue</a>. A report from inside InscenityOS is planned as an action of yours, with the exact text in view and sent only if you confirm; it is not ready yet.</p>
 <p class="next"><a class="btn" href="${GH}">Open the repository</a></p>` },
     docs: { title: 'Technical documentation', desc: 'The InscenityOS technical documents in the repository (in Portuguese).', html: `
-<p class="lead">The technical documents live in the repository on GitHub, in Portuguese. The documents still use the system's previous name, LeanOS.</p>
+<p class="lead">The technical documents live in the repository on GitHub, in Portuguese. The documents were written with the system's previous name.</p>
 <h2 class="verb">Rig, latency and plugins</h2>
 <ul class="list"><li><a href="${doc('AUDIO.md')}"><code>AUDIO.md</code></a>: USB audio, measured latency, test rounds</li><li><a href="${doc('RIG.md')}"><code>RIG.md</code></a>: the board player and the package</li><li><a href="${doc('RIG_KERNEL.md')}"><code>RIG_KERNEL.md</code></a>: the lean rig kernel</li><li><a href="${doc('LOPS.md')}"><code>LOPS.md</code></a>: the plugin specification</li><li><a href="${doc('PLUGINS.md')}"><code>PLUGINS.md</code></a>: plugin plan and architecture</li><li><a href="${doc('UAC.md')}"><code>UAC.md</code></a>: USB Audio Class</li></ul>
 <h2 class="verb">Kernel</h2>
