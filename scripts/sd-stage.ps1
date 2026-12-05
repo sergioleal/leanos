@@ -154,6 +154,10 @@ if ($Plano) {
     $planoCfg = Join-Path $root ('sdcard\planos\' + $Plano + '.config.txt')
     if (Test-Path $planoCfg) { Copy-Item $planoCfg (Join-Path $stage 'config.txt') -Force; Write-Host "config.txt do plano: sdcard\planos\$Plano.config.txt" }
 }
+# O plano da rodada e lido pelo `eachline` do sh, que le ate 1 KiB (1023 bytes); maior = nada roda (#0199: 1490 bytes, o autorun
+# nao rodou nenhuma sessao). Nao monta: encurte os comentarios do plano.
+$listaTam = (Get-Item (Join-Path $stage 'testes\lista.txt')).Length
+if ($listaTam -ge 1024) { throw "plano da rodada (testes\lista.txt) com $listaTam bytes: o eachline do sh le ate 1023; encurte os comentarios" }
 # Pacote de demonstracao do rig (sdcard\files\rig\rig.txt, ja copiado acima): recebe os modelos e IRs
 # convertidos que ele cita (models\ nao vai ao git).
 $rigDir = Join-Path $stage 'rig'

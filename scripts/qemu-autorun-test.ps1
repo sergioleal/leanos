@@ -55,6 +55,9 @@ $hdr = [BitConverter]::GetBytes([uint32]0x4C455354) + [BitConverter]::GetBytes([
 [IO.File]::WriteAllBytes((Join-Path $extra 'x_shstate.bin'), [byte[]]($hdr + $pl))
 [IO.File]::WriteAllText((Join-Path $extra 'x_ok.sh'), "echo RESULTADO ok OK 1/1 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_parc.sh'), "echo RESULTADO parc PARCIAL 1/2 > `$1/resultado.txt`n")
+# plano acima de 1 KiB (#0199) e plano so de comentarios: o autorun NAO pode gravar o marcador
+[IO.File]::WriteAllText((Join-Path $extra 'x_grande.txt'), (('# comentario longo do plano, como no #0199' + (' x' * 30) + "`n") * 16) + "ok`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_vazio.txt'), "# so comentario`n")
 # /init.sh do TESTE (o do pacote e o x_init.sh, chamado no fim de cada fase): monta a arvore e escolhe a fase pelo /dados/q_boot1
 $init = @'
 mkdir /testes
@@ -105,6 +108,21 @@ source /x_init.sh
 echo "==MARCA3== [$(head 1 /dados/testes/autorun.txt)]"
 echo ==OK3==
 source /x_init.sh
+echo ==GRANDE==
+write /pacote.txt pacote #TESTE3 commit 0123abc
+echo montado: 2026-12-05 12:00 >> /pacote.txt
+rm /testes/lista.txt
+cp /x_grande.txt /testes/lista.txt
+source /x_init.sh
+echo "==MARCA4== [$(head 1 /dados/testes/autorun.txt)]"
+echo ==VAZIO==
+rm /testes/lista.txt
+cp /x_vazio.txt /testes/lista.txt
+source /x_init.sh
+echo "==MARCA5== [$(head 1 /dados/testes/autorun.txt)]"
+write /pacote.txt pacote #TESTE2 commit def5678
+echo montado: 2026-12-05 11:00 >> /pacote.txt
+write /testes/lista.txt ok
 echo ==FIM==
 mkdir /state
 cp /x_shstate.bin /state/sh.bin
@@ -152,7 +170,12 @@ Confere 'PARCIAL nao grava o marcador' ($s2 -match '==MARCA2== \[montado:2026-12
 $p2 = Trecho $s2 '==PARC2==' '==OK2=='
 Confere 'PARCIAL roda de novo' ($p2 -match '1/1 parc' -and $p2 -notmatch 'ja rodaram')
 Confere 'plano OK grava o marcador do pacote novo' ($s2 -match '==MARCA3== \[montado:2026-12-0511:00\]')
-$o3 = Trecho $s2 '==OK3==' '==FIM=='
+$o3 = Trecho $s2 '==OK3==' '==GRANDE=='
+$g4 = Trecho $s2 '==GRANDE==' '==MARCA4'
+Confere 'plano acima de 1 KiB: ERRO na tela e nada roda' ($g4 -match 'passa de 1024 bytes' -and $g4 -match 'ERRO autorun' -and $g4 -notmatch '1/1 ok')
+Confere 'plano acima de 1 KiB: NAO grava o marcador (#0199)' ($s2 -match '==MARCA4== \[montado:2026-12-0511:00\]')
+$v5 = Trecho $s2 '==VAZIO==' '==MARCA5'
+Confere 'plano so de comentarios: ERRO e NAO grava o marcador' ($v5 -match 'ERRO autorun' -and $s2 -match '==MARCA5== \[montado:2026-12-0511:00\]')
 Confere 'depois do OK nao repete' ($o3 -match 'ja rodaram' -and $o3 -notmatch '1/1 ok')
 # boot 3: /state/sh.bin no cartao (estado restaurado) + /autostart "sh autorun": o /init.sh roda MESMO assim
 Confere 'boot 3: sh autorun com estado restaurado roda o /init.sh' ($s3 -match '==BOOT3==')

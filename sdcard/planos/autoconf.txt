@@ -1,14 +1,9 @@
-# Plano do 1o prototipo do AutoConfig (sd-stage.ps1 -Plano autoconf): o autorun do boot roda este plano uma vez por pacote.
-# 1) sh (~10 s): prova a correcao dos apps da sessao sh (cat ls hello spin; o #0193 deu 85/87 sem hello/spin);
-# 2) autoconf (docs/AUTOCONFIG_PROPOSTA.md secao 0): modelo (simula=1, segundos) e a busca real a 192 kHz (decisao do usuario
-#    2026-12-05: comparavel com #0189/#0192; depois 48 e 96 kHz, uma rodada por taxa), S2 e S1 com N=1, passos de 30 s, confirmacao
-#    em 5 aberturas com traco: ~45 min, orcamento interno tempo=180 min. Nada e aplicado sozinho. O autoconf nao depende do sh.
-# Limites (regra do usuario 2026-12-05 14:22: nenhum limite sem base medida, >= 4x o esperado): sh 120 s = 12x os ~10 s medidos no
-# QEMU (87/87); autoconf 14400 s (4h) acima do orcamento interno de 180 min (4x ~45 min): o autoconf para sozinho e grava o que mediu.
-# 0) semente (~1 s, sem rede): o cartao leva /bin/update, /lib/net, /config.txt com include slot.txt e /update.cfg (gestora 15:31:
-#    este pacote leva as linhas do updater; se a atualizacao real provar, ele vai pelo Worker). Limite 60 s (>= 4x; so test/grep).
-# 1b) rig_core1 (~14 min estimados: 26 passos x ~32,7 s + troca e diag; limite 3600 s = 4x): mesma bateria do #0198 com o Core v1 da
-#    main (esperados pelo MFINDEX): A/B arch x MFINDEX decide a H1 do "faltando 12" (gestora 15:34). Antes do autoconf.
+# Plano do AutoConfig (sd-stage -Plano autoconf). Limites >= 4x o esperado (regra 2026-12-05 14:22).
+# ATENCAO: este arquivo vira /testes/lista.txt e o eachline do sh le ate 1023 bytes (#0199: 1490 = nada rodou).
+# semente: checks sem rede do updater (~1 s; 60 s).
+# sh: apps da sessao sh (~10 s no QEMU; 120 s).
+# rig_core1: A/B arch x MFINDEX do "faltando 12" do #0198 (~14 min; 3600 s).
+# autoconf: busca a 192 kHz, 5 aberturas (~45 min; orcamento 180 min; 14400 s).
 semente limite=60
 sh limite=120
 rig_core1 limite=3600
