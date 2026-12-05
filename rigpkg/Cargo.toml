@@ -22,6 +22,9 @@ plg-gate = { path = "../plugins/gate" }
 plg-eq = { path = "../plugins/eq" }
 plg-octave = { path = "../plugins/octave" }
 plg-delay = { path = "../plugins/delay" }
+plg-tuner = { path = "../plugins/tuner" }
+plg-metronome = { path = "../plugins/metronome" }
+plg-meter = { path = "../plugins/meter" }
 plg-mute = { path = "../plugins/mute" }
 
 [profile.release]
