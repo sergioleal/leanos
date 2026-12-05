@@ -1,0 +1,2 @@
+# limite 3600 s = 4x os ~15 min estimados (regra do usuario 2026-12-05 14:22: >= 4x o esperado; base: passo de 30 s medido ~30,4 s no #0192)
+rig_core1 limite=3600

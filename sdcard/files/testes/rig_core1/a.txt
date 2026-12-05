@@ -1,0 +1,5 @@
+# a.txt = rig_core1: bateria reduzida do rig_lcpc2 (#0192) para provar que o Core fase 1 (contadores por pacote) nao muda o
+# comportamento: cargas C2 (us por microquadro) 0, 100, 120, 123, 124 (controle negativo) e 0 (recuperacao), 1 passo de 30 s cada.
+0 100 120 123
+124
+0
