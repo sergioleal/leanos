@@ -424,6 +424,81 @@ pub fn parse_head(buf: &[u8]) -> Option<Head> {
     Some(Head { status, content_length, body_at: end + 4 })
 }
 
+// ------------------------------------------------------------------ retorno de logs (canal de retorno, docs/UPDATE.md)
+/// HMAC-SHA256 (RFC 2104) de `msg` com `chave`.
+pub fn hmac_sha256(chave: &[u8], msg: &[u8]) -> [u8; 32] {
+    let mut k = [0u8; 64];
+    if chave.len() > 64 {
+        k[..32].copy_from_slice(&sha256(chave));
+    } else {
+        k[..chave.len()].copy_from_slice(chave);
+    }
+    let (mut ip, mut op) = ([0x36u8; 64], [0x5cu8; 64]);
+    for i in 0..64 {
+        ip[i] ^= k[i];
+        op[i] ^= k[i];
+    }
+    let mut a = Sha256::new();
+    a.update(&ip);
+    a.update(msg);
+    let interno = a.finish();
+    let mut b = Sha256::new();
+    b.update(&op);
+    b.update(&interno);
+    b.finish()
+}
+
+/// `true` se `nome` pode ser enviado ao canal de retorno: so resultados de teste em texto (`.txt`/`.log`), minusculo, sem caminho;
+/// nunca modelos, IR, chaves nem /state.
+pub fn retorno_nome_ok(nome: &str) -> bool {
+    let b = nome.as_bytes();
+    let ext = nome.ends_with(".txt") || nome.ends_with(".log");
+    ext && (1..=48).contains(&b.len())
+        && b.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'.' | b'-'))
+        && !nome.starts_with('.')
+        && !["nbn", "wav", "key", "cfg", "bin", "img"].iter().any(|x| nome.contains(&alloc_dot(x)[..]))
+}
+
+fn alloc_dot(x: &str) -> BufStr {
+    let mut s = BufStr { b: [0; 8], n: 0 };
+    s.b[0] = b'.';
+    s.b[1..1 + x.len()].copy_from_slice(x.as_bytes());
+    s.n = 1 + x.len();
+    s
+}
+
+struct BufStr {
+    b: [u8; 8],
+    n: usize,
+}
+
+impl core::ops::Deref for BufStr {
+    type Target = str;
+    fn deref(&self) -> &str {
+        core::str::from_utf8(&self.b[..self.n]).unwrap_or("")
+    }
+}
+
+/// `true` se a linha identifica a rede ou a pessoa (SSID, hostname, senha, chave) ou fala de modelo/IR: nao sai do Pi.
+pub fn linha_privada(l: &str) -> bool {
+    ["ssid", "hostname", "host name", "psk", "passw", "senha", "secret", "token", ".nbn", ".wav", "retorno.key", "update.pub", "nome do host"]
+        .iter()
+        .any(|k| contem_ci(l, k))
+}
+
+/// Filtro do retorno: `redigir` (sem /dados, /state, serial; MAC e IP trocados) e sem as linhas privadas.
+pub fn filtrar_retorno(texto: &str, w: &mut impl core::fmt::Write) {
+    for l in texto.lines() {
+        if linha_privada(l) {
+            continue;
+        }
+        let mut tmp = [0u8; 600];
+        let mut b = BufW::new(&mut tmp);
+        redigir(l, &mut b);
+        let _ = w.write_str(b.as_str());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -587,5 +662,29 @@ mod tests {
         assert_eq!(parse_head(b"HTTP/1.1 404 Not Found\r\n\r\n").unwrap().status, 404);
         assert_eq!(parse_head(b"HTTP/1.0 200 OK\r\nContent-Le"), None);
         assert_eq!(parse_head(b"SSH-2.0-x\r\n\r\n"), None);
+    }
+    #[test]
+    fn retorno_hmac_e_filtro() {
+        // RFC 4231, caso 2
+        let h = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
+        let mut o = [0u8; 64];
+        assert_eq!(hex_encode(&h, &mut o), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        assert!(retorno_nome_ok("resultado.txt") && retorno_nome_ok("progresso-acum.txt") && retorno_nome_ok("dmesg_1.log"));
+        for ruim in ["", "../x.txt", "a/b.txt", "Resultado.txt", "modelo.nbn", "x.nbn.txt", "retorno.key", "ir.wav.log", ".oculto.txt", "a.bin"] {
+            assert!(!retorno_nome_ok(ruim), "{ruim}");
+        }
+        let mut buf = [0u8; 400];
+        let mut w = BufW::new(&mut buf);
+        filtrar_retorno("ok linha
+SSID=minharede
+hostname pi500
+carregou /dados/modelos/a.nbn
+mac dc:a6:32:01:02:03 ip 10.0.0.5
+fim
+", &mut w);
+        assert_eq!(w.as_str(), "ok linha
+mac <mac> ip <ip>
+fim
+");
     }
 }

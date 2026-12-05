@@ -1369,6 +1369,149 @@ fn instalar(o: &Opts) -> Res<()> {
     ulib::reboot_tryboot();
 }
 
+// ------------------------------------------------------------------ canal de retorno de logs (DESLIGADO por padrao)
+/// Uma requisicao HTTP/1.0 com corpo opcional; devolve (status, bytes do corpo da resposta copiados em `resp`).
+fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo: &[u8], resp: &mut [u8]) -> Res<(u16, usize)> {
+    let tcp: Tcp = net.tcp_connect(s.ip, s.port).ok_or("sem socket TCP livre")?;
+    if !wait(net, 8000, |_| {
+        let st = tcp.state();
+        st.is_established() || st.is_closed()
+    }) || !tcp.state().is_established()
+    {
+        return Err("a conexao TCP nao abriu");
+    }
+    let cab = path(format_args!(
+        "{metodo} {}{}/{rel} HTTP/1.0\r\nHost: {}\r\nUser-Agent: LeanOS-update\r\nx-sig: {sig}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        if s.prefix.as_str().is_empty() { "" } else { "/" },
+        s.prefix.as_str(),
+        s.host.as_str(),
+        corpo.len()
+    ));
+    for parte in [cab.as_str().as_bytes(), corpo] {
+        let mut sent = 0;
+        let t0 = uptime_ms();
+        while sent < parte.len() {
+            net.poll();
+            match tcp.write(&parte[sent..]) {
+                Some(n) if n > 0 => sent += n,
+                _ => {
+                    if tcp.state().is_closed() || uptime_ms() - t0 > 15_000 {
+                        return Err("o servidor fechou ou parou antes do fim do envio");
+                    }
+                    ulib::yield_now();
+                }
+            }
+        }
+    }
+    let mut tot = 0usize;
+    let mut last = uptime_ms();
+    loop {
+        net.poll();
+        let n = if tot < resp.len() { tcp.read(&mut resp[tot..]) } else { Some(0) };
+        match n {
+            Some(n) if n > 0 => {
+                tot += n;
+                last = uptime_ms();
+            }
+            _ => {
+                let st = tcp.state();
+                if !st.may_recv() && !st.can_recv() {
+                    break;
+                }
+                if uptime_ms() - last > 15_000 {
+                    return Err("o servidor nao respondeu (15 s)");
+                }
+                ulib::yield_now();
+            }
+        }
+    }
+    let h = updcore::parse_head(&resp[..tot]).ok_or("sem resposta HTTP do servidor")?;
+    let n = tot - h.body_at;
+    resp.copy_within(h.body_at..tot, 0);
+    Ok((h.status, n))
+}
+
+/// Envia ao Worker de retorno os arquivos de resultado de `dir` (e o diario acumulado), filtrados. So com `retorno=on` no /update.cfg
+/// e a chave de escrita em /retorno.key (so nos pacotes de teste). Nunca atrapalha o teste: qualquer erro so vira uma linha de aviso.
+fn retorno_enviar(dir: &str) {
+    if cfg_valor("retorno").as_str() != "on" {
+        return;
+    }
+    let url = cfg_valor("retorno_url");
+    let mut kb = [0u8; 80];
+    let kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);
+    let chave = core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes();
+    if url.as_str().is_empty() || chave.is_empty() || !ulib::net::nic_present() {
+        eco!("[retorno] ligado, mas sem retorno_url=, /retorno.key ou placa de rede: nada foi enviado");
+        return;
+    }
+    // pacote (4 digitos) e rodada = numero do boot (o contador avanca quando o uptime volta atras; no mesmo boot regrava os mesmos nomes)
+    let pacote = installed().min(9999);
+    let mut rb = [0u8; 32];
+    let (mut rod, ult) = ulib::read_file("/dados/update/retorno-n.txt", &mut rb)
+        .and_then(|n| core::str::from_utf8(&rb[..n]).ok())
+        .map(|t| {
+            let mut it = t.split_whitespace().filter_map(|x| x.parse::<u64>().ok());
+            (it.next().unwrap_or(0), it.next().unwrap_or(0))
+        })
+        .unwrap_or((0, 0));
+    let agora = ulib::uptime_ms();
+    if rod == 0 || agora < ult {
+        rod = rod % 99 + 1;
+    }
+    ulib::fs::mkdir("/dados/update");
+    ulib::fs::write("/dados/update/retorno-n.txt", path(format_args!("{rod} {agora}")).as_str().as_bytes());
+    #[allow(static_mut_refs)]
+    let lote = unsafe { &mut LOTE };
+    let (ent, sai) = lote.split_at_mut(65536);
+    let sai = &mut sai[..65536];
+    let mut lista = Text::<1200>::new();
+    let mut lb = [0u8; 1200];
+    if let Some(t) = ulib::fs::list(dir, &mut lb) {
+        for l in t.lines() {
+            let nome = l.split('\t').next().unwrap_or("");
+            if updcore::retorno_nome_ok(nome) {
+                lista.push_str(path(format_args!("{dir}/{nome}\n")).as_str());
+            }
+        }
+    }
+    lista.push_str("/dados/update/progresso-acum.txt\n");
+    let r = Net::open().and_then(|mut net| {
+        let s = connect(&mut net, url.as_str())?;
+        let mut enviados = 0u32;
+        for caminho in lista.as_str().lines() {
+            let nome = caminho.rsplit('/').next().unwrap_or("");
+            if !updcore::retorno_nome_ok(nome) {
+                continue;
+            }
+            let Some(n) = ulib::read_file(caminho, &mut ent[..60 * 1024]) else { continue };
+            let texto = core::str::from_utf8(&ent[..n]).unwrap_or("");
+            let mut w = updcore::BufW::new(&mut sai[..60 * 1024]);
+            updcore::filtrar_retorno(texto, &mut w);
+            let tam = w.n;
+            let corpo = &sai[..tam];
+            let id = path(format_args!("{pacote:04}/{rod}/{nome}"));
+            let mut hs = [0u8; 64];
+            let shah = updcore::hex_encode(&updcore::sha256(corpo), &mut hs);
+            let msg = path(format_args!("{}\n{}", id.as_str(), shah));
+            let mut sg = [0u8; 64];
+            let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
+            let rel = path(format_args!("r/{}", id.as_str()));
+            let mut resp = [0u8; 256];
+            let (st, _) = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp)?;
+            if st != 200 {
+                return Err(if st == 401 { "retorno: assinatura recusada (HTTP 401)" } else if st == 429 { "retorno: limite diario do Worker (HTTP 429)" } else { "retorno: o Worker recusou o arquivo" });
+            }
+            enviados += 1;
+        }
+        Ok(enviados)
+    });
+    match r {
+        Ok(n) => eco!("[retorno] {n} arquivo(s) enviados (pacote #{pacote:04}, rodada {rod})"),
+        Err(e) => eco!("[retorno] nao enviado: {e} (o teste nao depende disso)"),
+    }
+}
+
 /// Fecha um teste de varias rodadas: grava `<dir>/resultado.txt` (veredito + o diario acumulado em `/dados/update/<nome>.log`).
 fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     let log = path(format_args!("/dados/update/{nome}.log"));
@@ -1387,6 +1530,7 @@ fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     println!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
     ulib::fs::mkdir(dir);
     ulib::fs::write(path(format_args!("{dir}/resultado.txt")).as_str(), out.as_str().as_bytes());
+    retorno_enviar(dir);
 }
 
 /// `update ab-include-teste <pasta>` (4 rodadas, INOFENSIVO: mesmo kernel, o config.txt nao muda): descobre o que o firmware do Pi 500
