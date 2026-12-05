@@ -30,4 +30,5 @@ showcase|✨|Showcase|#8e4ec6
 spin|🌀|spin|#2b2f38
 sysmon|📊|Sysmon|#3e63dd
 tela2|🖥️|tela2|#2b2f38
+autoconf|🧭|AutoConfig|#3e63dd
 update|⬇️|Atualizar|#30a46c

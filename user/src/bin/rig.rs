@@ -3014,7 +3014,13 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     // `ini=0` (com `min=0`) roda SO a guarda 0 (o P2 mede cada guarda em separado); antes o inicio tinha piso de 125 us
     let ini = get("ini=", ((2000 + janela_us) / 125 + 1) * 125);
     let passo = get("passo=", 125).max(125);
-    let seg = get("seg=", 6).clamp(3, 30);
+    // `ac=1` (AutoConfig, docs/AUTOCONFIG_PROPOSTA.md): instrumentacao EXTRA so com a opcao (os passos do #0189/#0191 nao mudam):
+    // passo de ate 450 s (o kernel guarda 2048 pares de clique por passo, ~465 s a ~4,4 cliques/s), aquecimento com duracao propria
+    // (`seg_aq=`), linha `varre_antes` (acumulo herdado e fila de saida no acomodar, ANTES do passo), cliques brutos em `cliques_<passo>.txt`
+    // e linha `varre_ac` (quadros a mais/a menos na saida e tempo fora do bloco).
+    let ac = get("ac=", 0) != 0;
+    let seg = if ac { get("seg=", 6).clamp(3, 450) } else { get("seg=", 6).clamp(3, 30) };
+    let seg_aq = if ac { get("seg_aq=", seg).clamp(3, 450) } else { seg };
     // `min=0` inclui a GUARDA 0 (modo tardio com 0 pacote de guarda: o kernel aceita LATE_FLAG com lead 0)
     let minimo = get("min=", 125);
     let f = tick_freq();
@@ -3167,6 +3173,13 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         rig.gate_cool = 0;
         rig.click_left = 0;
         rig.click_next_ms = 0;
+        if ac {
+            // estado das filas ANTES do passo: o acumulo herdado (acima) e a fila de saida durante o acomodar (q_text zera ao ler, entao a
+            // fila informada depois do passo passa a cobrir so o passo)
+            let mut qb = vec![0u8; 256];
+            let q0 = ulib::audio_soak_text(15, &mut qb).to_string();
+            res.info("varre_antes", &format!("lead {lat} us{tag} passo {}: acumulo herdado {} us (descartado {} us); fila de saida no acomodar (400 ms, us): {q0}", passo_k + 1, herdado * 1_000_000 / hz(), desc * 1_000_000 / hz()));
+        }
         let fila_ig = rig.inq.clone();
         rig.ig.zera(&fila_ig);
         let tbase = traco_base(fila_ig.len());
@@ -3177,7 +3190,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         ulib::audio_soak_ctl(12, 1);
         ulib::audio_soak_ctl(0, 200);
         let t0 = ulib::uptime_ms();
-        while ulib::uptime_ms() - t0 < seg * 1000 {
+        let (w0, k0) = (rig.tot_work, ticks());
+        let seg_passo = if aq { seg_aq } else { seg };
+        while ulib::uptime_ms() - t0 < seg_passo * 1000 {
             rig.on_tick();
             if traco {
                 let dt = ulib::uptime_ms() - t0;
@@ -3196,7 +3211,15 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             WD_LASTMS.store(ulib::uptime_ms() as usize, Ordering::Relaxed);
         }
         ulib::audio_soak_ctl(1, 0);
+        let (w1, k1) = (rig.tot_work, ticks());
         let (ig_seq, ig_igual, ig_txt) = rig.ig.relatorio(&rig.inq, rig.lost_in, rig.lost_out, CADEIA.load(Ordering::Relaxed) == 1, hz() as u64);
+        let ac_txt = if ac {
+            let (rc, pr_, es) = (rig.ig.recebidos as i64, rig.ig.processados as i64, rig.ig.escritos as i64);
+            let dentro = if k1 > k0 { 100.0 * w1.saturating_sub(w0) as f64 / k1.wrapping_sub(k0) as f64 } else { 0.0 };
+            Some(format!("quadros a mais na saida (escritos - processados) {}; sem destino (recebidos - processados - na fila) {}; tempo dentro do bloco {:.2}% fora {:.2}% (laco, leitura, escrita, espera); duplicacao x insercao: nao distinguiveis (hash por posicao, entrada analogica)", es - pr_, rc - pr_ - rig.inq.len() as i64, dentro, 100.0 - dentro))
+        } else {
+            None
+        };
         rig.ig.on = false;
         let mut pb = vec![0u8; 32768];
         let pares = ulib::audio_soak_text(13, &mut pb).to_string();
@@ -3272,6 +3295,14 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
+        if let Some(t) = ac_txt.as_deref() {
+            res.info("varre_ac", &format!("lead {lat} us{tag} passo {passo_k}: {t}"));
+            // cliques brutos (1o e 2o retorno por clique, us; 0 = sem retorno) para percentis agrupados entre passos
+            let _ = grava(&join(out_dir, &format!("cliques_{passo_k:03}.txt")), format!("# lead {lat} us{tag} passo {passo_k}: direto,cadeia por clique (us)
+{}
+", pares.replace(';', "
+")).as_bytes());
+        }
         let mut orc = None;
         if traco {
             rig.tb_on = false;
