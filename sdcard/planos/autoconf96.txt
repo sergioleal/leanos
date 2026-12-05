@@ -1,7 +1,9 @@
 # Plano do AutoConfig a 96 kHz (sd-stage -Plano autoconf96): 2a/3a rodada da cadeia vazia (decisao 2026-12-05: 192, depois 48 e 96,
 # uma rodada por taxa). Limites >= 4x o esperado (regra 2026-12-05 14:22). Este arquivo vira /testes/lista.txt: < 1024 bytes.
+# semente: checks do pacote-semente do update (traz o app update; ~2 s; 60 s).
 # sh: apps da sessao sh (~10 s; 120 s).
 # autoconf: busca a 96 kHz, 5 aberturas (~45-60 min; orcamento 180 min; 14400 s).
 # rig_core1 entra so se a H1 do "faltando" nao tiver sido decidida no #0200.
+semente limite=60
 sh limite=120
 autoconf limite=14400 taxa=96000
