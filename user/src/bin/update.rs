@@ -255,24 +255,42 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
 }
 
 /// Hash do arquivo local (None se nao existe ou nao e arquivo).
-#[allow(static_mut_refs)]
+/// Hash do arquivo local (None se nao existe ou nao e arquivo). Arquivo grande da FAT de boot: o kernel relê o PREFIXO a cada `read_at` e,
+/// no Pi, cada MiB de posicao custou ~20 s (#0003: 10,9 / 31,6 / 52,2 s para os pedacos 0/1/2 de 1 MiB), entao o arquivo e copiado ANTES
+/// para o /dados numa unica passada do kernel (`ulib::fs::copy`) e o hash sai da copia (la `read_at` le so a faixa pedida). Sem /dados
+/// ou se a copia falhar, cai na leitura em pedacos (lenta, mas correta).
 fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
+    if !p.starts_with("/dados") && expect_size > 64 * 1024 {
+        const TMP: &str = "/dados/update/hash.tmp";
+        ulib::fs::mkdir("/dados/update");
+        ulib::fs::remove(TMP);
+        let t0 = ulib::uptime_ms();
+        prog(format_args!("hash FAT: copiando {p} ({expect_size} bytes) para {TMP} (uma passada do kernel)"));
+        if ulib::fs::copy(p, TMP) {
+            prog(format_args!("hash FAT: copia em {} ms", ulib::uptime_ms() - t0));
+            let h = hash_pedacos(TMP, expect_size, true);
+            ulib::fs::remove(TMP);
+            return h;
+        }
+        prog(format_args!("hash FAT: a copia para /dados falhou; leitura direta em pedacos"));
+    }
+    hash_pedacos(p, expect_size, !p.starts_with("/dados") && expect_size > 64 * 1024)
+}
+
+#[allow(static_mut_refs)]
+fn hash_pedacos(p: &str, expect_size: u64, grande: bool) -> Option<[u8; 32]> {
     let mut r = ulib::fs::Reader::open(p)?;
     if r.size() != expect_size {
         return None;
     }
-    let grande = !p.starts_with("/dados") && expect_size > 64 * 1024;
     if grande {
-        prog(format_args!("hash FAT: {p} ({expect_size} bytes) inicio"));
+        prog(format_args!("hash: {p} ({expect_size} bytes) inicio"));
     }
     let mut h = Sha256::new();
     let chunk: &mut [u8] = if grande { unsafe { &mut LOTE[..] } } else { &mut chunk_buf()[..] };
     let (mut tot, mut k) = (0u64, 0u32);
     loop {
         let t0 = ulib::uptime_ms();
-        if grande {
-            prog(format_args!("hash FAT: pedaco {k}: pedindo a leitura (posicao {tot})"));
-        }
         let n = r.read(chunk)?;
         let t1 = ulib::uptime_ms();
         if n == 0 {
@@ -281,12 +299,12 @@ fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
         h.update(&chunk[..n]);
         if grande {
             tot += n as u64;
-            prog(format_args!("hash FAT: pedaco {k}: {n} bytes, leitura {} ms, SHA-256 {} ms, total {tot}", t1 - t0, ulib::uptime_ms() - t1));
+            prog(format_args!("hash: pedaco {k}: {n} bytes, leitura {} ms, SHA-256 {} ms, total {tot}", t1 - t0, ulib::uptime_ms() - t1));
             k += 1;
         }
     }
     if grande {
-        prog(format_args!("hash FAT: {p} pronto"));
+        prog(format_args!("hash: {p} pronto"));
     }
     Some(h.finish())
 }
@@ -1485,6 +1503,13 @@ fn ab_ciclo(dir: &str) {
                 h.update(unsafe { &LOTE[..256 * 1024] });
                 let _ = h.finish();
                 prog(format_args!("SHA-256 em RAM: 256 KiB em {} ms", ulib::uptime_ms() - t0));
+            }
+            // sonda da leitura da FAT (um read_at de 4 KiB em duas posicoes): separa "custo cresce com a posicao" de "setor lento"
+            #[allow(static_mut_refs)]
+            for pos in [0u64, 1 << 20] {
+                let t0 = ulib::uptime_ms();
+                let n = ulib::fs::read_at("/leanos.img", pos, unsafe { &mut LOTE[..4096] });
+                prog(format_args!("sonda read_at /leanos.img pos {pos} 4 KiB: {:?} bytes em {} ms", n, ulib::uptime_ms() - t0));
             }
             let cfg_ok = fs.ler("/config.txt", &mut cfg).and_then(|n| core::str::from_utf8(&cfg[..n]).ok().map(ab::config_com_include)).unwrap_or(false);
             if !cfg_ok {
