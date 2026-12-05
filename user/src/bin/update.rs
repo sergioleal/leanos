@@ -1504,6 +1504,22 @@ fn hash_medida(dir: &str) {
     ulib::fs::remove("/dados/update/update_hash.log");
     ulib::fs::mkdir("/dados/update");
     let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    // 0) checks da SEMENTE (sem rede): o updater, a lib de rede, o include do A/B no config.txt e o update.cfg com a URL do Worker
+    {
+        use updcore::ab::Fs;
+        let existe = |p: &str| ulib::fs::stat(p).is_some();
+        if existe("/bin/update") { r.ok("semente_updater", format_args!("/bin/update presente")); } else { r.falha("semente_updater", format_args!("falta /bin/update")); }
+        if existe("/lib/net") { r.ok("semente_net", format_args!("/lib/net presente")); } else { r.falha("semente_net", format_args!("falta /lib/net")); }
+        let mut cb = [0u8; 4096];
+        let inc = CartaoFs.ler("/config.txt", &mut cb).and_then(|n| core::str::from_utf8(&cb[..n]).ok().map(updcore::ab::config_com_include)).unwrap_or(false);
+        if inc { r.ok("semente_include", format_args!("config.txt tem `include slot.txt`")); } else { r.falha("semente_include", format_args!("config.txt sem `include slot.txt`")); }
+        let u = cfg_valor("url");
+        if u.as_str().is_empty() {
+            r.falha("semente_url", format_args!("falta /update.cfg com url="));
+        } else {
+            r.ok("semente_url", format_args!("update.cfg tem url={}", u.as_str()));
+        }
+    }
     let tam = ulib::fs::stat(KERNEL).map(|s| s.0 as u64).unwrap_or(0);
     prog(format_args!("hash-medida: {KERNEL} tem {tam} bytes"));
     r.info("kernel", format_args!("{KERNEL}: {tam} bytes"));
