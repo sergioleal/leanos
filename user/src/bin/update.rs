@@ -1864,6 +1864,7 @@ fn hash_medida(dir: &str) {
     let mut copia_ok = false;
     for k in 0..2 {
         ulib::fs::remove(TMP);
+        prog(format_args!("copia {k} FAT -> /dados: INICIANDO (se esta for a ultima linha do diario, a copia travou ou o app foi interrompido aqui)"));
         let t0 = ulib::uptime_ms();
         let ok = ulib::fs::copy(KERNEL, TMP);
         let d = ulib::uptime_ms() - t0;
