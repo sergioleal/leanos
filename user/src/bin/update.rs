@@ -276,6 +276,15 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
 /// para o /dados numa unica passada do kernel (`ulib::fs::copy`) e o hash sai da copia (la `read_at` le so a faixa pedida). Sem /dados
 /// ou se a copia falhar, cai na leitura em pedacos (lenta, mas correta).
 fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
+    // Tamanho diferente do esperado: o hash nunca vai bater; nao gasta a copia (nem arrisca travar nela, como o /bin/sh do #0200)
+    if let Some((tam, false)) = ulib::fs::stat64(p) {
+        if tam != expect_size {
+            if expect_size > 64 * 1024 {
+                prog(format_args!("hash: pulado ({p}: tamanho local {tam} diferente do esperado {expect_size}; o arquivo mudou)"));
+            }
+            return None;
+        }
+    }
     if !p.starts_with("/dados") && expect_size > 64 * 1024 {
         const TMP: &str = "/dados/update/hash.tmp";
         ulib::fs::mkdir("/dados/update");
