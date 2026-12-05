@@ -120,6 +120,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | 6 rodadas de 60 s, 297 cliques, 0 erros/underruns/perdas (#0179) | TAXAS_CONSOLIDADO.md "P4"; JSON medidas |
 | S1 sem perda a 120 us de atraso/bloco e com perda a 125 us (3 taxas); S2 sem perda ate 250 us; hipotese: orcamento ~120 us no S1; janela 10/1,8/21 us do S2 NAO publicada (criterio do rig, H2) (#0182) | TAXAS_CONSOLIDADO.md "P2c"; JSON atraso_sintetico_p2c (ade6633) |
 | LCPC fase 1 completa (#0189, substitui o #0184, que e dado parcial e nao aparece): espera inicial S1 125 us x S2 0; 108 pares S2 menor 57/igual 38/maior 13, mediana -125, media -69 us; teto 123 us/mf nos dois modos, 124 ambos perdem; 216/216 passos validos; hipotese: S2 reduz ou iguala a latencia < ~120 us/mf sem custo de integridade e sem subir o teto; p99 agrupado e validacao longa nao medidos | TAXAS_CONSOLIDADO.md "LCPC fase 1 completa (#0189)"; ORCAMENTO_TEMPORAL_DSP.md; JSON lcpc1b (3984cf8) |
+| #0184 na tabela "Historico experimental" da /latencia/, rotulado dado parcial (83/251 passos, sh cortou a lista); nao decide S1xS2; referencia atual = #0189 (pedido da gestora 2026-12-05) | LCPC_ANALISE_EXISTENTES.md; TAXAS_CONSOLIDADO.md "LCPC fase 1" (#0184) |
 | Teste de 30 min: Quantum, 48 kHz, usb0, 9002 cliques, #0082/#0085 | AUDIO.md secao 22.1 |
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
 

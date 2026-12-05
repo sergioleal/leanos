@@ -232,6 +232,10 @@ export default {
 <tr><td>Long-run stability</td><td>repeat the long runs at guard 0, including under CPU load</td><td>two 30 min runs (48 kHz, rig kernel) and 60 s runs per rate (6 in #0179, 297 clicks each), without load, closed with 0 errors, 0 underruns and 0 drops</td><td>without load: done; with load: to be measured</td></tr>
 <tr><td>USB topology and xHCI envelope</td><td>the effect of the port and the controller, and how far the controller can go, on latency and stability</td><td>every measurement cited here uses the Quantum on controller usb0, port 2, and the keyboard on usb1, port 2; no other topology was compared</td><td>not measured</td></tr>
 </tbody></table>
+<h3>Experimental history</h3>
+<table><thead><tr><th>Package</th><th>What it was</th><th>Status</th><th>Source</th></tr></thead><tbody>
+<tr><td>#0184 (LCPC, phase 1)</td><td>first run of the S1 × S2 comparison under the same latency limit, at 192 kHz</td><td><b>partial data</b>: 83 of the 251 planned steps ran, because the shell truncated the list of loads. It is not used to decide S1 × S2 and is not the current result; the most recent reference for the comparison is #0189 (row above)</td><td><a href="${doc('LCPC_ANALISE_EXISTENTES.md')}"><code>LCPC_ANALISE_EXISTENTES.md</code></a>, <a href="${doc('TAXAS_CONSOLIDADO.md')}"><code>TAXAS_CONSOLIDADO.md</code></a></td></tr>
+</tbody></table>
 <p class="next"><a class="btn" href="@/musico/">Build your rig</a></p>` },
     zero: { title: 'From scratch, straight on the hardware', desc: 'A Rust kernel written from scratch for the Raspberry Pi 500, not derived from Linux or BSD.', html: `
 <p class="lead">The Pi firmware loads the kernel and it talks straight to the hardware: HDMI, memory, four cores, SD card, USB and keyboard. Own kernel, not derived from Linux or BSD, with no U-Boot and no UEFI.</p>

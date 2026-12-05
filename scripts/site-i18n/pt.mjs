@@ -232,6 +232,10 @@ export default {
 <tr><td>Estabilidade longa</td><td>repetir as rodadas longas com a guarda 0, inclusive sob carga de CPU</td><td>duas execuções de 30 min (48 kHz, kernel do rig) e rodadas de 60 s por taxa (6 no #0179, 297 cliques cada), sem carga, fecharam com 0 erros, 0 underruns e 0 perdas</td><td>sem carga: feita; com carga: por medir</td></tr>
 <tr><td>Topologia USB e envelope do xHCI</td><td>o efeito da porta e do controlador, e até onde o controlador aguenta, sobre a latência e a estabilidade</td><td>todas as medidas citadas aqui usam a Quantum no controlador usb0, porta 2, e o teclado no usb1, porta 2; nenhuma outra topologia foi comparada</td><td>sem medida</td></tr>
 </tbody></table>
+<h3>Histórico experimental</h3>
+<table><thead><tr><th>Pacote</th><th>O que foi</th><th>Situação</th><th>Fonte</th></tr></thead><tbody>
+<tr><td>#0184 (LCPC, fase 1)</td><td>primeira execução da comparação S1 × S2 sob o mesmo limite de latência, a 192 kHz</td><td><b>dado parcial</b>: rodaram 83 de 251 passos planejados, porque o shell cortou a lista de cargas. Não serve para decidir S1 × S2 e não é resultado vigente; a referência mais recente da comparação é o #0189 (linha acima)</td><td><a href="${doc('LCPC_ANALISE_EXISTENTES.md')}"><code>LCPC_ANALISE_EXISTENTES.md</code></a>, <a href="${doc('TAXAS_CONSOLIDADO.md')}"><code>TAXAS_CONSOLIDADO.md</code></a></td></tr>
+</tbody></table>
 <p class="next"><a class="btn" href="@/musico/">Monte seu rig</a></p>` },
     zero: { title: 'Do zero, direto no hardware', desc: 'Kernel em Rust escrito do zero para o Raspberry Pi 500, não derivado de Linux nem de BSD.', html: `
 <p class="lead">O firmware do Pi carrega o kernel e ele fala direto com o hardware: HDMI, memória, quatro núcleos, cartão SD, USB e teclado. Kernel próprio, não derivado de Linux nem de BSD, sem U-Boot e sem UEFI.</p>
