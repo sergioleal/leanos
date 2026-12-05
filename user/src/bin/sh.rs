@@ -239,7 +239,38 @@ fn next_key(deck: &mut Deck) -> u8 {
     }
 }
 
+/// Modo `sh script LIMITE CAMINHO [args]`: devolve o status do roteiro (124 se o prazo estourou).
+fn run_script_mode(rest: &str) -> i32 {
+    let mut sh = Shell::new();
+    let (lim, resto) = rest.split_once(' ').unwrap_or((rest, ""));
+    let (path, args) = resto.trim().split_once(' ').unwrap_or((resto.trim(), ""));
+    let secs = lim.parse::<u64>().unwrap_or(0);
+    if path.is_empty() {
+        println!("uso: sh script LIMITE CAMINHO [args]");
+        return 2;
+    }
+    if secs > 0 {
+        sh.limit_ms = secs * 1000;
+        sh.deadline = ulib::uptime_ms() + secs * 1000;
+    }
+    sh.expired = false;
+    let ok = sh.run_script(path, args.trim());
+    if sh.expired {
+        124
+    } else if !ok && sh.status == 0 {
+        1
+    } else {
+        sh.status
+    }
+}
+
 fn main() {
+    // `sh script LIMITE CAMINHO [args]` (usado pelo app `testes`): roda UM roteiro e sai com o status (124 = cortado por tempo),
+    // sem laco interativo, sem restaurar nem salvar /state/sh.bin e sem /init.sh: cada sessao do plano comeca com a tabela de
+    // variaveis e a pilha do sh zeradas. LIMITE em segundos (0 = sem limite); o limite vale para o roteiro e seus filhos.
+    if let Some(rest) = ulib::args().trim().strip_prefix("script ") {
+        ulib::exit(run_script_mode(rest.trim()) as i64)
+    }
     let mut sh = Shell::new();
     let restored = ulib::state::load(STATE_VERSION, |r| sh.load_state(r));
     println!();
