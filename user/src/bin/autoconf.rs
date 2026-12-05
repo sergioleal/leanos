@@ -124,6 +124,11 @@ const REFINO_MAX: usize = 9;
 /// Recuperacao: a fila PCM do passo volta ao nivel da carga 0 inicial + 1 bloco nas ultimas 5 amostras (1/s). Origem: #0192, fila PCM
 /// maxima 109-114 us nos passos de carga 0 iniciais e 2375-2458 us depois do controle de 124 us/mf.
 const RECUP_AMOSTRAS_FIM: usize = 5;
+/// Rampa da sobrecarga (pre-registro da gestora 2026-12-05 19:05, para o #0201): sobrecarga = 1a carga com perda REAL (`integro()`
+/// falso; acumulo de fila sozinho NAO conta). Tenta a 1a carga com perda da fase 2 (se houver) e depois 125 -> 127 -> 130 us/mf,
+/// parando na primeira que perde; nenhuma perdeu = "nao medida" com o motivo. #0200: a 123,70 us/mf (fila 755 us > 375 us) e no
+/// controle S1 N=4mf a 125,00 us/mf nada se perdeu e a recuperabilidade ficou nao medida.
+const RAMPA_SOBRECARGA: [f64; 3] = [125.0, 127.0, 130.0];
 
 // ---- candidatos ----
 #[derive(Clone, Copy, PartialEq)]
@@ -162,11 +167,13 @@ struct Cand {
     sobrecarga: Option<f64>,
     recup_txt: String,
     nota: String,
+    /// 1a carga da fase 2 com perda REAL (nao so fila): ponto de partida da sobrecarga da recuperacao
+    perda1: Option<f64>,
 }
 const FR_NOMES: [&str; 4] = ["latencia", "previsibilidade", "agregacao", "integridade"];
 impl Cand {
     fn novo(modo: Modo, nmf: usize) -> Cand {
-        Cand { modo, nmf, guarda: None, piso_p50: None, fr: Default::default(), op: None, op_base: "", margem: 0.0, recupera: None, sobrecarga: None, recup_txt: String::new(), nota: String::new() }
+        Cand { modo, nmf, guarda: None, piso_p50: None, fr: Default::default(), op: None, op_base: "", margem: 0.0, recupera: None, sobrecarga: None, recup_txt: String::new(), nota: String::new(), perda1: None }
     }
     fn nome(&self) -> String {
         match self.modo {
@@ -549,6 +556,9 @@ struct Ctx {
     series_col: usize,
     log: String,
     csv: String,
+    /// patamares.txt: p50 e patamar (multiplos de 125 us) de CADA passo, em todas as aberturas (pedido da gestora 19:05: testar a
+    /// H1 "faixa da camada 3 estreita" com dados)
+    pat: String,
     /// linhas-chave (candidatos, distancias) para o resumo.txt: o grep do sh le so ~16 KB e o relatorio passa disso
     resumo: String,
     /// traco T0-T10 do rig (traco=1) nas proximas medidas: recuperacao e confirmacao (decidir H1 x H2 do #0195)
@@ -631,6 +641,11 @@ fn medir(c: &mut Ctx, rot: &str, cand: &Cand, guarda: Option<i64>, cargas: &[f64
         ));
     }
     let _ = grava(&format!("{}/cenarios.csv", c.dir), &c.csv);
+    for (i, p) in dados.iter().enumerate() {
+        c.pat.push_str(&format!("m{:02} {} {} {} {} {:.2} {} {} {}\n", c.n_med, cand.chave(), rot.replace(' ', "_"), i + 1, p.guarda, p.carga, p.p50,
+            (p.p50 + PATAMAR_US / 2).div_euclid(PATAMAR_US), ok(p.integro())));
+    }
+    let _ = grava(&format!("{}/patamares.txt", c.dir), &c.pat);
     if dados.len() != previstos {
         c.nota(&format!("AVISO: medida {} ({rot}): {} passos de dados, previstos {previstos}", c.n_med, dados.len()));
     }
@@ -641,7 +656,8 @@ fn medir(c: &mut Ctx, rot: &str, cand: &Cand, guarda: Option<i64>, cargas: &[f64
 /// teto de integridade 123 us/mf nos dois modos; S2 125 us abaixo do S1 sem carga; N maior soma 1 microquadro por microquadro a mais;
 /// latencia sobe 1 patamar acima de 110 us/mf; agregacao a partir de 120 us/mf (38% das chamadas) e 98% acima de 123; depois da
 /// sobrecarga, a fila PCM fica em 2400 us por 2 s e volta a 110 us (pico transitorio), exceto o S1 N=4mf, que fica alto e 1 patamar acima
-/// (ocupacao residual: a recuperabilidade o elimina).
+/// (ocupacao residual: a recuperabilidade o elimina). O S1 N=4mf so perde acima de 126 us/mf (no #0200 nao perdeu a 125): a rampa
+/// da sobrecarga passa por 125 (nao perde) e mede a 127.
 fn simula(cand: &Cand, guarda: Option<i64>, cargas: &[f64], seg: u64, serie: bool) -> Vec<Passo> {
     let base = match cand.modo {
         Modo::S1 => 1375 + 125 * (cand.nmf as i64 - 1) * 2,
@@ -650,7 +666,7 @@ fn simula(cand: &Cand, guarda: Option<i64>, cargas: &[f64], seg: u64, serie: boo
     let residual = cand.modo == Modo::S1 && cand.nmf == 4;
     let mk = |g: i64, carga: f64, depois: bool| {
         let mut p = Passo { guarda: g, carga, cliques: (seg as i64 * 49) / 10, seq_ok: true, bit_ok: true, jitter: 3, npat: 1, a_mais: Some(0), fora_pct: Some(1.0), pk: Some([0, 0, 0, 0, 0, 0, 0, 240000]), ..Default::default() };
-        let ok = carga <= 123.0;
+        let ok = carga <= if residual { 126.0 } else { 123.0 };
         p.perdas = if ok { 0 } else { 9000 };
         p.seq_ok = ok;
         p.recusados = 0;
@@ -714,7 +730,7 @@ fn avalia_recup(ps: &[Passo], bloco_us: f64) -> (Option<bool>, String) {
     let nivel0 = mediana(&base.serie.iter().map(|x| x.1).collect::<Vec<_>>());
     let limiar = nivel0.map(|n| n + bloco_us as i64);
     let mut linhas = vec![format!(
-        "carga 0 inicial: cadeia p50 {} us, fila PCM (mediana das amostras) {}; sobrecarga {:.2} us/mf: perdas {}, fila PCM maior {}",
+        "carga 0 inicial: cadeia p50 {} us, fila PCM (mediana das amostras) {}; sobrecarga {:.2} us/mf (1a com perda real): perdas {}, fila PCM maior {}",
         base.p50,
         nivel0.map_or(String::from("N/A (sem serie)"), |n| format!("{n} us")),
         sob.carga,
@@ -740,10 +756,43 @@ fn avalia_recup(ps: &[Passo], bloco_us: f64) -> (Option<bool>, String) {
         ultimo = Some((p50_ok && r.integro(), fila_ok));
     }
     match ultimo {
-        Some((true, Some(true))) => (Some(true), format!("recupera (3o passo de carga 0 no estado inicial)\n{}", linhas.join("\n"))),
-        Some((true, None)) => (Some(true), format!("recupera pela cadeia p50; fila nao medida (confianca rebaixada)\n{}", linhas.join("\n"))),
-        _ => (Some(false), format!("NAO recupera (3o passo de carga 0 fora do estado inicial)\n{}", linhas.join("\n"))),
+        Some((true, Some(true))) => (Some(true), format!("recupera (sobrecarga {:.2} us/mf; 3o passo de carga 0 no estado inicial)\n{}", sob.carga, linhas.join("\n"))),
+        Some((true, None)) => (Some(true), format!("recupera pela cadeia p50 (sobrecarga {:.2} us/mf); fila nao medida (confianca rebaixada)\n{}", sob.carga, linhas.join("\n"))),
+        _ => (Some(false), format!("NAO recupera (sobrecarga {:.2} us/mf; 3o passo de carga 0 fora do estado inicial)\n{}", sob.carga, linhas.join("\n"))),
     }
+}
+
+/// Recuperabilidade com a rampa pre-registrada: para cada sobrecarga candidata ([perda1] + RAMPA_SOBRECARGA acima dela) mede
+/// [0, sobrecarga, 0, 0, 0] numa abertura; a primeira em que a sobrecarga perde de verdade e avaliada por `avalia_recup`.
+/// Devolve (recupera, texto, sobrecarga usada). Nenhuma perdeu (ou sem tempo) = (None, motivo, None).
+fn recup_rampa(c: &mut Ctx, rot: &str, cand: &Cand, perda1: Option<f64>, seg: u64, traco: bool) -> (Option<bool>, String, Option<f64>) {
+    let bloco_us = cand.nmf as f64 * MF_US;
+    let mut cargas: Vec<f64> = perda1.into_iter().collect();
+    let base = perda1.unwrap_or(0.0);
+    cargas.extend(RAMPA_SOBRECARGA.iter().copied().filter(|&x| x > base + 1e-9));
+    let mut tentou: Vec<String> = Vec::new();
+    for x in cargas {
+        if duracao_medida(c, 5, seg) > c.resta_ms() {
+            tentou.push(format!("{x:.2} sem tempo"));
+            break;
+        }
+        c.traco = traco;
+        let ps = medir(c, &format!("{rot} sobrecarga {x:.2}"), cand, cand.guarda, &[0.0, x, 0.0, 0.0, 0.0], seg, 5, true);
+        c.traco = false;
+        match ps.get(1) {
+            Some(sob) if !sob.integro() => {
+                let (r, t) = avalia_recup(&ps, bloco_us);
+                let pre = if tentou.is_empty() { String::new() } else { format!(" [antes: {}]", tentou.join(", ")) };
+                let mut l = t.lines();
+                let l1 = l.next().unwrap_or("").to_string();
+                let resto: Vec<&str> = l.collect();
+                return (r, format!("{l1}{pre}\n{}", resto.join("\n")), Some(x));
+            }
+            Some(_) => tentou.push(format!("{x:.2} nao perdeu")),
+            None => tentou.push(format!("{x:.2} sem passos ({} de 5)", ps.len())),
+        }
+    }
+    (None, format!("nao medida: nenhuma sobrecarga perdeu de verdade ({})", tentou.join(", ")), None)
 }
 
 // ---- main ----
@@ -813,6 +862,7 @@ fn main() {
         series_col: 0,
         log: String::new(),
         resumo: String::new(),
+        pat: String::from("# medida candidato rotulo passo guarda_us carga_us_mf cadeia_p50_us patamar (p50/125, arredondado) integro\n"),
         csv: String::from("medida,candidato,rotulo,guarda_us,carga_us_mf,cliques,cadeia_p50_us,cadeia_p99_exploratorio_us,cadeia_max_us,jitter_us,patamares,perdas,underruns,sequencia,bit_a_bit,acumulo_max_us,anel_max_us,fora_do_bloco_pct,agregacao_pct_chamadas,chamadas_por_mf,cliques_brutos,amostras_fila,fila_pcm_max_us\n"),
     };
     // estabilidade por passo de 30 s em todas as fases (o mesmo passo do #0192)
@@ -953,6 +1003,7 @@ fn main() {
             cand.op_base = fonte;
         }
         cand.fr = fr;
+        cand.perda1 = ps.iter().filter(|p| !p.aquec && !p.integro()).map(|p| p.carga).fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.min(x))));
         let op = cand.op;
         c.nota(&format!("{} (guarda {} us): carga de operacao {}\n{}\n{}", cand.nome(), cand.guarda.unwrap_or(-1),
             op.map_or(String::from("nenhuma (nem a carga 0 passou)"), |o| format!("{o:.2} us/mf ({:.1}% do microquadro) = fronteira de {fonte} - margem {:.2}", 100.0 * o / MF_US, cand.margem)),
@@ -973,26 +1024,22 @@ fn main() {
         }
     }
     // FASE 3: recuperacao (eliminatoria): carga 0, sobrecarga (1a carga com perda), 3 passos de carga 0, fila amostrada 1/s
-    c.nota(&format!("## fase 3: recuperacao (eliminatoria; carga 0, sobrecarga = 1a carga com perda, 3 passos de carga 0; fila PCM amostrada 1/s; estabilidade por passo de {seg3} s)"));
+    c.nota(&format!("## fase 3: recuperacao (eliminatoria; carga 0, sobrecarga = 1a carga com perda REAL (fase 2, depois rampa {:?} us/mf ate perder), 3 passos de carga 0; fila PCM amostrada 1/s; estabilidade por passo de {seg3} s)", RAMPA_SOBRECARGA));
     for cand in cands.iter_mut().filter(|k| k.nota.is_empty()) {
-        let bloco_us = cand.nmf as f64 * MF_US;
-        let sob = cand.integ().ruim.unwrap_or(MF_US);
-        cand.sobrecarga = Some(sob);
         if duracao_medida(&c, 5, seg3) > c.resta_ms() {
             cand.recup_txt = String::from("nao medida: tempo");
             c.nota(&format!("{}: recuperacao nao medida (tempo)", cand.nome()));
             continue;
         }
-        c.traco = true;
-        let ps = medir(&mut c, &format!("recuperacao {}", cand.nome()), cand, cand.guarda, &[0.0, sob, 0.0, 0.0, 0.0], seg3, 5, true);
-        c.traco = false;
-        let (r, t) = avalia_recup(&ps, bloco_us);
+        let snap = cand.clone();
+        let (r, t, sob) = recup_rampa(&mut c, &format!("recuperacao {}", snap.nome()), &snap, snap.perda1, seg3, true);
+        cand.sobrecarga = sob;
         cand.recupera = r;
         cand.recup_txt = t.lines().next().unwrap_or("").to_string();
         if r == Some(false) && !c.exercita {
             cand.nota = format!("fora: recuperabilidade ({})", cand.recup_txt);
         }
-        c.nota(&format!("{} (sobrecarga {sob:.2} us/mf): {t}", cand.nome()));
+        c.nota(&format!("{} (1a perda real na fase 2: {}): {t}", cand.nome(), snap.perda1.map_or(String::from("nenhuma"), |x| format!("{x:.2} us/mf"))));
     }
     // finalistas: maior carga de operacao, depois menor piso, menor guarda, menor N, S2
     let mut fin: Vec<Cand> = cands.iter().filter(|k| k.nota.is_empty()).cloned().collect();
@@ -1151,11 +1198,12 @@ fn main() {
     let conf_cfg = if c.simula || c.rapido { String::from("teste (simula/rapido: nao aplicavel)") } else if faltam.is_empty() { String::from("media") } else { format!("baixa (nao medida: {})", faltam.join(", ")) };
     let cfg = format!(
         "# sugestao do autoconf ({dir}); aplicar: autoconf aplica {dir}\nrate={}\nblock={}\nmodo={}\nguarda={}\ncarga_operacao_us_mf={:.2}\nfonte_carga_operacao={}\nenvelope_us_mf={:.2}\n\
-         distancia_latencia_us_mf={}\ndistancia_previsibilidade_us_mf={}\ndistancia_agregacao_us_mf={}\ndistancia_integridade_us_mf={}\nrecupera_apos_us_mf={}\n\
+         distancia_latencia_us_mf={}\ndistancia_previsibilidade_us_mf={}\ndistancia_agregacao_us_mf={}\ndistancia_integridade_us_mf={}\nrecupera_apos_us_mf={}\nsobrecarga_us_mf={}\n\
          p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\nsensivel_abertura={}\ndispersao_aberturas_mf={:.1}\n{}",
         c.hz, k.nmf * c.fpm() as usize, if k.modo == Modo::S1 { "s1" } else { "s2" }, k.guarda.unwrap_or(0), op, k.op_base, k.integ().bom.unwrap_or(0.0),
         dist(&k.fr[0]), dist(&k.fr[1]), dist(&k.fr[2]), dist(&k.fr[3]),
         if k.recupera == Some(true) { k.sobrecarga.map_or(String::from("N/A"), |s| format!("{s:.2}")) } else { String::from("N/A") },
+        k.sobrecarga.map_or(String::from("N/A"), |s| format!("{s:.2}")),
         e.1.unwrap_or(0), e.2, conf_cfg, conf_integ(), if disp_de(k).0 > 1 { "sim" } else { "nao" }, (disp_de(k).2 - disp_de(k).1) as f64 / MF_US, vcfg
     );
     let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em {N_ABERT} aberturas a {} Hz; sensivel a abertura: {} ({} patamares){}",
@@ -1191,8 +1239,7 @@ fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>
     let ok0 = ps.get(1).map(|p| p.reprova_integ(bloco).is_empty());
     let mut n4 = Cand::novo(Modo::S1, 4);
     n4.guarda = base.guarda;
-    let ps4 = medir(c, "validacao 1: controle S1 N=4mf", &n4, n4.guarda, &[0.0, 125.0, 0.0, 0.0, 0.0], seg, 5, true);
-    let (r4, t4) = avalia_recup(&ps4, 4.0 * MF_US);
+    let (r4, t4, _) = recup_rampa(c, "validacao 1: controle S1 N=4mf", &n4, None, seg, false);
     let rec4 = r4.map(|x| !x);
     let v1 = ver(&[inval, ok0, rec4]);
     linhas.push(format!("camada 1 (controles, com {} guarda {} us): {v1}: 124 us/mf invalido {}; carga 0 integra depois {}; S1 N=4mf recusado pela recuperabilidade {} ({})",
