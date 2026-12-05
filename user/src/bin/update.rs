@@ -28,6 +28,9 @@ const DEFAULT_STAGE: &str = "/dados/update";
 
 static mut MANI: [u8; 65536] = [0; 65536];
 static mut CHUNK: [u8; 16384] = [0; 16384];
+/// Pedaco grande so para ler arquivos da FAT de boot: la o kernel relê o PREFIXO do arquivo a cada `read_at` (custo quadratico no tamanho);
+/// com pedacos de 16 KiB o hash do kernel de 3,6 MB leva ~260 s (#0186/#0188: o ab-ciclo travava aqui), com 1 MiB leva ~6 s.
+static mut LOTE: [u8; 1 << 20] = [0; 1 << 20];
 
 #[allow(static_mut_refs)]
 fn mani_buf() -> &'static mut [u8; 65536] {
@@ -252,19 +255,27 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
 }
 
 /// Hash do arquivo local (None se nao existe ou nao e arquivo).
+#[allow(static_mut_refs)]
 fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
     let mut r = ulib::fs::Reader::open(p)?;
     if r.size() != expect_size {
         return None;
     }
+    let grande = !p.starts_with("/dados") && expect_size > 64 * 1024;
+    if grande {
+        prog(format_args!("hash FAT: {p} ({expect_size} bytes) inicio"));
+    }
     let mut h = Sha256::new();
-    let chunk = chunk_buf();
+    let chunk: &mut [u8] = if grande { unsafe { &mut LOTE[..] } } else { &mut chunk_buf()[..] };
     loop {
-        let n = r.read(&mut chunk[..])?;
+        let n = r.read(chunk)?;
         if n == 0 {
             break;
         }
         h.update(&chunk[..n]);
+    }
+    if grande {
+        prog(format_args!("hash FAT: {p} pronto"));
     }
     Some(h.finish())
 }
