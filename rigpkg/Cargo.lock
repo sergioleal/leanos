@@ -11,6 +11,22 @@ name = "nam"
 version = "0.1.0"
 
 [[package]]
+name = "plg-eq"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
+name = "plg-gate"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-ir"
 version = "0.1.0"
 dependencies = [
@@ -31,6 +47,8 @@ name = "rigpkg"
 version = "0.1.0"
 dependencies = [
  "lops",
+ "plg-eq",
+ "plg-gate",
  "plg-ir",
  "plg-nam",
 ]
