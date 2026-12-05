@@ -1645,8 +1645,8 @@ fn novos_orfaos() -> u32 {
 
 /// `update real <pasta> marca=<m>` (docs/UPDATE.md, fase 3, ATUALIZACAO REAL pelo Worker). Duas rodadas, `source /testes.sh` em cada:
 /// rodada 1 (sem estado): `apply` baixa o pacote publicado no Worker, `instalar` grava o kernel novo no slot inativo e reinicia em tryboot;
-/// rodada 2 (com estado): confere. `marca=real1` (rodada FELIZ): o kernel novo sobe, o ab-boot confirma, o slot ativo vira B, os arquivos de
-/// bin/lib sao instalados, /pacote.txt avanca, nenhum `.novo` orfao. `marca=ruim` (rodada NEGATIVA): o kernel novo sobe mas NAO confirma
+/// rodada 2 (com estado): confere. `marca=real1` (rodada de SUCESSO): o kernel novo sobe, o ab-boot confirma, o slot ativo vira B, os arquivos de
+/// bin/lib sao instalados, /pacote.txt avanca, nenhum `.novo` orfao. `marca=ruim` (rodada de FALHA): o kernel novo sobe mas NAO confirma
 /// (sem ab-boot); a pessoa desliga e liga o Pi; o boot normal volta ao slot A e o ab-boot registra VOLTOU; /pacote.txt NAO avanca.
 fn real(dir: &str, marca: &str, o: &Opts) {
     const NOME: &str = "update_real";
