@@ -602,6 +602,9 @@ impl Shell {
             return true;
         }
         if self.nvars >= MAX_VARS {
+            // nunca falhar calado (#0193: o estado restaurado encheu a tabela e o autorun repetiu o plano sem aviso)
+            println!("sh: ERRO: variavel {name}: tabela de variaveis cheia ({MAX_VARS}): NAO gravada (unset libera)");
+            self.status = 2;
             return false;
         }
         self.vars[self.nvars] = Var { name: Text::from_str(name), value: Text::from_str(value) };
@@ -1189,11 +1192,7 @@ impl Shell {
         if let Some(eq) = line.find('=') {
             if !line[..eq].contains(' ') && valid_name(&line[..eq]) {
                 if !self.set_var(&line[..eq], &line[eq + 1..]) {
-                    // nome/valor grande demais: o set_var ja avisou (status 2)
-                    if eq <= 12 && line.len() - eq - 1 <= VALMAX {
-                        println!("set: tabela de variaveis cheia");
-                        self.status = 1;
-                    }
+                    // nome/valor grande demais ou tabela cheia: o set_var ja avisou (ERRO, status 2)
                 } else {
                     self.status = 0;
                 }
