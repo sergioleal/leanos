@@ -21,6 +21,130 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
+## LCPC Fase 2: P1 e P2, reanálise do #0189 sem pacote novo (2026-12-05)
+
+Pedido: `lab/experimentos/LCPC_fase2.md`, seções P1 e P2. A P2 é obrigatória antes de interpretar a fronteira 123–124.
+Não rodou nada novo: só os dados do #0189 (out/testes/20261204-222549/rig_lcpc1b, commit a80c9c8) e o código do `rig`.
+
+Classes usadas: **[medido]** resultado medido; **[código]** lido no código; **[indício]**; **[hipótese]**; **[limitação]** limitação experimental; **[proposta]** proposta arquitetural.
+
+Configuração: a do #0189 (Quantum ES 2 em usb0 xhci0@0x1f00200000 porta 2, 192 kHz, N = 24, cadeia vazia, guarda 0, 3 aberturas × 3 repetições, 8,4 s e 37 cliques por passo, traço de 1,2 s por passo).
+
+**Conclusão:**
+- **P2 [código + medido]:** a carga sintética é aplicada **por quadro**: em cada chamada, espera = carga × n / 24. Ela é a mesma por segundo no S1 e no S2, com ou sem fusão de blocos.
+  - O consumido ([T5−T4] somado) fica a +0,2 a +0,4 µs por microquadro do pedido, nos dois modos e em todas as cargas.
+  - A diferença S2 − S1 é ≤ 0,11 µs por microquadro (0,09% de 125 µs).
+  - **Não há o que renormalizar.** O #0191 não precisa virar "matriz reduzida de verificação".
+- **P1 [medido]:** dos 13 pares em que o S2 fica 125 µs acima na cadeia, **12 têm o degrau fora da janela do host** [T1, T10]: o host é igual (11) ou menor no S2 (1), e a parte de fora (cadeia − host) é 125–250 µs maior.
+  - Só 1 tem o degrau no host: c2a, 123 µs/mf, repetição 1 (host S2 +125, parte de fora igual).
+  - Na c2b, os 375 µs entre as medianas sem carga = 125 µs de espera inicial do S1 (no host) + 250 µs fora do host. O "direto" (escrita do rig → 1º retorno) também sobe 230 µs.
+- **[hipótese]** A parte fora do host (saída do anel de OUT até o DAC, e ADC até o IN) muda em degraus de 125 µs entre passos da mesma abertura, nos dois modos. Os 13 pares do S1 e os 250 µs da c2b vêm desses degraus, não de algo próprio do S1.
+  - Teste que decide: registrar o estado das filas antes de cada rodada, e D (microquadro de saída usado por quadro).
+
+### P2: como a carga sintética é aplicada
+
+**[código]** `user/src/bin/rig.rs`, `process_block`:
+- espera ocupada no contador (spin, sem syscall, sem desligar interrupções), dentro da chamada da cadeia;
+- com `atraso_por=quadro` (C2), cada chamada de n quadros espera `atraso × n / N` (N = 24), em ns, convertido a ticks do contador;
+- truncamento: < 1 ns pela divisão e ≤ 1 tick do contador por chamada.
+
+Consequências:
+- **[código]** Por segundo, o pedido é carga × 8000 microquadros/s nos dois modos, qualquer que seja o tamanho dos blocos.
+- **[código]** Um bloco fundido de 48 quadros espera 2 × carga numa chamada só. O custo instantâneo da chamada dobra (o p99,9 do custo do S2 a 123 µs/mf é 246 µs), mas a soma por segundo não muda.
+- **[código]** Fora do spin, cada chamada tem um custo fixo (laço, leitura da captura, escrita, contadores). O S2 faz mais chamadas por segundo até 122 µs/mf e menos a 123; esse custo não é igual entre os modos.
+
+**[medido] Pedido × consumido** (mediana dos 9 passos válidos por carga e modo; janela do traço de 1,2 s por passo):
+
+| carga (µs/mf) | modo | execuções/s | pedido (µs/s) | consumido [T5−T4] (µs/s) | consumido por microquadro (µs) | excedente por execução (µs) | ocupação [T7e−T3] (% do tempo) | custo fora da espera por microquadro (µs) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | S1 | 8000 | 0 | 1950 | 0,24 | 0,24 | 0,9 | 0,90 |
+| 0 | S2 | 14514 | 0 | 2598 | 0,32 | 0,18 | 1,1 | 1,11 |
+| 60 | S1 | 8000 | 479976 | 482227 | 60,28 | 0,28 | 49,0 | 0,96 |
+| 60 | S2 | 14742 | 480069 | 483171 | 60,39 | 0,21 | 49,3 | 1,25 |
+| 100 | S1 | 8000 | 799962 | 802114 | 100,27 | 0,27 | 81,0 | 0,97 |
+| 100 | S2 | 14591 | 800012 | 803100 | 100,38 | 0,21 | 81,3 | 1,22 |
+| 120 | S1 | 8000 | 959954 | 962136 | 120,27 | 0,27 | 96,9 | 0,91 |
+| 120 | S2 | 14709 | 959978 | 963010 | 120,38 | 0,20 | 97,3 | 1,20 |
+| 122 | S1 | 8000 | 975951 | 978167 | 122,28 | 0,28 | 98,5 | 0,91 |
+| 122 | S2 | 11618 | 975971 | 978608 | 122,33 | 0,23 | 98,7 | 1,05 |
+| 123 | S1 | 8000 | 983950 | 986191 | 123,28 | 0,28 | 99,3 | 0,91 |
+| 123 | S2 | 6128 | 983971 | 985971 | 123,25 | 0,33 | 99,3 | 0,83 |
+
+- As cargas 20, 40, 80, 110, 115 e 118 seguem o mesmo padrão (script: `scripts/lcpc189/p2.py`).
+- Quadros por segundo: 191990–192028 nos dois modos (taxa nominal).
+- **[medido]** A 123 µs/mf, a ocupação [T7e−T3] é 99,3% nos dois modos. O S2 roda 6128 execuções/s contra 8000 do S1, e o custo fora da espera por microquadro fica menor no S2 (0,83 × 0,91 µs).
+- **[hipótese]** Até 122 µs/mf o S2 paga ~0,3 µs por microquadro a mais de custo fixo (≈1,8 chamada por microquadro). A 123 µs/mf, a fusão reduz esse custo abaixo do S1. Isso não muda o teto: os dois param a 124.
+  - Refutaria: um S2 sem fusão (limitado) com teto diferente. Esse teste não está liberado (P3: não limitar blocos antes de entender).
+- **[limitação]**
+  - Os tempos do traço são inteiros em µs. Excedentes abaixo de 0,5 µs por execução têm erro de arredondamento comparável ao valor.
+  - A ocupação [T7e−T3] não inclui o laço fora do bloco (espera da captura, leitura); não há contador de ocioso do núcleo.
+  - O custo do próprio gerador está no "excedente por execução" (0,2–0,3 µs, junto com a cadeia vazia).
+
+### P1: os 13 pares favoráveis ao S1
+
+**[medido]** Por par (S1 | S2): cadeia p50, host [T10−T1] p50, parte de fora = cadeia − host, espera do bloco [T3−T2], [T10−T8], fila do anel de saída (média durante o passo), fusão no traço (n > 24), e quem rodou primeiro. Todos os 26 passos são válidos (integridade OK).
+
+| abertura | carga (µs/mf) | rep. | 1º a rodar | cadeia (µs) | host (µs) | fora do host (µs) | [T10−T8] (µs) | anel médio (µs) | n > 24 no traço |
+|---|---|---|---|---|---|---|---|---|---|
+| c2a | 0 | 3 | S1 | 1374 \| 1500 | 252 \| 252 | 1122 \| 1248 | 123 \| 248 | 147 \| 199 | 0 \| 0% |
+| c2a | 100 | 3 | S2 | 1375 \| 1500 | 253 \| 253 | 1122 \| 1247 | 26 \| 201 | 145 \| 181 | 0 \| 0% |
+| c2a | 120 | 1 | S2 | 1500 \| 1625 | 377 \| 378 | 1123 \| 1247 | 123 \| 248 | 153 \| 212 | 0 \| 0% |
+| c2a | 120 | 2 | S1 | 1500 \| 1625 | 377 \| 378 | 1123 \| 1247 | 123 \| 248 | 155 \| 222 | 0 \| 0% |
+| c2a | 122 | 3 | S1 | 1500 \| 1625 | 377 \| 253 | 1123 \| 1372 | 123 \| 164 | 192 \| 208 | 0 \| 0% |
+| c2a | 123 | 1 | S2 | 1750 \| 1874 | 503 \| 627 | 1247 \| 1247 | 123 \| 248 | 188 \| 227 | 0 \| 56,7% |
+| c2b | 100 | 3 | S2 | 1625 \| 1749 | 253 \| 253 | 1372 \| 1496 | 26 \| 177 | 143 \| 186 | 0 \| 0% |
+| c2b | 122 | 1 | S1 | 1750 \| 1875 | 377 \| 378 | 1373 \| 1497 | 123 \| 248 | 175 \| 212 | 0 \| 0% |
+| c2b | 123 | 2 | S1 | 1750 \| 1875 | 502 \| 502 | 1248 \| 1373 | 123 \| 222 | 153 \| 215 | 0 \| 57,1% |
+| c2c | 100 | 3 | S2 | 1375 \| 1499 | 253 \| 252 | 1122 \| 1247 | 26 \| 150 | 144 \| 173 | 0 \| 0% |
+| c2c | 122 | 1 | S1 | 1499 \| 1624 | 378 \| 377 | 1121 \| 1247 | 123 \| 248 | 190 \| 229 | 0 \| 0% |
+| c2c | 122 | 2 | S2 | 1375 \| 1500 | 377 \| 377 | 998 \| 1123 | 123 \| 248 | 179 \| 221 | 0 \| 0% |
+| c2c | 122 | 3 | S1 | 1375 \| 1500 | 377 \| 253 | 998 \| 1247 | 123 \| 124 | 153 \| 186 | 0 \| 0% |
+
+**Concentração [medido]:**
+- **por carga:** 0 (1), 100 (3), 120 (2), 122 (5), 123 (2). Nenhum de 20 a 80 µs/mf nem a 110–118.
+- **por abertura:** c2a 6, c2b 3, c2c 4.
+- **por repetição:** 1ª 4, 2ª 3, 3ª 6.
+- **ordem:** o S1 rodou primeiro em 7 e o S2 em 6, sem concentração.
+- **saturação e fusão:** só os 2 pares a 123 têm fusão. Os outros 11 não têm bloco com n > 24.
+- **onde está o degrau:**
+  - host igual e fora +125 µs: 10;
+  - host do S2 −125 e fora +250: 2 (c2a 122 r3, c2c 122 r3);
+  - host do S2 +125 e fora igual: 1 (c2a 123 r1).
+  - O "direto" do S2 também fica 125–260 µs acima nesses pares.
+- **fila do anel de saída:** maior no S2 em todos os 13 (média 173–229 µs, contra 143–192 µs no S1). Nos passos do S2 até 100 µs/mf, a fila do anel separa os dois estados do host: host 127 µs com anel médio 117 µs (N = 17); host 252 µs com anel médio 180 µs (N = 41).
+- **parte de fora entre passos consecutivos:** varia em degraus de 125 µs, nos dois modos e em todas as aberturas (c2a 1125↔1250; c2b 1250↔1500; c2c 1000↔1250). Por isso o empate ou a vantagem de um par depende do degrau em que cada passo caiu.
+
+**A diferença de 375 µs na c2b** (carga 0; medianas S1 1750 e S2 1375):
+
+| modo | rep. | cadeia (µs) | direto (µs) | host (µs) | fora do host (µs) | [T3−T2] (µs) | anel médio (µs) |
+|---|---|---|---|---|---|---|---|
+| S1 | 1 | 1625 | 1544 | 252 | 1373 | 125 | 151 |
+| S1 | 2 | 1750 | 1575 | 252 | 1498 | 125 | 174 |
+| S1 | 3 | 1750 | 1604 | 252 | 1498 | 125 | 201 |
+| S2 | 1 | 1375 | 1342 | 127 | 1248 | 0 | 123 |
+| S2 | 2 | 1375 | 1345 | 127 | 1248 | 0 | 120 |
+| S2 | 3 | 1624 | 1596 | 252 | 1372 | 0 | 211 |
+
+- **[medido]** No par da 2ª repetição (−375 µs): 125 µs vêm do host (a espera inicial do S1). Os outros 250 µs ficam fora do host (1498 × 1248) e aparecem também no direto (1575 × 1345).
+- **[medido]** Nas aberturas c2a e c2c, a parte de fora sem carga é 1122–1248 µs. Na c2b, é 1248–1498 µs: um nível de abertura cerca de 125 µs acima, com degraus por passo por cima.
+
+**Hipóteses (P1):**
+- **H-P1a [hipótese]:** a parte fora do host (do fim do OUT ao DAC, e do ADC ao IN) tem um nível sorteado na abertura e degraus de 125 µs entre passos. Os 13 pares e os 250 µs da c2b são esses degraus, não uma desvantagem do S2 no host.
+  - Sustenta: em 12 de 13 pares o degrau está fora do host; a parte de fora muda entre passos consecutivos do mesmo modo (c2b S1: 1373 → 1498).
+  - Refutaria: com o estado das filas registrado antes de cada passo, degraus fora do host sem nenhuma mudança de estado da fila de saída.
+  - Teste que decide: P4 com o estado das filas antes de cada rodada (precisa de instrumento) e D (microquadro de saída por quadro).
+- **H-P1b [hipótese]:** no S2, uma fila de saída mais cheia no começo do passo (anel ~180 µs contra ~117 µs) faz o quadro esperar mais um pacote OUT ([T10−T8] 248 contra 123 µs). Sem dreno entre passos, esse estado persiste.
+  - Sustenta: host 252 × 127 µs separado pela média do anel (N = 41 e 17).
+  - Refutaria: o anel medido antes do passo igual nos dois estados.
+  - Teste: o mesmo de H-P1a. É mudança de instrumento no `rig`, não no Core.
+- **[limitação]** "Fora do host" junta medianas de amostras diferentes (cliques em 8,4 s × blocos do traço em 1,2 s) e inclui conversores, buffers da interface e transporte, sem separá-los. A fase no microquadro (fase_T8) não mostrou padrão nos 13 pares (5–38 µs nos dois modos).
+
+**O que não foi medido:**
+- estado das filas antes de cada passo;
+- tamanho e limites dos pacotes IN e OUT por bloco;
+- ocioso do núcleo;
+- microquadro de saída por quadro (D).
+
 ## LCPC fase 1 completa (#0189, rig_lcpc1b): S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (out/testes/20261204-222549/rig_lcpc1b)
 
 Reexecução completa do #0184, que fica registrado mais abaixo como dado parcial. Texto do pedido: `lab/experimentos/LCPC_reexecucao_0184.md`.

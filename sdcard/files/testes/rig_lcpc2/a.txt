@@ -1,10 +1,6 @@
-# a.txt = parte A do rig_lcpc2 (#0191): p99/p99,9 com >= 1000 cliques por ponto. Cargas C2 (us por microquadro) 0 60 100 118 122,
-# 8 varreduras alternando subindo/descendo na MESMA abertura = 8 passos de 30 s (~132 cliques cada, ~1056 por ponto e modo).
-0 60 100 118 122
-122 118 100 60 0
-0 60 100 118 122
-122 118 100 60 0
-0 60 100 118 122
-122 118 100 60 0
-0 60 100 118 122
-122 118 100 60 0
+# a.txt = rig_lcpc2 (#0191), etapa 1 do P4 da LCPC Fase 2 (lab/experimentos/LCPC_fase2.md): cargas C2 (us por microquadro) na ordem
+# 0, 100, 120, 123; cada carga 2 vezes seguidas = 2 passos de 30 s por variante (60 s), e o bloco=ab ordem=alt alterna quem roda
+# primeiro (S1 S2 | S2 S1). Depois 124 (controle negativo, 30 s por variante) e 0 (recuperacao verificada depois do controle).
+0 0 100 100 120 120 123 123
+124
+0

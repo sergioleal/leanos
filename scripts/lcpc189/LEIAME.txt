@@ -1,0 +1,5 @@
+# Analises do #0189 (LCPC fase 1 completa e Fase 2 P1/P2)
+# 1) python scripts/lcpc189/x189.py out/testes/20261204-222549/rig_lcpc1b scripts/lcpc189/passos189.json  (extrai 1 registro por passo; o json nao vai ao git)
+# 2) python scripts/lcpc189/p1.py  (P1: 13 pares do S1, parte fora do host, c2b)
+# 3) python scripts/lcpc189/p2.py  (P2: carga pedida x consumida, execucoes/s, ocupacao)
+# p1/p2 leem passos189.json desta pasta e os tracos de out/testes/20261204-222549/rig_lcpc1b.
