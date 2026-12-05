@@ -1517,10 +1517,10 @@ fn real(dir: &str, marca: &str, o: &Opts) {
     let mut eb = [0u8; 64];
     let estado = ulib::read_file(est.as_str(), &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).map(|t| {
         let mut it = t.split_whitespace().filter_map(|x| x.parse::<u32>().ok());
-        (it.next().unwrap_or(0), it.next().unwrap_or(0))
+        (it.next().unwrap_or(0), it.next().unwrap_or(0), it.next().unwrap_or(0))
     });
     let log = path(format_args!("/dados/update/{NOME}.log"));
-    let Some((pacote, anterior)) = estado else {
+    let Some((pacote, anterior, slot0)) = estado else {
         // ---- rodada 1: baixar e instalar
         ulib::fs::remove(PROG_ACUM);
         ulib::fs::remove(log.as_str());
@@ -1548,7 +1548,8 @@ fn real(dir: &str, marca: &str, o: &Opts) {
             return;
         }
         let mut sv = Text::<64>::new();
-        let _ = write!(sv, "{pacote} {ant}\n");
+        let slot_ini = if updcore::ab::slot_ativo(&CartaoFs) == updcore::ab::Slot::B { 1 } else { 0 };
+        let _ = write!(sv, "{pacote} {ant} {slot_ini}\n");
         ulib::fs::write(est.as_str(), sv.as_str().as_bytes());
         r.manual("reinicio", format_args!("instalando o kernel do pacote #{pacote} no slot inativo e reiniciando em tryboot; depois rode `source /testes.sh` de novo{}", if ruim { " (kernel ruim: ele NAO confirma; desligue e ligue o Pi e rode de novo)" } else { "" }));
         fecha_teste(dir, NOME, &r, "PARCIAL", 0);
@@ -1572,6 +1573,7 @@ fn real(dir: &str, marca: &str, o: &Opts) {
     let info = ulib::sysinfo(&mut sb);
     let marca_rodando = info.lines().find_map(|l| l.strip_prefix("Marca     : ")).unwrap_or("").trim();
     let ativo = updcore::ab::slot_ativo(&CartaoFs);
+    let (ini, outro) = if slot0 == 1 { (updcore::ab::Slot::B, updcore::ab::Slot::A) } else { (updcore::ab::Slot::A, updcore::ab::Slot::B) };
     prog(format_args!("real {marca}: rodada 2; marca rodando '{marca_rodando}', slot ativo {}, tryboot {tb}, pendente {}", ativo.letra(), updcore::ab::ler_pendente(&CartaoFs).is_some()));
     if ruim && marca_rodando == "ruim" {
         // ainda no kernel ruim (tryboot, nao confirma): pede o desligar/ligar e mantem o estado
@@ -1605,8 +1607,8 @@ fn real(dir: &str, marca: &str, o: &Opts) {
         } else {
             r.falha("marca", format_args!("marca rodando '{marca_rodando}', esperava '{marca}'"));
         }
-        if ativo == updcore::ab::Slot::B && ba.as_str().contains("leanos_slot=b") && !tb {
-            r.ok("slot", format_args!("slot ativo B, boot normal (bootargs com leanos_slot=b)"));
+        if ativo == outro && ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" }) && !tb {
+            r.ok("slot", format_args!("slot ativo {} (o outro do inicio), boot normal", ativo.letra()));
         } else {
             r.falha("slot", format_args!("slot ativo {}, tryboot={tb}, bootargs '{}'", ativo.letra(), ba.as_str()));
         }
@@ -1626,8 +1628,8 @@ fn real(dir: &str, marca: &str, o: &Opts) {
         } else {
             r.falha("marca", format_args!("o kernel ruim continua rodando"));
         }
-        if ativo == updcore::ab::Slot::A && !tb {
-            r.ok("slot", format_args!("voltou ao slot A em boot normal"));
+        if ativo == ini && !tb {
+            r.ok("slot", format_args!("voltou ao slot {} do inicio, em boot normal", ini.letra()));
         } else {
             r.falha("slot", format_args!("slot ativo {}, tryboot={tb}", ativo.letra()));
         }
