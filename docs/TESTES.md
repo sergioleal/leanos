@@ -119,6 +119,12 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
 - **Cancelar sem tirar o cartão:** Ctrl+C na contagem de 5 s (ou entre linhas do roteiro) cai no shell. Para desligar de vez:
   `touch /dados/sem_autorun` (apagar o arquivo religa).
 - **Sem `/dados`:** uma linha de ERRO e o shell. O `/init.sh` roda uma vez por boot, então não há laço.
+- **Estado do `sh` (defeito do #0193, 2º boot repetiu o plano) [hipótese H-cheio, teste no QEMU]:** o `sh autorun` restaura
+  `/state/sh.bin` com as variáveis de todos os boots anteriores (o menu salva ao sair) e a tabela do `sh` tem 28. Cheia, as `TA_*`
+  não gravavam e a comparação com o marcador falhava. Agora o `/init.sh` faz `unset` das variáveis dos roteiros do cartão, guarda
+  `env` e o estado em `/dados/testes/autorun_env.txt` e `autorun_sh_estado.bin` (a colheita traz), e, se não consegue ler o pacote
+  ou o marcador, **não roda** (ERRO e shell). O `sh` passou a dizer `ERRO: ... tabela de variaveis cheia` em vez de falhar calado
+  (ok do usuário, 2026-12-05). Teste: `qemu-autorun-test.ps1 -EstadoDe <serial do boot 1> -Cheio 24`.
 - **`/autostart` de um teste** (P3, `rig p3boot`): o pacote desse plano traz o seu `/autostart` no lugar deste, e quem manda é o teste.
 - **Tela:** uma linha antes do plano (`testes do pacote #NNNN em 5 s (Ctrl+C cancela)`), depois só `n/N descrição` e `RESULTADO`.
 - Teste no PC: `.\scripts\qemu-autorun-test.ps1` (quatro boots no mesmo cartão simulado: roda, não repete, `sem_autorun`, PARCIAL, pacote novo, `sh autorun` com estado restaurado e `sh` sem `autorun`).

@@ -2,7 +2,7 @@
 # sinal de teste, SAIR SOZINHO em secs= e gravar o resultado.txt (custo com sinal, perdas, gaps). Usa os modelos/IRs locais de
 # sdcard\files\pb (gitignored). Nao grava no cartao nem toca em out\sdroot: usa out\qemu-vivo\.
 #   .\scripts\qemu-vivo-pb-test.ps1 [-Seconds 240] [-Secs 10]
-param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb', [string]$Teste = '', [string]$Cmd = '')
+param([int]$Seconds = 240, [int]$Secs = 10, [switch]$Trava, [switch]$Dsp, [switch]$Rep, [switch]$Malha, [switch]$Camp, [string]$MaisArgs = '', [string]$PbRig = '', [int]$Block = 64, [string]$Modo = 'pb', [string]$Teste = '', [string]$Cmd = '', [string]$Antes = '')
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -39,6 +39,7 @@ Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\teste.sh') (Join-Path
 Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\um.sh') (Join-Path $extra 'x_rep_um.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/teste.sh') (Join-Path $extra 'x_mal_teste.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/um.sh') (Join-Path $extra 'x_mal_um.sh')
+# -Antes '<linhas>': comandos do sh antes do teste (p.ex. apagar de /bin o que o pacote nao leva)
 # -Teste <nome>: roda sdcard\files\testes\<nome>\teste.sh com o argumento `curto` (todos os .sh e .txt da pasta vao para /testes/<nome>/)
 $testeLines = ''
 if ($Teste) {
@@ -64,6 +65,7 @@ mkdir /dados
 mkdir /dados/testes
 mkdir /dados/testes/rig_pb
 date
+$Antes
 $cmd
 date
 cat /dados/testes/rig_pb/resultado.txt

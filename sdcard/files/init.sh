@@ -7,6 +7,14 @@
 #   Pacote novo = roda de novo. PARCIAL (o runner pede "rode de novo", ex.: update_ab_ciclo entre reinicios) = roda no proximo boot.
 # - Cancelar sem cartao: Ctrl+C na contagem (ou entre linhas do roteiro) = shell. Desligar de vez: touch /dados/sem_autorun.
 # - Sem /dados: uma linha de ERRO e o shell (o /init.sh roda uma vez por boot: sem laco).
+# - Estado do sh (#0193, 2o boot repetiu o plano): o "sh autorun" restaura /state/sh.bin com as variaveis de TODOS os boots anteriores
+#   (o menu salva ao sair). Com a tabela do sh cheia (28), as TA_* nao gravam e a comparacao com o marcador falhava -> repetia.
+#   Agora: (1) unset das variaveis que os roteiros do cartao deixam; (2) o env e o estado vao para /dados/testes (a colheita traz);
+#   (3) sem conseguir ler o pacote ou o marcador = NAO roda (ERRO e shell), nunca repete por duvida.
+test -d /dados/testes && env > /dados/testes/autorun_env.txt
+test -d /dados/testes && test -f /state/sh.bin && cp /state/sh.bin /dados/testes/autorun_sh_estado.bin
+unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO
+unset TA_GO TA_P TA_L TA_K TA_M TA_W
 TA_GO=1
 test -d /dados || echo "ERRO: /dados nao montou (particao DADOS): os testes nao rodam. Shell livre."
 test -d /dados || TA_GO=0
@@ -22,6 +30,10 @@ TA_L=nenhum
 test $TA_GO -eq 1 && test -f /dados/testes/autorun.txt && TA_L=$(head 1 /dados/testes/autorun.txt)
 TA_M=
 for TA_W in $TA_L do TA_M=$TA_M$TA_W
+test $TA_GO -eq 1 && test x$TA_K = x && echo "ERRO autorun: nao li o pacote ou o marcador (tabela de variaveis do sh cheia? veja /dados/testes/autorun_env.txt): nao rodo; para rodar: source /testes.sh"
+test $TA_GO -eq 1 && test x$TA_K = x && TA_GO=0
+test $TA_GO -eq 1 && test x$TA_M = x && echo "ERRO autorun: nao li o pacote ou o marcador (tabela de variaveis do sh cheia? veja /dados/testes/autorun_env.txt): nao rodo; para rodar: source /testes.sh"
+test $TA_GO -eq 1 && test x$TA_M = x && TA_GO=0
 test $TA_GO -eq 1 && test $TA_K = $TA_M && echo "testes do $TA_P ja rodaram; para repetir: source /testes.sh"
 test $TA_GO -eq 1 && test $TA_K = $TA_M && TA_GO=0
 test $TA_GO -eq 1 && echo "testes do $TA_P em 5 s (Ctrl+C cancela)"
@@ -34,4 +46,5 @@ test $TA_GO -eq 1 && source /testes.sh
 test $TA_GO -eq 1 && test -d /dados/testes || TA_GO=0
 test $TA_GO -eq 1 && grep -q " PARCIAL " /dados/testes/resumo.txt && TA_GO=0
 test $TA_GO -eq 1 && write /dados/testes/autorun.txt $TA_K
+unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO
 unset TA_GO TA_P TA_L TA_K TA_M TA_W

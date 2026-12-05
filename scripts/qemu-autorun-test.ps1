@@ -6,6 +6,12 @@
 #   boot 3: /state/sh.bin no cartao (estado do sh restaurado): "sh autorun" roda o /init.sh mesmo assim (e nao repete)
 #   boot 4: /autostart "sh" sem autorun e com estado: o /init.sh NAO roda (igual a abrir o shell pelo menu, como antes)
 # O cartao real nunca recebe nada daqui.   .\scripts\qemu-autorun-test.ps1
+# -Deck <pasta>: kernel com o /bin embutido filtrado pelo APPS.TXT da pasta (igual ao pacote: prova que o plano so usa apps que vao)
+# -EstadoDe <serial de um boot 1>: o /state/sh.bin do boot 3 leva as variaveis que o `env` listou no fim daquele boot 1 (o estado REAL
+#   que o sh salva ao sair pelo menu depois do plano), em vez do estado vazio. Defeito do #0193: o 2o boot repetiu o plano.
+# -Cheio N: mais N variaveis de lixo (Z00..) no estado do boot 3 (simula o historico que o /state/sh.bin do Pi acumula entre boots):
+#   o 2o boot NAO pode repetir o plano (o #0193 repetiu) e o sh tem de dizer ERRO ao encher a tabela.
+param([string]$Deck = '', [string]$EstadoDe = '', [int]$Cheio = 0)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -22,6 +28,27 @@ Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
 # /state/sh.bin valido (ulib::state: LEST, versao 2 do sh, cwd "/", 0 historico, 0 variaveis): o boot 3 abre o sh COM estado restaurado
 $pl = [byte[]](1, 0, 0x2F, 0, 0)
+if ($EstadoDe -or $Cheio -gt 0) {
+    # payload do sh (save_state): cwd, 0 historico (u8), n variaveis (u8) e (nome, valor); cada texto = tamanho u16 LE + bytes
+    $vars = @()
+    if ($EstadoDe) {
+        $txt = Get-Content $EstadoDe -Raw
+        $m = [regex]::Match($txt, '(?s)==ENV-INI==?
+(.*?)==ENV-FIM==')
+        if (-not $m.Success) { throw "sem bloco ==ENV== em $EstadoDe" }
+        $vars = @($m.Groups[1].Value -split '?
+' | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' })
+    }
+    for ($z = 0; $z -lt $Cheio; $z++) { $vars += ('Z{0:D2}=lixo' -f $z) }
+    $bytes = New-Object System.Collections.Generic.List[byte]
+    $bytes.Add(1); $bytes.Add(0); $bytes.Add(0x2F); $bytes.Add(0); $bytes.Add([byte][Math]::Min($vars.Count, 255))
+    foreach ($v in $vars) {
+        $k, $val = $v.Split('=', 2)
+        foreach ($t in @($k, $val)) { $b = [Text.Encoding]::UTF8.GetBytes($t); $bytes.Add([byte]($b.Length -band 255)); $bytes.Add([byte]($b.Length -shr 8)); $bytes.AddRange([byte[]]$b) }
+    }
+    $pl = $bytes.ToArray()
+    Write-Host ("estado do boot 3: " + $vars.Count + " variaveis do env do boot 1 (" + (($vars | ForEach-Object { $_.Split('=')[0] }) -join ' ') + ")")
+}
 $crc = [uint32]::MaxValue; foreach ($x in $pl) { $crc = $crc -bxor $x; for ($k = 0; $k -lt 8; $k++) { if ($crc -band 1) { $crc = ($crc -shr 1) -bxor 0xEDB88320 } else { $crc = $crc -shr 1 } } }
 $crc = $crc -bxor [uint32]::MaxValue
 $hdr = [BitConverter]::GetBytes([uint32]0x4C455354) + [BitConverter]::GetBytes([uint32]2) + [BitConverter]::GetBytes([uint32]$pl.Length) + [BitConverter]::GetBytes([uint32]$crc)
@@ -52,6 +79,10 @@ test -d /dados && touch /dados/q_boot1
 echo ==AUTO-INI==
 @@INIT@@
 echo ==AUTO-FIM==
+echo ==ENV-INI==
+env
+echo ==ENV-FIM==
+echo "==ENVARQ== [$(head 1 /dados/testes/autorun_env.txt)]"
 echo "==MARCA== [$(head 1 /dados/testes/autorun.txt)]"
 test -f /dados/q_b3 && write /autostart sh
 test -f /dados/q_b3 && exit 0
@@ -88,7 +119,7 @@ $storepack = Join-Path $root 'store\target\x86_64-pc-windows-msvc\release\storep
 if (-not (Test-Path $storepack)) { throw "storepack nao compilado ($storepack): cargo build --release --manifest-path store/Cargo.toml --target x86_64-pc-windows-msvc" }
 $serial = @{}
 try {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu | Out-Null
+    if ($Deck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu -Deck $Deck | Out-Null } else { & (Join-Path $PSScriptRoot 'build.ps1') -Board qemu | Out-Null }
     & (Join-Path $PSScriptRoot 'make-sd-image.ps1') -Out $img | Out-Null
     $fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
     & $storepack mkexfat $img 131072 131072 | Out-Null
@@ -108,6 +139,7 @@ Confere 'boot 1: fase 1' ($s1 -match '==BOOT1==')
 $a1 = Trecho $s1 '==AUTO-INI==' '==AUTO-FIM=='
 Confere 'boot 1: contagem com Ctrl+C' ($a1 -match 'testes do pacote #TESTE commit abc1234 em 5 s \(Ctrl\+C cancela\)')
 Confere 'boot 1: o plano rodou (1/1 sh e RESULTADO plano)' ($a1 -match '1/1 sh' -and $a1 -match 'RESULTADO plano')
+Confere 'boot 2: env salvo em /dados/testes/autorun_env.txt (no boot 1 a pasta ainda nao existe)' ($s2 -match '==ENVARQ== \[[A-Z_]+=')
 Confere 'boot 1: marcador gravado' ($s1 -match '==MARCA== \[montado:2026-12-0510:00\]')
 Confere 'boot 2: fase 2' ($s2 -match '==BOOT2==')
 $a2 = Trecho $s2 '==AUTO-INI==' '==AUTO-FIM=='
@@ -125,7 +157,12 @@ Confere 'depois do OK nao repete' ($o3 -match 'ja rodaram' -and $o3 -notmatch '1
 # boot 3: /state/sh.bin no cartao (estado restaurado) + /autostart "sh autorun": o /init.sh roda MESMO assim
 Confere 'boot 3: sh autorun com estado restaurado roda o /init.sh' ($s3 -match '==BOOT3==')
 $a3 = Trecho $s3 '==AUTO-INI==' '==AUTO-FIM=='
-Confere 'boot 3: nao repete o pacote ja rodado' ($a3 -match 'ja rodaram' -and $a3 -notmatch '1/1 ')
+if ($Cheio -gt 0) {
+    Confere "boot 3 (estado com $Cheio variaveis a mais): NAO repete o plano" (($a3 -match 'ja rodaram' -or $a3 -match 'ERRO autorun') -and $a3 -notmatch '1/1 ' -and $a3 -notmatch 'em 5 s')
+    Confere 'boot 3: o sh avisa a tabela cheia (ERRO visivel)' ($s3 -match 'tabela de variaveis cheia')
+} else {
+    Confere 'boot 3: nao repete o pacote ja rodado' ($a3 -match 'ja rodaram' -and $a3 -notmatch '1/1 ')
+}
 # boot 4: /autostart "sh" (sem autorun) com estado restaurado = como abrir pelo menu: o /init.sh NAO roda (comportamento de antes)
 Confere 'boot 4: o /autostart abriu o sh sem autorun' ($s4 -match 'autostart: /bin/sh' -and $s4 -notmatch 'autostart: /bin/sh autorun')
 Confere 'boot 4: sh sem autorun e com estado nao roda o /init.sh' ($s4 -notmatch '==BOOT' -and $s4 -match 'LeanOS shell')
