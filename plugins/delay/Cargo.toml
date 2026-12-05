@@ -1,0 +1,29 @@
+[package]
+name = "plg-delay"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: delay (dobra humanizada), porte mono sem spread do bloco Delay do PluginBoard"
+
+[workspace]
+
+[lib]
+name = "plg_delay"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-delay"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
