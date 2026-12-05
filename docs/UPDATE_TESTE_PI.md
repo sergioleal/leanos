@@ -21,7 +21,7 @@ Digite no shell do Pi, um comando por vez, esperando cada um terminar (de 3 a 5 
 3. O Pi sobe no kernel novo. Espere cerca de 1 minuto (o `update` confirma o kernel e instala os arquivos em segundo plano).
 4. `update real /dados/testes/update_real marca=real1 conferir verbose`  
    Resultado esperado: **PARCIAL** (o kernel confirmou, falta provar o slot permanente).
-5. Reinicie o Pi **uma vez** (boot normal, `reboot`) e rode **o mesmo comando** de novo.  
+5. Reinicie o Pi **uma vez** (boot normal: desligar e ligar, ou o comando de reinício do shell) e rode **o mesmo comando** de novo.  
    Resultado esperado: `RESULTADO update_real OK`.
 
 ## Rodada de falha (kernel novo ruim)
