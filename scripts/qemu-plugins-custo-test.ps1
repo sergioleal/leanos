@@ -100,6 +100,9 @@ $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
 Write-Host '--- tela do runner ---'; $linhas | ForEach-Object { Write-Host "  | $_" }
 $tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' })
+# timestamps (5b687a1): toda linha da tela comeca com o uptime 'hh:mm:ss '; exige o prefixo e o tira antes de comparar
+if (@($tela | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host '  FALHA  linha da tela sem o uptime hh:mm:ss na frente'; $bad++ }
+$tela = @($tela | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
 if ($tela.Count -ne 2 -or $tela[0] -notmatch '^1/1 custo dos plugins LOPS' -or $tela[1] -notmatch '^RESULTADO plano ') { Write-Host '  FALHA  a tela deveria ter so: 1/1 custo dos plugins LOPS + RESULTADO plano ...'; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host 'plugins_custo no QEMU: ok (o veredito OK/FALHA do octave aqui nao vale para o Pi).'
