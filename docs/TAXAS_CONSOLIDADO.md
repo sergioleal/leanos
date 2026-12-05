@@ -65,6 +65,7 @@ As respostas às 10 questões da seção 11 estão em [ORCAMENTO_TEMPORAL_DSP.md
 | 126 | 18 | 0 | ~33200 (2,16%) | ~24200 (1,57%) |
 
 - Nos passos inválidos, a sequência falha e o bit a bit dá OK: os quadros que saem estão certos, mas faltam quadros.
+- Cliques por passo: 37 em todos os passos válidos e 21–37 nos inválidos. O S1 tem 1–8 cliques sem retorno pela cadeia a 124–126 µs/mf.
 - Contas fechadas em todos os 282 passos: recebidos − processados − na fila = 0 e processados − escritos = 0.
 - Violação do microquadro: 0 em todos os passos válidos. O S1 teve 1–2 a 124 µs/mf (c2b, c2c).
 - Violação de chamada curta (critério antigo, n < N): 0–3 por passo no S2, entre 115 e 122 µs/mf. Não houve perda nesses passos.
