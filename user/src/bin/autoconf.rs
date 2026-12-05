@@ -377,7 +377,8 @@ fn le_passos(dir: &str, fpm: u64, leitura: bool) -> Vec<Passo> {
                 let k = num_apos(l, " passo ").unwrap_or(0);
                 let cl = le(&format!("{dir}/cliques_{:03}.txt", k));
                 for x in cl.lines().filter(|x| !x.starts_with('#')) {
-                    if let Some((_, b)) = x.split_once(',') {
+                    // direto,cadeia[,instante]: o #0195 trouxe a 3a coluna e o split_once lia "cadeia,instante" (0 cliques na confirmacao)
+                    if let Some(b) = x.split(',').nth(1) {
                         if let Ok(b) = b.trim().parse::<i64>() {
                             if b > 0 {
                                 p.cadeia.push(b);
