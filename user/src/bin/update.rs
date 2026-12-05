@@ -26,6 +26,17 @@ ulib::entry!(main);
 const PUB_HEX: &str = include_str!("../../../cloud/pkg-sign.pub");
 const DEFAULT_STAGE: &str = "/dados/update";
 
+/// Console enxuto (regra do usuario 2026-12-05): so ERRO (FALHA ...) e o RESULTADO final vao para a tela; o resto (progresso, OK/INFO por
+/// arquivo, MANUAL) so aparece com `verbose` nos argumentos e fica nos arquivos (resultado.txt, progresso.txt, .log).
+static VERBOSO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+macro_rules! eco {
+    ($($a:tt)*) => {
+        if VERBOSO.load(core::sync::atomic::Ordering::Relaxed) {
+            println!($($a)*)
+        }
+    };
+}
+
 static mut MANI: [u8; 65536] = [0; 65536];
 static mut CHUNK: [u8; 16384] = [0; 16384];
 /// Pedaco grande so para ler arquivos da FAT de boot: la o kernel relê o PREFIXO do arquivo a cada `read_at` (custo quadratico no tamanho);
@@ -530,17 +541,17 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     let text = core::str::from_utf8(&mani_buf()[..n]).map_err(|_| "manifesto nao e texto")?;
     let m = Manifest::parse(text)?;
     let atual = if o.forcar { 0 } else { installed() };
-    println!("OK assinatura: manifesto do pacote #{:04} (commit {}, {} arquivos) confere com a chave publica", m.pacote, m.commit, m.count);
+    eco!("OK assinatura: manifesto do pacote #{:04} (commit {}, {} arquivos) confere com a chave publica", m.pacote, m.commit, m.count);
     stats().pacote = m.pacote;
     stats().arquivos = m.count as u32;
-    println!("INFO instalado: #{:04}", atual);
+    eco!("INFO instalado: #{:04}", atual);
     if m.pacote <= atual {
         resultado(o, format_args!("em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual));
         return Ok(());
     }
     if cmd == "check" {
         let p = plan(&m, |_| Ok(()))?;
-        println!("INFO mudancas: {} novos, {} alterados, {} iguais; {} bytes a baixar", p.new, p.changed, p.same, p.bytes);
+        eco!("INFO mudancas: {} novos, {} alterados, {} iguais; {} bytes a baixar", p.new, p.changed, p.same, p.bytes);
         resultado(o, format_args!("ha o pacote #{:04}; rode `update apply` para baixar", m.pacote));
         return Ok(());
     }
@@ -599,7 +610,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         baixados += 1;
         bytes_baixados += e.size;
-        println!("OK baixado {} ({} bytes)", e.path, e.size);
+        eco!("OK baixado {} ({} bytes)", e.path, e.size);
         Ok(())
     })?;
     {
@@ -614,8 +625,8 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     }
     if !grava {
         let ms = uptime_ms() - t0;
-        println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
-        println!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
+        eco!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
+        eco!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
         resultado(o, format_args!("pacote #{:04} baixado e conferido (dry-run: nada foi gravado)", m.pacote));
         return Ok(());
     }
@@ -631,8 +642,8 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         return Err("nao consegui gravar pronto.txt");
     }
     let ms = uptime_ms() - t0;
-    println!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
-    println!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
+    eco!("INFO mudancas: {} novos, {} alterados, {} iguais", p.new, p.changed, p.same);
+    eco!("INFO baixados: {} arquivos, {} bytes em {} ms", baixados, bytes_baixados, ms);
     resultado(o, format_args!("pacote #{:04} baixado e conferido no staging (o cartao NAO foi alterado; a troca e a fase 3)", m.pacote));
     Ok(())
 }
@@ -654,7 +665,11 @@ impl Rel {
         if !d.as_str().is_empty() {
             let _ = write!(t, ": {}", d.as_str());
         }
-        println!("{}", t.as_str());
+        if tipo == "FALHA" {
+            println!("{}", t.as_str());
+        } else {
+            eco!("{}", t.as_str());
+        }
         self.corpo.push_str(t.as_str());
         self.corpo.push_str("\n");
     }
@@ -1092,7 +1107,7 @@ fn instalar_pacote(o: &Opts, m: &Manifest) -> Res<u32> {
             match updcore::ab::instalar_arquivo(&mut fs, blob.as_str(), dest.as_str(), e.size, &e.sha) {
                 Ok(true) => {
                     trocados += 1;
-                    println!("OK instalado /{} ({} bytes)", e.path, e.size);
+                    eco!("OK instalado /{} ({} bytes)", e.path, e.size);
                 }
                 Ok(false) => {}
                 Err(_) => {
@@ -1132,7 +1147,7 @@ fn remover_obsoletos(o: &Opts, novo: &Manifest) {
     let Some(k) = ulib::read_file("/instalado.sig", &mut sb) else { return };
     let sig = core::str::from_utf8(&sb[..k]).unwrap_or("").trim();
     if !updcore::verify_manifest(&ant[..n], sig, o.pub_hex) {
-        println!("INFO obsoletos: manifesto instalado antes sem assinatura valida; nada removido");
+        eco!("INFO obsoletos: manifesto instalado antes sem assinatura valida; nada removido");
         return;
     }
     let Ok(texto) = core::str::from_utf8(&ant[..n]) else { return };
@@ -1144,7 +1159,7 @@ fn remover_obsoletos(o: &Opts, novo: &Manifest) {
         }
         let p = path(format_args!("/{}", e.path));
         if ulib::fs::remove(p.as_str()) {
-            println!("OK removido {} (o pacote #{} instalou e o #{} nao tem mais)", p.as_str(), velho.pacote, novo.pacote);
+            eco!("OK removido {} (o pacote #{} instalou e o #{} nao tem mais)", p.as_str(), velho.pacote, novo.pacote);
         }
     }
 }
@@ -1188,20 +1203,20 @@ fn cfg_valor(chave: &str) -> Text<160> {
 /// versao do protocolo, numero do pacote e resultado; nada mais. Desligado: nao abre rede, nao conecta, so avisa.
 fn report_enviar(url: &str, ligado: bool, pacote: u32, res: &str) {
     if !ligado {
-        println!("[report] desligado: nada foi enviado (para ligar: linha report=on em /update.cfg)");
+        eco!("[report] desligado: nada foi enviado (para ligar: linha report=on em /update.cfg)");
         return;
     }
     if url.is_empty() {
-        println!("[report] ligado, mas sem report_url= em /update.cfg: nada foi enviado");
+        eco!("[report] ligado, mas sem report_url= em /update.cfg: nada foi enviado");
         return;
     }
     let mut b = [0u8; 40];
     let Some(rel) = updcore::status::caminho(pacote, res, &mut b) else {
-        println!("[report] resultado invalido: nada foi enviado");
+        eco!("[report] resultado invalido: nada foi enviado");
         return;
     };
     if !ulib::net::nic_present() {
-        println!("[report] sem placa de rede: nada foi enviado");
+        eco!("[report] sem placa de rede: nada foi enviado");
         return;
     }
     let r = Net::open().and_then(|mut net| {
@@ -1209,8 +1224,8 @@ fn report_enviar(url: &str, ligado: bool, pacote: u32, res: &str) {
         get(&mut net, &s, rel, |_| true)
     });
     match r {
-        Ok(_) => println!("[report] enviado: protocolo {} pacote #{:04} resultado {}", updcore::status::PROTO, pacote, res),
-        Err(e) => println!("[report] nao enviado: {e} (so o status; a atualizacao nao depende disso)"),
+        Ok(_) => eco!("[report] enviado: protocolo {} pacote #{:04} resultado {}", updcore::status::PROTO, pacote, res),
+        Err(e) => eco!("[report] nao enviado: {e} (so o status; a atualizacao nao depende disso)"),
     }
 }
 
@@ -1245,7 +1260,7 @@ fn report_cmd(o: &Opts, args: &str) {
             match t.lines().rev().find_map(updcore::status::do_ultimo) {
                 Some(x) => x,
                 None => {
-                    println!("[report] sem resultado para informar (nenhuma atualizacao registrada em {}/ultimo.txt)", o.stage);
+                    eco!("[report] sem resultado para informar (nenhuma atualizacao registrada em {}/ultimo.txt)", o.stage);
                     return;
                 }
             }
@@ -1260,13 +1275,13 @@ fn ab_boot(o: &Opts) {
     let (tb, ba) = boot_atual();
     let mut fs = CartaoFs;
     match updcore::ab::ao_subir(&mut fs, tb, ba.as_str()) {
-        updcore::ab::Acao::Nada => println!("[ab-boot] nada pendente"),
+        updcore::ab::Acao::Nada => eco!("[ab-boot] nada pendente"),
         updcore::ab::Acao::Voltou(p) => {
             resultado(o, format_args!("VOLTOU: o kernel do pacote #{:04} (slot {}) nao confirmou; seguiu no kernel anterior, cartao intacto", p.pacote, p.alvo.letra()));
             report_auto(p.pacote, "VOLTOU");
         }
         updcore::ab::Acao::Confirmar(p) => {
-            println!("[ab-boot] boot em tryboot no slot {} (pacote #{:04}): confirmando", p.alvo.letra(), p.pacote);
+            eco!("[ab-boot] boot em tryboot no slot {} (pacote #{:04}): confirmando", p.alvo.letra(), p.pacote);
             if updcore::ab::confirmar(&mut fs, p).is_err() {
                 println!("FALHA ab-boot: nao consegui trocar o slot ativo; o proximo boot normal volta ao kernel anterior");
                 return;
@@ -1281,7 +1296,7 @@ fn ab_boot(o: &Opts) {
             }
         }
         updcore::ab::Acao::Instalar(p) => {
-            println!("[ab-boot] retomando a instalacao do pacote #{:04}", p.pacote);
+            eco!("[ab-boot] retomando a instalacao do pacote #{:04}", p.pacote);
             match finalizar(o, &p) {
                 Ok(()) => report_auto(p.pacote, "OK"),
                 Err(e) => {
@@ -1300,7 +1315,7 @@ fn instalar(o: &Opts) -> Res<()> {
     let m = staging_manifesto(o)?;
     staging_completo(o, &m)?;
     if m.pacote <= installed() && !o.forcar {
-        println!("INFO instalar: o cartao ja tem o pacote #{:04} ou um mais novo; nada a fazer (use `forcar` so em teste)", installed());
+        eco!("INFO instalar: o cartao ja tem o pacote #{:04} ou um mais novo; nada a fazer (use `forcar` so em teste)", installed());
         return Ok(());
     }
     if let Some(p) = updcore::ab::ler_pendente(&CartaoFs) {
@@ -1314,7 +1329,7 @@ fn instalar(o: &Opts) -> Res<()> {
             kernel = Some(e);
         }
         if e.path == "config.txt" && local_hash("/config.txt", e.size) != Some(e.sha) {
-            println!("INFO instalar: o config.txt do pacote difere do do cartao; NAO aplico (so o PC grava o config.txt)");
+            eco!("INFO instalar: o config.txt do pacote difere do do cartao; NAO aplico (so o PC grava o config.txt)");
         }
     }
     let ativo = updcore::ab::slot_ativo(&CartaoFs);
@@ -1332,7 +1347,7 @@ fn instalar(o: &Opts) -> Res<()> {
         updcore::ab::Erro::CopiaFalhou => "nao consegui gravar/conferir o kernel novo no slot inativo (cartao intacto)",
         updcore::ab::Erro::GravarFalhou(_) => "falha ao gravar um arquivo de controle (pendente/tryboot); cartao intacto",
     })?;
-    println!("OK kernel do pacote #{:04} gravado e conferido no slot {} ({} bytes); reiniciando em 5 s com tryboot", m.pacote, alvo.letra(), k.size);
+    eco!("OK kernel do pacote #{:04} gravado e conferido no slot {} ({} bytes); reiniciando em 5 s com tryboot", m.pacote, alvo.letra(), k.size);
     resultado(o, format_args!("pacote #{:04}: kernel novo no slot {}; reiniciando em tryboot (se nao confirmar, volta sozinho ao anterior)", m.pacote, alvo.letra()));
     ulib::sleep(5000);
     ulib::reboot_tryboot();
@@ -1605,6 +1620,7 @@ fn ab_ciclo(dir: &str) {
 
 fn main() {
     let args_all = ulib::args();
+    VERBOSO.store(args_all.split(' ').any(|t| t == "verbose"), core::sync::atomic::Ordering::Relaxed);
     // `nota=` leva o resto da linha (texto livre da pessoa)
     let (args, nota) = match args_all.find("nota=") {
         Some(i) => (&args_all[..i], &args_all[i + 5..]),

@@ -294,19 +294,19 @@ fn start_front(front: &mut Front) -> Option<u64> {
         } else if cfg!(feature = "demo_net") {
             b"selftest /dados/testes/rede http=10.0.2.2:8089/"
         } else if cfg!(feature = "demo_update_report_on") {
-            b"report report=on report_url=10.0.2.2:8090 pacote=900 resultado=OK"
+            b"report verbose report=on report_url=10.0.2.2:8090 pacote=900 resultado=OK"
         } else if cfg!(feature = "demo_update_report_off") {
-            b"report report_url=10.0.2.2:8090 pacote=900 resultado=OK"
+            b"report verbose report_url=10.0.2.2:8090 pacote=900 resultado=OK"
         } else if cfg!(feature = "demo_update_tryboot") {
-            b"tryboot-teste /dados/testes/update_tryboot"
+            b"tryboot-teste /dados/testes/update_tryboot verbose"
         } else if cfg!(feature = "demo_update_selftest") {
-            b"selftest /dados/testes/update url=10.0.2.2:8090"
+            b"selftest /dados/testes/update verbose url=10.0.2.2:8090"
         } else if cfg!(feature = "demo_update_nuvem") {
-            b"apply url=leanos-pkg.sergio-leal.workers.dev stage=-"
+            b"apply verbose url=leanos-pkg.sergio-leal.workers.dev stage=-"
         } else if cfg!(feature = "demo_update_relatorio") {
             b"report-problema salvar nota=teste QEMU 10.0.2.15 dc:a6:32:12:ab:cd"
         } else if cfg!(feature = "demo_update") {
-            b"apply url=10.0.2.2:8090 stage=-"
+            b"apply verbose url=10.0.2.2:8090 stage=-"
         } else {
             b""
         };
