@@ -105,6 +105,17 @@ impl Gate {
         self.open = true;
     }
 
+    /// Troca os parametros SEM zerar o estado (detector, ganho, hold): mudar o controle ao vivo nao gera salto.
+    /// Os mesmos argumentos de `new`; nao aloca.
+    pub fn set_params(&mut self, sample_rate: f32, open_db: f32, hyst_db: f32, attack_ms: f32, hold_ms: f32, release_ms: f32, floor_db: f32) {
+        self.open_thr = db_to_lin(open_db);
+        self.close_thr = db_to_lin(open_db - hyst_db.max(0.0));
+        self.attack = pole(sample_rate, attack_ms);
+        self.release = pole(sample_rate, release_ms);
+        self.floor = db_to_lin(floor_db);
+        self.hold_len = (hold_ms * 1e-3 * sample_rate) as u32;
+    }
+
     /// Fator de ganho atual (1.0 = aberto, `floor` = fechado).
     pub fn gain(&self) -> f32 {
         self.gain
@@ -248,6 +259,15 @@ impl Eq {
         for b in &mut self.bands {
             b.z1 = 0.0;
             b.z2 = 0.0;
+        }
+    }
+
+    /// Troca a banda `index` (coeficientes novos) mantendo o estado do filtro: sem clique ao mover o controle e
+    /// sem alocar. Indice fora da faixa e ignorado.
+    pub fn set_band(&mut self, index: usize, sample_rate: f32, band: &Band) {
+        if let Some(old) = self.bands.get_mut(index) {
+            let nb = Biquad::new(band, sample_rate);
+            *old = Biquad { z1: old.z1, z2: old.z2, ..nb };
         }
     }
 
