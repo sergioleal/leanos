@@ -1,4 +1,4 @@
-# Mede no QEMU (raspi4b) o custo por bloco dos plugins LOPS gate e eq com `rig sim`, ao lado dos estagios internos
+# Mede no QEMU (raspi4b) o custo por bloco dos plugins LOPS gate, eq e octave com `rig sim`, ao lado dos estagios internos
 # equivalentes (mesmo codigo). Nao precisa de modelo nem IR. Nao grava no cartao nem toca em out\sdroot: usa out\qemu-plgsim\.
 # ATENCAO: no QEMU os tempos NAO representam o Pi 500 (so servem para comparar plugin x estagio interno e para ver que carrega).
 #   .\scripts\qemu-plg-sim-test.ps1 [-Seconds 240] [-N 2000] [-Block 64]
@@ -46,13 +46,24 @@ board "plugin: gate + 3 eq"
   plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
   plugin com.leanos.eq kind=3 freq=6000 gain=-3 q=0.707
 end
+board "plugin: octave -12 st"
+  plugin com.leanos.octave shift=-12 dry=0 wet=0
+end
+board "plugin: octave +12 st"
+  plugin com.leanos.octave shift=12 dry=0 wet=0
+end
+board "plugin: octave +7 st"
+  plugin com.leanos.octave shift=7 dry=-6 wet=-3
+end
 "@ | Set-Content (Join-Path $extra 'pk_rig.txt') -Encoding ASCII
 Copy-Item (Join-Path $root 'out\plugins\gate.plg') (Join-Path $extra 'gate.plg')
 Copy-Item (Join-Path $root 'out\plugins\eq.plg') (Join-Path $extra 'eq.plg')
+Copy-Item (Join-Path $root 'out\plugins\octave.plg') (Join-Path $extra 'octave.plg')
 @"
 mkdir /plugins
 cp /gate.plg /plugins/gate.plg
 cp /eq.plg /plugins/eq.plg
+cp /octave.plg /plugins/octave.plg
 mkdir /pk
 cp /pk_rig.txt /pk/rig.txt
 date
