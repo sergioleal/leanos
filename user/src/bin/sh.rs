@@ -37,6 +37,11 @@ const SP: char = '\u{1f}';
 /// Linha de comando depois de `$(...)` e `$variavel`, em bytes. Passou disso: ERRO e o comando NAO roda. O sh nunca corta calado:
 /// no #0184 a lista de cargas do rig foi cortada sem aviso e o teste deu OK com 83 de 251 passos.
 const LMAX: usize = 512;
+/// Teto do `limite=` de uma linha do plano (tplano). Era 7200 s e cortava em silencio o `autoconf limite=14400` (#0195, #0199):
+/// o autoconf tem orcamento interno de 180 min e o limite do plano e >= 4x o esperado (regra do usuario 2026-12-05 14:22).
+/// O teto NAO e o limite de nenhum teste (cada plano diz o seu); so barra erro de digitacao. 86400 s = 24 h: 6x o maior limite
+/// de hoje (autoconf 14400 s) e cabe o soak longo da camada 5 da validacao (horas). Decisao do usuario 2026-12-05 16:29.
+const TETO_LIMITE_S: u64 = 86400;
 /// Cada argumento de script ($1..$9), em bytes (passou: ERRO, o script nao roda).
 const ARGMAX: usize = 96;
 /// Valor de uma variavel, em bytes (passou: ERRO, a variavel nao muda).
@@ -1336,7 +1341,7 @@ impl Shell {
             "tstart" | "ck" | "ckeq" | "tinfo" | "tmanual" | "tend" | "tpass" => self.cmd_t(cmd, rest),
             "tquiet" | "tconta" | "tabre" | "tmarca" | "tstep" | "tfecha" | "tfim" | "tparcial" => self.cmd_passos(cmd, rest),
             "tplano" => {
-                // tplano VAR_LIMITE VAR_RESTO palavras...: tira `limite=SEGUNDOS` (1..7200) das palavras do plano
+                // tplano VAR_LIMITE VAR_RESTO palavras...: tira `limite=SEGUNDOS` (1..TETO_LIMITE_S) das palavras do plano
                 // (VAR_LIMITE só muda se ele existir) e guarda as outras, separadas por espaço, em VAR_RESTO.
                 use core::fmt::Write;
                 let mut it = rest.split_whitespace();
@@ -1346,7 +1351,7 @@ impl Shell {
                         if let Some(n) = w.strip_prefix("limite=") {
                             if let Ok(v) = n.parse::<u64>() {
                                 let mut t = Text::<12>::new();
-                                let _ = write!(t, "{}", v.clamp(1, 7200));
+                                let _ = write!(t, "{}", v.clamp(1, TETO_LIMITE_S));
                                 self.set_var(lv, t.as_str());
                             }
                             continue;
