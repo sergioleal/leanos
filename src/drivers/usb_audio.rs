@@ -1109,6 +1109,68 @@ pub fn find_capture(cfg: &[u8]) -> Option<Capture> {
     good
 }
 
+/// Contadores por pacote (Core fase 1, docs/CORE_CONTADORES_PROPOSTA.md; ok do usuario 2026-12-05 12:27). Acumulados desde o boot,
+/// nunca zerados (quem le faz o delta): so incrementos atomicos nos pontos em que o evento ja e tratado, sem tocar anel, buffer ou
+/// agendamento. IN: concluidos com sucesso/curto, com erro, missed service (cc 23), overrun (cc 15) e ESPERADOS (microquadros
+/// decorridos pelo MFINDEX entre eventos IN, com volta de 14 bits; o 1o evento depois de (re)iniciar a captura so marca a referencia).
+/// OUT: submetidos (TDs postos no anel), concluidos (avanco do `done`), com erro, missed service e underrun (cc 14).
+pub static PK_IN_OK: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PK_IN_ERR: AtomicU32 = AtomicU32::new(0);
+pub static PK_IN_MISS: AtomicU32 = AtomicU32::new(0);
+pub static PK_IN_OVR: AtomicU32 = AtomicU32::new(0);
+pub static PK_IN_ESP: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PK_IN_MF: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static PK_OUT_SUB: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PK_OUT_DONE: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static PK_OUT_ERR: AtomicU32 = AtomicU32::new(0);
+pub static PK_OUT_MISS: AtomicU32 = AtomicU32::new(0);
+pub static PK_OUT_UND: AtomicU32 = AtomicU32::new(0);
+/// Evento IN concluido: conta pelo codigo e soma os microquadros decorridos desde o evento IN anterior.
+pub fn pk_in(cc: u32) {
+    match cc {
+        1 | 13 => PK_IN_OK.fetch_add(1, Relaxed),
+        _ => {
+            PK_IN_ERR.fetch_add(1, Relaxed);
+            if cc == 23 {
+                PK_IN_MISS.fetch_add(1, Relaxed);
+            } else if cc == 15 {
+                PK_IN_OVR.fetch_add(1, Relaxed);
+            }
+            0
+        }
+    };
+    let mf = mfindex();
+    let ant = PK_IN_MF.swap(mf, Relaxed);
+    if ant != u32::MAX {
+        PK_IN_ESP.fetch_add((mf.wrapping_sub(ant) & 0x3FFF) as u64, Relaxed);
+    }
+}
+/// Evento OUT: conta erros pelo codigo; `feitos` = quanto o `done` avancou neste evento.
+pub fn pk_out(cc: u32, feitos: u64) {
+    PK_OUT_DONE.fetch_add(feitos, Relaxed);
+    if !matches!(cc, 1 | 13) {
+        PK_OUT_ERR.fetch_add(1, Relaxed);
+        if cc == 23 {
+            PK_OUT_MISS.fetch_add(1, Relaxed);
+        } else if cc == 14 {
+            PK_OUT_UND.fetch_add(1, Relaxed);
+        }
+    }
+}
+/// Captura (re)iniciada: o proximo evento IN so marca a referencia do MFINDEX (sem contar a pausa como pacotes faltando).
+pub fn pk_reinicio() {
+    PK_IN_MF.store(u32::MAX, Relaxed);
+}
+/// Texto acumulado (nao zera; o rig faz o delta antes/depois do passo): syscall audio_soak_text op 22.
+pub fn pkt_text() -> String {
+    format!(
+        "IN ok {} erro {} missed {} overrun {} esperados {} | OUT submetidos {} concluidos {} erro {} missed {} underrun {} | mf {}",
+        PK_IN_OK.load(Relaxed), PK_IN_ERR.load(Relaxed), PK_IN_MISS.load(Relaxed), PK_IN_OVR.load(Relaxed), PK_IN_ESP.load(Relaxed),
+        PK_OUT_SUB.load(Relaxed), PK_OUT_DONE.load(Relaxed), PK_OUT_ERR.load(Relaxed), PK_OUT_MISS.load(Relaxed), PK_OUT_UND.load(Relaxed),
+        mfindex()
+    )
+}
+
 /// Estatisticas da captura.
 pub static CAP_PACKETS: AtomicU32 = AtomicU32::new(0);
 pub static CAP_LAST_LEN: AtomicU32 = AtomicU32::new(0);

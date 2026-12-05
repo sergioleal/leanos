@@ -534,6 +534,7 @@ impl AudioStream {
             control: (TRB_ISOCH << 10) | TRB_SIA | ioc,
         });
         self.pushed += 1;
+        usb_audio::PK_OUT_SUB.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     }
 
     /// Mantem o anel de saida cheio ate `AUDIO_LEAD_MAX` pacotes adiante.
@@ -663,6 +664,7 @@ impl AudioStream {
             }
         }
         if dci == self.out_dci {
+            let done0 = self.done;
             usb_audio::st_once(2, usb_audio::ST_MF_OUT_EV1, usb_audio::mfindex());
             let n = AUDIO_OUT_RING as u64 - 1;
             let pos = ev.param.wrapping_sub(self.out_bus) / 16;
@@ -673,6 +675,7 @@ impl AudioStream {
                     self.done = self.done.max(last - back + 1);
                 }
             }
+            usb_audio::pk_out(cc, self.done.saturating_sub(done0));
             if crate::drivers::traco::on() {
                 crate::drivers::traco::rec(2, usb_audio::mfindex(), pos as u32, self.done, self.pushed);
             }
@@ -709,6 +712,7 @@ impl AudioStream {
         let (db, slot) = (self.db, self.slot);
         let Some(c) = self.cap.as_mut() else { return };
         let pos = ev.param.wrapping_sub(c.bus) / 16;
+        usb_audio::pk_in(cc);
         usb_audio::st_once(4, usb_audio::ST_MF_CAP_EV1, usb_audio::mfindex());
         if pos < AUDIO_CAP_RING as u64 - 1 && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
             let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
@@ -1090,6 +1094,7 @@ impl Xhci {
         AUDIO.lock(|a| *a = Some(s));
         usb_audio::ACTIVE.store(1, Relaxed);
         usb_audio::CAP_ACTIVE.store(has_cap as u32, Relaxed);
+        usb_audio::pk_reinicio();
         r?;
         usb_audio::RESTART_STEP.store(4, Relaxed);
         Ok(())
@@ -1734,6 +1739,7 @@ impl Xhci {
                 pushed: 0,
             });
             usb_audio::CAP_ACTIVE.store(1, core::sync::atomic::Ordering::Relaxed);
+            usb_audio::pk_reinicio();
             usb_audio::CAP_CH.store(c.channels as u32, core::sync::atomic::Ordering::Relaxed);
         }
         AUDIO.lock(|x| *x = Some(a));
