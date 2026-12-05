@@ -119,6 +119,9 @@ if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM==
 else {
     $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
+    # timestamps (5b687a1): toda linha da tela comeca com o uptime 'hh:mm:ss '; exige o prefixo e o tira antes de comparar
+    if (@($linhas | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da tela sem o uptime hh:mm:ss na frente"; $bad++ }
+    $linhas = @($linhas | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
     $esperado = @('1/7 sh', '2/7 naoexiste', '3/7 primeiro passo', '4/7 do filho', '5/7 terceiro passo', '6/7 ruim', '7/7 trava', 'RESULTADO plano FALHOU 4/7: naoexiste')
     if (($linhas -join "`n") -ne ($esperado -join "`n")) { Write-Host "  FALHA  a tela do runner deveria ter so: $($esperado -join ' | ')"; $bad++ }
 }
@@ -127,6 +130,8 @@ if (-not $t2.Success) { Write-Host "  FALTA  marcadores ==TELA2-INI==/==TELA2-FI
 else {
     $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
     Write-Host "--- tela da 2a rodada (PARCIAL) ---"; $l2 | ForEach-Object { Write-Host "  | $_" }
+    if (@($l2 | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da 2a tela sem o uptime hh:mm:ss na frente"; $bad++ }
+    $l2 = @($l2 | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
     if (($l2 -join "`n") -ne (@('1/1 parc', 'RESULTADO plano PARCIAL: rode source /testes.sh de novo') -join "`n")) { Write-Host "  FALHA  PARCIAL deveria ser neutro: 1/1 parc + PARCIAL (sem FALHOU)"; $bad++ }
 }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
