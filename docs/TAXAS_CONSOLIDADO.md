@@ -191,8 +191,9 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
 
 | carga (µs/mf) | chamadas por microquadro | blocos com n < 24 | blocos com n > 24 |
 |---|---|---|---|
-| ≤ 120 | ~1,86 | ~92% | 0% |
-| 122 | 1,54 | 70% | 0% |
+| ≤ 100 | ~1,86 | ~92,6% | 0% |
+| 120 | 1,85 | 91,6% | 0,01% (n máx. 45) |
+| 122 | 1,54 | 70,4% | 0,01% (n máx. 43) |
 | 123 | 0,87 | 0,6% | 28,8% (n máx. 49) |
 
 - A 124 µs/mf, o host do S2 fica em 6250 µs e a cadeia em ~9000 µs.
@@ -220,7 +221,10 @@ Cada célula: maior carga C2 (µs/mf) em que os 3 passos são válidos e atendem
   - Refutaria: frequência de host igual sem relação com a carga. Não é o que se vê: 110–120 tem 7 de 36.
 - **H11 (nova, fronteira): a 123 µs/mf, o S2 funde blocos (n até 49) e perde a vantagem de latência.**
   - Sustenta: n > 24 em 28,8% dos blocos; host 500 µs em 8 de 9 passos, igual ao S1; cadeia S2 − S1 = +125 µs em 7 de 18 pares a 122–123.
-  - Teste: grade fina 122,0–123,5 µs/mf.
+  - A 123 µs/mf, a fração com n > 24 fica entre 27,7% e 30,8% em todos os 9 passos. A tabela por passo é da Lab: `lab/data/derived/blocos_0189_rig_lcpc1b.csv`, e bate com estes números.
+  - Contra (Lab): o único passo do S2 com host 627 µs (c2a r1) tem 27,9% de fusão, a mesma faixa dos passos com 502 µs. A fusão sozinha não explica o patamar do host.
+  - Refutaria: um passo a 123 µs/mf com n > 24 abaixo de 5% e host 502 µs.
+  - Teste: grade fina 122,0–123,5 µs/mf, mais passos a 123, com o n de cada chamada no traço do host.
 
 **Siglas:**
 - S1 = bloco fixo de 24 quadros; S2 = bloco variável.
