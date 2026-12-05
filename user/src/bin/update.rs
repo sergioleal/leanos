@@ -100,9 +100,13 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
 
 fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let (host, port, prefix) = parse_url(url)?;
-    if !wait(net, 20_000, |n| n.configured()) {
-        return Err("sem rede: o DHCP nao configurou em 20 s");
+    let t_rede = uptime_ms();
+    prog(format_args!("rede: iniciando; dhcp: iniciando (espera ate 60 s) para falar com {}", host.as_str()));
+    if !wait(net, 60_000, |n| n.configured()) {
+        prog(format_args!("dhcp: FALHOU, sem endereco em 60 s"));
+        return Err("sem rede: o DHCP nao configurou em 60 s");
     }
+    prog(format_args!("dhcp: ok em {} ms", uptime_ms() - t_rede));
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
         None => {
@@ -118,6 +122,7 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
             }
         }
     };
+    prog(format_args!("rede: servidor {}.{}.{}.{} porta {} resolvido, {} ms desde o inicio", ip[0], ip[1], ip[2], ip[3], port, uptime_ms() - t_rede));
     Ok(Server { ip, port, host, prefix })
 }
 
@@ -539,6 +544,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     let t_man = uptime_ms();
     let n = fetch_manifest(net, &s, o.pub_hex, &mut sig)?;
     stats().manifesto_ms = uptime_ms() - t_man;
+    prog(format_args!("manifesto baixado e com assinatura conferida em {} ms", stats().manifesto_ms));
     let text = core::str::from_utf8(&mani_buf()[..n]).map_err(|_| "manifesto nao e texto")?;
     let m = Manifest::parse(text)?;
     let atual = if o.forcar { 0 } else { installed() };
@@ -584,6 +590,10 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         };
         let mut h = Sha256::new();
         let rel = path(format_args!("blobs/{}", hx.as_str()));
+        if e.size >= 65536 {
+            prog(format_args!("baixando {} ({} bytes)", e.path, e.size));
+        }
+        let t_arq = uptime_ms();
         let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
             w.as_mut().is_none_or(|w| w.write(c))
@@ -611,6 +621,9 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         baixados += 1;
         bytes_baixados += e.size;
+        if e.size >= 65536 {
+            prog(format_args!("baixado {} em {} ms ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_arq, baixados, bytes_baixados));
+        }
         eco!("OK baixado {} ({} bytes)", e.path, e.size);
         Ok(())
     })?;
