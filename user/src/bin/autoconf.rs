@@ -194,17 +194,29 @@ struct Passo {
     cadeia: Vec<i64>,
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
+    /// contadores por pacote do kernel no passo (rig `varre_pacotes`, Core fase 1): IN erro, IN missed, IN overrun, IN faltando
+    /// (esperados - concluidos), OUT erro, OUT underrun. None = kernel sem os contadores (integridade so pelo rig, confianca media).
+    pk: Option<[i64; 6]>,
 }
+/// Passos de dados com / sem os contadores por pacote (decide a confianca da INTEGRIDADE: alta so com todos com contadores).
+static PK_COM: AtomicUsize = AtomicUsize::new(0);
+static PK_SEM: AtomicUsize = AtomicUsize::new(0);
+/// Tolerancia do IN faltando (pacotes): o 1o/ultimo evento do passo cai na borda da leitura antes/depois.
+const PK_FALTA_TOL: i64 = 2;
 impl Passo {
+    fn pk_ok(&self) -> bool {
+        self.pk.map_or(true, |k| k[0] == 0 && k[4] == 0 && k[5] == 0 && k[3].abs() <= PK_FALTA_TOL)
+    }
     fn integro(&self) -> bool {
         self.cliques >= 5 && self.sem_ret == 0 && self.erros == 0 && self.underruns == 0 && self.perdas == 0 && self.seq_ok && self.bit_ok
-            && self.recusados == 0 && self.perd_ent == 0 && self.a_mais.unwrap_or(0) == 0
+            && self.recusados == 0 && self.perd_ent == 0 && self.a_mais.unwrap_or(0) == 0 && self.pk_ok()
     }
     fn txt_integ(&self) -> String {
         format!(
-            "cliques {}, sem retorno {}, erros {}, underruns {}, perdas {}, sequencia {}, bit a bit {}, recusados {}, perdidos na entrada {}, a mais na saida {}",
+            "cliques {}, sem retorno {}, erros {}, underruns {}, perdas {}, sequencia {}, bit a bit {}, recusados {}, perdidos na entrada {}, a mais na saida {}, pacotes {}",
             self.cliques, self.sem_ret, self.erros, self.underruns, self.perdas, ok(self.seq_ok), ok(self.bit_ok), self.recusados, self.perd_ent,
-            self.a_mais.map_or(String::from("N/A"), |v| v.to_string())
+            self.a_mais.map_or(String::from("N/A"), |v| v.to_string()),
+            self.pk.map_or(String::from("N/A"), |k| format!("IN erro {} missed {} overrun {} faltando {} OUT erro {} underrun {}", k[0], k[1], k[2], k[3], k[4], k[5]))
         )
     }
     /// motivo de reprovar na INTEGRIDADE (vazio = passa): integridade do rig ou acumulo na entrada
@@ -333,6 +345,16 @@ fn le_passos(dir: &str, fpm: u64, leitura: bool) -> Vec<Passo> {
                 p.bit_ok = l.contains("bit a bit sim");
                 p.recusados = num_apos(l, "recusados pela saida ").unwrap_or(-1);
                 p.perd_ent = num_apos(l, "perdidos na entrada ").unwrap_or(-1);
+            } else if l.starts_with("INFO varre_pacotes:") {
+                if !l.contains("N/A") {
+                    let i = l.find("IN ok ").unwrap_or(0);
+                    let o = l.find("| OUT").unwrap_or(0);
+                    let (a, b) = (&l[i..], &l[o..]);
+                    p.pk = Some([
+                        num_apos(a, " erro ").unwrap_or(-1), num_apos(a, " missed ").unwrap_or(-1), num_apos(a, " overrun ").unwrap_or(-1),
+                        num_apos(a, " faltando ").unwrap_or(i64::MAX / 4), num_apos(b, " erro ").unwrap_or(-1), num_apos(b, " underrun ").unwrap_or(-1),
+                    ]);
+                }
             } else if l.starts_with("INFO varre_acumulo:") {
                 p.acum_max = num_apos(l, "maior durante o passo ").unwrap_or(i64::MAX);
             } else if l.starts_with("INFO varre_decomp:") {
@@ -554,6 +576,9 @@ fn medir(c: &mut Ctx, rot: &str, cand: &Cand, guarda: Option<i64>, cargas: &[f64
     };
     let dados: Vec<Passo> = passos.into_iter().filter(|p| !p.aquec).collect();
     c.executados += dados.len();
+    let com = dados.iter().filter(|p| p.pk.is_some()).count();
+    PK_COM.fetch_add(com, Ordering::Relaxed);
+    PK_SEM.fetch_add(dados.len() - com, Ordering::Relaxed);
     c.colhidos += dados.iter().filter(|p| c.simula || p.a_mais.is_some()).count();
     if serie {
         c.series_col += dados.iter().filter(|p| !p.serie.is_empty()).count();
@@ -587,7 +612,7 @@ fn simula(cand: &Cand, guarda: Option<i64>, cargas: &[f64], seg: u64, serie: boo
     };
     let residual = cand.modo == Modo::S1 && cand.nmf == 4;
     let mk = |g: i64, carga: f64, depois: bool| {
-        let mut p = Passo { guarda: g, carga, cliques: (seg as i64 * 49) / 10, seq_ok: true, bit_ok: true, jitter: 3, npat: 1, a_mais: Some(0), fora_pct: Some(1.0), ..Default::default() };
+        let mut p = Passo { guarda: g, carga, cliques: (seg as i64 * 49) / 10, seq_ok: true, bit_ok: true, jitter: 3, npat: 1, a_mais: Some(0), fora_pct: Some(1.0), pk: Some([0; 6]), ..Default::default() };
         let ok = carga <= 123.0;
         p.perdas = if ok { 0 } else { 9000 };
         p.seq_ok = ok;
@@ -1045,17 +1070,31 @@ fn main() {
     let cfg = format!(
         "# sugestao do autoconf ({dir}); aplicar: autoconf aplica {dir}\nrate={}\nblock={}\nmodo={}\nguarda={}\ncarga_operacao_us_mf={:.2}\nfonte_carga_operacao={}\nenvelope_us_mf={:.2}\n\
          distancia_latencia_us_mf={}\ndistancia_previsibilidade_us_mf={}\ndistancia_agregacao_us_mf={}\ndistancia_integridade_us_mf={}\nrecupera_apos_us_mf={}\n\
-         p99_cadeia_us={}\ncliques={}\nconfianca={}\n",
+         p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\n",
         c.hz, k.nmf * c.fpm() as usize, if k.modo == Modo::S1 { "s1" } else { "s2" }, k.guarda.unwrap_or(0), op, k.op_base, k.integ().bom.unwrap_or(0.0),
         dist(&k.fr[0]), dist(&k.fr[1]), dist(&k.fr[2]), dist(&k.fr[3]),
         if k.recupera == Some(true) { k.sobrecarga.map_or(String::from("N/A"), |s| format!("{s:.2}")) } else { String::from("N/A") },
-        e.1.unwrap_or(0), e.2, conf_cfg
+        e.1.unwrap_or(0), e.2, conf_cfg, conf_integ()
     );
     let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em 3 aberturas{}",
         k.nome(), k.guarda.unwrap_or(0), 100.0 * op / MF_US, k.op_base, k.margem, e.1.unwrap_or(0), e.2,
         if empate { " (empate no p99 com o 2o: decidido pelo desempate agregacao > recuperacao > guarda > N > S2)" } else { "" });
     let _ = faltam;
     fim(&mut c, Some(cfg), &txt, mudou_taxa, hz0);
+}
+
+/// Confianca do criterio de INTEGRIDADE: alta so se TODOS os passos de dados lidos trouxeram os contadores por pacote do kernel
+/// (perda/erro de pacote visto no barramento, nao inferido); media se algum veio sem (integridade so pelo rig: cliques, sequencia,
+/// bit a bit, filas).
+fn conf_integ() -> String {
+    let (com, sem) = (PK_COM.load(Ordering::Relaxed), PK_SEM.load(Ordering::Relaxed));
+    if com > 0 && sem == 0 {
+        format!("alta (contadores por pacote IN/OUT do kernel em {com} passos)")
+    } else if com == 0 {
+        format!("media (sem contadores por pacote: kernel sem a op 22; {sem} passos so pela integridade do rig)")
+    } else {
+        format!("media (contadores em {com} passos, faltaram em {sem})")
+    }
 }
 
 fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: u32) {
@@ -1083,13 +1122,13 @@ fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: 
     let veredito = if diverge && cfg.is_some() { "nao decidido: a matriz divergiu (planejado x executado x colhido)" } else { veredito };
     let cfg = if diverge { None } else { cfg };
     c.nota(&format!(
-        "## resultado\n{veredito}\nconfianca: {conf}\nmatriz: {matriz}\nduracao: {} s\nnao medido: contadores por pacote IN/OUT e instante real do OUT no barramento (Core, nao liberado); duplicacao x insercao (entrada analogica); verificacao em outro boot\n\
+        "## resultado\n{veredito}\nconfianca: {conf}\nmatriz: {matriz}\nduracao: {} s\nconfianca da integridade: {}\nnao medido: instante real do OUT no barramento (Core fase 2); duplicacao x insercao (entrada analogica); verificacao em outro boot\n\
          nada foi aplicado: para aplicar, `autoconf aplica {}` (so com confianca media; grava /state/audio.cfg e guarda a anterior em /state/audio_ultima_boa.cfg). Os apps ainda nao leem /state/audio.cfg.",
-        (ulib::uptime_ms() - c.t0) / 1000, c.dir
+        conf_integ(), (ulib::uptime_ms() - c.t0) / 1000, c.dir
     ));
     let _ = grava(&format!("{}/relatorio.txt", c.dir), &c.log);
     let _ = grava(&format!("{}/matriz.txt", c.dir), &format!("{matriz}\n"));
-    let _ = grava(&format!("{}/resumo.txt", c.dir), &format!("{veredito}\nconfianca: {conf}\nmatriz: {matriz}\n{}", c.resumo));
+    let _ = grava(&format!("{}/resumo.txt", c.dir), &format!("{veredito}\nconfianca: {conf}\nconfianca da integridade: {}\nmatriz: {matriz}\n{}", conf_integ(), c.resumo));
     if let Some(cf) = cfg {
         let _ = grava(&format!("{}/sugestao.cfg", c.dir), &cf);
     }
