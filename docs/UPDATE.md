@@ -252,3 +252,13 @@ dos hashes, não do transporte.
 `"PUT\n<caminho>\n<X-Ts>\n<sha256 do corpo>"`. Grava em `reports/<pacote>/<nome>` no R2; limite de 256 KiB por arquivo.
 Publicar: `cd cloud\worker; npx wrangler secret put REPORT_SECRET; npx wrangler deploy`, e ligar a rota `/report/*` ao domínio.
 Limite conhecido: sem TLS o report trafega em claro (o HMAC impede forjar/alterar, não esconde).
+
+## Teste da atualização real: numeração #0251 e canal de retorno (2026-12-05)
+- Os pacotes de teste da atualização real saem do worktree `os-upd` (branch `semente2`) com numeração ALTA: `real1` = **#0251** e `ruim` = #0252
+  (o cartão estava em #0199; um placeholder em `historico\pacotes\p0249.txt` reserva a faixa). Depois do teste o cartão fica com
+  `/pacote.txt` = #0251: **a main precisa passar de #0251 antes de depender do update por versão** (o app só instala pacote mais novo que o do cartão).
+- Procedimento no Pi (cartão-semente, sem o comando `real`): feliz = `update apply`, `update instalar`, e depois do boot
+  `update real /dados/testes/update_real marca=real1 conferir`; negativa (com o app novo) = `update real /dados/testes/update_real marca=ruim`,
+  desligar e ligar o Pi, mesmo comando de novo. Todo resultado e decisão vão para `/dados/update/progresso-acum.txt` e `<pasta>/progresso.txt`.
+- Canal de retorno de logs (`cloud/retorno`, `scripts\cf-log.ps1`): `retorno=on` + `retorno_url=` no `/update.cfg` e a chave de escrita em
+  `/retorno.key` (só no cartão dos pacotes de teste, fora do git e fora do pacote publicado). Envia só `.txt`/`.log` filtrados, por HTTP com HMAC.
