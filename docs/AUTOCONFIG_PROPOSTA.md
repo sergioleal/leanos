@@ -6,10 +6,87 @@ descobrir sua própria configuração ótima."
 O produto é um **procedimento que roda no LeanOS**, em qualquer setup (interface, frequência, topologia USB). Ele mede por conta própria
 e decide sem humano. As campanhas LCPC (#0189) e a Fase 2 viram **dados de validação e de calibração do método**; não são a resposta.
 
-Esta é **só a proposta**: nada será codificado antes do ok do usuário. Na fila, vem logo depois do #0191.
+Estado: o app `autoconf` e o `rig ac=1` foram codificados com o ok do usuário de 06:46 (commit 6389dde; app fora das teclas do D6).
+A revisão abaixo (seção 0) é **só proposta**: muda o desenho, e o código segue depois do ok.
 
 Classes: **[proposta]**; **[existe]** já existe no código; **[instrumento]** mudança no `rig` (espaço de usuário); **[Core]** mudança no
-kernel (decisão do usuário); **[hipótese]**.
+kernel (decisão do usuário); **[hipótese]**; **[medido]**.
+
+## 0. Revisão de 2026-12-05 (direção do usuário, 11:47 e 11:50): recuperabilidade e cinco fronteiras
+
+**Por quê [medido, #0192]:**
+- Depois do controle de 124 µs/mf, a fila PCM máxima do S2 foi 2375–2458 µs, contra 104–114 µs nos passos de carga 0 iniciais (~21–23×), nas 3 aberturas.
+- a1 S2 voltou 125 µs acima do inicial.
+- A 123 µs/mf os blocos n > 24 do S2 já estão em 37–39% das chamadas, sem nenhuma perda. As perdas só vêm a 124.
+
+A melhor configuração não é a que aguenta a maior carga sem perdas. É a que, além disso, **fica longe da saturação e recupera o estado
+temporal depois de uma perturbação**.
+
+### 0.1 Cinco fronteiras por configuração (N, guarda, modo), medidas na mesma busca [proposta]
+
+| fronteira | onde começa (definição operacional) | métrica (fonte) | hoje |
+|---|---|---|---|
+| **latência** | 1ª carga em que a cadeia p50 muda de patamar (≥ +62 µs sobre a carga 0) | cadeia p50 por passo (`rig varre`) | **[existe]** |
+| **previsibilidade** | 1ª carga em que o jitter dentro do patamar passa de 10 µs, ou aparecem 2 patamares no passo | jitter, transições, p95/p99 (exploratório abaixo de N = 1000) | **[existe]**; p99 agrupado com `ac=1` (cliques brutos) |
+| **agregação** | 1ª carga em que os blocos n > N passam de um limiar (proposta: 1% das chamadas) ou as chamadas por microquadro caem > 10% da carga 0 | histograma de quadros por chamada; chamadas × N / processados | **[existe]**; no #0192 começa entre 120 e 123 |
+| **integridade** | 1ª carga com perda, perdido na entrada, erro, underrun, sequência/bit a bit falho ou clique sem retorno | integridade do `rig` | **[existe]**; no #0192, 124 |
+| **recuperabilidade** | maior carga depois da qual a carga 0 volta ao estado inicial (p50 a ±5 µs, fila no nível inicial) em até T s | fila antes do passo e ao longo do passo; p50 dos passos de recuperação | **[instrumento]**: série temporal da fila (0.3) |
+
+**O AutoConfig reporta, além do ponto escolhido, a DISTÂNCIA dele a cada fronteira** (em µs/mf e em % da janela):
+- até a degradação (latência e previsibilidade);
+- até a saturação (agregação);
+- até a primeira perda (integridade);
+- até a incapacidade de recuperar (recuperabilidade).
+
+### 0.2 Critério revisado [proposta]
+
+- **Carga de operação = (fronteira de agregação) − margem**, e não mais "envelope de integridade − margem". O ponto ótimo fica antes da saturação, não só antes da primeira perda (pedido do usuário, H-ônibus).
+- **A recuperabilidade é critério eliminatório e independente:** se depois da sobrecarga (controle negativo) a config não volta ao estado inicial, ela sai, mesmo sendo a de maior carga sem perdas.
+- **Empate:** menor p99 agrupado, depois maior distância à agregação, depois maior distância à incapacidade de recuperar, depois menor guarda, menor N e S2.
+- Com uma fronteira não medida (ex.: recuperação sem a série temporal), a confiança cai e o relatório diz qual faltou. Nada de "não medida = OK".
+
+### 0.3 Pico transitório × ocupação residual (recuperação) [instrumento, sem Core]
+
+- **Antes de cada passo**: o estado da fila (`ac=1` já grava a fila do anel no acomodar e o acúmulo herdado).
+- **Ao longo do passo** (novo no `rig`, opção, sem mudar os passos atuais): a fila de saída e o acúmulo amostrados em fatias (ex.: 1 por segundo) num arquivo por passo. Daí saem:
+  - o tempo até voltar ao nível inicial;
+  - o nível final do passo;
+  - a tendência (inclinação).
+- **Classificação:** "pico transitório" (volta ao nível inicial em ≤ X s), "ocupação residual" (nível final acima do inicial) ou "não decidido".
+- **H-R1 (histerese) [hipótese]:** depois da sobrecarga, a fila de saída do S2 fica com ocupação residual.
+  - Teste: sequência sobe/desce/sobe de cargas na mesma abertura, mais de 2 passos de recuperação, série temporal da fila.
+  - Refutaria: volta ao nível inicial nos primeiros segundos de todos os passos de recuperação.
+  - Alternativa H-R2: só pico transitório.
+
+### 0.4 Prioridades do usuário (P0–P7) no #0194+ [proposta]
+
+A próxima campanha é o **1º protótipo do motor de calibração**, não outra matriz estática.
+
+| prioridade | o que | como, no #0194+ | sem Core? |
+|---|---|---|---|
+| P0 motor de exploração automática | o `autoconf` decide o próximo passo a partir do anterior (busca adaptativa já codificada) | **#0194 = `autoconf` no autorun** (plano `autoconf`; o boot roda sozinho uma vez por pacote, #0193). Na tecla do D6, depois, quando o usuário quiser | sim |
+| P1 patamares de latência | fronteira "latência" por config | já sai do `rig varre` (cadeia p50, patamares) | sim |
+| P2 fronteira 120–124 µs/mf | refino por bissecção entre a última carga boa e a 1ª que muda qualquer fronteira, até 0,5 µs/mf | `autoconf`: refino por fronteira (hoje só pela integridade) | sim |
+| P3 agregação como indicador antecipado | n > N e chamadas por microquadro por passo; traço com mf_T10 − mf_T1 e `s − done` (H-ônibus) | `autoconf` lê o histograma do `rig`; traço nos passos da fronteira | sim |
+| P4 recuperação após sobrecarga | controle negativo (1º passo com perda) seguido de 3 passos de carga 0 com série temporal da fila | `rig`: amostragem da fila ao longo do passo (0.3); `autoconf`: critério de recuperabilidade | sim |
+| P5 configuração candidata | critério 0.2 com distâncias às 5 fronteiras | `autoconf` (relatorio.txt, sugestao.cfg) | sim |
+| P6 finalistas 5 e 30 min | passos longos contínuos | `rig ac=1` já aceita seg até 450 s; 30 min pede passo maior ou passos encadeados sem pausa | 5 min sim; 30 min contínuos pedem mudança no `rig` (userspace) |
+| P7 perfil calibrado persistido e reutilizado | `/state/audio.cfg` (+ `audio_ultima_boa.cfg`) lido pelo `rig` e pelos apps | `autoconf aplica` já grava | sim para `rig`/apps; **Core** para o kernel normal ler a config no boot |
+
+**Proposta de pacotes:**
+- **#0194:** `autoconf` em modo protótipo, 192 kHz, Quantum na mesma porta.
+  - N = 1 microquadro, S1 e S2, guarda 0.
+  - Grade grossa 0/60/100/120 µs/mf, refino 120–124 por fronteira, controle negativo + 3 passos de recuperação com série temporal, traço nos passos da fronteira.
+  - Limite de ~60 min. Roda pelo autorun.
+  - Validação: comparar as fronteiras achadas com o #0189/#0192 (H-AC1).
+- **#0195:** finalistas em 5 min (P6) e repetição do #0194 em outro boot (reprodutibilidade).
+- **Depois:** 30 min (P6), 48/96 kHz (H-AC2) e o perfil no boot (P7, Core).
+
+**O que pede Core (decisão do usuário; proposta em docs/CORE_CONTADORES_PROPOSTA.md):**
+- contadores de pacotes IN/OUT e quadros por pacote IN (separar o pacote natural N+1 da fusão; integridade por pacote);
+- o instante real de transmissão do OUT (hoje o MFINDEX é lido quando a thread trata a conclusão);
+- a config lida no boot pelo kernel normal (P7).
+- O resto (P0–P6) cabe em espaço de usuário (`rig` + `autoconf`).
 
 ## 1. Método de busca
 
