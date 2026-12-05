@@ -8,6 +8,8 @@
 //! evento com a data e a hora; o /init.sh abre um por boot, o anterior em autorun.log.ant), gravado a cada evento.
 //! `testes autorun` (chamado pelo /init.sh): decide se roda (pacote, marcador, /dados/sem_autorun), contagem de 5 s e marcador
 //! /dados/testes/autorun.txt SO com o plano inteiro rodado (sem PARCIAL). `testes` sem argumento: roda o plano, sem marcador.
+//! Codigo de saida: 0 = rodou (qualquer veredito) ou decidiu nao rodar; 2 = ERRO DE EXECUCAO do app (plano ilegivel/grande demais, sh nao iniciou):
+//! o /init.sh cai na ponte `source /testes.sh` e registra no log. `testes autorun simula_erro` sai com 2 (prova do fallback).
 //! Tela minima: `n/N sessao` e a linha final `RESULTADO plano ...`; o detalhe fica no log e nos arquivos.
 #![no_std]
 #![no_main]
@@ -27,6 +29,7 @@ static mut PLANO: [u8; PLANO_MAX] = [0; PLANO_MAX];
 static mut LOG: [u8; LOG_MAX] = [0; LOG_MAX];
 static mut LOG_N: usize = 0;
 static mut LOG_CHEIO: bool = false;
+static mut ERRO_EXEC: bool = false;
 static mut TMP: [u8; 4096] = [0; 4096];
 static mut RES: [u8; 8192] = [0; 8192];
 static mut ARR: [u8; 8192] = [0; 8192];
@@ -278,6 +281,7 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
         match ulib::spawn("/bin/sh", args.s()) {
             None => {
                 motivo = "nao_iniciou_sh";
+                unsafe { ERRO_EXEC = true };
                 rc = -1;
                 log("ERRO: spawn do sh falhou");
             }
@@ -360,6 +364,10 @@ fn main() {
     }
     log_inicia();
     log(fmt!(200, "inicio ({}): pacote [{}]", if autorun { "autorun" } else { "manual" }, pacote().s()).s());
+    if ulib::args().split_whitespace().any(|a| a == "simula_erro") {
+        log("simula_erro: saindo com codigo 2 (erro de execucao simulado, prova do fallback)");
+        ulib::exit(2);
+    }
 
     // ---- decisao do autorun (mesmas regras do /init.sh: nunca repete por duvida)
     let chave = {
@@ -411,19 +419,19 @@ fn main() {
         Some(n) => n,
         None => {
             println!("ERRO testes: nao li /testes/lista.txt: nada rodou");
-            log("ERRO: nao li /testes/lista.txt: nada rodou; marcador NAO gravado");
-            return;
+            log("ERRO: nao li /testes/lista.txt: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
+            ulib::exit(2);
         }
     };
     if n >= PLANO_MAX {
         println!("ERRO testes: /testes/lista.txt passa de {} bytes: nada rodou", PLANO_MAX);
-        log("ERRO: /testes/lista.txt acima de 64 KiB: nada rodou; marcador NAO gravado");
-        return;
+        log("ERRO: /testes/lista.txt acima de 64 KiB: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
+        ulib::exit(2);
     }
     let Ok(plano) = core::str::from_utf8(&pl[..n]) else {
         println!("ERRO testes: /testes/lista.txt nao e texto");
-        log("ERRO: /testes/lista.txt nao e texto UTF-8: nada rodou; marcador NAO gravado");
-        return;
+        log("ERRO: /testes/lista.txt nao e texto UTF-8: nada rodou; marcador NAO gravado (erro de execucao: codigo 2)");
+        ulib::exit(2);
     };
     let total = plano.lines().filter(|l| parse_linha(l).is_some()).count();
     log(fmt!(300, "plano lido: {} bytes, {} linha(s) de sessao", n, total).s());
@@ -456,6 +464,10 @@ fn main() {
     let veredito = if falhas > 0 { "FALHA" } else if parciais > 0 { "PARCIAL" } else { "OK" };
     println!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
     log(fmt!(300, "fim do plano: {} (rodadas {} de {}; falhas {}; parciais {})", veredito, feitas, total, falhas, parciais).s());
+    if unsafe { ERRO_EXEC } {
+        log("ERRO DE EXECUCAO: o sh nao iniciou numa sessao; marcador NAO gravado (codigo 2: o /init.sh cai na ponte source /testes.sh)");
+        ulib::exit(2);
+    }
     if !autorun {
         return;
     }

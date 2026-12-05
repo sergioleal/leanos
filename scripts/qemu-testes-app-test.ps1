@@ -12,6 +12,15 @@ New-Item -ItemType Directory $extra | Out-Null
 $files = Join-Path $root 'sdcard\files'
 Copy-Item (Join-Path $files 'autostart') (Join-Path $extra 'autostart')
 Copy-Item (Join-Path $files 'init.sh') (Join-Path $extra 'x_init.sh')
+# variantes do /init.sh para provar o FALLBACK (app ausente; app com erro de execucao)
+$ini = Get-Content (Join-Path $files 'init.sh') -Raw
+[IO.File]::WriteAllText((Join-Path $extra 'x_init_nb.sh'), (($ini.Replace('test -f /bin/testes ||', 'test -f /bin/nao_existe_testes ||')) -replace "`r", ''))
+[IO.File]::WriteAllText((Join-Path $extra 'x_init_fb.sh'), (($ini.Replace('testes autorun', 'testes autorun simula_erro')) -replace "`r", ''))
+Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
+Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
+Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
+# sessao que emula o update_ab_ciclo: PARCIAL ate a 3a execucao (reentrada entre reinicios), OK na 3a; estado em /dados/ciclo.txt
+[IO.File]::WriteAllText((Join-Path $extra 'x_ciclo.sh'), "N=0`ntest -f /dados/ciclo.txt && N=`$(head 1 /dados/ciclo.txt)`nN=`$((N+1))`nwrite /dados/ciclo.txt `$N`ntest `$N -ge 3 && echo RESULTADO ciclo OK 1/1 > `$1/resultado.txt`ntest `$N -lt 3 && echo RESULTADO ciclo PARCIAL `$N/3 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_ok.sh'), "echo RESULTADO ok OK 1/1 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_parc.sh'), "echo RESULTADO parc PARCIAL 1/2 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_lenta.sh'), "echo comecou > `$1/inicio.txt`nsleep 30`necho RESULTADO lenta OK 1/1 > `$1/resultado.txt`n")
@@ -22,6 +31,11 @@ mkdir /testes
 mkdir /testes/ok
 mkdir /testes/parc
 mkdir /testes/lenta
+mkdir /testes/ciclo
+cp /x_ciclo.sh /testes/ciclo/teste.sh
+cp /x_testes.sh /testes.sh
+cp /x_um.sh /testes/um.sh
+cp /x_resumo.sh /testes/resumo.sh
 cp /x_ok.sh /testes/ok/teste.sh
 cp /x_parc.sh /testes/parc/teste.sh
 cp /x_lenta.sh /testes/lenta/teste.sh
@@ -55,6 +69,33 @@ echo ==OK2==
 write /testes/lista.txt ok
 source /x_init.sh
 echo "==MARCA3== [$(head 1 /dados/testes/autorun.txt)]"
+echo ==CICLO==
+write /pacote.txt pacote #TESTE5 commit 5555555
+echo montado: 2026-12-05 14:00 >> /pacote.txt
+write /testes/lista.txt ciclo
+source /x_init.sh
+echo "==CMARCA1== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_init.sh
+echo "==CMARCA2== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_init.sh
+echo "==CMARCA3== [$(head 1 /dados/testes/autorun.txt)]"
+echo ==FBA==
+write /pacote.txt pacote #TESTE3 commit 3333333
+echo montado: 2026-12-05 12:00 >> /pacote.txt
+write /testes/lista.txt ok
+source /x_init_fb.sh
+echo ==LOGA-INI==
+cat /dados/testes/autorun.log
+echo ==LOGA-FIM==
+echo "==FMARCA1== [$(head 1 /dados/testes/autorun.txt)]"
+echo ==FBB==
+write /pacote.txt pacote #TESTE4 commit 4444444
+echo montado: 2026-12-05 13:00 >> /pacote.txt
+source /x_init_nb.sh
+echo ==LOGB-INI==
+cat /dados/testes/autorun.log
+echo ==LOGB-FIM==
+echo "==FMARCA2== [$(head 1 /dados/testes/autorun.txt)]"
 echo ==LOGF-INI==
 cat /dados/testes/autorun.log
 echo ==LOGF-FIM==
@@ -101,5 +142,12 @@ Confere 'PARCIAL nao grava o marcador' ($s2 -match '==MARCA2== \[montado:2026-12
 Confere 'plano OK grava o marcador do pacote novo' ($s2 -match '==MARCA3== \[montado:2026-12-0511:00\]')
 $lf = Trecho $s2 '==LOGP-INI==' '==LOGP-FIM=='
 Confere 'log: PARCIAL registrado' ($lf -match 'plano PARCIAL: marcador NAO gravado')
+Confere 'reentrada (ciclo emulado, 3 execucoes): marcador so na 3a' ($s2 -match '==CMARCA1== \[montado:2026-12-0511:00\]' -and $s2 -match '==CMARCA2== \[montado:2026-12-0511:00\]' -and $s2 -match '==CMARCA3== \[montado:2026-12-0514:00\]')
+$la = Trecho $s2 '==LOGA-INI==' '==LOGA-FIM=='
+Confere 'fallback (app sai com codigo 2): log registra e a ponte roda o plano' ($la -match 'simula_erro' -and $la -match 'FALLBACK para source /testes.sh: o app testes saiu com erro de execucao \(codigo 2\)' -and $la -match 'um.sh: linha do plano')
+Confere 'fallback (app sai com codigo 2): marcador gravado pela ponte' ($s2 -match '==FMARCA1== \[montado:2026-12-0512:00\]')
+$lb = Trecho $s2 '==LOGB-INI==' '==LOGB-FIM=='
+Confere 'fallback (app ausente): log registra e a ponte roda o plano' ($lb -match 'FALLBACK para source /testes.sh: /bin/testes ausente' -and $lb -match 'um.sh: linha do plano')
+Confere 'fallback (app ausente): marcador gravado pela ponte' ($s2 -match '==FMARCA2== \[montado:2026-12-0513:00\]')
 if ($bad -gt 0) { Write-Host "$bad problema(s) (veja out\test-serial-testes1..2.txt)"; exit 1 }
 Write-Host "App testes: ok."

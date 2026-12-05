@@ -129,6 +129,31 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
 - **Tela:** uma linha antes do plano (`testes do pacote #NNNN em 5 s (Ctrl+C cancela)`), depois só `n/N descrição` e `RESULTADO`.
 - Teste no PC: `.\scripts\qemu-autorun-test.ps1` (quatro boots no mesmo cartão simulado: roda, não repete, `sem_autorun`, PARCIAL, pacote novo, `sh autorun` com estado restaurado e `sh` sem `autorun`).
 
+## O app `testes` (substitui `/testes.sh` + `um.sh` + `eachline`; proposta do Lab, 2026-12-05)
+
+Motivo: o #0199 inteiro falhou porque o `eachline` do sh lê no máximo 1023 B e o plano tinha 1490 B. O executor virou um app Rust
+(`user/src/bin/testes.rs`), uma peça a menos no sh. `testes autorun` é o que o `/init.sh` chama; `testes` sozinho roda o plano sem marcador.
+
+- **Plano**: `/testes/lista.txt` lido por inteiro (até 64 KiB), mesmo formato `sessao [limite=SEG] [args]`; `#` e linhas vazias ignoradas.
+  `limite=` fora de 1..86400 ou inválido não é cortado em silêncio: vale o limite ajustado/padrão (60 s) e o AVISO vai ao log.
+- **Execução**: cada sessão roda em um `sh script LIMITE /testes/<sessao>/teste.sh /dados/testes/<sessao> args` (shell novo: tabela de
+  variáveis e pilha zeradas; o `timeout` do sh corta o roteiro e seus filhos, código 124). O app mata o sh se ele passar do limite + 30 s.
+  Os `teste.sh` não mudam.
+- **Arquivos** (iguais aos de antes, para o `testes-colher` e o Lab): `<sessao>/resultado.txt`, `parcial.txt`, `quando.txt`, `dmesg.txt` (`klog`),
+  `<sessao>.ant`, e `/dados/testes/resumo.txt`. Não grava `rodada.txt`.
+- **Log**: `/dados/testes/autorun.log`, o MESMO arquivo que o `/init.sh` abre (um por boot, o anterior em `.ant`); o app acrescenta
+  `AAAA-MM-DD HH:MM:SS testes: ...` por evento (decisão do autorun, plano lido, cada sessão com limite efetivo e argumentos, código de saída e
+  motivo, fim do plano, marcador) e regrava o arquivo inteiro a cada evento (o fs não tem append; limite de 56 KiB, depois "LOG CHEIO").
+- **Marcador** `/dados/testes/autorun.txt`: só com o plano inteiro rodado e sem PARCIAL; sem ler pacote ou marcador, não roda. PARCIAL (por exemplo o
+  `update_ab_ciclo` entre reinícios) não grava o marcador: o boot seguinte roda de novo.
+- **Tela**: `n/N sessao` e `RESULTADO plano OK|FALHA|PARCIAL k/K`. O n/N de passos fica no log e no `resultado.txt`.
+- **Fallback**: o app sai com 0 ao rodar (qualquer veredito) ou ao decidir não rodar, e com **2 em erro de execução** (plano ilegível ou acima de
+  64 KiB, sh que não inicia). Se `/bin/testes` não existe ou sai com 2, o `/init.sh` registra `FALLBACK` no log e roda a ponte antiga (`source /testes.sh`).
+  O app precisa estar no deck: `sdcard/files/testes/apps.txt` tem `*: klog testes`.
+- **Prova** (QEMU, só por log): `scripts/qemu-testes-app-test.ps1`. Plano > 1 KiB, corte por tempo, roteiro ausente, não repete, PARCIAL,
+  reentrada (sessão que dá PARCIAL até a 3ª execução, emulando o `update_ab_ciclo` sem reiniciar de verdade) e os dois fallbacks.
+- **Pendente**: contagem regressiva de 5 s com Ctrl+C dentro do app (hoje o Ctrl+C mata o app em primeiro plano e o boot segue para o shell); prova no Pi.
+
 ## Esqueleto de roteiro
 
 ```
