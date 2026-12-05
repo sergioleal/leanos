@@ -281,6 +281,7 @@ fn local_hash(p: &str, expect_size: u64) -> Option<[u8; 32]> {
             prog(format_args!("hash FAT: copia em {} ms", ulib::uptime_ms() - t0));
             let h = hash_pedacos(TMP, expect_size, true);
             ulib::fs::remove(TMP);
+            HASH_MS.fetch_add(ulib::uptime_ms() - t0, core::sync::atomic::Ordering::Relaxed);
             return h;
         }
         prog(format_args!("hash FAT: a copia para /dados falhou; leitura direta em pedacos"));
@@ -921,9 +922,15 @@ fn tryboot_teste(dir: &str) {
 // A maquina de estados fica em `updcore::ab` (testada no PC, com queda de energia em cada passo); aqui so ficam o acesso ao
 // cartao e a ligacao com o staging verificado. Este e o UNICO codigo (alem do sd-install.ps1 no PC) que grava a FAT.
 
-/// Diario de progresso do teste `ab-ciclo`, gravado a CADA etapa em `<pasta do teste>/progresso.txt` (o `resultado.txt` so sai no fim:
-/// se o roteiro for cortado por tempo, e por aqui que se ve ate onde chegou). `PROG_DIR` vazio = desligado.
+/// Diario de progresso dos testes `ab-ciclo` e `hash-medida`: uma linha por etapa, com `uptime_ms`, ACUMULADO entre as rodadas (e reinicios) em
+/// `/dados/update/progresso-acum.txt` (fora da pasta do teste: o runner move a pasta para `.ant` a cada `source /testes.sh`) e copiado inteiro
+/// para `<pasta do teste>/progresso.txt` a cada linha. O `resultado.txt` so sai no fim da rodada; se o roteiro for cortado por tempo, e por
+/// aqui que se ve ate onde chegou. `PROG_DIR` vazio = desligado. O passo 0 do ciclo (e o `hash-medida`) recomecam o acumulado.
+const PROG_ACUM: &str = "/dados/update/progresso-acum.txt";
 static mut PROG_DIR: Text<300> = Text::new();
+static mut PBUF: [u8; 12288] = [0; 12288];
+/// Tempo total gasto em hashes de arquivo grande da FAT neste processo (vai para a linha `duracao` do resultado).
+static HASH_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 #[allow(static_mut_refs)]
 fn prog(a: core::fmt::Arguments) {
@@ -931,16 +938,25 @@ fn prog(a: core::fmt::Arguments) {
     if dir.is_empty() {
         return;
     }
+    let buf = unsafe { &mut PBUF };
+    let mut n = ulib::read_file(PROG_ACUM, &mut buf[..11000]).unwrap_or(0);
+    if n > 10000 {
+        // muito longo: guarda so a metade final (a partir de uma quebra de linha)
+        let ini = buf[..n].iter().enumerate().skip(n - 5000).find(|p| *p.1 == b'\n').map(|p| p.0 + 1).unwrap_or(n - 5000);
+        buf.copy_within(ini..n, 0);
+        n -= ini;
+    }
+    let mut l = Text::<400>::new();
+    let _ = core::fmt::write(&mut l, format_args!("{} ms: ", ulib::uptime_ms()));
+    let _ = core::fmt::write(&mut l, a);
+    l.push_str("\n");
+    let b = l.as_str().as_bytes();
+    buf[n..n + b.len()].copy_from_slice(b);
+    n += b.len();
+    ulib::fs::mkdir("/dados/update");
+    ulib::fs::write(PROG_ACUM, &buf[..n]);
     let p = path(format_args!("{dir}/progresso.txt"));
-    let mut ant = [0u8; 2000];
-    let n = ulib::read_file(p.as_str(), &mut ant).unwrap_or(0);
-    let mut t = Text::<2300>::new();
-    t.push_str(core::str::from_utf8(&ant[..n]).unwrap_or(""));
-    let _ = core::fmt::write(&mut t, format_args!("{} ms: ", ulib::uptime_ms()));
-    let _ = core::fmt::write(&mut t, a);
-    t.push_str("
-");
-    ulib::fs::write(p.as_str(), t.as_str().as_bytes());
+    ulib::fs::write(p.as_str(), &buf[..n]);
 }
 
 /// A FAT do cartao pelo `ulib::fs` (caminhos minusculos, como manda o CLAUDE.md).
@@ -1471,6 +1487,80 @@ fn registra_config(r: &mut Rel, quando: &str) {
     }
 }
 
+/// `update hash-medida <pasta>`: UMA rodada curta (sem reinicio, sem escrita na FAT) so para MEDIR onde vai o tempo ao ler o kernel da FAT
+/// de boot (docs/UPDATE.md): H-A custo ~ posicao (prefixo relido a cada read_at), H-B setor lento, H-C o caminho da copia e rapido.
+/// Cada etapa vai para o resultado.txt (INFO com ms) e para o progresso.txt.
+#[allow(static_mut_refs)]
+fn hash_medida(dir: &str) {
+    const NOME: &str = "update_hash";
+    const KERNEL: &str = "/leanos.img";
+    const TMP: &str = "/dados/update/medida.tmp";
+    #[allow(static_mut_refs)]
+    unsafe {
+        PROG_DIR.clear();
+        PROG_DIR.push_str(dir);
+    }
+    ulib::fs::remove(PROG_ACUM);
+    ulib::fs::remove("/dados/update/update_hash.log");
+    ulib::fs::mkdir("/dados/update");
+    let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
+    let tam = ulib::fs::stat(KERNEL).map(|s| s.0 as u64).unwrap_or(0);
+    prog(format_args!("hash-medida: {KERNEL} tem {tam} bytes"));
+    r.info("kernel", format_args!("{KERNEL}: {tam} bytes"));
+    // 1) SHA-256 em RAM
+    let t0 = ulib::uptime_ms();
+    let mut h = Sha256::new();
+    h.update(unsafe { &LOTE[..256 * 1024] });
+    let _ = h.finish();
+    let d = ulib::uptime_ms() - t0;
+    prog(format_args!("SHA-256 em RAM: 256 KiB em {d} ms"));
+    r.info("sha_ram", format_args!("256 KiB em {d} ms"));
+    // 2) sondas de read_at na FAT: 4 KiB em varias posicoes (separa custo por posicao de custo por setor)
+    for pos in [0u64, 1 << 20, 2 << 20] {
+        let t0 = ulib::uptime_ms();
+        let n = ulib::fs::read_at(KERNEL, pos, unsafe { &mut LOTE[..4096] });
+        let d = ulib::uptime_ms() - t0;
+        prog(format_args!("sonda read_at FAT pos {pos} 4 KiB: {n:?} bytes em {d} ms"));
+        r.info("read_at_fat", format_args!("pos {pos}, 4 KiB: {n:?} bytes em {d} ms"));
+    }
+    // 3) a mesma copia de uma passada, duas vezes (variacao)
+    let mut copia_ok = false;
+    for k in 0..2 {
+        ulib::fs::remove(TMP);
+        let t0 = ulib::uptime_ms();
+        let ok = ulib::fs::copy(KERNEL, TMP);
+        let d = ulib::uptime_ms() - t0;
+        prog(format_args!("copia {k} FAT -> /dados: {} em {d} ms", if ok { "ok" } else { "FALHOU" }));
+        if ok {
+            r.info("copia_dados", format_args!("copia {k} ({tam} bytes) em {d} ms ({} KiB/s)", tam * 1000 / 1024 / d.max(1)));
+            copia_ok = true;
+        } else {
+            r.falha("copia_dados", format_args!("copia {k} falhou"));
+        }
+    }
+    // 4) hash da copia, por pedacos de 1 MiB lidos do /dados
+    if copia_ok {
+        let t0 = ulib::uptime_ms();
+        let h = hash_pedacos(TMP, tam, true);
+        let d = ulib::uptime_ms() - t0;
+        match h {
+            Some(_) => {
+                r.ok("hash_da_copia", format_args!("SHA-256 da copia em /dados em {d} ms"));
+            }
+            None => r.falha("hash_da_copia", format_args!("nao consegui ler a copia")),
+        }
+    }
+    ulib::fs::remove(TMP);
+    // 5) leitura DIRETA do 1o MiB da FAT em um pedido de 1 MiB (o que o #0003 mediu em 10,9 s)
+    let t0 = ulib::uptime_ms();
+    let n = ulib::fs::read_at(KERNEL, 0, unsafe { &mut LOTE[..] });
+    let d = ulib::uptime_ms() - t0;
+    prog(format_args!("leitura direta FAT pos 0, 1 MiB: {n:?} bytes em {d} ms"));
+    r.info("leitura_direta", format_args!("pos 0, 1 MiB: {n:?} bytes em {d} ms"));
+    let veredito = if r.falha > 0 { "FALHA" } else { "OK" };
+    fecha_teste(dir, NOME, &r, veredito, 0);
+}
+
 /// `update ab-ciclo <pasta>` (5 rodadas, `source /testes.sh` depois de cada reinicio): ciclo COMPLETO do A/B com o MESMO kernel nos
 /// dois slots (A -> B -> A), usando as funcoes reais de `updcore::ab` e o `ab-boot` do kernel. Pre-requisito: `config.txt` do cartao
 /// com `include slot.txt` (pacote gravado pelo PC) e `ab-include-teste` OK. Se qualquer rodada falhar, volta ao slot A.
@@ -1493,7 +1583,7 @@ fn ab_ciclo(dir: &str) {
     let (tb, ba) = boot_atual();
     let mut fs = CartaoFs;
     let ativo = ab::slot_ativo(&fs);
-    prog(format_args!("ab-ciclo: tryboot={tb} slot ativo={}", ativo.letra()));
+    let t_ini = ulib::uptime_ms();
     let mut eb = [0u8; 16];
     let passo = ulib::read_file(EST, &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
     let mut r = Rel { corpo: Text::new(), ok: 0, falha: 0 };
@@ -1503,7 +1593,10 @@ fn ab_ciclo(dir: &str) {
     };
     let tem_b = ba.as_str().contains("leanos_slot=b");
     let tem_a = ba.as_str().contains("leanos_slot=a");
-    prog(format_args!("passo {passo}"));
+    if passo == 0 {
+        ulib::fs::remove(PROG_ACUM); // ciclo novo: o diario acumulado recomeca
+    }
+    prog(format_args!("ab-ciclo passo {passo}: tryboot={tb} slot ativo={} (uptime no inicio {t_ini} ms)", ativo.letra()));
     match passo {
         0 => {
             ulib::fs::remove("/dados/update/update_ab_ciclo.log");
@@ -1610,6 +1703,8 @@ fn ab_ciclo(dir: &str) {
     } else {
         r.manual("reinicio", format_args!("reiniciando em 5 s ({}); depois rode `source /testes.sh` de novo", if reboot == Some(true) { "com tryboot" } else { "normal" }));
     }
+    let dur = ulib::uptime_ms() - t_ini;
+    r.info("duracao", format_args!("passo {passo}: {dur} ms de app nesta rodada, dos quais {} ms em hashes de arquivo grande da FAT (cada rodada e um boot; o diario completo esta em progresso.txt)", HASH_MS.load(core::sync::atomic::Ordering::Relaxed)));
     let veredito = if falhou { "FALHA" } else if reboot.is_some() { "PARCIAL" } else { "OK" };
     fecha_teste(dir, NOME, &r, veredito, 0);
     if let Some(t) = reboot {
@@ -1651,7 +1746,7 @@ fn main() {
         }
         return;
     }
-    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo" | "hash-medida") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
     if cmd == "ab-include-teste" {
         ab_include_teste(selftest_dir.unwrap_or("/dados/testes/update_ab_include"));
         return;
@@ -1661,6 +1756,10 @@ fn main() {
         let mut eb = [0u8; 16];
         let p = ulib::read_file("/dados/update/ab-ciclo.txt", &mut eb).and_then(|n| core::str::from_utf8(&eb[..n]).ok()).and_then(|s| s.trim().parse::<i32>().ok()).unwrap_or(0);
         ulib::exit(p as i64);
+    }
+    if cmd == "hash-medida" {
+        hash_medida(selftest_dir.unwrap_or("/dados/testes/update_hash"));
+        return;
     }
     if cmd == "ab-ciclo" {
         ab_ciclo(selftest_dir.unwrap_or("/dados/testes/update_ab_ciclo"));

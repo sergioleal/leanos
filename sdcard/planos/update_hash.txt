@@ -1,0 +1,3 @@
+# Pacote update_hash (sd-stage.ps1 -Build -Plano update_hash): UMA rodada curta, sem reinicio, que MEDE a leitura do kernel na FAT de boot.
+# Nao escreve na FAT; so uma copia temporaria em /dados/update. Sem rede.
+update_hash limite=300
