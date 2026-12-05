@@ -1786,7 +1786,7 @@ fn main() {
         return;
     }
     if cmd != "check" && cmd != "apply" && cmd != "selftest" {
-        println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update]");
+        println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
         println!("     update instalar [stage=/dados/update]   aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
         println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
