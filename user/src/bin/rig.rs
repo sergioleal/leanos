@@ -1897,6 +1897,17 @@ fn le_txt(path: &str) -> String {
     }
 }
 
+/// Lista do `atrasos=` como texto "a,b,c". `atrasos=@/caminho` le a lista de um arquivo (numeros separados por virgula, espaco ou
+/// linha; `#` comenta ate o fim da linha): o `sh` corta argumento de script em 48 bytes e linha expandida em 256 sem avisar (#0184), e a
+/// grade da LCPC (39 cargas) nao cabe na linha.
+fn lista_atrasos(extra: &[String]) -> Option<String> {
+    let v = extra.iter().find_map(|a| a.strip_prefix("atrasos="))?;
+    let Some(path) = v.strip_prefix('@') else { return Some(String::from(v)) };
+    let txt = le_txt(path);
+    let itens: Vec<&str> = txt.lines().map(|l| l.split('#').next().unwrap_or("")).flat_map(|l| l.split(|c: char| c == ',' || c.is_whitespace())).filter(|x| !x.is_empty()).collect();
+    Some(itens.join(","))
+}
+
 /// Acrescenta uma linha ao log do P3 (o arquivo e pequeno: le e regrava).
 /// Registro do p3boot: so no arquivo (a tela mostra so as linhas "n/N", docs/TESTES.md "Tela").
 fn p3_log(out: &str, l: &str) {
@@ -3047,9 +3058,9 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     // `refino=R` passos por modo (padrao 3) bisseccionam a PRIMEIRA transicao: o ultimo atraso com o mesmo patamar do atraso 0 e o primeiro
     // que muda (cadeia p50 >= patamar do atraso 0 + 62 us, ou passo instavel). Sem transicao na lista o refino so publica os R passos.
     // O numero de passos e fixo: 1 (aquecimento) + atrasos x modos + R x modos, para o `#passos` do roteiro.
-    let atrasos: Vec<u64> = extra
-        .iter()
-        .find_map(|a| a.strip_prefix("atrasos="))
+    let lista = lista_atrasos(extra);
+    let atrasos: Vec<u64> = lista
+        .as_deref()
         .map(|v| v.split(',').filter_map(|x| x.trim().parse::<f64>().ok()).map(|u| (u.clamp(0.0, 10_000.0) * 1000.0) as u64).collect())
         .unwrap_or_default();
     let refino_n = if atrasos.is_empty() { 0 } else { get("refino=", 3).min(8) as usize };
@@ -3071,6 +3082,12 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         }
     }
     let n_grosso = plano.len();
+    let mut n_tracos = 0usize; // arquivos traco_* gravados (o roteiro confere: colhidos = previstos)
+    let n_previstos = n_grosso + if atrasos.is_empty() { 0 } else { refino_n * modos.len() };
+    if !atrasos.is_empty() {
+        // o roteiro confere estes numeros (ckeq): lista cortada no caminho (sh, arquivo) vira FALHA, nao passo a menos calado
+        res.info("varre_plano", &format!("atrasos lidos {} ({}); passos previstos {} (aquecimento {} + atrasos x modos {} + refino x modos {})", atrasos.len(), lista.as_deref().unwrap_or(""), n_previstos, if aquece { 1 } else { 0 }, atrasos.len() * modos.len(), refino_n * modos.len()));
+    }
     // refino: (modo, ultimo atraso igual, primeiro diferente, passos que faltam); `ref_i` = item em curso
     let mut refs: Vec<(usize, u64, u64, usize)> = Vec::new();
     let mut ref_i = 0usize;
@@ -3262,8 +3279,24 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
             if let Some(ws) = ws.as_mut() {
                 ws.orc = None;
                 let resumo = traco_analise(ws, &rig.tb, tbase, &format!("lead {lat} us{tag} passo {passo_k}"));
-                res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}"));
-                let _ = grava(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes());
+                // LATE_JUMPS do passo (so leitura do `audio info`: "pulos da janela N", zerado quando o tardio e religado; se nao
+                // zerou, desconta o valor do passo anterior). Com guarda 0 o kernel nao conta pulo por construcao (P4: done <= cursor
+                // < safe e vazio); os atrasos em pacote ja concluido (LATE_DONE) so saem no diag do kernel.
+                static LJ_ANT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+                let mut ib = vec![0u8; 4096];
+                let info = ulib::audio_info(&mut ib).to_string();
+                let num = |k: &str| info.split(k).nth(1).and_then(|r| r.trim_start().split(|c: char| !c.is_ascii_digit()).next()).and_then(|v| v.parse::<u32>().ok());
+                let lj_txt = match num("pulos da janela") {
+                    Some(v) => {
+                        let ant = LJ_ANT.swap(v, Ordering::Relaxed);
+                        format!("LATE_JUMPS {}; fila minima do tardio {} pacotes", if v >= ant { v - ant } else { v }, num("fila minima").map_or(String::from("N/A"), |m| m.to_string()))
+                    }
+                    None => String::from("LATE_JUMPS N/A (audio info sem o modo tardio)"),
+                };
+                res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}; {lj_txt}"));
+                if grava(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes()) {
+                    n_tracos += 1;
+                }
                 orc = ws.orc;
             }
         }
@@ -3339,8 +3372,11 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     }
     ATRASO_NS.store(atr_fixo, Ordering::Relaxed);
     if !atrasos.is_empty() {
+        let feitos = format!("passos executados {} de {} previstos; atrasos lidos {} (conta={}/{}/{}); tracos gravados {} (tracos={})", out.len(), n_previstos, atrasos.len(), out.len(), n_previstos, atrasos.len(), n_tracos, n_tracos);
+        res.info("varre_feitos", &feitos);
         // o resumo do atraso vai tambem para <pasta>/atraso.txt (o resultado.txt passa dos 16 KB que o `grep` do sh le)
-        let mut atxt = String::new();
+        // 1a linha: contagem conferida pelo roteiro (`ck ... grep conta=FEITOS/PREVISTOS/ATRASOS`)
+        let mut atxt = format!("INFO varre_feitos: {}\n", feitos);
         for &m in modos.iter() {
             let nome = if m == 1 { "var (S2)" } else { "fixo (S1)" };
             let mut g: Vec<&PassoLead> = out.iter().filter(|q| q.bm == m && !q.aq).collect();
@@ -3618,7 +3654,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         let passo = extra.iter().find_map(|a| a.strip_prefix("passo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(125).max(125);
         let seg = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(6).clamp(3, 30);
         let modos = if BLOCO.load(Ordering::Relaxed) == 2 { 2 } else { 1 };
-        let n_atr = extra.iter().find_map(|a| a.strip_prefix("atrasos=")).map(|v| v.split(',').count());
+        let n_atr = lista_atrasos(extra).map(|v| v.split(',').count());
         let sub = match n_atr {
             // varredura do atraso: aquecimento + atrasos x modos + refino x modos
             Some(k) => 1 + (k + extra.iter().find_map(|a| a.strip_prefix("refino=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(3).min(8)) * modos,

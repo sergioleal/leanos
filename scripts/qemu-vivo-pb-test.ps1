@@ -39,11 +39,11 @@ Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\teste.sh') (Join-Path
 Copy-Item (Join-Path $root 'sdcard\files\testes\rig_pb_rep\um.sh') (Join-Path $extra 'x_rep_um.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/teste.sh') (Join-Path $extra 'x_mal_teste.sh')
 Copy-Item (Join-Path $root 'sdcard/files/testes/rig_malha/um.sh') (Join-Path $extra 'x_mal_um.sh')
-# -Teste <nome>: roda sdcard\files\testes\<nome>\teste.sh com o argumento `curto` (todos os .sh da pasta vao para /testes/<nome>/)
+# -Teste <nome>: roda sdcard\files\testes\<nome>\teste.sh com o argumento `curto` (todos os .sh e .txt da pasta vao para /testes/<nome>/)
 $testeLines = ''
 if ($Teste) {
     $testeLines = "mkdir /testes" + "`n" + "mkdir /testes/$Teste"
-    foreach ($f in Get-ChildItem (Join-Path $root "sdcard\files\testes\$Teste") -Filter *.sh) {
+    foreach ($f in Get-ChildItem (Join-Path $root "sdcard\files\testes\$Teste") | Where-Object { $_.Extension -in @('.sh', '.txt') }) {
         Copy-Item $f.FullName (Join-Path $extra ("t_" + $f.Name))
         $testeLines += "`ncp /t_" + $f.Name + " /testes/$Teste/" + $f.Name
     }

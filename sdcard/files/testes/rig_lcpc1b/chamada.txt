@@ -1,0 +1,2 @@
+# Carga C1 (us fixos por chamada), ligacao ao #0182.
+0 20 40 60 120 124

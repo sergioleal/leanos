@@ -141,6 +141,35 @@ ckeq timeout_script 124 $?
 timeout 5 true
 ckeq timeout_sem_estouro 0 $?
 
+# --- limites: o sh nunca corta calado (#0184: a lista de cargas do rig foi cortada e o teste deu OK). Passou do limite = ERRO, status 2
+# e o comando NAO roda. Limites: linha expandida 512 bytes, argumento de script 96, valor de variavel 128, argumentos de programa 255.
+echo 'X=$1' > $W/arg.sh
+B=012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345
+source $W/arg.sh $B
+ckeq limite_arg_script_96_ok 0 $?
+ckeq limite_arg_script_96_inteiro $B $X
+X=antes
+source $W/arg.sh ${B}z
+ckeq limite_arg_script_97_erro 2 $?
+ckeq limite_arg_script_97_nao_rodou antes $X
+source $W/arg.sh 0,20,40,60,80,100,110,115,118,120,122,124,126,126,124,122,120,118,115,110,100,80,60,40,20,0,0,20,40,60,80,100,110,115,118,120,122,124,126
+ckeq limite_arg_script_lista_lcpc1_erro 2 $?
+V=$B$B
+ckeq limite_variavel_192_erro 2 $?
+ckeq limite_variavel_192_nao_mudou abc $V
+echo $B$B$B$B > $W/l384.txt
+ckeq limite_linha_384_ok 0 $?
+echo $B$B$B$B$B$B > $W/l576.txt
+ckeq limite_linha_576_erro 2 $?
+ckeq limite_linha_576_nao_rodou 1 "$(test -e $W/l576.txt; echo $?)"
+echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ckeq limite_linha_literal_600_erro 2 $?
+naoexisteprog $B$B
+ckeq limite_args_programa_192_passa 127 $?
+naoexisteprog $B$B$B
+ckeq limite_args_programa_288_erro 2 $?
+unset B X
+
 # --- informacoes
 tinfo pacote "$(cat /pacote.txt)"
 tinfo relogio "$(date)"

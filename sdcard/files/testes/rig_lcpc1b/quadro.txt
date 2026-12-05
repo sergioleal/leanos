@@ -1,0 +1,6 @@
+# Cargas C2 (us por microquadro), na ordem dos passos: subindo, descendo, subindo (3 repeticoes por ponto na MESMA abertura).
+# 15 cargas: grade grossa 0-100 e fina na fronteira 110-126 (122, 123, 124, 125 e 126, pedido da reexecucao do #0184).
+# Lida pelo rig com atrasos=@/testes/rig_lcpc1b/quadro.txt (a lista nao cabe na linha do sh: 96 bytes por argumento).
+0 20 40 60 80 100 110 115 118 120 122 123 124 125 126
+126 125 124 123 122 120 118 115 110 100 80 60 40 20 0
+0 20 40 60 80 100 110 115 118 120 122 123 124 125 126

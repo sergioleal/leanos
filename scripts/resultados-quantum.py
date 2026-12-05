@@ -170,6 +170,14 @@ def ab_bloco(base, pacote, commit, data, pastas=None, duracao=6.4):
                 out.append(item)
     return out
 
+def parcial(regs, motivo):
+    """Marca registros de uma rodada incompleta: entram no JSON como dado, com o rotulo de parcial (o site nao os usa como resultado)."""
+    for r in regs:
+        r["dado_parcial"] = True
+        r["nota_parcial"] = motivo
+    return regs
+
+
 def atraso_sintetico(base, pacote, commit, data, pastas=None, prefixo="p2c", duracao=6.4):
     """P2c (#0182): atraso sintetico FIXO por chamada da cadeia (busy-wait), S1 x S2, guarda 0, um passo de 6,4 s por atraso.
     Dado por passo; a leitura (onde cada modo quebra e por que) fica nas hipoteses do TAXAS_CONSOLIDADO."""
@@ -329,10 +337,13 @@ out = {
     # P2c (#0182): atraso sintetico fixo por chamada, 0-250 us, S1 x S2, guarda 0
     "atraso_sintetico_p2c": atraso_sintetico("out/testes/20261204-191821/rig_p2c", 182, "884ef47", "2026-12-04"),
     # LCPC fase 1 (#0184, rig_lcpc1): 192 kHz, 3 aberturas com carga C2 (por microquadro) + 1 com C1 (por chamada); passos de 8,4 s.
-    # A lista de cargas das aberturas C2 foi cortada pelo sh (expansao limitada a 256 bytes): rodou 0-120 subindo + um "12" espurio.
-    "lcpc1": atraso_sintetico("out/testes/20261204-202317/rig_lcpc1", 184, "5cfe88d", "2026-12-04",
+    # A lista de cargas das aberturas C2 foi cortada pelo sh (argumento de script em 48 bytes e linha expandida em 256): rodou 0-120
+    # subindo + um "12" (resto de "122"). DADO PARCIAL: nao e o resultado da fase 1 da LCPC (a repeticao com a grade completa e o rig_lcpc1b).
+    "lcpc1": parcial(atraso_sintetico("out/testes/20261204-202317/rig_lcpc1", 184, "5cfe88d", "2026-12-04",
                               [("c2a", 192000, "c2a", "quadro"), ("c2b", 192000, "c2b", "quadro"), ("c2c", 192000, "c2c", "quadro"),
                                ("c1", 192000, "c1", "chamada")], "lcpc1", 8.4),
+                     "dado parcial do #0184: a grade da LCPC fase 1 foi cortada pelo sh (11 cargas C2 x 1 passo por abertura, sem 122-126 nem "
+                     "repeticoes na abertura); nao e o resultado da fase 1 e nao decide H2/H5/H6"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

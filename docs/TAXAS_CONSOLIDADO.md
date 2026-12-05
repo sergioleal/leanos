@@ -21,7 +21,12 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 **Fonte estruturada:** [resultados_quantum.json](resultados_quantum.json) traz os mesmos números, um registro por passo, mais a chave
 `melhor` (o menor direto válido). O site lê esse arquivo. Cada pacote analisado atualiza os dois juntos.
 
-## LCPC fase 1: S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (#0184, out/testes/20261204-202317/rig_lcpc1)
+## DADO PARCIAL do #0184 (rig_lcpc1, LCPC fase 1 incompleta): S1 × S2 sob o mesmo orçamento absoluto, 192 kHz (out/testes/20261204-202317/rig_lcpc1)
+
+> **Não é o resultado da fase 1 da LCPC.** O `sh` cortou a lista de cargas em dois pontos: o argumento de script tem 48 bytes (`args: [Text<48>; 10]`, user/src/bin/sh.rs:89) e a linha expandida, 256 (`expand`, sh.rs:621). Por isso rodaram 11 cargas C2 × 1 passo por modo em cada abertura (78 passos de dados no total, não 251).
+> Os vereditos abaixo são o critério pré-registrado aplicado a esse dado parcial, só como registro; eles **não decidem** H2, H5 nem H6.
+> O `ck rodou_` só conferia se havia uma linha `varre_atraso:`, e o `#passos 251` só alimenta a tela; nada conferia o número de passos, por isso deu `OK 5/5`.
+> A repetição com a grade completa (15 cargas C2, 123 e 125 incluídos; 287 passos) é o `rig_lcpc1b`, pacote #0189, autorizado pelo usuário e montado depois do #0188. A lista vem de arquivo (`atrasos=@arquivo`), e os `ck passos_`/`colhidos_` conferem cargas lidas, passos executados e traços gravados. O `sh` agora dá ERRO explícito em vez de cortar. Plano e leitura: [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md).
 
 **Dados medidos (conclusão primeiro; leituras nas hipóteses, abaixo):**
 - **Integridade: 66 de 66 passos C2 válidos (0 a 120 µs/microquadro, S1 e S2, 3 aberturas).**
@@ -48,8 +53,11 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - **Jitter dentro do patamar** (pior por passo): 1–4 µs nos 66 passos C2.
 
 **Desvio do plano (o que não rodou):**
-- A linha `rig vivo ... atrasos=<39 cargas>` foi **cortada em 256 bytes pelo `sh`**, sem aviso. A expansão de variáveis monta a linha num `Text<256>` (user/src/bin/sh.rs:621).
-- Cada abertura C2 rodou só 0, 20, 40, 60, 80, 100, 110, 115, 118, 120, mais um "12" que sobrou do corte (rodou por último). Rodaram 83 dos 251 passos.
+- A lista `atrasos=<39 cargas>` (137 bytes) foi **cortada duas vezes pelo `sh`**, sem aviso:
+  - primeiro como argumento de script (`$4`, 48 bytes): `0,…,120,122,124,126,12`;
+  - depois na linha expandida do `rig vivo` (256 bytes): `0,…,120,12`.
+  - A hipótese do `LINE = 128` (sh.rs:26) não se aplica: esse limite vale só para a linha digitada no console.
+- Cada abertura C2 rodou só 0, 20, 40, 60, 80, 100, 110, 115, 118, 120, mais um "12" que sobrou do corte (rodou por último). Rodaram 83 dos 251 passos da tela: 78 de dados (3 × 22 em C2 + 12 em C1), mais 4 aquecimentos e a troca de taxa.
 - Faltaram: 122, 124 e 126 µs/mf, e as repetições descendo/subindo DENTRO de cada abertura.
 - O QEMU curto não pegou o corte porque usou listas curtas.
 - Consequências para os critérios pré-registrados:
@@ -72,6 +80,47 @@ Pedido do usuário (2026-12-04): os números de 48, 96 e 192 kHz em espaço de u
 - **C2:** espera proporcional aos quadros da chamada, em µs por microquadro de áudio.
 - **µs/mf:** µs de espera por microquadro (125 µs) de áudio.
 - **envelope / capacidade em L:** a maior carga tal que todos os passos com carga menor ou igual são válidos e têm cadeia ≤ L + 5 µs.
+
+### Traço por passo: o S1 perde um microquadro sempre? (78 passos de dados do #0184; p50 por passo, ~9600 blocos casados por passo)
+
+**Dado medido** (o tempo no host vai de T1, o IN tratado, a T10, a conclusão do OUT; a cadeia é o clique medido na Quantum):
+
+| trecho | S1 | S2 |
+|---|---|---|
+| [T3−T2] leu → bloco começa | 125 µs em 38 de 38 passos válidos (C2 33 + C1 5) | 0 µs em 39 de 39 |
+| [T10−T1] host, C2 | 252–253 µs em 20, 376–378 µs em 13 (de 33) | 127 µs em 10, 252–253 µs em 21, 377 µs em 2 (de 33) |
+| [T10−T1] host, C1 | 252 µs em 4, 377 µs em 1, 18 377 µs no passo inválido de 124 µs | 127 µs em 2, 252 µs em 2, 377 µs em 2 |
+
+Pares S1 × S2 em C2 (mesma abertura e carga, 33 pares):
+- [T10−T1] do S1 − do S2: **+124/125 µs em 21, 0 (±1) em 12**, negativo em 0.
+- Por carga:
+  - 0, 20 e 40 µs/mf: +125 µs em 9 de 9;
+  - 60 e 80: 0 em 6 de 6;
+  - 100: 0 em 2 de 3;
+  - 12: 0 em 2 de 3;
+  - 110 a 120: +125 µs em 10 de 12.
+- Nos 12 pares com [T10−T1] igual, o S2 ganha os 125 µs no [T3−T2] e os perde no [T10−T8] (posto → conclusão do OUT), que fica ~125 µs maior que o do S1 (por exemplo, a 60 µs/mf: 190 × 65 µs). O [T8−T7e] fica igual nos dois (1–19 µs).
+- **A diferença na cadeia não acompanha a do host:**
+  - nos 6 pares com a cadeia do S2 125 µs ACIMA da do S1, o [T10−T1] do S1 é +125 µs em 4 e igual em 2;
+  - nos 10 pares com cadeia igual, o [T10−T1] do S1 é +125 µs em 7 e igual em 3.
+- C1 (6 pares; o de 124 µs é inválido no S1): [T10−T1] do S1 +125 µs em 2 (0 e 20 µs), igual em 3 (40, 60, 120 µs).
+
+**Hipóteses (nenhuma decidida):**
+- **H1a: o S1 espera 1 microquadro para começar o bloco, sempre.**
+  - Sustenta: [T3−T2] p50 = 125 µs em 38 de 38 passos válidos do S1 e 0 em 39 de 39 do S2, em todas as cargas e aberturas.
+  - Refutaria: um passo do S1 com [T3−T2] p50 ≈ 0.
+  - Teste: as repetições do rig_lcpc1b (3 × 13 cargas × 3 aberturas).
+- **H1b: essa espera chega ao total do host.**
+  - Sustenta: +125 µs em 21 de 33 pares, nunca a favor do S1.
+  - Contra: igual em 12 de 33. Pelo critério registrado ("mesmo [T10−T1] refutaria"), H1b não vale nesses 12 pares: o S1 não perde o microquadro **sempre** no host.
+  - Teste: o mesmo par repetido dentro da abertura (rig_lcpc1b), e D (MFINDEX por quadro).
+- **H10 (nova): sob carga, o S2 perde na saída o microquadro que ganhou na entrada.**
+  - Sustenta: com [T10−T1] igual, o [T10−T8] do S2 fica +125 µs; isso concentra-se nas cargas 60–100 µs/mf (8 de 9 pares).
+  - Refutaria: as repetições do rig_lcpc1b mostrando o [T10−T8] do S2 +125 µs sem relação com a carga (sorteado por passo).
+  - Teste: rig_lcpc1b (subindo e descendo na mesma abertura).
+- **H9/H6: a diferença da cadeia vem de fora do host (antes de T1, do lado da captura e da fase do aparelho), sorteada por passo ou abertura.**
+  - Sustenta: a cadeia do S2 ficou +125 µs em 6 pares, e o host do S1 estava +125 µs em 4 deles.
+  - Teste: as repetições dentro da abertura, e D.
 
 ### Cadeia p50 / p99 por carga C2 (µs; 1 passo de 8,4 s e 37 cliques por célula; todos válidos)
 | carga (µs/mf) | S1 c2a | S2 c2a | S1 c2b | S2 c2b | S1 c2c | S2 c2c |

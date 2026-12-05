@@ -34,6 +34,16 @@ const STATE_VERSION: u32 = 2;
 /// Um espaço que faz parte de uma palavra (entre aspas ou escapado com `\`, ex.: "arquivo com espaco.txt"):
 /// o `expand` o troca por este caractere para o resto do shell não partir a palavra; `unsp` o devolve.
 const SP: char = '\u{1f}';
+/// Linha de comando depois de `$(...)` e `$variavel`, em bytes. Passou disso: ERRO e o comando NAO roda. O sh nunca corta calado:
+/// no #0184 a lista de cargas do rig foi cortada sem aviso e o teste deu OK com 83 de 251 passos.
+const LMAX: usize = 512;
+/// Cada argumento de script ($1..$9), em bytes (passou: ERRO, o script nao roda).
+const ARGMAX: usize = 96;
+/// Valor de uma variavel, em bytes (passou: ERRO, a variavel nao muda).
+const VALMAX: usize = 128;
+/// Argumentos de um programa de /bin: o kernel guarda ate 255 bytes (task::spawn_user) e descarta TODOS se passar de 256.
+const PROG_ARGS_MAX: usize = 255;
+type Lin = Text<LMAX>;
 /// Saída capturada de um comando com `>`/`>>` (até esse tamanho) e arquivo lido para o `>>`.
 const CAP_MAX: usize = 8 * 1024;
 const APPEND_MAX: usize = 24 * 1024;
@@ -51,7 +61,7 @@ const BUILTINS: [&str; 59] = [
 #[derive(Clone, Copy)]
 struct Var {
     name: Text<12>,
-    value: Text<64>,
+    value: Text<VALMAX>,
 }
 
 const NO_VAR: Var = Var { name: Text::new(), value: Text::new() };
@@ -86,7 +96,9 @@ struct Shell {
     vars: [Var; MAX_VARS],
     nvars: usize,
     /// Argumentos do script em execução: $0 = o script, $1.. = argumentos.
-    args: [Text<48>; 10],
+    args: [Text<ARGMAX>; 10],
+    /// A linha em montagem nao coube (Lin): `cortou` vira ERRO.
+    cut: core::cell::Cell<bool>,
     nargs: usize,
     /// Código de saída do último comando ($?).
     status: i32,
@@ -281,8 +293,8 @@ fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
 }
 
 /// Devolve os espaços de palavra (SP) a espaços de verdade (para caminhos, textos e argumentos).
-fn unsp(s: &str) -> Text<256> {
-    let mut t = Text::<256>::new();
+fn unsp(s: &str) -> Lin {
+    let mut t = Lin::new();
     for c in s.chars() {
         let mut b = [0u8; 4];
         t.push_str(if c == SP { " " } else { c.encode_utf8(&mut b) });
@@ -482,6 +494,7 @@ impl Shell {
             vars: [NO_VAR; MAX_VARS],
             nvars: 0,
             args: [Text::new(); 10],
+            cut: core::cell::Cell::new(false),
             nargs: 0,
             status: 0,
             depth: 0,
@@ -576,6 +589,11 @@ impl Shell {
         if !valid_name(name) {
             return false;
         }
+        if name.len() > 12 || value.len() > VALMAX {
+            println!("sh: ERRO: variavel {name}: nome ate 12 bytes e valor ate {VALMAX} (veio {}): NAO gravada", value.len());
+            self.status = 2;
+            return false;
+        }
         if let Some(i) = self.find_var(name) {
             self.vars[i].value = Text::from_str(value);
             return true;
@@ -595,8 +613,26 @@ impl Shell {
         }
     }
 
+    /// Acrescenta `s` a `out`; se nao couber, marca o corte (o comando vira ERRO em vez de rodar cortado).
+    fn put<const N: usize>(&self, out: &mut Text<N>, s: &str) {
+        if out.len() + s.len() > N {
+            self.cut.set(true);
+        }
+        out.push_str(s);
+    }
+
+    /// A linha foi cortada ao montar ou expandir? Avisa, status 2 e true: o chamador NAO roda o comando.
+    fn cortou(&mut self, o_que: &str) -> bool {
+        if !self.cut.replace(false) {
+            return false;
+        }
+        println!("sh: ERRO: {o_que} passa de {LMAX} bytes: comando NAO executado (o sh nao corta linha)");
+        self.status = 2;
+        true
+    }
+
     /// Valor de `$nome` (variável do usuário ou especial: ? # PWD 0..9).
-    fn value_of(&self, name: &str, out: &mut Text<256>) {
+    fn value_of(&self, name: &str, out: &mut Lin) {
         use core::fmt::Write;
         match name {
             "?" => {
@@ -605,21 +641,21 @@ impl Shell {
             "#" => {
                 let _ = write!(out, "{}", self.nargs);
             }
-            "PWD" => out.push_str(self.cwd.as_str()),
+            "PWD" => self.put(out, self.cwd.as_str()),
             d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => {
-                out.push_str(self.args[(d.as_bytes()[0] - b'0') as usize].as_str());
+                self.put(out, self.args[(d.as_bytes()[0] - b'0') as usize].as_str());
             }
             n => {
                 if let Some(v) = self.get_var(n) {
-                    out.push_str(v);
+                    self.put(out, v);
                 }
             }
         }
     }
 
     /// Expande `$variáveis` e tira as aspas: '...' é literal, "..." expande, `\` escapa o próximo.
-    fn expand(&self, src: &str) -> Text<256> {
-        let mut out = Text::<256>::new();
+    fn expand(&self, src: &str) -> Lin {
+        let mut out = Lin::new();
         let b = src.as_bytes();
         let (mut quote, mut i) = (0u8, 0usize);
         while i < b.len() {
@@ -635,7 +671,7 @@ impl Shell {
                         e += 1;
                     }
                     let esc = &src[i..e];
-                    out.push_str(if esc == " " { "\u{1f}" } else { esc });
+                    self.put(&mut out, if esc == " " { "\u{1f}" } else { esc });
                     i = e - 1;
                 }
                 b'$' if quote != b'\'' => {
@@ -652,7 +688,7 @@ impl Shell {
                         (&rest[..n], n)
                     };
                     if used == 0 {
-                        out.push_str("$"); // "$" sozinho fica como está
+                        self.put(&mut out, "$"); // "$" sozinho fica como está
                     } else {
                         self.value_of(name, &mut out);
                         i += used;
@@ -665,7 +701,7 @@ impl Shell {
                         e += 1;
                     }
                     // Entre aspas, o espaço faz parte da palavra.
-                    out.push_str(if c == b' ' && quote != 0 { "\u{1f}" } else { &src[i..e] });
+                    self.put(&mut out, if c == b' ' && quote != 0 { "\u{1f}" } else { &src[i..e] });
                     i = e - 1;
                 }
             }
@@ -1004,8 +1040,14 @@ impl Shell {
                 let seg_s = if seg.contains("$(") && !is_loop(seg) {
                     self.subst(seg)
                 } else {
-                    Text::<256>::from_str(seg)
+                    if seg.len() > LMAX {
+                        self.cut.set(true);
+                    }
+                    Lin::from_str(seg)
                 };
+                if self.cortou("a linha") {
+                    return Flow::Next;
+                }
                 let (cmd, redir) = split_redirect(seg_s.as_str().trim());
                 let flow = match redir {
                     Some((append, target)) => self.run_redirected(cmd, target, append),
@@ -1031,6 +1073,9 @@ impl Shell {
         let target = self.expand(target);
         let target = target.as_str().trim();
         let first = self.expand(cmd);
+        if self.cortou("a linha expandida") {
+            return Flow::Next;
+        }
         let word = first.as_str().split_whitespace().next().unwrap_or("");
         if target.is_empty() || word.is_empty() {
             println!("uso: comando > arquivo   (ou >> para acrescentar)");
@@ -1130,6 +1175,9 @@ impl Shell {
             return self.do_eachline(cmdline);
         }
         let x = self.expand(cmdline);
+        if self.cortou("a linha expandida") {
+            return Flow::Next;
+        }
         let line = x.as_str().trim();
         if line.is_empty() {
             return Flow::Next;
@@ -1138,8 +1186,11 @@ impl Shell {
         if let Some(eq) = line.find('=') {
             if !line[..eq].contains(' ') && valid_name(&line[..eq]) {
                 if !self.set_var(&line[..eq], &line[eq + 1..]) {
-                    println!("set: tabela de variaveis cheia");
-                    self.status = 1;
+                    // nome/valor grande demais: o set_var ja avisou (status 2)
+                    if eq <= 12 && line.len() - eq - 1 <= VALMAX {
+                        println!("set: tabela de variaveis cheia");
+                        self.status = 1;
+                    }
                 } else {
                     self.status = 0;
                 }
@@ -1378,8 +1429,8 @@ impl Shell {
 
     /// Troca `$(comando)` pela saída do comando (só internos; as quebras de linha viram espaços) e
     /// `$((conta))` pelo resultado. Aspas simples protegem; o que vem da saída é escapado.
-    fn subst(&mut self, src: &str) -> Text<256> {
-        let mut out = Text::<256>::new();
+    fn subst(&mut self, src: &str) -> Lin {
+        let mut out = Lin::new();
         let b = src.as_bytes();
         let (mut quote, mut i) = (0u8, 0usize);
         while i < b.len() {
@@ -1392,7 +1443,7 @@ impl Shell {
                 if c == b'\'' {
                     quote = 0;
                 }
-                out.push_str(&src[i..e]);
+                self.put(&mut out, &src[i..e]);
                 i = e;
                 continue;
             }
@@ -1402,7 +1453,7 @@ impl Shell {
                     while e2 < b.len() && !src.is_char_boundary(e2) {
                         e2 += 1;
                     }
-                    out.push_str(&src[i..e2]);
+                    self.put(&mut out, &src[i..e2]);
                     i = e2;
                     continue;
                 }
@@ -1411,7 +1462,7 @@ impl Shell {
                 b'$' if b.get(i + 1) == Some(&b'(') => {
                     let end = skip_paren(b, i + 2);
                     if end > b.len() || b.get(end - 1) != Some(&b')') {
-                        out.push_str("$"); // sem o `)` que fecha: fica como está
+                        self.put(&mut out, "$"); // sem o `)` que fecha: fica como está
                         i += 1;
                         continue;
                     }
@@ -1431,12 +1482,12 @@ impl Shell {
                         for ch in text.chars() {
                             let mut buf = [0u8; 4];
                             if ch == '\n' || ch == '\r' {
-                                out.push_str(" ");
+                                self.put(&mut out, " ");
                             } else {
                                 if "\\\"'$;&|<>#".contains(ch) {
-                                    out.push_str("\\");
+                                    self.put(&mut out, "\\");
                                 }
-                                out.push_str(ch.encode_utf8(&mut buf));
+                                self.put(&mut out, ch.encode_utf8(&mut buf));
                             }
                         }
                     }
@@ -1445,7 +1496,7 @@ impl Shell {
                 }
                 _ => {}
             }
-            out.push_str(&src[i..e]);
+            self.put(&mut out, &src[i..e]);
             i = e;
         }
         out
@@ -1455,7 +1506,7 @@ impl Shell {
     fn arith(&self, expr: &str) -> i64 {
         use core::fmt::Write;
         let x = self.expand(expr);
-        let mut flat = Text::<256>::new();
+        let mut flat = Lin::new();
         let xb = x.as_str();
         let b = xb.as_bytes();
         let mut i = 0;
@@ -1903,7 +1954,12 @@ impl Shell {
                     println!("uso: write ARQUIVO [texto]");
                     return false;
                 }
-                let mut data = Text::<256>::from_str(unsp(b).as_str());
+                // um buffer so (a pilha do sh e de 64 KiB): sem espaco para a quebra de linha = ERRO, nao corta
+                let mut data = unsp(b);
+                if data.len() >= LMAX {
+                    println!("write: ERRO: texto com {} bytes (maximo {}): arquivo NAO gravado", data.len(), LMAX - 1);
+                    return false;
+                }
                 data.push_str("\n");
                 ulib::fs::write(self.resolve(a).as_str(), data.as_bytes()) || fail(a)
             }
@@ -2061,8 +2117,14 @@ impl Shell {
             self.status = 1;
             return Flow::Next;
         }
-        let list_s = if list.contains("$(") { self.subst(list) } else { Text::<256>::from_str(list) };
+        if list.len() > LMAX {
+            self.cut.set(true);
+        }
+        let list_s = if list.contains("$(") { self.subst(list) } else { Lin::from_str(list) };
         let words = self.expand(list_s.as_str());
+        if self.cortou("a lista do for") {
+            return Flow::Next;
+        }
         self.depth += 1;
         let mut flow = Flow::Next;
         for w in words.as_str().split_whitespace() {
@@ -2097,6 +2159,9 @@ impl Shell {
             return Flow::Next;
         }
         let file = self.expand(file);
+        if self.cortou("o arquivo do eachline") {
+            return Flow::Next;
+        }
         let path = self.resolve(file.as_str());
         // Um buffer por nível (estático: a pilha do app tem 64 KiB e os scripts aninham até 8 níveis).
         static mut EACH: [[u8; 1024]; DEPTH_MAX] = [[0; 1024]; DEPTH_MAX];
@@ -2106,6 +2171,11 @@ impl Shell {
             self.status = 1;
             return Flow::Next;
         };
+        if n == buf.len() {
+            println!("eachline: ERRO: {} passa de {} bytes: nada executado", path.as_str(), buf.len());
+            self.status = 2;
+            return Flow::Next;
+        }
         let text = core::str::from_utf8(&buf[..n]).unwrap_or("");
         let mut args_name = Text::<12>::from_str(var);
         args_name.push_str("_ARGS");
@@ -2155,7 +2225,30 @@ impl Shell {
             println!("source: {path}: nao e um script de texto");
             return false;
         };
-        let (saved, saved_n) = (self.args, self.nargs);
+        if n == SCRIPT_MAX {
+            println!("source: ERRO: {path} passa de {SCRIPT_MAX} bytes: script NAO executado");
+            self.status = 2;
+            return true;
+        }
+        let nargs = args.split_whitespace().count();
+        if let Some(a) = args.split_whitespace().find(|a| a.len() > ARGMAX) {
+            let mut e = a.len().min(24);
+            while !a.is_char_boundary(e) {
+                e -= 1;
+            }
+            println!("source: ERRO: argumento de {path} com {} bytes (maximo {ARGMAX}): script NAO executado ({}...)", a.len(), &a[..e]);
+            self.status = 2;
+            return true;
+        }
+        if nargs > 9 {
+            println!("source: ERRO: {path} recebeu {nargs} argumentos (maximo 9): script NAO executado");
+            self.status = 2;
+            return true;
+        }
+        // os $1..$9 do nivel de cima ficam num buffer estatico por nivel (na pilha seriam ~1 KiB por `source` aninhado)
+        static mut SAVED: [[Text<ARGMAX>; 10]; DEPTH_MAX] = [[Text::new(); 10]; DEPTH_MAX];
+        let saved_n = self.nargs;
+        unsafe { (*(&raw mut SAVED))[self.depth] = self.args };
         self.args = [Text::new(); 10];
         self.args[0] = Text::from_str(path);
         self.nargs = 0;
@@ -2180,7 +2273,7 @@ impl Shell {
             }
         }
         self.depth -= 1;
-        self.args = saved;
+        self.args = unsafe { (*(&raw const SAVED))[self.depth] };
         self.nargs = saved_n;
         true
     }
@@ -2188,6 +2281,12 @@ impl Shell {
     /// Roda um programa ou script: procura em cada pasta de $PATH (ou no caminho dado).
     fn run_program(&mut self, cmd: &str, args: &str, background: bool) -> Flow {
         let is_script = |name: &str| name.ends_with(".sh");
+        let na = args.len(); // unsp troca 1 byte por 1 byte: mesmo tamanho
+        if !is_script(cmd) && na > PROG_ARGS_MAX {
+            println!("sh: ERRO: os argumentos de {cmd} tem {na} bytes (o kernel aceita {PROG_ARGS_MAX}): comando NAO executado");
+            self.status = 2;
+            return Flow::Next;
+        }
         if cmd.contains('/') {
             let path = self.resolve(cmd);
             if is_script(cmd) {

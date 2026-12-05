@@ -6,7 +6,7 @@ Nada foi medido para ele; nenhum pacote foi montado por causa dele.
 
 Ordem: dados → interpretações → hipóteses (H1–H4 do texto e H5–H8 do Player) → método e protocolo.
 
-> **Fase 1 medida (#0184, 192 kHz):** resultado e vereditos pelos critérios pré-registrados em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "LCPC fase 1". A lista de cargas foi cortada pelo `sh` (256 bytes): 122–126 µs/mf e as repetições dentro da abertura não rodaram.
+> **#0184 = dado parcial, não é a fase 1:** o `sh` cortou a lista de cargas (argumento de script em 48 bytes, linha expandida em 256). Rodaram 11 cargas C2 × 1 passo por abertura, sem 122–126 µs/mf e sem as repetições dentro da abertura. O dado está em [TAXAS_CONSOLIDADO.md](TAXAS_CONSOLIDADO.md), seção "DADO PARCIAL do #0184". A fase 1 completa é o `rig_lcpc1b` (#0189: lista em arquivo, conferência do número de passos, 123 e 125 incluídos); ver [ORCAMENTO_TEMPORAL_DSP.md](ORCAMENTO_TEMPORAL_DSP.md).
 
 ## Conclusões parciais com os dados que já existem
 
