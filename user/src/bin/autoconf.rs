@@ -11,7 +11,7 @@
 //!   taxa    taxa do setup (padrao: a ativa); se mudar, volta a original no fim;
 //!   meta    orcamento minimo da carga de operacao, % do microquadro de 125 us (padrao 50);
 //!   lim     limite absoluto de latencia da cadeia no p99 agrupado (us; 0 = sem limite);
-//!   tempo   limite total em minutos (padrao 75);
+//!   tempo   orcamento total em minutos (padrao 180 = 4x os ~45 min esperados; regra do usuario 2026-12-05 14:22);
 //!   todos   candidatos S2 e S1 com N = 1, 2 e 4 microquadros (padrao: S2 e S1 N=1, o 1o prototipo, ~45 min com passos de 30 s);
 //!   rapido  passos de 3 s (so para testar o procedimento no QEMU: nao decide nada real);
 //!   exercita so com rapido=1 (QEMU, aparelho falso): os criterios ficam no relatorio mas nao eliminam, para as fases 2-4 rodarem
@@ -24,7 +24,10 @@
 //!   2 fronteiras: carga C2 em grade grossa e refino de CADA fronteira (latencia, previsibilidade, agregacao, integridade) entre o
 //!     ultimo ponto bom e o primeiro ruim;
 //!   3 recuperacao (eliminatoria): carga 0, sobrecarga (1a carga com perda), 3 passos de carga 0, com a fila amostrada 1/s;
-//!   4 confirmacao: ate 3 finalistas, 3 aberturas x 3 passos de 30 s na carga de operacao.
+//!   4 confirmacao: ate 3 finalistas, 5 aberturas x 3 passos de 30 s na carga de operacao, com traco (decisao do usuario
+//!     2026-12-05): previsibilidade DENTRO da abertura elimina; a dispersao ENTRE aberturas (p50 por abertura em microquadros:
+//!     min, max, patamares) e medida, vira o atributo "sensivel a abertura" e desempata (menor ganha); so elimina
+//!     relativamente: um finalista com mais de 1 patamar sai se outro finalista da mesma rodada tem 1 so.
 //! Carga de operacao = (fronteira de agregacao) - margem; sem a agregacao medida, a integridade, com a confianca rebaixada.
 #![no_std]
 #![no_main]
@@ -92,6 +95,27 @@ const AGREG_CPM_MIN: f64 = 0.90;
 const MARGEM_MIN_US: f64 = 6.25;
 /// N minimo de cliques para o p99 agrupado entrar na decisao (correcao 4 do usuario, 2026-12-05: abaixo disso e exploratorio).
 const N_P99: usize = 1000;
+/// Aberturas por finalista na confirmacao (decisao do usuario 2026-12-05: >= 5, para estimar a dispersao entre aberturas).
+const N_ABERT: usize = 5;
+
+/// Patamares do p50 por abertura: (numero de patamares distintos em degraus de 1 microquadro, min, max). Dois p50 no mesmo
+/// patamar se diferem ate PATAMAR_US/2 + TOL_US (meio degrau).
+fn patamares(v: &[i64]) -> (usize, i64, i64) {
+    if v.is_empty() {
+        return (0, 0, 0);
+    }
+    let mut w = v.to_vec();
+    w.sort();
+    let mut n = 1;
+    let mut base = w[0];
+    for &x in &w[1..] {
+        if x - base > PATAMAR_US / 2 + TOL_US {
+            n += 1;
+            base = x;
+        }
+    }
+    (n, w[0], w[w.len() - 1])
+}
 /// Grade grossa da carga (fracao do microquadro) e pontos do refino por fronteira; teto de pontos de refino por candidato.
 const GRADE: [f64; 7] = [0.0, 0.50, 0.75, 0.88, 0.94, 0.97, 0.99];
 const REFINO_PONTOS: usize = 3;
@@ -517,6 +541,8 @@ struct Ctx {
     csv: String,
     /// linhas-chave (candidatos, distancias) para o resumo.txt: o grep do sh le so ~16 KB e o relatorio passa disso
     resumo: String,
+    /// traco T0-T10 do rig (traco=1) nas proximas medidas: recuperacao e confirmacao (decidir H1 x H2 do #0195)
+    traco: bool,
 }
 impl Ctx {
     fn resta_ms(&self) -> u64 {
@@ -553,7 +579,7 @@ fn medir(c: &mut Ctx, rot: &str, cand: &Cand, guarda: Option<i64>, cargas: &[f64
             Some(g) => format!("ini={g} min={g}"),
             None => String::from("ini=625 min=0 passo=125"),
         };
-        let mut a = format!("vivo {sub} passa malha varre block={n} seg={seg} {gtxt} cadeia=vazia prime=0 fila=1 continua bloco={bloco} traco=0 crit=mf refino=0 ac=1");
+        let mut a = format!("vivo {sub} passa malha varre block={n} seg={seg} {gtxt} cadeia=vazia prime=0 fila=1 continua bloco={bloco} traco={} crit=mf refino=0 ac=1", c.traco as u8);
         if serie {
             a.push_str(" serie=1");
         }
@@ -721,7 +747,7 @@ fn main() {
         return;
     }
     let mut dir = String::new();
-    let (mut taxa, mut meta, mut lim, mut tempo_min, mut rapido, mut simula_, mut todos, mut exercita) = (0u32, 50.0f64, 0i64, 75u64, false, false, false, false);
+    let (mut taxa, mut meta, mut lim, mut tempo_min, mut rapido, mut simula_, mut todos, mut exercita) = (0u32, 50.0f64, 0i64, 180u64, false, false, false, false);
     for t in it {
         if let Some(v) = t.strip_prefix("taxa=") {
             taxa = v.parse().unwrap_or(0);
@@ -730,7 +756,7 @@ fn main() {
         } else if let Some(v) = t.strip_prefix("lim=") {
             lim = v.parse().unwrap_or(0);
         } else if let Some(v) = t.strip_prefix("tempo=") {
-            tempo_min = v.parse().unwrap_or(75);
+            tempo_min = v.parse().unwrap_or(180);
         } else if t == "rapido=1" {
             rapido = true;
         } else if t == "simula=1" {
@@ -765,6 +791,7 @@ fn main() {
         tempo_ms: tempo_min * 60_000,
         n_med: 0,
         n_med_max: 0,
+        traco: false,
         planejados: 0,
         executados: 0,
         colhidos: 0,
@@ -941,7 +968,9 @@ fn main() {
             c.nota(&format!("{}: recuperacao nao medida (tempo)", cand.nome()));
             continue;
         }
+        c.traco = true;
         let ps = medir(&mut c, &format!("recuperacao {}", cand.nome()), cand, cand.guarda, &[0.0, sob, 0.0, 0.0, 0.0], seg3, 5, true);
+        c.traco = false;
         let (r, t) = avalia_recup(&ps, bloco_us);
         cand.recupera = r;
         cand.recup_txt = t.lines().next().unwrap_or("").to_string();
@@ -972,10 +1001,13 @@ fn main() {
         fim(&mut c, None, "nao decidido: nenhum candidato atende a meta com integridade, filas, previsibilidade e recuperacao", mudou_taxa, hz0);
         return;
     }
-    // FASE 4: confirmacao (3 aberturas x 3 passos seguidos na carga de operacao)
-    c.nota(&format!("## fase 4: confirmacao ({} finalistas; 3 aberturas x 3 passos de {seg3} s na carga de operacao: estabilidade por passo de {seg3} s; p99 agrupado exploratorio, entra na decisao so com N >= {N_P99})", fin.len()));
-    c.n_med_max = c.n_med + fin.len() * 3;
+    // FASE 4: confirmacao (N_ABERT aberturas x 3 passos seguidos na carga de operacao, com traco)
+    c.nota(&format!("## fase 4: confirmacao ({} finalistas; {N_ABERT} aberturas x 3 passos de {seg3} s na carga de operacao, traco T0-T10: estabilidade por passo de {seg3} s; previsibilidade DENTRO da abertura elimina; dispersao ENTRE aberturas medida (desempate; elimina so relativamente); p99 agrupado exploratorio, entra na decisao so com N >= {N_P99})", fin.len()));
+    c.n_med_max = c.n_med + fin.len() * N_ABERT;
+    c.traco = true;
     let mut res: Vec<(Cand, Option<i64>, usize, String)> = Vec::new();
+    // dispersao entre aberturas por finalista: (patamares, min, max) do p50 por abertura (mediana dos 3 passos)
+    let mut disp: Vec<(usize, i64, i64)> = Vec::new();
     for cand in fin.iter() {
         let bloco_us = cand.nmf as f64 * MF_US;
         let op = cand.op.unwrap_or(0.0);
@@ -983,7 +1015,8 @@ fn main() {
         let mut p50s: Vec<i64> = Vec::new();
         let mut motivo = String::new();
         let mut feitas = 0;
-        for ab in 1..=3 {
+        let mut p50_ab: Vec<i64> = Vec::new();
+        for ab in 1..=N_ABERT {
             if duracao_medida(&c, 3, seg3) > c.resta_ms() {
                 motivo = format!("tempo acabou na abertura {ab}");
                 break;
@@ -998,6 +1031,11 @@ fn main() {
                 todos.extend_from_slice(&p.cadeia);
                 p50s.push(p.p50);
             }
+            let mut v: Vec<i64> = ps.iter().map(|p| p.p50).collect();
+            v.sort();
+            if !v.is_empty() {
+                p50_ab.push(v[v.len() / 2]);
+            }
             if ps.len() == 3 && ps[2].p50 > ps[0].p50 + PATAMAR_US + TOL_US && motivo.is_empty() {
                 motivo = format!("fila/latencia crescendo na abertura {ab}: p50 {} -> {} us", ps[0].p50, ps[2].p50);
             }
@@ -1005,15 +1043,17 @@ fn main() {
                 motivo = format!("acumulo crescendo na abertura {ab}: {} -> {} us", ps[0].acum_max, ps[2].acum_max);
             }
         }
-        if motivo.is_empty() && feitas < 3 {
-            motivo = String::from("menos de 3 aberturas");
+        if motivo.is_empty() && feitas < N_ABERT {
+            motivo = format!("{feitas} aberturas (< {N_ABERT})");
         }
-        if motivo.is_empty() {
-            let (mn, mx) = (p50s.iter().min().copied().unwrap_or(0), p50s.iter().max().copied().unwrap_or(0));
-            if mx - mn > PATAMAR_US + TOL_US {
-                motivo = format!("previsibilidade: p50 entre {mn} e {mx} us nas aberturas (mais de 1 patamar)");
-            }
-        }
+        // dispersao ENTRE aberturas: medida, nao elimina aqui (decisao do usuario 2026-12-05)
+        let d = patamares(&p50_ab);
+        let dl = format!("{}: p50 por abertura {:?} us; dispersao entre aberturas {:.1} microquadros ({} patamares, {}..{} us) => sensivel a abertura: {}",
+            cand.nome(), p50_ab, (d.2 - d.1) as f64 / MF_US, d.0, d.1, d.2, if d.0 > 1 { "sim" } else { "nao" });
+        c.nota(&dl);
+        c.resumo.push_str(&dl);
+        c.resumo.push('\n');
+        disp.push(d);
         let p99 = if todos.len() >= N_P99 { pct(&todos, 0.99) } else { None };
         if motivo.is_empty() && p99.is_none() {
             motivo = format!("N insuficiente para o p99: {} cliques (< {N_P99})", todos.len());
@@ -1028,16 +1068,30 @@ fn main() {
         c.nota(&format!("{}: carga de operacao {op:.2} us/mf; {} cliques; p99 agrupado (exploratorio) {}; p50 por passo {:?} => {}", cand.nome(), todos.len(), p99.map_or(String::from("N/A"), |v| format!("{v} us")), p50s, if motivo.is_empty() { String::from("passou nas 3 aberturas") } else { format!("sai: {motivo}") }));
         res.push((cand.clone(), p99, todos.len(), motivo));
     }
+    c.traco = false;
+    // eliminacao RELATIVA pela dispersao: se algum finalista que passou tem 1 patamar so, os que passaram com mais de 1 saem
+    let algum_estavel = res.iter().zip(disp.iter()).any(|(r, d)| r.3.is_empty() && d.0 <= 1);
+    if algum_estavel && !c.exercita {
+        for (r, d) in res.iter_mut().zip(disp.iter()) {
+            if r.3.is_empty() && d.0 > 1 {
+                r.3 = format!("sensivel a abertura ({} patamares) e outro finalista desta rodada tem 1 so", d.0);
+                c.nota(&format!("{}: sai: {}", r.0.nome(), r.3));
+            }
+        }
+    }
+    let disp_de = |k: &Cand| fin.iter().position(|f| f.nome() == k.nome()).map(|i| disp[i]).unwrap_or((99, 0, 0));
     let mut bons: Vec<&(Cand, Option<i64>, usize, String)> = res.iter().filter(|r| r.3.is_empty()).collect();
     if bons.is_empty() {
         fim(&mut c, None, "nao decidido: nenhum finalista passou na confirmacao", mudou_taxa, hz0);
         return;
     }
-    // escolha: menor p99 agrupado; desempate: maior distancia a agregacao, maior distancia a recuperacao, menor guarda, menor N, S2
+    // escolha: menor p99 agrupado; desempate: menor dispersao entre aberturas, maior distancia a agregacao, maior distancia a
+    // recuperacao, menor guarda, menor N, S2
     let d_ag = |k: &Cand| k.agreg().bom.zip(k.op).map(|(b, o)| b - o).unwrap_or(-1.0);
     let d_rec = |k: &Cand| if k.recupera == Some(true) { k.sobrecarga.zip(k.op).map(|(s, o)| s - o).unwrap_or(-1.0) } else { -1.0 };
     bons.sort_by(|a, b| {
         a.1.cmp(&b.1)
+            .then({ let (x, y) = (disp_de(&a.0), disp_de(&b.0)); (x.2 - x.1).cmp(&(y.2 - y.1)) })
             .then(d_ag(&b.0).partial_cmp(&d_ag(&a.0)).unwrap_or(core::cmp::Ordering::Equal))
             .then(d_rec(&b.0).partial_cmp(&d_rec(&a.0)).unwrap_or(core::cmp::Ordering::Equal))
             .then(a.0.guarda.cmp(&b.0.guarda))
@@ -1071,15 +1125,16 @@ fn main() {
     let cfg = format!(
         "# sugestao do autoconf ({dir}); aplicar: autoconf aplica {dir}\nrate={}\nblock={}\nmodo={}\nguarda={}\ncarga_operacao_us_mf={:.2}\nfonte_carga_operacao={}\nenvelope_us_mf={:.2}\n\
          distancia_latencia_us_mf={}\ndistancia_previsibilidade_us_mf={}\ndistancia_agregacao_us_mf={}\ndistancia_integridade_us_mf={}\nrecupera_apos_us_mf={}\n\
-         p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\n",
+         p99_cadeia_us={}\ncliques={}\nconfianca={}\nconfianca_integridade={}\nsensivel_abertura={}\ndispersao_aberturas_mf={:.1}\n",
         c.hz, k.nmf * c.fpm() as usize, if k.modo == Modo::S1 { "s1" } else { "s2" }, k.guarda.unwrap_or(0), op, k.op_base, k.integ().bom.unwrap_or(0.0),
         dist(&k.fr[0]), dist(&k.fr[1]), dist(&k.fr[2]), dist(&k.fr[3]),
         if k.recupera == Some(true) { k.sobrecarga.map_or(String::from("N/A"), |s| format!("{s:.2}")) } else { String::from("N/A") },
-        e.1.unwrap_or(0), e.2, conf_cfg, conf_integ()
+        e.1.unwrap_or(0), e.2, conf_cfg, conf_integ(), if disp_de(k).0 > 1 { "sim" } else { "nao" }, (disp_de(k).2 - disp_de(k).1) as f64 / MF_US
     );
-    let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em 3 aberturas{}",
-        k.nome(), k.guarda.unwrap_or(0), 100.0 * op / MF_US, k.op_base, k.margem, e.1.unwrap_or(0), e.2,
-        if empate { " (empate no p99 com o 2o: decidido pelo desempate agregacao > recuperacao > guarda > N > S2)" } else { "" });
+    let txt = format!("sugerido: {} com guarda {} us; carga de operacao {op:.2} us/mf ({:.0}% do microquadro, fronteira de {} - margem {:.2}); p99 agrupado da cadeia {} us (exploratorio) com {} cliques em {N_ABERT} aberturas a {} Hz; sensivel a abertura: {} ({} patamares){}",
+        k.nome(), k.guarda.unwrap_or(0), 100.0 * op / MF_US, k.op_base, k.margem, e.1.unwrap_or(0), e.2, c.hz,
+        if disp_de(k).0 > 1 { "sim" } else { "nao" }, disp_de(k).0,
+        if empate { " (empate no p99 com o 2o: decidido pelo desempate dispersao entre aberturas > agregacao > recuperacao > guarda > N > S2)" } else { "" });
     let _ = faltam;
     fim(&mut c, Some(cfg), &txt, mudou_taxa, hz0);
 }
@@ -1129,7 +1184,7 @@ fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: 
     ));
     let _ = grava(&format!("{}/relatorio.txt", c.dir), &c.log);
     let _ = grava(&format!("{}/matriz.txt", c.dir), &format!("{matriz}\n"));
-    let _ = grava(&format!("{}/resumo.txt", c.dir), &format!("{veredito}\nconfianca: {conf}\nconfianca da integridade: {}\nmatriz: {matriz}\n{}", conf_integ(), c.resumo));
+    let _ = grava(&format!("{}/resumo.txt", c.dir), &format!("{veredito}\ntaxa: {} Hz\nconfianca: {conf}\nconfianca da integridade: {}\nmatriz: {matriz}\n{}", c.hz, conf_integ(), c.resumo));
     if let Some(cf) = cfg {
         let _ = grava(&format!("{}/sugestao.cfg", c.dir), &cf);
     }
