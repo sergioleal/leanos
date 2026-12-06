@@ -1,0 +1,5 @@
+# Plano das OITO cadeias simultaneas (sd-stage -Plano oito; P0b do usuario, gestora 2026-12-06). Vira /testes/lista.txt: < 1024 B.
+# Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot).
+# oito: rig sim das 8 cadeias NAM Full+IR em bloco 6 + degraus D0/D3/D8 com S1/S2 pareados (~25 min).
+semente limite=60
+oito limite=7200

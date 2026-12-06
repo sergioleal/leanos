@@ -300,3 +300,21 @@ Cada regra é gravada no relatório com os números que a decidiram.
   - sustenta: cabeça de 16 MAC por amostra mais uma FFT de 32 a cada 16 amostras;
   - refutaria: custo P99,9 do D2c acima de 60 µs, ou violação do microquadro;
   - teste: o próprio degrau.
+
+### Pacote das oito cadeias (P0b, branch pacote-nam, plano `oito`)
+
+- **D8:** um board com 8 × (NAM Full `mesa.nbn` + IR de caixa), executado em conjunto no laço de áudio (não é soma de p99).
+- **Sessão `testes/oito`:**
+  - `rig sim` em bloco 6 de D8 (custo conjunto) e de D3 (1 cadeia), N 20000 cada;
+  - autoconf `degraus=D0,D3,D8`, 8 rodadas, S1/S2 pareados, cargas 0 e 62,5 µs/mf.
+- **H-d3 revista (Lab 09:35):** o pior bloco do D3 em bloco 6 fica entre ~20 µs (excesso 12 µs com 1 cadeia, c1a) e ~85 µs
+  (excesso 76 µs sob 3 processos, c3a). A proporcionalidade 64→6 não vale para custo fixo por bloco (partições da FFT,
+  chamada do plugin, cópia).
+  - sustenta: o p50 do carga_real (86,0 µs em bloco 64) acima da média (76,0 µs); o octave não escala;
+  - refutaria: `custo_d3_b6` com p50 ≈ 8 µs;
+  - teste: p50 do `rig sim` de D3 em bloco 6 (acima de ~15 µs indica custo fixo). Pior por TEMPO: `custo_max_us` por
+    chamada de 15 s no `degraus.csv` (bloco 6 = 8000 blocos/s, 10,7× o bloco 64).
+- **H-d8 (8 cadeias cabem em 125 µs no bloco 6):**
+  - sustenta: N/A até medir; a projeção linear (8 × D3) passa de 125 µs se o típico do D3 for > ~15 µs;
+  - refutaria: p50 do `custo_oito_b6` acima de 125 µs, ou degrau D8 não íntegro;
+  - teste: `custo_oito_b6` e o degrau D8 no laço real.

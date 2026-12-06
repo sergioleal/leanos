@@ -1,0 +1,26 @@
+lops-rig 1
+name "nam degraus: oito cadeias"
+sample_rate 48000
+block 64
+
+# Degrau D8 (P0b do usuario, gestora 2026-12-06): OITO cadeias completas (NAM A2 Full + IR de caixa) na MESMA chamada do laco de
+# audio, 8 instancias independentes (pesos e estado proprios): custo e round trip da execucao CONJUNTA, nao soma de medidas isoladas.
+# Em serie no board (o sinal passa pelas 8; para custo e latencia do laco e o mesmo trabalho de 8 cadeias paralelas). Modelo e IR de /rig.
+board "oito"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

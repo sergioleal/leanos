@@ -935,13 +935,13 @@ struct RegDg {
 // [historico=<pasta>]`: DEGRAUS DA CADEIA (decisao do usuario 2026-12-06 09:07, "NAM e depois IR com o melhor 48k"; docs/AUTOCONFIG_PROPOSTA.md).
 // Na taxa ativa (NAM so a 48 kHz), guarda 0, bloco de 1 microquadro (6 quadros a 48 kHz, so blocos alinhados ao USB): cada chamada do
 // rig mede S1 N=1mf e S2 PAREADOS (bloco=ab ordem=alt) nas cargas sinteticas 0 e `carga` (ordem sorteada), com a cadeia do degrau:
-//   D0 vazia (passa-direto) | D1 ganho unitario | D2a NAM A2 Lite (size=0) | D2b NAM A2 Full (size=1) | D2c IR de caixa | D3 NAM Full + IR,
-//   pacotes em <nam>/lite, <nam>/full, <nam>/ir e <nam>/namir (IR em bloco alinhado: `Hib` do plugin ir, latencia zero).
+//   D0 vazia (passa-direto) | D1 ganho unitario | D2a NAM A2 Lite (size=0) | D2b NAM A2 Full (size=1) | D2c IR de caixa | D3 NAM Full + IR | D8 OITO cadeias NAM Full + IR,
+//   pacotes em <nam>/lite, <nam>/full, <nam>/ir, <nam>/namir e <nam>/oito (IR em bloco alinhado: `Hib` do plugin ir, latencia zero).
 // O S2 com plugin usa `cadeia=pacote` (rig: ate blk() quadros por chamada). A ordem dos degraus e sorteada em cada rodada (deriva do
 // fluxo nao confunde com o degrau). Unidade do veredito = CHAMADA (pares S2-S1 e degrau - D0 da mesma rodada), nunca o clique.
 fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
-    let conhecidos = ["D0", "D1", "D2a", "D2b", "D2c", "D3"];
+    let conhecidos = ["D0", "D1", "D2a", "D2b", "D2c", "D3", "D8"];
     let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| conhecidos.iter().find(|c| c.eq_ignore_ascii_case(x)).copied()).collect();
     let nomes = if nomes.is_empty() { conhecidos.to_vec() } else { nomes };
     let cham: usize = get("chamadas=").and_then(|v| v.parse().ok()).unwrap_or(8).clamp(1, 40);
@@ -971,7 +971,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             "D2a" => format!("pacote={nam}/lite cadeia=pacote"),
             "D2b" => format!("pacote={nam}/full cadeia=pacote"),
             "D2c" => format!("pacote={nam}/ir cadeia=pacote"),
-            _ => format!("pacote={nam}/namir cadeia=pacote"),
+            "D3" => format!("pacote={nam}/namir cadeia=pacote"),
+            // OITO cadeias completas (NAM Full + IR) na mesma chamada do laco de audio: execucao CONJUNTA medida (P0b do usuario)
+            _ => format!("pacote={nam}/oito cadeia=pacote"),
         }
     };
     let t0 = ulib::uptime_ms();
