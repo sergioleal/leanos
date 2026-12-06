@@ -1478,7 +1478,7 @@ Critério do octave (pré-registrado, 2026-12-05): pior bloco > 50 % do orçamen
 | 48000 | 6 | S1 N=1mf | 42 | 1750–1875 | 1874–2000 | 116.75 | 40 de 42 |
 | 96000 | 12 | S2 | 42 | 1500–1624 | 1500–1750 | 116.15 | 41 de 42 |
 | 96000 | 12 | S1 N=1mf | 34 | 1375–1625 | 1500–1750 | 116.15 | 33 de 34 |
-| 192000 | — | — | — | — | — | — | o autoconf ainda não rodou a 192 kHz; a 192 kHz há só as aberturas do rig (`aberturas`, `core1`), outro método, não entra nesta tabela |
+| 192000 | — | — | — | — | — | — | ERRATA (2026-12-06): o autoconf do #0200 rodou a 192 kHz (N = 24); ver a seção "#0200: AutoConfig a 192 kHz" e o comparativo no fim deste arquivo |
 
 Leitura (hipótese H1, taxa desloca o piso de latência da cadeia vazia): sustenta: S2 sai de 1749–1750 µs (48 kHz, carga 0) para 1500–1624 µs (96 kHz); refutaria: p50 de 96 kHz dentro da faixa de 48 kHz entre aberturas (a variação entre aberturas já é de 2–4 patamares de 125 µs, e esta é 1 rodada, 1 boot por taxa); teste: ≥ 3 boots por taxa, S1 e S2 na mesma abertura (varredura de aberturas).
 
@@ -1602,5 +1602,5 @@ Só dado já publicado neste consolidado/JSON; **o método muda por linha** e as
 | 96000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 12 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1500 (faixa 1375–1750) | #179 |
 | 192000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 24 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1375 (faixa 1125–1625) | #179 |
 
-Como ler (hipótese): a 192 kHz não há autoconf; sua linha é do rig e só diz onde cai o p50 por abertura, não S1 vs S2. Diferença entre taxas dentro do mesmo método tem 1 rodada e 1 boot por taxa (autoconf) ou aberturas de boots/pacotes diferentes (rig): não separa taxa de boot. Teste que decide: varredura de aberturas com ≥ 3 boots por taxa e S1/S2 na mesma abertura.
+Como ler (hipótese): as linhas de autoconf (48, 96 e 192 kHz) usam o mesmo método e podem ser lidas lado a lado; as linhas do rig dizem só onde cai o p50 por abertura, não S1 vs S2. Diferença entre taxas dentro do mesmo método tem 1 rodada e 1 boot por taxa (autoconf) ou aberturas de boots/pacotes diferentes (rig): não separa taxa de boot. Teste que decide: varredura de aberturas com ≥ 3 boots por taxa e S1/S2 na mesma abertura.
 
