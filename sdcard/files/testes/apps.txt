@@ -9,4 +9,4 @@ rede: netdemo
 sh: cat ls hello spin
 *: klog testes
 update*: update
-semente: update
+semente: update autoconf
