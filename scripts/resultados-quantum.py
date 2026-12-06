@@ -328,6 +328,35 @@ def aberturas(pacote, commit, data):
             um(f"{pacote:04d}-boot-{b:02d}-{hz // 1000}", "reabertura no boot", hz, b, f"{d}/t{hz}/resultado.txt", f"{d}/v{hz}/resultado.txt")
     return out
 
+def core1(regs, base):
+    """#0200 (rig_core1): contadores de pacote do Core por passo (INFO varre_pacotes), ligados ao passo de mesma ordem (modo, atraso, k-esima vez)."""
+    ordem = Counter()
+    for r in regs:
+        sub = r["abertura"]
+        t = io.open(f"{base}/{sub}/resultado.txt", encoding="utf-8", errors="replace").read()
+        break
+    cont = {}
+    for sub in sorted({r["abertura"] for r in regs if r.get("abertura")}):
+        t = io.open(f"{base}/{sub}/resultado.txt", encoding="utf-8", errors="replace").read()
+        k = Counter()
+        for l in t.splitlines():
+            m = re.match(r"INFO varre_pacotes: lead 0 us bloco (\w+) (aquecimento )?atraso ([\d.]+) us passo \d+: IN ok (\d+) erro (\d+) missed (\d+) overrun (\d+) esperados (\d+) faltando (-?\d+) \| OUT submetidos (\d+) concluidos (\d+) pendentes (\d+) erro (\d+) missed (\d+) underrun (\d+)", l)
+            if m:
+                key = (sub, m.group(1), bool(m.group(2)), float(m.group(3)))
+                k[key] += 1
+                v = [int(x) for x in m.groups()[3:]]
+                cont[key + (k[key],)] = {"in_ok": v[0], "in_erro": v[1], "in_missed": v[2], "in_overrun": v[3], "esperados": v[4], "faltando": v[5],
+                                          "out_submetidos": v[6], "out_concluidos": v[7], "out_pendentes": v[8], "out_erro": v[9], "out_missed": v[10], "out_underrun": v[11]}
+    ok = Counter()
+    for r in regs:
+        if not r.get("abertura"):
+            continue
+        key = (r["abertura"], "fixo" if r["cenario"] == "S1" else "var", r["aquecimento"], r["atraso_us"])
+        ok[key] += 1
+        c = cont.get(key + (ok[key],))
+        r["pacotes_core"] = c
+    return regs
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -396,6 +425,11 @@ out = {
     "lcpc2": lcpc2(atraso_sintetico("out/testes/20261205-113525/rig_lcpc2", 192, "823de60", "2026-12-05",
                                     [("a1", 192000, "a1", "quadro"), ("a2", 192000, "a2", "quadro"), ("a3", 192000, "a3", "quadro")],
                                     "lcpc2", 30.0, reps=True)),
+    # #0200 (rig_core1): rig_lcpc2 com os contadores de pacote do Core (IN ok/erro/missed/overrun, esperados x recebidos, OUT pendentes/erro/missed/underrun) por passo.
+    # Mesma regua do #0192 (2 passos de 30 s por variante, cargas 0/100/120/123/124 us/mf, 2 aberturas a1/a2).
+    "core1": lcpc2(core1(atraso_sintetico("out/testes/20261205-185735/rig_core1", 200, "d0df947", "2026-12-05",
+                                    [("a1", 192000, "a1", "quadro"), ("a2", 192000, "a2", "quadro")],
+                                    "core1", 30.0, reps=True), "out/testes/20261205-185735/rig_core1")),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
