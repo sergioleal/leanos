@@ -471,6 +471,67 @@ def pacote_0203(base, pacote, commit, data):
             "resamp_pi": {"resultado": rd("resamp_pi/resultado.txt").splitlines()[0] if rd("resamp_pi/resultado.txt") else None, "casos": _custos(rd("resamp_pi/resultado.txt")),
                           "nota": "so custo; o atraso do reamostrador nao foi medido neste pacote (1,44 ms q1 e 0,46 ms q0 sao do prototipo no PC)"}}
 
+RE_BLOCO = (r"^INFO (?:plugin: )?(.*?): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us,(?: p99,9 ([\d.]+) us,)? pior ([\d.]+) us \(([\d.]+)% do bloco\); "
+            r"blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)")
+
+
+def _custos_bloco(t):
+    return [{"nome": m[1], "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "p999_us": float(m[5]) if m[5] else None, "pior_us": float(m[6]),
+             "pior_pct_do_bloco": float(m[7]), "n_blocos": int(m[10])} for m in re.finditer(RE_BLOCO, t, re.M) if not m[1].startswith("comparativo")]
+
+
+def pacote_0206(base, pacote, commit, data):
+    """#0206 (NAM + IR): degraus D0-D3 (integridade, custo no laco), custo por tamanho de bloco, carga_real_b6 e plugins_custo_alt_b6.
+    So o medido. Os degraus NAO tem round trip (p50): quase todos os passos foram FALHA; so o custo no laco (rig sim embutido) e o direto_p50 dos passos integros ficam."""
+    import csv, statistics
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
+    rows = []
+    p = f"{base}/nam/real/degraus.csv"
+    if os.path.exists(p):
+        rows = list(csv.DictReader(io.open(p, encoding="utf-8", newline="")))
+    num = lambda s: None if (s or "").strip() in ("", "N/A") else float(s)
+    g = {}
+    for r in rows:
+        g.setdefault((r["degrau"], r["config"], round(float(r["carga_us_mf"]), 2)), []).append(r)
+    d0 = {(cf, c): statistics.median([num(x["custo_p99_9_us"]) for x in v if num(x["custo_p99_9_us"]) is not None])
+          for (d, cf, c), v in g.items() if d == "D0" and any(num(x["custo_p99_9_us"]) is not None for x in v)}
+    degr = []
+    for (d, cf, c), v in sorted(g.items()):
+        c999 = [num(x["custo_p99_9_us"]) for x in v if num(x["custo_p99_9_us"]) is not None]
+        cmax = [num(x["custo_max_us"]) for x in v if num(x["custo_max_us"]) is not None]
+        dr = [num(x["direto_p50_us"]) for x in v if num(x["direto_p50_us"]) is not None and x["integro"] == "OK"]
+        m = statistics.median(c999) if c999 else None
+        degr.append({"degrau": d, "config": cf, "carga_us_mf": c, "passos": len(v), "integros": sum(1 for x in v if x["integro"] == "OK"),
+                     "com_p50": sum(1 for x in v if x["integro"] == "OK" and num(x["p50_us"]) is not None),
+                     "custo_p99_9_mediana_us": m, "custo_liquido_menos_d0_us": (m - d0[(cf, c)]) if m is not None and (cf, c) in d0 else None,
+                     "custo_max_pior_us": max(cmax) if cmax else None, "direto_p50_mediana_us": statistics.median(dr) if dr else None})
+    rel = rd("nam/real/relatorio.txt")
+    causas = dict(Counter(m[1] for m in re.finditer(r"^/dados/testes/nam/real/d\w+?r\d+: FALHA (\w+):", rel, re.M)))
+    bloco = {}
+    for b in (6, 12, 24, 48, 64):
+        bloco[f"b{b}"] = _custos_bloco(rd(f"plugins_custo_bloco/b{b}/resultado.txt"))
+    cr = rd("carga_real_b6/resultado.txt")
+    proc = {}
+    for m in re.finditer(r"^INFO ((?:cadeia|octave)_c\w+): INFO (?:cadeia|plugin): (.*)$", cr, re.M):
+        c = _custos_bloco("INFO " + m[2])
+        if c:
+            proc[m[1]] = c[0]
+    rl = re.compile(r"RESUMO lead ([\d.]+) tardio: mediana ([\d.]+) min ([\d.]+) max ([\d.]+) jitter ([\d.]+) ms, perdas (\d+)/(\d+), erros ([+-]?\d+), underruns ([+-]?\d+), gap_audio (\d+) us \(>5ms: (\d+), >20ms: (\d+)\)")
+    lead = {}
+    for c in ("c0", "c1", "c2", "c3", "c4"):
+        lead[c] = [{"mediana_ms": float(m[2]), "jitter_ms": float(m[5]), "perdas": int(m[6]), "cliques": int(m[7]), "erros": int(m[8]), "underruns": int(m[9]),
+                    "gap_audio_us": int(m[10]), "pausas_acima_5ms": int(m[11])} for m in rl.finditer(rd(f"carga_real_b6/{c}/lead.txt"))]
+    alt = rd("plugins_custo_alt_b6/resultado.txt")
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "orcamento_bloco6_48k_us": 125,
+            "degraus": {"resultado": rd("nam/resultado.txt").splitlines()[0] if rd("nam/resultado.txt") else None, "passos_de_dados": len(rows),
+                        "falhas": sum(1 for r in rows if r["integro"] != "OK"), "causas_falha_por_sessao": causas, "celulas": degr,
+                        "nota": "sem round trip (p50 N/A) em todos os passos; o custo inclui a carga sintetica (D0 com 62,5 us/mf marca ~63 us): usar custo_liquido_menos_d0_us"},
+            "custo_bloco": {"plataforma_bloco": "rig sim 48 kHz, N 20000 por board", "por_bloco": bloco},
+            "carga_real_b6": {"resultado": cr.splitlines()[0] if cr else None, "processos": proc, "lead": lead},
+            "plugins_custo_alt_b6": {"resultado": alt.splitlines()[0] if alt else None, "alternativos": _custos_bloco(alt)}}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -557,6 +618,9 @@ out = {
     # #0203 (colheita 20261206-092333, pacote #0203): plugins no Pi (12), variantes octavesp/tunerlite, carga real e reamostrador; so medido, nada herdado.
     "plugins_pi_0203": plugins_pi("out/testes/20261206-092333", 203, "nao-registrado", "2026-12-06", "out/testes/20261206-092333/plugins_custo"),
     "custo_pi_0203": pacote_0203("out/testes/20261206-092333", 203, "nao-registrado", "2026-12-06"),
+    # #0206 (colheita 20261206-143247, pacote #0206, commit 7148859 = pacote-nam): degraus NAM+IR (sem round trip: 96 de 104 passos FALHA), custo por bloco 6-64, carga_real_b6, alt_b6.
+    # Higiene: as 5 sessoes do plano tem pacote #0206 em quando.txt; autoconf/real desta colheita e herdado de 20261206-094413 e NAO entra aqui.
+    "nam_0206": pacote_0206("../os-pkgteste/out/testes/20261206-143247", 206, "7148859", "2026-12-06"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
