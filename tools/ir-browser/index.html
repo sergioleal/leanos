@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Navegador de IRs</title>
+<style>
+body{font:13px system-ui,sans-serif;margin:0;background:#15171a;color:#dde}
+header{padding:8px 12px;background:#1f2328;position:sticky;top:0;z-index:2}
+label{margin-right:10px;white-space:nowrap}select,input,button{background:#2a2f36;color:#dde;border:1px solid #444;border-radius:4px;padding:3px 6px;font:inherit}
+button{cursor:pointer}button:hover{background:#3a414a}
+table{border-collapse:collapse;width:100%}th,td{padding:3px 8px;border-bottom:1px solid #2a2f36;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
+th{cursor:pointer;background:#1f2328;position:sticky;top:78px}th:hover{background:#2a2f36}
+td.n{text-align:right}tr:hover td{background:#20252b}tr.sel td{background:#26405a}
+#bar{display:flex;gap:12px;align-items:center;padding:6px 12px;background:#1a1d21;position:sticky;top:0}
+canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
+.star{cursor:pointer;color:#777;font-size:15px}.star.on{color:#fc3}
+#cnt{font-weight:600}
+</style></head><body>
+<header>
+<div>
+<label>Taxa <select id="fsr"><option value="">todas</option></select></label>
+<label>Canais <select id="fch"><option value="">todos</option><option value="1">mono</option><option value="2">estéreo</option></select></label>
+<label>Bits <select id="fbits"><option value="">todos</option></select></label>
+<label>Duração <input id="dmin" size="5" placeholder="mín ms"> a <input id="dmax" size="5" placeholder="máx ms"></label>
+<label>Pacote <select id="fpkg"><option value="">todos</option></select></label>
+<label>Busca <input id="q" size="22" placeholder="texto no caminho"></label>
+<label><input type="checkbox" id="ffav"> só favoritas</label>
+</div>
+<div style="margin-top:6px">
+<span id="cnt"></span> &nbsp;
+<button id="reidx">Reindexar</button> <button id="exp">Exportar favoritas (.txt)</button> <button id="clr">Limpar filtros</button>
+<span id="info" style="opacity:.7"></span>
+</div>
+<div style="margin-top:6px"><button id="play">▶ Tocar selecionada</button> <span id="cur" style="opacity:.8"></span> <canvas id="wf" width="700" height="60"></canvas></div>
+</header>
+<table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table>
+<script>
+const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)']];
+let ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
+const $=id=>document.getElementById(id);
+const key=r=>r.rel; // favorita identificada pelo caminho relativo
+async function load(){
+  const d=await (await fetch('/api/index')).json();
+  if(d.busy||!d.items.length){$('info').textContent=' indexando… aguarde';setTimeout(load,3000);return}
+  ALL=d.items;ALL.forEach(r=>{r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
+  $('info').textContent=' índice de '+d.built+' · não lidos: '+d.unread.length;
+  fill('fsr',[...new Set(ALL.map(r=>r.sr))].sort((a,b)=>a-b));
+  fill('fbits',[...new Set(ALL.map(r=>r.fmtbits))].sort());
+  fill('fpkg',[...new Set(ALL.map(r=>r.pkg))].sort());
+  apply();
+}
+function fill(id,vals){const s=$(id),v=s.value;s.length=1;vals.forEach(x=>s.add(new Option(x,x)));s.value=v}
+function apply(){
+  const sr=$('fsr').value,ch=$('fch').value,b=$('fbits').value,p=$('fpkg').value,q=$('q').value.toLowerCase(),
+  mn=parseFloat($('dmin').value),mx=parseFloat($('dmax').value),fv=$('ffav').checked;
+  VIEW=ALL.filter(r=>(!sr||r.sr==sr)&&(!ch||r.ch==ch)&&(!b||r.fmtbits==b)&&(!p||r.pkg==p)&&(!q||r.rel.toLowerCase().includes(q))
+   &&(isNaN(mn)||r.ms>=mn)&&(isNaN(mx)||r.ms<=mx)&&(!fv||favs.has(key(r))));
+  const k=sort.k,d=sort.d;
+  VIEW.sort((x,y)=>{let a=k=='fav'?+favs.has(key(x)):x[k],c=k=='fav'?+favs.has(key(y)):y[k];return (a<c?-1:a>c?1:0)*d});
+  $('cnt').textContent=VIEW.length+' de '+ALL.length+' IRs';
+  render();
+}
+function render(){
+  $('hd').innerHTML=COLS.map(([k,t])=>`<th data-k="${k}">${t}${sort.k==k?(sort.d>0?' ▲':' ▼'):''}</th>`).join('');
+  document.querySelectorAll('#hd th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sort={k,d:sort.k==k?-sort.d:1};apply()});
+  const rows=VIEW.slice(0,2000);
+  $('tb').innerHTML=rows.map(r=>`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td></tr>`).join('')
+   +(VIEW.length>2000?`<tr><td colspan=8>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('tb').onclick=e=>{
+  const id=e.target.dataset.id||e.target.closest('tr')?.dataset.id;if(id==null)return;const r=ALL[+id];
+  if(e.target.classList.contains('star')){const k=key(r);favs.has(k)?favs.delete(k):favs.add(k);localStorage.setItem('irfavs',JSON.stringify([...favs]));apply();return}
+  sel=r;render();$('cur').textContent=r.name;wave(r);
+};
+$('tb').ondblclick=e=>{if(sel)play()};
+let ctx=null,srcN=null,buf=null;
+async function wave(r){
+  const c=$('wf').getContext('2d');c.clearRect(0,0,700,60);buf=null;
+  try{
+    const ab=await (await fetch('/audio?id='+r.id)).arrayBuffer();
+    ctx=ctx||new AudioContext();buf=await ctx.decodeAudioData(ab);
+    const d=buf.getChannelData(0),W=700,step=Math.max(1,Math.floor(d.length/W));let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));
+    c.fillStyle='#4af';for(let x=0;x<W;x++){let m=0;for(let i=x*step;i<Math.min(d.length,(x+1)*step);i++)m=Math.max(m,Math.abs(d[i]));const h=pk?m/pk*28:0;c.fillRect(x,30-h,1,2*h+1)}
+    $('cur').textContent=r.name+' · '+buf.sampleRate+' Hz · pico '+pk.toFixed(3);
+  }catch(e){$('cur').textContent=r.name+' · erro: '+e}
+}
+async function play(){
+  if(!buf)return;if(srcN)try{srcN.stop()}catch(e){}
+  await ctx.resume();srcN=ctx.createBufferSource();srcN.buffer=buf;
+  const g=ctx.createGain();g.gain.value=0.5;srcN.connect(g).connect(ctx.destination);srcN.start();
+}
+$('play').onclick=play;
+['fsr','fch','fbits','fpkg','ffav'].forEach(i=>$(i).onchange=apply);['q','dmin','dmax'].forEach(i=>$(i).oninput=apply);
+$('clr').onclick=()=>{['fsr','fch','fbits','fpkg','q','dmin','dmax'].forEach(i=>$(i).value='');$('ffav').checked=false;apply()};
+$('reidx').onclick=async()=>{if(!confirm('Reindexar a biblioteca (alguns minutos)?'))return;await fetch('/api/reindex',{method:'POST'});$('info').textContent=' indexando…';ALL=[];VIEW=[];render();setTimeout(load,3000)};
+$('exp').onclick=()=>{const l=ALL.filter(r=>favs.has(key(r))).map(r=>'Fonts\\ir\\'+r.rel.replace(/\//g,'\\')+'\t'+r.sr+' Hz\t'+r.fmtbits+'\t'+r.ch+' ch\t'+r.ms.toFixed(1)+' ms\t'+r.size+' B');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([l.join('\n')+'\n'],{type:'text/plain'}));a.download='ir_favoritas.txt';a.click()};
+load();
+</script></body></html>
