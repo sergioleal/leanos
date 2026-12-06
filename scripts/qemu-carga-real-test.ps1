@@ -3,11 +3,12 @@
 # plano, `rig lead` (sem Quantum no QEMU: so INFO), resultado.txt composto com as linhas por processo (media, p50, p99, p99,9, pior).
 # NAO representa o Pi 500 (TCG) e nao mede a Quantum. Nao grava no cartao nem toca em out\sdroot: usa out\qemu-carga-real\.
 #   .\scripts\qemu-carga-real-test.ps1 [-Seconds 900]
-param([int]$Seconds = 900)
+param([int]$Seconds = 900, [switch]$B6)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
-$work = Join-Path $root 'out\qemu-carga-real'
+$work = Join-Path $root $(if ($B6) { 'out\qemu-carga-real-b6' } else { 'out\qemu-carga-real' })
+$ses = if ($B6) { 'carga_real_b6' } else { 'carga_real' }
 New-Item -ItemType Directory -Force $work | Out-Null
 $extra = Join-Path $work 'extra'
 Remove-Item $extra -Recurse -Force -ErrorAction SilentlyContinue
@@ -33,7 +34,9 @@ Copy-Item (Join-Path $files 'testes\carga_real\oct\rig.txt') (Join-Path $extra '
 Copy-Item $mesa (Join-Path $extra 'x_mesa.nbn')
 Copy-Item $cab (Join-Path $extra 'x_cab.nbi')
 foreach ($n in 'nam', 'ir', 'delay', 'octave') { Copy-Item (Join-Path $root "out\plugins\$n.plg") (Join-Path $extra "$n.plg") }
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "carga_real curto limite=600`n")
+Copy-Item (Join-Path $files 'testes\carga_real\nam6\rig.txt') (Join-Path $extra 'x_nam6.txt')
+Copy-Item (Join-Path $files 'testes\carga_real_b6\teste.sh') (Join-Path $extra 'x_crb6.sh')
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "$ses curto limite=600`n")
 $init = @'
 mkdir /plugins
 cp /nam.plg /plugins/nam.plg
@@ -49,6 +52,10 @@ mkdir /testes
 mkdir /testes/carga_real
 mkdir /testes/carga_real/nam
 mkdir /testes/carga_real/oct
+mkdir /testes/carga_real/nam6
+mkdir /testes/carga_real_b6
+cp /x_nam6.txt /testes/carga_real/nam6/rig.txt
+cp /x_crb6.sh /testes/carga_real_b6/teste.sh
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
 cp /x_resumo.sh /testes/resumo.sh
@@ -64,11 +71,12 @@ source /testes.sh
 date
 echo ==TELA-FIM==
 echo ==INICIO-RESULTADO==
-cat /dados/testes/carga_real/resultado.txt
+cat /dados/testes/$SES/resultado.txt
 echo ==RESUMO==
 cat /dados/testes/resumo.txt
 echo ==FIM-RESULTADO==
 '@
+$init = $init.Replace('$SES', $ses)
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 'sh' | Set-Content (Join-Path $extra 'autostart') -Encoding ASCII
 $env:LEANOS_SD_EXTRA = $extra
@@ -107,7 +115,7 @@ $res = $m.Groups[1].Value
 Set-Content (Join-Path $work 'resultado.txt') $res
 Write-Host $res
 $bad = 0
-if ($res -notmatch 'RESULTADO carga_real (OK|FALHA) \d+/\d+') { Write-Host '  FALTA  1a linha RESULTADO carga_real'; $bad++ }
+if ($res -notmatch "RESULTADO $ses (OK|FALHA) \d+/\d+") { Write-Host '  FALTA  1a linha RESULTADO carga_real'; $bad++ }
 if (([regex]::Matches($res, '(?m)^INFO cadeia_c\d[abc]: .*p99,9 ')).Count -ne 8) { Write-Host '  FALTA  8 linhas INFO cadeia_c* com p99,9'; $bad++ }
 if (([regex]::Matches($res, '(?m)^INFO cfg_c\d[abc]: .*N 3000|^INFO cfg_c4o: .*N 6000')).Count -ne 9) { Write-Host '  FALTA  9 linhas INFO cfg_* com N'; $bad++ }
 if ($res -notmatch '(?m)^INFO octave_c4o: .*p99,9 ') { Write-Host '  FALTA  INFO octave_c4o com p99,9'; $bad++ }
@@ -117,8 +125,7 @@ if ($res -match '(?m)^FALHA (pacote|cadeia|octave)') { Write-Host '  ha FALHA de
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
 Write-Host '--- tela do runner ---'; $linhas | ForEach-Object { Write-Host "  | $_" }
-# linhas de progresso levam o uptime 'hh:mm:ss ' na frente (5b687a1): tirado antes de comparar
-$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' } | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
+$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' })
 if ($tela.Count -ne 6 -or $tela[0] -notmatch '^1/5 ' -or $tela[4] -notmatch '^5/5 ' -or $tela[5] -notmatch '^RESULTADO plano ') { Write-Host '  FALHA  a tela deveria ter so: 1/5 a 5/5 e RESULTADO plano ...'; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host 'carga_real no QEMU: encanamento ok (os numeros do QEMU nao valem para o Pi).'

@@ -20,7 +20,7 @@ const RING_SAMPLES: usize = 128;
 
 static PARAMS: [ParamDesc; 1] = [ParamDesc::new(c"size", c"", 0.0, 1.0, 1.0)];
 static ASSETS: [AssetDesc; 1] = [AssetDesc::new(c"model", c"nbn")];
-static DESC: PluginDesc = PluginDesc::new(c"com.leanos.nam", c"Neural Amp Modeler", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0).block_from_create();
+static DESC: PluginDesc = PluginDesc::new(c"com.leanos.nam", c"Neural Amp Modeler", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0);
 
 pub struct NamPlugin {
     sample_rate: u32,
@@ -37,8 +37,8 @@ impl Plugin for NamPlugin {
     }
 
     fn supports_block(block: u32) -> bool {
-        // 16/32/64/128 do contrato + 48/256/512 da campanha de latencia (o NAM aceita qualquer bloco; IR nao: continua 16..128)
-        (block.is_power_of_two() && (16..=128).contains(&block)) || matches!(block, 48 | 256 | 512)
+        // 16/32/64/128 do contrato + 6/12/24/48 (blocos alinhados ao USB: 1/2/4/8 microquadros a 48 kHz) e 256/512 da campanha de latencia (o NAM aceita qualquer bloco; IR nao: continua 16..128)
+        (block.is_power_of_two() && (16..=128).contains(&block)) || matches!(block, 6 | 12 | 24 | 48 | 256 | 512)
     }
 
     fn set_param(&mut self, index: u32, value: f32) {

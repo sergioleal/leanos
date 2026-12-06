@@ -1,0 +1,10 @@
+lops-rig 1
+name "nam degraus: lite"
+sample_rate 48000
+block 64
+
+# Degrau D2a do autoconf (docs/AUTOCONFIG_PROPOSTA.md): so o NAM A2 lite (size=0), sem IR. O bloco vem do
+# autoconf (block=6, 1 microquadro a 48 kHz). O modelo vem de /rig/models (fora do git): o teste.sh o copia para ca.
+board "nam lite"
+  plugin com.leanos.nam model=models/mesa.nbn size=0
+end

@@ -272,3 +272,68 @@ fn small_blocks_match_direct_convolution() {
         assert!(worst < 1e-4 * peak, "sala, bloco {block}: erro {worst:e}");
     }
 }
+
+/// Blocos alinhados ao USB (6/12/24/48, `Hib`): caixa e sala batem com a convolucao direta (latencia zero), tambem com n
+/// VARIAVEL por chamada (1..=bloco, como o S2 do rig), e o resultado nao depende de como o sinal foi fatiado.
+#[test]
+fn usb_aligned_blocks_match_direct_convolution() {
+    let (bytes, h) = nbi(6000, 48000);
+    let x = guitar(48 * 150);
+    let want = direct(&h, &x);
+    let peak = want.iter().fold(1.0f64, |m, v| m.max(v.abs()));
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    for block in [6usize, 12, 24, 48] {
+        let mut p = m.instance(&HOST, 48000.0, block as u32).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(block).zip(out.chunks_exact_mut(block)) {
+            p.process(i, o).unwrap();
+        }
+        let worst = out.iter().zip(&want).fold(0.0f64, |m, (g, w)| m.max((*g as f64 - w).abs()));
+        assert!(worst < 1e-4 * peak, "caixa, bloco {block}: erro {worst:e} (pico {peak})");
+        // latencia zero: o 1o impulso sai na 1a amostra
+        let mut q = m.instance(&HOST, 48000.0, block as u32).unwrap();
+        q.load_asset(0, &bytes).unwrap();
+        let mut imp = vec![0.0f32; block];
+        imp[0] = 1.0;
+        let mut o = vec![0.0f32; block];
+        q.process(&imp, &mut o).unwrap();
+        assert!((o[0] - h[0]).abs() < 1e-6 && (o[1] - h[1]).abs() < 1e-6, "bloco {block}: latencia diferente de zero");
+    }
+    let e: f64 = h.iter().map(|&v| v as f64 * v as f64).sum();
+    let s = (1.0 / nam::fx::sqrt(e)) as f32;
+    let scaled: Vec<f32> = h.iter().map(|&v| v * s).collect();
+    let wet = direct(&scaled, &x);
+    for block in [6usize, 48] {
+        let mut p = m.instance(&HOST, 48000.0, block as u32).unwrap();
+        p.set_param(0, 1.0).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(block).zip(out.chunks_exact_mut(block)) {
+            p.process(i, o).unwrap();
+        }
+        let worst = out.iter().zip(x.iter().zip(&wet)).fold(0.0f64, |m, (g, (xi, w))| m.max((*g as f64 - (*xi as f64 + w)).abs()));
+        assert!(worst < 1e-4 * peak, "sala, bloco {block}: erro {worst:e}");
+    }
+    // n variavel por chamada PELO HOST (sem FLAG_BLOCK_IS_ARG, gestora 2026-12-06 09:24; S2 do rig): mesmo resultado bit a bit
+    for max in [6usize, 12, 24, 48] {
+        let mut a = m.instance(&HOST, 48000.0, max as u32).unwrap();
+        a.load_asset(0, &bytes).unwrap();
+        let mut b = m.instance(&HOST, 48000.0, max as u32).unwrap();
+        b.load_asset(0, &bytes).unwrap();
+        let mut oa = vec![0.0f32; x.len()];
+        let mut ob = vec![0.0f32; x.len()];
+        for (i, o) in x.chunks_exact(max).zip(oa.chunks_exact_mut(max)) {
+            a.process(i, o).unwrap();
+        }
+        let mut k = 0usize;
+        let mut r = 1usize;
+        while k < x.len() {
+            let n = (r % max + 1).min(x.len() - k);
+            b.process(&x[k..k + n], &mut ob[k..k + n]).unwrap();
+            k += n;
+            r = r.wrapping_mul(7).wrapping_add(3);
+        }
+        assert_eq!(bits(&oa), bits(&ob), "max_block {max}: n variavel por chamada muda a saida");
+    }
+}

@@ -6,10 +6,13 @@
 //!   norma L2 = 1; convolver nao uniforme);
 //! - parametro 1 `level` (dB): no modo 0 e o ganho da saida (0 dB = sem multiplicar); no modo 1 e
 //!   "quanto de sala sobre o som seco";
-//! - bloco escolhido na criacao (16, 32, 64 ou 128 amostras; `FLAG_BLOCK_IS_ARG`). Com 64 a caixa usa o convolver
+//! - bloco escolhido na criacao (16, 32, 64 ou 128 amostras; sem `FLAG_BLOCK_IS_ARG` desde 2026-12-06: n variavel so no `Hib`). Com 64 a caixa usa o convolver
 //!   uniforme (resultado identico ao do codigo antigo); com os outros tamanhos, caixa e sala usam o nao uniforme
 //!   (cabeca de 16 blocos, etapas de 4 e 16 blocos), que tem latencia zero em qualquer bloco. Sem IR a saida e o
 //!   proprio sinal.
+//! - blocos ALINHADOS AO USB (6, 12, 24, 48 amostras = 1/2/4/8 microquadros a 48 kHz; decisao do usuario 2026-12-06): `Hib`,
+//!   cabeca DIRETA de 16 taps + cauda (taps 16..) num convolver nao uniforme de bloco 16 alimentado por um FIFO de 16 amostras.
+//!   O atraso de 16 do FIFO e exatamente o deslocamento da cauda: a saida e a convolucao inteira, latencia ZERO, qualquer n.
 #![no_std]
 
 extern crate alloc;
@@ -23,7 +26,7 @@ static PARAMS: [ParamDesc; 2] = [
     ParamDesc::new(c"level", c"dB", -60.0, 24.0, 0.0),
 ];
 static ASSETS: [AssetDesc; 1] = [AssetDesc::new(c"ir", c"nbi")];
-static DESC: PluginDesc = PluginDesc::new(c"com.leanos.ir", c"Convolucao de IR", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0).block_from_create();
+static DESC: PluginDesc = PluginDesc::new(c"com.leanos.ir", c"Convolucao de IR", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0);
 
 enum Conv {
     None,
@@ -31,6 +34,75 @@ enum Conv {
     /// Caixa em bloco diferente de 64: convolucao nao uniforme, sem normalizar.
     CabLong(LongConvolver),
     Room(LongConvolver),
+    /// Bloco alinhado ao USB (nao potencia de 2): cabeca direta + cauda com FIFO (caixa e sala).
+    Hib(Hib),
+}
+
+/// Bloco interno da cauda (potencia de 2, >= 4): tambem o numero de taps da cabeca direta.
+const HIB_B: usize = 16;
+
+/// Convolucao de latencia zero para qualquer n por chamada: y = cabeca (taps 0..B, direta, por amostra) + cauda (taps B.., em
+/// blocos de B pelo `LongConvolver`). A cauda processa o bloco j de entrada quando ele fecha e a saida vale para o bloco j+1: o
+/// atraso de B e o deslocamento dos taps da cauda, entao nada atrasa (docs/AUTOCONFIG_PROPOSTA.md, degraus D2c/D3).
+pub struct Hib {
+    head: Vec<f32>,
+    dl: Vec<f32>,
+    dpos: usize,
+    tail: Option<LongConvolver>,
+    fin: Vec<f32>,
+    tout: Vec<f32>,
+    tnew: Vec<f32>,
+    pos: usize,
+}
+
+impl Hib {
+    pub fn new(ir: &[f32]) -> Hib {
+        let b = HIB_B;
+        let tail = if ir.len() > b { Some(LongConvolver::new(&ir[b..], b)) } else { None };
+        Hib { head: ir[..b.min(ir.len())].to_vec(), dl: alloc::vec![0.0; b], dpos: 0, tail, fin: alloc::vec![0.0; b], tout: alloc::vec![0.0; b], tnew: alloc::vec![0.0; b], pos: 0 }
+    }
+
+    pub fn reset(&mut self) {
+        self.dl.fill(0.0);
+        self.fin.fill(0.0);
+        self.tout.fill(0.0);
+        self.tnew.fill(0.0);
+        self.dpos = 0;
+        self.pos = 0;
+        if let Some(t) = &mut self.tail {
+            t.reset();
+        }
+    }
+
+    pub fn memory_bytes(&self) -> usize {
+        4 * (self.head.len() + self.dl.len() + 3 * HIB_B) + self.tail.as_ref().map_or(0, |t| t.memory_bytes())
+    }
+
+    pub fn process(&mut self, input: &[f32], output: &mut [f32]) {
+        let b = HIB_B;
+        for (x, o) in input.iter().zip(output.iter_mut()) {
+            // linha de atraso circular: dl[dpos] = amostra mais nova
+            self.dl[self.dpos] = *x;
+            let mut acc = 0.0f32;
+            let mut j = self.dpos;
+            for &h in &self.head {
+                acc += h * self.dl[j];
+                j = if j == 0 { b - 1 } else { j - 1 };
+            }
+            self.dpos = (self.dpos + 1) % b;
+            acc += self.tout[self.pos];
+            self.fin[self.pos] = *x;
+            self.pos += 1;
+            if self.pos == b {
+                if let Some(t) = &mut self.tail {
+                    t.process_block(&self.fin, &mut self.tnew);
+                    core::mem::swap(&mut self.tout, &mut self.tnew);
+                }
+                self.pos = 0;
+            }
+            *o = acc;
+        }
+    }
 }
 
 pub struct IrPlugin {
@@ -51,12 +123,15 @@ impl IrPlugin {
             self.conv = Conv::None;
             return;
         }
+        let alinhado = !self.block.is_power_of_two();
         self.conv = if self.mode >= 0.5 {
             // Sala: norma L2 = 1 (como a `Chain` do host fazia), para que `level` valha como mix.
             let e: f64 = self.ir.iter().map(|&v| v as f64 * v as f64).sum();
             let s = if e > 0.0 { (1.0 / nam::fx::sqrt(e)) as f32 } else { 1.0 };
             let scaled: Vec<f32> = self.ir.iter().map(|&v| v * s).collect();
-            Conv::Room(LongConvolver::new(&scaled, self.block))
+            if alinhado { Conv::Hib(Hib::new(&scaled)) } else { Conv::Room(LongConvolver::new(&scaled, self.block)) }
+        } else if alinhado {
+            Conv::Hib(Hib::new(&self.ir))
         } else if self.block == 64 {
             Conv::Cab(Convolver::new(&self.ir, 64))
         } else {
@@ -84,7 +159,8 @@ impl Plugin for IrPlugin {
     }
 
     fn supports_block(block: u32) -> bool {
-        block.is_power_of_two() && (16..=128).contains(&block)
+        // 16..128 potencia de 2 (convolvers) + 6/12/24/48 alinhados ao USB (`Hib`, latencia zero)
+        (block.is_power_of_two() && (16..=128).contains(&block)) || matches!(block, 6 | 12 | 24 | 48)
     }
 
     fn set_param(&mut self, index: u32, value: f32) {
@@ -125,11 +201,19 @@ impl Plugin for IrPlugin {
         match &mut self.conv {
             Conv::Cab(c) => c.reset(),
             Conv::CabLong(c) | Conv::Room(c) => c.reset(),
+            Conv::Hib(h) => h.reset(),
             Conv::None => {}
         }
     }
 
     fn process(&mut self, input: &[f32], output: &mut [f32]) {
+        // Sem FLAG_BLOCK_IS_ARG o host aceita n <= max_block. So o `Hib` (blocos alinhados ao USB) aceita n variavel; os convolvers
+        // de potencia de 2 exigem o bloco exato: n diferente sai em SILENCIO (nunca panico no laco de audio; o rig so usa n variavel
+        // com bloco alinhado).
+        if input.len() != self.block && !matches!(self.conv, Conv::Hib(_) | Conv::None) {
+            output.fill(0.0);
+            return;
+        }
         match &mut self.conv {
             Conv::None => output.copy_from_slice(input),
             Conv::Cab(_) | Conv::CabLong(_) => {
@@ -150,6 +234,22 @@ impl Plugin for IrPlugin {
                     *o = *x + m * w;
                 }
             }
+            Conv::Hib(h) => {
+                let n = input.len();
+                if self.mode >= 0.5 {
+                    h.process(input, &mut self.wet[..n]);
+                    let m = self.level;
+                    for ((o, x), w) in output.iter_mut().zip(input).zip(&self.wet[..n]) {
+                        *o = *x + m * w;
+                    }
+                } else {
+                    h.process(input, output);
+                    if self.level_db != 0.0 {
+                        let g = self.level;
+                        output.iter_mut().for_each(|v| *v *= g);
+                    }
+                }
+            }
         }
     }
 
@@ -159,6 +259,7 @@ impl Plugin for IrPlugin {
             + match &self.conv {
                 Conv::Cab(c) => c.memory_bytes(),
                 Conv::CabLong(c) | Conv::Room(c) => c.memory_bytes(),
+                Conv::Hib(h) => h.memory_bytes(),
                 Conv::None => 0,
             }
     }

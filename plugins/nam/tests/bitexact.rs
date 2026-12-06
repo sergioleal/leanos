@@ -37,13 +37,14 @@ fn guitar(n: usize) -> Vec<f32> {
 fn descriptor_and_asset_errors() {
     let m = unsafe { Module::from_table(&TABLE) }.unwrap();
     assert_eq!(m.desc.id, "com.leanos.nam");
-    assert_eq!((m.desc.block, m.desc.block_is_arg, m.desc.latency), (0, true, 0), "bloco escolhido na criacao");
+    // sem FLAG_BLOCK_IS_ARG (S2 do rig, gestora 2026-12-06 09:24): o host aceita qualquer n <= max_block por chamada
+    assert_eq!((m.desc.block, m.desc.block_is_arg, m.desc.latency), (0, false, 0), "bloco variavel ate o max_block");
     assert_eq!(m.desc.params[0].name, "size");
     assert_eq!((m.desc.assets[0].name.as_str(), m.desc.assets[0].ext.as_str()), ("model", "nbn"));
-    for ok in [16u32, 32, 64, 128] {
+    for ok in [6u32, 12, 16, 24, 32, 48, 64, 128] {
         assert!(m.instance(&HOST, 48000.0, ok).is_ok(), "bloco {ok}");
     }
-    for bad in [8u32, 24, 100, 256] {
+    for bad in [8u32, 20, 100] {
         assert!(matches!(m.instance(&HOST, 48000.0, bad), Err(Error::CreateFailed)), "bloco {bad}");
     }
     let mut p = m.instance(&HOST, 48000.0, 64).unwrap();
@@ -88,7 +89,7 @@ fn plugin_output_is_bit_identical_to_the_engine_called_directly() {
     assert!(b.iter().any(|v| *v != 0.0));
 }
 
-/// Qualquer tamanho de bloco da a MESMA saida (e o motor e streaming): 16, 32 e 128 contra 64.
+/// Qualquer tamanho de bloco da a MESMA saida (e o motor e streaming): 6, 12, 16, 24, 32, 48 e 128 contra 64 (os blocos 6/12/24/48 sao os alinhados ao USB).
 #[test]
 fn output_is_identical_for_every_block_size() {
     let Some(bytes) = model_bytes() else {
@@ -108,9 +109,76 @@ fn output_is_identical_for_every_block_size() {
         out
     };
     let ref64 = run(64);
-    for block in [16usize, 32, 128] {
+    for block in [6usize, 12, 16, 24, 32, 48, 128] {
         let got = run(block);
         let bad = got.iter().zip(&ref64).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
         assert_eq!(bad, 0, "bloco {block}: {bad} amostras diferentes do bloco 64");
+    }
+}
+
+/// n VARIAVEL por chamada (1..=max_block, como o S2 do rig com `cadeia=pacote`) pelo host: saida bit a bit igual a do bloco 64.
+#[test]
+fn variable_n_per_call_is_bit_identical() {
+    let Some(bytes) = model_bytes() else {
+        eprintln!("(sem models/nam/*.nbn: teste pulado)");
+        return;
+    };
+    let model = Model::parse(&bytes).unwrap();
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let x = guitar(64 * 300);
+    let mut r = m.instance(&HOST, model.sample_rate as f32, 64).unwrap();
+    r.load_asset(0, &bytes).unwrap();
+    let mut want = vec![0.0f32; x.len()];
+    for (i, o) in x.chunks_exact(64).zip(want.chunks_exact_mut(64)) {
+        r.process(i, o).unwrap();
+    }
+    for max in [6usize, 12, 24, 48] {
+        let mut p = m.instance(&HOST, model.sample_rate as f32, max as u32).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let mut out = vec![0.0f32; x.len()];
+        let (mut k, mut s) = (0usize, 1usize);
+        while k < x.len() {
+            let n = (s % max + 1).min(x.len() - k);
+            p.process(&x[k..k + n], &mut out[k..k + n]).unwrap();
+            k += n;
+            s = s.wrapping_mul(7).wrapping_add(3);
+        }
+        let bad = out.iter().zip(&want).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        assert_eq!(bad, 0, "max_block {max} com n variavel: {bad} amostras diferentes do bloco 64");
+        assert!(p.process(&x[..max + 1], &mut out[..max + 1]).is_err(), "n > max_block tem de ser recusado");
+    }
+}
+
+/// Blocos aceitos: os alinhados ao USB (6, 12, 24, 48) e os de sempre; um bloco fora da lista (7) e recusado na criacao.
+#[test]
+fn accepts_usb_aligned_blocks_and_refuses_others() {
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    for block in [6u32, 12, 16, 24, 32, 48, 64, 128] {
+        assert!(m.instance(&HOST, 48000.0, block).is_ok(), "bloco {block} deveria ser aceito");
+    }
+    for block in [1u32, 5, 7, 13, 20, 96] {
+        assert!(m.instance(&HOST, 48000.0, block).is_err(), "bloco {block} deveria ser recusado");
+    }
+}
+
+/// A recusa de modelo com taxa diferente da do host continua valendo em qualquer bloco (o NAM e treinado a taxa fixa).
+#[test]
+fn model_with_other_sample_rate_is_still_refused() {
+    let Some(mut bytes) = model_bytes() else {
+        eprintln!("(sem models/nam/*.nbn: teste pulado)");
+        return;
+    };
+    let model = Model::parse(&bytes).unwrap();
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    for block in [6u32, 24, 48, 64] {
+        let mut p = m.instance(&HOST, model.sample_rate as f32, block).unwrap();
+        assert!(p.load_asset(0, &bytes).is_ok(), "bloco {block}: o modelo da taxa certa carrega");
+    }
+    // taxa do modelo trocada (u32 no deslocamento 8 do .nbn) para o dobro: o host a 48 kHz recusa
+    let dobro = (model.sample_rate * 2).to_le_bytes();
+    bytes[8..12].copy_from_slice(&dobro);
+    for block in [6u32, 12, 24, 48, 64] {
+        let mut p = m.instance(&HOST, model.sample_rate as f32, block).unwrap();
+        assert_eq!(p.load_asset(0, &bytes), Err(Error::Asset(lops::AssetError::BadData as i32)), "bloco {block}");
     }
 }

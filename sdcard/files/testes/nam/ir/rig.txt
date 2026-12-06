@@ -1,0 +1,10 @@
+lops-rig 1
+name "nam degraus: ir"
+sample_rate 48000
+block 64
+
+# Degrau D2c do autoconf (docs/AUTOCONFIG_PROPOSTA.md): so a IR de caixa (modo 0; /mesa412.nbi da biblioteca pessoal, ou /rig/ir/cab.nbi se faltar), em bloco alinhado ao USB (o plugin ir usa a
+# cabeca direta de 16 taps + cauda com FIFO: latencia zero). A IR vem de /rig/ir (fora do git): o teste.sh a copia para ca.
+board "ir caixa"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

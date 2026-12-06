@@ -1,0 +1,11 @@
+lops-rig 1
+name "nam degraus: nam + ir"
+sample_rate 48000
+block 64
+
+# Degrau D3 do autoconf (docs/AUTOCONFIG_PROPOSTA.md): NAM A2 Full + IR de caixa, em bloco alinhado ao USB. Modelo e IR vem de /rig
+# (fora do git): o teste.sh os copia para ca.
+board "nam full + ir"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

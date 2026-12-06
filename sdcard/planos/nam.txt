@@ -1,0 +1,9 @@
+# Plano do 1o pacote de NAM (sd-stage -Plano nam; gestora 2026-12-06 09:08; docs/AUTOCONFIG_PROPOSTA.md). Este arquivo vira
+# /testes/lista.txt: < 1024 bytes. Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot).
+# semente: checks do pacote-semente (~2 s). plugins_custo_bloco: custo por bloco 6..64 (<5 min, inscenity 45d8331). nam: degraus D0..D3, S1/S2 pareados (~60 min).
+# carga_real_b6 (~7 min) e plugins_custo_alt_b6 (<1 min): inscenity 122de57, block=6.
+semente limite=60
+nam limite=14400
+plugins_custo_bloco limite=900
+carga_real_b6 limite=1800
+plugins_custo_alt_b6 limite=300

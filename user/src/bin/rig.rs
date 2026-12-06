@@ -147,7 +147,22 @@ fn zera_dist(h: &[core::sync::atomic::AtomicU64; 64]) {
 }
 /// So com `cadeia=vazia|ganho`: os plugins da cadeia do pacote ainda sao de bloco fixo (itens 7/13 adiados), entao fora disso o S2 nao liga.
 fn bloco_var() -> bool {
-    BLOCO.load(Ordering::Relaxed) == 1 && CADEIA.load(Ordering::Relaxed) != 0
+    BLOCO.load(Ordering::Relaxed) == 1 && s2_possivel()
+}
+/// O S2 (bloco variavel) e possivel: cadeia vazia/ganho, ou `cadeia=pacote` sem plugin de bloco fixo (FLAG_BLOCK_IS_ARG ou bloco
+/// declarado: o host recusa n != bloco, ex. nam e ir hoje). Senao o passo pedido como S2 roda fixo e sai rotulado `bloco s2na`.
+fn s2_possivel() -> bool {
+    CADEIA.load(Ordering::Relaxed) != 0 || (VAR_PACOTE.load(Ordering::Relaxed) && !FIXO_NA_CADEIA.load(Ordering::Relaxed))
+}
+/// Algum plugin montado exige bloco exato (ver `s2_possivel`).
+static FIXO_NA_CADEIA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// `cadeia=pacote` (degraus da cadeia do autoconf, docs/AUTOCONFIG_PROPOSTA.md): o S2 (bloco variavel) liga TAMBEM com a cadeia do
+/// pacote (plugins de verdade). Cada chamada da cadeia leva o que chegou, ate `blk()` quadros (o max_block com que os plugins foram
+/// criados; o ABI do LOPS aceita n <= max_block). Plugin que exige bloco exato recusa o bloco (Instance::process da erro).
+static VAR_PACOTE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// `pacote=<pasta>` no `rig vivo`: carrega o pacote dessa pasta (no lugar de `passa`, /pb ou /rig).
+fn pacote_de(extra: &[String]) -> Option<String> {
+    extra.iter().find_map(|a| a.strip_prefix("pacote=")).filter(|d| ulib::fs::stat(&join(d, "rig.txt")).is_some()).map(String::from)
 }
 /// Capacidade dos buffers do laco (quadros): o maior entre o bloco fixo e o maior bloco variavel.
 fn cap() -> usize {
@@ -242,22 +257,24 @@ impl BoardRt {
             }
             _ => {}
         }
-        self.a.copy_from_slice(input);
-        self.in_gain.process(&mut self.a);
+        // n quadros (S1: sempre blk(); S2 com `cadeia=pacote`: 1..=blk())
+        let n = input.len().min(self.a.len());
+        self.a[..n].copy_from_slice(&input[..n]);
+        self.in_gain.process(&mut self.a[..n]);
         if let Some(g) = &mut self.gate {
-            g.process(&mut self.a);
+            g.process(&mut self.a[..n]);
         }
         for s in &mut self.stages {
             match s {
                 Rt::Plug(p, _) => {
-                    p.process(&self.a, &mut self.b).unwrap();
+                    p.process(&self.a[..n], &mut self.b[..n]).unwrap();
                     core::mem::swap(&mut self.a, &mut self.b);
                 }
-                Rt::Eq(e) => e.process(&mut self.a),
+                Rt::Eq(e) => e.process(&mut self.a[..n]),
             }
         }
-        self.volume.process(&mut self.a);
-        out.copy_from_slice(&self.a);
+        self.volume.process(&mut self.a[..n]);
+        out[..n].copy_from_slice(&self.a[..n]);
     }
 
     fn reset(&mut self) {
@@ -295,6 +312,9 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
                 let mi = mods.get(pkg, dir, &p.id).map_err(|e| format!("linha {}: {e}", p.line))?;
                 let m = &mods.list[mi].1;
                 let mut inst = m.instance(&HOST, RATE, blk() as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia ({e:?})", p.line, p.id))?;
+                if m.desc.block != 0 || m.desc.block_is_arg {
+                    FIXO_NA_CADEIA.store(true, Ordering::Relaxed);
+                }
                 // parametros primeiro, assets depois
                 for (k, v) in &p.args {
                     if let Some(i) = m.desc.params.iter().position(|d| &d.name == k) {
@@ -1238,7 +1258,8 @@ impl Rig {
         let var = bloco_var();
         let minimo = if var { 1 } else { blk() };
         while self.inq.len() >= minimo {
-            let n = if var { self.inq.len().min(VMAX) } else { blk() };
+            // S2 com a cadeia do pacote: no maximo `blk()` por chamada (max_block dos plugins); com cadeia vazia/ganho, ate VMAX
+            let n = if var { self.inq.len().min(if CADEIA.load(Ordering::Relaxed) == 0 { blk() } else { VMAX }) } else { blk() };
             let (t3, p0) = (ticks(), self.ig.processados);
             BL_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
             // bloco de entrada no buffer pre-alocado (o drain de um Vec nao aloca: so desloca o resto)
@@ -3298,7 +3319,7 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let tag = if !ab && bm == 0 && atr_txt.is_empty() {
             String::new()
         } else {
-            format!(" bloco {}{}{atr_txt}", if bm == 1 { "var" } else { "fixo" }, if aq { " aquecimento".to_string() } else if par > 0 { format!(" par {par}") } else { String::new() })
+            format!(" bloco {}{}{atr_txt}", if bm == 1 && s2_possivel() { "var" } else if bm == 1 { "s2na" } else { "fixo" }, if aq { " aquecimento".to_string() } else if par > 0 { format!(" par {par}") } else { String::new() })
         };
         zera_dist(&BL_HIST);
         zera_dist(&RD_HIST);
@@ -3848,7 +3869,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     }
     // `passa`: pacote de passa-direto (so ganho e volume; sem NAM nem IR) para medir apenas o round trip
     // `pb`: toca o pacote gerado pelo PluginBoard em /pb (modo LOPS), com NAM e IR de verdade
-    let dir = if extra.iter().any(|a| a == "passa") && ulib::fs::stat("/testes/rig/passa/rig.txt").is_some() {
+    let dir = if let Some(d) = pacote_de(extra) {
+        d
+    } else if extra.iter().any(|a| a == "passa") && ulib::fs::stat("/testes/rig/passa/rig.txt").is_some() {
         String::from("/testes/rig/passa")
     } else if extra.iter().any(|a| a == "pb") && ulib::fs::stat("/pb/rig.txt").is_some() {
         String::from("/pb")
@@ -5700,6 +5723,7 @@ fn main() {
             BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {
             CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
+            VAR_PACOTE.store(v == "pacote", Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("atraso_por=") {
             ATRASO_PROP.store(v == "quadro", Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("crit=") {

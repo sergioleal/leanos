@@ -277,3 +277,26 @@ Cada regra é gravada no relatório com os números que a decidiram.
   - contadores de pacote IN/OUT e de quadros por pacote, mais overruns: **pré-requisito da decisão sem humano**;
   - a config lida no boot pelo kernel normal.
 - Se o usuário não liberar o Core, o AutoConfig roda com a limitação declarada no relatório. Nesse caso a confiança fica no máximo "média", e o motivo é escrito.
+
+### Pacote dos degraus (branch pacote-nam, 2026-12-06 09:30)
+
+- **rig:**
+  - `cadeia=pacote` liga o S2 (bloco variável) com os plugins do pacote, até `blk()` quadros por chamada;
+  - `pacote=<pasta>` escolhe o pacote no `rig vivo`;
+  - plugin de bloco fixo na cadeia faz o passo de S2 sair `bloco s2na`, que o autoconf descarta.
+- **Plugins `nam` e `ir`:** saiu o `FLAG_BLOCK_IS_ARG` (decisão da gestora 09:24) e o host aceita n ≤ max_block por chamada.
+  - O NAM com n variável é bit a bit igual ao bloco 64 (teste `variable_n_per_call_is_bit_identical`).
+  - O IR aceita 6/12/24/48 com o `Hib`: cabeça direta de 16 taps mais a cauda num `LongConvolver` de bloco 16 com FIFO.
+    Latência zero e n variável bit a bit igual ao fixo (teste `usb_aligned_blocks_match_direct_convolution`). Em bloco
+    potência de 2, n diferente do bloco sai em silêncio.
+- **autoconf `degraus=`:** D0 vazia, D1 ganho, D2a NAM Lite, D2b NAM Full, D2c IR de caixa, D3 NAM Full + IR.
+  - 8 rodadas com a ordem dos degraus sorteada; S1 N=1mf (bloco 6) e S2 pareados; cargas 0 e 62,5 µs/mf.
+  - Saídas: `degraus.txt`, `degraus.csv` (formato do Lab + `degrau`, `custo_p99_9_us`, `custo_max_us`) e `resumo.txt`
+    (pareado S2−S1, degrau − D0 na mesma rodada, custo da cadeia por bloco).
+- **Sessões e plano:**
+  - `testes/nam` com os pacotes `lite`, `full`, `ir` e `namir`; o modelo e a IR vêm de /rig e ficam só no cartão local;
+  - plano `nam`: semente, `plugins_custo_bloco` (inscenity 45d8331) e nam (~65 min).
+- **H-ir6 (o IR cabe no bloco 6):**
+  - sustenta: cabeça de 16 MAC por amostra mais uma FFT de 32 a cada 16 amostras;
+  - refutaria: custo P99,9 do D2c acima de 60 µs, ou violação do microquadro;
+  - teste: o próprio degrau.
