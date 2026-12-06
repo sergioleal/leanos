@@ -1553,14 +1553,51 @@ O `plugins_custo` rodou com `config` a 48000 Hz também neste pacote de 96 kHz (
 
 12 casos medidos, RESULTADO plugins_custo OK 12/12. Critério do octave (pré-registrado, 2026-12-05): pior bloco > 50 % do orçamento OU qualquer bloco > 100 % = FALHA; pior octave nesta rodada: 48.6 % do bloco. Tuner ligado: média 55,6 µs, pior 64,2 µs (4,8 % do bloco).
 
+## #0200: AutoConfig a 192 kHz (colheita 20261205-185735, commit d0df947; só dado medido no LeanOS) — acrescentado em 2026-12-06
+
+**Errata:** o comparativo publicado antes dizia que o autoconf não rodou a 192 kHz. Rodou: o `autoconf` do #0200 mediu a 192 kHz (`RESULTADO autoconf OK 20/20`, `real_taxa 192000 Hz`). Esta seção traz esses números; o comparativo abaixo foi refeito.
+
+**Régua:** 192 kHz, N = 24 amostras por microquadro, cadeia vazia (degrau D0), Pi 500 + Quantum ES 2, 1 rodada do `autoconf` com 94 passos de 30 s (147 cliques por passo), `percentil_def` = posto mais próximo (igual ao rig; p99 por passo exploratório). Esta colheita não tem `patamares.txt`: o campo `integro` é CALCULADO do `cenarios.csv` (perdas 0, underruns 0, sequência OK, bit a bit OK; sem os contadores de erro IN/OUT do kernel) e o passo é a ordem dentro da medida. Dados: chave `autoconf192_0200` (aditiva).
+
+### Piso e carga de operação por candidato (medido; µs/mf)
+
+| candidato | guarda (µs) | piso: cadeia p50 (µs) | carga de operação (µs/mf) | base da carga | recuperação |
+|---|---|---|---|---|---|
+| S2 (bloco variavel) | 0 | 1500 | 114.95 | agregacao | nao medida |
+| S1 N=1mf | 0 | 1624 | 71.85 | agregacao | recupera |
+
+### p50 e p99 exploratório por candidato (guarda 0 µs; só passos íntegros pelo critério calculado)
+
+| candidato | carga (µs/mf) | passos (N) | p50 (µs) | p99 exploratório (µs) |
+|---|---|---|---|---|
+| s2 | 0 | 7 | 1125–1625 | 1251–1751 |
+| s2 | 114,95 | 21 | 1250–1500 | 1375–1626 |
+| s1n1 | 0 | 6 | 1499–1624 | 1501–1626 |
+| s1n1 | 71,85 | 15 | 1250–1624 | 1375–1626 |
+
+Passos íntegros (critério calculado): 92 de 94; FALHA: s1n1 123.7 µs/mf (27446 perdas, p50 9376 µs); s2 124 µs/mf (4567 perdas, p50 12001 µs).
+
+Sugerido (medido pelo autoconf): S2 (bloco variavel) com guarda 0 us; carga de operacao 114.95 us/mf (92% do microquadro, fronteira de agregacao - margem 6.25); p99 agrupado da cadeia 1501 us (exploratorio) com 2205 cliques em 5 aberturas a 192000 Hz; sensivel a abertura: sim (2 patamares). Confiança: baixa (nao medida: recuperabilidade).
+
+### Camadas — medida
+
+- Camada 1: nao medido (parcial): 124 us/mf invalido sim; carga 0 integra depois sim; S1 N=4mf recusado pela recuperabilidade N/A (nao medida: o controle negativo (125.00 us/mf) nao perdeu nada)
+- Camada 2: nao medido (nenhuma busca desta taxa em outro boot ainda; esta ficou registrada)
+- Camada 3: FALHA: 6 passos de 6; integros sim; p50 [1375, 1500, 1500, 1250, 1500, 1500] us na faixa 1375..1500 us +-67: NAO; p99 1625 us (confirmacao 1501): sim
+- Camada 4: parcial (media (contadores de erro IN/OUT do kernel em 94 passos; integridade: faltando so informativo (H1 pendente)))
+- Camada 5: nao medido (proxima etapa)
+
+Camada 3 FALHA: p50 das aberturas reservadas [1375, 1500, 1500, 1250, 1500, 1500] µs fora da faixa 1375–1500 µs ± 67 µs. Hipótese H (a 192 kHz o p50 entre aberturas varia mais que a faixa pré-registrada): sustenta: 6 aberturas com 4 valores distintos em 250 µs; refutaria: aberturas repetidas com faixa estreita; teste: varredura de aberturas com ≥ 3 boots.
+
 ## Comparativo por taxa: 48 / 96 / 192 kHz na mesma tabela (autoconf × aberturas do rig)
 
 Só dado já publicado neste consolidado/JSON; **o método muda por linha** e as linhas de métodos diferentes NÃO são comparáveis entre si. Unidades em µs; guarda 0 µs; `percentil_def` = posto mais próximo.
 
 | taxa (Hz) | método | N (amostras/mf) | unidade (N) | S2 p50, carga 0 (µs) | S1 N=1mf p50, carga 0 (µs) | S2 p50, carga de operação (µs) | S1 N=1mf p50, carga de operação (µs) | p50 mediano (µs) | pacote(s) |
 |---|---|---|---|---|---|---|---|---|---|
-| 48000 | autoconf (1 rodada, passos de 30 s) | 6 | passos íntegros (carga 0: S2 6, S1 6) | 1749–1750 | 1750–1875 | 1750–1875 | 1874–2000 | — | #201 |
-| 96000 | autoconf (1 rodada, passos de 30 s) | 12 | passos íntegros (carga 0: S2 7, S1 6) | 1500–1624 | 1375–1625 | 1500–1750 | 1500–1750 | — | #202 |
+| 48000 | autoconf (1 rodada, passos de 30 s) | 6 | passos íntegros (carga 0: S2 6, S1 6) | 1749–1750 | 1750–1875 | 1750–1875 (a 116.75 µs/mf) | 1874–2000 (a 116.75 µs/mf) | — | #201 |
+| 96000 | autoconf (1 rodada, passos de 30 s) | 12 | passos íntegros (carga 0: S2 7, S1 6) | 1500–1624 | 1375–1625 | 1500–1750 (a 116.15 µs/mf) | 1500–1750 (a 116.15 µs/mf) | — | #202 |
+| 192000 | autoconf (1 rodada, passos de 30 s) | 24 | passos íntegros (carga 0: S2 7, S1 6) | 1125–1625 | 1499–1624 | 1250–1500 (a 114.95 µs/mf) | 1250–1624 (a 71.85 µs/mf) | — | #200 |
 | 48000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 6 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1750 (faixa 1624–2000) | #179 |
 | 96000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 12 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1500 (faixa 1375–1750) | #179 |
 | 192000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 24 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1375 (faixa 1125–1625) | #179 |

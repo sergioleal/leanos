@@ -1,6 +1,6 @@
 # Uso (na raiz do repo): python scripts/resultados-quantum.py  -- regenera docs/resultados_quantum.json (schema 1 do site) a partir de out/testes.
 # Gera docs/resultados_quantum.json no schema 1 da sessao Website a partir dos resultado.txt do rig (varredura).
-import re, json, io, sys
+import re, json, io, sys, os
 from collections import Counter
 def varre(base, pacote, commit, data, pastafmt, regs, repetidos):
     N = {48000: 6, 96000: 12, 192000: 24}
@@ -366,7 +366,17 @@ def autoconf48(base, pacote, commit, data, pasta, taxa_hz=48000, n=6):
     rel = io.open(f"{real}/relatorio.txt", encoding="utf-8", errors="replace").read()
     res = io.open(f"{base}/autoconf/resultado.txt", encoding="utf-8", errors="replace").read()
     cen = list(csv.DictReader(io.open(f"{real}/cenarios.csv", encoding="utf-8", errors="replace")))
-    pat = [l.split() for l in io.open(f"{real}/patamares.txt", encoding="utf-8", errors="replace").read().splitlines() if l.strip() and not l.startswith("#")]
+    sem_pat = not os.path.exists(f"{real}/patamares.txt")
+    if sem_pat:
+        # Colheita sem patamares.txt (autoconf do #0200, 192 kHz): passo = ordem dentro da medida; patamar = round(p50/125 us); integro CALCULADO do cenarios.csv
+        # (perdas 0, underruns 0, sequencia OK, bit a bit OK; sem os contadores de erro IN/OUT do kernel, que so o patamares.txt do autoconf novo traz).
+        cont, pat = {}, []
+        for c in cen:
+            m = int(c["medida"]); cont[m] = cont.get(m, 0) + 1
+            ok = c["perdas"] == "0" and c["underruns"] == "0" and c["sequencia"] == "OK" and c["bit_a_bit"] == "OK"
+            pat.append(["m%02d" % m, c["candidato"], c["rotulo"], str(cont[m]), c["guarda_us"], c["carga_us_mf"], c["cadeia_p50_us"], str(round(int(c["cadeia_p50_us"]) / 125)), "OK" if ok else "FALHA"])
+    else:
+        pat = [l.split() for l in io.open(f"{real}/patamares.txt", encoding="utf-8", errors="replace").read().splitlines() if l.strip() and not l.startswith("#")]
     assert len(cen) == len(pat) and all(len(x) == 9 for x in pat), (len(cen), len(pat))
     passos = []
     for c, q in zip(cen, pat):
@@ -396,17 +406,19 @@ def autoconf48(base, pacote, commit, data, pasta, taxa_hz=48000, n=6):
         cam = {int(m[1]): m[2].strip() for m in re.finditer(r"^camada (\d) \(.*?\): (.*)$", rel, re.M)}
     sug = g(r"^sugerido: (.*)$"); conf = g(r"^confianca: (.*)$")
     dur = re.search(r"tempo (\d+) min", rel)
+    extra = {"integro_origem": "calculado do cenarios.csv (perdas 0, underruns 0, sequencia OK, bit a bit OK; sem contadores de erro IN/OUT do kernel)", "patamares_origem": "calculado: round(p50 / 125 us); passo = ordem dentro da medida"} if sem_pat else {}
     return {
+        **extra,
         "pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "taxa_hz": taxa_hz, "n": n, "degrau": "D0 (cadeia vazia)",
         "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "percentil_def": "posto_mais_proximo (posto = ceil(n*p), sem interpolacao; igual ao rig)",
         "duracao_s": int(re.search(r"^duracao: (\d+) s", res, re.M)[1]) if re.search(r"^duracao: (\d+) s", res, re.M) else None,
         "passos": passos, "candidatos": cand, "fronteiras": fron, "recuperabilidade_fase3": recup,
         "camadas": {str(k): v for k, v in sorted(cam.items())},
         "sugerido": sug[1] if sug else None, "confianca": conf[1] if conf else None,
-        "rotulo": (("hipotese (1 rodada de 101 passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 2 (outro boot) e 5 (soak) nao medidas; "
+        "rotulo": (("hipotese (1 rodada de %d passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; integridade calculada do cenarios.csv, sem contadores de erro IN/OUT; camadas: ver campo camadas; os numeros descrevem esta taxa, nao outras)" % len(passos)) if sem_pat else (("hipotese (1 rodada de 101 passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 2 (outro boot) e 5 (soak) nao medidas; "
                     "recuperabilidade: nenhuma sobrecarga testada (125/127/130 us/mf) perdeu de verdade no S1 N=4mf, entao so ha limite inferior)") if taxa_hz == 48000 else
                    (f"hipotese (1 rodada de {len(passos)} passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 1 e 2 (outro boot) nao medidas e 5 (soak) nao medida; "
-                    "os numeros descrevem esta taxa, nao outras")),
+                    "os numeros descrevem esta taxa, nao outras"))),
     }
 
 
@@ -505,6 +517,8 @@ out = {
     # #0202 (colheita 20261206-084913, pacote #0202, commit ab6c14b = pacote-96k): AutoConfig a 96 kHz (N = 12 amostras por microquadro) e custo dos plugins (12 casos).
     # Nada herdado: so autoconf/real e plugins_custo desta colheita (higiene: 0 arquivos de resultado iguais a colheita anterior, p50 dos cliques = patamares.txt em todos os passos).
     "autoconf96_0202": autoconf48("out/testes/20261206-084913", 202, "ab6c14b", "2026-12-06", "out/testes/20261206-084913/autoconf/real", 96000, 12),
+    # #0200 (colheita 20261205-185735, pacote #0200, commit d0df947): o autoconf tambem rodou a 192 kHz (N = 24 amostras/mf), 94 passos; esta colheita nao tem patamares.txt (integro calculado do csv).
+    "autoconf192_0200": autoconf48("out/testes/20261205-185735", 200, "d0df947", "2026-12-05", "out/testes/20261205-185735/autoconf/real", 192000, 24),
     "plugins_pi_0202": plugins_pi("out/testes/20261206-084913", 202, "ab6c14b", "2026-12-06", "out/testes/20261206-084913/plugins_custo"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
