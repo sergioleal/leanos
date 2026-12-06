@@ -129,6 +129,9 @@ const RECUP_AMOSTRAS_FIM: usize = 5;
 /// parando na primeira que perde; nenhuma perdeu = "nao medida" com o motivo. #0200: a 123,70 us/mf (fila 755 us > 375 us) e no
 /// controle S1 N=4mf a 125,00 us/mf nada se perdeu e a recuperabilidade ficou nao medida.
 const RAMPA_SOBRECARGA: [f64; 3] = [125.0, 127.0, 130.0];
+/// Rampa do controle S1 N=4mf da camada 1 (ajuste do pre-registro, gestora 2026-12-06 06:24, ANTES de haver dado do 96 kHz): no
+/// #0201 (48 kHz) o controle nao perdeu a 125, 127 nem 130 us/mf e a camada 1 ficou parcial.
+const RAMPA_CONTROLE: [f64; 5] = [125.0, 127.0, 130.0, 140.0, 150.0];
 
 // ---- candidatos ----
 #[derive(Clone, Copy, PartialEq)]
@@ -251,7 +254,7 @@ impl Passo {
             "cliques {}, sem retorno {}, erros {}, underruns {}, perdas {}, sequencia {}, bit a bit {}, recusados {}, perdidos na entrada {}, a mais na saida {}, pacotes {}",
             self.cliques, self.sem_ret, self.erros, self.underruns, self.perdas, ok(self.seq_ok), ok(self.bit_ok), self.recusados, self.perd_ent,
             self.a_mais.map_or(String::from("N/A"), |v| v.to_string()),
-            self.pk.map_or(String::from("N/A"), |k| format!("IN erro {} missed {} overrun {} faltando {} ({}; so informativo, H1 pendente) OUT erro {} underrun {} pendentes {}",
+            self.pk.map_or(String::from("N/A"), |k| format!("IN erro {} missed {} overrun {} faltando {} ({}; so informativo, H1 sustentada no #0200: faltando 0 em 26/26 pelo MFINDEX; hipotese, nao confirmacao) OUT erro {} underrun {} pendentes {}",
                 k[0], k[1], k[2], k[3], if k[7] > 0 { format!("{:.1} ppm", k[3] as f64 * 1e6 / k[7] as f64) } else { String::from("ppm N/A") }, k[4], k[5], k[6]))
         )
     }
@@ -765,11 +768,11 @@ fn avalia_recup(ps: &[Passo], bloco_us: f64) -> (Option<bool>, String) {
 /// Recuperabilidade com a rampa pre-registrada: para cada sobrecarga candidata ([perda1] + RAMPA_SOBRECARGA acima dela) mede
 /// [0, sobrecarga, 0, 0, 0] numa abertura; a primeira em que a sobrecarga perde de verdade e avaliada por `avalia_recup`.
 /// Devolve (recupera, texto, sobrecarga usada). Nenhuma perdeu (ou sem tempo) = (None, motivo, None).
-fn recup_rampa(c: &mut Ctx, rot: &str, cand: &Cand, perda1: Option<f64>, seg: u64, traco: bool) -> (Option<bool>, String, Option<f64>) {
+fn recup_rampa(c: &mut Ctx, rot: &str, cand: &Cand, perda1: Option<f64>, rampa: &[f64], seg: u64, traco: bool) -> (Option<bool>, String, Option<f64>) {
     let bloco_us = cand.nmf as f64 * MF_US;
     let mut cargas: Vec<f64> = perda1.into_iter().collect();
     let base = perda1.unwrap_or(0.0);
-    cargas.extend(RAMPA_SOBRECARGA.iter().copied().filter(|&x| x > base + 1e-9));
+    cargas.extend(rampa.iter().copied().filter(|&x| x > base + 1e-9));
     let mut tentou: Vec<String> = Vec::new();
     for x in cargas {
         if duracao_medida(c, 5, seg) > c.resta_ms() {
@@ -1032,7 +1035,7 @@ fn main() {
             continue;
         }
         let snap = cand.clone();
-        let (r, t, sob) = recup_rampa(&mut c, &format!("recuperacao {}", snap.nome()), &snap, snap.perda1, seg3, true);
+        let (r, t, sob) = recup_rampa(&mut c, &format!("recuperacao {}", snap.nome()), &snap, snap.perda1, &RAMPA_SOBRECARGA, seg3, true);
         cand.sobrecarga = sob;
         cand.recupera = r;
         cand.recup_txt = t.lines().next().unwrap_or("").to_string();
@@ -1250,7 +1253,7 @@ fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>
     let ok0 = ps.get(1).map(|p| p.reprova_integ(bloco).is_empty());
     let mut n4 = Cand::novo(Modo::S1, 4);
     n4.guarda = base.guarda;
-    let (r4, t4, _) = recup_rampa(c, "validacao 1: controle S1 N=4mf", &n4, None, seg, false);
+    let (r4, t4, _) = recup_rampa(c, "validacao 1: controle S1 N=4mf", &n4, None, &RAMPA_CONTROLE, seg, false);
     let rec4 = r4.map(|x| !x);
     let v1 = ver(&[inval, ok0, rec4]);
     linhas.push(format!("camada 1 (controles, com {} guarda {} us): {v1}: 124 us/mf invalido {}; carga 0 integra depois {}; S1 N=4mf recusado pela recuperabilidade {} ({})",
@@ -1313,7 +1316,7 @@ fn validacao(c: &mut Ctx, k: Option<&Cand>, banda: Option<(i64, i64, Option<i64>
     let ci = conf_integ();
     let v4 = if ci.starts_with("alta") {
         format!("OK ({ci})")
-    } else if ci.contains("H1 pendente") {
+    } else if ci.contains("faltando so informativo") {
         format!("parcial ({ci})")
     } else {
         format!("nao medido ({ci})")
@@ -1332,7 +1335,7 @@ fn conf_integ() -> String {
     let (com, sem) = (PK_COM.load(Ordering::Relaxed), PK_SEM.load(Ordering::Relaxed));
     if com > 0 && sem == 0 {
         // nao sobe a "alta" enquanto o faltando for so informativo (gestora 2026-12-05 15:34)
-        format!("media (contadores de erro IN/OUT do kernel em {com} passos; integridade: faltando so informativo (H1 pendente))")
+        format!("media (contadores de erro IN/OUT do kernel em {com} passos; integridade: faltando so informativo (H1 sustentada no #0200: faltando 0 em 26/26 pelo MFINDEX; hipotese, nao confirmacao))")
     } else if com == 0 {
         format!("media (sem contadores por pacote: kernel sem a op 22; {sem} passos so pela integridade do rig)")
     } else {
