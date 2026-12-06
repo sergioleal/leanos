@@ -110,4 +110,6 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
   - sustenta: L−R de −1,4 dB no 44,1 kHz i16 estéreo;
   - refutaria: L−R abaixo de −20 dB em todos os estéreos;
   - teste: ouvir/medir a média contra uma via só. Duas instâncias do plugin `ir` (`--canal`) só se isso for decidido.
+  - **Decisão (gestora, 2026-12-06 10:17):** manter mono (média L/R) por enquanto. A decisão de duas vias só vai ao usuário
+    se o resultado do Pi justificar.
 - Os `.nbi` do Pi (`models\ir\irf01..17.nbi`, fora do git) são do `ir2nbi` atual (`--nbi`).
