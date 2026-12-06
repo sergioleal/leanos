@@ -427,15 +427,49 @@ def plugins_pi(base, pacote, commit, data, pasta):
     t = io.open(f"{base}/plugins_custo/resultado.txt", encoding="utf-8", errors="replace").read()
     cfg = re.search(r"^INFO config: N (\d+) blocos de (\d+) amostras, (\d+) Hz, orcamento (\d+) us por bloco", t, re.M)
     out = []
-    for m in re.finditer(r"^INFO plugin: (.*?): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)", t, re.M):
-        out.append({"plugin": m[1], "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "pior_us": float(m[5]), "pior_pct_do_bloco": float(m[6]),
-                    "blocos_acima_50pct": int(m[7]), "blocos_acima_100pct": int(m[8]), "n_blocos": int(m[9])})
+    for m in re.finditer(r"^INFO plugin: (.*?): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us,(?: p99,9 ([\d.]+) us,)? pior ([\d.]+) us \(([\d.]+)% do bloco\); blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)", t, re.M):
+        out.append({"plugin": m[1], "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), **({"p999_us": float(m[5])} if m[5] else {}), "pior_us": float(m[6]), "pior_pct_do_bloco": float(m[7]),
+                    "blocos_acima_50pct": int(m[8]), "blocos_acima_100pct": int(m[9]), "n_blocos": int(m[10])})
     ok = re.findall(r"^OK plugin: (.*)$", t, re.M)
     return {"pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "xhci": None, "n_blocos": int(cfg[1]), "amostras_por_bloco": int(cfg[2]),
             "taxa_hz": int(cfg[3]), "orcamento_us": int(cfg[4]), "plataforma": "Raspberry Pi 500 (rig sim no LeanOS)",
             "percentil_def": "posto_mais_proximo (igual ao rig)", "plugins": out, "verificacoes_ok": ok,
             "criterio_octave": "pior bloco > 50% do orcamento OU qualquer bloco > 100% = FALHA (pre-registrado 2026-12-05)",
             "resultado": t.splitlines()[0]}
+
+RE_CUSTO = r"^INFO (?:plugin|resamp|cadeia): (.*?): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us,(?: p99,9 ([\d.]+) us,)? pior ([\d.]+) us \(([\d.]+)% do bloco\); blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)"
+
+
+def _custos(t):
+    return [{"nome": m[1], "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "p999_us": float(m[5]) if m[5] else None, "pior_us": float(m[6]),
+             "pior_pct_do_bloco": float(m[7]), "blocos_acima_50pct": int(m[8]), "blocos_acima_100pct": int(m[9]), "n_blocos": int(m[10])} for m in re.finditer(RE_CUSTO, t, re.M)]
+
+
+def pacote_0203(base, pacote, commit, data):
+    """#0203: plugins_custo_alt (octavesp, tunerlite), carga_real (custo por processo + `rig lead` por carga) e resamp_pi; so o que a colheita mediu no Pi."""
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if __import__("os").path.exists(f"{base}/{rel}") else ""
+    alt = rd("plugins_custo_alt/resultado.txt")
+    comp = [{"plugin": m[1], "media_original_us": float(m[2]), "media_alternativo_us": float(m[3]), "pior_original_us": float(m[4]), "pior_alternativo_us": float(m[5]), "pct_do_pior_original": int(m[6])}
+            for m in re.finditer(r"^INFO comparativo plugin: (.*?): media original ([\d.]+) us, alternativo ([\d.]+) us; pior original ([\d.]+) us, alternativo ([\d.]+) us \((\d+)% do pior original\)", alt, re.M)]
+    cr = rd("carga_real/resultado.txt")
+    proc = {}
+    for m in re.finditer(r"^INFO (cadeia_c\w+|octave_c\w+): (INFO .*)$", cr, re.M):
+        c = _custos(m[2])
+        if c:
+            proc[m[1]] = c[0]
+    rl = re.compile(r"RESUMO lead ([\d.]+) tardio: mediana ([\d.]+) min ([\d.]+) max ([\d.]+) jitter ([\d.]+) ms, perdas (\d+)/(\d+), erros ([+-]?\d+), underruns ([+-]?\d+), gap_audio (\d+) us \(>5ms: (\d+), >20ms: (\d+)\), pico ([-\d.]+)\.\.([-\d.]+) dBFS")
+    nomes = {"c0": "0 processos (referencia)", "c1": "1 cadeia NAM Full+IR", "c2": "2 cadeias", "c3": "3 cadeias", "c4": "2 cadeias + octave +7 st"}
+    lead = {}
+    for c, nome in nomes.items():
+        L = [{"lead_us": float(m[1]) * 1000 if float(m[1]) < 10 else float(m[1]), "mediana_ms": float(m[2]), "jitter_ms": float(m[5]), "perdas": int(m[6]), "cliques": int(m[7]), "erros": int(m[8]), "underruns": int(m[9]),
+              "gap_audio_us": int(m[10]), "pausas_acima_5ms": int(m[11]), "pico_min_dbfs": float(m[13]), "pico_max_dbfs": float(m[14])} for m in rl.finditer(rd(f"carga_real/{c}/lead.txt"))]
+        lead[c] = {"carga": nome, "passos": L}
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)", "orcamento_bloco64_48k_us": 1333,
+            "plugins_custo_alt": {"resultado": alt.splitlines()[0] if alt else None, "alternativos": _custos(alt), "comparativo": comp},
+            "carga_real": {"resultado": cr.splitlines()[0] if cr else None, "processos": proc, "lead": lead,
+                           "nota": "o nivel de pico muda entre cargas (-34,9..-22,7 dBFS em 0 e 2 cadeias; -20,5 dBFS nas demais); a margem sobre o ruido acompanha o sinal de entrada"},
+            "resamp_pi": {"resultado": rd("resamp_pi/resultado.txt").splitlines()[0] if rd("resamp_pi/resultado.txt") else None, "casos": _custos(rd("resamp_pi/resultado.txt")),
+                          "nota": "so custo; o atraso do reamostrador nao foi medido neste pacote (1,44 ms q1 e 0,46 ms q0 sao do prototipo no PC)"}}
 
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
@@ -520,6 +554,9 @@ out = {
     # #0200 (colheita 20261205-185735, pacote #0200, commit d0df947): o autoconf tambem rodou a 192 kHz (N = 24 amostras/mf), 94 passos; esta colheita nao tem patamares.txt (integro calculado do csv).
     "autoconf192_0200": autoconf48("out/testes/20261205-185735", 200, "d0df947", "2026-12-05", "out/testes/20261205-185735/autoconf/real", 192000, 24),
     "plugins_pi_0202": plugins_pi("out/testes/20261206-084913", 202, "ab6c14b", "2026-12-06", "out/testes/20261206-084913/plugins_custo"),
+    # #0203 (colheita 20261206-092333, pacote #0203): plugins no Pi (12), variantes octavesp/tunerlite, carga real e reamostrador; so medido, nada herdado.
+    "plugins_pi_0203": plugins_pi("out/testes/20261206-092333", 203, "nao-registrado", "2026-12-06", "out/testes/20261206-092333/plugins_custo"),
+    "custo_pi_0203": pacote_0203("out/testes/20261206-092333", 203, "nao-registrado", "2026-12-06"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

@@ -1604,3 +1604,89 @@ Só dado já publicado neste consolidado/JSON; **o método muda por linha** e as
 
 Como ler (hipótese): as linhas de autoconf (48, 96 e 192 kHz) usam o mesmo método e podem ser lidas lado a lado; as linhas do rig dizem só onde cai o p50 por abertura, não S1 vs S2. Diferença entre taxas dentro do mesmo método tem 1 rodada e 1 boot por taxa (autoconf) ou aberturas de boots/pacotes diferentes (rig): não separa taxa de boot. Teste que decide: varredura de aberturas com ≥ 3 boots por taxa e S1/S2 na mesma abertura.
 
+## #0203: custo no Pi dos plugins, carga real e reamostrador (colheita 20261206-092333; só dado medido no LeanOS)
+
+
+Colheita `20261206-092333` (2026-12-06 12:05:19 | pacote #0203 | sessoes: semente sh plugins_custo plugins_custo_alt carga_real resamp_pi); só medido no LeanOS, N e configuração em cada tabela; hipóteses H1/H2 no fim.
+
+### Conclusão
+
+- Plugins (12, bloco de 64 amostras, 48 kHz, orçamento 1333 µs, N=6000): pior octave 48.6 % do bloco (limite pré-registrado 50 %); tuner 64.3 µs de pior bloco. Variantes: octavesp 111.7 µs (pior bloco, 8.4 % do bloco) e tunerlite 22.4 µs (1.7 % do bloco).
+- Carga real (cadeias NAM+IR em 3 núcleos enquanto a Quantum é medida): 45 passos de `rig lead` em 5 cargas, 0 perdas, 0 erros, 0 underruns e nenhuma pausa > 5 ms; jitter 0.11–0.12 ms em todas.
+- Reamostrador no Pi: média de 2,9 a 3,0 µs (qualidade 0) e 7,7 a 8,0 µs (qualidade 1) por bloco de 64 amostras da taxa alta, contra 23–63 µs projetados no QEMU; a qualidade 1 passa do limite pré-registrado de ~6 µs de média por reamostrador (8 cadeias a 192 kHz), a qualidade 0 não.
+
+### Custo por plugin no Pi (µs por bloco de 64 amostras; N=6000 blocos; 48 kHz)
+
+| plugin | média (µs) | pior bloco (µs) | pior (% de 1333 µs) | média #0202 (µs) | pior #0202 (µs) | Δ pior (µs) |
+|---|---|---|---|---|---|---|
+| gate (so) | 0.6 | 0.8 | 0.1 | 0.6 | 0.7 | 0.1 |
+| 1 eq | 0.4 | 0.6 | 0.0 | 0.5 | 0.7 | -0.1 |
+| gate + 3 eq | 1.5 | 2.8 | 0.2 | 1.6 | 2.0 | 0.8 |
+| octave -12 st | 11.3 | 648.0 | 48.6 | 11.3 | 647.1 | 0.9 |
+| octave +12 st | 21.4 | 648.0 | 48.6 | 21.4 | 647.5 | 0.5 |
+| octave +7 st | 11.7 | 647.9 | 48.6 | 11.7 | 647.2 | 0.7 |
+| delay padrao | 5.1 | 6.3 | 0.5 | 5.2 | 5.6 | 0.7 |
+| delay 0-100 detune 50 | 5.2 | 6.4 | 0.5 | 5.3 | 5.7 | 0.7 |
+| mute ligado | 0.2 | 0.4 | 0.0 | 0.3 | 0.6 | -0.2 |
+| meter | 1.0 | 2.2 | 0.2 | 1.0 | 1.1 | 1.1 |
+| metronome 120 bpm | 0.4 | 1.0 | 0.1 | 0.4 | 1.0 | 0.0 |
+| tuner ligado | 55.5 | 64.3 | 4.8 | 55.6 | 64.2 | 0.1 |
+
+Nota: o #0202 também mediu os plugins a 48 kHz (a linha de configuração do teste diz 48000 Hz); ambos os pacotes são o mesmo teste, então Δ pior mostra a repetibilidade do pior bloco (N=6000), não efeito de taxa. Não há projeção QEMU por plugin no repositório (só do reamostrador, abaixo). Na cadeia de `carga_real` a média (76 µs) fica abaixo do p50 (86 µs): há blocos mais rápidos que a mediana (H: gate fechado em silêncio; teste: repetir com sinal contínuo).
+
+### octave × octavesp e tuner × tunerlite (pior bloco; N=6000; 48 kHz; orçamento 1333 µs)
+
+| plugin | média original (µs) | média alternativo (µs) | pior original (µs) | pior alternativo (µs) | pior alt. (% de 1333 µs) | alt./original (pior) |
+|---|---|---|---|---|---|---|
+| octave -12 st | 11.3 | 12.5 | 648.2 | 111.8 | 8.4 | 17 % |
+| octave +12 st | 21.4 | 22.1 | 648.1 | 111.8 | 8.4 | 17 % |
+| octave +7 st | 11.7 | 12.1 | 647.9 | 111.7 | 8.4 | 17 % |
+| tuner ligado | 55.6 | 1.2 | 63.9 | 22.4 | 1.7 | 35 % |
+
+### Carga real: custo por processo (`rig sim`, 100 % de ocupação sem pacing, nos núcleos 0–2; µs por bloco de 64 amostras; N=20000, octave N=20000)
+
+| processo | média (µs) | p50 (µs) | p99,9 (µs) | pior (µs) | pior (% de 1333 µs) |
+|---|---|---|---|---|---|
+| cadeia_c1a (gate nam eq ir delay) | 76.0 | 85.9 | 86.7 | 87.7 | 6.6 |
+| cadeia_c2a (gate nam eq ir delay) | 76.0 | 86.0 | 86.8 | 97.5 | 7.3 |
+| cadeia_c2b (gate nam eq ir delay) | 76.0 | 86.0 | 86.9 | 90.1 | 6.8 |
+| cadeia_c3a (gate nam eq ir delay) | 76.2 | 86.0 | 87.8 | 151.9 | 11.4 |
+| cadeia_c3b (gate nam eq ir delay) | 76.2 | 86.0 | 87.4 | 144.1 | 10.8 |
+| cadeia_c3c (gate nam eq ir delay) | 76.2 | 86.0 | 87.4 | 115.6 | 8.7 |
+| cadeia_c4a (gate nam eq ir delay) | 76.0 | 86.0 | 87.0 | 130.1 | 9.8 |
+| cadeia_c4b (gate nam eq ir delay) | 76.0 | 86.0 | 86.9 | 87.7 | 6.6 |
+| octave_c4o (octave +7 st) | 11.6 | 1.1 | 647.0 | 652.1 | 48.9 |
+
+### Carga real: o que a Quantum viu (`rig lead modo=tardio kernel`, 9 passos de lead 2500 → 125 µs, 15 cliques por passo)
+
+| carga | passos (N) | perdas (soma) | erros (soma) | underruns (soma) | jitter (ms) | gap_audio (µs) | pausas > 5 ms | mediana do round trip em lead 125 µs (ms) | pico (dBFS) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 processos (referência) | 9 | 0 | 0 | 0 | 0.11–0.12 | 39–44 | 0 | 1.71 | -34.9..-22.7 |
+| 1 cadeia NAM Full+IR | 9 | 0 | 0 | 0 | 0.11–0.12 | 41–45 | 0 | 1.83 | -20.5..-20.5 |
+| 2 cadeias | 9 | 0 | 0 | 0 | 0.11–0.12 | 40–44 | 0 | 1.70 | -34.9..-22.7 |
+| 3 cadeias | 9 | 0 | 0 | 0 | 0.12–0.12 | 39–44 | 0 | 1.82 | -20.5..-20.5 |
+| 2 cadeias + octave | 9 | 0 | 0 | 0 | 0.11–0.12 | 39–45 | 0 | 1.83 | -20.5..-20.5 |
+
+Observação (dado): o nível de pico muda entre cargas (-34,9..-22,7 dBFS em 0 e 2 cadeias; -20,5 dBFS em 1, 3 e 2+octave), então a margem sobre o limiar de ruído (8,0 vs 22,4 dB) acompanha o nível do sinal de entrada, não o número de processos.
+
+### Reamostrador (`resamp_pi`; `rig sim`; N=20000 blocos de 64 amostras da taxa alta; µs por bloco)
+
+| caso | média (µs) | pior bloco (µs) | pior (% de 1333 µs) | projeção QEMU média / pior (µs) | atraso (ms, medido no PC, não no Pi) |
+|---|---|---|---|---|---|
+| bypass (referencia) | 0.3 | 1.2 | 0.1 | — | — |
+| 192k qualidade 1 | 7.7 | 10.1 | 0.8 | 63,2 / 1076 | 1,44 |
+| 192k qualidade 0 | 2.9 | 4.1 | 0.3 | 23,3 / 487 | 0,46 |
+| 96k qualidade 1 | 8.0 | 9.2 | 0.7 | 57,5 / 1291 | 1,44 |
+| 96k qualidade 0 | 3.0 | 4.1 | 0.3 | — (só razão 4 qualidade 0) | 0,46 |
+
+O atraso do reamostrador não foi medido neste pacote (o `resamp_pi` mede só custo); os 1,44 ms (qualidade 1) e 0,46 ms (qualidade 0) vêm do protótipo no PC (docs/MULTITAXA.md §2), em ida e volta.
+
+### Hipóteses (interpretação, não dado)
+
+- **H1 (a carga real de 3 núcleos não degrada o áudio da Quantum):** sustenta: jitter 0.11–0.12 ms e 0 perdas/erros/underruns/pausas > 5 ms em todas as cargas (critério pré-registrado: jitter com 3 cadeias ≤ referência + 5 µs e sem pausas > 5 ms); refutaria: perda, underrun, pausa > 5 ms ou jitter crescente com o número de processos em outra repetição ou com 8 cadeias; teste: repetir com 4+ processos e ≥ 3 boots, ou com `carga_real` a 96/192 kHz.
+- **H2 (o pior bloco do octave é rajada do SOLA e a variante octavesp o espalha):** sustenta: pior bloco 648 → 112 µs com média igual (11–12 µs) em 3 casos; refutaria: pior bloco do octavesp voltar a > 50 % do bloco em N maior ou com carga; teste: octavesp dentro da cadeia sob `carga_real` e N=1e6.
+- **H3 (o custo do reamostrador é pequeno frente ao NAM; o preço da multitaxa é o atraso):** sustenta: média 2,9–8,0 µs contra ~76 µs de cadeia (média de `carga_real`); refutaria: média > ~6 µs por reamostrador (critério pré-registrado para 8 cadeias a 192 kHz: 3 × (21,5 + R) × 2 ≤ 166 µs): a qualidade 1 (7,7 µs a 192 kHz) NÃO atende esse critério, a qualidade 0 (2,9 µs) atende; teste: 8 cadeias a 192 kHz com reamostrador de qualidade 0 e 1 no Pi, pior bloco incluído.
+- **H4 (o pior bloco do Pi é repetível entre pacotes):** sustenta: pior bloco de cada plugin igual ao #0202 dentro de ~1 µs (coluna Δ pior); refutaria: Δ ≥ 10 % em plugin sem rajada; teste: um 3º pacote igual.
+
+Dados: `docs/resultados_quantum.json`, chaves `plugins_pi_0203` e `custo_pi_0203` (aditivas).
+
