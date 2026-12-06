@@ -262,14 +262,40 @@ fn resumo(plano: &str, extra: &str) {
     fs::write("/dados/testes/resumo.txt", &b.b[..b.n]);
 }
 
-/// Assinatura do progresso de uma sessao: contador de passos do kernel (os filhos o avancam com `ulib::passo`) e a listagem da pasta
-/// da sessao (nomes e tamanhos). Mudou = houve progresso.
+/// Assinatura do progresso de uma sessao: contador de passos do kernel (os filhos o avancam com `ulib::passo`), a listagem da pasta
+/// da sessao (nomes e tamanhos) e a de cada SUBPASTA dela (um nivel abaixo). Mudou = houve progresso.
+/// #0210/#0212: o autoconf escreve em `<sessao>/real/` (progresso.txt, fNNrMM/) e a pasta de topo nao muda por 20 min; olhando so o
+/// topo o vigia avisou "sem progresso" 21 e 44 vezes com o plano avancando (H5 do Lab). Um nivel abaixo pega o progresso.txt do
+/// autoconf, as pastas novas de cada degrau e os resultados do rig sim, sem varrer a arvore inteira.
 fn progresso_sig(dir: &str) -> u64 {
     let mut h: u64 = 1469598103934665603 ^ ulib::quiet_get() as u64;
     let b = unsafe { &mut *(&raw mut TMP) };
-    if let Some(t) = fs::list(dir, b) {
-        for c in t.bytes() {
-            h = (h ^ c as u64).wrapping_mul(1099511628211);
+    let Some(t) = fs::list(dir, b) else { return h };
+    for c in t.bytes() {
+        h = (h ^ c as u64).wrapping_mul(1099511628211);
+    }
+    // nomes das subpastas ("NOME/<tab>BYTES"), copiados antes de reusar o buffer; ate 16, nome ate 48 bytes
+    let mut subs = [[0u8; 48]; 16];
+    let mut lens = [0usize; 16];
+    let mut k = 0;
+    const TAB: char = '\x09';
+    for l in t.lines() {
+        let nome = l.split(TAB).next().unwrap_or("");
+        if let Some(n) = nome.strip_suffix('/') {
+            if k < 16 && !n.is_empty() && n.len() <= 48 {
+                subs[k][..n.len()].copy_from_slice(n.as_bytes());
+                lens[k] = n.len();
+                k += 1;
+            }
+        }
+    }
+    for i in 0..k {
+        let n = core::str::from_utf8(&subs[i][..lens[i]]).unwrap_or("");
+        let sub = fmt!(200, "{}/{}", dir, n);
+        if let Some(t) = fs::list(sub.s(), b) {
+            for c in t.bytes() {
+                h = (h ^ c as u64).wrapping_mul(1099511628211);
+            }
         }
     }
     h
@@ -362,7 +388,7 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
                         }
                         if min >= 1 && min > hb_min {
                             hb_min = min;
-                            log(fmt!(200, "{}/{} {}: sem progresso ha {} min, uptime {}, passo {} (nenhum arquivo novo na pasta, contador de passos parado)", n, total, s, min, hms().s(), ulib::quiet_get()).s());
+                            log(fmt!(200, "{}/{} {}: sem progresso ha {} min, uptime {}, passo {} (nada mudou na pasta nem nas subpastas, contador de passos parado)", n, total, s, min, hms().s(), ulib::quiet_get()).s());
                         }
                     }
                 }

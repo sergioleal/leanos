@@ -1,0 +1,19 @@
+lops-rig 1
+name "f18 cortada (H-cache/H-len)"
+sample_rate 48000
+block 64
+
+# a MESMA IR f18 (balao, 192 kHz nativa, convertida a 48 kHz pelo ir2nbi; so cartao local) cortada em 1000/2000/4000 ms e inteira
+# (7067 ms): custo por board no rig sim em bloco 6. H-len: custo linear nas particoes; H-cache: joelho quando o espectro passa do L2/L3.
+board "t1000"
+  plugin com.leanos.ir ir=ir/t1000.nbi mode=0 level=0
+end
+board "t2000"
+  plugin com.leanos.ir ir=ir/t2000.nbi mode=0 level=0
+end
+board "t4000"
+  plugin com.leanos.ir ir=ir/t4000.nbi mode=0 level=0
+end
+board "t7067"
+  plugin com.leanos.ir ir=ir/t7067.nbi mode=0 level=0
+end

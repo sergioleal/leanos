@@ -841,6 +841,9 @@ fn patamar(x: i64) -> i64 {
 fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: bool, assentar: bool, simula: bool, rnd: &mut dyn FnMut() -> u64, nota: &mut String, fonte: &str) -> Vec<(usize, f64, usize, Passo)> {
     let _ = ulib::fs::mkdir(sub);
     let fpm = (hz as u64 / 8000).max(1);
+    // bloco da cadeia em quadros (degraus `blocos=`); 0 = 1 microquadro
+    let blk = match BLK_AB.load(Ordering::Relaxed) { 0 => fpm, b => b as u64 };
+    AQ_P50.store(-1, Ordering::Relaxed);
     let mut out = Vec::new();
     if simula {
         // modelo SO para exercitar o codigo: patamar sorteado por reabertura e por chamada; S1 1 patamar acima do S2 a 192 kHz
@@ -860,7 +863,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     }
     let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
     let mut a = format!(
-        "vivo {sub} {fonte} malha varre block={fpm} seg={seg} ini=0 min=0 prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
+        "vivo {sub} {fonte} malha varre block={blk} seg={seg} ini=0 min=0 prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
         lista.join(",")
     );
     if !assentar {
@@ -901,6 +904,8 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     let mut na_s2 = 0usize;
     for (i, mut p) in ps.into_iter().enumerate() {
         if p.aquec {
+            // H6 do Lab (#0210/#0212: aquecimento com p50 > 3000 us em 11/16 rodadas, fora do CSV): o p50 do aquecimento vai para o CSV
+            AQ_P50.store(p.p50, Ordering::Relaxed);
             continue;
         }
         let m = modos.get(i).copied().unwrap_or(0);
@@ -926,8 +931,16 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     out
 }
 
-/// Um passo dos degraus da cadeia: degrau (indice em `nomes`), rodada k, modo (0 S1, 1 S2), carga sintetica, posicao no par.
+/// Bloco da cadeia (quadros) da proxima `chamada_ab`; 0 = 1 microquadro (o padrao de sempre). So os degraus com `blocos=` mudam.
+static BLK_AB: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// p50 (us) do passo de aquecimento da ultima `chamada_ab` (-1 = nao houve): H6 do Lab.
+static AQ_P50: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(-1);
+
+/// Um passo dos degraus da cadeia: degrau (indice em `nomes`), rodada k, modo (0 S1, 1 S2), carga sintetica, posicao no par,
+/// bloco da cadeia em quadros e p50 do aquecimento da mesma chamada.
 struct RegDg {
+    blk: u64,
+    aq: i64,
     d: usize,
     k: usize,
     modo: usize,
@@ -952,7 +965,16 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| {
         conhecidos.iter().find(|c| c.eq_ignore_ascii_case(x)).copied().or_else(|| if generico(x) { Some(&*alloc::boxed::Box::leak(String::from(x).into_boxed_str())) } else { None })
     }).collect();
-    let nomes = if nomes.is_empty() { conhecidos.to_vec() } else { nomes };
+    let base = if nomes.is_empty() { conhecidos.to_vec() } else { nomes };
+    // `blocos=6,12,24,48` (quadros; P0 do usuario 2026-12-06 17:58): cada degrau roda em cada bloco, sorteados juntos na rodada; o degrau - D0
+    // compara com o D0 do MESMO bloco. Sem `blocos=`, 1 microquadro (como sempre) e os nomes ficam iguais aos de antes.
+    let blocos: Vec<u64> = get("blocos=").map(|v| v.split(',').filter_map(|x| x.trim().parse::<u64>().ok()).filter(|&b| (1..=256).contains(&b)).collect()).unwrap_or_default();
+    let multi = !blocos.is_empty();
+    let blocos = if multi { blocos } else { vec![0] };
+    let itens: Vec<(usize, u64)> = blocos.iter().flat_map(|&b| (0..base.len()).map(move |i| (i, b))).collect();
+    let nomes: Vec<String> = itens.iter().map(|&(i, b)| if multi { format!("{}b{b}", base[i]) } else { String::from(base[i]) }).collect();
+    // D0 do mesmo bloco de cada item (degrau - D0 e LATENCIA)
+    let d0_de = |di: usize| itens.iter().position(|&(i, b)| base[i] == "D0" && b == itens[di].1);
     let cham: usize = get("chamadas=").and_then(|v| v.parse().ok()).unwrap_or(8).clamp(1, 40);
     let carga: f64 = get("carga=").and_then(|v| v.parse().ok()).unwrap_or(62.5f64).clamp(0.0, 124.0);
     let seg: u64 = get("seg=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 15 }).clamp(2, 60);
@@ -988,9 +1010,11 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     };
     let t0 = ulib::uptime_ms();
     let total = cham * nomes.len();
+    let fpm = (hz as u64 / 8000).max(1);
+    let btxt = if multi { format!("blocos {:?} quadros (nomes Xb<quadros>)", blocos) } else { format!("bloco {fpm} quadros (1 microquadro)") };
     let mut nota = format!(
-        "# degraus da cadeia (docs/AUTOCONFIG_PROPOSTA.md): {:?} x {cham} rodadas; taxa ativa {hz0} Hz; S1 N=1mf e S2 pareados na mesma chamada (bloco=ab ordem=alt), guarda 0, bloco {} quadros (1 microquadro), cargas sinteticas 0 e {carga:.2} us/mf em ordem sorteada; ordem dos degraus sorteada por rodada; passos de {seg} s; pacotes NAM em {nam}; semente {sem0}{}\n",
-        nomes, (hz as u64 / 8000).max(1), if simula { "; SIMULA (modelo: nao decide nada real)" } else { "" }
+        "# degraus da cadeia (docs/AUTOCONFIG_PROPOSTA.md): {:?} x {cham} rodadas; taxa ativa {hz0} Hz; S1 e S2 pareados na mesma chamada (bloco=ab ordem=alt), guarda 0, {btxt}, cargas sinteticas 0 e {carga:.2} us/mf em ordem sorteada; ordem dos degraus sorteada por rodada; passos de {seg} s; pacotes NAM em {nam}; semente {sem0}{}\n",
+        nomes, if simula { "; SIMULA (modelo: nao decide nada real)" } else { "" }
     );
     if hz != 48000 {
         nota.push_str(&format!("AVISO: o NAM so roda a 48 kHz e a taxa ativa e {hz} Hz: D2a/D2b nao carregam (N/A)\n"));
@@ -1007,23 +1031,28 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             let j = (rnd() % (i as u64 + 1)) as usize;
             ordem.swap(i, j);
         }
-        nota.push_str(&format!("rodada {k}: ordem {}\n", ordem.iter().map(|&i| nomes[i]).collect::<Vec<_>>().join(" ")));
+        nota.push_str(&format!("rodada {k}: ordem {}\n", ordem.iter().map(|&i| nomes[i].as_str()).collect::<Vec<_>>().join(" ")));
         for &di in &ordem {
             n += 1;
             ulib::passo(&format!("degraus {n}/{total}: {} rodada {k}", nomes[di]));
             let mut cargas = vec![0.0, carga];
             embaralha(&mut cargas, &mut rnd);
             let sub = format!("{dir}/{}r{k:02}", nomes[di].to_ascii_lowercase());
+            BLK_AB.store(itens[di].1 as usize, Ordering::Relaxed);
             prog.push_str(&format!("{} degraus {n}/{total}: {} rodada {k}/{cham}, cargas {:?} us/mf, S1/S2 alternados, pasta {sub}
 ", up(), nomes[di], cargas));
             let _ = grava(&format!("{dir}/progresso.txt"), &prog);
             // TODA chamada assenta (#0206: 47/47 chamadas com assentar=off sairam com OUT submetidos 0 e saida recusada; a unica
             // assentada teve OUT = IN e 72 cliques; H-out: sem o assentar o rig nao religa a saida que o processo anterior desligou)
-            for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, false, true, simula, &mut rnd, &mut nota, &fonte(nomes[di])) {
-                regs.push(RegDg { d: di, k, modo: m, carga: c, pos, p });
+            let ps = chamada_ab(dir, &sub, hz, &cargas, seg, false, true, simula, &mut rnd, &mut nota, &fonte(base[itens[di].0]));
+            let aq = AQ_P50.load(Ordering::Relaxed);
+            let blk = if itens[di].1 == 0 { fpm } else { itens[di].1 };
+            for (m, c, pos, p) in ps {
+                regs.push(RegDg { blk, aq, d: di, k, modo: m, carga: c, pos, p });
             }
         }
     }
+    BLK_AB.store(0, Ordering::Relaxed);
     let nome = |m: usize| if m == 1 { "S2" } else { "S1" };
     let mut lin = String::from("# degrau rodada modo carga_us_mf posicao_no_par cliques cadeia_p50_us cadeia_p99_us cadeia_max_us patamar_p50_us patamar_p99_us integro direto_p50_us custo_p99_9_us custo_max_us\n");
     for g in &regs {
@@ -1035,12 +1064,12 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pac = le("/pacote.txt");
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
-    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am\n");
+    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us\n");
     for g in &regs {
         let v = &g.p.cadeia;
-        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
+        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{},{},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
             pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(g.p.integro()),
-            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }));
+            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }, g.blk, if g.aq >= 0 { g.aq.to_string() } else { String::from("N/A") }));
     }
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());
@@ -1076,7 +1105,7 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             let veredito = if menor + igual + maior == 0 { String::from("N/A (sem pares)") } else if menor > maior { String::from("S2 mais baixo") } else if maior > menor { String::from("S1 mais baixo") } else { String::from("empate") };
             res.push_str(&format!("{dn} carga {c:.2} PAREADO (S2 - S1 na mesma chamada, p99 em patamares): S2 menor {menor}, igual {igual}, maior {maior}; diferenca mediana {} us; veredito: {veredito}\n", na(mediana(&difs))));
             // custo do degrau: degrau - D0 na mesma rodada, mesmo modo e carga (p50 e p99 da chamada)
-            if let Some(d0) = nomes.iter().position(|x| *x == "D0").filter(|&d0| d0 != di) {
+            if let Some(d0) = d0_de(di).filter(|&d0| d0 != di) {
                 for m in 0..2 {
                     let (mut d50, mut d99) = (Vec::new(), Vec::new());
                     for a in regs.iter().filter(|g| g.d == di && g.modo == m && (g.carga - c).abs() < 0.01) {
@@ -1093,7 +1122,7 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         // audio de verdade); a linha poe lado a lado o medido e o esperado D0 + declarada (carga 0), por modo.
         let lds: Vec<i64> = regs.iter().filter(|g| g.d == di && g.p.lat_decl >= 0).map(|g| g.p.lat_decl).collect();
         let ld = lds.iter().copied().max();
-        let d0 = nomes.iter().position(|x| *x == "D0");
+        let d0 = d0_de(di);
         let med = |d: usize, m: usize| mediana(&regs.iter().filter(|g| g.d == d && g.modo == m && g.carga.abs() < 0.01).map(|g| g.p.p50).collect::<Vec<i64>>());
         let ld_us = ld.map(|n| n * 1_000_000 / hz.max(1) as i64);
         let esp = |m: usize| d0.and_then(|d| med(d, m)).zip(ld_us).map(|(a, b)| a + b);
@@ -1210,7 +1239,9 @@ fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
                 }
                 embaralha(&mut cargas, &mut rnd);
                 let sub = format!("{dir}/t{}r{r:02}c{k}", ti + 1);
-                for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, k == 1, false, simula, &mut rnd, &mut nota, "passa cadeia=vazia") {
+                // assenta tambem aqui (como nos degraus, 8267de2): com assentar=off o rig nao religa a saida USB (#0206: OUT submetidos 0 em
+                // 47/47 chamadas, 0 cliques); a reabertura (k == 1) continua sendo o que varia entre as chamadas desta serie
+                for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, k == 1, true, simula, &mut rnd, &mut nota, "passa cadeia=vazia") {
                     regs.push(RegAb { hz, reab: r, cham: k, assentado: false, modo: m, carga: c, pos, p });
                 }
             }

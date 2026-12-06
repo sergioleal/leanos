@@ -1,0 +1,8 @@
+# Plano blocos (sd-stage -Plano blocos; P0 do usuario, gestora 2026-12-06 17:58). Vira /testes/lista.txt: < 1024 B.
+# Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot; o NAM so roda a 48 kHz).
+# blocos: rig sim de D3 (NAM Full+IR) e D8 (8 cadeias) em bloco 6/12/24/48 + degraus D0/D3/D8 x 4 blocos, 4 rodadas,
+# round trip com assentar e ac=1 (~65 min; ate ~90 min com chamadas de 220 s como no #0210; limite 21600 s = 4x de 90 min).
+# f18len (Lab H-cache/H-len, gestora 19:40): f18 cortada 1/2/4 s + inteira, rig sim b6 (~1 min).
+semente limite=60
+f18len limite=600
+blocos limite=21600

@@ -207,7 +207,7 @@ Uma colheita é a pasta `out	estes\<aaaammdd-hhmmss>\` (cópia de `/dados/testes
 
 | arquivo | quem grava | formato (uma linha = um registro) | o que ler / cuidados |
 |---|---|---|---|
-| `autorun.log` | `init.sh` e o app `testes` | `aaaa-mm-dd hh:mm:ss <texto>` (hora do relógio do Pi); por linha do plano: `testes: n/N sessao [s]: limite L s, args ...` e `... terminou com codigo C em T s; RESULTADO ...`; no `um.sh`: `um.sh: <s>: limite N s ...`; `sem progresso ha N min` a cada minuto parado; avisos/erros do sh como linhas soltas | duração por linha = diferença das horas; código 124 = cortado pelo limite; arquivo é reescrito inteiro a cada evento (teto 56 KiB) |
+| `autorun.log` | `init.sh` e o app `testes` | `aaaa-mm-dd hh:mm:ss <texto>` (hora do relógio do Pi); por linha do plano: `testes: n/N sessao [s]: limite L s, args ...` e `... terminou com codigo C em T s; RESULTADO ...`; no `um.sh`: `um.sh: <s>: limite N s ...`; `sem progresso ha N min` a cada minuto parado (parado = nada mudou na pasta da sessao NEM nas subpastas dela, um nivel abaixo, e o contador de passos nao andou; antes do #0213 o vigia olhava so a pasta de topo e avisava em falso enquanto o autoconf escrevia em `real/`); avisos/erros do sh como linhas soltas | duração por linha = diferença das horas; código 124 = cortado pelo limite; arquivo é reescrito inteiro a cada evento (teto 56 KiB) |
 | `resumo.txt` | `testes`/`testes.sh` | `pacote: pacote #NNNN`, `atualizado: <data hora>`, `plano: <linhas>`, `log: ...`, depois uma linha `RESULTADO <sessao> OK\|FALHA\|PARCIAL k/K \| <data hora> \| pacote #NNNN \| limite L s` por sessão | primeira fonte para saber o que rodou |
 | `<sessao>/resultado.txt` | `ck`/`ckeq`/`tfecha` do roteiro | 1ª linha `RESULTADO <sessao> OK\|FALHA\|PARCIAL k/K`; depois `OK nome: texto`, `FALHA nome: texto`, `MANUAL nome: texto` (precisa de olho/ação humana), `INFO chave: texto` (medida ou contexto, não verifica nada) | `INFO` carrega os números medidos; `FALHA` e `MANUAL` pedem leitura; limite do arquivo 60 KiB (acima disso o syscall de gravação perde o arquivo: ver `varre_parcial.txt`) |
 | `<sessao>/parcial.txt`, `quando.txt`, `dmesg.txt` | `tparcial`, `testes`, klog | `parcial.txt` = resultado até o corte; `quando.txt` = `pacote #NNNN` e hora; `dmesg.txt` = log do kernel da sessão | `quando.txt` assina o pacote para o `lab analisar` |
@@ -219,7 +219,8 @@ Uma colheita é a pasta `out	estes\<aaaammdd-hhmmss>\` (cópia de `/dados/testes
 | `update_real/progresso.txt`, `update_dados/progresso-acum.txt` | `update` | `<uptime ms> ms: texto`; o uptime volta a ~0 a cada boot (o acumulado fica em `/dados/update`) | um recuo do uptime = novo boot; `hash FAT: copia em N ms`, `hash: pedaco ...` medem a verificação |
 | `update_dados/ultimo.txt` | `update` | `RESULTADO update: pacote #NNNN INSTALADO no cartao (kernel no slot x, N arquivos trocados)` ou o motivo da recusa | decide se instalou |
 | `update_dados/update_ab_ciclo.log`, `update_ab_include.log` | testes do A/B | `OK nome: ...`, `MANUAL reinicio: ...`, `INFO ...` | `MANUAL reinicio` = o ciclo pede boot; rode `source /testes.sh` de novo |
-| `out	estes\cf\<NNNN><n>\<nome>` | `scripts\cf-log.ps1` | cópia dos `.txt`/`.log` que o Pi enviou ao Worker de retorno (rodada `r<n>`) | só existe depois de baixar (precisa da chave de leitura) |
+| `out	estes\cf\<NNNN>
+<n>\<nome>` | `scripts\cf-log.ps1` | cópia dos `.txt`/`.log` que o Pi enviou ao Worker de retorno (rodada `r<n>`) | só existe depois de baixar (precisa da chave de leitura) |
 
 Regras de leitura: medido é dado; interpretação e causa são hipótese (H1, H2...) com o que sustenta, o que refutaria e o teste que decide; todo número com unidade
 e N; percentil sempre com a definição (`docs/PERCENTIS.md`).

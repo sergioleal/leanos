@@ -16,6 +16,8 @@ Copy-Item (Join-Path $files 'init.sh') (Join-Path $extra 'x_init.sh')
 $ini = Get-Content (Join-Path $files 'init.sh') -Raw
 [IO.File]::WriteAllText((Join-Path $extra 'x_init_nb.sh'), (($ini.Replace('test -f /bin/testes ||', 'test -f /bin/nao_existe_testes ||')) -replace "`r", ''))
 [IO.File]::WriteAllText((Join-Path $extra 'x_init_fb.sh'), (($ini.Replace('testes autorun', 'testes autorun simula_erro')) -replace "`r", ''))
+# sessao que so progride numa SUBPASTA (como o autoconf em real/progresso.txt; #0210/#0212: 21 e 44 avisos espurios): o vigia nao avisa
+[IO.File]::WriteAllText((Join-Path $extra 'x_sub.sh'), "mkdir `$1/real`nfor i in 1 2 3 4 5 6 7 do sleep 20 ; echo `$i >> `$1/real/progresso.txt`necho RESULTADO sub OK 1/1 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_parada.sh'), "sleep 125`necho RESULTADO parada OK 1/1 > `$1/resultado.txt`n")
 Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
@@ -63,6 +65,8 @@ mkdir /testes/lenta
 mkdir /testes/ciclo
 mkdir /testes/parada
 cp /x_parada.sh /testes/parada/teste.sh
+mkdir /testes/sub
+cp /x_sub.sh /testes/sub/teste.sh
 cp /x_ciclo.sh /testes/ciclo/teste.sh
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
@@ -110,6 +114,14 @@ source /x_init.sh
 echo ==LOGS-INI==
 cat /dados/testes/autorun.log
 echo ==LOGS-FIM==
+echo ==SUB==
+write /pacote.txt pacote #TESTE8 commit 8888888
+echo montado: 2026-12-05 17:00 >> /pacote.txt
+write /testes/lista.txt sub limite=300
+source /x_init.sh
+echo ==LOGU-INI==
+cat /dados/testes/autorun.log
+echo ==LOGU-FIM==
 source /x_fase_trava.sh
 echo ==FBA==
 write /pacote.txt pacote #TESTE3 commit 3333333
@@ -147,7 +159,7 @@ try {
     $fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
     & $storepack mkexfat $img 131072 131072 | Out-Null
     foreach ($b in 1, 2) {
-        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $(if ($b -eq 1) { 150 } else { 520 }) -SdImage $img | Out-Null
+        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $(if ($b -eq 1) { 150 } else { 720 }) -SdImage $img | Out-Null
         Copy-Item (Join-Path $root 'out\sd.img') $img -Force
         $serial[$b] = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
         Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root "out\test-serial-testes$b.txt") -Force
@@ -191,5 +203,7 @@ Confere 'sessao que trava o sh (read sem teclado, limite 2 s): o app mata o sh e
 Confere 'sessao travada: o plano termina (fim do plano) e registra FALHA da sessao, sem pendurar' ($lt -match 'fim do plano: FALHA \(rodadas 1 de 1; falhas 1' -and $lt -match 'plano completo: linhas rodadas 1 de 1')
 $ls = Trecho $s2 '==LOGS-INI==' '==LOGS-FIM=='
 Confere 'log: sem progresso ha 1 min e ha 2 min' ($ls -match 'parada: sem progresso ha 1 min' -and $ls -match 'parada: sem progresso ha 2 min')
+$lu = Trecho $s2 '==LOGU-INI==' '==LOGU-FIM=='
+Confere 'sessao que progride so numa subpasta (20 s por passo, 140 s): rodou OK e o vigia NAO avisou sem progresso' ($lu -match 'sub: terminou com codigo 0.*RESULTADO sub OK' -and $lu -notmatch 'sub: sem progresso')
 if ($bad -gt 0) { Write-Host "$bad problema(s) (veja out\test-serial-testes1..2.txt)"; exit 1 }
 Write-Host "App testes: ok."
