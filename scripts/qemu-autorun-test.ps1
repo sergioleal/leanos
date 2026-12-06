@@ -116,12 +116,14 @@ cp /x_grande.txt /testes/lista.txt
 source /x_init.sh
 echo "==MARCA4== [$(head 1 /dados/testes/autorun.txt)]"
 echo ==VAZIO==
+write /pacote.txt pacote #TESTE4 commit 4444aaa
+echo montado: 2026-12-05 13:00 >> /pacote.txt
 rm /testes/lista.txt
 cp /x_vazio.txt /testes/lista.txt
 source /x_init.sh
 echo "==MARCA5== [$(head 1 /dados/testes/autorun.txt)]"
-write /pacote.txt pacote #TESTE2 commit def5678
-echo montado: 2026-12-05 11:00 >> /pacote.txt
+write /pacote.txt pacote #TESTE3 commit 0123abc
+echo montado: 2026-12-05 12:00 >> /pacote.txt
 write /testes/lista.txt ok
 echo ==FIM==
 mkdir /state
@@ -155,7 +157,7 @@ $s1 = $serial[1]; $s2 = $serial[2]; $s3 = $serial[3]; $s4 = $serial[4]
 Confere 'boot 1: o /autostart abriu o shell' ($s1 -match 'autostart: /bin/sh autorun')
 Confere 'boot 1: fase 1' ($s1 -match '==BOOT1==')
 $a1 = Trecho $s1 '==AUTO-INI==' '==AUTO-FIM=='
-Confere 'boot 1: contagem com Ctrl+C' ($a1 -match 'testes do pacote #TESTE commit abc1234 em 5 s \(Ctrl\+C cancela\)')
+Confere 'boot 1: contagem com Ctrl+C' ($a1 -match 'testes do pacote em 5 s \(Ctrl\+C cancela\)')
 Confere 'boot 1: o plano rodou (1/1 sh e RESULTADO plano)' ($a1 -match '1/1 sh' -and $a1 -match 'RESULTADO plano')
 Confere 'boot 2: env salvo em /dados/testes/autorun_env.txt (no boot 1 a pasta ainda nao existe)' ($s2 -match '==ENVARQ== \[[A-Z_]+=')
 Confere 'boot 1: marcador gravado' ($s1 -match '==MARCA== \[montado:2026-12-0510:00\]')
@@ -165,17 +167,19 @@ Confere 'boot 2: NAO repetiu (ja rodaram)' ($a2 -match 'ja rodaram' -and $a2 -no
 $sem = Trecho $s2 '==SEM==' '==PARC=='
 Confere 'sem_autorun desliga' ($sem -match 'autorun desligado' -and $sem -notmatch 'em 5 s')
 $p1 = Trecho $s2 '==PARC==' '==MARCA2'
-Confere 'pacote novo roda' ($p1 -match 'testes do pacote #TESTE2' -and $p1 -match '1/1 parc')
+Confere 'pacote novo roda' ($p1 -match 'testes do pacote em 5 s' -and $p1 -match '1/1 parc')
 Confere 'PARCIAL nao grava o marcador' ($s2 -match '==MARCA2== \[montado:2026-12-0510:00\]')
 $p2 = Trecho $s2 '==PARC2==' '==OK2=='
 Confere 'PARCIAL roda de novo' ($p2 -match '1/1 parc' -and $p2 -notmatch 'ja rodaram')
 Confere 'plano OK grava o marcador do pacote novo' ($s2 -match '==MARCA3== \[montado:2026-12-0511:00\]')
 $o3 = Trecho $s2 '==OK3==' '==GRANDE=='
 $g4 = Trecho $s2 '==GRANDE==' '==MARCA4'
-Confere 'plano acima de 1 KiB: ERRO na tela e nada roda' ($g4 -match 'passa de 1024 bytes' -and $g4 -match 'ERRO autorun' -and $g4 -notmatch '1/1 ok')
-Confere 'plano acima de 1 KiB: NAO grava o marcador (#0199)' ($s2 -match '==MARCA4== \[montado:2026-12-0511:00\]')
+Confere 'plano acima de 1 KiB: o app le inteiro e RODA (1/1 ok, RESULTADO plano OK)' ($g4 -match '1/1 ok' -and $g4 -match 'RESULTADO plano OK 1/1')
+Confere 'plano acima de 1 KiB: grava o marcador do pacote (#0199 resolvido)' ($s2 -match '==MARCA4== \[montado:2026-12-0512:00\]')
 $v5 = Trecho $s2 '==VAZIO==' '==MARCA5'
-Confere 'plano so de comentarios: ERRO e NAO grava o marcador' ($v5 -match 'ERRO autorun' -and $s2 -match '==MARCA5== \[montado:2026-12-0511:00\]')
+Confere 'plano so de comentarios (pacote novo, 13:00): ERRO e NAO grava o marcador' ($v5 -match 'ERRO testes: plano sem nenhuma linha de sessao' -and $s2 -match '==MARCA5== \[montado:2026-12-0512:00\]')
+# o limite de 1024 B ficou no sd-stage (o eachline do sh le ate 1023); aqui so confere que a recusa continua no script (NAO roda o sd-stage)
+Confere 'sd-stage ainda recusa lista >= 1024 B (checagem presente no script; estatica, nada e gravado)' ((Get-Content (Join-Path $PSScriptRoot 'sd-stage.ps1') -Raw) -match 'if \(\$listaTam -ge 1024\) \{ throw')
 Confere 'depois do OK nao repete' ($o3 -match 'ja rodaram' -and $o3 -notmatch '1/1 ok')
 # boot 3: /state/sh.bin no cartao (estado restaurado) + /autostart "sh autorun": o /init.sh roda MESMO assim
 Confere 'boot 3: sh autorun com estado restaurado roda o /init.sh' ($s3 -match '==BOOT3==')

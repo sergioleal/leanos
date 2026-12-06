@@ -129,6 +129,31 @@ RESULTADO plano OK 9/9                      (ou)   RESULTADO plano FALHOU 7/9: 1
 - **Tela:** uma linha antes do plano (`testes do pacote #NNNN em 5 s (Ctrl+C cancela)`), depois só `n/N descrição` e `RESULTADO`.
 - Teste no PC: `.\scripts\qemu-autorun-test.ps1` (quatro boots no mesmo cartão simulado: roda, não repete, `sem_autorun`, PARCIAL, pacote novo, `sh autorun` com estado restaurado e `sh` sem `autorun`).
 
+## O app `testes` (substitui `/testes.sh` + `um.sh` + `eachline`; proposta do Lab, 2026-12-05)
+
+Motivo: o #0199 inteiro falhou porque o `eachline` do sh lê no máximo 1023 B e o plano tinha 1490 B. O executor virou um app Rust
+(`user/src/bin/testes.rs`), uma peça a menos no sh. `testes autorun` é o que o `/init.sh` chama; `testes` sozinho roda o plano sem marcador.
+
+- **Plano**: `/testes/lista.txt` lido por inteiro (até 64 KiB), mesmo formato `sessao [limite=SEG] [args]`; `#` e linhas vazias ignoradas.
+  `limite=` fora de 1..86400 ou inválido não é cortado em silêncio: vale o limite ajustado/padrão (60 s) e o AVISO vai ao log.
+- **Execução**: cada sessão roda em um `sh script LIMITE /testes/<sessao>/teste.sh /dados/testes/<sessao> args` (shell novo: tabela de
+  variáveis e pilha zeradas; o `timeout` do sh corta o roteiro e seus filhos, código 124). O app mata o sh se ele passar do limite + 30 s.
+  Os `teste.sh` não mudam.
+- **Arquivos** (iguais aos de antes, para o `testes-colher` e o Lab): `<sessao>/resultado.txt`, `parcial.txt`, `quando.txt`, `dmesg.txt` (`klog`),
+  `<sessao>.ant`, e `/dados/testes/resumo.txt`. Não grava `rodada.txt`.
+- **Log**: `/dados/testes/autorun.log`, o MESMO arquivo que o `/init.sh` abre (um por boot, o anterior em `.ant`); o app acrescenta
+  `AAAA-MM-DD HH:MM:SS testes: ...` por evento (decisão do autorun, plano lido, cada sessão com limite efetivo e argumentos, código de saída e
+  motivo, fim do plano, marcador) e regrava o arquivo inteiro a cada evento (o fs não tem append; limite de 56 KiB, depois "LOG CHEIO").
+- **Marcador** `/dados/testes/autorun.txt`: só com o plano inteiro rodado e sem PARCIAL; sem ler pacote ou marcador, não roda. PARCIAL (por exemplo o
+  `update_ab_ciclo` entre reinícios) não grava o marcador: o boot seguinte roda de novo.
+- **Tela**: `n/N sessao` e `RESULTADO plano OK|FALHA|PARCIAL k/K`. O n/N de passos fica no log e no `resultado.txt`.
+- **Fallback**: o app sai com 0 ao rodar (qualquer veredito) ou ao decidir não rodar, e com **2 em erro de execução** (plano ilegível ou acima de
+  64 KiB, sh que não inicia). Se `/bin/testes` não existe ou sai com 2, o `/init.sh` registra `FALLBACK` no log e roda a ponte antiga (`source /testes.sh`).
+  O app precisa estar no deck: `sdcard/files/testes/apps.txt` tem `*: klog testes`.
+- **Prova** (QEMU, só por log): `scripts/qemu-testes-app-test.ps1`. Plano > 1 KiB, corte por tempo, roteiro ausente, não repete, PARCIAL,
+  reentrada (sessão que dá PARCIAL até a 3ª execução, emulando o `update_ab_ciclo` sem reiniciar de verdade) e os dois fallbacks.
+- **Pendente**: contagem regressiva de 5 s com Ctrl+C dentro do app (hoje o Ctrl+C mata o app em primeiro plano e o boot segue para o shell); prova no Pi.
+
 ## Esqueleto de roteiro
 
 ```
@@ -174,3 +199,52 @@ placa, MAC, linhas `eth*` do driver) e, se houver internet, `http.txt` (começo 
   `teste.sh` repassa `$2 $3 $4` ao `netdemo selftest`, que grava `INFO ping_referencia` (mín/máx). Se o PC não responder (IP
   mudou, firewall) é só INFO (0/4 respostas), nunca FALHA. (Antes o PC estava no Wi-Fi, em outra rede, e não servia de referência.)
 - No QEMU `virt` o mesmo roteiro roda com `scripts/qemu-net-test.ps1` (servidor HTTP no PC, `http=10.0.2.2:8089/`).
+
+## Formatos dos arquivos que uma colheita traz (para qualquer sessão saber o que ler)
+
+Uma colheita é a pasta `out	estes\<aaaammdd-hhmmss>\` (cópia de `/dados/testes` do cartão). Ferramentas de leitura no Lab: `python lab.py analisar <colheita>`
+(relatório completo: `domains/audio/colheita_report.py`) e `python lab.py analisar-update <colheita>` (update real: `analytics/update_leitura.py`).
+
+| arquivo | quem grava | formato (uma linha = um registro) | o que ler / cuidados |
+|---|---|---|---|
+| `autorun.log` | `init.sh` e o app `testes` | `aaaa-mm-dd hh:mm:ss <texto>` (hora do relógio do Pi); por linha do plano: `testes: n/N sessao [s]: limite L s, args ...` e `... terminou com codigo C em T s; RESULTADO ...`; no `um.sh`: `um.sh: <s>: limite N s ...`; `sem progresso ha N min` a cada minuto parado; avisos/erros do sh como linhas soltas | duração por linha = diferença das horas; código 124 = cortado pelo limite; arquivo é reescrito inteiro a cada evento (teto 56 KiB) |
+| `resumo.txt` | `testes`/`testes.sh` | `pacote: pacote #NNNN`, `atualizado: <data hora>`, `plano: <linhas>`, `log: ...`, depois uma linha `RESULTADO <sessao> OK\|FALHA\|PARCIAL k/K \| <data hora> \| pacote #NNNN \| limite L s` por sessão | primeira fonte para saber o que rodou |
+| `<sessao>/resultado.txt` | `ck`/`ckeq`/`tfecha` do roteiro | 1ª linha `RESULTADO <sessao> OK\|FALHA\|PARCIAL k/K`; depois `OK nome: texto`, `FALHA nome: texto`, `MANUAL nome: texto` (precisa de olho/ação humana), `INFO chave: texto` (medida ou contexto, não verifica nada) | `INFO` carrega os números medidos; `FALHA` e `MANUAL` pedem leitura; limite do arquivo 60 KiB (acima disso o syscall de gravação perde o arquivo: ver `varre_parcial.txt`) |
+| `<sessao>/parcial.txt`, `quando.txt`, `dmesg.txt` | `tparcial`, `testes`, klog | `parcial.txt` = resultado até o corte; `quando.txt` = `pacote #NNNN` e hora; `dmesg.txt` = log do kernel da sessão | `quando.txt` assina o pacote para o `lab analisar` |
+| `rig_core1/<aN>/resultado.txt` | `rig varre` | `INFO varre: lead 0 us bloco fixo\|var [aquecimento] atraso X us passo i: ... cliques, direto/cadeia min p50 p95 p99, violacoes, erros +E underruns +U perdas P => ESTAVEL\|...`; `INFO varre_integridade: ... perdidos na entrada N, sequencia OK, bit a bit sim\|nao`; `INFO varre_pacotes: ... IN ok i erro e missed m overrun o esperados x faltando f \| OUT submetidos s concluidos c pendentes p erro e missed m underrun u`; `INFO varre_traco`, `varre_blocos`, `varre_orcamento` | contadores em pacotes USB; faixa `63+` do histograma de quadros por chamada conta como 63 (limite inferior): não usar para calls/mf (calls/mf = chamadas / (duracao_ms × 8)) |
+| `autoconf/resultado.txt` | `autoconf` (verificações da sessão) | como `resultado.txt` acima; `INFO real_camada_N: camada N (...): OK\|FALHA\|nao medido\|parcial ...`, `INFO real_confianca`, `real_sugerido`, `real_veredito` | camadas 1–4 do autoconf; confiança e sugestão são do autoconf, não hipótese nossa |
+| `autoconf/real/relatorio.txt`, `cenarios.csv`, `sugestao.cfg` | `autoconf` | `cenarios.csv`: cabeçalho `medida,candidato,rotulo,guarda_us,carga_us_mf,cliques,cadeia_p50_us,cadeia_p99_exploratorio_us,cadeia_max_us,jitter_us,patamares,perdas,underruns,sequencia,bit_a_bit,...`; `relatorio.txt`: texto por fase (fronteiras, candidatos, resultado); `sugestao.cfg`: chave=valor | p99 de passo com menos de 1000 cliques é exploratório; leitura: `python lab.py analisar` |
+| `autoconf/real/patamares.txt` (do #0201) | `autoconf` | uma linha por PASSO, separada por espaço, 9 campos: `medida candidato rotulo passo guarda_us carga_us_mf cadeia_p50_us patamar integro`; `rotulo` com `_` no lugar de espaço; `patamar = round(p50 / 125)` (múltiplos de 125 µs); cabeçalho começa com `#` | patamar é calculado do p50 (inteiro); `integro` = integridade do passo |
+| `update_real/resultado.txt` | `update real` | `RESULTADO update_real OK\|PARCIAL\|FALHA k/K` e as verificações (`pendente`, `sem_orfaos`, `marca`, `slot`, `pacote_instalado`, `instalado_txt`) repetidas a cada boot | boot em tryboot = `slot` PARCIAL esperado (regra do #0201); no #0200 saía FALHA; veredito final só no 2º boot normal |
+| `update_real/progresso.txt`, `update_dados/progresso-acum.txt` | `update` | `<uptime ms> ms: texto`; o uptime volta a ~0 a cada boot (o acumulado fica em `/dados/update`) | um recuo do uptime = novo boot; `hash FAT: copia em N ms`, `hash: pedaco ...` medem a verificação |
+| `update_dados/ultimo.txt` | `update` | `RESULTADO update: pacote #NNNN INSTALADO no cartao (kernel no slot x, N arquivos trocados)` ou o motivo da recusa | decide se instalou |
+| `update_dados/update_ab_ciclo.log`, `update_ab_include.log` | testes do A/B | `OK nome: ...`, `MANUAL reinicio: ...`, `INFO ...` | `MANUAL reinicio` = o ciclo pede boot; rode `source /testes.sh` de novo |
+| `out	estes\cf\<NNNN><n>\<nome>` | `scripts\cf-log.ps1` | cópia dos `.txt`/`.log` que o Pi enviou ao Worker de retorno (rodada `r<n>`) | só existe depois de baixar (precisa da chave de leitura) |
+
+Regras de leitura: medido é dado; interpretação e causa são hipótese (H1, H2...) com o que sustenta, o que refutaria e o teste que decide; todo número com unidade
+e N; percentil sempre com a definição (`docs/PERCENTIS.md`).
+
+## Pacote que estreia o app `testes` no Pi: plano e o que a colheita deve mostrar (proposta do Lab, 2026-12-06)
+
+Plano: `sdcard/planos/testes_app.txt` (semente 60 s, sh 120 s, plugins_custo 240 s, plugins_custo_alt 300 s; menos de 1024 bytes por causa do sd-stage).
+É a "colheita curta no Pi" que decide se o app pode ficar: nada de rig, nada de autoconf, minutos em vez de 1 hora.
+
+O que a colheita DEVE mostrar (qualquer item ausente = o app não está provado no Pi):
+1. `autorun.log`: `boot: /init.sh (autorun)`, `init: pacote [...]`, linha `inicio (autorun): pacote [pacote #NNNN]` (é o app, não o `testes.sh`: não aparece `FALLBACK`),
+   quatro pares `n/4 sessao [...]: limite L s` + `terminou com codigo 0 ... RESULTADO ... OK`, e `plano completo: linhas rodadas 4 de 4: marcador [...] gravado`.
+2. Cada linha do `autorun.log` com a hora; duração por sessão (do log) bem abaixo do limite: semente ~2 s, sh ~40 s, plugins_custo ~1 s, plugins_custo_alt poucos s.
+3. `resumo.txt`: quatro linhas `RESULTADO <sessao> OK k/K | <data hora> | pacote #NNNN | limite L s`, com K esperado: semente 4/4, sh 87/87, plugins_custo 8/8, plugins_custo_alt (K do `#passos` do teste.sh: 2 passos de tela).
+4. `colheita.txt` (carimbo do app): `<data hora> | pacote #NNNN | sessoes: semente sh plugins_custo plugins_custo_alt`.
+5. `quando.txt` de cada sessão com o MESMO `pacote #NNNN` do `colheita.txt`; pasta com `quando.txt` de outro pacote = herdada (o report marca HERDADO).
+6. Nenhuma linha `sem progresso ha N min` (o plano roda em minutos) e nenhuma `o sh nao cortou no limite; app matou o sh`.
+7. `autorun.txt` (marcador) com a linha `montado:` do pacote; reboot seguinte NÃO repete o plano (`testes do pacote ja rodaram`).
+8. Tela (foto/vídeo do usuário, se houver): linha `hh:mm:ss n/N sessao` e `hh:mm:ss RESULTADO plano OK 4/4`; barra de status do Player `passo i/N`.
+
+Como a colheita NÃO herda resultado antigo (o #0201 trouxe `rig_core1` e `update_*` do #0200): o app grava `/dados/testes/colheita.txt` ao começar o plano
+(pacote, hora, sessões), e cada sessão grava `quando.txt` com o pacote. O report (`python lab.py analisar <colheita>`) só trata como desta colheita a sessão que
+está no `autorun.log` E cujo `quando.txt` tem o pacote da colheita; o resto sai como HERDADO, fora das conclusões, e `analisar-update` devolve HERDADO quando
+`update_real` e `update_dados` são idênticos aos de uma colheita anterior. Nada é apagado do cartão (a pasta antiga continua lá, só deixa de contar).
+
+Limitação conhecida do app (registrada 2026-12-06): só o `sh` de cada sessão tem watchdog (o app mata o `sh` em limite + 30 s, provado no QEMU com uma sessão que
+trava no `read`). O app `testes` INTEIRO não tem watchdog: um laço infinito dentro dele não é cortado por ninguém, e o fallback do `init.sh` só cobre saída com
+código 2 ou app ausente, não travamento. Por isso a estreia no Pi é um plano curto de minutos; se a tela parar sem `sem progresso ha N min` avançando, o app travou.

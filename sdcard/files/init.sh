@@ -30,9 +30,24 @@ test -d /dados/testes && echo "== $(date) boot: /init.sh (autorun) ==" > /dados/
 # log do kernel do boot (enumeracao USB, audio-diag: fora da tela desde 2026-12-05 15:05)
 test -d /dados/testes && test -f /bin/klog && klog /dados/testes/dmesg_boot.txt
 test -d /dados/testes && test -f /state/sh.bin && cp /state/sh.bin /dados/testes/autorun_sh_estado.bin
+# O app `testes` (user/src/bin/testes.rs) decide (pacote, marcador, /dados/sem_autorun), roda o plano SEM o limite de 1023 bytes do
+# eachline e grava o marcador so com o plano inteiro rodado; tudo vai para /dados/testes/autorun.log (mesmo arquivo deste init).
+# FALLBACK (o app nao pode ser ponto unico de falha): se /bin/testes nao existe ou o app sai com ERRO DE EXECUCAO (codigo 2 ou mais:
+# plano ilegivel, sh nao iniciou; um teste que falha NAO e erro de execucao), o bloco antigo abaixo roda a ponte `source /testes.sh`.
+TA_APP=1
+test -f /bin/testes || TA_APP=0
+TA_FB=0
+test -d /dados && test $TA_APP -eq 1 && testes autorun
+TA_X=$?
+test -d /dados && test $TA_APP -eq 0 && TA_FB=1
+test -d /dados && test $TA_APP -eq 1 && test $TA_X -ge 2 && TA_FB=1
+test -d /dados && test $TA_APP -eq 0 && echo "$(date) init: FALLBACK para source /testes.sh: /bin/testes ausente (app nao embutido)" >> /dados/testes/autorun.log
+test -d /dados && test $TA_APP -eq 1 && test $TA_X -ge 2 && echo "$(date) init: FALLBACK para source /testes.sh: o app testes saiu com erro de execucao (codigo $TA_X)" >> /dados/testes/autorun.log
+test -d /dados && test $TA_APP -eq 1 && test $TA_X -lt 2 && echo "$(date) init: testes voltou com codigo $TA_X" >> /dados/testes/autorun.log
+# --- ponte (so com TA_FB=1): a logica de antes, com o eachline do sh (plano ate 1023 bytes)
 unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO TS_ST
 unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R
-TA_GO=1
+TA_GO=$TA_FB
 test -d /dados || echo "ERRO: /dados nao montou (particao DADOS): os testes nao rodam. Shell livre."
 test -d /dados || TA_GO=0
 test $TA_GO -eq 1 && test -f /dados/sem_autorun && echo "autorun desligado (/dados/sem_autorun); para rodar: source /testes.sh"
@@ -87,4 +102,4 @@ test $TA_GO -eq 1 && echo "$(date) init: plano completo: linhas rodadas $TA_R de
 test $TA_GO -eq 1 && echo "autorun: plano completo: linhas rodadas $TA_R de $TA_E: marcador gravado" >> /dados/testes/resumo.txt
 test $TA_GO -eq 1 && write /dados/testes/autorun.txt $TA_K
 unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO TS_ST
-unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R
+unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R TA_APP TA_FB

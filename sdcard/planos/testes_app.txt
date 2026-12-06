@@ -1,0 +1,8 @@
+# Plano do pacote que estreia o app `testes` no Pi (sd-stage -Plano testes_app): colheita CURTA (~3 min esperados, 720 s de limites somados).
+# Este arquivo vira /testes/lista.txt: < 1024 bytes (limite do sd-stage). Limites >= 4x o medido no #0201 (sh 39 s no Pi).
+# semente: checks do pacote-semente (~2 s). sh: apps da sessao sh (~40 s). plugins_custo: rig sim gate/eq/octave/delay (~1 s no Pi).
+# plugins_custo_alt: octavesp/tunerlite x originais (precisa de testes/plugins_custo_alt, commit 1ce46a3 da branch inscenity/plugins).
+semente limite=60
+sh limite=120
+plugins_custo limite=240
+plugins_custo_alt limite=300

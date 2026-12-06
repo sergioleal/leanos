@@ -117,7 +117,7 @@ if ($res -match 'NUNCA-DEVE-APARECER') { Write-Host "  FALHA  o timeout nao cort
 $t = [regex]::Match($serial, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM== na UART"; $bad++ }
 else {
-    $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { ($_.TrimEnd() -replace '^\d\d:\d\d:\d\d ', '') } | Where-Object { $_ -ne '' })
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
     # timestamps (5b687a1): toda linha da tela comeca com o uptime 'hh:mm:ss '; exige o prefixo e o tira antes de comparar
     if (@($linhas | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da tela sem o uptime hh:mm:ss na frente"; $bad++ }
@@ -128,7 +128,7 @@ else {
 $t2 = [regex]::Match($serial, '(?s)==TELA2-INI==\r?\n(.*?)==TELA2-FIM==')
 if (-not $t2.Success) { Write-Host "  FALTA  marcadores ==TELA2-INI==/==TELA2-FIM=="; $bad++ }
 else {
-    $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { ($_.TrimEnd() -replace '^\d\d:\d\d:\d\d ', '') } | Where-Object { $_ -ne '' })
     Write-Host "--- tela da 2a rodada (PARCIAL) ---"; $l2 | ForEach-Object { Write-Host "  | $_" }
     if (@($l2 | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da 2a tela sem o uptime hh:mm:ss na frente"; $bad++ }
     $l2 = @($l2 | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
