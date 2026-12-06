@@ -331,3 +331,13 @@ O pior bloco supõe ~5–10 µs de pico por sala nas FFT da fronteira de períod
 atraso de ida e volta a 192 kHz: **pico do impulso em 20 amostras = 104 µs**, centroide de energia 27,6 amostras = 144 µs, atraso de grupo em DC 88,5 µs (a 96 kHz: pico 83 µs, centroide 120 µs); todos **< 499 µs** (3,5× de folga no pior).
 Passagem 100 Hz–19,5 kHz com ganho 1 ± 0,02, DC 0,5 → 0,5 ± 5e-4, rejeição 93–102 dB em 28/30/40 kHz, saída idêntica em qualquer tamanho de bloco, troca de qualidade em voo sem NaN.
 No QEMU (só forma; TCG) a q2 custou 26,9 µs contra 57,6 µs da q1 (razão 0,47, a mesma de 129/277 = 0,466): sustenta H1 de §8.1 (custo ∝ taps), o valor no Pi vem da sessão `resamp_q2_pi` (plano `resamp_q2_pi limite=300`, < 1 min). A latência não é medida no Pi (o `rig sim` não devolve áudio).
+
+### 8.6 Sessões entregues para o Pi (resamp_q2_pi e reverb_custo_bloco; provadas no QEMU em 2026-12-06)
+
+- `resamp_q2_pi` (plano `resamp_q2_pi limite=300`, < 1 min no Pi): bypass, 192k q1, 192k q2, 96k q2, N = 20000. Critério pré-registrado: média da q2 a 192 kHz ≤ ~6 µs (H1: ~3,6 µs). Só custo: o `rig sim` não devolve áudio, então a latência fica no teste de impulso do PC (§8.5).
+- `reverb_custo_bloco` (plano `reverb_custo_bloco limite=600`, < 3 min no Pi): 1, 2 ("barramento compartilhado") e 8 ("uma sala por cadeia") salas de 2 s (IR modo 1, `/rig/ir/room.nbi`, vem do usuário) a block = 6, 12, 24, 48 e 64, N = 20000.
+  **Precisa do `Hib` do IR (commit 7148859 da branch `pacote-nam`)**: a branch `inscenity/plugins` não o tem, então a prova no QEMU rodou num worktree temporário desse commit (já removido) e o `ir.plg` do pacote tem de ser o da `pacote-nam`.
+  Decisão que o resultado alimenta: barramento compartilhado (2 salas para as 8 cadeias) contra uma sala por cadeia (8 salas).
+- QEMU (só a forma; TCG ≈ 4–6× mais lento que o Pi; N = 3000; média / p50 / pior em µs): 1 sala a 6 amostras 143,8 / 3,0 / 1464; 2 salas 464,9 / 8,4 / 2808; 8 salas 1716 / 22,7 / 11523.
+  **Dado:** a 6 amostras a média é ~50× a mediana (143,8 contra 3,0 µs): quase todas as chamadas são baratas e o custo está concentrado em poucas. **H2 (sustentada pela forma, não confirmada):** são as FFT da fronteira de período do `LongConvolver`;
+  **refutaria:** o Pi mostrar média ≈ mediana a 6 amostras. Os valores de pior bloco do QEMU incluem soluços do host de ~1 ms (o bypass também mostra), então não valem como estimativa do Pi.
