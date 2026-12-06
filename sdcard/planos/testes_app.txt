@@ -6,3 +6,6 @@ semente limite=60
 sh limite=120
 plugins_custo limite=240
 plugins_custo_alt limite=300
+# carga_real: 3 NAM+IR e octave nos nucleos 0-2 com rig lead na Quantum (~7 min; cabo Main 1 -> entrada 1). resamp_pi: custo do reamostrador (<1 min).
+carga_real limite=1800
+resamp_pi limite=300
