@@ -3,6 +3,11 @@
 Origem: pedido da gestora (2026-12-06), a partir da observação do usuário de que o octave (pior bloco 648 µs = 48,6 % do orçamento de
 1333 µs) mostra que **capacidade de processamento pode disputar prioridade com a latência**. Meta em estudo: **8 cadeias completas
 (NAM + IR + efeitos) simultâneas**, possivelmente com os efeitos numa taxa diferente da interface.
+> **Atualização de 2026-12-06 (decisão do usuário):** o sistema NÃO usará blocos de 32 a 128 amostras; só blocos alinhados ao USB:
+> **6, 12, 24 e 48 amostras a 48 kHz** (1, 2, 4 e 8 microquadros de 125 µs; orçamento do bloco = 125, 250, 500 e 1000 µs). Os §1 a §6 abaixo
+> foram escritos para o bloco de 64 amostras (1333 µs); o **§7** refaz a conta para os blocos alinhados. A 96/192 kHz os blocos
+> alinhados são 12/24 e 24/48 amostras; com a multitaxa de razão 4, o bloco de 24 amostras a 192 kHz vira **6 amostras a 48 kHz**.
+
 Regra de leitura: **dado medido é dado; o resto é hipótese** (H), cada uma com o que a sustenta, o que a refutaria e o teste que decide.
 Nada aqui foi medido no Pi; as medidas novas são do QEMU (TCG), que **não representa o Pi 500**: servem só para comparar variantes.
 
@@ -118,4 +123,81 @@ Enviada à gestora em 2026-12-06 (mensagem, não neste arquivo); pontos que vira
 ## 6. Pendências
 - Medir o custo do reamostrador no Pi (uma sessão curta, `resamp` com `rig sim`), antes de qualquer rodada longa em 96/192 kHz.
 - 8 instâncias de NAM Full em 3 núcleos com o áudio ligado (H-cpu, H-cache, H-sinc).
+- Rodar `plugins_custo_bloco` no Pi (curva fixo + por amostra em 6/12/24/48); depois `plugins_custo_alt` e `carga_real` com `block=6` (§7).
 - Plugins que dependem da taxa em amostras (tuner: janela de 4096 amostras; octave: janela de 40 ms) precisam de teste a 96/192 kHz antes de entrar na matriz de taxas.
+
+## 7. Blocos alinhados ao USB (6/12/24/48 amostras a 48 kHz)
+
+Dados novos: sessão `plugins_custo_bloco` (14 boards x blocos 6, 12, 24, 48 e 64, `rig sim block=N`, N = 3000 chamadas por board), **medida
+no QEMU** (TCG, não vale em µs para o Pi: só a forma da curva), guardada em `out/qemu-plugins-custo-bloco/b<N>.txt`. A mesma sessão está pronta para o Pi
+(`plugins_custo_bloco limite=900`, N = 20000, < 5 min). Dado do Pi já existente: com `rig sim block=32` os boards de 92/80/36 µs por 64 amostras
+ficaram em ~80/59/23 µs por 64 amostras (`rigpkg::block_overhead`, `docs/RIG.md`); **o Pi nunca foi medido em 6, 12 ou 24**.
+Mudança de código desta etapa: o plugin NAM passou a aceitar os blocos 6, 12 e 24 (`supports_block`); o IR continua só em 16..128 potência de 2.
+
+### 7.1 Custo fixo por chamada x custo por amostra (QEMU; ajuste linear custo(B) = fixo + por_amostra x B sobre B = 6, 12, 24, 48, 64)
+
+| Board | fixo (µs) | por amostra (µs) | custo(6) / custo(64) x 64/6 (> 1 = pior por amostra) |
+|---|---|---|---|
+| gate | 0,2 | 0,10 | 1,4 |
+| 1 eq | 0,7 | 0,07 | 2,5 |
+| delay padrão | 2,6 | 0,94 | 1,5 |
+| mute / meter / metronome | 0,5 / 1,9 / 1,1 | 0,04 / 0,03 / 0,05 | 3,7 / 5,8 / 3,6 (valores de ~1 µs: ruído do QEMU) |
+| tuner ligado | ~0 | 13,6 | 0,9 |
+| NAM Full | 143 | 107,7 | **1,25** |
+| NAM Lite | 41 | 26,3 | 1,26 |
+| octave +12 st (média) | 7,6 | 1,15 | 1,6; **a rajada não escala** (ver abaixo) |
+
+**H-fixo:** o custo fixo por chamada é pequeno: ~2 % de uma chamada de 64 amostras no NAM (143 de 7253 µs no QEMU) e ≤ 8 µs nos leves; então
+**ir de 64 para 6 amostras custa até ~25 % a mais por amostra no NAM, não 10x** (a 6 amostras o fixo vale ~17 % da chamada).
+Sustenta: o ajuste acima. Refutaria: no Pi o custo(6) do NAM Full > 1,5 x (6/64 x 68 µs) = 9,6 µs. Teste: `plugins_custo_bloco` no Pi.
+Contra-evidência a respeitar: no Pi o bloco 32 saiu 15 % mais barato por amostra (cache), não mais caro; o QEMU pode superestimar o fixo.
+
+### 7.2 Projeção para o Pi (âncora = custo medido no Pi a 64; forma = ajuste do QEMU; H, não medida)
+
+Custo por chamada em µs; orçamento por chamada = B/48 ms; "ok" = cabe em 50 % do orçamento (limite do rigpkg).
+
+| Plugin | B = 6 (125 µs; 50 % = 62,5) | B = 12 (250; 125) | B = 24 (500; 250) | B = 48 (1000; 500) |
+|---|---|---|---|---|
+| gate, eq, mute, meter, metronome | < 1: ok | < 1: ok | < 1: ok | ~1: ok |
+| delay | 0,8: ok | 1,3: ok | 2,3: ok | 4,3: ok |
+| tuner (ligado, pior bloco) | 6,0: ok | 12,0: ok | 24,1: ok | 48,2: ok |
+| NAM Full | 7,6: ok | 13,9: ok | 26,4: ok | 51,3: ok |
+| NAM Lite | 2,8: ok | 5,0: ok | 9,4: ok | 18,1: ok |
+| IR de caixa (4 mil taps) | exige bloco potência de 2: ver §7.3 | idem | idem | idem |
+| **octave (pior bloco: rajada de ~648 µs)** | **518 % do orçamento: NÃO** | **259 %: NÃO** | **130 %: NÃO** | **65 %: NÃO (50 % = 500 µs)** |
+
+A rajada do octave (busca do SOLA) é de ~648 µs no Pi **em qualquer tamanho de bloco** (a QEMU mostra o mesmo pico de 2,7 a 4,9 ms em 6, 12, 24, 48 e 64;
+só muda quantas chamadas a contêm: 13 em 3000 chamadas a 6, 94 a 64). **Conclusão (H-octave):** com blocos alinhados ao USB o octave original **não cabe
+em nenhum tamanho**, inclusive a 48 (65 % do orçamento de 1000 µs). Fica obrigatório **espalhar a rajada** (`octavesp`: meta de pior bloco <= ~50 µs a 6 amostras
+e <= 250 µs a 48, a decidir pelo dado do Pi na `plugins_custo_alt`) ou rodar o octave **fora do caminho de menor latência** (em outro núcleo, com bloco
+interno maior e atraso declarado, §7.3). Isto **troca o parecer anterior** ("octave estável, medição ao lado sem prioridade"): a medida do octavesp passa a ter prioridade.
+Refutaria: pior bloco do `octavesp` <= 50 % do orçamento em 6 amostras. Teste: `plugins_custo_alt` com `block=6` (hoje só roda a 64; pequena mudança no teste.sh).
+
+### 7.3 O que cabe, o que exige espalhar e o que exige bloco interno maior
+
+- **Cabem nativos em 6 a 48 amostras (a 50 %):** gate, eq, delay, mute, meter, metronome, tuner, NAM Full e Lite. Cadeia completa (gate + NAM + IR + eq + delay), com o IR
+  escalado como o NAM (H): 9,9 µs a 6 amostras (7,9 % de 125 µs); 8 cadeias em 3 núcleos (3 no mais cheio) = **23,7 % nominal / 47,4 % no pior caso x2 a 6 amostras**, 20 a 21 % / ~40 % a 12 a 48 amostras.
+  O pior caso a 6 amostras fica a 2,6 pontos do limite de 50 %: **sem folga para o octave nem para o custo de sincronização**.
+- **O que a conta não inclui (H-sinc, o maior risco a 6 amostras):** a 6 amostras cada cadeia é chamada **8000 vezes por segundo**; trocas de contexto, a trava `PCM.lock`, a fila entre núcleos e a entrega ao núcleo 3
+  por chamada não estão na tabela. Refutaria: `carga_real` com blocos de 6 (hoje 64) mostrando jitter/gap_audio iguais à referência. Teste: `carga_real` com `block=6` (pequena mudança).
+- **Exigem espalhar:** octave (`octavesp`). O `tunerlite` (arquivado) não é mais necessário: o tuner custa ~6 µs a 6 amostras.
+- **Exigem bloco interno maior (buffer próprio com atraso declarado):** o **IR** (os convolvers precisam de bloco potência de 2 >= 4: 6, 12, 24 e 48 não servem): o plugin acumularia internamente em blocos de 8 (6 amostras
+  entrando, 8 saindo: atraso de até 8 amostras = 167 µs a 48 kHz; 12 -> 16, 24 -> 32, 48 -> 64: atraso entre 4 e 16 amostras), **declarado como latência do plugin**. É o caso concreto que pede o `get_latency` dinâmico da ABI v2.
+  Alternativa: o convolver não uniforme (`LongConvolver`) com partição base de 2/4 amostras, sem atraso, a custo maior (H, a medir).
+- **Resamp (multitaxa) a 192 kHz:** o bloco de 24 amostras da interface vira 6 a 48 kHz; o atraso do FIR (§2: 1,44 ms qualidade 1, 0,46 ms qualidade 0) é muito maior que o bloco (0,125 ms): a latência da reamostragem domina e **não se paga com o bloco pequeno**.
+
+### 7.4 O que muda no `COST_LIMIT_US` do rigpkg (proposta; nada alterado)
+
+Hoje `COST_LIMIT_US = BLOCK_BUDGET_US x 0,5 = 666,5 µs`, comparado ao custo somado dos plugins **por 64 amostras** (`board_cost_us_at` converte tudo para o equivalente de 64). Se o custo fosse linear em B, o limite
+equivalente continuaria o mesmo (a razão custo/orçamento não depende de B). Não é linear em dois pontos:
+1. **Custo fixo por chamada:** `block_overhead(B)` deve subir para B pequeno: hipótese de partida 1,3 (B = 6), 1,2 (12), 1,1 (24), 1,0 (48) (o QEMU sugere 1,25 para o NAM; o Pi a 32 deu 0,85, então só o dado de `plugins_custo_bloco` no Pi decide; conservador até lá).
+2. **Plugins de rajada (octave) não escalam com B:** o `cost_us` deles é o pior bloco absoluto (648 µs) e deve ser comparado com **B/48 ms x 0,5 por chamada**, não escalado por B/64. Proposta: `KnownPlugin` ganha `burst: bool` (ou um `peak_us` separado do `cost_us` médio) e o limite
+   por board vira `soma(cost_us escalado dos suaves) + soma(peak_us dos de rajada) <= 0,5 x B/48 ms`. Com isso o rigpkg recusa o octave original em qualquer bloco alinhado ao USB (a medida acima).
+
+O `BLOCK_BUDGET_US` deixa de ser constante e passa a ser função do bloco do pacote (6/12/24/48); hoje o contrato do `rig.txt` só aceita 16/32/64/128, e a verificação `block ` precisa trocar pelos quatro valores novos.
+
+### 7.5 ABI v2: `get_latency` e bloco declarado (proposta)
+
+- **`get_latency(instance) -> u32`** (amostras na taxa do plugin): hoje a latência é um campo estático do descritor (`PluginDesc.latency`, lops/src/lib.rs:126); o IR com buffer interno, o `resamp` (2 razões x 2 qualidades) e o octave espalhado têm latência que depende do bloco e dos parâmetros. O host soma as latências ao informar a latência total e ao alinhar o `dry` do octave.
+- **Blocos aceitos:** `supports_block` hoje devolve sim/não; a ABI v2 pode declarar uma lista (6, 12, 24, 48) ou "qualquer", para o host recusar na carga e não no meio do áudio. O NAM já aceita qualquer bloco (6, 12, 24 e 48 liberados nesta etapa); o IR declararia "potência de 2 >= 4" e usaria o buffer interno com latência declarada.
+- Compatibilidade: a v1 continua válida (latência do descritor); o host trata `get_latency` ausente como o campo estático.
