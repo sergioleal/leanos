@@ -1,5 +1,5 @@
 # Prova no QEMU (raspi4b) a sessao de teste `ir_formatos` (docs/IR_FORMATOS.md): roda o /testes.sh de verdade com o plano
-# `ir_formatos curto` e confere o ENCANAMENTO: as 8 IRs locais de 48/96 kHz (models\ir\irfNN.nbi, fora do git) copiadas para os pacotes,
+# `ir_formatos curto` e confere o ENCANAMENTO: as 9 IRs locais de 48/96/192 kHz (models\ir\irfNN.nbi, fora do git) copiadas para os pacotes,
 # o rig sim em bloco 6 com uma linha por IR, e o autoconf com degraus genericos Fxx e a linha LATENCIA (P0c).
 # NAO representa o Pi 500 (TCG). Nao grava no cartao.
 #   .\scripts\qemu-ir-formatos-test.ps1 [-Seconds 1800]
@@ -26,11 +26,11 @@ Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\ir_formatos\teste.sh') (Join-Path $extra 'x_irf.sh')
 Copy-Item (Join-Path $root 'out\plugins\ir.plg') (Join-Path $extra 'ir.plg')
 Copy-Item (Join-Path $files 'testes\irf\todas\rig.txt') (Join-Path $extra 'x_todas.txt')
-foreach ($k in 7,8,9,10,11,15,16,17) {
+foreach ($k in 7,8,9,10,11,15,16,17,18) {
     $n = '{0:D2}' -f $k
     $nbi = Join-Path $root "models\ir\irf$n.nbi"
     if (-not (Test-Path $nbi)) { throw "falta a IR local irf$n.nbi (models\ir, fora do git; gere com player-tmp\mk_irf.py)" }
-    if ($k -eq 7) { Copy-Item $nbi (Join-Path $extra "irf$n.nbi") }  # QEMU: so a f07 na imagem; o init copia para as outras
+    if ($k -eq 7 -or $k -eq 18) { Copy-Item $nbi (Join-Path $extra "irf$n.nbi") }  # QEMU: so a f07 e a f18 (7 s: prova memoria e custo da maior) na imagem; o init copia a f07 para as outras
 }
 # a raiz do sd.img de teste tem 64 entradas: no QEMU os 17 pacotes usam o mesmo rig.txt (no cartao cada um vem do git)
 Copy-Item (Join-Path $files 'testes\irf\f07\rig.txt') (Join-Path $extra 'x_f.txt')
@@ -65,6 +65,8 @@ cp /irf07.nbi /irf16.nbi
 mkdir /testes/irf/f17
 cp /x_f.txt /testes/irf/f17/rig.txt
 cp /irf07.nbi /irf17.nbi
+mkdir /testes/irf/f18
+cp /x_f.txt /testes/irf/f18/rig.txt
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
 cp /x_resumo.sh /testes/resumo.sh
@@ -126,7 +128,7 @@ Write-Host $res
 $bad = 0
 if ($res -notmatch 'RESULTADO ir_formatos (OK|FALHA|PARCIAL) \d+/\d+') { Write-Host '  FALTA  1a linha RESULTADO ir_formatos'; $bad++ }
 if ($res -match '(?m)^FALHA (pacote_irf|real_)') { Write-Host '  ha FALHA de pacote/real'; $bad++ }
-foreach ($k in 7,8,9,10,11,15,16,17) { $n = '{0:D2}' -f $k; if ($res -notmatch "(?m)^INFO custo_f${n}: INFO f${n}: media .*N 300") { Write-Host "  FALTA  custo da IR f$n (rig sim, N 300)"; $bad++ } }
+foreach ($k in 7,8,9,10,11,15,16,17,18) { $n = '{0:D2}' -f $k; if ($res -notmatch "(?m)^INFO custo_f${n}: INFO f${n}: media .*N 300") { Write-Host "  FALTA  custo da IR f$n (rig sim, N 300)"; $bad++ } }
 if ($res -notmatch '(?m)^F07 LATENCIA: declarada (\d+|N/A) amostras') { Write-Host '  FALTA  linha LATENCIA do F07 (P0c)'; $bad++ }
 if ($res -notmatch '(?m)^\d\d:\d\d:\d\d degraus 3/3: ') { Write-Host '  FALTA  progresso.txt'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')

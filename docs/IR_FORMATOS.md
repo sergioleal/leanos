@@ -44,9 +44,24 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
 - **Só taxas não fracionárias no Pi (usuário, 2026-12-06 15:52: "pare de testar fracionado como 44,1 kHz").** Ficam as 8 células
   de 48/96 kHz (f07–f11, f15–f17, numeração da matriz mantida). As de 44,1/88,2 kHz saem do Pi (#0211 em diante) e seguem só na
   conferência do PC; o `ir2nbi` continua convertendo qualquer taxa. Testes no Pi: só 48, 96 e 192 kHz (usuário 15:54).
-- **192 kHz fica sem célula** por falta de IR nativa na biblioteca (nenhuma em 176,4/192 kHz). Por decisão do usuário (15:55), não
-  se testa: nada de IR sintética nem reamostrada para fingir célula nativa. O rig continua operando a 48 kHz, com a IR convertida
-  para 48 kHz.
+  O #0212 leva 9 células: f07–f11, f15–f17 e f18 (192 kHz).
+- **192 kHz: célula f18 (usuário, 15:58),** que revoga o "sem célula a 192 kHz" das 15:55: o usuário trouxe uma IR nativa de 192 kHz.
+  - Origem: Freesound, licença desconhecida, só local. Nenhum WAV nem `.nbi` vai para repo, site ou pacote publicado.
+  - Original: WAV PCM i16 estéreo, 192000 Hz, 1.442.121 quadros (7511 ms).
+  - Conversão pelo `ir2nbi` (média L/R, cauda < −80 dB cortada, sem o limite de 2 s; `player-tmp/f18.py`): 339.222 amostras a
+    48 kHz = **7067,1 ms**, `.nbi` de 1.356.904 B. É a IR mais longa da matriz.
+  - Energia acumulada: 99 % até 1694 ms, 99,9 % até 3085 ms, 99,99 % até 4405 ms. Último ponto acima de −40 dB do pico em 3743 ms;
+    acima de −60 dB em 5806 ms.
+  - Medidas no PC: ganho a 1 kHz −12,04 dB (esperado 20·log10(48k/192k) = −12,04 dB, resíduo −0,002 dB); pior erro na faixa −20 dB
+    com resíduo de 0,013 dB; atraso de grupo −0,06 amostra a 48 kHz; 1º pico em 45,12 ms (deslocado +0,25 amostra); L−R −4,6 dB
+    (estéreo de verdade, entra como média). Veredito: ok.
+  - No Pi: só no `rig sim` em bloco 6, como a f17 (1 s). Pelo comprimento, fica fora dos degraus (H-len). Se o custo passar do bloco
+    (125 µs a 48 kHz, bloco 6), isso entra como medido.
+  - **H-balão (não é uma IR medida por varredura):**
+    - sustenta: é o estouro de um balão num túnel de aço de 300 m (nome do arquivo), com 45 ms de silêncio antes do 1º pico;
+    - refutaria: espectro plano na faixa útil, como o de uma deconvolução de varredura;
+    - teste: comparar o espectro da f18 com o das IRs de caixa medidas por varredura. Só informativo: não muda o teste de custo.
+- O rig continua operando a 48 kHz, com a IR convertida para 48 kHz.
 - Sessão `ir_formatos`: degrau D2c com 1 IR de cada célula de 48/96 kHz coberta da matriz (8 células; até o #0210 eram 17 de 24).
   - Mesmo laço do autoconf `degraus`: S1/S2 pareados, cargas 0 e 62,5 µs/mf, 48 kHz.
   - Fonte = um pacote por IR (`ir=ir/<célula>.nbi`).

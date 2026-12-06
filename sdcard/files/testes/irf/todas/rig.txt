@@ -1,5 +1,5 @@
 lops-rig 1
-name "ir formatos: 8 IRs"
+name "ir formatos: 9 IRs"
 sample_rate 48000
 block 64
 
@@ -35,4 +35,8 @@ end
 # f17: 96k f32 mono 1000 ms
 board "f17"
   plugin com.leanos.ir ir=ir/f17.nbi mode=0 level=0
+end
+# f18: 192k i16 est 7067 ms balao tunel
+board "f18"
+  plugin com.leanos.ir ir=ir/f18.nbi mode=0 level=0
 end

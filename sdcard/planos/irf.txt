@@ -1,7 +1,7 @@
 # Plano do teste de FORMATOS de IR (sd-stage -Plano irf; docs/IR_FORMATOS.md). Vira /testes/lista.txt: < 1024 B.
 # Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot).
-# So taxas nao fracionarias (usuario 15:52): 8 IRs de 48/96 kHz (f07-f11, f15-f17); 44,1/88,2 so na conferencia do PC.
-# ir_formatos: rig sim das 8 IRs em bloco 6 + degraus D0, F07..F11, F15, F16 (2 rodadas, S1/S2 pareados) e LATENCIA (~30 min).
-# As IRs /irf07.nbi .. /irf17.nbi vem de models\ir (fora do git): so cartao local.
+# So taxas nao fracionarias (usuario 15:52): 9 IRs de 48/96/192 kHz (f07-f11, f15-f18); 44,1/88,2 so no PC.
+# ir_formatos: rig sim das 9 IRs (f18 = 192k, 7 s) em bloco 6 + degraus D0, F07..F11, F15, F16 (2 rodadas, S1/S2 pareados) e LATENCIA (~30 min).
+# As IRs /irf07.nbi .. /irf18.nbi vem de models\ir (fora do git): so cartao local.
 semente limite=60
 ir_formatos limite=7200

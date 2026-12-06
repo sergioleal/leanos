@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f18"
+sample_rate 48000
+block 64
+
+# degrau F18 do autoconf: 192k i16 est 7067 ms balao tunel (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf18.nbi)
+board "f18"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
