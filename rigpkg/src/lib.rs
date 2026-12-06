@@ -230,13 +230,21 @@ pub const KNOWN: &[KnownPlugin] = &[
     KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 68.0 },
     KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
     // gate e eq: o mesmo codigo dos estagios internos do rig, agora como modulos .plg (plugins/gate, plugins/eq).
-    // cost_us: estimativa provisoria (= estagio interno, 1 us); substituir pelo valor medido com `rig sim`.
-    KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 1.0 },
-    KnownPlugin { id: "com.leanos.eq", assets: &[], params: &[("kind", 0.0, 4.0, 4.0), ("freq", 10.0, 20000.0, 1000.0), ("gain", -24.0, 24.0, 0.0), ("q", 0.1, 20.0, 0.707)], cost_us: 1.0 },
+    // gate, eq, octave e delay: cost_us = PIOR bloco medido no Pi (#0201, N=6000, bloco 64, 48 kHz; docs/medicao-pi): gate 0,8 us, 1 eq 0,8 us, delay 6,5 us, octave 648 us (media 11-21 us, p99 646,7 us: a busca do SOLA vem em rajadas). Pior e nao media porque o limite do board e de prazo (soma na cadeia).
+    KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 0.8 },
+    KnownPlugin { id: "com.leanos.eq", assets: &[], params: &[("kind", 0.0, 4.0, 4.0), ("freq", 10.0, 20000.0, 1000.0), ("gain", -24.0, 24.0, 0.0), ("q", 0.1, 20.0, 0.707)], cost_us: 0.8 },
     // octave: octaver mono (porte do Octave do PluginBoard); cost_us provisorio ate medir no Pi.
-    KnownPlugin { id: "com.leanos.octave", assets: &[], params: &[("shift", -36.0, 36.0, -12.0), ("dry", -60.0, 12.0, 0.0), ("wet", -60.0, 12.0, 0.0)], cost_us: 1.0 },
+    KnownPlugin { id: "com.leanos.octave", assets: &[], params: &[("shift", -36.0, 36.0, -12.0), ("dry", -60.0, 12.0, 0.0), ("wet", -60.0, 12.0, 0.0)], cost_us: 648.0 },
     // delay: dobra humanizada mono sem spread (porte do Delay do PluginBoard); cost_us provisorio ate medir no Pi.
-    KnownPlugin { id: "com.leanos.delay", assets: &[], params: &[("min", 0.0, 100.0, 12.0), ("max", 0.0, 100.0, 25.0), ("level", -60.0, 12.0, 0.0), ("detune", 0.0, 50.0, 6.0), ("dynamics", 0.0, 12.0, 1.5), ("tone", 0.0, 1.0, 0.6)], cost_us: 1.0 },
+    KnownPlugin { id: "com.leanos.delay", assets: &[], params: &[("min", 0.0, 100.0, 12.0), ("max", 0.0, 100.0, 25.0), ("level", -60.0, 12.0, 0.0), ("detune", 0.0, 50.0, 6.0), ("dynamics", 0.0, 12.0, 1.5), ("tone", 0.0, 1.0, 0.6)], cost_us: 6.5 },
+    // tuner: porte mono do PluginBoard (lops-plugins/tuner); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.tuner", assets: &[], params: &[("on", 0.0, 1.0, 0.0), ("a4", 400.0, 480.0, 440.0), ("freq", 0.0, 2000.0, 0.0), ("note", -1.0, 127.0, -1.0), ("cents", -50.0, 50.0, 0.0), ("level", 0.0, 1.0, 0.0)], cost_us: 1.0 },
+    // metronome: porte mono do PluginBoard (lops-plugins/metronome); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.metronome", assets: &[], params: &[("on", 0.0, 1.0, 0.0), ("bpm", 20.0, 300.0, 120.0), ("beats", 1.0, 32.0, 4.0), ("unit", 1.0, 32.0, 4.0), ("groups", 0.0, 16777215.0, 0.0), ("accent", 0.0, 1.0, 1.0), ("volume", -60.0, 6.0, -6.0), ("restart", 0.0, 16777215.0, 0.0)], cost_us: 1.0 },
+    // meter: porte mono do PluginBoard (lops-plugins/meter); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.meter", assets: &[], params: &[("release", 10.0, 5000.0, 300.0), ("peak", -90.0, 12.0, -90.0), ("rms", -90.0, 12.0, -90.0)], cost_us: 1.0 },
+    // mute: porte mono do PluginBoard (lops-plugins/mute); cost_us provisorio ate medir no Pi.
+    KnownPlugin { id: "com.leanos.mute", assets: &[], params: &[("mute", 0.0, 1.0, 0.0)], cost_us: 1.0 },
 ];
 
 pub fn known(id: &str) -> Option<&'static KnownPlugin> {

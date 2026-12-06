@@ -1,5 +1,5 @@
 # Prova no QEMU (raspi4b) a sessao de teste `plugins_custo` (sdcard\files\testes\plugins_custo): roda o /testes.sh de verdade com o plano
-# `plugins_custo limite=240` (rig sim, N=6000, 8 boards, plugins gate/eq/octave/delay em /plugins) e le so o resultado.txt gravado em /dados,
+# `plugins_custo limite=240` (rig sim, N=6000, 12 boards, plugins gate/eq/octave/delay/mute/meter/metronome/tuner em /plugins) e le so o resultado.txt gravado em /dados,
 # o resumo e a tela do runner. NAO representa o Pi 500 (TCG): o octave pode dar FALHA no criterio de 50% do orcamento, o que e esperado aqui.
 # Nao grava no cartao nem toca em out\sdroot: usa out\qemu-plgcusto\.
 #   .\scripts\qemu-plugins-custo-test.ps1 [-Seconds 600]
@@ -25,7 +25,7 @@ Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\plugins_custo\teste.sh') (Join-Path $extra 'x_pc.sh')
 Copy-Item (Join-Path $files 'testes\plugins_custo\rig.txt') (Join-Path $extra 'x_rig.txt')
-foreach ($n in 'gate', 'eq', 'octave', 'delay') { Copy-Item (Join-Path $root "out\plugins\$n.plg") (Join-Path $extra "$n.plg") }
+foreach ($n in 'gate', 'eq', 'octave', 'delay', 'mute', 'meter', 'metronome', 'tuner') { Copy-Item (Join-Path $root "out\plugins\$n.plg") (Join-Path $extra "$n.plg") }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "plugins_custo limite=240`n")
 $init = @'
 mkdir /plugins
@@ -33,6 +33,10 @@ cp /gate.plg /plugins/gate.plg
 cp /eq.plg /plugins/eq.plg
 cp /octave.plg /plugins/octave.plg
 cp /delay.plg /plugins/delay.plg
+cp /mute.plg /plugins/mute.plg
+cp /meter.plg /plugins/meter.plg
+cp /metronome.plg /plugins/metronome.plg
+cp /tuner.plg /plugins/tuner.plg
 mkdir /testes
 mkdir /testes/plugins_custo
 cp /x_testes.sh /testes.sh
@@ -92,8 +96,8 @@ $res = $m.Groups[1].Value
 Set-Content (Join-Path $work 'resultado.txt') $res
 Write-Host $res
 $bad = 0
-if ($res -notmatch 'RESULTADO plugins_custo (OK|FALHA) \d+/8') { Write-Host '  FALTA  1a linha RESULTADO plugins_custo ... /8'; $bad++ }
-if (([regex]::Matches($res, '(?m)^INFO plugin: .*N 6000')).Count -ne 8) { Write-Host '  FALTA  8 linhas INFO por board com N 6000'; $bad++ }
+if ($res -notmatch 'RESULTADO plugins_custo (OK|FALHA) \d+/12') { Write-Host '  FALTA  1a linha RESULTADO plugins_custo ... /12'; $bad++ }
+if (([regex]::Matches($res, '(?m)^INFO plugin: .*N 6000')).Count -ne 12) { Write-Host '  FALTA  12 linhas INFO por board com N 6000'; $bad++ }
 if ($res -notmatch '(?m)^INFO config: N 6000 blocos de 64 amostras, 48000 Hz, orcamento 1333 us') { Write-Host '  FALTA  INFO config'; $bad++ }
 if ($res -notmatch 'p99 ') { Write-Host '  FALTA  p99'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')

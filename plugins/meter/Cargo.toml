@@ -1,0 +1,29 @@
+[package]
+name = "plg-meter"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: meter, porte mono do PluginBoard (projeto de origem: lops-plugins/meter)"
+
+[workspace]
+
+[lib]
+name = "plg_meter"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-meter"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false

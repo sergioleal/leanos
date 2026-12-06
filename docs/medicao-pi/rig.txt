@@ -32,3 +32,15 @@ end
 board "plugin: delay 0-100 detune 50"
   plugin com.leanos.delay min=0 max=100 detune=50 dynamics=12 tone=1
 end
+board "plugin: mute ligado"
+  plugin com.leanos.mute mute=1
+end
+board "plugin: meter"
+  plugin com.leanos.meter
+end
+board "plugin: metronome 120 bpm"
+  plugin com.leanos.metronome on=1 bpm=120 beats=4
+end
+board "plugin: tuner ligado"
+  plugin com.leanos.tuner on=1
+end

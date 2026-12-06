@@ -43,6 +43,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-meter"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
+name = "plg-metronome"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
+name = "plg-mute"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-nam"
 version = "0.1.0"
 dependencies = [
@@ -59,6 +83,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-tuner"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "rigpkg"
 version = "0.1.0"
 dependencies = [
@@ -67,6 +99,10 @@ dependencies = [
  "plg-eq",
  "plg-gate",
  "plg-ir",
+ "plg-meter",
+ "plg-metronome",
+ "plg-mute",
  "plg-nam",
  "plg-octave",
+ "plg-tuner",
 ]
