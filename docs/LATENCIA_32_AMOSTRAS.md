@@ -98,7 +98,7 @@ Tudo em patamares de 125 µs (resolução de n ≈ ±8 amostras com 2 taxas).
 - Previsões a 96 kHz ficam por medida e por config: S2 piso ≈ 1500 + n·(1/96k − 1/192k) = 1500 + 5,2·n µs, ou seja 1583 µs
   (n=16) ou 1667 µs (n=32). Um patamar de diferença: só o 3º ponto e o 2º boot decidem.
 
-## 96 kHz chegou (#0202, colheita 20261206-084913), ajuste com 3 pontos (2026-12-06 09:05)
+## 96 kHz chegou (#0202, colheita 20261206-084913), ajuste com 3 pontos (2026-12-06 08:59)
 
 **Conclusão primeiro:** o modelo a + n/fs cabe nos 3 pontos com resíduo de no máximo 1 patamar (≤ 134 µs) em toda medida. Mas
 o n não é constante: fica em ≈15 amostras no piso de S2 (o ajuste mais limpo, resíduos ≤ 26 µs) e entre 22 e 31 na carga de
