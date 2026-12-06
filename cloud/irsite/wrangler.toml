@@ -14,4 +14,4 @@ routes = [{ pattern = "ir.sergioleal.org", custom_domain = true }]
 
 [[kv_namespaces]]
 binding = "DADOS"
-id = "COLOQUE_O_ID_DO_KV"
+id = "7062e6f3c66b45ea942c6a018b504b09"
