@@ -23,6 +23,32 @@ A revisão da seção 0 foi **codificada para o próximo pacote do AutoConfig** 
 Classes: **[proposta]**; **[existe]** já existe no código; **[instrumento]** mudança no `rig` (espaço de usuário); **[Core]** mudança no
 kernel (decisão do usuário); **[hipótese]**; **[medido]**.
 
+## Decisão do usuário (2026-12-05 20:25, via gestora): a LATÊNCIA decide entre taxas e configurações
+
+Vale para a escolha entre 48, 96 e 192 kHz e entre configurações (modo, N, guarda) da mesma taxa:
+1. **Integridade é eliminatória:** sai quem tiver perda real (perda, perdido na entrada, erro, underrun, sequência ou bit a bit
+   falho, clique sem retorno) na carga de operação. A recuperabilidade continua eliminatória (seção 0.2).
+2. **Entre as íntegras, vence a menor latência:** cadeia p99 na carga de operação (p99 agrupado com N ≥ 1000 cliques). Abaixo
+   disso, ou empatado no p99, vale a cadeia p50.
+3. **Folga e consumo de USB só desempatam:** distância à agregação/integridade, carga de operação, chamadas por microquadro e
+   largura de banda.
+
+Comparativo por taxa: quando 48, 96 e 192 kHz tiverem veredito (uma busca por taxa: #0200 a 192 kHz, #0201 a 48 kHz, 96 kHz
+depois), o Player prepara os dados por taxa com este critério e o Lab monta a tabela. Cada linha leva:
+- p50 e p99 da cadeia na carga de operação (µs);
+- N de cliques, aberturas e boot;
+- validação em camadas;
+- configuração escolhida.
+
+Taxa sem veredito ou camada que FALHOU entra como tal, nunca como empate.
+
+**Pré-registro do #0201 (gestora 19:05), correção de defeito, não mudança de critério:**
+- a sobrecarga da recuperabilidade é a 1ª carga com perda REAL (fase 2, depois a rampa 125 → 127 → 130 µs/mf até perder), e não a 1ª
+  reprovada só por acúmulo de fila;
+- nenhuma perdeu = "não medida" com o motivo;
+- o controle S1 N=4mf usa a mesma rampa;
+- `patamares.txt` registra p50 e patamar de cada passo em todas as aberturas, para testar a hipótese "faixa da camada 3 estreita".
+
 ## 0. Revisão de 2026-12-05 (direção do usuário, 11:47 e 11:50): recuperabilidade e cinco fronteiras
 
 **Por quê [medido, #0192]:**

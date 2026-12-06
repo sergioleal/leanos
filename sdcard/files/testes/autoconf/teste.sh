@@ -10,7 +10,7 @@
 # Matriz: 1 passo de tela por chamada do rig (o autoconf publica "autoconf n/N: ..."), numero variavel (busca adaptativa): o #passos
 # abaixo e o maximo (simula com todos=1: 4 x 4 + 3 x 5 + 4 de validacao = 35 medidas; real: 2 x 4 + 2 x 5 + 4 = 22; mais o resultado
 # de cada execucao). Validacao em camadas (usuario 2026-12-05 15:24): 1 controles, 2 outro boot, 3 aberturas reservadas, 4 contadores.
-#passos 62
+#passos 63
 tstart
 autoconf $1/simula simula=1 todos=1
 ck simula_decidiu "grep sugerido: $1/simula/resumo.txt"
@@ -19,12 +19,13 @@ ck simula_guarda0 "grep 'guarda=0' $1/simula/sugestao.cfg"
 ck simula_integridade "grep 'envelope_us_mf=122.50' $1/simula/sugestao.cfg"
 ck simula_operacao "grep 'carga_operacao_us_mf=113.13' $1/simula/sugestao.cfg"
 ck simula_fonte "grep 'fonte_carga_operacao=agregacao' $1/simula/sugestao.cfg"
-ck simula_integ_h1 "grep 'faltando so informativo (H1 pendente)' $1/simula/sugestao.cfg"
+ck simula_integ_h1 "grep 'faltando so informativo (H1 sustentada no #0200' $1/simula/sugestao.cfg"
 ck simula_recup_elimina "grep 'recuperacao NAO recupera (fora: recuperabilidade' $1/simula/resumo.txt"
 tinfo simula_eliminado "$(grep 'fora: recuperabilidade' $1/simula/resumo.txt)"
 ck simula_rampa "grep 'antes: 125.00 nao perdeu' $1/simula/resumo.txt"
 ck simula_sobrecarga_cfg "grep 'sobrecarga_us_mf=' $1/simula/sugestao.cfg"
 ck simula_patamares "grep 'm01 ' $1/simula/patamares.txt"
+ck simula_latencia_primeiro "grep 'LATENCIA primeiro' $1/simula/resumo.txt"
 ck simula_distancias "grep 'distancias do ponto' $1/simula/resumo.txt"
 ck simula_aberturas "grep 'sensivel_abertura=nao' $1/simula/sugestao.cfg"
 ck simula_dispersao "grep 'dispersao entre aberturas' $1/simula/resumo.txt"
