@@ -2,7 +2,7 @@
 //! no codigo de quem usa. O host valida tudo que vem do plugin (descritor) e tudo que manda a ele
 //! (indices, tamanho de bloco, intervalo dos parametros).
 
-use crate::{HostApi, PluginTable, ABI_VERSION, MAX_BLOCK, PARAM_STEPPED};
+use crate::{HostApi, PluginDesc, PluginTable, PluginTableV1, ABI_V1, ABI_VERSION, MAX_BLOCK, PARAM_STEPPED};
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::ffi::{c_char, c_void, CStr};
@@ -58,7 +58,10 @@ pub struct Descriptor {
     pub block: u32,
     /// O bloco e o `max_block` da criacao (`FLAG_BLOCK_IS_ARG`): `process` so aceita `n == max_block`.
     pub block_is_arg: bool,
+    /// Latencia ESTATICA do descritor, em amostras (a da instancia, que pode mudar, e `Instance::latency`).
     pub latency: u32,
+    /// ABI v2: tamanhos de bloco aceitos (vazio = nao declara; vale a regra da v1).
+    pub blocks: Vec<u32>,
 }
 
 fn text(p: *const c_char) -> Result<String, Error> {
@@ -71,6 +74,8 @@ fn text(p: *const c_char) -> Result<String, Error> {
 /// Um modulo de plugin ja validado (a tabela vive o tempo todo que o modulo estiver carregado).
 pub struct Module {
     table: *const PluginTable,
+    /// ABI do modulo (1 ou 2).
+    pub abi: u32,
     pub desc: Descriptor,
 }
 
@@ -82,15 +87,17 @@ impl Module {
         if table.is_null() {
             return Err(Error::NullTable);
         }
-        let t = unsafe { &*table };
-        if t.abi != ABI_VERSION {
-            return Err(Error::Abi(t.abi));
+        // So o prefixo da v1 existe em todo modulo: a v2 acrescenta campos ao fim e so se le o que a versao declarada tem.
+        let t = unsafe { &*(table as *const PluginTableV1) };
+        let abi = t.abi;
+        if !(ABI_V1..=ABI_VERSION).contains(&abi) {
+            return Err(Error::Abi(abi));
         }
         if t.desc.is_null() {
             return Err(Error::BadDescriptor);
         }
         let d = unsafe { &*t.desc };
-        if d.abi != ABI_VERSION {
+        if d.abi != abi {
             return Err(Error::Abi(d.abi));
         }
         if d.n_params > MAX_ITEMS || d.n_assets > MAX_ITEMS || d.block > MAX_BLOCK {
@@ -119,6 +126,20 @@ impl Module {
             let a = unsafe { &*d.assets.add(k) };
             assets.push(Asset { name: text(a.name)?, ext: text(a.ext)? });
         }
+        let mut blocks = Vec::new();
+        if abi >= 2 {
+            let d2 = unsafe { &*(t.desc as *const PluginDesc) };
+            if d2.n_blocks > MAX_ITEMS || (d2.n_blocks > 0 && d2.blocks.is_null()) {
+                return Err(Error::BadDescriptor);
+            }
+            for k in 0..d2.n_blocks as usize {
+                let b = unsafe { *d2.blocks.add(k) };
+                if b == 0 || b > MAX_BLOCK {
+                    return Err(Error::BadDescriptor);
+                }
+                blocks.push(b);
+            }
+        }
         let desc = Descriptor {
             id: text(d.id)?,
             name: text(d.name)?,
@@ -130,17 +151,18 @@ impl Module {
             block: d.block,
             block_is_arg: d.flags & crate::FLAG_BLOCK_IS_ARG != 0,
             latency: d.latency,
+            blocks,
         };
         if desc.id.is_empty() {
             return Err(Error::BadDescriptor);
         }
-        Ok(Module { table, desc })
+        Ok(Module { table, abi, desc })
     }
 
     /// Cria uma instancia com todos os parametros nos valores padrao. `max_block` e o maior bloco
     /// que sera passado a `process` (se o plugin exige um bloco fixo, e esse bloco).
     pub fn instance(&self, host: &'static HostApi, sample_rate: f32, max_block: u32) -> Result<Instance, Error> {
-        if max_block == 0 || max_block > MAX_BLOCK || (self.desc.block != 0 && max_block != self.desc.block) {
+        if max_block == 0 || max_block > MAX_BLOCK || (self.desc.block != 0 && max_block != self.desc.block) || (!self.desc.blocks.is_empty() && !self.desc.blocks.contains(&max_block)) {
             return Err(Error::BadBlock);
         }
         let t = unsafe { &*self.table };
@@ -150,6 +172,8 @@ impl Module {
         }
         let mut i = Instance {
             table: self.table,
+            abi: self.abi,
+            static_latency: self.desc.latency,
             inst,
             ranges: self.desc.params.iter().map(|p| (p.min, p.max, p.default)).collect(),
             n_assets: self.desc.assets.len() as u32,
@@ -173,6 +197,8 @@ impl Module {
 /// Uma instancia viva de um plugin (estado proprio). Destroi o estado ao sair de escopo.
 pub struct Instance {
     table: *const PluginTable,
+    abi: u32,
+    static_latency: u32,
     inst: *mut c_void,
     ranges: Vec<(f32, f32, f32)>,
     n_assets: u32,
@@ -223,6 +249,16 @@ impl Instance {
         }
         unsafe { (self.t().process)(self.inst, input.as_ptr(), output.as_mut_ptr(), n as u32) };
         Ok(())
+    }
+
+    /// Latencia atual desta instancia, em amostras na taxa do plugin: `get_latency` (ABI v2) se o plugin a tem, senao a latencia estatica do descritor (v1).
+    pub fn latency(&self) -> u32 {
+        if self.abi >= 2 {
+            if let Some(f) = self.t().get_latency {
+                return unsafe { f(self.inst) };
+            }
+        }
+        self.static_latency
     }
 
     pub fn memory(&self) -> usize {

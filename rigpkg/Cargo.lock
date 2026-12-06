@@ -43,6 +43,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-irbuf"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-meter"
 version = "0.1.0"
 dependencies = [
@@ -106,6 +114,7 @@ dependencies = [
  "plg-eq",
  "plg-gate",
  "plg-ir",
+ "plg-irbuf",
  "plg-meter",
  "plg-metronome",
  "plg-mute",

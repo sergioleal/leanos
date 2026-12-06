@@ -65,3 +65,25 @@ fn reset_repetivel() {
     p.process(&x, &mut b).unwrap();
     assert_eq!(a, b, "reset deve tornar a saida repetivel");
 }
+
+/// ABI v2: a latencia declarada acompanha ratio, quality e bypass (ida e volta em amostras da taxa alta).
+#[test]
+fn latencia_declarada_segue_ratio_quality_e_bypass() {
+    let mut p = modulo().instance(&HOST, 192000.0, 24).unwrap();
+    let mut lat = |p: &mut lops::host::Instance, ratio: f32, q: f32, bypass: f32| {
+        p.set_param(0, bypass).unwrap();
+        p.set_param(1, ratio).unwrap();
+        p.set_param(2, q).unwrap();
+        p.latency()
+    };
+    // fase linear: N - 1; fase minima (q2): ~2 x atraso de grupo em DC (17 e 7 amostras)
+    assert_eq!(lat(&mut p, 4.0, 1.0, 0.0), 276);
+    assert_eq!(lat(&mut p, 4.0, 0.0, 0.0), 88);
+    assert_eq!(lat(&mut p, 2.0, 1.0, 0.0), 138);
+    assert_eq!(lat(&mut p, 2.0, 0.0, 0.0), 44);
+    assert_eq!(lat(&mut p, 4.0, 2.0, 0.0), 17);
+    assert_eq!(lat(&mut p, 2.0, 2.0, 0.0), 7);
+    assert_eq!(lat(&mut p, 4.0, 1.0, 1.0), 0, "bypass nao tem latencia");
+    // em microssegundos a 192 kHz / 96 kHz: q2 < 499 us
+    assert!(17.0 / 192000.0 * 1e6 < 499.0 && 7.0 / 96000.0 * 1e6 < 499.0);
+}

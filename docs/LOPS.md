@@ -127,3 +127,16 @@ inválidos (ABI diferente, descritor incoerente) e o layout binário da ABI.
 cd lops
 cargo test --release --target x86_64-pc-windows-msvc
 ```
+
+## ABI v2 (2026-12-06): latência dinâmica e lista de blocos
+
+A v2 só **acrescenta campos ao fim** das estruturas; a v1 continua carregando (o host lê só o prefixo da v1 quando `abi == 1` e recusa `abi` fora de 1..=2):
+
+| Onde | Campo novo (v2) | Efeito |
+|---|---|---|
+| `PluginTable` (80 → 88 bytes) | `get_latency(inst) -> u32` (pode ser nulo) | latência **atual da instância**, em amostras da taxa do plugin (depende de bloco, parâmetros, assets); nulo = vale `PluginDesc::latency` |
+| `PluginDesc` (88 → 96 bytes) | `n_blocks`, `blocks` | lista de tamanhos de bloco aceitos na criação; o host recusa os outros com `BadBlock` antes de chamar `create`; `n_blocks = 0` = não declara (regra da v1) |
+
+No host: `Module::abi`, `Descriptor::blocks`, `Instance::latency()` (v2: `get_latency`; v1: campo do descritor). No plugin Rust: `Plugin::latency(&self)` (padrão = latência do descritor),
+`PluginDesc::with_blocks(&[..])` e o `lops::AdaptadorBloco<B>` (buffer interno para plugins de bloco fixo: junta `B` amostras e devolve a saída atrasada de `B`, que é a latência declarada).
+O `rig` soma a latência declarada de cada plugin do board (`rigpkg::chain_latency`) e a imprime na linha `INFO latencia <board>: declarada N amostras ...` do `rig sim`. Exemplos: `plugins/resamp` (latência por `ratio`/`quality`/`bypass`) e `plugins/irbuf` (IR com buffer interno: 16 amostras nos blocos 6/12/24, 0 nos múltiplos de 16).

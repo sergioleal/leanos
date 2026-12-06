@@ -288,10 +288,14 @@ fn abi_layout_is_what_docs_say() {
     assert_eq!(size_of::<ParamDesc>(), 32);
     assert_eq!((offset_of!(ParamDesc, min), offset_of!(ParamDesc, default), offset_of!(ParamDesc, flags)), (16, 24, 28));
     assert_eq!(size_of::<AssetDesc>(), 16);
-    assert_eq!(size_of::<PluginDesc>(), 88);
+    // v1 (prefixo imutavel): 88 e 80 bytes; v2 acrescenta campos ao fim: PluginDesc ganha n_blocks (84) e blocks (88) = 96; PluginTable ganha get_latency (80) = 88
+    assert_eq!(size_of::<lops::PluginDescV1>(), 88);
+    assert_eq!(size_of::<lops::PluginTableV1>(), 80);
+    assert_eq!(size_of::<PluginDesc>(), 96);
     assert_eq!((offset_of!(PluginDesc, id), offset_of!(PluginDesc, n_params), offset_of!(PluginDesc, params), offset_of!(PluginDesc, block)), (8, 40, 48, 72));
-    assert_eq!(size_of::<PluginTable>(), 80);
-    assert_eq!((offset_of!(PluginTable, desc), offset_of!(PluginTable, create), offset_of!(PluginTable, process), offset_of!(PluginTable, memory)), (8, 16, 64, 72));
+    assert_eq!((offset_of!(PluginDesc, flags), offset_of!(PluginDesc, n_blocks), offset_of!(PluginDesc, blocks)), (80, 84, 88));
+    assert_eq!(size_of::<PluginTable>(), 88);
+    assert_eq!((offset_of!(PluginTable, desc), offset_of!(PluginTable, create), offset_of!(PluginTable, process), offset_of!(PluginTable, memory), offset_of!(PluginTable, get_latency)), (8, 16, 64, 72, 80));
     assert_eq!(size_of::<HostApi>(), 40);
 }
 
