@@ -1857,3 +1857,134 @@ Custo no laço do D8 (`custo_p99_9_us`): mediana 512.0 µs em todas as 4 célula
 - **H4 (as FALHAs dos degraus do `oito` não vêm do custo):** sustenta: D0 (cadeia vazia) e D3 falharam como o D8; refutaria: falha só no D8; teste: D0 isolado com assentar corrigido (H-out do Player).
 
 Dados: `docs/resultados_quantum.json`, chave `oito_0208` (aditiva).
+
+## #0210: plano irf, IR em 17 formatos e round trip no laço real com assentar OK (colheita 20261206-171541; só dado medido no LeanOS)
+
+Colheita `20261206-171541` (datada; `ultimo` nunca): 2026-12-06 17:53:01 | pacote #0210 | sessoes: semente ir_formatos. Todo número tem unidade, N e configuração; `percentil_def`: posto mais próximo, ceil(n·p) (docs/PERCENTIS.md). Medido (Pi) separado de hipótese. **Escopo:** as células de 44,1 e 88,2 kHz rodaram antes da decisão "só 48/96/192 kHz" e entram como medidas, marcadas *fora do escopo daqui em diante*; só 48 e 96 kHz seguem para o site.
+
+### Higiene da colheita
+
+- pacote da colheita: #0210; sessões do plano com o mesmo pacote em `quando.txt`: 2 de 2.
+- `autoconf/real` (fora do pacote #0210): 322 de 372 arquivos com SHA-256 igual ao de colheita anterior (20261206-154700); são restos do cartão, **não entram** nesta análise.
+- `irf_hist/p0210/degraus.csv` idêntico de `ir_formatos/real/degraus.csv` (usado aqui).
+- restos de pacotes anteriores nesta colheita (fora do pacote #0210, **não entram**): `nam` (#0206), `oito` (#0208), `nam_hist` (sem quando.txt), `oito_hist` (sem quando.txt).
+- `semente`: RESULTADO semente OK 4/4; `ir_formatos`: RESULTADO ir_formatos OK 3/3.
+- `degraus.csv`: 136 passos de dados; avisos de leitura: 0; `lat_decl_am` no csv: valores [0.0]; cliques por passo íntegro: [72]; `progresso.txt`: `00:44:52 degraus: fim, 136 passos de dados, 2672 s`.
+
+### Conclusão (dado medido; causa é hipótese)
+
+- **Round trip no laço real agora existe:** 115 de 136 passos íntegros (85 %), 115 deles com cliques (72 por passo), contra #0206 (nam, assentar=off) 8/104; #0208 (oito, assentar=off) 2/60. H-out (assentar=off, saída recusada) **se sustenta**: recusados pela saída 0 blocos e `assentar: OK` em 34 de 34 rodadas com a linha; sobram 21 passos FALHA: 16 de F04 e F12 (0 cliques pela cadeia nas duas rodadas) e 5 isolados.
+- **Round trip D0 (cadeia vazia, 48 kHz, bloco 6):** p50 1750 µs (S1) / 1749 µs (S2); as IRs íntegras ficam entre -62 e +187 µs de D0 (passos de ~62 µs; S1 em geral +1 patamar de 125 µs, S2 ≈ D0), **exceto F02 (+1500 µs)**; latência declarada 0 amostras em todas as células.
+- **Custo por IR (`rig sim`, bloco 6, N 20000):** média 1,3–1,6 µs, p50 0,2 µs, p99,9 18,4–19,4 µs, pior até 21.9 µs (≤ 18 % de 125 µs) nos 17 formatos; o custo varia pouco com o formato e pouco com o comprimento (H-len, abaixo).
+
+### Células: formato, comprimento, escopo e integridade (`ir_formatos`; cadeia a 48 kHz; N 8 passos de 15 s por degrau: 2 rodadas × 2 configs × 2 cargas)
+
+| célula | formato | comprimento (ms) | escopo | passos íntegros | com cliques | latência declarada (amostras) | causa das FALHA |
+|---|---|---|---|---|---|---|---|
+| D0 | cadeia vazia | — | — | 8/8 | 8 | — | — |
+| F01 | 44,1 kHz i16 mono | 107 | fora do escopo (rodada antes da decisão) | 6/8 | 6 | 0 | sem causa no relatorio.txt |
+| F02 | 44,1 kHz i16 est | 93 | fora do escopo (rodada antes da decisão) | 8/8 | 8 | 0 | — |
+| F03 | 44,1 kHz i24 mono | 100 | fora do escopo (rodada antes da decisão) | 8/8 | 8 | 0 | — |
+| F04 | 44,1 kHz i24 est | 101 | fora do escopo (rodada antes da decisão) | 0/8 | 0 | 0 | `varre_piso_achado` 2 |
+| F05 | 44,1 kHz f32 mono | 100 | fora do escopo (rodada antes da decisão) | 8/8 | 8 | 0 | — |
+| F06 | 44,1 kHz f32 est | 24 | fora do escopo (rodada antes da decisão) | 8/8 | 8 | 0 | — |
+| F07 | 48 kHz i16 mono | 53 | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F08 | 48 kHz i16 est | 249 | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F09 | 48 kHz i24 mono | n/d no mapa | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F10 | 48 kHz i24 est | n/d no mapa | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F11 | 48 kHz f32 mono | 105 | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F12 | 88,2 kHz i16 mono | 99 | fora do escopo (rodada antes da decisão) | 0/8 | 0 | 0 | `varre_piso_achado` 2 |
+| F13 | 88,2 kHz i24 mono | n/d no mapa | fora do escopo (rodada antes da decisão) | 8/8 | 8 | 0 | — |
+| F14 | 88,2 kHz i24 est | n/d no mapa | fora do escopo (rodada antes da decisão) | 6/8 | 6 | 0 | sem causa no relatorio.txt |
+| F15 | 96 kHz i24 mono | n/d no mapa | 48/96 kHz | 8/8 | 8 | 0 | — |
+| F16 | 96 kHz i24 est | n/d no mapa | 48/96 kHz | 7/8 | 7 | 0 | sem causa no relatorio.txt |
+| F17 | 96 kHz f32 mono | 1000 | 48/96 kHz | — (só `rig sim`) | — | 0 | — |
+
+F17 (96 kHz f32 mono, 1000 ms) só tem `rig sim`: não está nos degraus. Comprimento "n/d": o mapa não informou (IR sem duração impressa).
+
+### H-out: o que mudou frente ao #0206 e ao #0208
+
+| pacote | passos íntegros / previstos | com cliques (p50 medido) |
+|---|---|---|
+| #0206 (nam, assentar=off) | 8/104 | 0 |
+| #0208 (oito, assentar=off) | 2/60 | 0 |
+| #0210 (ir_formatos, assentar OK, `ac=1`) | 115/136 | 115 |
+
+Causas de FALHA no #0210: `varre_piso_achado` 4 rodada(s) (nível rodada: F04 e F12 nas duas rodadas); mais 5 passos FALHA isolados sem causa no `relatorio.txt`: F01 S2 (2 passos, uma rodada; num deles `sequencia FALHA`, 426 quadros perdidos na entrada e p50 9625 µs), F16 S2 carga 0 (1 passo) e F14 S2 (2 passos, 0 cliques pela cadeia).
+
+`assentar`: round trip de assentamento 1390–1640 µs (alvo ≤ 1700 µs) em 34 rodadas; reinícios por rodada: [0, 1, 2, 3].
+
+### Round trip por célula (p50 e p99 por chamada íntegra; µs; N = chamadas, 72 cliques cada)
+
+Mediana das chamadas íntegras com cliques; S1 = bloco fixo, S2 = bloco variável; cargas 0 e 62,5 µs/mf. Δ = célula − D0 (mesma rodada, config e carga; medianas dos pares); com 2 rodadas por célula não há IC: o limiar de 125 µs é só descritivo.
+
+| célula | S1 p50 c0 | S1 p50 c62,5 | S2 p50 c0 | S2 p50 c62,5 | p99 S1 c0 | p99 S2 c0 | Δ S1 p50 | Δ S2 p50 | N chamadas (S1/S2) | P99,9 líquido no laço (µs, mín–máx das 4) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| D0 | 1750 | 1750 | 1749 | 1749 | 1875 | 1750 | — | — | 4/4 | — |
+| F01 | 1750 | 1750 | 1749 | 1749 | 1876 | 1750 | 0 | 0 | 4/2 | 18.7–18.8 |
+| F02 | 3312 | 3312 | 3250 | 3312 | 3438 | 3314 | 1562 | 1500 | 4/4 | 18.4–18.6 |
+| F03 | 1874 | 1874 | 1750 | 1750 | 1876 | 1750 | 124 | 1 | 4/4 | 18.3–18.6 |
+| F04 | — | — | — | — | — | — | — | — | 0/0 | 18.4–18.6 |
+| F05 | 1874 | 1875 | 1750 | 1750 | 1938 | 1814 | 125 | 1 | 4/4 | 18.5–18.6 |
+| F06 | 1937 | 1937 | 1812 | 1812 | 1938 | 1876 | 187 | 63 | 4/4 | 18.3–18.4 |
+| F07 | 1874 | 1874 | 1750 | 1812 | 2000 | 1876 | 124 | 1 | 4/4 | 18.3–18.4 |
+| F08 | 1875 | 1875 | 1812 | 1750 | 1938 | 1876 | 125 | 1 | 4/4 | 19.0–19.0 |
+| F09 | 1875 | 1875 | 1750 | 1750 | 2000 | 1876 | 125 | 1 | 4/4 | 18.4–18.4 |
+| F10 | 1750 | 1750 | 1687 | 1687 | 1876 | 1750 | 0 | -62 | 4/4 | 18.4–18.6 |
+| F11 | 1750 | 1750 | 1687 | 1687 | 1813 | 1688 | 0 | -62 | 4/4 | 18.6–18.7 |
+| F12 | — | — | — | — | — | — | — | — | 0/0 | 18.4–18.7 |
+| F13 | 1874 | 1874 | 1750 | 1750 | 1876 | 1751 | 124 | 1 | 4/4 | 18.4–18.6 |
+| F14 | 1750 | 1750 | 1749 | 1750 | 1813 | 1750 | 0 | 0 | 4/2 | 18.5–18.7 |
+| F15 | 1812 | 1812 | 1687 | 1688 | 1876 | 1750 | 62 | -62 | 4/4 | 18.4–18.6 |
+| F16 | 1812 | 1874 | 1749 | 1750 | 1938 | 1751 | 124 | 0 | 4/3 | 18.4–18.6 |
+
+S2 − S1 pareado na mesma chamada, p50 (células F íntegras, as duas cargas): N 51 pares; mediana -124 µs, IC 95 % bootstrap por chamada [-125; -124] µs; 51 pares negativos, 0 zeros; extremos -126 e -1 µs; patamar = 125 µs.
+
+S2 − S1 pareado na mesma chamada, p99 (células F íntegras, as duas cargas): N 51 pares; mediana -125 µs, IC 95 % bootstrap por chamada [-125; -125] µs; 49 pares negativos, 2 zeros; extremos -126 e 0 µs; patamar = 125 µs.
+
+O P99,9 líquido é o custo da cadeia por bloco medido dentro do laço menos o D0 (mesma config e carga), que remove a carga sintética (62,5 µs/mf). Concorda com o P99,9 do `rig sim` (18,4–19,4 µs).
+
+### Custo por IR (`rig sim`, 48 kHz, bloco 6, N=20000 blocos; orçamento 125 µs)
+
+| IR | formato | comprimento (ms) | escopo | média (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) | blocos > 100 % | latência declarada (amostras) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| F01 | 44,1 kHz i16 mono | 107 | fora | 1.3 | 0.2 | 18.8 | 18.8 | 19.2 | 15 | 0 | 0 |
+| F02 | 44,1 kHz i16 est | 93 | fora | 1.3 | 0.2 | 18.6 | 18.6 | 19.9 | 16 | 0 | 0 |
+| F03 | 44,1 kHz i24 mono | 100 | fora | 1.3 | 0.2 | 18.5 | 18.6 | 19.8 | 16 | 0 | 0 |
+| F04 | 44,1 kHz i24 est | 101 | fora | 1.3 | 0.2 | 18.6 | 18.6 | 19.8 | 16 | 0 | 0 |
+| F05 | 44,1 kHz f32 mono | 100 | fora | 1.3 | 0.2 | 18.6 | 18.6 | 18.7 | 15 | 0 | 0 |
+| F06 | 44,1 kHz f32 est | 24 | fora | 1.3 | 0.2 | 18.5 | 18.5 | 18.7 | 15 | 0 | 0 |
+| F07 | 48 kHz i16 mono | 53 | 48/96 | 1.3 | 0.2 | 18.5 | 18.6 | 18.7 | 15 | 0 | 0 |
+| F08 | 48 kHz i16 est | 249 | 48/96 | 1.5 | 0.2 | 19.0 | 19.0 | 20.3 | 16 | 0 | 0 |
+| F09 | 48 kHz i24 mono | n/d | 48/96 | 1.4 | 0.2 | 18.6 | 18.6 | 19.9 | 16 | 0 | 0 |
+| F10 | 48 kHz i24 est | n/d | 48/96 | 1.3 | 0.2 | 18.4 | 18.4 | 19.7 | 16 | 0 | 0 |
+| F11 | 48 kHz f32 mono | 105 | 48/96 | 1.3 | 0.2 | 18.8 | 18.8 | 18.8 | 15 | 0 | 0 |
+| F12 | 88,2 kHz i16 mono | 99 | fora | 1.3 | 0.2 | 18.5 | 18.5 | 19.8 | 16 | 0 | 0 |
+| F13 | 88,2 kHz i24 mono | n/d | fora | 1.3 | 0.2 | 18.5 | 18.5 | 18.5 | 15 | 0 | 0 |
+| F14 | 88,2 kHz i24 est | n/d | fora | 1.4 | 0.2 | 18.9 | 18.9 | 20.2 | 16 | 0 | 0 |
+| F15 | 96 kHz i24 mono | n/d | 48/96 | 1.4 | 0.2 | 18.6 | 18.7 | 20.0 | 16 | 0 | 0 |
+| F16 | 96 kHz i24 est | n/d | 48/96 | 1.3 | 0.2 | 18.5 | 18.5 | 18.8 | 15 | 0 | 0 |
+| F17 | 96 kHz f32 mono | 1000 | 48/96 | 1.6 | 0.2 | 19.4 | 19.4 | 21.9 | 18 | 0 | 0 |
+
+### H-len: custo segue o comprimento, não o formato
+
+- Células de ~100 ms (93–107 ms; F01 (44,1 kHz i16 mono, 107 ms), F02 (44,1 kHz i16 est, 93 ms), F03 (44,1 kHz i24 mono, 100 ms), F04 (44,1 kHz i24 est, 101 ms), F05 (44,1 kHz f32 mono, 100 ms), F11 (48 kHz f32 mono, 105 ms), F12 (88,2 kHz i16 mono, 99 ms)): média 1.3–1.3 µs, p99,9 18.5–18.8 µs, pior 18.7–19.9 µs: **spread entre formatos** 0.0 µs na média, 0.3 µs no p99,9, 1.2 µs no pior.
+- Por comprimento (só células com comprimento no mapa; formato muda junto, ver ressalva): 24 ms F06: média 1.3, p99,9 18.5, pior 18.7; 53 ms F07: média 1.3, p99,9 18.6, pior 18.7; 93 ms F02: média 1.3, p99,9 18.6, pior 19.9; 99 ms F12: média 1.3, p99,9 18.5, pior 19.8; 100 ms F03: média 1.3, p99,9 18.6, pior 19.8; 100 ms F05: média 1.3, p99,9 18.6, pior 18.7; 101 ms F04: média 1.3, p99,9 18.6, pior 19.8; 105 ms F11: média 1.3, p99,9 18.8, pior 18.8; 107 ms F01: média 1.3, p99,9 18.8, pior 19.2; 249 ms F08: média 1.5, p99,9 19.0, pior 20.3; 1000 ms F17: média 1.6, p99,9 19.4, pior 21.9 (µs).
+- Ajuste linear da média contra o comprimento (11 células; calculado, não é modelo validado): 0.34 µs por 1000 ms de IR; maior comprimento 1000 ms, menor 24 ms.
+- p50 por bloco é 0,2 µs em todas as 17 IRs e o p99 ≈ pior ≈ 18,5–21,9 µs: o custo é bimodal (blocos quase de graça e um tipo de bloco caro, que explica a média de ~1,3 µs).
+
+### Latência declarada (`lat_decl_am`, `latencia fNN`) contra round trip medido
+
+- Declarada: 0 amostras para as 17 IRs no `rig sim` e valor(es) [0.0] na coluna `lat_decl_am` das 136 linhas de degraus.
+- Medido, Δ p50 contra D0 (mesma rodada, config e carga; medianas): S1 F01 +0, F02 +1562, F03 +124, F05 +125, F06 +187, F07 +124, F08 +125, F09 +125, F10 +0, F11 +0, F13 +124, F14 +0, F15 +62, F16 +124 µs; S2 F01 +0, F02 +1500, F03 +1, F05 +1, F06 +63, F07 +1, F08 +1, F09 +1, F10 -62, F11 -62, F13 +1, F14 +0, F15 -62, F16 +0 µs.
+- Sem F02, Δ S1 vai de +0 a +187 µs e Δ S2 de -62 a +63 µs, sem relação visível com o comprimento (F08, 249 ms, +125 µs em S1 como F03, 100 ms); **F02 +1500 µs em S1 e S2, nas duas rodadas e nas duas cargas**, com 0 amostras declaradas. A coluna `lat_decl_am` (0 em todas) e o p50 medido não concordam só em F02.
+
+### Hipóteses (interpretação, não dado)
+
+- **H1 (H-out: assentar=off e a saída recusada causavam as FALHAS do #0206/#0208):** sustenta: com `assentar: OK` e `ac=1`, 0 blocos recusados pela saída e 115 de 136 passos íntegros (era 8 de 104 e 2 de 60); refutaria: manter o padrão de FALHA geral com assentar OK; teste: as FALHAs que sobraram (F04, F12) têm outra causa, ver H2; ressalva: o #0210 trocou o pacote e a cadeia (IR em vez de NAM+IR), então H1 é a leitura mais curta, não a única diferença.
+- **H2 (F04 e F12 falham por algo do arquivo/formato, não do laço):** sustenta: as duas rodadas das duas, nas duas configs e cargas, 0 cliques pela cadeia (resposta da cadeia não detectada), enquanto F01–F03, F05–F11, F13–F16 respondem; sem relação com taxa ou profundidade (F04 44,1 kHz i24 est; F12 88,2 kHz i16 mono; F03 e F13 i24 e F01 i16 funcionam); refutaria: F04/F12 passarem num novo ciclo sem mudar o arquivo; teste: tocar o IR no `rig sim`/PC e olhar o início da resposta (silêncio ou nível abaixo do limiar do detector) e repetir F04/F12 a 48/96 kHz (F12 e F04 são fora do escopo).
+- **H3 (F02 +1500 µs = silêncio inicial do próprio IR, que o `lat_decl_am`=0 não conta):** sustenta: Δ idêntico em S1 e S2, nas duas rodadas e cargas, e os outros 14 IRs íntegros não têm esse deslocamento; o round trip mede o primeiro retorno detectável da cadeia, que inclui o atraso do próprio IR; refutaria: F02 reconstruído sem o silêncio inicial continuar com +1500 µs; teste: ler o início de `f02` e acrescentar a latência declarada ao IR (a coluna `lat_decl_am` existe para isso).
+- **H4 (H-len: o custo segue o comprimento, não o formato):** sustenta: média 1,3 µs nas células de ~100 ms de formatos diferentes (spread de média 0,0 µs) contra 1,3→1,6 µs de 24 a 1000 ms; refutaria: spread entre formatos de ~100 ms maior que a variação por comprimento (medido: 0,0 contra 0,3 µs na média, 0,3 contra 0,9 µs no p99,9, 1,2 contra 3,2 µs no pior: do lado do sustenta nas três métricas; a média fica plana em 1,3 µs de 24 a 107 ms e só sobe a 1,5 µs em 249 ms e 1,6 µs em 1000 ms); teste: repetir `rig sim` com mesmo IR em vários formatos e o mesmo formato em vários comprimentos (hoje o formato muda junto com o comprimento nas pontas: F08 e F17 são os únicos acima de 105 ms e diferem de formato; N 1 execução por IR, sem estimativa de ruído).
+- **H5 (nas células com IR o S2, bloco variável, nunca é mais lento que o S1, bloco fixo, e na mediana fica 1 patamar abaixo):** sustenta: S2 − S1 p50 mediana -124 µs, IC 95 % [-125; -124] µs, S2 ≤ S1 em 51 de 51 pares (diferença de −1 µs em F01 e F14, que ficam em D0 nos dois) (|efeito| 1 µs abaixo de 125 µs: pela regra pré-declarada, "separa < 1 patamar", porque o round trip é quantizado em ~125 µs); refutaria: IC incluir 0 ou pares positivos (nenhum par positivo); ressalva: no D0 o p50 não mostra o efeito (S1 1750 µs, S2 1749 µs) mas o p99 sim (−125 µs, do `resumo.txt`); causa não identificada; teste: mais rodadas por célula e S1/S2 do D0 com a mesma carga alternada.
+
+Dados: `docs/resultados_quantum.json`, chave `irf_0210` (aditiva).

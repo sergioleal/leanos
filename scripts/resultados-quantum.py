@@ -570,6 +570,67 @@ def pacote_0208(base, pacote, commit, data):
                              "nota": "sem round trip (assentar=off, H-out do Player); custo_p99_9 do D8 constante, provavel teto do estimador: nao e medida do custo"}}
 
 
+def pacote_0210(base, pacote, commit, data):
+    """#0210 (plano irf): IR em 17 formatos. Custo e latencia declarada por IR (rig sim, bloco 6), e o round trip do laco real (D0 e F01..F16) com assentar OK e ac=1.
+    So o medido. Celulas de 44,1 e 88,2 kHz rodaram antes da decisao 'so 48/96/192 kHz': ficam marcadas como fora do escopo."""
+    import csv, statistics as st
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
+    res = rd("ir_formatos/resultado.txt")
+    mapa = {}
+    for m in re.finditer(r"^INFO mapa_(f\d+): ([\d,]+)k (\w+) (mono|est)(?: (\d+) ms)?\s*$", res, re.M):
+        mapa[m[1].upper()] = {"taxa_arquivo_khz": m[2], "formato": m[3], "canais": "mono" if m[4] == "mono" else "estereo",
+                              "comprimento_ms": int(m[5]) if m[5] else None, "escopo": m[2] not in ("44,1", "88,2")}
+    sim_t = rd("ir_formatos/sim_b6/resultado.txt")
+    lat = {m[1].upper(): int(m[2]) for m in re.finditer(r"^INFO latencia (f\d+): declarada (\d+) amostras", sim_t, re.M)}
+    sim = {}
+    for c in _custos_bloco(sim_t):
+        z = c["nome"].upper()
+        sim[z] = dict(c, latencia_declarada_amostras=lat.get(z), **{k: v for k, v in mapa.get(z, {}).items()})
+    rows = []
+    p = f"{base}/ir_formatos/real/degraus.csv"
+    if os.path.exists(p):
+        rows = list(csv.DictReader(io.open(p, encoding="utf-8", newline="")))
+    num = lambda x: None if x in ("", "N/A") else float(x)
+    integ = {}
+    for r in rows:
+        d = integ.setdefault(r["degrau"], {"passos": 0, "integros": 0, "com_p50": 0})
+        d["passos"] += 1
+        if r["integro"] == "OK":
+            d["integros"] += 1
+            d["com_p50"] += num(r["p50_us"]) is not None
+    ok = [r for r in rows if r["integro"] == "OK" and num(r["p50_us"]) is not None]
+    key = lambda r: (r["degrau"], r["config"], round(float(r["carga_us_mf"]), 2))
+    g = {}
+    for r in ok:
+        g.setdefault(key(r), []).append(r)
+    celulas = []
+    d0 = {(r["config"], round(float(r["carga_us_mf"]), 2), r["chamada"]): num(r["p50_us"]) for r in ok if r["degrau"] == "D0"}
+    for (z, cf, c), v in sorted(g.items()):
+        dif = [num(r["p50_us"]) - d0[(cf, c, r["chamada"])] for r in v if (cf, c, r["chamada"]) in d0]
+        celulas.append({"degrau": z, "config": cf, "carga_us_mf": c, "chamadas_integras": len(v), "n_cliques": sum(int(r["n_cliques"]) for r in v),
+                        "p50_mediana_us": st.median(num(r["p50_us"]) for r in v), "p99_mediana_us": st.median(num(r["p99_us"]) for r in v),
+                        "p50_menos_d0_mediana_us": st.median(dif) if dif else None,
+                        "custo_p99_9_no_laco_mediana_us": st.median(num(r["custo_p99_9_us"]) for r in v)})
+    idx = {(r["degrau"], r["config"], round(float(r["carga_us_mf"]), 2), r["chamada"]): r for r in ok}
+    dif = {"p50": [], "p99": []}
+    for (z, cf, c, k), a in idx.items():
+        if cf == "s1n1" and z.startswith("F") and (z, "s2", c, k) in idx:
+            b = idx[(z, "s2", c, k)]
+            dif["p50"].append(num(b["p50_us"]) - num(a["p50_us"]))
+            dif["p99"].append(num(b["p99_us"]) - num(a["p99_us"]))
+    rel = rd("ir_formatos/real/relatorio.txt")
+    causas = dict(Counter(f"{m[1].upper()}:{m[3]}" for m in re.finditer(r"^/dados/testes/ir_formatos/real/(f\d+)r(\d+): FALHA (\w+):", rel, re.M)))
+    ass = [int(m[1]) for m in re.finditer(r"INFO assentar: assentar: OK, round trip (\d+) us", rel)]
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "mapa_formatos": mapa, "custo_ir_b6": sim,
+            "degraus": {"passos_de_dados": len(rows), "integros": sum(1 for r in rows if r["integro"] == "OK"), "falhas": sum(1 for r in rows if r["integro"] != "OK"),
+                        "causas_falha_rodada": causas, "por_degrau": integ, "celulas": celulas,
+                        "s2_menos_s1_us": {m: {"pares": len(v), "mediana": st.median(v), "min": min(v), "max": max(v)} for m, v in dif.items() if v},
+                        "assentar_round_trip_us": {"rodadas": len(ass), "min": min(ass) if ass else None, "max": max(ass) if ass else None},
+                        "lat_decl_am_valores": sorted({r["lat_decl_am"] for r in rows if "lat_decl_am" in r}),
+                        "nota": "cadeia a 48 kHz em todas as celulas; p50 e p99 por chamada de 15 s (72 cliques), mediana das chamadas integras; celulas de 44,1/88,2 kHz (F01-F06, F12-F14) rodaram antes da decisao so 48/96/192 kHz; F17 so tem rig sim"}}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -662,6 +723,9 @@ out = {
     # #0208 (colheita 20261206-154700, pacote #0208, commit df8f54e): resamp q2 no Pi, reverb por bloco, custo_oito_b6 e custo_d3_b6; degraus do oito so integridade.
     # Higiene: as 4 sessoes do plano tem pacote #0208 em quando.txt; autoconf/real e nam/ desta colheita sao restos de pacotes anteriores e NAO entram aqui.
     "oito_0208": pacote_0208("../os-pkgteste/out/testes/20261206-154700", 208, "df8f54e", "2026-12-06"),
+    # #0210 (colheita 20261206-171541, pacote #0210, commit 8267de2): plano irf (semente + ir_formatos): custo e latencia declarada por IR (17 formatos) e round trip no laco real com assentar OK.
+    # Higiene: as 2 sessoes do plano tem pacote #0210 em quando.txt; autoconf/real, nam/ e oito/ desta colheita sao restos de pacotes anteriores e NAO entram aqui.
+    "irf_0210": pacote_0210("../os-pkgteste/out/testes/20261206-171541", 210, "8267de2", "2026-12-06"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
