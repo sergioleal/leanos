@@ -1553,3 +1553,17 @@ O `plugins_custo` rodou com `config` a 48000 Hz também neste pacote de 96 kHz (
 
 12 casos medidos, RESULTADO plugins_custo OK 12/12. Critério do octave (pré-registrado, 2026-12-05): pior bloco > 50 % do orçamento OU qualquer bloco > 100 % = FALHA; pior octave nesta rodada: 48.6 % do bloco. Tuner ligado: média 55,6 µs, pior 64,2 µs (4,8 % do bloco).
 
+## Comparativo por taxa: 48 / 96 / 192 kHz na mesma tabela (autoconf × aberturas do rig)
+
+Só dado já publicado neste consolidado/JSON; **o método muda por linha** e as linhas de métodos diferentes NÃO são comparáveis entre si. Unidades em µs; guarda 0 µs; `percentil_def` = posto mais próximo.
+
+| taxa (Hz) | método | N (amostras/mf) | unidade (N) | S2 p50, carga 0 (µs) | S1 N=1mf p50, carga 0 (µs) | S2 p50, carga de operação (µs) | S1 N=1mf p50, carga de operação (µs) | p50 mediano (µs) | pacote(s) |
+|---|---|---|---|---|---|---|---|---|---|
+| 48000 | autoconf (1 rodada, passos de 30 s) | 6 | passos íntegros (carga 0: S2 6, S1 6) | 1749–1750 | 1750–1875 | 1750–1875 | 1874–2000 | — | #201 |
+| 96000 | autoconf (1 rodada, passos de 30 s) | 12 | passos íntegros (carga 0: S2 7, S1 6) | 1500–1624 | 1375–1625 | 1500–1750 | 1500–1750 | — | #202 |
+| 48000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 6 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1750 (faixa 1624–2000) | #179 |
+| 96000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 12 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1500 (faixa 1375–1750) | #179 |
+| 192000 | aberturas do rig (config do rig; sem S1/S2; reabertura no mesmo boot) | 24 (campo n do rig) | aberturas (N=30) | — | — | — | — | 1375 (faixa 1125–1625) | #179 |
+
+Como ler (hipótese): a 192 kHz não há autoconf; sua linha é do rig e só diz onde cai o p50 por abertura, não S1 vs S2. Diferença entre taxas dentro do mesmo método tem 1 rodada e 1 boot por taxa (autoconf) ou aberturas de boots/pacotes diferentes (rig): não separa taxa de boot. Teste que decide: varredura de aberturas com ≥ 3 boots por taxa e S1/S2 na mesma abertura.
+
