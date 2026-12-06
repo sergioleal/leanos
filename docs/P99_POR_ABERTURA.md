@@ -81,3 +81,20 @@ conferencia arquivo x cenarios.csv (p50 por passo): OK em todos os passos
   - Teste: conferir os sem-retorno daquele passo no resultado.txt antes de usar a abertura na varredura.
 - **Dispersão entre aberturas na mesma config:** 0 a 2 patamares (0 a 250 µs). Tem o mesmo tamanho do efeito da taxa no piso
   (126 a 249 µs, docs/LATENCIA_32_AMOSTRAS.md). Isso sustenta H-b; o teste é a varredura.
+
+## O que é uma "abertura" no autoconf (achado de 2026-12-06 08:10)
+
+Cada medida do autoconf é uma chamada `rig vivo`. O fluxo USB só é reaberto quando o `assentar` do começo da chamada
+reinicia: ele faz isso se o round trip direto passar de 1700 µs. Linha `INFO assentar` de cada `m<NN>/resultado.txt`:
+- **#0200 (192 kHz):** 0 reinícios nas 22 chamadas. Toda a busca rodou numa ÚNICA abertura USB, a do `rig taxa`.
+  O round trip direto do assentar variou mesmo assim entre chamadas: 1161, 1286, 1411 e 1536 µs, ou seja, 4 patamares.
+- **#0201 (48 kHz):** 10 das 24 chamadas reiniciaram 1 vez. O direto ficou em 1640 µs em 21 chamadas e em 1515 µs em 3.
+
+Hipóteses:
+- **H-g:** o patamar é sorteado ao (re)armar o modo tardio no começo de cada chamada (e talvez de cada passo), não só na
+  abertura USB.
+  - Sustenta: 4 patamares do direto a 192 kHz sem nenhum reinício; os p50 por passo mudam dentro da mesma chamada.
+  - Refutaria: chamadas seguidas sem reinício com o mesmo patamar, enquanto o reinício USB muda o patamar.
+  - Teste: a varredura com dois níveis, reabertura USB × chamada dentro da mesma abertura.
+- **Consequência para a H-a:** a dispersão "entre aberturas" acima é, a 192 kHz, dispersão entre chamadas na mesma abertura
+  USB. A unidade de réplica precisa separar os dois níveis.
