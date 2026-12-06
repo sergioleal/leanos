@@ -19,7 +19,7 @@ Pré-registro (gestora 08:02): o veredito da varredura de aberturas usa a abertu
   - #0200: `os\out\testes\20261205-185735\autoconf\real`;
   - #0201: `os-pkgteste\out\testes\ultimo\autoconf\real`.
 - **Aviso:** `os\out\testes\ultimo\autoconf\real` está MISTURADA. O m09/l.txt diz 116,75 µs/mf (carga do 48 kHz), e 4 arquivos de
-  cliques do m09/m10 não batem com o cenarios.csv daquela pasta. Não use essa cópia para o #0200.
+  cliques do m09/m10 não batem com o cenarios.csv daquela pasta. Não use essa cópia para o #0200. Causa (Lab, medido 08:18): o testes-colher.ps1 espelha em ultimo com robocopy /MIR, que pula arquivo de mesmo tamanho e data (o mtime do cartão é fixo); 43 arquivos de colheitas anteriores ficaram. Use sempre a pasta datada.
 - Script: `scripts/p99_por_abertura.py <rótulo> <pasta> [...]`. Ele imprime a tabela e a conferência.
 
 ## Tabela (gerada pelo script)

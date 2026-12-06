@@ -34,7 +34,7 @@ ck simula_validacao_3 "grep 'validacao_3=OK' $1/simula/sugestao.cfg"
 ckeq simula_matriz 0 "$(grep -c DIVERGE $1/simula/matriz.txt)"
 tinfo simula "$(grep sugerido: $1/simula/resumo.txt)"
 test x$2 = xcurto && autoconf $1/real rapido=1 exercita=1 tempo=40
-test x$2 = xcurto || autoconf $1/real $2 $3
+test x$2 = xcurto || autoconf $1/real $2 $3 historico=/dados/testes/autoconf_hist
 ck real_relatorio "test -f $1/real/resumo.txt"
 ck real_integ_conf "grep 'confianca da integridade' $1/real/resumo.txt"
 ckeq real_matriz 0 "$(grep -c DIVERGE $1/real/matriz.txt)"

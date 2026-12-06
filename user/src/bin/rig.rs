@@ -3746,6 +3746,18 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         finish(res);
         return;
     }
+    // `reabre=1` (varredura de aberturas do autoconf, docs/P99_POR_ABERTURA.md): reabre o fluxo USB (reinicio leve, a partir do modo
+    // do boot) ANTES de medir, para a chamada nascer numa abertura nova; sem isto a chamada herda a abertura da anterior
+    if extra.iter().any(|a| a == "reabre=1") {
+        let t0 = ulib::uptime_ms();
+        let l = match reiniciar_fluxo(false, String::new(), true) {
+            Ok(()) => format!("ok em {} ms", ulib::uptime_ms() - t0),
+            Err(e) => format!("FALHOU ({e}) em {} ms", ulib::uptime_ms() - t0),
+        };
+        res.info("reabre", &l);
+        println!("reabre: {l}");
+        ulib::sleep(1500);
+    }
     if !extra.iter().any(|a| a == "assentar=off") {
         let l = assentar_fluxo();
         res.info("assentar", &l);

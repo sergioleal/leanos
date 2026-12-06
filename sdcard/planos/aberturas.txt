@@ -1,0 +1,7 @@
+# Plano da varredura de aberturas (sd-stage -Plano aberturas; gestora 2026-12-06 08:02; docs/P99_POR_ABERTURA.md).
+# Limites >= 4x o esperado (regra 2026-12-05 14:22). Este arquivo vira /testes/lista.txt: < 1024 bytes.
+# semente: checks do pacote-semente do update (traz o app update; ~2 s; 60 s).
+# aberturas: 3 taxas x (10 reaberturas x 2 chamadas + 1 assentada), S1/S2 pareados, cargas 0 e 62,5 us/mf (+110 numa chamada, alternada)
+# passos de 15 s (~1 h 45 min; 25200 s). O 2o boot = o mesmo plano num pacote novo.
+semente limite=60
+aberturas limite=25200
