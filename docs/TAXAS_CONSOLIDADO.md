@@ -1792,3 +1792,68 @@ A cadeia deste teste não tem o IR (o `carga_real` do #0203 tinha, a bloco 64): 
 
 Dados: `docs/resultados_quantum.json`, chave `nam_0206` (aditiva).
 
+
+## #0208: reamostrador q2 no Pi, custo da reverb por bloco, custo do oito e do D3 (colheita 20261206-154700; só dado medido no LeanOS)
+
+Colheita `20261206-154700` (datada; `ultimo` nunca): 2026-12-06 12:58:07 | pacote #0208 | sessoes: semente resamp_q2_pi reverb_custo_bloco oito. Todo número tem unidade, N e configuração na tabela; `percentil_def`: posto mais próximo, ceil(n·p) (docs/PERCENTIS.md). Medido (`rig sim` no Pi) separado de referência (PC) e de hipótese.
+
+### Higiene da colheita
+
+- pacote da colheita: #0208; sessões do plano com o mesmo pacote em `quando.txt`: 4 de 4.
+- `autoconf/real` (fora do pacote #0208): 322 de 372 arquivos com SHA-256 igual ao de colheita anterior (20261206-143247); são restos do cartão, **não entram** nesta análise.
+- `nam/` e `nam_hist/p0206` são restos do #0206 (colheita de pacote #0208): não entram nesta análise.
+
+### Conclusão (dado medido; causa é hipótese)
+
+- **Reamostrador q2 a 192 kHz:** média 3.9 µs, p50 3.9 µs, pior 5.1 µs por bloco de 64 amostras (N 20000); critério de média ≤ ~6 µs: atende. A latência de ida e volta **não foi medida no Pi** (o `rig sim` não devolve o áudio); referência do PC: < 499 µs.
+- **Bloco 6 (125 µs):** D3 (NAM Full + IR) média 9.6 µs, p50 7.4 µs, pior 30.4 µs; oito cadeias média 114.3 µs, p50 82.4 µs, pior 594.2 µs, 2603 de 20000 blocos acima de 125 µs.
+- **Degraus do `oito`:** 58 de 60 passos de dados FALHA; sem round trip (assentar=off, H-out do Player): não usado.
+
+### Reamostrador q2 no Pi (`resamp_q2_pi`; `rig sim`; N=20000 blocos de 64 amostras da taxa alta; 48 kHz; orçamento 1333 µs)
+
+| caso | média (µs) | p50 (µs) | p99,9 (µs) | pior (µs) | pior (% de 1333 µs) |
+|---|---|---|---|---|---|
+| bypass (referencia) | 0.3 | 0.3 | 0.4 | 0.6 | 0.0 |
+| 192k qualidade 1 | 7.8 | 7.8 | 7.9 | 9.9 | 0.7 |
+| 192k qualidade 2 | 3.9 | 3.9 | 4.1 | 5.1 | 0.4 |
+| 96k qualidade 2 | 3.9 | 3.9 | 4.0 | 5.2 | 0.4 |
+
+Latência: não medida no Pi. Referência do PC (docs/MULTITAXA.md §8.1, protótipo, não Pi): pico do impulso 104 µs a 192 kHz, centroide 144 µs; alvo < 499 µs.
+
+### Custo da reverb por bloco (`reverb_custo_bloco`; `rig sim`; 48 kHz; IR de 2 s modo sala; N=20000 por board)
+
+| board | média N=6 (µs) | média N=12 (µs) | média N=24 (µs) | média N=48 (µs) | média N=64 (µs) | p50 N=6 (µs) | p99,9 N=6 (µs) | pior N=6 (% de 125 µs) | pior N=64 (% de 1333 µs) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 sala 2 s | 3.4 | 7.4 | 14.6 | 29.1 | 18.0 | 0.2 | 26.9 | 34 | 8 |
+| 2 salas 2 s (barramento) | 10.0 | 20.3 | 40.8 | 81.0 | 44.8 | 0.4 | 60.7 | 80 | 15 |
+| 8 salas 2 s (uma por cadeia) | 58.0 | 117.1 | 245.4 | 462.1 | 246.9 | 1.6 | 299.5 | 246 | 67 |
+
+### custo_oito_b6 e custo_d3_b6 (`rig sim`, 48 kHz, N=20000 blocos de 6 amostras; orçamento 125 µs)
+
+| board | média (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) | blocos > 50 % | blocos > 100 % |
+|---|---|---|---|---|---|---|---|---|
+| D3: nam Full + IR (1 cadeia) | 9.6 | 7.4 | 29.0 | 29.1 | 30.4 | 24 | 0 | 0 |
+| oito: 8 × (nam Full + IR) | 114.3 | 82.4 | 508.3 | 566.0 | 594.2 | 475 | 20000 | 2603 |
+
+Razão oito/D3: média 11.9×, p50 11.1× (linear seria 8×); 8 × D3: média 76.8 µs, p50 59.2 µs.
+
+### Degraus do `oito` (D0, D3, D8; autoconf `degraus=`): só integridade, sem round trip
+
+Passos de dados: 60 de 96 previstos; FALHA: 58; causas por sessão: `varre_piso_achado` 15, `vivo_travou` 9; `progresso.txt`: 24 linhas de passo, última: `00:54:05 degraus: fim, 60 passos de dados, 3173 s`.
+
+| degrau | passos | íntegros | FALHA | íntegros com p50 |
+|---|---|---|---|---|
+| D0 | 16 | 0 | 16 | 0 |
+| D3 | 20 | 0 | 20 | 0 |
+| D8 | 24 | 2 | 22 | 0 |
+
+Custo no laço do D8 (`custo_p99_9_us`): mediana 512.0 µs em todas as 4 células config × carga (valor idêntico em todas: provável teto do estimador, **não** é medida do custo).
+
+### Hipóteses (interpretação, não dado)
+
+- **H1 (custo fixo por bloco, H-d3):** sustenta: p50 do D3 em bloco 6 acima de ~15 µs; refutaria: p50 ≈ 8 µs (proporcional ao bloco 64); medido: p50 7.4 µs, do lado do refutador; teste: `custo_d3_b6` (esta tabela). O NAM Full sozinho no #0206 deu p50 7,2 µs: o IR acrescenta pouco no p50.
+- **H2 (8 cadeias cabem em 125 µs no bloco 6, H-d8):** refutaria: p50 do `custo_oito_b6` acima de 125 µs, ou blocos acima do orçamento. Medido: p50 82.4 µs (abaixo de 125 µs), mas 2603 blocos (13.0 %) acima de 125 µs e pior 594 µs; leitura: o critério de p50 não refuta, o critério de pior bloco sim (hipótese: o custo cresce mais que linear, p50 11.1× o do D3 contra 8× linear, e há rajadas; teste: oito com o laço real íntegro, que exige corrigir assentar).
+- **H3 (o reamostrador q2 cabe no orçamento de 8 cadeias a 192 kHz):** sustenta: média 3.9 µs ≤ ~6 µs; refutaria: média > ~6 µs; teste: esta tabela; a latência (< 499 µs) só se decide com round trip no Pi.
+- **H4 (as FALHAs dos degraus do `oito` não vêm do custo):** sustenta: D0 (cadeia vazia) e D3 falharam como o D8; refutaria: falha só no D8; teste: D0 isolado com assentar corrigido (H-out do Player).
+
+Dados: `docs/resultados_quantum.json`, chave `oito_0208` (aditiva).

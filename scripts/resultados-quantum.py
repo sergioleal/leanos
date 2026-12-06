@@ -532,6 +532,44 @@ def pacote_0206(base, pacote, commit, data):
             "plugins_custo_alt_b6": {"resultado": alt.splitlines()[0] if alt else None, "alternativos": _custos_bloco(alt)}}
 
 
+def pacote_0208(base, pacote, commit, data):
+    """#0208: reamostrador q2 no Pi (custo), custo da reverb por bloco, custo_oito_b6 / custo_d3_b6 (rig sim, bloco 6) e integridade dos degraus do `oito`.
+    So o medido. O degraus do oito herda assentar=off (H-out do Player): sem round trip, nao usado; o custo_p99_9 do D8 e constante (512 us), provavel teto do estimador."""
+    import csv
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
+    sim = {}
+    for nome, rel in (("oito_b6", "oito/sim_b6/resultado.txt"), ("d3_b6", "oito/sim_d3_b6/resultado.txt")):
+        t = rd(rel)
+        c = _custos_bloco(t)
+        m = re.search(r"blocos acima de 50%: (\d+), acima de 100%: (\d+)", t)
+        if c:
+            c[0].update({"blocos_acima_50pct": int(m[1]), "blocos_acima_100pct": int(m[2])})
+        sim[nome] = c[0] if c else None
+    rows = []
+    p = f"{base}/oito/real/degraus.csv"
+    if os.path.exists(p):
+        rows = list(csv.DictReader(io.open(p, encoding="utf-8", newline="")))
+    integ = {}
+    for r in rows:
+        d = integ.setdefault(r["degrau"], {"passos": 0, "integros": 0, "com_p50": 0})
+        d["passos"] += 1
+        if r["integro"] == "OK":
+            d["integros"] += 1
+            d["com_p50"] += r["p50_us"] not in ("", "N/A")
+    c999 = sorted({float(r["custo_p99_9_us"]) for r in rows if r["degrau"] == "D8" and r["custo_p99_9_us"] not in ("", "N/A")})
+    rel = rd("oito/real/relatorio.txt")
+    causas = dict(Counter(m[1] for m in re.finditer(r"^/dados/testes/oito/real/d\w+?r\d+: FALHA (\w+):", rel, re.M)))
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "resamp_q2": {"resultado": rd("resamp_q2_pi/resultado.txt").splitlines()[0] if rd("resamp_q2_pi/resultado.txt") else None, "casos": _custos_bloco(rd("resamp_q2_pi/resultado.txt")),
+                          "nota": "so custo (N=20000 blocos de 64 amostras da taxa alta); a latencia de ida e volta nao foi medida no Pi (referencia do PC: pico 104 us, centroide 144 us; alvo < 499 us)"},
+            "reverb_custo_bloco": {"resultado": rd("reverb_custo_bloco/resultado.txt").splitlines()[0] if rd("reverb_custo_bloco/resultado.txt") else None,
+                                   "por_bloco": {f"b{b}": _custos_bloco(rd(f"reverb_custo_bloco/b{b}/resultado.txt")) for b in (6, 12, 24, 48, 64)}},
+            "oito_sim_b6": sim,
+            "oito_degraus": {"passos_de_dados": len(rows), "falhas": sum(1 for r in rows if r["integro"] != "OK"), "causas_falha_por_sessao": causas, "por_degrau": integ,
+                             "custo_p99_9_d8_valores_us": c999,
+                             "nota": "sem round trip (assentar=off, H-out do Player); custo_p99_9 do D8 constante, provavel teto do estimador: nao e medida do custo"}}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -621,6 +659,9 @@ out = {
     # #0206 (colheita 20261206-143247, pacote #0206, commit 7148859 = pacote-nam): degraus NAM+IR (sem round trip: 96 de 104 passos FALHA), custo por bloco 6-64, carga_real_b6, alt_b6.
     # Higiene: as 5 sessoes do plano tem pacote #0206 em quando.txt; autoconf/real desta colheita e herdado de 20261206-094413 e NAO entra aqui.
     "nam_0206": pacote_0206("../os-pkgteste/out/testes/20261206-143247", 206, "7148859", "2026-12-06"),
+    # #0208 (colheita 20261206-154700, pacote #0208, commit df8f54e): resamp q2 no Pi, reverb por bloco, custo_oito_b6 e custo_d3_b6; degraus do oito so integridade.
+    # Higiene: as 4 sessoes do plano tem pacote #0208 em quando.txt; autoconf/real e nam/ desta colheita sao restos de pacotes anteriores e NAO entram aqui.
+    "oito_0208": pacote_0208("../os-pkgteste/out/testes/20261206-154700", 208, "df8f54e", "2026-12-06"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
