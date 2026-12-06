@@ -142,3 +142,22 @@ Hipóteses:
   - Teste: componentes reabertura × chamada na varredura (com o direto por chamada).
 - **Ajuste da varredura:** o aberturas.csv/aberturas.txt passa a levar `direto_p50_us`, o round trip direto por chamada, para
   separar o patamar do caminho USB do patamar da cadeia. O resto do desenho fica.
+
+### p99 entre taxas: o que é quantização e o que não é (2026-12-06 09:03, pedido da gestora 09:00)
+
+O p99 agrupado de S2 caiu 125 µs de 48 para 96 kHz, 374 µs de 96 para 192 kHz e 499 µs de 48 para 192 kHz. São ≈ 1, 3 e
+4 patamares de 125 µs. Diferenças em múltiplos de 125 µs são esperadas pelo método: todo valor cai num patamar, e cada
+ponta erra até 1 patamar. O modelo de 32 amostras prevê ganhos de 333, 167 e 500 µs.
+
+- **Pode ser só quantização:**
+  - o ganho de 48 para 192 kHz, 499 µs medido contra 500 µs do modelo;
+  - o p99 mediano por abertura a 96 kHz, 1750 µs. É o patamar logo acima dos 1667 µs do modelo.
+- **Não é só quantização:**
+  - O p99 agrupado a 96 kHz ficou em 1875 µs, 208 µs acima do modelo (1667 µs). O patamar alcançável mais próximo, 1750
+    µs, já cobre o arredondamento; o 1875 é 1 patamar além dele.
+    - H-a (o agrupado é a pior abertura) explica isso. Teste: p99 por chamada na varredura.
+  - A divisão do ganho entre as taxas ficou invertida. O modelo põe mais ganho em 48→96 (333 µs) que em 96→192 (167 µs);
+    a medida deu 125 e 374 µs. A causa é o mesmo excesso do 96 kHz.
+  - A dispersão entre chamadas na mesma taxa (3 patamares a 96 kHz, de 1500 a 1750 µs) tem a mesma ordem do efeito da taxa.
+    - H-g diz que isso é um estado sorteado por chamada, não arredondamento. Teste: o componente chamada × reabertura na
+      varredura.
