@@ -70,11 +70,31 @@ if ($arquivos.Count -eq 0) { Falha "a pasta \testes de $rotulo esta vazia: nada 
 $ultimo = Join-Path $Destino 'ultimo'
 if (((Split-Path -Leaf $ultimo) -ne 'ultimo') -or ((Split-Path -Parent $ultimo) -ne $Destino)) { Falha "caminho inesperado para 'ultimo': $ultimo" }
 New-Item -ItemType Directory -Force $ultimo | Out-Null
-# Espelha a colheita em 'ultimo' com robocopy /MIR: apaga o que sobrou do anterior SEM remover a pasta em si, entao nao falha
-# quando outro processo (um terminal parado em out\testes\ultimo\<sessao>) a esta usando. So mexe dentro de out\testes.
-& robocopy $pasta $ultimo /MIR /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
-if ($LASTEXITCODE -ge 8) { Falha "nao consegui atualizar $ultimo (robocopy codigo $LASTEXITCODE)" }
+# 'ultimo' = copia EXATA da pasta datada. Primeiro ESVAZIA 'ultimo' (espelhando uma pasta vazia: apaga o conteudo SEM remover a pasta em si, entao
+# nao falha quando outro processo, como um terminal parado em out\testes\ultimo\<sessao>, a esta usando); depois copia da datada. So mexe dentro de out\testes.
+# Nao usa o espelho incremental do robocopy: ele PULA arquivo de mesmo tamanho e mesma data, e a data dos arquivos do cartao e fixa (o LeanOS nao tem
+# relogio), entao 'ultimo' mantinha arquivo ANTIGO de tamanho igual (#0200: 43 arquivos). Medido: nem /IS /IT forcou a copia nesse caso.
+$vazia = Join-Path ([IO.Path]::GetTempPath()) ('colher_vazia_' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force $vazia | Out-Null
+try {
+    & robocopy $vazia $ultimo /MIR /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
+    if ($LASTEXITCODE -ge 8) { Falha "nao consegui esvaziar $ultimo (robocopy codigo $LASTEXITCODE)" }
+    if (@(Get-ChildItem -LiteralPath $ultimo -Force).Count -ne 0) { Falha "$ultimo nao ficou vazio; nada foi copiado para ele" }
+    & robocopy $pasta $ultimo /E /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
+    if ($LASTEXITCODE -ge 8) { Falha "nao consegui copiar para $ultimo (robocopy codigo $LASTEXITCODE)" }
+} finally { Remove-Item -LiteralPath $vazia -Recurse -Force -ErrorAction SilentlyContinue }
 $global:LASTEXITCODE = 0
+# Prova: 'ultimo' tem de ser copia exata da pasta datada (mesmos arquivos, mesmo SHA-256). Diferenca e erro, nunca aviso.
+$relD = @(Get-ChildItem -LiteralPath $pasta -Recurse -File -Name)
+$relU = @(Get-ChildItem -LiteralPath $ultimo -Recurse -File -Name)
+$dif = @()
+if ($relD.Count -ne $relU.Count) { $dif += "numero de arquivos: datada $($relD.Count), ultimo $($relU.Count)" }
+foreach ($r in $relD) {
+    $u = Join-Path $ultimo $r
+    if (-not (Test-Path -LiteralPath $u -PathType Leaf)) { $dif += "falta em ultimo: $r"; continue }
+    if ((Get-FileHash -LiteralPath (Join-Path $pasta $r) -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $u -Algorithm SHA256).Hash) { $dif += "conteudo diferente: $r" }
+}
+if ($dif.Count -gt 0) { Falha ("'ultimo' nao e copia exata de $pasta ({0} diferencas; use sempre a pasta datada): {1}" -f $dif.Count, (($dif | Select-Object -First 5) -join '; ')) }
 
 # ---------------------------------------------------------------- resumo curto
 Write-Host ("Colhido de {0}: {1} arquivos -> {2}" -f $rotulo, $arquivos.Count, $pasta)
