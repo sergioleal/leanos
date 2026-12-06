@@ -1,0 +1,36 @@
+[package]
+name = "plg-tunerlite"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS tuner (variante leve de reserva, mesmo id)"
+license = "MIT"
+
+# Projeto independente (nao pertence ao workspace do LeanOS).
+[workspace]
+
+[lib]
+name = "plg_tunerlite"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.plg); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-tunerlite"
+path = "src/main.rs"
+
+[dependencies]
+# SDK LOPS (no_std). Copia em vendor/lops, Apache-2.0 (ver vendor/LICENSE-APACHE-2.0).
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
+
+[dev-dependencies]
+# O tuner original, so para comparar as leituras nos testes (tests/comparacao.rs).
+plg-tuner = { path = "../tuner" }

@@ -1,0 +1,36 @@
+[package]
+name = "plg-octavesp"
+version = "0.1.0"
+edition = "2024"
+description = "Variante do plugin LOPS octave com a busca SOLA espalhada em varios blocos (so entra se a medicao no Pi reprovar o criterio)"
+license = "MIT"
+
+# Projeto independente (nao pertence ao workspace do LeanOS).
+[workspace]
+
+[lib]
+name = "plg_octavesp"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.plg); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-octavesp"
+path = "src/main.rs"
+
+[dev-dependencies]
+# o octave original, para comparar a qualidade (tests/spread.rs)
+plg-octave = { path = "../octave" }
+
+[dependencies]
+# SDK LOPS compartilhado (lops-sdk), por caminho; Apache-2.0.
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
