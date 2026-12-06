@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exporta SO METADADOS do indice de IRs para a versao hospedada (cloud/irsite): out/irsite/data.json (fora do git).
-Campos: id, pkg, rel ('pacote/arquivo', sem caminho do usuario nem de dentro do zip), sr, bits, fmt, ch, ms, size, dup_of, fam.
+Campos: id, pkg, rel (caminho RELATIVO a pasta base Fonts\\ir, '!/' marca a entrada dentro de zip; sem o prefixo do usuario), sr, bits, fmt, ch, ms, size, dup_of, fam.
 Nunca leva audio, hash, nem o caminho da biblioteca (lib). Uso: python tools/ir-browser/export_meta.py [out/ir_index.json]"""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,8 +14,7 @@ items = d['items']
 families.assign(items)  # a familia usa o caminho completo; depois o caminho some
 out = []
 for r in items:
-    name = r['rel'].replace('!/', '/').split('/')[-1]
-    out.append(dict(id=r['id'], pkg=r['pkg'], rel=r['pkg'] + '/' + name, sr=r['sr'], bits=r['bits'], fmt=r['fmt'], ch=r['ch'],
+    out.append(dict(id=r['id'], pkg=r['pkg'], rel=r['rel'], sr=r['sr'], bits=r['bits'], fmt=r['fmt'], ch=r['ch'],
                     ms=round(r['ms'], 1), size=r['size'], dup_of=r['dup_of'], fam=r['fam']))
 dst = os.path.join(root, 'out', 'irsite')
 os.makedirs(dst, exist_ok=True)

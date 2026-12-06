@@ -37,14 +37,14 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table>
 <script src="/grouping.js"></script>
 <script>
-const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)'],['dupkey','Único / duplicata de']];
+const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)'],['dupkey','Único / duplicata de'],['path','Caminho']];
 let NODES=null,COLL=new Set(),GROUPS=new Map(),FAMS=new Map(),EXP=new Set(),ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
 const $=id=>document.getElementById(id);
 const key=r=>r.rel; // favorita identificada pelo caminho relativo
 async function load(){
   const d=await (await fetch('/api/index')).json();
   if(d.busy||!d.items.length){$('info').textContent=' indexando… aguarde';setTimeout(load,3000);return}
-  ALL=d.items;GROUPS=new Map();FAMS=new Map();ALL.forEach(r=>{const g=r.dup_of<0?r.id:r.dup_of;(GROUPS.get(g)||GROUPS.set(g,[]).get(g)).push(r);(FAMS.get(r.fam)||FAMS.set(r.fam,[]).get(r.fam)).push(r)});ALL.forEach(r=>{r.dupkey=r.dup_of<0?'':ALL[r.dup_of].pkg;r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
+  ALL=d.items;GROUPS=new Map();FAMS=new Map();ALL.forEach(r=>{const g=r.dup_of<0?r.id:r.dup_of;(GROUPS.get(g)||GROUPS.set(g,[]).get(g)).push(r);(FAMS.get(r.fam)||FAMS.set(r.fam,[]).get(r.fam)).push(r)});ALL.forEach(r=>{r.dupkey=r.dup_of<0?'':ALL[r.dup_of].pkg;r.path=r.rel;r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
   $('info').textContent=' únicos: '+ALL.filter(r=>r.dup_of<0).length+' · índice de '+d.built+' · não lidos: '+d.unread.length;
   fill('fsr',[...new Set(ALL.map(r=>r.sr))].sort((a,b)=>a-b));
   fill('fbits',[...new Set(ALL.map(r=>r.fmtbits))].sort());
@@ -70,17 +70,28 @@ function render(){
   const g=gk,GM=()=>fm?FAMS:GROUPS;
   const last=r=>{if(gp){const n=GM().get(g(r)).length;return n>1?`<span class="grp" data-g="${g(r)}" style="cursor:pointer;color:#fc3">×${n} ${EXP.has(g(r))?'▾':'▸'}${fm?' ('+[...new Set(GM().get(g(r)).map(m=>m.sr))].sort((a,b)=>a-b).map(x=>x/1000).join('/')+' kHz)':''}</span>`:'único'}
     return r.dup_of<0?'único':`<span title="${esc(ALL[r.dup_of].rel)}">dup de ${esc(r.dupkey)}</span>`};
-  const rowHtml=r=>{let x=`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td>${last(r)}</td></tr>`;
-    if(gp&&EXP.has(g(r)))GM().get(g(r)).forEach(m=>{x+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${m.sr} Hz ${m.fmtbits} · ${esc(m.rel)}</td></tr>`});return x};
+  const rowHtml=r=>{let x=`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td>${last(r)}</td><td>${cpb(r)}</td></tr>`;
+    if(gp&&EXP.has(g(r)))GM().get(g(r)).forEach(m=>{x+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${m.sr} Hz ${m.fmtbits} · ${esc(WP(m).text)}</td><td>${cpb(m)}</td></tr>`});return x};
   const gf=[$('g1').value,$('g2').value].filter(Boolean);
   if(gf.length){const [o,dr]=$('gord').value.split(':');NODES=IRGroup.group(VIEW,gf,{order:o,dir:+dr});
-    $('tb').innerHTML=IRGroup.render(NODES,{collapsed:COLL,rowHtml,colspan:9,esc});return}
+    $('tb').innerHTML=IRGroup.render(NODES,{collapsed:COLL,rowHtml,colspan:10,esc});return}
   NODES=null;
-  $('tb').innerHTML=VIEW.slice(0,2000).map(rowHtml).join('')+(VIEW.length>2000?`<tr><td colspan=9>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
+  $('tb').innerHTML=VIEW.slice(0,2000).map(rowHtml).join('')+(VIEW.length>2000?`<tr><td colspan=10>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
 }
 const gk=r=>$('fdup').value=='fam'?r.fam:(r.dup_of<0?r.id:r.dup_of);
+// ---- copiar caminho (relativo a Fonts\ir; dentro de zip: zip :: entrada) ----
+const WP=r=>{const w=s=>s.replace(/\//g,'\\'),p=r.rel.split('!/');
+  if(p.length==1)return{full:w(r.rel),zip:null,entry:null,text:w(r.rel)};
+  const zip=w(p[0]),entry=p.slice(1).map(w).join(' :: ');return{full:zip+' :: '+entry,zip,entry,text:zip+' :: '+entry}};
+const cpb=r=>{const z=WP(r).zip!=null,b=(w,t,ti)=>`<button class="cp" data-id="${r.id}" data-w="${w}" title="${ti}" style="padding:0 5px;margin-right:3px;font-size:11px">${t}</button>`;
+  return b('full','copiar caminho',z?'zip :: entrada':'caminho relativo a Fonts\\ir')+(z?b('zip','zip','só o .zip')+b('entry','entrada','só a entrada no zip'):'')};
+let toastT=null;
+function toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;bottom:14px;right:14px;background:#2a7;color:#fff;padding:6px 12px;border-radius:5px;z-index:9;font:13px system-ui';document.body.appendChild(t)}
+  t.textContent=msg;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',1400)}
+async function copyText(s){try{await navigator.clipboard.writeText(s)}catch(e){const a=document.createElement('textarea');a.value=s;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}toast('copiado')}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('tb').onclick=e=>{
+  const cp=e.target.closest('.cp');if(cp){const q=WP(ALL[+cp.dataset.id]);copyText(q[cp.dataset.w]);return}
   const gh=e.target.closest('tr.gh');if(gh){const p=gh.dataset.gp;COLL.has(p)?COLL.delete(p):COLL.add(p);render();return}
   if(e.target.classList.contains('grp')){const g=+e.target.dataset.g;EXP.has(g)?EXP.delete(g):EXP.add(g);render();return}
   const id=e.target.dataset.id||e.target.closest('tr')?.dataset.id;if(id==null)return;const r=ALL[+id];
