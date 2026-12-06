@@ -102,7 +102,8 @@ if ($res -notmatch 'p99 ') { Write-Host '  FALTA  p99'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
 Write-Host '--- tela do runner ---'; $linhas | ForEach-Object { Write-Host "  | $_" }
-$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' })
+# linhas de progresso levam o uptime 'hh:mm:ss ' na frente (5b687a1): tirado antes de comparar
+$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' } | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
 if ($tela.Count -ne 3 -or $tela[0] -notmatch '^1/2 originais' -or $tela[1] -notmatch '^2/2 alternativos' -or $tela[2] -notmatch '^RESULTADO plano ') { Write-Host '  FALHA  a tela deveria ter so: 1/2, 2/2 e RESULTADO plano ...'; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host 'plugins_custo_alt no QEMU: ok (o veredito OK/FALHA do octave aqui nao vale para o Pi).'
