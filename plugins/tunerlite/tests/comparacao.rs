@@ -120,3 +120,60 @@ fn menor_frequencia_detectada() {
         assert!(menor.is_some_and(|m| m <= 31.0), "{nome}: {menor:?}");
     }
 }
+
+/// Varredura de afinacao: A2 (110 Hz) e E4 (329,63 Hz) de -50 a +50 cents em passos de 10: erro em cents da frequencia lida contra a verdadeira.
+#[test]
+fn varredura_de_afinacao_em_cents() {
+    println!("base | desvio (cents) | original: erro (cents) | leve: erro (cents)");
+    let (mut pior_o, mut pior_l) = (0.0f32, 0.0f32);
+    for base in [110.0f32, 329.63] {
+        for c in (-50..=50).step_by(10) {
+            let f = base * 2f32.powf(c as f32 / 1200.0);
+            let o = le(&mut inst(&ORIG, 64), f, 64);
+            let l = le(&mut inst(&LEVE, 64), f, 64);
+            let (eo, el) = (o.map(|r| r.1), l.map(|r| r.1));
+            println!("{base:7.2} | {c:+4} | {} | {}", eo.map(|v| format!("{v:+.2}")).unwrap_or("sem leitura".into()), el.map(|v| format!("{v:+.2}")).unwrap_or("sem leitura".into()));
+            pior_o = pior_o.max(eo.unwrap_or(99.0).abs());
+            pior_l = pior_l.max(el.unwrap_or(99.0).abs());
+        }
+    }
+    println!("pior erro: original {pior_o:.2} cents, leve {pior_l:.2} cents");
+    assert!(pior_l < 3.0, "erro do leve acima de 3 cents");
+}
+
+/// Tempo de resposta: (a) do inicio da nota depois de silencio ate a primeira leitura dentro de 5 cents; (b) da troca de nota (110 -> 196 Hz)
+/// ate a leitura nova dentro de 5 cents. Consulta a leitura a cada bloco de 64 amostras (1,33 ms).
+#[test]
+fn tempo_de_resposta_leve_x_original() {
+    fn resposta(p: &mut Instance, antes: &[f32], depois: &[f32], f_alvo: f32) -> Option<f32> {
+        let mut y = vec![0.0f32; 64];
+        for c in antes.chunks(64) {
+            p.process(c, &mut y[..c.len()]).unwrap();
+        }
+        let mut t = 0usize;
+        for c in depois.chunks(64) {
+            p.process(c, &mut y[..c.len()]).unwrap();
+            t += c.len();
+            let lida = p.param(2).unwrap();
+            if lida > 0.0 && (1200.0 * (lida / f_alvo).log2()).abs() < 5.0 {
+                return Some(t as f32 * 1000.0 / TAXA);
+            }
+        }
+        None
+    }
+    let silencio = vec![0.0f32; 24000];
+    println!("caso | original (ms) | leve (ms)");
+    let mut ms = vec![];
+    for (nome, antes, f) in [("inicio apos silencio, 110 Hz", silencio.clone(), 110.0f32), ("inicio apos silencio, 440 Hz", silencio.clone(), 440.0), ("troca 110 -> 196 Hz", tom(110.0, 24000), 196.0)] {
+        let depois = tom(f, 24000);
+        let o = resposta(&mut inst(&ORIG, 64), &antes, &depois, f);
+        let l = resposta(&mut inst(&LEVE, 64), &antes, &depois, f);
+        let fmt = |v: Option<f32>| v.map(|x| format!("{x:7.1}")).unwrap_or("sem leitura".into());
+        println!("{nome} | {} | {}", fmt(o), fmt(l));
+        ms.push((o, l));
+    }
+    for (o, l) in ms {
+        assert!(l.is_some() && o.is_some());
+        assert!(l.unwrap() <= o.unwrap() * 1.5 + 10.0, "leve bem mais lento que o original: {o:?} {l:?}");
+    }
+}

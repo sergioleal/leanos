@@ -3,6 +3,11 @@
 Origem: pedido da gestora (2026-12-06), a partir da observação do usuário de que o octave (pior bloco 648 µs = 48,6 % do orçamento de
 1333 µs) mostra que **capacidade de processamento pode disputar prioridade com a latência**. Meta em estudo: **8 cadeias completas
 (NAM + IR + efeitos) simultâneas**, possivelmente com os efeitos numa taxa diferente da interface.
+> **Atualização de 2026-12-06 (decisão do usuário):** o sistema NÃO usará blocos de 32 a 128 amostras; só blocos alinhados ao USB:
+> **6, 12, 24 e 48 amostras a 48 kHz** (1, 2, 4 e 8 microquadros de 125 µs; orçamento do bloco = 125, 250, 500 e 1000 µs). Os §1 a §6 abaixo
+> foram escritos para o bloco de 64 amostras (1333 µs); o **§7** refaz a conta para os blocos alinhados. A 96/192 kHz os blocos
+> alinhados são 12/24 e 24/48 amostras; com a multitaxa de razão 4, o bloco de 24 amostras a 192 kHz vira **6 amostras a 48 kHz**.
+
 Regra de leitura: **dado medido é dado; o resto é hipótese** (H), cada uma com o que a sustenta, o que a refutaria e o teste que decide.
 Nada aqui foi medido no Pi; as medidas novas são do QEMU (TCG), que **não representa o Pi 500**: servem só para comparar variantes.
 
@@ -118,4 +123,221 @@ Enviada à gestora em 2026-12-06 (mensagem, não neste arquivo); pontos que vira
 ## 6. Pendências
 - Medir o custo do reamostrador no Pi (uma sessão curta, `resamp` com `rig sim`), antes de qualquer rodada longa em 96/192 kHz.
 - 8 instâncias de NAM Full em 3 núcleos com o áudio ligado (H-cpu, H-cache, H-sinc).
+- Rodar `plugins_custo_bloco` no Pi (curva fixo + por amostra em 6/12/24/48); depois `plugins_custo_alt` e `carga_real` com `block=6` (§7).
 - Plugins que dependem da taxa em amostras (tuner: janela de 4096 amostras; octave: janela de 40 ms) precisam de teste a 96/192 kHz antes de entrar na matriz de taxas.
+
+## 7. Blocos alinhados ao USB (6/12/24/48 amostras a 48 kHz)
+
+Dados novos: sessão `plugins_custo_bloco` (14 boards x blocos 6, 12, 24, 48 e 64, `rig sim block=N`, N = 3000 chamadas por board), **medida
+no QEMU** (TCG, não vale em µs para o Pi: só a forma da curva), guardada em `out/qemu-plugins-custo-bloco/b<N>.txt`. A mesma sessão está pronta para o Pi
+(`plugins_custo_bloco limite=900`, N = 20000, < 5 min). Dado do Pi já existente: com `rig sim block=32` os boards de 92/80/36 µs por 64 amostras
+ficaram em ~80/59/23 µs por 64 amostras (`rigpkg::block_overhead`, `docs/RIG.md`); **o Pi nunca foi medido em 6, 12 ou 24**.
+Mudança de código desta etapa: o plugin NAM passou a aceitar os blocos 6, 12 e 24 (`supports_block`); o IR continua só em 16..128 potência de 2.
+
+### 7.1 Custo fixo por chamada x custo por amostra (QEMU; ajuste linear custo(B) = fixo + por_amostra x B sobre B = 6, 12, 24, 48, 64)
+
+| Board | fixo (µs) | por amostra (µs) | custo(6) / custo(64) x 64/6 (> 1 = pior por amostra) |
+|---|---|---|---|
+| gate | 0,2 | 0,10 | 1,4 |
+| 1 eq | 0,7 | 0,07 | 2,5 |
+| delay padrão | 2,6 | 0,94 | 1,5 |
+| mute / meter / metronome | 0,5 / 1,9 / 1,1 | 0,04 / 0,03 / 0,05 | 3,7 / 5,8 / 3,6 (valores de ~1 µs: ruído do QEMU) |
+| tuner ligado | ~0 | 13,6 | 0,9 |
+| NAM Full | 143 | 107,7 | **1,25** |
+| NAM Lite | 41 | 26,3 | 1,26 |
+| octave +12 st (média) | 7,6 | 1,15 | 1,6; **a rajada não escala** (ver abaixo) |
+
+**H-fixo:** o custo fixo por chamada é pequeno: ~2 % de uma chamada de 64 amostras no NAM (143 de 7253 µs no QEMU) e ≤ 8 µs nos leves; então
+**ir de 64 para 6 amostras custa até ~25 % a mais por amostra no NAM, não 10x** (a 6 amostras o fixo vale ~17 % da chamada).
+Sustenta: o ajuste acima. Refutaria: no Pi o custo(6) do NAM Full > 1,5 x (6/64 x 68 µs) = 9,6 µs. Teste: `plugins_custo_bloco` no Pi.
+Contra-evidência a respeitar: no Pi o bloco 32 saiu 15 % mais barato por amostra (cache), não mais caro; o QEMU pode superestimar o fixo.
+
+### 7.2 Projeção para o Pi (âncora = custo medido no Pi a 64; forma = ajuste do QEMU; H, não medida)
+
+Custo por chamada em µs; orçamento por chamada = B/48 ms; "ok" = cabe em 50 % do orçamento (limite do rigpkg).
+
+| Plugin | B = 6 (125 µs; 50 % = 62,5) | B = 12 (250; 125) | B = 24 (500; 250) | B = 48 (1000; 500) |
+|---|---|---|---|---|
+| gate, eq, mute, meter, metronome | < 1: ok | < 1: ok | < 1: ok | ~1: ok |
+| delay | 0,8: ok | 1,3: ok | 2,3: ok | 4,3: ok |
+| tuner (ligado, pior bloco) | 6,0: ok | 12,0: ok | 24,1: ok | 48,2: ok |
+| NAM Full | 7,6: ok | 13,9: ok | 26,4: ok | 51,3: ok |
+| NAM Lite | 2,8: ok | 5,0: ok | 9,4: ok | 18,1: ok |
+| IR de caixa (4 mil taps) | exige bloco potência de 2: ver §7.3 | idem | idem | idem |
+| **octave (pior bloco: rajada de ~648 µs)** | **518 % do orçamento: NÃO** | **259 %: NÃO** | **130 %: NÃO** | **65 %: NÃO (50 % = 500 µs)** |
+
+A rajada do octave (busca do SOLA) é de ~648 µs no Pi **em qualquer tamanho de bloco** (a QEMU mostra o mesmo pico de 2,7 a 4,9 ms em 6, 12, 24, 48 e 64;
+só muda quantas chamadas a contêm: 13 em 3000 chamadas a 6, 94 a 64). **Conclusão (H-octave):** com blocos alinhados ao USB o octave original **não cabe
+em nenhum tamanho**, inclusive a 48 (65 % do orçamento de 1000 µs). Fica obrigatório **espalhar a rajada** (`octavesp`: meta de pior bloco <= ~50 µs a 6 amostras
+e <= 250 µs a 48, a decidir pelo dado do Pi na `plugins_custo_alt`) ou rodar o octave **fora do caminho de menor latência** (em outro núcleo, com bloco
+interno maior e atraso declarado, §7.3). Isto **troca o parecer anterior** ("octave estável, medição ao lado sem prioridade"): a medida do octavesp passa a ter prioridade.
+Refutaria: pior bloco do `octavesp` <= 50 % do orçamento em 6 amostras. Teste: `plugins_custo_alt` com `block=6` (hoje só roda a 64; pequena mudança no teste.sh).
+
+### 7.3 O que cabe, o que exige espalhar e o que exige bloco interno maior
+
+- **Cabem nativos em 6 a 48 amostras (a 50 %):** gate, eq, delay, mute, meter, metronome, tuner, NAM Full e Lite. Cadeia completa (gate + NAM + IR + eq + delay), com o IR
+  escalado como o NAM (H): 9,9 µs a 6 amostras (7,9 % de 125 µs); 8 cadeias em 3 núcleos (3 no mais cheio) = **23,7 % nominal / 47,4 % no pior caso x2 a 6 amostras**, 20 a 21 % / ~40 % a 12 a 48 amostras.
+  O pior caso a 6 amostras fica a 2,6 pontos do limite de 50 %: **sem folga para o octave nem para o custo de sincronização**.
+- **O que a conta não inclui (H-sinc, o maior risco a 6 amostras):** a 6 amostras cada cadeia é chamada **8000 vezes por segundo**; trocas de contexto, a trava `PCM.lock`, a fila entre núcleos e a entrega ao núcleo 3
+  por chamada não estão na tabela. Refutaria: `carga_real` com blocos de 6 (hoje 64) mostrando jitter/gap_audio iguais à referência. Teste: `carga_real` com `block=6` (pequena mudança).
+- **Exigem espalhar:** octave (`octavesp`). O `tunerlite` (arquivado) não é mais necessário: o tuner custa ~6 µs a 6 amostras.
+- **Exigem bloco interno maior (buffer próprio com atraso declarado):** o **IR** (os convolvers precisam de bloco potência de 2 >= 4: 6, 12, 24 e 48 não servem): o plugin acumularia internamente em blocos de 8 (6 amostras
+  entrando, 8 saindo: atraso de até 8 amostras = 167 µs a 48 kHz; 12 -> 16, 24 -> 32, 48 -> 64: atraso entre 4 e 16 amostras), **declarado como latência do plugin**. É o caso concreto que pede o `get_latency` dinâmico da ABI v2.
+  Alternativa: o convolver não uniforme (`LongConvolver`) com partição base de 2/4 amostras, sem atraso, a custo maior (H, a medir).
+- **Resamp (multitaxa) a 192 kHz:** o bloco de 24 amostras da interface vira 6 a 48 kHz; o atraso do FIR (§2: 1,44 ms qualidade 1, 0,46 ms qualidade 0) é muito maior que o bloco (0,125 ms): a latência da reamostragem domina e **não se paga com o bloco pequeno**.
+
+### 7.4 O que muda no `COST_LIMIT_US` do rigpkg (proposta; nada alterado)
+
+Hoje `COST_LIMIT_US = BLOCK_BUDGET_US x 0,5 = 666,5 µs`, comparado ao custo somado dos plugins **por 64 amostras** (`board_cost_us_at` converte tudo para o equivalente de 64). Se o custo fosse linear em B, o limite
+equivalente continuaria o mesmo (a razão custo/orçamento não depende de B). Não é linear em dois pontos:
+1. **Custo fixo por chamada:** `block_overhead(B)` deve subir para B pequeno: hipótese de partida 1,3 (B = 6), 1,2 (12), 1,1 (24), 1,0 (48) (o QEMU sugere 1,25 para o NAM; o Pi a 32 deu 0,85, então só o dado de `plugins_custo_bloco` no Pi decide; conservador até lá).
+2. **Plugins de rajada (octave) não escalam com B:** o `cost_us` deles é o pior bloco absoluto (648 µs) e deve ser comparado com **B/48 ms x 0,5 por chamada**, não escalado por B/64. Proposta: `KnownPlugin` ganha `burst: bool` (ou um `peak_us` separado do `cost_us` médio) e o limite
+   por board vira `soma(cost_us escalado dos suaves) + soma(peak_us dos de rajada) <= 0,5 x B/48 ms`. Com isso o rigpkg recusa o octave original em qualquer bloco alinhado ao USB (a medida acima).
+
+O `BLOCK_BUDGET_US` deixa de ser constante e passa a ser função do bloco do pacote (6/12/24/48); hoje o contrato do `rig.txt` só aceita 16/32/64/128, e a verificação `block ` precisa trocar pelos quatro valores novos.
+
+### 7.5 ABI v2: `get_latency` e bloco declarado (proposta)
+
+- **`get_latency(instance) -> u32`** (amostras na taxa do plugin): hoje a latência é um campo estático do descritor (`PluginDesc.latency`, lops/src/lib.rs:126); o IR com buffer interno, o `resamp` (2 razões x 2 qualidades) e o octave espalhado têm latência que depende do bloco e dos parâmetros. O host soma as latências ao informar a latência total e ao alinhar o `dry` do octave.
+- **Blocos aceitos:** `supports_block` hoje devolve sim/não; a ABI v2 pode declarar uma lista (6, 12, 24, 48) ou "qualquer", para o host recusar na carga e não no meio do áudio. O NAM já aceita qualquer bloco (6, 12, 24 e 48 liberados nesta etapa); o IR declararia "potência de 2 >= 4" e usaria o buffer interno com latência declarada.
+- Compatibilidade: a v1 continua válida (latência do descritor); o host trata `get_latency` ausente como o campo estático.
+
+### 7.6 Provas das sessões a block=6 no QEMU (2026-12-06; só o encanamento e a forma, o QEMU não representa o Pi)
+
+- `carga_real_b6` (plano `carga_real_b6 limite=1800`, ~7 min no Pi): cadeia gate + NAM Full + eq + delay **sem IR** (o IR não aceita 6/12/24/48), `block=6`,
+  N = 6.000.000 chamadas; no QEMU (curto) passou 11/11. Os números do QEMU (média ~770–1140 µs por chamada) não valem para o Pi (TCG ≈ 4–6× mais lento).
+- `plugins_custo_alt_b6` (plano `plugins_custo_alt_b6 limite=300`): octave original × octavesp e tuner × tunerlite a `block=6`, N = 20.000 chamadas; passou no QEMU
+  (N 2.000). No QEMU o pior bloco do octavesp ficou em 7–12% do pior do original (160–382 µs contra 2.335–3.190 µs); dividindo por ~5 (hipótese de fator TCG→Pi)
+  dá ~30–76 µs, **na vizinhança da meta de ≤ ~50 µs**, mas o pior bloco do QEMU mistura a rajada com ruído do host (o tunerlite, de média 3,0 µs, mostrou pior 429 µs).
+  **Decide o Pi**: se o pior bloco do octavesp a 6 amostras passar de ~50 µs, o passo seguinte é reduzir `spread_max`/o custo por candidato (hipótese H1: o
+  pior bloco é a soma de `per` pontuações de candidatos num só bloco; refutaria: pior bloco que não cai ao reduzir `per`).
+
+### 7.7 Medido no Pi (#0203, colheita 20261206-092333, bloco 64, N=20000; fonte: Lab, `docs/resultados_quantum.json`)
+
+- Reamostrador FIR (média / pior, µs): 192k q1 7,7/10,1; 192k q0 2,9/4,1; 96k q1 8,0/9,2; 96k q0 3,0/4,1; bypass 0,3/1,2. A previsão do QEMU (63/1076 µs) estava ~8× alta, como esperado do TCG.
+  Contra o limite pré-registrado de ~6 µs de média para 8 cadeias a 192 kHz: **q1 excede (7,7–8,0 µs), q0 atende (2,9–3,0 µs)**. O atraso (1,44/0,46 ms) segue do protótipo no PC, não medido no Pi.
+  `KNOWN.resamp.cost_us` passou de 15,0 (provisório) para 8,0 (pior média medida).
+- Octavesp (bloco 64): pior bloco 111,7 µs (8,4%) contra 648 µs do original; falta o dado a block=6 (`plugins_custo_alt_b6`).
+
+## 8. Prioridades do usuário depois do #0203 (2026-12-06): latência do reamostrador, equivalência do octavesp e do tunerlite, reverb
+
+Regra de leitura: dado medido é dado; interpretação é hipótese (H1/H2) com o que sustenta, o que refutaria e o teste que decide. Tudo aqui foi medido no PC
+(`cargo test --release --target x86_64-pc-windows-msvc`, `python -I scripts/resamp_latencia.py`), salvo onde diz Pi. Nada disso mede o Pi.
+
+### 8.1 Latência algorítmica do reamostrador (ida e volta) contra o critério < 499 µs
+
+**Conclusão:** a latência do `resamp` do protótipo (FIR de fase linear) é 1437,5 µs na qualidade 1 (**não atende**) e 458,3 µs na qualidade 0 (**atende**, folga de 41 µs);
+um FIR de **fase mínima** com os requisitos da q1 de áudio (passa até 20 kHz, rejeição ≥ 90 dB a partir de 28 kHz) dá **~99 µs** (5× menor que o critério) com **menos** taps que a q1 (129 contra 277).
+Um IIR não foi projetado (H3).
+
+Medido (taxa baixa 48 kHz fixa; "ida e volta" = decimador + interpolador, sem efeito no meio; a fase de alinhamento do decimador soma 0 a (m−1) amostras = até 15,6 µs a 192 kHz,
+já contada no pico do impulso do plugin real: 276/138/88/44 amostras = N−1):
+
+| Filtro (razão 4 = 192 kHz) | taps | ida e volta | atraso de grupo 0,1 / 1 / 5 / 10 / 15 / 18 kHz (µs) | ondulação 0,1–18 kHz | rejeição | atende < 499 µs? |
+|---|---|---|---|---|---|---|
+| q1 do plugin: linear, 90 dB, 20→24 kHz | 277 | 1437,5 µs (276 amostras) | 1437 em todas (fase linear) | 0,00 dB | 91,6 dB de 24 kHz em diante | não |
+| q0 do plugin: linear, 60 dB, 16→24 kHz | 89 | 458,3 µs (88 amostras) | 458 em todas | 1,03 dB | 60,1 dB de 24 kHz em diante | **sim** (passa só até 16 kHz) |
+| linear 60 dB, 20→28 kHz | 89 | 458,3 µs | 458 em todas | 0,01 dB | 59,4 dB de 28 kHz em diante | **sim** (passa até 20 kHz, só 60 dB) |
+| linear 75 dB, 20→28 kHz | 115 | 593,8 µs | 594 em todas | 0,00 dB | 75,3 dB | não |
+| linear 90 dB, 20→28 kHz | 139 | 718,7 µs | 719 em todas | 0,00 dB | 89,9 dB | não |
+| **fase mínima 90 dB, 20→28 kHz** | **129** | **~99 µs** | 92 / 103 / 131 / 167 (variação de 78,7 µs entre 0,1 e 18 kHz) | 0,00 dB | 89,9 dB | **sim** |
+| fase mínima 75 dB, 20→28 kHz | 105 | ~86 µs | variação 68,9 µs | 0,00 dB | 74,3 dB | **sim** |
+| fase mínima 60 dB, 20→28 kHz | 80 | ~74 µs | variação 58,3 µs | 0,01 dB | 58,0 dB | **sim** |
+| fase mínima da q1 (20→24 kHz, 90 dB) | 278 | ~124 µs | variação 157,5 µs | 0,00 dB | 91,6 dB | **sim** (mesmos taps da q1) |
+
+A 96 kHz (razão 2) os atrasos em µs dos filtros lineares são os mesmos (mesma banda de transição em Hz, metade dos taps) e os de fase mínima ficam em ~55–105 µs
+(`python -I scripts/resamp_latencia.py` imprime todas as linhas, inclusive o atraso de grupo por frequência). Custo já medido no Pi (#0203): q0 2,9 µs e q1 7,7 µs de média por 64 amostras.
+
+- **H1 (sustenta o desenho de fase mínima):** o custo escala com os taps (MAC por amostra alta ≈ 2·taps/razão); a fase mínima 20→28 kHz de 90 dB tem 129 taps contra 277 da q1,
+  então o custo deveria ficar perto de 7,7 × 129/277 ≈ **3,6 µs** de média por 64 amostras a 192 kHz (abaixo do limite de ~6 µs para 8 cadeias), com latência de ~99 µs.
+  **Refutaria:** custo medido no Pi acima de 6 µs. **Teste:** implementar a qualidade 2 no `resamp` com coeficientes gerados por `scripts/resamp_latencia.py` (tabela fixa; o cepstro não vai para o `no_std`),
+  `rig sim` no Pi (`resamp_pi`) e o teste de impulso do PC (esperado: pico em torno de 19 amostras a 192 kHz).
+- **H2 (o preço é a fase):** o atraso de grupo da fase mínima varia 79 µs entre 0,1 e 18 kHz; a fase linear não varia. Numa cadeia de guitarra com NAM/IR (que já deformam a fase muito mais) isso deveria ser inaudível.
+  **Refutaria:** um ouvinte distinguir, em ABX, a cadeia com fase mínima da com fase linear num trecho de guitarra limpa. **Teste:** ABX e, objetivo, comparar a resposta da cadeia completa com os dois reamostradores (módulo < 0,1 dB de diferença).
+- **H3 (IIR, não coberto):** um IIR elíptico de 6.ª–8.ª ordem teria atraso de grupo de dezenas de µs na banda útil e poucos MAC por amostra, mas distorce mais a fase perto de 20 kHz; não foi projetado (sem `scipy` no ambiente).
+  **Teste:** projetar com biblioteca elíptica e medir atraso de grupo e custo; só vale se o FIR de fase mínima passar de 6 µs no Pi.
+- **No Pi:** a latência em amostras é determinística (o `process` é amostra a amostra, sem buffering além da fase do decimador) e o código é o mesmo, então o valor do PC deveria valer (hipótese); **não foi medido no Pi**
+  (o `rig sim` não devolve o áudio). Teste que decide: sessão no Pi que alimenta um impulso e lê a saída (não existe hoje).
+
+### 8.2 Equivalência sonora do octavesp contra o octave (`plugins/octavesp/tests/equivalencia.rs`)
+
+Entradas (48 kHz, 4 s): seno de 220 Hz; corda sintética E2 (Karplus-Strong, semente fixa); acorde E2+B2; melodia A2–C3–E3. **Não há gravação de guitarra no repositório**: a equivalência com guitarra real é hipótese.
+Parâmetros: dry mudo, wet 0 dB, blocos de 64. O erro de forma de onda NÃO é critério (o SOLA escolhe as emendas por correlação e o espalhado decide mais tarde: sinais equivalentes ao ouvido, com emendas diferentes).
+
+| Entrada | shift (st) | distância espectral média (dB) | diferença de nível (dB) | diferença de afinação (cents, pico espectral) |
+|---|---|---|---|---|
+| seno 220 Hz | −24 / −12 | 0,00 / 0,00 | 0,00 | 0,00 |
+| seno 220 Hz | −5 / +7 / +12 / +19 | 0,02 / 0,09 / 0,12 / 0,12 | 0,00 | −0,03 a +0,01 |
+| corda E2 | −24 / −12 / −5 | 0,26 / 0,26 / 0,13 | 0,00 | +0,73 / +0,12 / −0,01 |
+| corda E2 | +7 / +12 | 1,00 / 0,56 | 0,00 | −0,14 / −0,05 |
+| corda E2 | +19 | 13,54 | −0,64 | −1899 (o pico caiu em outro harmônico) |
+| acorde E2+B2 | −24 a +12 | 2,3 a 5,8 | −0,08 a +0,02 | +0,03 a +7,3 (em −5 e +7 st: ±4060, o pico dominante trocou de harmônico) |
+| melodia A2–C3–E3 | −24 a +12 | 0,4 a 2,9 | −0,02 a +0,01 | −0,36 a +0,92 |
+
+Latência de ataque (nota E2 a partir do silêncio; instante em que a saída passa de 10% do seu máximo): original 25,85 / 20,08 / 39,31 / 4,60 / 6,02 ms em −24 / −12 / −5 / +7 / +12 st; o espalhado dá **os mesmos valores (diferença 0,00 ms)**.
+Já medidos antes (spread.rs, seno 220 Hz): afinação idêntica e SDR mediana igual ou até 5,2 dB melhor (−5 st: 62,7 → 67,9 dB).
+
+- **Dado:** nas transposições de guitarra (−12, −5, +7, +12 st) o octavesp tem nível igual (|Δ| ≤ 0,02 dB) e a mesma latência de ataque; a afinação é igual (|Δ| ≤ 0,73 cents) nas entradas de um tom só; a distância espectral média vai de 0,1 a 5,8 dB
+  (a maior no acorde). Em +19 st a diferença é grande (13,5 dB na corda): fora do uso previsto, não corrigido.
+- **H1:** a distância de 2–6 dB no acorde e na melodia vem de bins com pouca energia (a −50 dB do pico) onde o ruído das emendas difere, não de mudança de timbre. **Refutaria:** a distância restrita aos 20 maiores picos continuar > 1 dB, ou um ouvinte distinguir os dois.
+  **Teste:** repetir com guitarra gravada (a Quantum, via rig), restringir a métrica aos picos e fazer ABX.
+- **H2:** a afinação medida por pico espectral some quando o harmônico dominante muda (acorde, +19 st): é limite da métrica, não do plugin. **Refutaria:** a fundamental por autocorrelação (YIN) diferir mais de 5 cents entre os plugins. **Teste:** YIN na corda e no acorde.
+
+### 8.3 Equivalência funcional do tunerlite contra o tuner (`plugins/tunerlite/tests/comparacao.rs`)
+
+| Medida | tuner (original) | tunerlite |
+|---|---|---|
+| varredura de afinação, A2 110 Hz de −50 a +50 cents (11 pontos): erro de leitura | ≤ 0,01 cents | ≤ 0,02 cents |
+| varredura de afinação, E4 329,63 Hz de −50 a +50 cents (11 pontos) | ≤ 0,04 cents | ≤ 0,18 cents |
+| 16 notas de 30,87 a 1500 Hz | ≤ 0,35 cents até 1100 Hz; 0,43–0,83 cents em 1318–1500 Hz | ≤ 1,36 cents até 1100 Hz; 2,98–3,08 cents em 1318–1500 Hz |
+| 37 tons de 82 a 1000 Hz | — | erro máximo 1,66 cents; diferença máxima leve−original 1,41 cents (≤ 0,52 cents até 700 Hz) |
+| menor frequência lida com erro < 5 cents | 24 Hz | 24 Hz |
+| tempo de resposta até leitura dentro de 5 cents (consulta a cada 1,33 ms): início após silêncio a 110 Hz / 440 Hz; troca 110→196 Hz | 181,3 / 181,3 / 181,3 ms | **114,7 / 101,3 / 98,7 ms** |
+| custo no Pi (#0203, bloco 64) | 55,6 µs média, 63,9 µs pior | 1,2 µs média, 22,4 µs pior |
+
+**Dado:** o tunerlite lê a nota certa em toda a faixa testada, com erro ≤ 1,7 cents até 1000 Hz (≤ 3,1 cents até 1500 Hz) e responde mais rápido (≈ 100–115 ms contra 181 ms), a ~1/46 do custo médio.
+- **H1:** o erro de até 3 cents acima de 1,3 kHz vem da resolução da janela curta e não afeta a guitarra (a nota mais aguda da guitarra padrão é ~1,3 kHz, traste 24 da corda mi aguda). **Refutaria:** erro > 1 cent em notas até 1 kHz com sinal real. **Teste:** guitarra real, ou corda sintética com inarmonicidade.
+
+### 8.4 Viabilidade de duas reverberações de 2 s na carga multicadeia (P2)
+
+**O que existe hoje:** não há plugin de reverb algorítmico. Existe a **IR no modo sala** (`com.leanos.ir`, `mode=1`): convolução com a resposta de uma sala (a IR vem do usuário, `/rig/ir/*.nbi`; nenhuma IR é distribuída), somada ao seco.
+Medida no Pi (RIG.md §4): **sala de 2 s ≈ 9 µs por bloco de 64 amostras** (0,14 µs por amostra), 0,7% do orçamento de 1333 µs.
+Em blocos 6/12/24/48 a IR passa pelo `Hib` do Player (commit 7148859 da branch `pacote-nam`: cabeça direta de 16 taps + cauda num `LongConvolver` de bloco 16 com FIFO, latência zero).
+O `LongConvolver` espalha o acúmulo entre as chamadas e só tem um pico (uma FFT direta e uma inversa) na fronteira de cada período (64 e 256 amostras).
+
+Estimativa por chamada (**hipótese H1**; base: 0,14 µs/amostra medido a bloco 64, fator 1,0–1,4 para o bloco 16 do convolver e os blocos pequenos; sem dado do Pi):
+
+| Bloco | orçamento | 1 sala de 2 s (média) | 2 salas (média) | 2 salas no pior bloco (picos coincidindo, H2) | 2 salas / orçamento (média … pior) |
+|---|---|---|---|---|---|
+| 6 | 125 µs | 0,8–1,2 µs | 1,7–2,4 µs | 12–24 µs | 1,4–1,9% … 10–19% |
+| 12 | 250 µs | 1,7–2,4 µs | 3,4–4,8 µs | 14–26 µs | 1,4–1,9% … 6–10% |
+| 24 | 500 µs | 3,4–4,8 µs | 6,8–9,6 µs | 18–30 µs | 1,4–1,9% … 4–6% |
+| 48 | 1000 µs | 6,7–9,6 µs | 13–19 µs | 24–38 µs | 1,3–1,9% … 2,4–3,8% |
+
+O pior bloco supõe ~5–10 µs de pico por sala nas FFT da fronteira de período mais a média: é suposição, não medida. Para **8 cadeias com 2 salas cada** (16 salas) a média seria 16 × 0,8–1,2 µs = 13–19 µs por chamada a 6 amostras
+(10–15% do orçamento somado, ~3–5% por núcleo nos 3 núcleos de DSP); com **barramento de reverb compartilhado** (as 8 cadeias somadas numa entrada e só 2 salas, equivalente se a IR é a mesma e a mistura é linear) fica em 1,7–2,4 µs: 8× menos.
+
+- **H1:** a média das 2 salas fica abaixo de 2% do orçamento em qualquer bloco 6/12/24/48. **Refutaria:** média medida acima de 5% do orçamento a 6 amostras (fixo por chamada do `Hib` maior que o suposto).
+  **Teste:** sessão `reverb_custo_bloco` (a criar quando o `Hib` entrar na branch dos plugins): `rig sim block=6/12/24/48` com um board "ir mode=1, sala de 2 s" e outro com duas, N = 20000; a IR sai de `models/ir/room.nbi` (fora do git).
+- **H2:** o pior bloco (pico das FFT na fronteira de período) é o que limita a 6 amostras, e as duas salas picam juntas porque têm o mesmo bloco. **Refutaria:** pior bloco medido menos de 2 µs acima da média.
+  **Teste:** o mesmo `rig sim`, olhando o pior bloco; se sustentar, deslocar a fase do contador de chamadas da 2.ª sala em meio período para os picos não coincidirem.
+- **H3 (desenho mais barato, se a convolução não servir):** reverb algorítmico (FDN de 8 linhas com matriz de Hadamard e amortecimento por linha; RT60 de 2 s por ganho de realimentação; ~100 ms de memória por linha), sem IR, sem pico e sem material de terceiros:
+  0,03–0,06 µs por amostra (≈ 60 flops por amostra), isto é, 0,2–0,4 µs por chamada a 6 amostras para 2 reverbs e ~3 µs a 48, **abaixo da convolução (0,14 µs por amostra)**, mas com timbre de sala sintética (não é a sala gravada).
+  **Refutaria:** custo medido acima de 0,14 µs por amostra, ou um ouvinte rejeitar o timbre. **Teste:** plugin `reverb` no PC e `rig sim` no Pi com a mesma sessão `reverb_custo_bloco`.
+
+### 8.5 Qualidade 2 do resamp implementada (FIR de fase mínima, 2026-12-06)
+
+`quality=2` no `plugins/resamp` (tabela gerada por `scripts/resamp_gerar_q2.py`, 129 taps a 192 kHz e 64 a 96 kHz). Medido no PC com o plugin real (`cargo test --release --target x86_64-pc-windows-msvc`):
+atraso de ida e volta a 192 kHz: **pico do impulso em 20 amostras = 104 µs**, centroide de energia 27,6 amostras = 144 µs, atraso de grupo em DC 88,5 µs (a 96 kHz: pico 83 µs, centroide 120 µs); todos **< 499 µs** (3,5× de folga no pior).
+Passagem 100 Hz–19,5 kHz com ganho 1 ± 0,02, DC 0,5 → 0,5 ± 5e-4, rejeição 93–102 dB em 28/30/40 kHz, saída idêntica em qualquer tamanho de bloco, troca de qualidade em voo sem NaN.
+No QEMU (só forma; TCG) a q2 custou 26,9 µs contra 57,6 µs da q1 (razão 0,47, a mesma de 129/277 = 0,466): sustenta H1 de §8.1 (custo ∝ taps), o valor no Pi vem da sessão `resamp_q2_pi` (plano `resamp_q2_pi limite=300`, < 1 min). A latência não é medida no Pi (o `rig sim` não devolve áudio).
+
+### 8.6 Sessões entregues para o Pi (resamp_q2_pi e reverb_custo_bloco; provadas no QEMU em 2026-12-06)
+
+- `resamp_q2_pi` (plano `resamp_q2_pi limite=300`, < 1 min no Pi): bypass, 192k q1, 192k q2, 96k q2, N = 20000. Critério pré-registrado: média da q2 a 192 kHz ≤ ~6 µs (H1: ~3,6 µs). Só custo: o `rig sim` não devolve áudio, então a latência fica no teste de impulso do PC (§8.5).
+- `reverb_custo_bloco` (plano `reverb_custo_bloco limite=600`, < 3 min no Pi): 1, 2 ("barramento compartilhado") e 8 ("uma sala por cadeia") salas de 2 s (IR modo 1, `/rig/ir/room.nbi`, vem do usuário) a block = 6, 12, 24, 48 e 64, N = 20000.
+  **Precisa do `Hib` do IR (commit 7148859 da branch `pacote-nam`)**: a branch `inscenity/plugins` não o tem, então a prova no QEMU rodou num worktree temporário desse commit (já removido) e o `ir.plg` do pacote tem de ser o da `pacote-nam`.
+  Decisão que o resultado alimenta: barramento compartilhado (2 salas para as 8 cadeias) contra uma sala por cadeia (8 salas).
+- QEMU (só a forma; TCG ≈ 4–6× mais lento que o Pi; N = 3000; média / p50 / pior em µs): 1 sala a 6 amostras 143,8 / 3,0 / 1464; 2 salas 464,9 / 8,4 / 2808; 8 salas 1716 / 22,7 / 11523.
+  **Dado:** a 6 amostras a média é ~50× a mediana (143,8 contra 3,0 µs): quase todas as chamadas são baratas e o custo está concentrado em poucas. **H2 (sustentada pela forma, não confirmada):** são as FFT da fronteira de período do `LongConvolver`;
+  **refutaria:** o Pi mostrar média ≈ mediana a 6 amostras. Os valores de pior bloco do QEMU incluem soluços do host de ~1 ms (o bypass também mostra), então não valem como estimativa do Pi.

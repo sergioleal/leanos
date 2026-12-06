@@ -2,15 +2,17 @@
 //! (48 kHz x `ratio`), decima para 48 kHz com um FIR polifasico de fase linear, aplica um ganho (`gain`, no lugar de um efeito
 //! qualquer) NA TAXA BAIXA e interpola de volta. Serve para medir o custo e o atraso da reamostragem, nao e um efeito.
 //!
-//! Parametros: `bypass` (0/1, padrao 0: 1 copia a entrada sem reamostrar), `ratio` (2 ou 4, padrao 4), `quality` (0 ou 1, padrao 1),
+//! Parametros: `bypass` (0/1, padrao 0: 1 copia a entrada sem reamostrar), `ratio` (2 ou 4, padrao 4), `quality` (0, 1 ou 2, padrao 1),
 //! `gain` (-24 a 24 dB, padrao 0).
 //!
 //! Projeto do filtro (sempre com a taxa baixa FIXA em 48 kHz, taxa alta = 48 kHz x ratio; independe do `sample_rate` informado pelo
 //! host, para que a medida no `rig sim` (que roda a 48 kHz) use os mesmos filtros de 96/192 kHz):
 //!   quality 1: atenuacao 90 dB, banda de passagem ate 20 kHz, de rejeicao a partir de 24 kHz (transicao de 4 kHz);
-//!   quality 0: atenuacao 60 dB, passagem ate 16 kHz, rejeicao a partir de 24 kHz (transicao de 8 kHz).
+//!   quality 0: atenuacao 60 dB, passagem ate 16 kHz, rejeicao a partir de 24 kHz (transicao de 8 kHz);
+//!   quality 2: FIR de FASE MINIMA (tabela em `minfase.rs`, gerada por `scripts/resamp_gerar_q2.py`), 90 dB, passagem ate 20 kHz, rejeicao a partir de 28 kHz
+//!   (dobra para <= 20 kHz): 129 taps a 192 kHz (64 a 96 kHz) e atraso de ida e volta de ~99 us (contra 1437 us da quality 1); o atraso de grupo varia ~79 us entre 0,1 e 18 kHz.
 //! Janela de Kaiser (beta = 0,1102 (A - 8,7), N = (A - 7,95) / (2,285 dw) + 1 taps, N impar). As quatro combinacoes de
-//! (ratio, quality) sao calculadas em `new` (pode alocar); `process` nao aloca.
+//! (ratio, quality) sao calculadas (ou lidas da tabela) em `new` (pode alocar); `process` nao aloca.
 #![no_std]
 
 extern crate alloc;
@@ -18,6 +20,8 @@ extern crate alloc;
 use alloc::vec;
 use alloc::vec::Vec;
 use lops::{ParamDesc, Plugin, PluginDesc};
+
+mod minfase;
 
 /// Taxa baixa (a das cadeias NAM/IR), em Hz.
 pub const TAXA_BAIXA: f64 = 48000.0;
@@ -29,7 +33,7 @@ const PADRAO: [f32; 4] = [0.0, 4.0, 1.0, 0.0];
 static PARAMS: [ParamDesc; 4] = [
     ParamDesc::new(c"bypass", c"", 0.0, 1.0, PADRAO[0]),
     ParamDesc::new(c"ratio", c"x", 2.0, 4.0, PADRAO[1]),
-    ParamDesc::new(c"quality", c"", 0.0, 1.0, PADRAO[2]),
+    ParamDesc::new(c"quality", c"", 0.0, 2.0, PADRAO[2]),
     ParamDesc::new(c"gain", c"dB", -24.0, 24.0, PADRAO[3]),
 ];
 // Latencia do padrao (ratio 4, quality 1), em amostras na taxa alta: ver `Filtro::atraso` e os testes.
@@ -85,7 +89,8 @@ fn i0(x: f64) -> f64 {
 /// Um filtro passa-baixas FIR (fase linear) projetado para a razao `m` e a qualidade `q`, em fase polifasica.
 struct Filtro {
     m: usize,
-    /// taps do filtro (impar), antes do preenchimento com zeros
+    /// taps do filtro, antes do preenchimento com zeros (so informativo)
+    #[allow(dead_code)]
     n: usize,
     /// taps por fase (ceil(n / m))
     k: usize,
@@ -93,10 +98,37 @@ struct Filtro {
     h: Vec<f32>,
     /// interpolador: fase p em hp[p*k .. (p+1)*k], hp[p][j] = m * h[p + j*m]
     hp: Vec<f32>,
+    /// atraso de ida e volta nominal (amostras na taxa alta): N-1 nos FIR de fase linear; 2 x atraso de grupo em DC nos de fase minima
+    atraso_nom: usize,
 }
 
 impl Filtro {
+    /// FIR de fase minima a partir da tabela (soma 1): mesmo desenho polifasico dos outros.
+    fn de_tabela(m: usize, tabela: &[f32]) -> Filtro {
+        let n = tabela.len();
+        let k = n.div_ceil(m);
+        let mut hd = vec![0.0f32; k * m];
+        hd[..n].copy_from_slice(tabela);
+        let mut hp = vec![0.0f32; k * m];
+        for p in 0..m {
+            for j in 0..k {
+                hp[p * k + j] = m as f32 * hd[p + j * m];
+            }
+        }
+        // atraso de grupo em DC = sum(i h[i]) / sum(h); ida e volta = o dobro (decimador e interpolador usam o mesmo filtro)
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (i, v) in tabela.iter().enumerate() {
+            num += i as f64 * *v as f64;
+            den += *v as f64;
+        }
+        let atraso_nom = (2.0 * num / den + 0.5) as usize;
+        Filtro { m, n, k, h: hd, hp, atraso_nom }
+    }
+
     fn novo(m: usize, qualidade: u32) -> Filtro {
+        if qualidade == 2 {
+            return Filtro::de_tabela(m, if m == 4 { &minfase::Q2_M4 } else { &minfase::Q2_M2 });
+        }
         let (a, transicao) = if qualidade == 0 { (60.0, 8000.0) } else { (90.0, 4000.0) };
         let fs = TAXA_BAIXA * m as f64;
         let fc = (TAXA_BAIXA / 2.0 - transicao / 2.0) / fs; // ciclos por amostra na taxa alta
@@ -125,19 +157,19 @@ impl Filtro {
                 hp[p * k + j] = m as f32 * hd[p + j * m];
             }
         }
-        Filtro { m, n, k, h: hd, hp }
+        Filtro { m, n, k, h: hd, hp, atraso_nom: n - 1 }
     }
 
     /// Atraso do envelope (decimador + interpolador), em amostras na taxa alta, sem contar o alinhamento de fase.
     fn atraso(&self) -> usize {
-        self.n - 1
+        self.atraso_nom
     }
 }
 
 pub struct ResampPlugin {
     p: [f32; 4],
-    /// filtros por (ratio 2/4) x (quality 0/1): indices 0..4
-    filtros: [Filtro; 4],
+    /// filtros por (ratio 2/4) x (quality 0/1/2): indice (ratio 4 ? 3 : 0) + quality
+    filtros: [Filtro; 6],
     sel: usize,
     ganho: f32,
     bypass: bool,
@@ -151,11 +183,22 @@ pub struct ResampPlugin {
     qi: usize,
 }
 
+/// Qualidade (0, 1 ou 2) a partir do valor do parametro.
+fn qualidade(v: f32) -> usize {
+    if v >= 1.5 {
+        2
+    } else if v >= 0.5 {
+        1
+    } else {
+        0
+    }
+}
+
 impl ResampPlugin {
     fn escolhe(&mut self) {
         let m = if self.p[1] >= 3.0 { 4 } else { 2 };
-        let q = if self.p[2] >= 0.5 { 1 } else { 0 };
-        let novo = (if m == 4 { 2 } else { 0 }) + q;
+        let q = qualidade(self.p[2]);
+        let novo = (if m == 4 { 3 } else { 0 }) + q;
         if novo != self.sel {
             self.sel = novo;
             self.zera();
@@ -180,13 +223,13 @@ impl Plugin for ResampPlugin {
     const DESC: &'static PluginDesc = &DESC;
 
     fn new(_sample_rate: f32, _max_block: u32) -> Self {
-        let filtros = [Filtro::novo(2, 0), Filtro::novo(2, 1), Filtro::novo(4, 0), Filtro::novo(4, 1)];
+        let filtros = [Filtro::novo(2, 0), Filtro::novo(2, 1), Filtro::novo(2, 2), Filtro::novo(4, 0), Filtro::novo(4, 1), Filtro::novo(4, 2)];
         let maxn = filtros.iter().map(|f| f.k * f.m).max().unwrap();
         let maxk = filtros.iter().map(|f| f.k).max().unwrap();
         ResampPlugin {
             p: PADRAO,
             filtros,
-            sel: (if PADRAO[1] >= 3.0 { 2 } else { 0 }) + (if PADRAO[2] >= 0.5 { 1 } else { 0 }),
+            sel: (if PADRAO[1] >= 3.0 { 3 } else { 0 }) + qualidade(PADRAO[2]),
             ganho: 1.0,
             bypass: false,
             dh: vec![0.0; 2 * maxn],

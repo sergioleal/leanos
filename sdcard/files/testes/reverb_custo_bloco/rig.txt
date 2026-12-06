@@ -1,0 +1,25 @@
+lops-rig 1
+name "reverb: custo por bloco"
+sample_rate 48000
+block 64
+
+# Salas (IR modo 1, mistura em paralelo ao seco, IR de 2 s = 96000 amostras, models/ir/room.nbi) para o desenho de BARRAMENTO COMPARTILHADO
+# (docs/MULTITAXA.md §8.4): as 8 cadeias somadas numa entrada e so 2 salas no total. Os boards medem 1, 2 e 8 salas para comparar com o
+# desenho sem barramento (uma sala por cadeia = 8). Rodar com `block=N` (6 12 24 48 64; o teste.sh passa). O IR so aceita 6/12/24/48 com o `Hib` (commit 7148859).
+board "1 sala 2 s"
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+end
+board "2 salas 2 s (barramento)"
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+end
+board "8 salas 2 s (uma por cadeia)"
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+  plugin com.leanos.ir ir=ir/room.nbi mode=1 level=-12
+end

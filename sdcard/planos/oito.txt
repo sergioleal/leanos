@@ -1,5 +1,8 @@
 # Plano das OITO cadeias simultaneas (sd-stage -Plano oito; P0b do usuario, gestora 2026-12-06). Vira /testes/lista.txt: < 1024 B.
 # Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot).
+# resamp_q2_pi (<1 min) e reverb_custo_bloco (<3 min): inscenity a5ed1c2/a9b04d7, so CPU (rig sim).
 # oito: rig sim das 8 cadeias NAM Full+IR em bloco 6 + degraus D0/D3/D8 com S1/S2 pareados (~25 min).
 semente limite=60
+resamp_q2_pi limite=300
+reverb_custo_bloco limite=600
 oito limite=7200
