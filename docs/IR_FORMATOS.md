@@ -61,6 +61,11 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
     - sustenta: é o estouro de um balão num túnel de aço de 300 m (nome do arquivo), com 45 ms de silêncio antes do 1º pico;
     - refutaria: espectro plano na faixa útil, como o de uma deconvolução de varredura;
     - teste: comparar o espectro da f18 com o das IRs de caixa medidas por varredura. Só informativo: não muda o teste de custo.
+- **Lacunas de 192 kHz, a cargo do usuário (16:05: "o que nao der pra fazer com o do balao deixa pra la, depois produzo um"):**
+  a f18 (balão) é a única IR de 192 kHz, sem outra fonte, síntese nem reamostragem. Ficam sem cobertura:
+  - IR de caixa (cabinet) a 192 kHz: a f18 é um túnel, com 7 s de reverberação, e não uma caixa de 20–200 ms;
+  - formatos i24, f32 e mono a 192 kHz (a f18 é i16 estéreo);
+  - comprimento curto a 192 kHz: o custo da f18 mede só o extremo longo (H-len).
 - O rig continua operando a 48 kHz, com a IR convertida para 48 kHz.
 - Sessão `ir_formatos`: degrau D2c com 1 IR de cada célula de 48/96 kHz coberta da matriz (8 células; até o #0210 eram 17 de 24).
   - Mesmo laço do autoconf `degraus`: S1/S2 pareados, cargas 0 e 62,5 µs/mf, 48 kHz.
