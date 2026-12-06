@@ -18,7 +18,7 @@ Pedido: P0 do usuário, repassado pela gestora em 2026-12-06 17:58. Medir a cade
   - Toda chamada assenta e usa `ac=1` (correção 8267de2 do #0206).
   - Nomes dos itens: `D0b6` … `D8b48`.
   - "Degrau − D0" compara com o D0 do MESMO bloco e da mesma rodada.
-  - Com NAM/IR o S2 vira `s2na`: a cadeia tem plugin de bloco fixo, o rig roda fixo e o passo é descartado. Para D3/D8 só sai S1.
+  - Correção (#0213): o S2 NÃO virou `s2na`. As chamadas D3/D8 rodaram `bloco var`, que processa o que chegou, até o bloco pedido. Por isso o S2 não espera o bloco fechar e o round trip dele quase não muda com o bloco. Só o S1 mede o bloco fixo.
 - **Saídas:** `real/resumo.txt`, `real/degraus.csv`, `real/progresso.txt` e o histórico em `/dados/testes/blocos_hist`.
   - O `degraus.csv` ganha duas colunas no fim, `bloco_quadros` e `aquec_p50_us`. A segunda é o p50 do passo de aquecimento da chamada (H6 do Lab).
   - O resumo traz por item: o round trip (p50 e p99 por chamada), o custo da cadeia por bloco no laço real (P99,9 e máximo), "degrau − D0" e a LATENCIA declarada.
@@ -53,3 +53,56 @@ Pedido: P0 do usuário, repassado pela gestora em 2026-12-06 17:58. Medir a cade
 - Previsão do Lab, linear em partições: cerca de 1,7 / 1,9 / 2,3 µs de média.
   - H-len sustenta se t1000 ficar entre 1,4 e 2,0 µs; refuta se passar de 3 µs.
   - H-cache: média acima da linear a partir de 2000 ms (espectro passa do L2/L3). Detalhes em `lab/data/derived/ir_perfil/F18_balao_nota.md`.
+
+## Resultado do #0213 (colheita 20261206-195136, 48 kHz, Quantum no usb0 xhci0 porta 2)
+
+Conclusão: o menor bloco em que as 8 cadeias ficaram íntegras nas duas cargas é 24 quadros (500 µs). Em bloco 6, as 8 cadeias são íntegras sem carga extra, mas com mais 62,5 µs/mf o laço desmorona.
+
+- **`real_pareado` código 1:** defeito do teste, não do dado. A linha existe, mas começa no byte 18268 do `resumo.txt` (19578 B), e o `grep` do sh lê só 16384 B (TXTBUF em `sh.rs`). As conferências agora usam linhas dos primeiros 16 KB.
+- **28 passos não íntegros (de 184):**
+  - 16 por sobrecarga com carga de 62,5 µs/mf: D8b6 em 8 de 8, D8b12 em 4. Round trip p50 de 14,9 a 18,9 ms, fila crescendo.
+  - 8 em duas chamadas sem clique, D8b12r02 e D3b12r03: "assentar: sem retorno no loopback". As duas vêm logo depois de um travamento.
+  - 2 chamadas travadas (`vivo_travou`, d0b6r02 em local 10 e d8b12r03 em local 12, "núcleos vistos 0b0000") perderam 8 passos. A Quantum voltou com outro número (MIDI #0, #1, #3).
+  - 8 de S2 no D0 em bloco 12/48, rodadas 1 e 4: nenhum clique voltou pela cadeia; o caminho direto funcionou.
+- **Medida saturada:** o histograma de custo do rig ia até 512 µs. Todo D8 mostra P99,9 = 512,0, que é a borda e não o valor. No #0214 o histograma vai até 2048 µs.
+- **Round trip, S1, carga 0, p50 / p99 mediano por chamada (µs):**
+
+| bloco | D0 | D3 (1 cadeia) | D8 (8 cadeias) | D8 íntegras, carga 0 / 62,5 |
+|---|---|---|---|---|
+| 6 | 1750 | 2000 / 2125 | 2503 / 2638 | 4 de 4 / 0 de 4 |
+| 12 | 1750 | 2125 / 2250 | 2619 / 2773 | 2 de 3 / 0 de 3 |
+| 24 | 2125 | 2250 / 2375 | 2747 / 3014 | 4 de 4 / 4 de 4 |
+| 48 | 2500 | 2875 / 3001 | 3139 / 3629 | 4 de 4 / 4 de 4 |
+
+- **H-b1:** refutada em parte. Sem carga, o D8b6 é íntegro, com +877 µs de round trip sobre o D0. Com mais 62,5 µs/mf, 0 de 4. No rig sim a média é 118,2 µs para um orçamento de 125 µs.
+- **H-b2:** não refutada. D0b48 − D0b6 = +750 µs, contra 875 previstos (resolução de 125 µs).
+- **H-b3:** sustentada, menor bloco íntegro = 24.
+- **H6:** 11 de 44 chamadas íntegras com aquecimento p50 acima de 3000 µs (pior 9375 µs, no D0b48).
+- **f18len (rig sim b6, N 20000, 2 execuções):** t1000 2,5 µs, t2000 3,4, t4000 8,7, t7067 18,0 µs de média.
+  - H-len: entre as faixas pré-registradas (nem 1,4 a 2,0, nem acima de 3).
+  - H-cache: sustenta. Acima de 2000 ms o custo cresce mais rápido que o tamanho; a extrapolação linear dava 5,2 e 8,0 µs.
+- **H-46 (nova):** há um travamento recorrente de 46 a 47 ms, inclusive no D0.
+  - Sustenta: rig sim D8b24 pior 46134 µs; D8b12r04 máximo 46182,7 µs; D0b48r03 S2 p99 47003 µs; intervalo de 47159 µs do kernel no d8b12r03.
+  - Refutaria: só aparecer com cadeias pesadas.
+  - Teste: procurar 46 a 47 ms nas próximas colheitas e ver se coincide com gravação no `/dados`.
+
+## #0214: fronteira (sessão `fronteira`, plano `fronteira`)
+
+- **Passo 1, `rig sim` em bloco 6 com 1, 2, 4, 6 e 8 cadeias**, N 20000. Pacotes `/testes/nam/{namir,dois,quatro,seis,oito}`. Mede quantas cadeias cabem em 125 µs.
+- **Passo 2, `autoconf degraus=D0,D4,D6,D8 blocos=6,12,24 chamadas=4`:** 48 chamadas, cerca de 65 min, limite 21600 s. O b48 (todo íntegro) e o D3 (já medido) ficam de fora.
+- **Correções:**
+  - Histograma de custo do rig até 2048 µs.
+  - A 1a linha do resumo conta `vivo_travou` e as chamadas "sem retorno no loopback".
+  - O `real_pareado` confere o D0b6, que fica nos primeiros 16 KB.
+  - H-46: todo resultado do rig (vivo e `rig sim`) traz, logo depois da 1a linha:
+    - `INFO gravacoes_dados`: as últimas 32 gravações do rig no formato `ms_desde_boot:duracao_ms:bytes`;
+    - `INFO gap_audio`: os últimos 16 intervalos acima de 5 ms da thread de áudio do kernel.
+    Os dois usam o mesmo relógio. Na colheita, cruzar intervalos de 46 a 47 ms com as gravações no `/dados`. O aumento do TXTBUF do sh fica com a gestora, que leva ao usuário.
+- **H-f1:** o maior número de cadeias íntegras em bloco 6 com carga 0 fica entre 4 e 6.
+  - Sustenta: 8 cadeias dão média de 118,2 µs, cerca de 14,8 µs por cadeia; 6 dariam cerca de 89 µs, com folga para os picos.
+  - Refutaria: D6b6 íntegro com carga de 62,5 µs/mf, ou D4b6 não íntegro com carga 0.
+  - Teste: integridade do D4b6/D6b6 e `custo_quatro_b6`/`custo_seis_b6`.
+- **H-f2:** o travamento do laço não depende da cadeia.
+  - Sustenta: no #0213 houve um com D0 e outro com D8.
+  - Refutaria: travamentos só com D6/D8.
+  - Teste: "chamadas travadas" e as pastas com `vivo_travou`.

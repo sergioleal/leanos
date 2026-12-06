@@ -1,0 +1,6 @@
+# Plano fronteira (#0214; diagnostico do #0213, gestora 19:53). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot; o NAM so roda a 48 kHz).
+# fronteira: rig sim b6 com 1/2/4/6/8 cadeias NAM Full+IR + degraus D0/D4/D6/D8 x blocos 6/12/24, 4 rodadas, round trip com
+# assentar e ac=1 (~65 min; ate ~90 min com chamadas de 220 s; limite 21600 s = 4x de 90 min).
+semente limite=60
+fronteira limite=21600

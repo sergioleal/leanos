@@ -27,7 +27,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
-use core::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use lops::host::{Instance, Module};
 use nam::fx::{Band, BandKind, Eq, Gain, Gate};
 use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage};
@@ -654,7 +654,7 @@ FALHA pacote: {e}
     if let Some(r) = resultado {
         let veredito = if passou == total { "OK" } else { "FALHA" };
         let txt = format!("RESULTADO {rotulo} {veredito} {passou}/{total}
-{corpo}");
+{}{corpo}", h46_txt());
         if !grava(&format!("{r}/resultado.txt"), txt.as_bytes()) {
             println!("  ERRO: nao gravou {r}/resultado.txt");
         }
@@ -1694,6 +1694,7 @@ fn selftest(out: &str, extra: &[String]) {
         "PARCIAL"
     };
     let mut text = format!("RESULTADO rig {verdict} {}/{}\n", r.pass, r.total);
+    text.push_str(&h46_txt());
     for l in &r.lines {
         text.push_str(l);
         text.push('\n');
@@ -1884,6 +1885,7 @@ fn inline_run(out: &str, extra: &[String]) {
     }
     let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
     let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    text.push_str(&h46_txt());
     for l in &res.lines {
         text.push_str(l);
         text.push('\n');
@@ -1897,7 +1899,38 @@ fn inline_run(out: &str, extra: &[String]) {
 /// Grava um arquivo de resultado de qualquer tamanho: ate 60 KiB numa chamada so (o kernel recusa acima disso, syscall FS op 9);
 /// acima, em etapas (`ulib::fs::Writer`, so em /dados). No #0181 o resultado.txt do g0_192000 e todos os traco_*.txt passaram de
 /// 60 KiB e nao foram gravados.
+/// H-46 do #0213 (travamento recorrente de 46 a 47 ms): as ultimas 32 gravacoes do rig (instante em ms desde o boot, duracao em ms,
+/// bytes) saem no resultado (`INFO gravacoes_dados`), ao lado dos intervalos > 5 ms da thread de audio do kernel (`INFO gap_audio`),
+/// no mesmo relogio, para a colheita cruzar os dois.
+static GRAV_T: [AtomicU64; 32] = [const { AtomicU64::new(0) }; 32];
+static GRAV_D: [AtomicU64; 32] = [const { AtomicU64::new(0) }; 32];
+static GRAV_N: AtomicUsize = AtomicUsize::new(0);
 fn grava(path: &str, data: &[u8]) -> bool {
+    let t0 = ulib::uptime_ms();
+    let ok = grava0(path, data);
+    let k = GRAV_N.fetch_add(1, Ordering::Relaxed) % 32;
+    GRAV_T[k].store(t0, Ordering::Relaxed);
+    GRAV_D[k].store(((ulib::uptime_ms() - t0) << 32) | (data.len() as u64 & 0xFFFF_FFFF), Ordering::Relaxed);
+    ok
+}
+fn gravacoes_txt() -> String {
+    let n = GRAV_N.load(Ordering::Relaxed);
+    let mut t = format!("{n} gravacoes do rig; ultimas (ms_desde_boot:duracao_ms:bytes):");
+    for i in n.saturating_sub(32)..n {
+        let d = GRAV_D[i % 32].load(Ordering::Relaxed);
+        t.push_str(&format!(" {}:{}:{}", GRAV_T[i % 32].load(Ordering::Relaxed), d >> 32, d & 0xFFFF_FFFF));
+    }
+    t
+}
+/// H-46: as duas linhas (gravacoes do rig e intervalos > 5 ms do audio, no mesmo relogio de ms desde o boot) que vao logo depois da
+/// 1a linha de todo resultado do rig; a gravacao do proprio arquivo entra so na lista do proximo resultado.
+fn h46_txt() -> String {
+    let mut ib = vec![0u8; 2048];
+    let t = ulib::audio_info(&mut ib).to_string();
+    format!("INFO gravacoes_dados: {} (agora {} ms)\nINFO gap_audio: {}\n", gravacoes_txt(), ulib::uptime_ms(),
+        t.lines().find(|l| l.contains("gaps>5ms")).map_or("nenhum intervalo > 5 ms desde o boot", |l| l.trim()))
+}
+fn grava0(path: &str, data: &[u8]) -> bool {
     if data.len() <= 60 * 1024 {
         return ulib::fs::write(path, data);
     }
@@ -1922,6 +1955,7 @@ fn grava(path: &str, data: &[u8]) -> bool {
 fn grava_res(out: &str, res: &Res) {
     let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
     let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    text.push_str(&h46_txt());
     for l in &res.lines {
         text.push_str(l);
         text.push('\n');
@@ -2418,6 +2452,7 @@ fn lead(out: &str, extra: &[String]) {
         "PARCIAL"
     };
     let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    text.push_str(&h46_txt());
     for l in &res.lines {
         text.push_str(l);
         text.push('\n');
@@ -2564,6 +2599,7 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
         ulib::cpu()
     );
     text.push_str(&beat);
+    text.push_str(&format!("INFO gravacoes_dados: {} (agora {} ms)\n", gravacoes_txt(), ulib::uptime_ms()));
     // 1) grava ja o essencial (se o audio_info abaixo prender numa trava do kernel, isto fica)
     let _ = grava(&join(&out, "resultado.txt"), text.as_bytes());
     println!("{}", text.trim_end());
@@ -3854,6 +3890,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             "PARCIAL"
         };
         let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+        text.push_str(&h46_txt());
         for l in &res.lines {
             text.push_str(l);
             text.push('\n');
@@ -4535,6 +4572,7 @@ fn soak(out: &str, extra: &[String]) {
             "PARCIAL"
         };
         let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+        text.push_str(&h46_txt());
         for l in &res.lines {
             text.push_str(l);
             text.push('\n');
@@ -5268,7 +5306,8 @@ fn inicios_parcial(out: &str, res: &Res) {
 
 // ---- DSP em etapas (`rig dsp`, docs/AUDIO.md §26): custo por bloco + A/B no mesmo boot -------------------------------------------
 
-/// Histograma do custo por bloco (em ticks do contador): classes de 0,25 us ate 512 us; o ultimo recebe o excesso.
+/// Histograma do custo por bloco (em ticks do contador): classes de 0,25 us ate 2048 us; o ultimo recebe o excesso. Era ate 512 us:
+/// no #0213 o P99,9 do D8 (8 cadeias) saturava em 512,0 com orcamento de 500/1000 us em bloco 24/48 (o maximo seguia certo).
 struct Hist {
     bins: Vec<u32>,
     n: u64,
@@ -5278,11 +5317,11 @@ struct Hist {
 
 impl Hist {
     fn new() -> Self {
-        Hist { bins: vec![0; 2048], n: 0, sum: 0, max: 0 }
+        Hist { bins: vec![0; 8192], n: 0, sum: 0, max: 0 }
     }
     fn add(&mut self, dt: u64, f: u64) {
         let q = (dt.saturating_mul(4_000_000) / f.max(1)) as usize;
-        self.bins[q.min(2047)] += 1;
+        self.bins[q.min(8191)] += 1;
         self.n += 1;
         self.sum += dt;
         self.max = self.max.max(dt);
@@ -5308,7 +5347,7 @@ impl Hist {
                 return (i as f64 + 1.0) * 0.25;
             }
         }
-        512.0
+        2048.0
     }
     fn avg_us(&self, f: u64) -> f64 {
         if self.n == 0 { 0.0 } else { self.sum as f64 * 1e6 / f as f64 / self.n as f64 }

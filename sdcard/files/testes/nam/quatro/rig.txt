@@ -1,0 +1,18 @@
+lops-rig 1
+name "nam degraus: quatro cadeias"
+sample_rate 48000
+block 64
+
+# Degrau D4 (#0214, fronteira: quantas cadeias cabem no microquadro): QUATRO cadeias completas (NAM A2 Full + IR de caixa) na MESMA chamada do laco de
+# audio, 4 instancias independentes (pesos e estado proprios): custo e round trip da execucao CONJUNTA, nao soma de medidas isoladas.
+# Em serie no board (o sinal passa por todas; para custo e latencia do laco e o mesmo trabalho de 4 cadeias paralelas). Modelo e IR de /rig.
+board "quatro"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

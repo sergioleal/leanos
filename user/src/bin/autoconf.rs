@@ -960,10 +960,12 @@ struct RegDg {
 fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
     let conhecidos = ["D0", "D1", "D2a", "D2b", "D2c", "D3", "D8"];
+    // D2x/D4/D6 (#0214, fronteira): 2, 4 e 6 cadeias NAM Full + IR na mesma chamada (pacotes <nam>/dois, quatro, seis); fora da lista padrao
+    let extras = ["D2x", "D4", "D6"];
     // degraus GENERICOS `Fxx` (teste de formatos de IR, docs/IR_FORMATOS.md): pacote <nam>/fxx (minusculo); o nome vive o processo todo
     let generico = |x: &str| x.len() >= 2 && x.len() <= 8 && x.starts_with('F') && x[1..].bytes().all(|b| b.is_ascii_alphanumeric());
     let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| {
-        conhecidos.iter().find(|c| c.eq_ignore_ascii_case(x)).copied().or_else(|| if generico(x) { Some(&*alloc::boxed::Box::leak(String::from(x).into_boxed_str())) } else { None })
+        conhecidos.iter().chain(extras.iter()).find(|c| c.eq_ignore_ascii_case(x)).copied().or_else(|| if generico(x) { Some(&*alloc::boxed::Box::leak(String::from(x).into_boxed_str())) } else { None })
     }).collect();
     let base = if nomes.is_empty() { conhecidos.to_vec() } else { nomes };
     // `blocos=6,12,24,48` (quadros; P0 do usuario 2026-12-06 17:58): cada degrau roda em cada bloco, sorteados juntos na rodada; o degrau - D0
@@ -1003,6 +1005,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             "D2b" => format!("pacote={nam}/full cadeia=pacote"),
             "D2c" => format!("pacote={nam}/ir cadeia=pacote"),
             "D3" => format!("pacote={nam}/namir cadeia=pacote"),
+            "D2x" => format!("pacote={nam}/dois cadeia=pacote"),
+            "D4" => format!("pacote={nam}/quatro cadeia=pacote"),
+            "D6" => format!("pacote={nam}/seis cadeia=pacote"),
             g if g.starts_with('F') => format!("pacote={nam}/{} cadeia=pacote", g.to_ascii_lowercase()),
             // OITO cadeias completas (NAM Full + IR) na mesma chamada do laco de audio: execucao CONJUNTA medida (P0b do usuario)
             _ => format!("pacote={nam}/oito cadeia=pacote"),
@@ -1074,7 +1079,10 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());
     let mut res = String::new();
-    res.push_str(&format!("degraus da cadeia: {} passos de dados de {} previstos; {} nao integros; {} s; semente {sem0}{}\n",
+    // #0214: travamentos do laco e chamadas sem retorno no loopback contados na 1a linha (o grep do sh so le os primeiros 16 KB)
+    let travou = nota.lines().filter(|l| l.contains("FALHA vivo_travou")).count();
+    let semret = nota.lines().filter(|l| l.contains("sem retorno no loopback")).count();
+    res.push_str(&format!("degraus da cadeia: {} passos de dados de {} previstos; {} nao integros; {} s; semente {sem0}; chamadas travadas (vivo_travou) {travou}; assentar sem retorno no loopback {semret}{}\n",
         regs.len(), total * 4, regs.iter().filter(|g| !g.p.integro()).count(), (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" }));
     res.push_str("pre-registro: unidade = CHAMADA (S1 e S2 pareados na mesma chamada; degrau - D0 na mesma rodada); nunca o clique\n");
     for (di, dn) in nomes.iter().enumerate() {
