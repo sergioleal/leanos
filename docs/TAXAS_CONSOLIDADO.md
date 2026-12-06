@@ -1398,3 +1398,71 @@ Estes números ajudam a ler a tabela, mas vêm de outro caminho:
 | 16 | 2124 µs | 374 / 518 µs | 0 |
 | 32 | 2499 µs | 707 / 833 µs | 0 |
 | 32 com folgas (prime=1, fila=32) | 2374 µs | 688 / 832 µs | 0 |
+
+## #0201: AutoConfig a 48 kHz e custo dos plugins no Pi (colheita 20261205-211941; só dado medido no LeanOS)
+
+**Régua:** 48 kHz, N = 6 amostras por microquadro, cadeia vazia (degrau D0), Pi 500 + Quantum ES 2 (usb0 xhci0 porta 2), 1 rodada do `autoconf` com 101 passos de 30 s (147 cliques por passo), `percentil_def` = posto mais próximo (posto = ceil(n·p), igual ao rig; p99 por passo é exploratório: p99 pede N ≥ 100 e p99,9 N ≥ 1000). Dados: `docs/resultados_quantum.json`, chaves `autoconf48_0201` e `plugins_pi_0201` (aditivas). O commit do pacote #0201 não está registrado nos arquivos da colheita. `rig_core1` e `update_*` dessa pasta são do #0200 (herdados) e não entram aqui.
+
+### Piso e carga de operação por candidato (medido; carga em µs por microquadro, µs/mf)
+
+| candidato | guarda (µs) | piso: cadeia p50 (µs) | carga de operação (µs/mf) | base da carga | recuperação |
+|---|---|---|---|---|---|
+| S2 (bloco variavel) | 0 | 1749 | 116.75 | agregacao | recupera |
+| S1 N=1mf | 0 | 1750 | 116.75 | agregacao | recupera |
+
+### p50 e p99 da cadeia por candidato (guarda 0 µs; passos de 30 s; p99 por passo exploratório, 147 cliques)
+
+| candidato | carga (µs/mf) | passos (N) | p50 mín–máx (µs) | p99 exploratório mín–máx (µs) | íntegros |
+|---|---|---|---|---|---|
+| s2 | 0 | 6 | 1749–1750 | 1750–1875 | 6 de 6 |
+| s2 | 116.7 | 15 | 1750–1875 | 1875–2000 | 15 de 15 |
+| s1n1 | 0 | 7 | 1750–1875 | 1875–1876 | 6 de 7 |
+| s1n1 | 116.7 | 21 | 1874–2000 | 1875–2001 | 21 de 21 |
+
+A carga 116,7 µs/mf é a carga de operação (116,75 µs/mf no relatório, arredondada no CSV); nela ficam os passos da fase 4 (3 passos × 5 aberturas) e das fases anteriores. Passos íntegros em toda a rodada: 98 de 101 (3 FALHA de integridade).
+
+### Fronteiras (medidas; resolução da grade em µs/mf)
+
+- S2: latencia: comeca entre 85.90 e 93.70 us/mf (resolucao 7.80; a 93.70 us/mf: cadeia p50 1874 us (carga 0: 1749 us)); distancia do ponto -30.85 us/mf (-24.7% do microquadro)
+- S2: previsibilidade: nao alcancada ate 123.70 us/mf (limite inferior); distancia do ponto >= +6.95 us/mf (+5.6% do microquadro)
+- S2: agregacao: comeca entre 123.00 e 123.70 us/mf (resolucao 0.70; a 123.70 us/mf: 10.32% das chamadas com mais de 1 microquadro (limiar 1%)); distancia do ponto +6.25 us/mf (+5.0% do microquadro)
+- S2: integridade: nao alcancada ate 123.70 us/mf (limite inferior); distancia do ponto >= +6.95 us/mf (+5.6% do microquadro)
+- S1 N=1mf: latencia: comeca entre 62.50 e 70.30 us/mf (resolucao 7.80; a 70.30 us/mf: cadeia p50 1874 us (carga 0: 1750 us)); distancia do ponto -54.25 us/mf (-43.4% do microquadro)
+- S1 N=1mf: previsibilidade: nao alcancada ate 123.70 us/mf (limite inferior); distancia do ponto >= +6.95 us/mf (+5.6% do microquadro)
+- S1 N=1mf: agregacao: comeca entre 123.00 e 123.70 us/mf (resolucao 0.70; a 123.70 us/mf: 22.40% das chamadas com mais de 1 microquadro (limiar 1%)); distancia do ponto +6.25 us/mf (+5.0% do microquadro)
+- S1 N=1mf: integridade: nao alcancada ate 123.70 us/mf (limite inferior); distancia do ponto >= +6.95 us/mf (+5.6% do microquadro)
+- (ponto escolhido S1 N=1mf) recuperabilidade: recupera depois de 125.00 us/mf: distancia do ponto >= +8.25 us/mf (limite inferior: uma so sobrecarga testada)
+
+### Camada 3 (dado independente: aberturas reservadas) — medida
+
+- OK: 6 passos de 6; integros sim; p50 [1876, 1875, 1999, 1875, 1875, 1875] us na faixa 1875..1999 us +-67: sim; p99 2000 us (confirmacao 2000): sim
+- Camada 2 (outro boot) e camada 5 (soak) NÃO medidas; camada 1 e camada 4 parciais.
+
+### Recuperabilidade (fase 3; sobrecarga = 1ª carga com perda real) — medida
+
+- S2 (bloco variavel) (1a perda real na fase 2: nenhuma): recupera (sobrecarga 125.00 us/mf; 3o passo de carga 0 no estado inicial)
+- carga 0 inicial: cadeia p50 1750 us, fila PCM (mediana das amostras) 41 us; sobrecarga 125.00 us/mf (1a com perda real): perdas 3006, fila PCM maior 8000 us
+- recuperacao 1: cadeia p50 1750 us (volta ao inicial), integridade OK; fila PCM pico 83 us, nivel final 41 us (limiar 166 us) => sem pico, volta em 1.0 s
+- recuperacao 2: cadeia p50 1750 us (volta ao inicial), integridade OK; fila PCM pico 83 us, nivel final 41 us (limiar 166 us) => sem pico, volta em 1.0 s
+- recuperacao 3: cadeia p50 1750 us (volta ao inicial), integridade OK; fila PCM pico 83 us, nivel final 41 us (limiar 166 us) => sem pico, volta em 1.0 s
+- S1 N=1mf (1a perda real na fase 2: nenhuma): recupera (sobrecarga 125.00 us/mf; 3o passo de carga 0 no estado inicial)
+- carga 0 inicial: cadeia p50 1875 us, fila PCM (mediana das amostras) 0 us; sobrecarga 125.00 us/mf (1a com perda real): perdas 9417, fila PCM maior 125 us
+- recuperacao 1: cadeia p50 1875 us (volta ao inicial), integridade OK; fila PCM pico 0 us, nivel final 0 us (limiar 125 us) => sem pico, volta em 1.0 s
+- recuperacao 2: cadeia p50 1875 us (volta ao inicial), integridade OK; fila PCM pico 0 us, nivel final 0 us (limiar 125 us) => sem pico, volta em 1.0 s
+- recuperacao 3: cadeia p50 1875 us (volta ao inicial), integridade OK; fila PCM pico 0 us, nivel final 0 us (limiar 125 us) => sem pico, volta em 1.0 s
+
+### Custo dos plugins LOPS no Pi (`rig sim`, N = 6000 blocos de 64 amostras, 48000 Hz, orçamento 1333 µs por bloco)
+
+| plugin | média (µs) | p50 (µs) | p99 (µs) | pior bloco (µs) | pior (% do bloco) | blocos > 50 % | blocos > 100 % |
+|---|---|---|---|---|---|---|---|
+| gate (so) | 0.7 | 0.7 | 0.7 | 0.8 | 0.1 | 0 | 0 |
+| 1 eq | 0.6 | 0.6 | 0.6 | 0.8 | 0.1 | 0 | 0 |
+| gate + 3 eq | 1.4 | 1.4 | 1.5 | 2.8 | 0.2 | 0 | 0 |
+| octave -12 st | 11.2 | 1 | 646.6 | 647.9 | 48.6 | 0 | 0 |
+| octave +12 st | 21.3 | 1 | 646.8 | 648 | 48.6 | 0 | 0 |
+| octave +7 st | 11.8 | 1.1 | 646.7 | 648.4 | 48.6 | 0 | 0 |
+| delay padrao | 5.3 | 5.3 | 5.4 | 6.5 | 0.5 | 0 | 0 |
+| delay 0-100 detune 50 | 5.1 | 5.2 | 5.2 | 6.4 | 0.5 | 0 | 0 |
+
+Critério do octave (pré-registrado, 2026-12-05): pior bloco > 50 % do orçamento OU qualquer bloco > 100 % = FALHA. Resultado: RESULTADO plugins_custo OK 8/8; o pior bloco do octave fica em 48,6 % do bloco (1,4 ponto percentual abaixo do limite).
+

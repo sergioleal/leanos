@@ -357,6 +357,70 @@ def core1(regs, base):
         r["pacotes_core"] = c
     return regs
 
+
+def autoconf48(base, pacote, commit, data, pasta):
+    """#0201: AutoConfig a 48 kHz (cadeia vazia), UMA rodada com 101 passos de 30 s; so o que o proprio autoconf mediu no LeanOS.
+    `base` = pasta da colheita lida; `pasta` = rotulo gravado no JSON. p99 por passo (147 cliques) e EXPLORATORIO (p99 pede N >= 100, p99,9 N >= 1000)."""
+    import csv
+    real = f"{base}/autoconf/real"
+    rel = io.open(f"{real}/relatorio.txt", encoding="utf-8", errors="replace").read()
+    res = io.open(f"{base}/autoconf/resultado.txt", encoding="utf-8", errors="replace").read()
+    cen = list(csv.DictReader(io.open(f"{real}/cenarios.csv", encoding="utf-8", errors="replace")))
+    pat = [l.split() for l in io.open(f"{real}/patamares.txt", encoding="utf-8", errors="replace").read().splitlines() if l.strip() and not l.startswith("#")]
+    assert len(cen) == len(pat) and all(len(x) == 9 for x in pat), (len(cen), len(pat))
+    passos = []
+    for c, q in zip(cen, pat):
+        assert abs(float(c["carga_us_mf"]) - float(q[5])) < 0.01 and int(c["cadeia_p50_us"]) == int(q[6]), (c, q)
+        passos.append({
+            "medida": int(c["medida"]), "candidato": c["candidato"], "rotulo": c["rotulo"], "passo": int(q[3]), "guarda_us": int(c["guarda_us"]),
+            "carga_us_mf": float(c["carga_us_mf"]), "cliques": int(c["cliques"]), "cadeia_p50_us": int(c["cadeia_p50_us"]),
+            "cadeia_p99_exploratorio_us": int(c["cadeia_p99_exploratorio_us"]), "cadeia_max_us": int(c["cadeia_max_us"]),
+            "jitter_us": int(c["jitter_us"]), "patamares": int(c["patamares"]), "patamar_p50_125us": int(q[7]),
+            "perdas": int(c["perdas"]), "underruns": int(c["underruns"]), "sequencia": c["sequencia"], "bit_a_bit": c["bit_a_bit"],
+            "integro": q[8],
+        })
+    g = lambda pat_, txt=rel: re.search(pat_, txt, re.M)
+    cand = []
+    for m in re.finditer(r"^  (S2 \(bloco variavel\)|S1 N=\dmf): guarda (\d+) us, piso p50 (\d+) us, carga de operacao ([\d.]+) us/mf \((\w+)\), recuperacao (.*)$", rel, re.M):
+        cand.append({"candidato": m[1], "guarda_us": int(m[2]), "piso_p50_us": int(m[3]), "carga_operacao_us_mf": float(m[4]), "base_carga": m[5], "recuperacao": m[6]})
+    fron, secao = [], None
+    for l in rel.splitlines():
+        if l.startswith("  fronteira de "):
+            fron.append({"secao": secao, "linha": l.strip()})
+        elif l.strip() and not l.startswith("  "):
+            secao = l.strip()[:120]
+    fase3 = re.search(r"^## fase 3: recuperacao.*$", rel, re.M)
+    recup = [l.strip() for l in rel[fase3.end():].split("## candidatos")[0].splitlines() if l.strip()] if fase3 else []
+    cam = {int(m[1]): m[2].strip() for m in re.finditer(r"^camada (\d) \((?:[^)]*)\): (.*)$", rel, re.M)}
+    sug = g(r"^sugerido: (.*)$"); conf = g(r"^confianca: (.*)$")
+    dur = re.search(r"tempo (\d+) min", rel)
+    return {
+        "pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "taxa_hz": 48000, "n": 6, "degrau": "D0 (cadeia vazia)",
+        "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "percentil_def": "posto_mais_proximo (posto = ceil(n*p), sem interpolacao; igual ao rig)",
+        "duracao_s": int(re.search(r"^duracao: (\d+) s", res, re.M)[1]) if re.search(r"^duracao: (\d+) s", res, re.M) else None,
+        "passos": passos, "candidatos": cand, "fronteiras": fron, "recuperabilidade_fase3": recup,
+        "camadas": {str(k): v for k, v in sorted(cam.items())},
+        "sugerido": sug[1] if sug else None, "confianca": conf[1] if conf else None,
+        "rotulo": ("hipotese (1 rodada de 101 passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 2 (outro boot) e 5 (soak) nao medidas; "
+                   "recuperabilidade: nenhuma sobrecarga testada (125/127/130 us/mf) perdeu de verdade no S1 N=4mf, entao so ha limite inferior)"),
+    }
+
+
+def plugins_pi(base, pacote, commit, data, pasta):
+    """#0201: custo por bloco dos plugins LOPS no Pi (rig sim, N = 6000 blocos de 64 amostras, 48 kHz, orcamento 1333 us)."""
+    t = io.open(f"{base}/plugins_custo/resultado.txt", encoding="utf-8", errors="replace").read()
+    cfg = re.search(r"^INFO config: N (\d+) blocos de (\d+) amostras, (\d+) Hz, orcamento (\d+) us por bloco", t, re.M)
+    out = []
+    for m in re.finditer(r"^INFO plugin: (.*?): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)", t, re.M):
+        out.append({"plugin": m[1], "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "pior_us": float(m[5]), "pior_pct_do_bloco": float(m[6]),
+                    "blocos_acima_50pct": int(m[7]), "blocos_acima_100pct": int(m[8]), "n_blocos": int(m[9])})
+    ok = re.findall(r"^OK plugin: (.*)$", t, re.M)
+    return {"pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "xhci": None, "n_blocos": int(cfg[1]), "amostras_por_bloco": int(cfg[2]),
+            "taxa_hz": int(cfg[3]), "orcamento_us": int(cfg[4]), "plataforma": "Raspberry Pi 500 (rig sim no LeanOS)",
+            "percentil_def": "posto_mais_proximo (igual ao rig)", "plugins": out, "verificacoes_ok": ok,
+            "criterio_octave": "pior bloco > 50% do orcamento OU qualquer bloco > 100% = FALHA (pre-registrado 2026-12-05)",
+            "resultado": t.splitlines()[0]}
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -430,6 +494,10 @@ out = {
     "core1": lcpc2(core1(atraso_sintetico("out/testes/20261205-185735/rig_core1", 200, "d0df947", "2026-12-05",
                                     [("a1", 192000, "a1", "quadro"), ("a2", 192000, "a2", "quadro")],
                                     "core1", 30.0, reps=True), "out/testes/20261205-185735/rig_core1")),
+    # #0201 (colheita 20261205-211941, pacote #0201): AutoConfig a 48 kHz (1 rodada, 101 passos) e custo dos plugins LOPS no Pi.
+    # O commit do pacote #0201 nao esta registrado nos arquivos da colheita. rig_core1 e update desta pasta sao do #0200 (herdados) e NAO entram aqui.
+    "autoconf48_0201": autoconf48("../os-pkgteste/out/testes/20261205-211941", 201, "nao-registrado", "2026-12-05", "out/testes/20261205-211941/autoconf/real"),
+    "plugins_pi_0201": plugins_pi("../os-pkgteste/out/testes/20261205-211941", 201, "nao-registrado", "2026-12-05", "out/testes/20261205-211941/plugins_custo"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
