@@ -97,3 +97,48 @@ Tudo em patamares de 125 µs (resolução de n ≈ ±8 amostras com 2 taxas).
 - H1 continua possível com n pequeno (8–16 amostras no conversor) mais um termo da carga.
 - Previsões a 96 kHz ficam por medida e por config: S2 piso ≈ 1500 + n·(1/96k − 1/192k) = 1500 + 5,2·n µs, ou seja 1583 µs
   (n=16) ou 1667 µs (n=32). Um patamar de diferença: só o 3º ponto e o 2º boot decidem.
+
+## 96 kHz chegou (#0202, colheita 20261206-084913), ajuste com 3 pontos (2026-12-06 09:05)
+
+**Conclusão primeiro:** o modelo a + n/fs cabe nos 3 pontos com resíduo de no máximo 1 patamar (≤ 134 µs) em toda medida. Mas
+o n não é constante: fica em ≈15 amostras no piso de S2 (o ajuste mais limpo, resíduos ≤ 26 µs) e entre 22 e 31 na carga de
+operação. O "n = 32 fixo do conversor" (H1 pura) não se sustenta. A dispersão entre chamadas a 96 kHz é de 3 patamares
+(1500..1750), maior que o efeito da taxa entre taxas vizinhas. Previsões: p50 de 1540..1670 µs ACERTOU no piso S2 (1624) e na
+mediana das aberturas S2 (1625); ERROU nas reservadas (1500 µs nas 6) e no p99 (agrupado 1875, previsto 1667).
+
+Dados (µs; carga de operação 114,9–116,7 µs/mf, menos S1 a 192 kHz em 71,8):
+
+| medida | 192 kHz | 96 kHz | 48 kHz | n (amostras) | a (µs) | resíduos (µs) |
+|---|---|---|---|---|---|---|
+| S2 piso p50 | 1500 | 1624 | 1749 | 15,4 | 1438 | −18, +26, −9 |
+| S1 piso p50 | 1624 | 1500 | 1750 | 10,3 | 1499 | +71, −107, +36 |
+| S2 p50 mediana das 5 aberturas | 1375 | 1625 | 1874 | 30,8 | 1250 | −36, +54, −18 |
+| S1 p50 mediana das 5 aberturas | 1499 | 1750 | 1875 | 22,3 | 1436 | −54, +81, −27 |
+| S2 p99 mediana por abertura | 1501 | 1750 | 1876 | 22,3 | 1438 | −53, +80, −27 |
+| S1 p99 mediana por abertura | 1501 | 1750 | 2000 | 30,8 | 1376 | −35, +53, −18 |
+| S2 p99 agrupado | 1501 | 1875 | 2000 | 29,1 | 1438 | −89, +134, −44 |
+| reservadas p50 (config escolhida: S2, S2, S1) | 1500 | 1500 | 1876 | 25,8 | 1312 | +54, −81, +27 |
+
+Ajuste por mínimos quadrados em x = 1/fs (µs por amostra: 5,21; 10,42; 20,83). Com 3 pontos e 2 parâmetros sobra 1 grau
+de liberdade, e todo valor é quantizado em patamares de 125 µs.
+
+O "abertura" do #0202 também não reabre o USB: 0 reinícios em 26 chamadas, e o round trip direto do assentar espalhou em 5
+patamares (1147, 1272, 1397, 1522, 1647 µs).
+
+Hipóteses:
+- **H1 (atraso fixo do conversor, n ≈ 32):** não se sustenta como única causa.
+  - Refuta: n = 15 no piso S2 e n = 10 no S1, com o mesmo aparelho.
+  - Continua possível: H1 com n ≈ 10–16 (o termo comum ao piso) mais um termo que depende da carga.
+  - Teste: a varredura dá o piso (carga 0) por chamada nas 3 taxas, com N = 20 por config. n da carga 0 com IC.
+- **H4 (diferença da config, não da taxa):** sustentada como ruído, não como efeito fixo.
+  - Sustenta: a ordem S1/S2 no piso se inverte entre as taxas (192: S2 < S1; 96: S1 < S2; 48: empate).
+  - Teste: pareado S1−S2 na mesma chamada (varredura).
+- **H4' (o termo em 1/fs depende da carga):** sustentada com N pequeno.
+  - Sustenta: S2 n ≈ 15 no piso e ≈ 31 na carga de operação.
+  - Refutaria: n igual nas cargas 0 / 62,5 / 110 da varredura.
+  - Teste: n por carga na varredura.
+- **H-g (patamar sorteado ao rearmar o modo tardio, por chamada):** reforçada.
+  - Sustenta: 3 taxas, 72 chamadas, 0 a 1 reinício por chamada, e o direto variando 4–5 patamares dentro da mesma abertura USB.
+  - Teste: componentes reabertura × chamada na varredura (com o direto por chamada).
+- **Ajuste da varredura:** o aberturas.csv/aberturas.txt passa a levar `direto_p50_us`, o round trip direto por chamada, para
+  separar o patamar do caminho USB do patamar da cadeia. O resto do desenho fica.

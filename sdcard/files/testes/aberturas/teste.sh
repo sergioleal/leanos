@@ -16,7 +16,7 @@ ck simula_veredito "grep 'veredito 192 kHz carga 0.00' $1/simula/resumo.txt"
 ck simula_dois_niveis "grep 'mesma reabertura com o mesmo patamar' $1/simula/resumo.txt"
 ck simula_passos "grep '108 passos de dados de 108 previstos' $1/simula/resumo.txt"
 # 91 = 90 linhas de chamada + o cabecalho (que tem ",chamada,")
-ck simula_csv "grep taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro $1/simula/aberturas.csv"
+ck simula_csv "grep taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us $1/simula/aberturas.csv"
 ckeq simula_csv_chamadas 91 "$(grep -c ,chamada, $1/simula/aberturas.csv)"
 ckeq simula_csv_reaberturas 54 "$(grep -c ,reabertura, $1/simula/aberturas.csv)"
 test x$2 = xcurto && autoconf $1/real aberturas=2 chamadas=2 taxas=0 rapido=1 historico=/dados/testes/aberturas_hist

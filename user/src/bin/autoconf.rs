@@ -227,6 +227,9 @@ struct Passo {
     ag_frac: Option<f64>,
     cpm: Option<f64>,
     cadeia: Vec<i64>,
+    /// round trip DIRETO (clique -> 1o retorno, sem a cadeia) p50 do passo, em us (0 = nao lido): separa o patamar do caminho USB do
+    /// patamar da cadeia na varredura de aberturas (#0202: 0 reinicios em 26 chamadas e o direto em 5 patamares, H-g)
+    direto_p50: i64,
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
     /// contadores por pacote do kernel no passo (rig `varre_pacotes`, Core fase 1): IN erro, IN missed, IN overrun, IN faltando
@@ -841,7 +844,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
                 let v = base + if m == 0 && hz > 96000 { 125 } else { 0 } + if c > 0.0 && rnd() % 4 == 0 { 125 } else { 0 };
                 let n = (seg as usize * 49) / 10;
                 let p = Passo { carga: c, cliques: n as i64, sem_ret: 0, erros: 0, underruns: 0, perdas: 0, seq_ok: true, bit_ok: true, recusados: 0, perd_ent: 0, a_mais: Some(0),
-                    p50: v, p99: v + 1, max: v + 2, cadeia: (0..n).map(|k| if k % 60 == 0 { v + 1 } else { v }).collect(), ..Default::default() };
+                    p50: v, p99: v + 1, max: v + 2, direto_p50: v - 125, cadeia: (0..n).map(|k| if k % 60 == 0 { v + 1 } else { v }).collect(), ..Default::default() };
                 out.push((m, c, pos, p));
             }
         }
@@ -878,13 +881,15 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     }
     // o modo de cada passo vem da propria linha (`bloco var` = S2); le_passos devolve um Passo por linha `INFO varre: lead`, na ordem
     let modos: Vec<usize> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).map(|l| if l.contains(" bloco var") { 1 } else { 0 }).collect();
+    let diretos: Vec<i64> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).map(|l| l.find("direto min ").and_then(|i| num_apos(&l[i..], " p50 ")).unwrap_or(0)).collect();
     let ps = le_passos(sub, fpm, false);
     let mut vistos: Vec<usize> = vec![0; cargas.len()];
-    for (i, p) in ps.into_iter().enumerate() {
+    for (i, mut p) in ps.into_iter().enumerate() {
         if p.aquec {
             continue;
         }
         let m = modos.get(i).copied().unwrap_or(0);
+        p.direto_p50 = diretos.get(i).copied().unwrap_or(0);
         let ci = cargas.iter().position(|c| (p.carga - c).abs() < 0.01).unwrap_or(0);
         let pos = vistos[ci];
         vistos[ci] += 1;
@@ -1020,10 +1025,10 @@ fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
     }
     // ---- saidas: aberturas.txt (1 linha por passo) e resumo.txt ----
     let nome = |m: usize| if m == 1 { "S2" } else { "S1" };
-    let mut lin = String::from("# taxa_hz reabertura chamada assentado modo carga_us_mf posicao_no_par cliques cadeia_p50_us cadeia_p99_us cadeia_max_us patamar_p50_us patamar_p99_us integro\n");
+    let mut lin = String::from("# taxa_hz reabertura chamada assentado modo carga_us_mf posicao_no_par cliques cadeia_p50_us cadeia_p99_us cadeia_max_us patamar_p50_us patamar_p99_us integro direto_p50_us\n");
     for g in &regs {
-        lin.push_str(&format!("{} {} {} {} {} {:.2} {} {} {} {} {} {} {} {}\n", g.hz, g.reab, g.cham, if g.assentado { "sim" } else { "nao" }, nome(g.modo), g.carga, g.pos + 1, g.p.cliques,
-            g.p.p50, g.p.p99, g.p.max, patamar(g.p.p50), patamar(g.p.p99), ok(g.p.integro())));
+        lin.push_str(&format!("{} {} {} {} {} {:.2} {} {} {} {} {} {} {} {} {}\n", g.hz, g.reab, g.cham, if g.assentado { "sim" } else { "nao" }, nome(g.modo), g.carga, g.pos + 1, g.p.cliques,
+            g.p.p50, g.p.p99, g.p.max, patamar(g.p.p50), patamar(g.p.p99), ok(g.p.integro()), g.p.direto_p50));
     }
     let _ = grava(&format!("{dir}/aberturas.txt"), &lin);
     // aberturas.csv no formato do Lab (lab/docs/VARREDURA_ABERTURAS.md, Lab 08:22): 1 linha por chamada (nivel=chamada) e 1 por
@@ -1034,14 +1039,17 @@ fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
     let cfgn = |m: usize| if m == 1 { "s2" } else { "s1n1" };
-    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro\n");
-    let linha = |csv: &mut String, hz: u32, m: usize, nivel: &str, c: f64, ab: &str, ch: &str, v: &[i64], int: bool| {
-        csv.push_str(&format!("{hz},{},{nivel},{c:.2},{boot},{ab},{ch},{},{},{},{}\n", cfgn(m), v.len(),
-            pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(int)));
+    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us\n");
+    // direto_p50_us (coluna extra no fim, depois do formato do Lab): p50 do round trip direto da chamada; no nivel reabertura, a mediana
+    // dos diretos das chamadas dela
+    let linha = |csv: &mut String, hz: u32, m: usize, nivel: &str, c: f64, ab: &str, ch: &str, v: &[i64], int: bool, dir: Option<i64>| {
+        csv.push_str(&format!("{hz},{},{nivel},{c:.2},{boot},{ab},{ch},{},{},{},{},{}\n", cfgn(m), v.len(),
+            pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(int),
+            dir.filter(|&d| d > 0).map_or(String::from("N/A"), |d| d.to_string())));
     };
     for g in &regs {
         let (nivel, ab, ch) = if g.assentado { ("assentada", String::from("as"), String::new()) } else { ("chamada", g.reab.to_string(), g.cham.to_string()) };
-        linha(&mut csv, g.hz, g.modo, nivel, g.carga, &ab, &ch, &g.p.cadeia, g.p.integro());
+        linha(&mut csv, g.hz, g.modo, nivel, g.carga, &ab, &ch, &g.p.cadeia, g.p.integro(), Some(g.p.direto_p50));
     }
     for &hz in &taxas {
         for r in 1..=reab {
@@ -1052,7 +1060,8 @@ fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
                         continue;
                     }
                     let v: Vec<i64> = gs.iter().flat_map(|g| g.p.cadeia.iter().copied()).collect();
-                    linha(&mut csv, hz, m, "reabertura", c, &r.to_string(), "", &v, gs.iter().all(|g| g.p.integro()));
+                    let ds: Vec<i64> = gs.iter().map(|g| g.p.direto_p50).filter(|&d| d > 0).collect();
+                    linha(&mut csv, hz, m, "reabertura", c, &r.to_string(), "", &v, gs.iter().all(|g| g.p.integro()), mediana(&ds));
                 }
             }
         }
