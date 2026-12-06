@@ -860,7 +860,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     }
     let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
     let mut a = format!(
-        "vivo {sub} {fonte} malha varre block={fpm} seg={seg} ini=0 min=0 prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={}",
+        "vivo {sub} {fonte} malha varre block={fpm} seg={seg} ini=0 min=0 prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
         lista.join(",")
     );
     if !assentar {
@@ -1017,8 +1017,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             prog.push_str(&format!("{} degraus {n}/{total}: {} rodada {k}/{cham}, cargas {:?} us/mf, S1/S2 alternados, pasta {sub}
 ", up(), nomes[di], cargas));
             let _ = grava(&format!("{dir}/progresso.txt"), &prog);
-            // so a 1a chamada assenta o fluxo; as outras herdam a abertura (o degrau muda, o fluxo nao)
-            for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, false, n == 1, simula, &mut rnd, &mut nota, &fonte(nomes[di])) {
+            // TODA chamada assenta (#0206: 47/47 chamadas com assentar=off sairam com OUT submetidos 0 e saida recusada; a unica
+            // assentada teve OUT = IN e 72 cliques; H-out: sem o assentar o rig nao religa a saida que o processo anterior desligou)
+            for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, false, true, simula, &mut rnd, &mut nota, &fonte(nomes[di])) {
                 regs.push(RegDg { d: di, k, modo: m, carga: c, pos, p });
             }
         }
