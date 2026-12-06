@@ -223,3 +223,24 @@ Uma colheita é a pasta `out	estes\<aaaammdd-hhmmss>\` (cópia de `/dados/testes
 
 Regras de leitura: medido é dado; interpretação e causa são hipótese (H1, H2...) com o que sustenta, o que refutaria e o teste que decide; todo número com unidade
 e N; percentil sempre com a definição (`docs/PERCENTIS.md`).
+
+## Pacote que estreia o app `testes` no Pi: plano e o que a colheita deve mostrar (proposta do Lab, 2026-12-06)
+
+Plano: `sdcard/planos/testes_app.txt` (semente 60 s, sh 120 s, plugins_custo 240 s, plugins_custo_alt 300 s; menos de 1024 bytes por causa do sd-stage).
+É a "colheita curta no Pi" que decide se o app pode ficar: nada de rig, nada de autoconf, minutos em vez de 1 hora.
+
+O que a colheita DEVE mostrar (qualquer item ausente = o app não está provado no Pi):
+1. `autorun.log`: `boot: /init.sh (autorun)`, `init: pacote [...]`, linha `inicio (autorun): pacote [pacote #NNNN]` (é o app, não o `testes.sh`: não aparece `FALLBACK`),
+   quatro pares `n/4 sessao [...]: limite L s` + `terminou com codigo 0 ... RESULTADO ... OK`, e `plano completo: linhas rodadas 4 de 4: marcador [...] gravado`.
+2. Cada linha do `autorun.log` com a hora; duração por sessão (do log) bem abaixo do limite: semente ~2 s, sh ~40 s, plugins_custo ~1 s, plugins_custo_alt poucos s.
+3. `resumo.txt`: quatro linhas `RESULTADO <sessao> OK k/K | <data hora> | pacote #NNNN | limite L s`, com K esperado: semente 4/4, sh 87/87, plugins_custo 8/8, plugins_custo_alt (K do `#passos` do teste.sh: 2 passos de tela).
+4. `colheita.txt` (carimbo do app): `<data hora> | pacote #NNNN | sessoes: semente sh plugins_custo plugins_custo_alt`.
+5. `quando.txt` de cada sessão com o MESMO `pacote #NNNN` do `colheita.txt`; pasta com `quando.txt` de outro pacote = herdada (o report marca HERDADO).
+6. Nenhuma linha `sem progresso ha N min` (o plano roda em minutos) e nenhuma `o sh nao cortou no limite; app matou o sh`.
+7. `autorun.txt` (marcador) com a linha `montado:` do pacote; reboot seguinte NÃO repete o plano (`testes do pacote ja rodaram`).
+8. Tela (foto/vídeo do usuário, se houver): linha `hh:mm:ss n/N sessao` e `hh:mm:ss RESULTADO plano OK 4/4`; barra de status do Player `passo i/N`.
+
+Como a colheita NÃO herda resultado antigo (o #0201 trouxe `rig_core1` e `update_*` do #0200): o app grava `/dados/testes/colheita.txt` ao começar o plano
+(pacote, hora, sessões), e cada sessão grava `quando.txt` com o pacote. O report (`python lab.py analisar <colheita>`) só trata como desta colheita a sessão que
+está no `autorun.log` E cujo `quando.txt` tem o pacote da colheita; o resto sai como HERDADO, fora das conclusões, e `analisar-update` devolve HERDADO quando
+`update_real` e `update_dados` são idênticos aos de uma colheita anterior. Nada é apagado do cartão (a pasta antiga continua lá, só deixa de contar).
