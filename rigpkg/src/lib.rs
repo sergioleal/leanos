@@ -652,8 +652,10 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
         if known(&m.id).is_none() {
             push(Error, None, 0, format!("modulo \"{}\": plugin desconhecido no modo LeanOS", m.id));
         }
-        if !path_ok(&m.path) || ext(&m.path) != "plg" {
-            push(Error, None, 0, format!("modulo \"{}\": caminho \"{}\" invalido (relativo, minusculas, .plg)", m.id, m.path));
+        // relativo ao pacote, ou exatamente /plugins/<nome>.plg (modulo alternativo do cartao, ex.: sessao plugins_custo_alt)
+        let ok = path_ok(&m.path) || m.path.strip_prefix("/plugins/").is_some_and(|r| path_ok(r) && !r.contains('/'));
+        if !ok || ext(&m.path) != "plg" {
+            push(Error, None, 0, format!("modulo \"{}\": caminho \"{}\" invalido (relativo, minusculas, .plg; ou /plugins/<nome>.plg)", m.id, m.path));
         }
     }
 

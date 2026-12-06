@@ -169,6 +169,10 @@ fn fade_blocks() -> usize {
 
 /// Junta a pasta do pacote com um caminho relativo.
 fn join(dir: &str, rel: &str) -> String {
+    // caminho absoluto no pacote (ex.: `module com.leanos.octave /plugins/octavesp.plg`) vale como esta
+    if rel.starts_with('/') {
+        return rel.to_string();
+    }
     format!("{}/{}", dir.trim_end_matches('/'), rel)
 }
 
@@ -499,14 +503,30 @@ fn to_i24(x: f32) -> i32 {
 
 // ---- modo sim ----------------------------------------------------------------------------
 
-fn sim(dir: &str, runs: usize, resultado: Option<&str>) {
+/// Numero que vem logo depois de `chave` na linha (ex.: `media 12.3 us` com a chave "media ").
+fn num_apos(linha: &str, chave: &str) -> Option<f64> {
+    let i = linha.find(chave)? + chave.len();
+    linha[i..].split(|c: char| c == ' ' || c == ',').next()?.parse().ok()
+}
+
+/// `rig sim <pacote> n=6000 resultado=<pasta> [rotulo=<sessao>] [base=<resultado.txt de outra rodada>]`: com `base`, cada board
+/// ganha uma linha `INFO comparativo` (media e pior bloco da base x desta rodada, por nome do board).
+fn sim(dir: &str, runs: usize, resultado: Option<&str>, base: Option<&str>, rotulo: &str) {
+    let mut base_txt = String::new();
+    if let Some(bp) = base {
+        let mut bb = vec![0u8; 16384];
+        match read_all(bp, &mut bb) {
+            Ok(n) => base_txt = String::from_utf8_lossy(&bb[..n]).into_owned(),
+            Err(e) => println!("  base: {e}"),
+        }
+    }
     println!("rig sim: pacote em {dir}");
     let l = match load_package(dir) {
         Ok(l) => l,
         Err(e) => {
             println!("  ERRO: {e}");
             if let Some(r) = resultado {
-                grava(&format!("{r}/resultado.txt"), format!("RESULTADO plugins_custo FALHA 0/1
+                grava(&format!("{r}/resultado.txt"), format!("RESULTADO {rotulo} FALHA 0/1
 FALHA pacote: {e}
 ").as_bytes());
             }
@@ -567,6 +587,23 @@ FALHA pacote: {e}
             b.name,
             100.0 * worst / budget
         ));
+        if !base_txt.is_empty() {
+            let chave = format!("INFO {}: media ", b.name);
+            match base_txt.lines().find(|l| l.starts_with(chave.as_str())) {
+                Some(l) => {
+                    if let (Some(bm), Some(bp)) = (num_apos(l, "media "), num_apos(l, "pior ")) {
+                        corpo.push_str(&format!(
+                            "INFO comparativo {}: media original {bm:.1} us, alternativo {media:.1} us; pior original {bp:.1} us, alternativo {worst:.1} us ({:.0}% do pior original)
+",
+                            b.name,
+                            if bp > 0.0 { 100.0 * worst / bp } else { 0.0 }
+                        ));
+                    }
+                }
+                None => corpo.push_str(&format!("INFO comparativo {}: sem linha igual na base
+", b.name)),
+            }
+        }
         total += 1;
         let octave = b.name.contains("octave");
         if acima100 > 0 {
@@ -583,7 +620,7 @@ FALHA pacote: {e}
     }
     if let Some(r) = resultado {
         let veredito = if passou == total { "OK" } else { "FALHA" };
-        let txt = format!("RESULTADO plugins_custo {veredito} {passou}/{total}
+        let txt = format!("RESULTADO {rotulo} {veredito} {passou}/{total}
 {corpo}");
         if !grava(&format!("{r}/resultado.txt"), txt.as_bytes()) {
             println!("  ERRO: nao gravou {r}/resultado.txt");
@@ -5565,6 +5602,8 @@ fn main() {
     let mut dir: Option<String> = None;
     let mut runs = 400usize;
     let mut sim_resultado: Option<String> = None;
+    let mut sim_base: Option<String> = None;
+    let mut sim_rotulo = String::from("plugins_custo");
     // Padrao: modo TARDIO com guarda de 1,0 ms (docs/AUDIO.md §11: estavel sem carga ate 0,5 ms). `lat=2.5a` = modo atual (fallback).
     let mut lat_us = 1000u32 | ulib::audio::LATE_FLAG;
     let mut jit: Option<u64> = None;
@@ -5632,6 +5671,10 @@ fn main() {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("resultado=") {
             sim_resultado = Some(v.to_string()); // `rig sim <pacote> n=6000 resultado=<pasta>`: grava <pasta>/resultado.txt (docs/TESTES.md)
+        } else if let Some(v) = t.strip_prefix("base=") {
+            sim_base = Some(v.to_string()); // comparativo com o resultado.txt de outra rodada (plugins_custo_alt)
+        } else if let Some(v) = t.strip_prefix("rotulo=") {
+            sim_rotulo = v.to_string(); // nome da sessao na linha RESULTADO (padrao plugins_custo)
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("tela=") {
@@ -5742,7 +5785,7 @@ fn main() {
     }
     let dir = dir.unwrap_or_else(find_package);
     if sim_mode {
-        sim(&dir, runs, sim_resultado.as_deref());
+        sim(&dir, runs, sim_resultado.as_deref(), sim_base.as_deref(), &sim_rotulo);
         println!("fim.");
         return;
     }

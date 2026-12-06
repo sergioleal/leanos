@@ -353,3 +353,22 @@ fn midi_param_maps_a_plugin_parameter() {
     assert!(parse("lops-rig 1\nmidi cc 1 param com.leanos.nam:0 size 0 1\n").errors.iter().any(|e| e.msg.contains("instancia")));
     assert!(!parse("lops-rig 1\nmidi cc 1 param com.leanos.nam size 0\n").errors.is_empty());
 }
+
+/// Modulo alternativo do cartao por caminho absoluto: so /plugins/<nome>.plg.
+#[test]
+fn module_path_accepts_only_plugins_dir_absolute() {
+    let mk = |path: &str| format!("lops-rig 1
+module com.leanos.octave {path}
+board \"a\"
+  plugin com.leanos.octave
+end
+");
+    for ok in ["/plugins/octavesp.plg", "plugins/octave.plg"] {
+        let p = parse(&mk(ok)).strict().unwrap();
+        assert!(!has_errors(&check(&p)), "{ok}: {:?}", check(&p));
+    }
+    for bad in ["/dados/x.plg", "/plugins/a/b.plg", "/plugins/../x.plg", "/Plugins/x.plg", "/plugins/X.plg"] {
+        let p = parse(&mk(bad)).strict().unwrap();
+        assert!(has_errors(&check(&p)), "{bad} devia ser recusado");
+    }
+}

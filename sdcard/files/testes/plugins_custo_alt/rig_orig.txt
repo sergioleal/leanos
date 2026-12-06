@@ -1,0 +1,18 @@
+lops-rig 1
+name "plugins_custo_alt: originais"
+sample_rate 48000
+block 64
+
+# Mesmos boards do plugins_custo para octave e tuner, com os .plg ORIGINAIS (/plugins/octave.plg e /plugins/tuner.plg).
+board "plugin: octave -12 st"
+  plugin com.leanos.octave shift=-12 dry=0 wet=0
+end
+board "plugin: octave +12 st"
+  plugin com.leanos.octave shift=12 dry=0 wet=0
+end
+board "plugin: octave +7 st"
+  plugin com.leanos.octave shift=7 dry=-6 wet=-3
+end
+board "plugin: tuner ligado"
+  plugin com.leanos.tuner on=1
+end
