@@ -31,7 +31,11 @@ if (-not $Montar) { Write-Host 'Sem -Montar: nada foi feito. Para montar (so com
 if (-not (Test-Path $Worktree)) { & git -C $repo worktree add --detach $Worktree $commit | Out-Null }
 else {
     if ((& git -C $Worktree status --porcelain | Out-String).Trim()) { throw "worktree $Worktree tem alteracoes nao commitadas" }
-    & git -C $Worktree checkout --detach $commit | Out-Null
+    # o git escreve "Previous HEAD position..." no stderr; com ErrorActionPreference=Stop isso virava erro (PowerShell 5.1)
+    $ErrorActionPreference = 'Continue'
+    & git -C $Worktree checkout --detach $commit 2>$null | Out-Null
+    $ErrorActionPreference = 'Stop'
+    if ((& git -C $Worktree rev-parse HEAD).Trim() -ne $commit) { throw "checkout para $commit falhou" }
 }
 # numeracao: o sd-stage usa (maior pNNNN do historico da worktree) + 1; reserva Numero-1
 $pk = Join-Path $Worktree 'historico\pacotes'
