@@ -227,6 +227,9 @@ struct Passo {
     ag_frac: Option<f64>,
     cpm: Option<f64>,
     cadeia: Vec<i64>,
+    /// round trip DIRETO (clique -> 1o retorno, sem a cadeia) p50 do passo, em us (0 = nao lido): separa o patamar do caminho USB do
+    /// patamar da cadeia na varredura de aberturas (#0202: 0 reinicios em 26 chamadas e o direto em 5 patamares, H-g)
+    direto_p50: i64,
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
     /// contadores por pacote do kernel no passo (rig `varre_pacotes`, Core fase 1): IN erro, IN missed, IN overrun, IN faltando
@@ -799,6 +802,343 @@ fn recup_rampa(c: &mut Ctx, rot: &str, cand: &Cand, perda1: Option<f64>, rampa: 
 }
 
 // ---- main ----
+// ---- varredura de aberturas (docs/P99_POR_ABERTURA.md; gestora 2026-12-06 08:02) ----------------------------------------------
+// `autoconf <pasta> aberturas=10 [chamadas=2] [taxas=192000,96000,48000] [carga=62.5] [seg=15] [semente=N] [simula=1] [rapido=1]`
+// Por taxa: `aberturas` REABERTURAS do fluxo USB (rig reabre=1, reinicio leve) x `chamadas` chamadas do rig na mesma abertura. Cada
+// chamada mede S1 (N=1mf) e S2 PAREADOS na mesma abertura (rig bloco=ab ordem=alt), guarda 0, cadeia vazia, nas cargas 0 e `carga`
+// (us/mf), sem assentar. A ordem das cargas e sorteada por chamada (semente no log); com ordem=alt isso sorteia quem vai primeiro em
+// cada carga. No fim de cada taxa, 1 chamada ASSENTADA (reabre + assentar) para medir o assentar. Pre-registro (gestora 08:02): o
+// veredito usa a CHAMADA como unidade (reabertura e boot registrados para a analise em 2 niveis), nunca o clique.
+#[derive(Clone)]
+struct RegAb {
+    hz: u32,
+    reab: usize,
+    cham: usize,
+    assentado: bool,
+    /// 0 = S1 N=1mf, 1 = S2
+    modo: usize,
+    carga: f64,
+    /// posicao do passo no par da mesma carga (0 = primeiro)
+    pos: usize,
+    p: Passo,
+}
+
+fn mediana(v: &[i64]) -> Option<i64> {
+    pct(v, 0.5)
+}
+fn patamar(x: i64) -> i64 {
+    (x + PATAMAR_US / 2).div_euclid(PATAMAR_US) * PATAMAR_US
+}
+
+/// Uma chamada do rig (ou do modelo, com simula). Devolve os passos de dados (sem aquecimento) com o modo e a posicao no par.
+fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: bool, assentar: bool, simula: bool, rnd: &mut dyn FnMut() -> u64, nota: &mut String) -> Vec<(usize, f64, usize, Passo)> {
+    let _ = ulib::fs::mkdir(sub);
+    let fpm = (hz as u64 / 8000).max(1);
+    let mut out = Vec::new();
+    if simula {
+        // modelo SO para exercitar o codigo: patamar sorteado por reabertura e por chamada; S1 1 patamar acima do S2 a 192 kHz
+        let base = 1250 + 125 * (rnd() % 3) as i64 + if hz <= 48000 { 375 } else if hz <= 96000 { 125 } else { 0 };
+        for (i, &c) in cargas.iter().enumerate() {
+            let ordem = if i % 2 == 1 { [1usize, 0] } else { [0, 1] };
+            for (pos, &m) in ordem.iter().enumerate() {
+                let v = base + if m == 0 && hz > 96000 { 125 } else { 0 } + if c > 0.0 && rnd() % 4 == 0 { 125 } else { 0 };
+                let n = (seg as usize * 49) / 10;
+                let p = Passo { carga: c, cliques: n as i64, sem_ret: 0, erros: 0, underruns: 0, perdas: 0, seq_ok: true, bit_ok: true, recusados: 0, perd_ent: 0, a_mais: Some(0),
+                    p50: v, p99: v + 1, max: v + 2, direto_p50: v - 125, cadeia: (0..n).map(|k| if k % 60 == 0 { v + 1 } else { v }).collect(), ..Default::default() };
+                out.push((m, c, pos, p));
+            }
+        }
+        nota.push_str(&format!("{sub}: simula (modelo), cargas {:?}\n", cargas));
+        return out;
+    }
+    let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
+    let mut a = format!(
+        "vivo {sub} passa malha varre block={fpm} seg={seg} ini=0 min=0 cadeia=vazia prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={}",
+        lista.join(",")
+    );
+    if !assentar {
+        a.push_str(" assentar=off");
+    }
+    if reabre {
+        a.push_str(" reabre=1");
+    }
+    if a.len() > 255 {
+        nota.push_str(&format!("ERRO: argumentos do rig com {} bytes (> 255) em {sub}: chamada nao executada\n", a.len()));
+        return out;
+    }
+    let _ = grava(&format!("{sub}/comando.txt"), &format!("rig {a}\n"));
+    match ulib::spawn("/bin/rig", &a) {
+        Some(pid) => {
+            let _ = ulib::wait(pid);
+        }
+        None => nota.push_str("ERRO: nao consegui iniciar /bin/rig\n"),
+    }
+    let txt = le(&format!("{sub}/resultado.txt"));
+    for l in txt.lines() {
+        if l.starts_with("INFO reabre:") || l.starts_with("INFO assentar:") || l.starts_with("FALHA") {
+            nota.push_str(&format!("{sub}: {l}\n"));
+        }
+    }
+    // o modo de cada passo vem da propria linha (`bloco var` = S2); le_passos devolve um Passo por linha `INFO varre: lead`, na ordem
+    let modos: Vec<usize> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).map(|l| if l.contains(" bloco var") { 1 } else { 0 }).collect();
+    let diretos: Vec<i64> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).map(|l| l.find("direto min ").and_then(|i| num_apos(&l[i..], " p50 ")).unwrap_or(0)).collect();
+    let ps = le_passos(sub, fpm, false);
+    let mut vistos: Vec<usize> = vec![0; cargas.len()];
+    for (i, mut p) in ps.into_iter().enumerate() {
+        if p.aquec {
+            continue;
+        }
+        let m = modos.get(i).copied().unwrap_or(0);
+        p.direto_p50 = diretos.get(i).copied().unwrap_or(0);
+        let ci = cargas.iter().position(|c| (p.carga - c).abs() < 0.01).unwrap_or(0);
+        let pos = vistos[ci];
+        vistos[ci] += 1;
+        out.push((m, p.carga, pos, p));
+    }
+    if out.len() != 2 * cargas.len() {
+        nota.push_str(&format!("AVISO: {sub}: {} passos de dados, previstos {}\n", out.len(), 2 * cargas.len()));
+    }
+    let _ = dir;
+    out
+}
+
+/// Historico por rodada fora do rodizio `<sessao>.ant` do um.sh (higiene de colheita, gestora/Lab 2026-12-06 08:07): copia os
+/// arquivos de resumo de `dir` para `<h>/<prefixo>p<NNNN>` (NNNN de /pacote.txt). Rodada que ja existe com o mesmo nome NAO e
+/// sobrescrita: a nova vai para `_2`, `_3`... Devolve a pasta usada. Os dados brutos (mNN, cliques) ficam so na pasta da sessao.
+fn copia_historico(dir: &str, h: &str, prefixo: &str, arquivos: &[&str]) -> String {
+    let pac = le("/pacote.txt");
+    let num: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
+    let base = format!("{h}/{prefixo}p{}", if num.is_empty() { String::from("sem_pacote") } else { num });
+    let _ = ulib::fs::mkdir(h);
+    let mut alvo = base.clone();
+    let mut k = 2;
+    while ulib::fs::stat(&alvo).is_some() {
+        alvo = format!("{base}_{k}");
+        k += 1;
+    }
+    let _ = ulib::fs::mkdir(&alvo);
+    for f in arquivos {
+        let t = le(&format!("{dir}/{f}"));
+        if !t.is_empty() {
+            let _ = grava(&format!("{alvo}/{f}"), &t);
+        }
+    }
+    let _ = grava(&format!("{alvo}/origem.txt"), &format!("copiado de {dir}\n{}", pac));
+    alvo
+}
+
+/// Fisher-Yates com o gerador da varredura (a ordem sorteada fica no log pela linha de cada passo).
+fn embaralha(v: &mut [f64], rnd: &mut dyn FnMut() -> u64) {
+    for i in (1..v.len()).rev() {
+        let j = (rnd() % (i as u64 + 1)) as usize;
+        v.swap(i, j);
+    }
+}
+
+fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
+    let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
+    let reab: usize = get("aberturas=").and_then(|v| v.parse().ok()).unwrap_or(10).clamp(1, 40);
+    let cham: usize = get("chamadas=").and_then(|v| v.parse().ok()).unwrap_or(2).clamp(1, 4);
+    let carga: f64 = get("carga=").and_then(|v| v.parse().ok()).unwrap_or(62.5f64).clamp(0.0, 124.0);
+    // 2o nivel de carga (gestora 08:08): perto da operacao, na 1a chamada de cada uma das `n2` primeiras reaberturas e na assentada
+    let carga2: f64 = get("carga2=").and_then(|v| v.parse().ok()).unwrap_or(110.0f64).clamp(0.0, 124.0);
+    let n2: usize = get("n2=").and_then(|v| v.parse().ok()).unwrap_or(reab).min(reab);
+    let historico = get("historico=");
+    let seg: u64 = get("seg=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 15 }).clamp(2, 60);
+    let mut taxas: Vec<u32> = get("taxas=").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_else(|| vec![192000, 96000, 48000]);
+    let mut ib = vec![0u8; 4096];
+    let info0 = ulib::audio_info(&mut ib).to_string();
+    let hz0 = info0.find("saida ativa a ").and_then(|i| info0[i + 14..].split_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0);
+    // `taxas=0`: so a taxa ativa, sem trocar (QEMU)
+    let sem_troca = taxas.is_empty() || taxas == [0];
+    if sem_troca {
+        taxas = vec![if hz0 >= 8000 { hz0 } else { 48000 }];
+    }
+    let mut sem: u64 = get("semente=").and_then(|v| v.parse().ok()).unwrap_or(ulib::uptime_ms() ^ 0x9e37_79b9_7f4a_7c15);
+    if sem == 0 {
+        sem = 1;
+    }
+    let sem0 = sem;
+    let mut rnd = move || {
+        sem ^= sem << 13;
+        sem ^= sem >> 7;
+        sem ^= sem << 17;
+        sem
+    };
+    let t0 = ulib::uptime_ms();
+    let total = taxas.len() * (reab * cham + 1);
+    let mut n = 0usize;
+    let mut nota = format!(
+        "# varredura de aberturas (docs/P99_POR_ABERTURA.md): taxas {:?}; {reab} reaberturas USB x {cham} chamadas por taxa + 1 chamada assentada; S1 N=1mf e S2 pareados na mesma abertura (bloco=ab ordem=alt), guarda 0, cadeia vazia, cargas 0 e {carga:.2} us/mf (+ {carga2:.2} us/mf numa chamada de cada uma das {n2} primeiras reaberturas, alternando 1a/2a, e na assentada) em ordem sorteada; passos de {seg} s; semente {sem0}{}\n# taxa ativa no inicio {hz0} Hz\n",
+        taxas, if simula { "; SIMULA (modelo: nao decide nada real)" } else { "" }
+    );
+    let mut regs: Vec<RegAb> = Vec::new();
+    for (ti, &hz) in taxas.iter().enumerate() {
+        if !simula && !sem_troca && (hz != hz0 || ti > 0) {
+            let sub = format!("{dir}/taxa{}", ti + 1);
+            let _ = ulib::fs::mkdir(&sub);
+            if let Some(pid) = ulib::spawn("/bin/rig", &format!("taxa {sub} hz={hz}")) {
+                let _ = ulib::wait(pid);
+            }
+            let info1 = ulib::audio_info(&mut ib).to_string();
+            let hz1 = info1.find("saida ativa a ").and_then(|i| info1[i + 14..].split_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0);
+            nota.push_str(&format!("taxa {hz} Hz pedida: ativa {hz1} Hz\n"));
+            if hz1 != hz {
+                nota.push_str(&format!("ERRO: a taxa {hz} Hz nao ficou ativa: taxa pulada\n"));
+                n += reab * cham + 1;
+                continue;
+            }
+        }
+        for r in 1..=reab {
+            for k in 1..=cham {
+                n += 1;
+                ulib::passo(&format!("aberturas {n}/{total}: {} kHz, reabertura {r}, chamada {k}", hz / 1000));
+                let mut cargas = vec![0.0, carga];
+                // a chamada que leva a carga 2 alterna entre as reaberturas (Lab 08:23: senao carga e ordem da chamada se confundem)
+                if k == (r - 1) % cham + 1 && r <= n2 && carga2 > 0.0 {
+                    cargas.push(carga2);
+                }
+                embaralha(&mut cargas, &mut rnd);
+                let sub = format!("{dir}/t{}r{r:02}c{k}", ti + 1);
+                for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, k == 1, false, simula, &mut rnd, &mut nota) {
+                    regs.push(RegAb { hz, reab: r, cham: k, assentado: false, modo: m, carga: c, pos, p });
+                }
+            }
+        }
+        n += 1;
+        ulib::passo(&format!("aberturas {n}/{total}: {} kHz, chamada assentada", hz / 1000));
+        let mut cargas = vec![0.0, carga, carga2];
+        embaralha(&mut cargas, &mut rnd);
+        let sub = format!("{dir}/t{}as", ti + 1);
+        for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, true, true, simula, &mut rnd, &mut nota) {
+            regs.push(RegAb { hz, reab: 0, cham: 0, assentado: true, modo: m, carga: c, pos, p });
+        }
+    }
+    // volta a taxa do inicio (o boot e sempre 48 kHz)
+    if !simula && !sem_troca && hz0 >= 8000 && taxas.last().copied() != Some(hz0) {
+        let sub = format!("{dir}/taxa_volta");
+        let _ = ulib::fs::mkdir(&sub);
+        if let Some(pid) = ulib::spawn("/bin/rig", &format!("taxa {sub} hz={hz0}")) {
+            let _ = ulib::wait(pid);
+        }
+        nota.push_str(&format!("taxa de volta a {hz0} Hz\n"));
+    }
+    // ---- saidas: aberturas.txt (1 linha por passo) e resumo.txt ----
+    let nome = |m: usize| if m == 1 { "S2" } else { "S1" };
+    let mut lin = String::from("# taxa_hz reabertura chamada assentado modo carga_us_mf posicao_no_par cliques cadeia_p50_us cadeia_p99_us cadeia_max_us patamar_p50_us patamar_p99_us integro direto_p50_us\n");
+    for g in &regs {
+        lin.push_str(&format!("{} {} {} {} {} {:.2} {} {} {} {} {} {} {} {} {}\n", g.hz, g.reab, g.cham, if g.assentado { "sim" } else { "nao" }, nome(g.modo), g.carga, g.pos + 1, g.p.cliques,
+            g.p.p50, g.p.p99, g.p.max, patamar(g.p.p50), patamar(g.p.p99), ok(g.p.integro()), g.p.direto_p50));
+    }
+    let _ = grava(&format!("{dir}/aberturas.txt"), &lin);
+    // aberturas.csv no formato do Lab (lab/docs/VARREDURA_ABERTURAS.md, Lab 08:22): 1 linha por chamada (nivel=chamada) e 1 por
+    // reabertura (nivel=reabertura: todos os cliques das chamadas dela juntos), por taxa x config x carga; a chamada assentada vai
+    // como nivel=assentada. boot = id que so muda com reinicio real (pacote + uptime no inicio); abertura = id da reabertura dentro do
+    // boot, IGUAL para S1 e S2 (pareamento); p50/p99 por posto mais proximo sobre os cliques brutos; integro OK|FALHA.
+    let pac = le("/pacote.txt");
+    let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
+    let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
+    let cfgn = |m: usize| if m == 1 { "s2" } else { "s1n1" };
+    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us\n");
+    // direto_p50_us (coluna extra no fim, depois do formato do Lab): p50 do round trip direto da chamada; no nivel reabertura, a mediana
+    // dos diretos das chamadas dela
+    let linha = |csv: &mut String, hz: u32, m: usize, nivel: &str, c: f64, ab: &str, ch: &str, v: &[i64], int: bool, dir: Option<i64>| {
+        csv.push_str(&format!("{hz},{},{nivel},{c:.2},{boot},{ab},{ch},{},{},{},{},{}\n", cfgn(m), v.len(),
+            pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(int),
+            dir.filter(|&d| d > 0).map_or(String::from("N/A"), |d| d.to_string())));
+    };
+    for g in &regs {
+        let (nivel, ab, ch) = if g.assentado { ("assentada", String::from("as"), String::new()) } else { ("chamada", g.reab.to_string(), g.cham.to_string()) };
+        linha(&mut csv, g.hz, g.modo, nivel, g.carga, &ab, &ch, &g.p.cadeia, g.p.integro(), Some(g.p.direto_p50));
+    }
+    for &hz in &taxas {
+        for r in 1..=reab {
+            for m in 0..2 {
+                for &c in &[0.0, carga, carga2] {
+                    let gs: Vec<&RegAb> = regs.iter().filter(|g| g.hz == hz && !g.assentado && g.reab == r && g.modo == m && (g.carga - c).abs() < 0.01).collect();
+                    if gs.is_empty() {
+                        continue;
+                    }
+                    let v: Vec<i64> = gs.iter().flat_map(|g| g.p.cadeia.iter().copied()).collect();
+                    let ds: Vec<i64> = gs.iter().map(|g| g.p.direto_p50).filter(|&d| d > 0).collect();
+                    linha(&mut csv, hz, m, "reabertura", c, &r.to_string(), "", &v, gs.iter().all(|g| g.p.integro()), mediana(&ds));
+                }
+            }
+        }
+    }
+    let _ = grava(&format!("{dir}/aberturas.csv"), &csv);
+    let mut res = String::new();
+    res.push_str(&format!("varredura de aberturas: {} passos de dados de {} previstos; {} nao integros; {} s; semente {sem0}{}\n",
+        regs.len(), taxas.len() * (reab * cham * 4 + n2 * 2 + 6), regs.iter().filter(|g| !g.p.integro()).count(), (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" }));
+    res.push_str("pre-registro: unidade = CHAMADA (S1 e S2 pareados na mesma abertura); reabertura e boot registrados; nunca o clique\n");
+    for &hz in &taxas {
+        for &c in &[0.0, carga, carga2] {
+            let un = |m: usize| -> Vec<&RegAb> { regs.iter().filter(|g| g.hz == hz && !g.assentado && g.modo == m && (g.carga - c).abs() < 0.01).collect() };
+            let (s1, s2) = (un(0), un(1));
+            for (m, v) in [(0usize, &s1), (1, &s2)] {
+                let p99: Vec<i64> = v.iter().map(|g| g.p.p99).collect();
+                let p50: Vec<i64> = v.iter().map(|g| g.p.p50).collect();
+                let mut hist: Vec<(i64, usize)> = Vec::new();
+                for &x in &p99 {
+                    let pt = patamar(x);
+                    match hist.iter_mut().find(|h| h.0 == pt) {
+                        Some(h) => h.1 += 1,
+                        None => hist.push((pt, 1)),
+                    }
+                }
+                hist.sort();
+                // 2 niveis: chamadas da mesma reabertura com o mesmo patamar do p99
+                let mut iguais = 0;
+                let mut com_par = 0;
+                for r in 1..=reab {
+                    let pts: Vec<i64> = v.iter().filter(|g| g.reab == r).map(|g| patamar(g.p.p99)).collect();
+                    if pts.len() >= 2 {
+                        com_par += 1;
+                        if pts.iter().all(|&x| x == pts[0]) {
+                            iguais += 1;
+                        }
+                    }
+                }
+                let ass: Vec<String> = regs.iter().filter(|g| g.hz == hz && g.assentado && g.modo == m && (g.carga - c).abs() < 0.01).map(|g| format!("{}/{}", g.p.p50, g.p.p99)).collect();
+                res.push_str(&format!(
+                    "{} kHz carga {c:.2} {}: {} chamadas; p99 por chamada min/mediana/max {}/{}/{} us; p50 mediana {} us; patamares do p99 (us:chamadas) {}; mesma reabertura com o mesmo patamar {iguais} de {com_par}; assentada p50/p99 {}\n",
+                    hz / 1000, nome(m), v.len(), p99.iter().min().map_or(String::from("N/A"), |x| x.to_string()), mediana(&p99).map_or(String::from("N/A"), |x| x.to_string()),
+                    p99.iter().max().map_or(String::from("N/A"), |x| x.to_string()), mediana(&p50).map_or(String::from("N/A"), |x| x.to_string()),
+                    hist.iter().map(|h| format!("{}:{}", h.0, h.1)).collect::<Vec<_>>().join(" "), if ass.is_empty() { String::from("N/A") } else { ass.join(" ") }
+                ));
+            }
+            // pareado: S2 - S1 na MESMA chamada, em patamares do p99
+            let (mut menor, mut igual, mut maior) = (0, 0, 0);
+            let mut difs: Vec<i64> = Vec::new();
+            let mut ordem: Vec<i64> = Vec::new();
+            for a in &s1 {
+                if let Some(b) = s2.iter().find(|b| b.reab == a.reab && b.cham == a.cham) {
+                    let d = (patamar(b.p.p99) - patamar(a.p.p99)) / PATAMAR_US;
+                    difs.push(d * PATAMAR_US);
+                    if d < 0 { menor += 1 } else if d == 0 { igual += 1 } else { maior += 1 }
+                    // efeito da ordem: p50 do 2o do par - p50 do 1o
+                    let (pri, seg_): (&RegAb, &RegAb) = if a.pos == 0 { (*a, *b) } else { (*b, *a) };
+                    ordem.push(seg_.p.p50 - pri.p.p50);
+                }
+            }
+            res.push_str(&format!(
+                "{} kHz carga {c:.2} PAREADO (S2 - S1 na mesma chamada, p99 em patamares): S2 menor {menor}, igual {igual}, maior {maior}; diferenca mediana {} us; ordem (2o - 1o do par, p50) mediana {} us\n",
+                hz / 1000, mediana(&difs).map_or(String::from("N/A"), |x| x.to_string()), mediana(&ordem).map_or(String::from("N/A"), |x| x.to_string())
+            ));
+            let veredito = if menor + igual + maior == 0 { String::from("N/A (sem pares)") } else if menor > maior { String::from("S2 mais baixo") } else if maior > menor { String::from("S1 mais baixo") } else { String::from("empate") };
+            res.push_str(&format!("veredito {} kHz carga {c:.2} (unidade = chamada, sinal dos pares): {veredito} ({menor} a {maior}, {igual} empates)\n", hz / 1000));
+        }
+    }
+    let _ = grava(&format!("{dir}/resumo.txt"), &res);
+    let _ = grava(&format!("{dir}/relatorio.txt"), &format!("{nota}\n{res}"));
+    // historico fora do rodizio <sessao>.ant (gestora 08:07): resumo, relatorio e aberturas.txt em <historico>/p<NNNN> (de /pacote.txt)
+    if let Some(h) = historico {
+        let alvo = copia_historico(dir, &h, "", &["aberturas.txt", "aberturas.csv", "resumo.txt", "relatorio.txt"]);
+        ulib::passo(&format!("aberturas: historico em {alvo}"));
+    }
+    ulib::passo(&format!("aberturas: fim, {} passos, {} s", regs.len(), (ulib::uptime_ms() - t0) / 1000));
+}
+
 fn main() {
     let args = ulib::args();
     let mut it = args.split(' ').filter(|t| !t.is_empty());
@@ -844,6 +1184,10 @@ fn main() {
         dir = format!("/dados/autoconfig/r{k:03}");
     }
     let _ = ulib::fs::mkdir(&dir);
+    if args.split(' ').any(|t| t.starts_with("aberturas=")) {
+        varredura_aberturas(&dir, &args, simula_, rapido);
+        return;
+    }
     let mut ib = vec![0u8; 4096];
     let info0 = ulib::audio_info(&mut ib).to_string();
     let hz0 = info0.find("saida ativa a ").and_then(|i| info0[i + 14..].split_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0);
@@ -1379,6 +1723,11 @@ fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: 
         let _ = grava(&format!("{}/sugestao.cfg", c.dir), &cf);
     }
     println!("RESULTADO autoconf: {veredito}");
+    // `historico=<pasta>`: copia o resumo desta rodada para <pasta>/real_<taxa>_p<NNNN> (nada sobrescreve rodada anterior)
+    if let Some(h) = ulib::args().split(' ').find_map(|t| t.strip_prefix("historico=").map(String::from)) {
+        let alvo = copia_historico(&c.dir, &h, &format!("real_{}_", c.hz), &["resumo.txt", "relatorio.txt", "matriz.txt", "cenarios.csv", "patamares.txt", "sugestao.cfg"]);
+        ulib::passo(&format!("autoconf: historico em {alvo}"));
+    }
     ulib::passo(&format!("autoconf: {}", &veredito[..veredito.len().min(150)]));
 }
 
