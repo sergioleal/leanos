@@ -1,0 +1,17 @@
+# Navegador de IRs hospedado (so metadados) em ir.sergioleal.org. Passos (precisam do login do wrangler; o usuario roda ou autoriza):
+#   cd cloud\irsite; npx wrangler kv namespace create DADOS           (copie o "id" para abaixo)
+#   python build.py                                                    (gera src/ui.js a partir de tools/ir-browser)
+#   python ..\..\tools\ir-browser\export_meta.py                       (gera out\irsite\data.json, fora do git)
+#   npx wrangler kv key put data --path ..\..\out\irsite\data.json --binding DADOS --remote
+#   (gere o token com scripts: out\ir_token.txt, fora do git) ; Get-Content ..\..\out\ir_token.txt | npx wrangler secret put TOKEN
+#   npx wrangler deploy        (cria a rota/DNS de ir.sergioleal.org se a zona estiver na conta)
+name = "ir-site"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [{ pattern = "ir.sergioleal.org", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "DADOS"
+id = "COLOQUE_O_ID_DO_KV"
