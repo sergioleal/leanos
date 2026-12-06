@@ -49,6 +49,54 @@ Taxa sem veredito ou camada que FALHOU entra como tal, nunca como empate.
 - o controle S1 N=4mf usa a mesma rampa;
 - `patamares.txt` registra p50 e patamar de cada passo em todas as aberturas, para testar a hipótese "faixa da camada 3 estreita".
 
+## Referência provisória da Quantum (decisão do usuário, 2026-12-06 09:06, via gestora)
+
+**192 kHz, S2 (bloco variável), guarda 0 µs, carga de operação ≈ 115 µs/mf.** Vem do #0200: 114,95 µs/mf, p99 agrupado 1501 µs.
+Nas palavras do usuário, "vamos refinar no futuro".
+
+- **Não validada:**
+  - camada 3 FALHOU no #0200: as reservadas deram p50 1250..1500 fora da faixa, e p99 1625;
+  - camada 2 (outro boot) não foi medida;
+  - é 1 boot só.
+- **Uso:** é a linha de base nos comparativos e na varredura de aberturas. Não muda o plano de experimentos.
+
+## Melhor 48 kHz e degraus da cadeia (decisão do usuário, 2026-12-06 09:07: "NAM e depois IR com o melhor 48k")
+
+Dados do #0201 (colheita `os-pkgteste\out	estes61205-211941`, carga de operação 116,75 µs/mf). As duas configs ficaram
+íntegras e recuperam.
+
+| config | p50 por abertura (µs) | p99 por abertura (µs) | p99 agrupado | camada 3 |
+|---|---|---|---|---|
+| S2 g0 | 1875, 1874, 1874, 1750, 1750 | 2000, 1876, 1876, 1875, 1875 (mediana 1876) | 2000 | não medida (reservadas foram S1) |
+| S1 N=1mf g0 | 1875, 1999, 1875, 1875, 1875 | 2000, 2000, 1875, 2000, 2000 (mediana 2000) | 2000 | OK (6/6) |
+
+- **Pelo critério novo (latência primeiro, por patamar):** S2 g0 fica 1 patamar abaixo no p99 mediano por abertura e tem 2
+  aberturas 1 patamar abaixo no p50. O p99 agrupado empata em 2000 µs. O autoconf escolheu S1 pelo desempate, porque o critério
+  antigo usava só o agrupado.
+- **H-s2 (S2 g0 é a melhor a 48 kHz):**
+  - sustenta: a mediana por abertura;
+  - refutaria: reservadas de S2 em 2000 µs, ou o pareado S2−S1 com sinal ≥ 0;
+  - teste: as duas configs medidas em todo degrau, pareadas na mesma chamada (`bloco=ab ordem=alt`).
+- **Limite de hoje:** o S2 só liga com `cadeia=vazia|ganho` (`rig.rs`, `bloco_var`). Com plugins do pacote, só existe S1.
+
+Degraus a 48 kHz, só com blocos alinhados ao USB:
+
+| degrau | cadeia | config | bloco | o que falta |
+|---|---|---|---|---|
+| D0 | vazia | S1 e S2 pareados | S1 6 amostras; S2 variável | nada (existe) |
+| D1 | ganho | S1 e S2 pareados | idem | nada (`cadeia=ganho`) |
+| D2a/b | NAM A2 Lite / Full | S1 | 6 | `supports_block` do nam aceitar 6/12/24; autoconf com `cadeia=pacote` |
+| D2a/b S2 | NAM | S2 | variável | rig: S2 com cadeia do pacote, para plugins que aceitam bloco variável (o ABI já admite n ≤ max_block) |
+| D2c/D3 | IR, NAM+IR | S1 | 6 | IR aceitar bloco alinhado: cabeça direta ou anel (hoje só 16..128 potência de 2) |
+| D4 | gate+EQ | S1 | 6 | ver o `supports_block` dos dois |
+
+- **Custo do NAM:** ≈ 68 µs por bloco de 64, cerca de 1,06 µs por amostra. Proporcional, isso daria ≈ 6 µs por microquadro,
+  dentro de 125 µs.
+  - H-nam6: o custo fixo por chamada cabe. Refutaria: o `nambench` no Pi dar mais que 60 µs em bloco de 6.
+  - Teste: `nambench` (já imprime 6/12/24/48) no 1º pacote de NAM.
+- **Modelos:** `/rig/models` e `/rig/ir` vêm de `models\` fora do git, só no cartão local, nunca em pacote publicado. NAM só a
+  48 kHz.
+
 ## 0. Revisão de 2026-12-05 (direção do usuário, 11:47 e 11:50): recuperabilidade e cinco fronteiras
 
 **Por quê [medido, #0192]:**
