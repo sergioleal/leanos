@@ -1,0 +1,22 @@
+lops-rig 1
+name "plugins_custo_alt: alternativos"
+sample_rate 48000
+block 64
+
+# Mesmo id dos originais, modulos ALTERNATIVOS por caminho absoluto (/plugins/octavesp.plg e /plugins/tunerlite.plg);
+# o original no cartao (/plugins) nao e tocado. Boards com os mesmos nomes dos de rig_orig.txt (o comparativo casa pelo nome).
+module com.leanos.octave /plugins/octavesp.plg
+module com.leanos.tuner /plugins/tunerlite.plg
+
+board "plugin: octave -12 st"
+  plugin com.leanos.octave shift=-12 dry=0 wet=0
+end
+board "plugin: octave +12 st"
+  plugin com.leanos.octave shift=12 dry=0 wet=0
+end
+board "plugin: octave +7 st"
+  plugin com.leanos.octave shift=7 dry=-6 wet=-3
+end
+board "plugin: tuner ligado"
+  plugin com.leanos.tuner on=1
+end
