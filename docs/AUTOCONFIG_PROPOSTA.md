@@ -62,7 +62,7 @@ Nas palavras do usuário, "vamos refinar no futuro".
 
 ## Melhor 48 kHz e degraus da cadeia (decisão do usuário, 2026-12-06 09:07: "NAM e depois IR com o melhor 48k")
 
-Dados do #0201 (colheita `os-pkgteste\out	estes61205-211941`, carga de operação 116,75 µs/mf). As duas configs ficaram
+Dados do #0201 (colheita `os-pkgteste\out\testes\20261205-211941`, carga de operação 116,75 µs/mf). As duas configs ficaram
 íntegras e recuperam.
 
 | config | p50 por abertura (µs) | p99 por abertura (µs) | p99 agrupado | camada 3 |
