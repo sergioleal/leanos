@@ -56,7 +56,7 @@ Pedido: P0 do usuário, repassado pela gestora em 2026-12-06 17:58. Medir a cade
 
 ## Resultado do #0213 (colheita 20261206-195136, 48 kHz, Quantum no usb0 xhci0 porta 2)
 
-Conclusão: o menor bloco em que as 8 cadeias ficaram íntegras nas duas cargas é 24 quadros (500 µs). Em bloco 6, as 8 cadeias são íntegras sem carga extra, mas com mais 62,5 µs/mf o laço desmorona.
+Conclusão: com carga de 62,5 µs/mf, o menor bloco em que as 8 cadeias ficaram íntegras é 24 quadros (500 µs). Sem carga extra elas foram íntegras já no bloco 6 (com +877 µs de round trip) e no 12 (2 de 3), mas com mais 62,5 µs/mf o laço desmorona nesses blocos.
 
 - **`real_pareado` código 1:** defeito do teste, não do dado. A linha existe, mas começa no byte 18268 do `resumo.txt` (19578 B), e o `grep` do sh lê só 16384 B (TXTBUF em `sh.rs`). As conferências agora usam linhas dos primeiros 16 KB.
 - **28 passos não íntegros (de 184):**
@@ -76,11 +76,14 @@ Conclusão: o menor bloco em que as 8 cadeias ficaram íntegras nas duas cargas 
 
 - **H-b1:** refutada em parte. Sem carga, o D8b6 é íntegro, com +877 µs de round trip sobre o D0. Com mais 62,5 µs/mf, 0 de 4. No rig sim a média é 118,2 µs para um orçamento de 125 µs.
 - **H-b2:** não refutada. D0b48 − D0b6 = +750 µs, contra 875 previstos (resolução de 125 µs).
-- **H-b3:** sustentada, menor bloco íntegro = 24.
+- **H-b3:** não decidida pelo critério literal: com carga 0 o D8b12 foi íntegro (2 de 3), o que a refutaria. Só com carga de 62,5 µs/mf o menor bloco íntegro é 24 (Lab, report do #0213).
 - **H6:** 11 de 44 chamadas íntegras com aquecimento p50 acima de 3000 µs (pior 9375 µs, no D0b48).
 - **f18len (rig sim b6, N 20000, 2 execuções):** t1000 2,5 µs, t2000 3,4, t4000 8,7, t7067 18,0 µs de média.
-  - H-len: entre as faixas pré-registradas (nem 1,4 a 2,0, nem acima de 3).
-  - H-cache: sustenta. Acima de 2000 ms o custo cresce mais rápido que o tamanho; a extrapolação linear dava 5,2 e 8,0 µs.
+  - H-len e H-cache: não decididas (Lab, report do #0213).
+    - Inclinação de 4,8 ns/ms entre 1 e 2 s e de 14,1 ns/ms entre 2 e 4 s; sem joelho em ~1,3 s.
+    - F17 e F18-1000 ms têm os mesmos taps, mas a F17 deu 1,7 µs.
+    - No #0214 entram os cortes de 1500 e 3000 ms.
+    - Correção: antes eu tinha escrito que a H-cache sustentava.
 - **H-46 (nova):** há um travamento recorrente de 46 a 47 ms, inclusive no D0.
   - Sustenta: rig sim D8b24 pior 46134 µs; D8b12r04 máximo 46182,7 µs; D0b48r03 S2 p99 47003 µs; intervalo de 47159 µs do kernel no d8b12r03.
   - Refutaria: só aparecer com cadeias pesadas.
@@ -88,6 +91,10 @@ Conclusão: o menor bloco em que as 8 cadeias ficaram íntegras nas duas cargas 
 
 ## #0214: fronteira (sessão `fronteira`, plano `fronteira`)
 
+- **f18len no mesmo plano (gestora 20:12):** a f18 cortada em 1000, 1500, 2000, 3000 e 4000 ms, mais a inteira. `rig sim` b6, N 20000, 2 execuções, cerca de 1 min. As IRs ficam só no cartão local.
+- **H-46 (gestora 21:12):** repetir o `rig sim` D8 em bloco 24, N 20000, 2 execuções (`custo_d8_b24_1/2`).
+  - Sustenta: o pior de 46134 µs do #0213.
+  - Refutaria: as duas execuções sem bloco acima de 40 ms.
 - **Passo 1, `rig sim` em bloco 6 com 1, 2, 4, 6 e 8 cadeias**, N 20000. Pacotes `/testes/nam/{namir,dois,quatro,seis,oito}`. Mede quantas cadeias cabem em 125 µs.
 - **Passo 2, `autoconf degraus=D0,D4,D6,D8 blocos=6,12,24 chamadas=4`:** 48 chamadas, cerca de 65 min, limite 21600 s. O b48 (todo íntegro) e o D3 (já medido) ficam de fora.
 - **Correções:**

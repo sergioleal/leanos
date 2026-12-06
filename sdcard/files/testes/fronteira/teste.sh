@@ -4,8 +4,8 @@
 # 0 e 62,5 us/mf, toda chamada assentada e com ac=1. O b48 (todo integro no #0213) e o D3 (medido) ficam de fora. A 1a linha do
 # resumo conta as chamadas travadas (vivo_travou) e sem retorno no loopback. Conferencias so em linhas dos primeiros 16 KB do
 # arquivo (o grep do sh le 16 KB; foi o real_pareado do #0213). ~65 min. Modelo e IR de /rig (so cartao local).
-# Com `curto` (QEMU): rig sim N 300 e 1 rodada de D0/D4/D8 nos blocos 6 e 24, passos de 3 s.
-#passos 59
+# H-46: rig sim D8 em bloco 24 repetido 2x (o pior de 46134 us repete?). Com `curto` (QEMU): rig sim N 300 e 1 rodada de D0/D4/D8 nos blocos 6 e 24, passos de 3 s.
+#passos 61
 #passo_s 90
 tstart
 IRF=/rig/ir/cab.nbi
@@ -21,6 +21,8 @@ tinfo custo_dois_b6 "$(grep 'INFO dois: media' $1/sim_dois/resultado.txt)"
 tinfo custo_quatro_b6 "$(grep 'INFO quatro: media' $1/sim_quatro/resultado.txt)"
 tinfo custo_seis_b6 "$(grep 'INFO seis: media' $1/sim_seis/resultado.txt)"
 tinfo custo_oito_b6 "$(grep 'INFO oito: media' $1/sim_oito/resultado.txt)"
+# H-46 (Lab, gestora 21:12): o bloco de 46134 us do rig sim D8 em bloco 24 do #0213 repete? 2 execucoes, N 20000
+for r in 1 2 do tstep "H-46 rig sim D8 bloco 24 execucao $r" ; mkdir $1/sim_d8_b24_$r ; rig sim /testes/nam/oito n=$NS block=24 resultado=$1/sim_d8_b24_$r ; tinfo custo_d8_b24_$r "$(grep 'INFO oito: media' $1/sim_d8_b24_$r/resultado.txt)"
 test x$2 = xcurto && autoconf $1/real degraus=D0,D4,D8 blocos=6,24 chamadas=1 rapido=1 historico=/dados/testes/fronteira_hist
 test x$2 = xcurto || autoconf $1/real $2 $3 $4 $5 degraus=D0,D4,D6,D8 blocos=6,12,24 chamadas=4 historico=/dados/testes/fronteira_hist
 ck real_resumo "grep 'degraus da cadeia:' $1/real/resumo.txt"

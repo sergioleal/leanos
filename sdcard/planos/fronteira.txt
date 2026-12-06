@@ -2,5 +2,7 @@
 # Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot; o NAM so roda a 48 kHz).
 # fronteira: rig sim b6 com 1/2/4/6/8 cadeias NAM Full+IR + degraus D0/D4/D6/D8 x blocos 6/12/24, 4 rodadas, round trip com
 # assentar e ac=1 (~65 min; ate ~90 min com chamadas de 220 s; limite 21600 s = 4x de 90 min).
+# f18len (Lab, 20:12): f18 cortada 1/1,5/2/3/4 s + inteira, rig sim b6 (~1 min). fronteira tambem repete o rig sim D8 b24 (H-46).
 semente limite=60
+f18len limite=600
 fronteira limite=21600

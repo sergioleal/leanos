@@ -35,7 +35,14 @@ foreach ($p in 'dois', 'quatro', 'seis') { Copy-Item (Join-Path $files "testes\n
 $cab = Join-Path $root 'models\ir\cab.nbi'
 if (-not (Test-Path $cab)) { throw "falta a IR local cab.nbi (models\ir, fora do git)" }
 Copy-Item $cab (Join-Path $extra 'x_cab.nbi')
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "fronteira curto limite=2400`n")
+foreach ($n in 'irt1000', 'irt1500', 'irt2000', 'irt3000', 'irt4000', 'irf18') {
+    $nbi = Join-Path $root "models\ir\$n.nbi"
+    if (-not (Test-Path $nbi)) { throw "falta a IR local $n.nbi (models\ir, fora do git; player-tmp\f18len.py e f18.py)" }
+    Copy-Item $nbi (Join-Path $extra "$n.nbi")
+}
+Copy-Item (Join-Path $files 'testes\f18len\teste.sh') (Join-Path $extra 'x_f18len.sh')
+Copy-Item (Join-Path $files 'testes\f18len\pk\rig.txt') (Join-Path $extra 'x_f18pk.txt')
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "f18len curto limite=600`nfronteira curto limite=2400`n")
 $init = @'
 mkdir /plugins
 cp /nam.plg /plugins/nam.plg
@@ -53,6 +60,10 @@ mkdir /testes/nam/dois
 mkdir /testes/nam/quatro
 mkdir /testes/nam/seis
 mkdir /testes/fronteira
+mkdir /testes/f18len
+mkdir /testes/f18len/pk
+cp /x_f18len.sh /testes/f18len/teste.sh
+cp /x_f18pk.txt /testes/f18len/pk/rig.txt
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
 cp /x_resumo.sh /testes/resumo.sh
@@ -71,6 +82,7 @@ source /testes.sh
 date
 echo ==TELA-FIM==
 echo ==INICIO-RESULTADO==
+cat /dados/testes/f18len/resultado.txt
 grep gravacoes_dados /dados/testes/fronteira/sim_dois/resultado.txt
 grep gap_audio /dados/testes/fronteira/sim_dois/resultado.txt
 cat /dados/testes/fronteira/resultado.txt
@@ -129,6 +141,9 @@ if ($res -notmatch 'chamadas travadas \(vivo_travou\) \d+; assentar sem retorno 
 if ($res -notmatch 'D4b24 - D0 carga 0.00 S1 \(mesma rodada\)') { Write-Host '  FALTA  D4b24 - D0 (D0 do mesmo bloco)'; $bad++ }
 if ($res -notmatch '(?m)^INFO gravacoes_dados: \d+ gravacoes do rig; ultimas \(ms_desde_boot:duracao_ms:bytes\):( \d+:\d+:\d+)* \(agora \d+ ms\)') { Write-Host '  FALTA  INFO gravacoes_dados no resultado do rig (H-46)'; $bad++ }
 if ($res -notmatch '(?m)^INFO gap_audio: ') { Write-Host '  FALTA  INFO gap_audio no resultado do rig (H-46)'; $bad++ }
+if ($res -notmatch 'RESULTADO f18len (OK|FALHA|PARCIAL) \d+/\d+') { Write-Host '  FALTA  RESULTADO f18len'; $bad++ }
+foreach ($t in 1000, 1500, 2000, 3000, 4000, 7067) { foreach ($k in 1, 2) { if ($res -notmatch "(?m)^INFO custo_t${t}_${k}: INFO t${t}: media .*N 300") { Write-Host "  FALTA  custo da f18 cortada t$t execucao $k (rig sim, N 300)"; $bad++ } } }
+foreach ($k in 1, 2) { if ($res -notmatch "(?m)^INFO custo_d8_b24_${k}: INFO oito: media .*N 300") { Write-Host "  FALTA  H-46 rig sim D8 b24 execucao $k"; $bad++ } }
 if ($res -notmatch 'D8b24 carga 0.00 PAREADO') { Write-Host '  FALTA  linha D8b24 no resumo'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
