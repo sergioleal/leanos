@@ -201,3 +201,13 @@ O `BLOCK_BUDGET_US` deixa de ser constante e passa a ser função do bloco do pa
 - **`get_latency(instance) -> u32`** (amostras na taxa do plugin): hoje a latência é um campo estático do descritor (`PluginDesc.latency`, lops/src/lib.rs:126); o IR com buffer interno, o `resamp` (2 razões x 2 qualidades) e o octave espalhado têm latência que depende do bloco e dos parâmetros. O host soma as latências ao informar a latência total e ao alinhar o `dry` do octave.
 - **Blocos aceitos:** `supports_block` hoje devolve sim/não; a ABI v2 pode declarar uma lista (6, 12, 24, 48) ou "qualquer", para o host recusar na carga e não no meio do áudio. O NAM já aceita qualquer bloco (6, 12, 24 e 48 liberados nesta etapa); o IR declararia "potência de 2 >= 4" e usaria o buffer interno com latência declarada.
 - Compatibilidade: a v1 continua válida (latência do descritor); o host trata `get_latency` ausente como o campo estático.
+
+### 7.6 Provas das sessões a block=6 no QEMU (2026-12-06; só o encanamento e a forma, o QEMU não representa o Pi)
+
+- `carga_real_b6` (plano `carga_real_b6 limite=1800`, ~7 min no Pi): cadeia gate + NAM Full + eq + delay **sem IR** (o IR não aceita 6/12/24/48), `block=6`,
+  N = 6.000.000 chamadas; no QEMU (curto) passou 11/11. Os números do QEMU (média ~770–1140 µs por chamada) não valem para o Pi (TCG ≈ 4–6× mais lento).
+- `plugins_custo_alt_b6` (plano `plugins_custo_alt_b6 limite=300`): octave original × octavesp e tuner × tunerlite a `block=6`, N = 20.000 chamadas; passou no QEMU
+  (N 2.000). No QEMU o pior bloco do octavesp ficou em 7–12% do pior do original (160–382 µs contra 2.335–3.190 µs); dividindo por ~5 (hipótese de fator TCG→Pi)
+  dá ~30–76 µs, **na vizinhança da meta de ≤ ~50 µs**, mas o pior bloco do QEMU mistura a rajada com ruído do host (o tunerlite, de média 3,0 µs, mostrou pior 429 µs).
+  **Decide o Pi**: se o pior bloco do octavesp a 6 amostras passar de ~50 µs, o passo seguinte é reduzir `spread_max`/o custo por candidato (hipótese H1: o
+  pior bloco é a soma de `per` pontuações de candidatos num só bloco; refutaria: pior bloco que não cai ao reduzir `per`).

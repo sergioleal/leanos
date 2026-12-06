@@ -3,11 +3,13 @@
 # o resumo e a tela do runner. NAO representa o Pi 500 (TCG): o octave pode dar FALHA no criterio de 50% do orcamento, o que e esperado aqui.
 # Nao grava no cartao nem toca em out\sdroot: usa out\qemu-plgcustoalt\.
 #   .\scripts\qemu-plugins-custo-test.ps1 [-Seconds 600]
-param([int]$Seconds = 600)
+param([int]$Seconds = 600, [switch]$B6)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
-$work = Join-Path $root 'out\qemu-plgcustoalt'
+$work = Join-Path $root $(if ($B6) { 'out\qemu-plgcustoalt-b6' } else { 'out\qemu-plgcustoalt' })
+$ses = if ($B6) { 'plugins_custo_alt_b6' } else { 'plugins_custo_alt' }
+$nn = if ($B6) { 2000 } else { 6000 }
 New-Item -ItemType Directory -Force $work | Out-Null
 $extra = Join-Path $work 'extra'
 Remove-Item $extra -Recurse -Force -ErrorAction SilentlyContinue
@@ -27,7 +29,9 @@ Copy-Item (Join-Path $files 'testes\plugins_custo_alt\teste.sh') (Join-Path $ext
 Copy-Item (Join-Path $files 'testes\plugins_custo_alt\rig_orig.txt') (Join-Path $extra 'x_rig_orig.txt')
 Copy-Item (Join-Path $files 'testes\plugins_custo_alt\rig_alt.txt') (Join-Path $extra 'x_rig_alt.txt')
 foreach ($n in 'octave', 'tuner', 'octavesp', 'tunerlite') { Copy-Item (Join-Path $root "out\plugins\$n.plg") (Join-Path $extra "$n.plg") }
-[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "plugins_custo_alt limite=300`n")
+Copy-Item (Join-Path $files 'testes\plugins_custo_alt_b6\teste.sh') (Join-Path $extra 'x_pcb6.sh')
+$arg = if ($B6) { ' curto' } else { '' }
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "$ses$arg limite=300`n")
 $init = @'
 mkdir /plugins
 cp /octave.plg /plugins/octave.plg
@@ -36,6 +40,8 @@ cp /octavesp.plg /plugins/octavesp.plg
 cp /tunerlite.plg /plugins/tunerlite.plg
 mkdir /testes
 mkdir /testes/plugins_custo_alt
+mkdir /testes/plugins_custo_alt_b6
+cp /x_pcb6.sh /testes/plugins_custo_alt_b6/teste.sh
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
 cp /x_resumo.sh /testes/resumo.sh
@@ -51,11 +57,12 @@ source /testes.sh
 date
 echo ==TELA-FIM==
 echo ==INICIO-RESULTADO==
-cat /dados/testes/plugins_custo_alt/resultado.txt
+cat /dados/testes/$SES/resultado.txt
 echo ==RESUMO==
 cat /dados/testes/resumo.txt
 echo ==FIM-RESULTADO==
 '@
+$init = $init.Replace('$SES', $ses)
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 'sh' | Set-Content (Join-Path $extra 'autostart') -Encoding ASCII
 $env:LEANOS_SD_EXTRA = $extra
@@ -94,10 +101,10 @@ $res = $m.Groups[1].Value
 Set-Content (Join-Path $work 'resultado.txt') $res
 Write-Host $res
 $bad = 0
-if ($res -notmatch 'RESULTADO plugins_custo_alt (OK|FALHA) \d+/4') { Write-Host '  FALTA  1a linha RESULTADO plugins_custo_alt ... /4'; $bad++ }
-if (([regex]::Matches($res, '(?m)^INFO plugin: .*N 6000')).Count -ne 4) { Write-Host '  FALTA  4 linhas INFO por board com N 6000'; $bad++ }
+if ($res -notmatch "RESULTADO $ses (OK|FALHA) \d+/4") { Write-Host '  FALTA  1a linha RESULTADO plugins_custo_alt ... /4'; $bad++ }
+if (([regex]::Matches($res, "(?m)^INFO plugin: .*N $nn")).Count -ne 4) { Write-Host '  FALTA  4 linhas INFO por board com N esperado'; $bad++ }
 if (([regex]::Matches($res, '(?m)^INFO comparativo plugin: .*media original .* alternativo ')).Count -ne 4) { Write-Host '  FALTA  4 linhas INFO comparativo (original x alternativo)'; $bad++ }
-if ($res -notmatch '(?m)^INFO config: N 6000 blocos de 64 amostras, 48000 Hz, orcamento 1333 us') { Write-Host '  FALTA  INFO config'; $bad++ }
+if ($res -notmatch "(?m)^INFO config: N $nn blocos de (6|64) amostras") { Write-Host '  FALTA  INFO config'; $bad++ }
 if ($res -notmatch 'p99 ') { Write-Host '  FALTA  p99'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })

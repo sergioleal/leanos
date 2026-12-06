@@ -1,0 +1,12 @@
+lops-rig 1
+name "carga real: cadeia a 6 amostras"
+sample_rate 48000
+block 64
+
+# Como ../nam/rig.txt, SEM o IR (so aceita blocos potencia de 2 de 16 a 128): gate + NAM Full + eq + delay. Rodar com `block=6` (o teste.sh passa).
+board "cadeia: gate nam eq delay"
+  gate -60 6 1 50 100 -80
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  eq peak 800 3 1.0
+  plugin com.leanos.delay
+end
