@@ -1,4 +1,4 @@
-/* LOPS: Low-latency Optimized Plugin Standard, ABI versao 1.
+/* LOPS: Low-latency Optimized Plugin Standard, ABI versao 2 (a versao 1 continua valida: o host le so o prefixo da v1 quando abi == 1).
  * Cabecalho para plugins escritos em C/C++. Deve coincidir com lops/src/lib.rs (um teste confere
  * tamanhos e deslocamentos). Veja docs/LOPS.md.
  *
@@ -11,7 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define LOPS_ABI_VERSION 1u
+#define LOPS_ABI_VERSION 2u
+#define LOPS_ABI_V1 1u
 #define LOPS_MAX_BLOCK   256u
 
 #define LOPS_PARAM_STEPPED 1u /* parametro inteiro (liga/desliga, escolha em lista) */
@@ -45,7 +46,7 @@ typedef struct LopsAsset {
     const char *ext; /* sem ponto, ex.: "nbn" */
 } LopsAsset;
 
-/* (88 bytes) */
+/* (96 bytes na v2; os 88 primeiros sao a v1) */
 typedef struct LopsDesc {
     uint32_t abi;
     uint32_t version;
@@ -60,9 +61,12 @@ typedef struct LopsDesc {
     uint32_t block;   /* bloco exigido; 0 = qualquer ate LOPS_MAX_BLOCK */
     uint32_t latency; /* amostras */
     uint32_t flags;
+    /* ---- so na ABI v2 (o host le se abi >= 2) ---- */
+    uint32_t n_blocks;      /* 0 = nao declara (vale a regra da v1) */
+    const uint32_t *blocks; /* tamanhos de bloco aceitos na criacao; o host recusa os outros */
 } LopsDesc;
 
-/* (80 bytes) */
+/* (88 bytes na v2; os 80 primeiros sao a v1) */
 typedef struct LopsPlugin {
     uint32_t abi;
     const LopsDesc *desc;
@@ -74,6 +78,9 @@ typedef struct LopsPlugin {
     void (*reset)(void *inst);
     void (*process)(void *inst, const float *in, float *out, uint32_t n); /* in e out NAO se sobrepoem */
     size_t (*memory)(void *inst);
+    /* ---- so na ABI v2 (o host le se abi >= 2) ---- */
+    /* Latencia atual da instancia, em amostras da taxa do plugin; NULL = vale desc->latency. */
+    uint32_t (*get_latency)(void *inst);
 } LopsPlugin;
 
 /* Ponto de entrada do modulo (e_entry do ELF). */

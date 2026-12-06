@@ -768,3 +768,16 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
 pub fn has_errors(issues: &[Issue]) -> bool {
     issues.iter().any(|i| i.severity == Severity::Error)
 }
+
+/// Latencia declarada somada de uma cadeia de plugins (ABI v2 `get_latency` de cada instancia; v1: o campo do descritor). Cada estagio informa
+/// `(amostras, taxa em Hz)` (o `resamp` fala em amostras da taxa alta, os outros na taxa do board); os estagios internos do rig (eq, gate) nao
+/// tem latencia e entram como (0, taxa). Devolve (amostras na taxa do board, arredondadas para cima; microssegundos).
+pub fn chain_latency(stages: &[(u32, f32)], board_rate_hz: f32) -> (u32, f32) {
+    let us: f32 = stages.iter().map(|&(n, hz)| if hz > 0.0 { n as f32 * 1.0e6 / hz } else { 0.0 }).sum();
+    let x = us * board_rate_hz / 1.0e6 - 1.0e-3;
+    let mut samples = if x > 0.0 { x as u32 } else { 0 };
+    if (samples as f32) < x {
+        samples += 1;
+    }
+    (samples, us)
+}

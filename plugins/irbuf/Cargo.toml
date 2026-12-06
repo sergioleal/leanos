@@ -1,0 +1,29 @@
+[package]
+name = "plg-irbuf"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS de EXEMPLO da ABI v2: IR com buffer interno e latencia declarada"
+
+[workspace]
+
+[lib]
+name = "plg_irbuf"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-irbuf"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+nam = { path = "../../nam" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false

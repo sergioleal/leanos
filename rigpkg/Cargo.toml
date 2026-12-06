@@ -24,6 +24,7 @@ plg-octave = { path = "../plugins/octave" }
 plg-delay = { path = "../plugins/delay" }
 plg-tuner = { path = "../plugins/tuner" }
 plg-resamp = { path = "../plugins/resamp" }
+plg-irbuf = { path = "../plugins/irbuf" }
 plg-metronome = { path = "../plugins/metronome" }
 plg-meter = { path = "../plugins/meter" }
 plg-mute = { path = "../plugins/mute" }

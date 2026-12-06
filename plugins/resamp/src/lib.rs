@@ -310,6 +310,11 @@ impl Plugin for ResampPlugin {
         }
     }
 
+    /// ABI v2: latencia de ida e volta da configuracao atual (ratio, quality), em amostras da taxa alta (a do plugin). Bypass = 0.
+    fn latency(&self) -> u32 {
+        if self.bypass { 0 } else { self.atraso_amostras() as u32 }
+    }
+
     fn memory(&self) -> usize {
         core::mem::size_of::<Self>()
             + (self.dh.len() + self.ih.len()) * 4

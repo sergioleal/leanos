@@ -51,6 +51,11 @@ pub trait Plugin: Sized {
     fn memory(&self) -> usize {
         core::mem::size_of::<Self>()
     }
+
+    /// ABI v2: latencia atual desta instancia, em amostras na taxa do plugin. O padrao e a latencia estatica do descritor.
+    fn latency(&self) -> u32 {
+        Self::DESC.latency
+    }
 }
 
 unsafe extern "C" fn create<P: Plugin>(host: *const HostApi, sample_rate: f32, max_block: u32) -> *mut c_void {
@@ -96,6 +101,10 @@ unsafe extern "C" fn memory<P: Plugin>(inst: *mut c_void) -> usize {
     unsafe { (*(inst as *mut P)).memory() }
 }
 
+unsafe extern "C" fn get_latency<P: Plugin>(inst: *mut c_void) -> u32 {
+    unsafe { (*(inst as *mut P)).latency() }
+}
+
 /// A tabela C de um plugin Rust (usada por `export_plugin!`; tambem serve em testes).
 pub const fn table<P: Plugin>() -> PluginTable {
     PluginTable {
@@ -109,5 +118,49 @@ pub const fn table<P: Plugin>() -> PluginTable {
         reset: reset::<P>,
         process: process::<P>,
         memory: memory::<P>,
+        get_latency: Some(get_latency::<P>),
+    }
+}
+
+/// Adaptador de bloco para plugins que so processam blocos de tamanho fixo `B` (ex.: convolucao uniforme, FFT): acumula as amostras que chegam em
+/// chamadas de qualquer tamanho `n`, processa cada vez que junta `B` e devolve a saida atrasada por `B` amostras. **A latencia declarada
+/// (`latencia()`) e `B`** (o plugin a devolve em `Plugin::latency`). Sem alocar em `processa`.
+pub struct AdaptadorBloco<const B: usize> {
+    entrada: [f32; B],
+    saida: [f32; B],
+    pos: usize,
+}
+
+impl<const B: usize> Default for AdaptadorBloco<B> {
+    fn default() -> Self {
+        AdaptadorBloco { entrada: [0.0; B], saida: [0.0; B], pos: 0 }
+    }
+}
+
+impl<const B: usize> AdaptadorBloco<B> {
+    pub fn novo() -> Self {
+        Self::default()
+    }
+
+    /// Latencia introduzida, em amostras (= `B`).
+    pub const fn latencia(&self) -> u32 {
+        B as u32
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// `f(entrada, saida)` processa um bloco completo de `B` amostras. A saida de `n` amostras sai atrasada de `B`.
+    pub fn processa(&mut self, input: &[f32], output: &mut [f32], mut f: impl FnMut(&[f32; B], &mut [f32; B])) {
+        for (x, y) in input.iter().zip(output.iter_mut()) {
+            *y = self.saida[self.pos];
+            self.entrada[self.pos] = *x;
+            self.pos += 1;
+            if self.pos == B {
+                self.pos = 0;
+                f(&self.entrada, &mut self.saida);
+            }
+        }
     }
 }

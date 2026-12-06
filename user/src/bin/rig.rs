@@ -240,6 +240,8 @@ struct BoardRt {
     volume: Gain,
     a: Vec<f32>,
     b: Vec<f32>,
+    /// Latencia declarada somada dos plugins do board, em amostras (`Instance::latency`: ABI v2 dinamica, v1 do descritor), medida na montagem.
+    latency: u32,
 }
 
 impl BoardRt {
@@ -305,6 +307,7 @@ fn band_kind(k: EqKind) -> BandKind {
 /// Monta um board: cria os plugins, aplica parametros e entrega os arquivos (assets).
 fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, fbuf: &mut Vec<u8>) -> Result<BoardRt, String> {
     let mut stages = Vec::new();
+    let mut latency = 0u32;
     for st in &def.stages {
         match st {
             Stage::Eq(e) => stages.push(Rt::Eq(Eq::new(RATE, &[Band { kind: band_kind(e.kind), freq: e.freq, gain_db: e.gain_db, q: e.q }]))),
@@ -331,6 +334,7 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
                         inst.load_asset(i as u32, &fbuf[..n]).map_err(|e| format!("linha {}: {path}: o plugin recusou o arquivo ({e:?})", p.line))?;
                     }
                 }
+                latency += inst.latency();
                 stages.push(Rt::Plug(inst, m.desc.params.iter().map(|d| d.name.clone()).collect()));
             }
         }
@@ -344,6 +348,7 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
         volume: Gain::new(RATE, def.volume, 10.0),
         a: vec![0.0; blk()],
         b: vec![0.0; blk()],
+        latency,
     };
     b.reset();
     Ok(b)
@@ -608,6 +613,9 @@ FALHA pacote: {e}
             b.name,
             100.0 * worst / budget
         ));
+        let (lat_n, lat_us) = rigpkg::chain_latency(&[(b.latency, RATE)], RATE);
+        corpo.push_str(&format!("INFO latencia {}: declarada {lat_n} amostras na taxa do plugin ({lat_us:.1} us se essa taxa for {:.0} Hz; o resamp conta em amostras da taxa alta)
+", b.name, RATE));
         if !base_txt.is_empty() {
             let chave = format!("INFO {}: media ", b.name);
             match base_txt.lines().find(|l| l.starts_with(chave.as_str())) {

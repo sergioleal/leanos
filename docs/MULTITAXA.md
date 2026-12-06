@@ -201,6 +201,7 @@ O `BLOCK_BUDGET_US` deixa de ser constante e passa a ser função do bloco do pa
 - **`get_latency(instance) -> u32`** (amostras na taxa do plugin): hoje a latência é um campo estático do descritor (`PluginDesc.latency`, lops/src/lib.rs:126); o IR com buffer interno, o `resamp` (2 razões x 2 qualidades) e o octave espalhado têm latência que depende do bloco e dos parâmetros. O host soma as latências ao informar a latência total e ao alinhar o `dry` do octave.
 - **Blocos aceitos:** `supports_block` hoje devolve sim/não; a ABI v2 pode declarar uma lista (6, 12, 24, 48) ou "qualquer", para o host recusar na carga e não no meio do áudio. O NAM já aceita qualquer bloco (6, 12, 24 e 48 liberados nesta etapa); o IR declararia "potência de 2 >= 4" e usaria o buffer interno com latência declarada.
 - Compatibilidade: a v1 continua válida (latência do descritor); o host trata `get_latency` ausente como o campo estático.
+- **Implementado (2026-12-06, §9):** `lops` v2 (`get_latency`, `blocks`, v1 compatível), `Instance::latency`, `rigpkg::chain_latency` e a linha `INFO latencia` do `rig sim`; exemplos `resamp` (q0/q1/q2/bypass) e `irbuf` (IR com buffer interno).
 
 ### 7.6 Provas das sessões a block=6 no QEMU (2026-12-06; só o encanamento e a forma, o QEMU não representa o Pi)
 
@@ -341,3 +342,16 @@ No QEMU (só forma; TCG) a q2 custou 26,9 µs contra 57,6 µs da q1 (razão 0,47
 - QEMU (só a forma; TCG ≈ 4–6× mais lento que o Pi; N = 3000; média / p50 / pior em µs): 1 sala a 6 amostras 143,8 / 3,0 / 1464; 2 salas 464,9 / 8,4 / 2808; 8 salas 1716 / 22,7 / 11523.
   **Dado:** a 6 amostras a média é ~50× a mediana (143,8 contra 3,0 µs): quase todas as chamadas são baratas e o custo está concentrado em poucas. **H2 (sustentada pela forma, não confirmada):** são as FFT da fronteira de período do `LongConvolver`;
   **refutaria:** o Pi mostrar média ≈ mediana a 6 amostras. Os valores de pior bloco do QEMU incluem soluços do host de ~1 ms (o bypass também mostra), então não valem como estimativa do Pi.
+
+## 9. ABI v2 implementada (2026-12-06)
+
+Rascunho do §7.5 feito no `lops` (host e plugin), no `rigpkg`/`rig` e em dois plugins de exemplo; descrição binária em `docs/LOPS.md` (seção "ABI v2") e em `lops/include/lops.h`. **Não alterei `COST_LIMIT_US` nem o check do `rig.txt`** (decisão do usuário pendente).
+
+- **Compatibilidade v1 (testada):** um módulo v1 montado à mão com `PluginTableV1`/`PluginDescV1` (80 e 88 bytes, sem `get_latency`/`blocks`) carrega, processa e tem `latency()` = campo do descritor (11); `abi` = 0 ou 3 continua recusada. O layout é fixado por teste (v1: 88/80 bytes; v2: 96/88, `n_blocks` em 84, `blocks` em 88, `get_latency` em 80).
+- **Latência por instância:** `Instance::latency()`. `resamp`: 276/88/138/44 amostras (q1/q0 a 192/96 kHz, fase linear), **17 (192 kHz) e 7 (96 kHz) na q2**, 0 em bypass, acompanhando os parâmetros em tempo de execução.
+  `irbuf` (exemplo, bloco fixo de 16 por dentro, `AdaptadorBloco<16>`): **16 amostras (333 µs a 48 kHz) nos blocos 6/12/24, 0 nos múltiplos de 16** (16/32/48/64/128), a saída confere com a convolução direta (erro < 2e-4) deslocada pela latência declarada, e na sala o seco é atrasado igual.
+- **Lista de blocos:** o `irbuf` declara 6/12/16/24/32/48/64/128; 1/5/7/20/96/256 são recusados na criação (`BadBlock`).
+- **O rig soma:** `rigpkg::chain_latency(&[(amostras, taxa)], taxa_do_board)`; teste com uma cadeia mista: resamp q2 a 192 kHz (17 amostras = 88,5 µs) + `irbuf` bloco 6 (16 = 333,3 µs) + gate (0) + plugin v1 (11 = 229,2 µs) = **651,0 µs** (32 amostras a 48 kHz).
+  No `rig sim` cada board imprime `INFO latencia <board>: declarada N amostras na taxa do plugin (... us se essa taxa for 48000 Hz; o resamp conta em amostras da taxa alta)` (confirmado no QEMU com o `resamp_q2_pi`: 0/276/17/7 amostras).
+- **Pendente (decisão do usuário):** mudar o `COST_LIMIT_US` e o check do `rig.txt` para 6/12/24/48; o Player já usa o `Hib` (latência zero) no IR, o `irbuf` é só o exemplo da ABI com latência declarada.
+- Cuidado achado nos testes: `Module::from_table(&lops::table::<P>())` com a tabela **temporária** deixa o `Module` com ponteiro solto (basta para ler o descritor, não para `Instance::latency`/`process`); use `static T: PluginTable = lops::table::<P>();`.
