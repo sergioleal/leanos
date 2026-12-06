@@ -226,3 +226,90 @@ Arquivos > 2000 ms: 244; o maior tem 18000,0 ms (hipótese: gravações de sala/
 - Não há `.rar`/`.7z` na biblioteca. Os `.zip` foram abertos em memória (até 3 níveis de aninhamento); nenhum falhou.
 - Arquivos não-áudio (PDF, TXT, RTF de leia-me/manual/licença) foram apenas listados por nome; o conteúdo **não foi lido**, então a licença segue "não informada" onde não há arquivo indicado.
 - Os cabeçalhos WAV lidos não trazem fabricante; a origem é inferida só do nome da pasta.
+
+## 6. Deduplicação por conteúdo de áudio
+
+Método: SHA-256 do chunk `data` PCM (cabeçalho e metadados ignorados), lendo cada arquivo inteiro (inclusive dentro de zips, em memória; nada gravado). Dois arquivos são "o mesmo áudio" se têm o mesmo hash, mesmo em pacotes/zips diferentes. Ordem de referência: pacotes específicos primeiro, `Complete Impulse Response Pack` por último; a 1ª ocorrência nessa ordem é a "única" e as demais são "duplicatas de" ela (hipótese: a coletânea reúne cópias dos outros pacotes; refutaria: inverter a ordem de referência e ver se a tabela de origem se inverte).
+
+### 6.1 Totais
+
+| Item | Arquivos | % |
+|---|---:|---:|
+| Total lido | 21904 | 100,0 % |
+| Conteúdos únicos | 17426 | 79,6 % |
+| Duplicatas (mesmo áudio já visto) | 4478 | 20,4 % |
+
+Das 4478 duplicatas, 566 (12,6 %) repetem um arquivo do **mesmo pacote** e 3912 (87,4 %) de **outro pacote**. O maior grupo de cópias idênticas tem 6 arquivos.
+
+### 6.2 Por pacote
+
+"Únicos" = arquivos do pacote cujo áudio aparece pela 1ª vez nele; "duplicados" = os que repetem outro já visto; "cópias de" = pacote onde está o original (n).
+
+| Pacote | Arquivos | Únicos | Duplicados | % dup. | Cópias de (pacote: n) |
+|---|---:|---:|---:|---:|---|
+| Complete Impulse Response Pack | 11416 | 7976 | 3440 | 30,1 % | Mesa Boogie 4x12 (Gods Cab): 2169; Online Impulses: 387; (o próprio pacote): 305; celestion: 172; +17 pacotes |
+| BestPlugins Pack(1) | 236 | 0 | 236 | 100,0 % | 247 Cabinet IR Impulse Reponses: 235; BestPlugins Pack: 1 |
+| BestPlugins Pack | 236 | 1 | 235 | 99,6 % | 247 Cabinet IR Impulse Reponses: 235 |
+| 3Sigma Audio | 440 | 260 | 180 | 40,9 % | (o próprio pacote): 180 |
+| Amps IRs-20210715T164435Z-001 | 847 | 693 | 154 | 18,2 % | Acoustic Guitar: 134; 3Sigma Audio: 20 |
+| BStarA412 FREE IR PACK | 108 | 36 | 72 | 66,7 % | (o próprio pacote): 72 |
+| Online Impulses | 543 | 473 | 70 | 12,9 % | GuitarHacks Impulses: 57; CriticalCabs: 8; (o próprio pacote): 4; Mesa Stiletto 4x12 JSX KT77 Power Amp: 1 |
+| GuitarHacksImpulses | 54 | 0 | 54 | 100,0 % | GuitarHacks Impulses: 54 |
+| Gibson J200 Jumbo | 10 | 0 | 10 | 100,0 % | Acoustic Guitar: 10 |
+| Mesa Trad 4x12 V30 | 8 | 0 | 8 | 100,0 % | Mesa Boogie 4x12 V30: 8 |
+| Mesa Oversized 4x12 V30 | 6 | 0 | 6 | 100,0 % | Mesa Boogie OS 4x12 V30: 6 |
+| IR Pack JB | 11 | 5 | 6 | 54,5 % | 247 Cabinet IR Impulse Reponses: 6 |
+| Rosen Digital | 58 | 55 | 3 | 5,2 % | (o próprio pacote): 3 |
+| Orange | 12 | 10 | 2 | 16,7 % | IR Pack JB: 2 |
+| Ola Englund - Impulse Pack | 11 | 10 | 1 | 9,1 % | (o próprio pacote): 1 |
+| Joey Sturgis | 211 | 210 | 1 | 0,5 % | (o próprio pacote): 1 |
+| celestion | 3829 | 3829 | 0 | 0,0 % | - |
+| Vintage Microphones | 65 | 65 | 0 | 0,0 % | - |
+| Travis Mesa Impulses 2 | 6 | 6 | 0 | 0,0 % | - |
+| The Metal Factory Studios | 276 | 276 | 0 | 0,0 % | - |
+| RSHarsh Cab #Week 1-20180226T015608Z-001 | 5 | 5 | 0 | 0,0 % | - |
+| Peavey | 579 | 579 | 0 | 0,0 % | - |
+| Misc | 8 | 8 | 0 | 0,0 % | - |
+| Mesa Stiletto 4x12 V30 SM57 | 5 | 5 | 0 | 0,0 % | - |
+| Mesa Stiletto 4x12 JSX KT77 Power Amp | 23 | 23 | 0 | 0,0 % | - |
+| Mesa Nomad 55 | 19 | 19 | 0 | 0,0 % | - |
+| Mesa Boogie Studio 22 1x12 | 4 | 4 | 0 | 0,0 % | - |
+| Mesa Boogie OS 4x12 V30 | 11 | 11 | 0 | 0,0 % | - |
+| Mesa Boogie 4x12 V30 | 8 | 8 | 0 | 0,0 % | - |
+| Mesa Boogie 4x12 SM57 V30 (Brohymn) | 6 | 6 | 0 | 0,0 % | - |
+| Mesa Boogie 4x12 E906 | 12 | 12 | 0 | 0,0 % | - |
+| Mesa Boogie 4x12 (Gods Cab) | 2169 | 2169 | 0 | 0,0 % | - |
+| Mesa Boogie 412 (RECABINET) | 16 | 16 | 0 | 0,0 % | - |
+| Mesa Boogie 24 Impulses 4x12 | 23 | 23 | 0 | 0,0 % | - |
+| IR Guitarist Style Modern Sounds | 3 | 3 | 0 | 0,0 % | - |
+| GuitarHacks Impulses | 54 | 54 | 0 | 0,0 % | - |
+| Devil_s Lab | 71 | 71 | 0 | 0,0 % | - |
+| DSS3 Impulses (Mesa 4x12) | 100 | 100 | 0 | 0,0 % | - |
+| CriticalCabs | 8 | 8 | 0 | 0,0 % | - |
+| Burny Mesa OS 6505 HR | 17 | 17 | 0 | 0,0 % | - |
+| Acoustic Guitar | 134 | 134 | 0 | 0,0 % | - |
+| 247 Cabinet IR Impulse Reponses | 246 | 246 | 0 | 0,0 % | - |
+
+Pacotes mais copiados por outros (originais de cópias em outro pacote): Mesa Boogie 4x12 (Gods Cab) (2169), 247 Cabinet IR Impulse Reponses (476), Online Impulses (387), celestion (172), GuitarHacks Impulses (169), Acoustic Guitar (144).
+
+### 6.3 Distribuições só sobre os 17426 únicos
+
+| Taxa | Únicos | % |
+|---|---:|---:|
+| 44,1 kHz | 6683 | 38,4 % |
+| 48 kHz | 4564 | 26,2 % |
+| 88,2 kHz | 2551 | 14,6 % |
+| 96 kHz | 3628 | 20,8 % |
+| 176,4 kHz | 0 | 0,0 % |
+| 192 kHz | 0 | 0,0 % |
+
+Canais: mono 16403 (94,1 %), estéreo 1023 (5,9 %). Bits: int 24 bits: 16879, float 32 bits: 337, int 16 bits: 210.
+
+Duração: mínima 2,1 ms, mediana 82,1 ms, máxima 18000,0 ms; > 500 ms: 972 (5,6 %).
+
+Relevância para o loader de 48 kHz (só únicos): 12862 fora de 48 kHz exigiriam reamostragem (73,8 %); 3628 a 96 kHz; 4372 são 48 kHz, mono, 24 bits ou mais.
+
+### 6.4 Quase-duplicatas (mesmo áudio em taxa ou bits diferentes)
+
+**Não avaliado** (custo: exigiria reamostrar e comparar formas de onda). Hipótese de valor: pacotes como `celestion`, `Mesa Boogie 4x12 (Gods Cab)` e `3Sigma Audio` trazem o mesmo conjunto de IRs em 44,1/48/88,2/96 kHz (contagens iguais por taxa na seção 2), o que reduziria os "únicos" reais a ~1/4 nesses pacotes; refutaria: comparar o nome do arquivo e a duração entre as pastas de cada taxa.
+

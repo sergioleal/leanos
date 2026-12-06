@@ -5,7 +5,7 @@ Uso: python -I server.py --lib <pasta das IRs> [--port 8770] [--index out/ir_ind
 Lê WAV/AIFF/FLAC (inclusive dentro de .zip, em memória). Nunca grava na biblioteca.
 O índice (com caminhos locais) fica em out/ e não vai para o git.
 """
-import argparse, io, json, os, struct, sys, threading, time, zipfile
+import argparse, hashlib, io, json, os, struct, sys, threading, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -37,7 +37,7 @@ def parse(data, size):
                     if not fmt: return None, 'sem fmt'
                     tag, ch, sr, bits, ba = fmt
                     f = {1: 'int', 3: 'float'}.get(tag, 'tag%d' % tag)
-                    return dict(sr=sr, bits=bits, fmt=f, ch=ch, frames=dsz // ba if ba else 0), None
+                    return dict(sr=sr, bits=bits, fmt=f, ch=ch, frames=dsz // ba if ba else 0, _off=p + 8, _len=dsz), None
                 p += 8 + sz + (sz & 1)
             return None, 'sem chunk data'
         if data[:4] == b'FORM' and data[8:12] in (b'AIFF', b'AIFC'):
@@ -46,13 +46,13 @@ def parse(data, size):
                 cid = data[p:p + 4]; sz = struct.unpack('>I', data[p + 4:p + 8])[0]
                 if cid == b'COMM':
                     ch, fr, bits = struct.unpack('>HIH', data[p + 8:p + 16])
-                    return dict(sr=int(round(ext80(data[p + 16:p + 26]))), bits=bits, fmt='int', ch=ch, frames=fr), None
+                    return dict(sr=int(round(ext80(data[p + 16:p + 26]))), bits=bits, fmt='int', ch=ch, frames=fr, _off=0, _len=len(data)), None
                 p += 8 + sz + (sz & 1)
             return None, 'AIFF sem COMM'
         if data[:4] == b'fLaC' and len(data) >= 26:
             v = struct.unpack('>Q', data[18:26])[0]
             return dict(sr=(v >> 44) & 0xfffff, bits=((v >> 36) & 31) + 1, fmt='int', ch=((v >> 41) & 7) + 1,
-                        frames=v & ((1 << 36) - 1)), None
+                        frames=v & ((1 << 36) - 1), _off=0, _len=len(data)), None
         return None, 'cabeçalho não reconhecido'
     except Exception as e:
         return None, 'erro: %s' % e
@@ -67,7 +67,7 @@ class Indexer:
     def load(self):
         try:
             d = json.load(open(self.index_path, encoding='utf-8'))
-            if d.get('lib') == self.lib:
+            if d.get('lib') == self.lib and d['items'] and 'dup_of' in d['items'][0]:
                 self.items = d['items']; self.unread = d['unread']; self.built = d['built']; return True
         except Exception:
             pass
@@ -80,8 +80,11 @@ class Indexer:
         items = []; unread = []
 
         def add(pkg, src, rel, data, size):
-            r, err = parse(data, size)
+            r, err = parse(data, len(data))
             if r is None: unread.append(dict(pkg=pkg, rel=rel, err=err)); return
+            # hash do áudio PCM (chunk data), ignorando cabeçalho/metadados; AIFF/FLAC: arquivo inteiro
+            r['hash'] = hashlib.sha256(data[r['_off']:r['_off'] + r['_len']]).hexdigest()
+            del r['_off'], r['_len']
             r.update(pkg=pkg, rel=rel, size=size, src=src, ms=round(r['frames'] * 1000.0 / r['sr'], 3) if r['sr'] else 0)
             items.append(r)
 
@@ -91,8 +94,7 @@ class Indexer:
                 n = zi.filename; l = n.lower(); rel = prefix + n
                 if l.endswith(AUD):
                     try:
-                        with zf.open(zi) as f: data = f.read(262144)
-                        add(pkg, src + [n], rel, data, zi.file_size)
+                        add(pkg, src + [n], rel, zf.read(zi), zi.file_size)
                     except Exception as e:
                         unread.append(dict(pkg=pkg, rel=rel, err='zip: %s' % e))
                 elif l.endswith('.zip') and depth < 3:
@@ -110,13 +112,20 @@ class Indexer:
                     l = f.lower()
                     if l.endswith(AUD):
                         try:
-                            with open(full, 'rb') as fh: data = fh.read(262144)
-                            add(pkg, [rp], rp, data, os.path.getsize(full))
+                            with open(full, 'rb') as fh: data = fh.read()
+                            add(pkg, [rp], rp, data, len(data))
                         except Exception as e: unread.append(dict(pkg=pkg, rel=rp, err=str(e)))
                     elif l.endswith('.zip'):
                         try: scanzip(pkg, [rp], rp + '!/', zipfile.ZipFile(full), 0)
                         except Exception as e: unread.append(dict(pkg=pkg, rel=rp, err='zip: %s' % e))
-            for i, r in enumerate(items): r['id'] = i
+            # ordem estável; coletânea grande por último, para que a "original" seja o pacote específico
+            items.sort(key=lambda r: (r['pkg'] == 'Complete Impulse Response Pack', r['pkg'], r['rel']))
+            first = {}
+            for i, r in enumerate(items):
+                r['id'] = i
+                h = r['hash']
+                if h in first: r['dup_of'] = first[h]
+                else: first[h] = i; r['dup_of'] = -1
             built = time.strftime('%Y-%m-%d %H:%M:%S')
             os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
             json.dump(dict(lib=self.lib, built=built, items=items, unread=unread), open(self.index_path, 'w', encoding='utf-8'))
@@ -156,7 +165,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/':
             self.send(200, open(os.path.join(HERE, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
         elif u.path == '/api/index':
-            slim = [{k: v for k, v in r.items() if k != 'src'} for r in IX.items]
+            slim = [{k: v for k, v in r.items() if k not in ('src', 'hash')} for r in IX.items]
             self.send(200, json.dumps(dict(built=IX.built, busy=IX.busy, items=slim, unread=IX.unread)))
         elif u.path == '/api/status':
             self.send(200, json.dumps(dict(busy=IX.busy, built=IX.built, n=len(IX.items))))

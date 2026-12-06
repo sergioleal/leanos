@@ -22,6 +22,7 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <label>Pacote <select id="fpkg"><option value="">todos</option></select></label>
 <label>Busca <input id="q" size="22" placeholder="texto no caminho"></label>
 <label><input type="checkbox" id="ffav"> só favoritas</label>
+<label><input type="checkbox" id="fhide"> esconder duplicatas</label>
 </div>
 <div style="margin-top:6px">
 <span id="cnt"></span> &nbsp;
@@ -32,15 +33,15 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 </header>
 <table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table>
 <script>
-const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)']];
+const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)'],['dupkey','Único / duplicata de']];
 let ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
 const $=id=>document.getElementById(id);
 const key=r=>r.rel; // favorita identificada pelo caminho relativo
 async function load(){
   const d=await (await fetch('/api/index')).json();
   if(d.busy||!d.items.length){$('info').textContent=' indexando… aguarde';setTimeout(load,3000);return}
-  ALL=d.items;ALL.forEach(r=>{r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
-  $('info').textContent=' índice de '+d.built+' · não lidos: '+d.unread.length;
+  ALL=d.items;ALL.forEach(r=>{r.dupkey=r.dup_of<0?'':ALL[r.dup_of].pkg;r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
+  $('info').textContent=' únicos: '+ALL.filter(r=>r.dup_of<0).length+' · índice de '+d.built+' · não lidos: '+d.unread.length;
   fill('fsr',[...new Set(ALL.map(r=>r.sr))].sort((a,b)=>a-b));
   fill('fbits',[...new Set(ALL.map(r=>r.fmtbits))].sort());
   fill('fpkg',[...new Set(ALL.map(r=>r.pkg))].sort());
@@ -49,9 +50,9 @@ async function load(){
 function fill(id,vals){const s=$(id),v=s.value;s.length=1;vals.forEach(x=>s.add(new Option(x,x)));s.value=v}
 function apply(){
   const sr=$('fsr').value,ch=$('fch').value,b=$('fbits').value,p=$('fpkg').value,q=$('q').value.toLowerCase(),
-  mn=parseFloat($('dmin').value),mx=parseFloat($('dmax').value),fv=$('ffav').checked;
+  mn=parseFloat($('dmin').value),mx=parseFloat($('dmax').value),fv=$('ffav').checked,hd=$('fhide').checked;
   VIEW=ALL.filter(r=>(!sr||r.sr==sr)&&(!ch||r.ch==ch)&&(!b||r.fmtbits==b)&&(!p||r.pkg==p)&&(!q||r.rel.toLowerCase().includes(q))
-   &&(isNaN(mn)||r.ms>=mn)&&(isNaN(mx)||r.ms<=mx)&&(!fv||favs.has(key(r))));
+   &&(isNaN(mn)||r.ms>=mn)&&(isNaN(mx)||r.ms<=mx)&&(!fv||favs.has(key(r)))&&(!hd||r.dup_of<0));
   const k=sort.k,d=sort.d;
   VIEW.sort((x,y)=>{let a=k=='fav'?+favs.has(key(x)):x[k],c=k=='fav'?+favs.has(key(y)):y[k];return (a<c?-1:a>c?1:0)*d});
   $('cnt').textContent=VIEW.length+' de '+ALL.length+' IRs';
@@ -61,8 +62,8 @@ function render(){
   $('hd').innerHTML=COLS.map(([k,t])=>`<th data-k="${k}">${t}${sort.k==k?(sort.d>0?' ▲':' ▼'):''}</th>`).join('');
   document.querySelectorAll('#hd th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sort={k,d:sort.k==k?-sort.d:1};apply()});
   const rows=VIEW.slice(0,2000);
-  $('tb').innerHTML=rows.map(r=>`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td></tr>`).join('')
-   +(VIEW.length>2000?`<tr><td colspan=8>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
+  $('tb').innerHTML=rows.map(r=>`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td title="${r.dup_of<0?'':esc(ALL[r.dup_of].rel)}">${r.dup_of<0?'único':'dup de '+esc(r.dupkey)}</td></tr>`).join('')
+   +(VIEW.length>2000?`<tr><td colspan=9>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('tb').onclick=e=>{
@@ -88,8 +89,8 @@ async function play(){
   const g=ctx.createGain();g.gain.value=0.5;srcN.connect(g).connect(ctx.destination);srcN.start();
 }
 $('play').onclick=play;
-['fsr','fch','fbits','fpkg','ffav'].forEach(i=>$(i).onchange=apply);['q','dmin','dmax'].forEach(i=>$(i).oninput=apply);
-$('clr').onclick=()=>{['fsr','fch','fbits','fpkg','q','dmin','dmax'].forEach(i=>$(i).value='');$('ffav').checked=false;apply()};
+['fsr','fch','fbits','fpkg','ffav','fhide'].forEach(i=>$(i).onchange=apply);['q','dmin','dmax'].forEach(i=>$(i).oninput=apply);
+$('clr').onclick=()=>{['fsr','fch','fbits','fpkg','q','dmin','dmax'].forEach(i=>$(i).value='');$('ffav').checked=false;$('fhide').checked=false;apply()};
 $('reidx').onclick=async()=>{if(!confirm('Reindexar a biblioteca (alguns minutos)?'))return;await fetch('/api/reindex',{method:'POST'});$('info').textContent=' indexando…';ALL=[];VIEW=[];render();setTimeout(load,3000)};
 $('exp').onclick=()=>{const l=ALL.filter(r=>favs.has(key(r))).map(r=>'Fonts\\ir\\'+r.rel.replace(/\//g,'\\')+'\t'+r.sr+' Hz\t'+r.fmtbits+'\t'+r.ch+' ch\t'+r.ms.toFixed(1)+' ms\t'+r.size+' B');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([l.join('\n')+'\n'],{type:'text/plain'}));a.download='ir_favoritas.txt';a.click()};
