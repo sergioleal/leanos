@@ -987,6 +987,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     }
     let mut regs: Vec<RegDg> = Vec::new();
     let mut n = 0usize;
+    // progresso.txt (gestora 09:59): o que a tela mostra fica tambem em arquivo, regravado a cada passo (uptime, n/N, degrau, rodada)
+    let up = || { let t = ulib::uptime_ms() / 1000; format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60) };
+    let mut prog = String::new();
     for k in 1..=cham {
         // Fisher-Yates com o mesmo gerador (semente no log)
         let mut ordem: Vec<usize> = (0..nomes.len()).collect();
@@ -1001,6 +1004,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             let mut cargas = vec![0.0, carga];
             embaralha(&mut cargas, &mut rnd);
             let sub = format!("{dir}/{}r{k:02}", nomes[di].to_ascii_lowercase());
+            prog.push_str(&format!("{} degraus {n}/{total}: {} rodada {k}/{cham}, cargas {:?} us/mf, S1/S2 alternados, pasta {sub}
+", up(), nomes[di], cargas));
+            let _ = grava(&format!("{dir}/progresso.txt"), &prog);
             // so a 1a chamada assenta o fluxo; as outras herdam a abertura (o degrau muda, o fluxo nao)
             for (m, c, pos, p) in chamada_ab(dir, &sub, hz, &cargas, seg, false, n == 1, simula, &mut rnd, &mut nota, &fonte(nomes[di])) {
                 regs.push(RegDg { d: di, k, modo: m, carga: c, pos, p });
@@ -1080,6 +1086,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         ulib::passo(&format!("degraus: historico em {alvo}"));
     }
     ulib::passo(&format!("degraus: fim, {} passos, {} s", regs.len(), (ulib::uptime_ms() - t0) / 1000));
+    prog.push_str(&format!("{} degraus: fim, {} passos de dados, {} s
+", up(), regs.len(), (ulib::uptime_ms() - t0) / 1000));
+    let _ = grava(&format!("{dir}/progresso.txt"), &prog);
 }
 
 /// Historico por rodada fora do rodizio `<sessao>.ant` do um.sh (higiene de colheita, gestora/Lab 2026-12-06 08:07): copia os

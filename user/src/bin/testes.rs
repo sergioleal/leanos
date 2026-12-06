@@ -275,6 +275,14 @@ fn progresso_sig(dir: &str) -> u64 {
     h
 }
 
+/// Tempo esperado por passo da sessao: linha `#passo_s S` no cabecalho do roteiro (primeiros 2 KB); padrao 30 s, faixa 10..3600.
+fn passo_esperado_s(roteiro: &str) -> u64 {
+    let mut b = [0u8; 2048];
+    let n = ulib::read_file(roteiro, &mut b).unwrap_or(0);
+    let t = core::str::from_utf8(&b[..n]).unwrap_or("");
+    t.lines().find_map(|l| l.trim().strip_prefix("#passo_s ")?.trim().parse::<u64>().ok()).unwrap_or(30).clamp(10, 3600)
+}
+
 /// Roda UMA linha do plano. Devolve o veredito.
 fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
     let s = p.sessao;
@@ -315,6 +323,10 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
                 ulib::state::set_foreground(pid);
                 let fim = ulib::uptime_ms() + (p.limite + MARGEM_S) * 1000;
                 let (mut prox_sig, mut ult_sig, mut ult_prog, mut hb_min, mut hb_aberto) = (0u64, 0u64, ulib::uptime_ms(), 0u64, false);
+                // aviso na TELA so depois de 2x o tempo esperado por passo (`#passo_s S` no roteiro; padrao 30 s) e depois uma vez por
+                // faixa dobrada (nam 90 s: 3, 6, 12 min...), na mesma linha; o autorun.log segue registrando cada minuto (gestora 10:01)
+                let esperado_s = passo_esperado_s(roteiro.s());
+                let mut tela_limiar_s = 2 * esperado_s;
                 rc = loop {
                     if let Some(c) = ulib::util::try_wait(pid) {
                         break c;
@@ -335,17 +347,22 @@ fn roda_sessao(p: &Linha, n: usize, total: usize) -> Veredito {
                         ult_sig = sig;
                         ult_prog = agora_ms;
                         hb_min = 0;
+                        tela_limiar_s = 2 * esperado_s;
                         if hb_aberto {
                             println!();
                             hb_aberto = false;
                         }
                     } else {
                         let min = (agora_ms - ult_prog) / 60_000;
+                        let parado_s = (agora_ms - ult_prog) / 1000;
+                        if parado_s >= tela_limiar_s {
+                            tela_limiar_s *= 2;
+                            hb_aberto = true;
+                            ulib::print!("\r{} {}: sem progresso ha {} min (esperado ~{} s por passo)          ", hms().s(), s, min.max(1), esperado_s);
+                        }
                         if min >= 1 && min > hb_min {
                             hb_min = min;
-                            hb_aberto = true;
-                            ulib::print!("\r{} {}: sem progresso ha {} min          ", hms().s(), s, min);
-                            log(fmt!(160, "{}: sem progresso ha {} min (nenhum arquivo novo na pasta, contador de passos parado)", s, min).s());
+                            log(fmt!(200, "{}/{} {}: sem progresso ha {} min, uptime {}, passo {} (nenhum arquivo novo na pasta, contador de passos parado)", n, total, s, min, hms().s(), ulib::quiet_get()).s());
                         }
                     }
                 }

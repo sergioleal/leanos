@@ -67,6 +67,8 @@ echo ==INICIO-RESULTADO==
 cat /dados/testes/oito/resultado.txt
 echo ==REAL==
 cat /dados/testes/oito/real/resumo.txt
+echo ==PROGRESSO==
+cat /dados/testes/oito/real/progresso.txt
 echo ==FIM-RESULTADO==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
@@ -111,6 +113,7 @@ if ($res -notmatch 'RESULTADO oito (OK|FALHA|PARCIAL) \d+/\d+') { Write-Host '  
 if ($res -match '(?m)^FALHA (pacote_oito|real_)') { Write-Host '  ha FALHA de pacote/real'; $bad++ }
 if ($res -notmatch '(?m)^INFO custo_oito_b6: .*INFO oito: media .*N 300') { Write-Host '  FALTA  custo conjunto das 8 cadeias (rig sim, N 300)'; $bad++ }
 if ($res -notmatch '(?m)^INFO custo_d3_b6: .*INFO nam full \+ ir: media .*p50 .*N 300') { Write-Host '  FALTA  custo de 1 cadeia D3 em bloco 6 (rig sim, N 300)'; $bad++ }
+if ($res -notmatch '(?m)^\d\d:\d\d:\d\d degraus 3/3: D\S+ rodada 1/1, cargas') { Write-Host '  FALTA  progresso.txt com uptime e n/N'; $bad++ }
 if ($res -notmatch 'D8 carga 0.00 PAREADO') { Write-Host '  FALTA  linha D8 no resumo'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })

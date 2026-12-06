@@ -3,6 +3,7 @@
 # S1 N=1mf e S2 PAREADOS, guarda 0, cargas 0 e 62,5 us/mf (~60 min). Unidade = chamada. Modelo e IR de /rig (so cartao local).
 # Com `curto` (QEMU): 1 rodada, passos de 3 s (nada disso decide).
 #passos 63
+#passo_s 90
 tstart
 mkdir /testes/nam/lite/models
 mkdir /testes/nam/full/models

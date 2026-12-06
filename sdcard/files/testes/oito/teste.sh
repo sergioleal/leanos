@@ -4,6 +4,7 @@
 # (~25 min): round trip com a cadeia completa e com as oito. Unidade = chamada. Modelo e IR de /rig (so cartao local).
 # Com `curto` (QEMU): 1 rodada, passos de 3 s, rig sim N 300.
 #passos 28
+#passo_s 90
 tstart
 mkdir /testes/nam/namir/models
 mkdir /testes/nam/namir/ir
