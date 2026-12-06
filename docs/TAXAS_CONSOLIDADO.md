@@ -1988,3 +1988,109 @@ O P99,9 líquido é o custo da cadeia por bloco medido dentro do laço menos o D
 - **H5 (nas células com IR o S2, bloco variável, nunca é mais lento que o S1, bloco fixo, e na mediana fica 1 patamar abaixo):** sustenta: S2 − S1 p50 mediana -124 µs, IC 95 % [-125; -124] µs, S2 ≤ S1 em 51 de 51 pares (diferença de −1 µs em F01 e F14, que ficam em D0 nos dois) (|efeito| 1 µs abaixo de 125 µs: pela regra pré-declarada, "separa < 1 patamar", porque o round trip é quantizado em ~125 µs); refutaria: IC incluir 0 ou pares positivos (nenhum par positivo); ressalva: no D0 o p50 não mostra o efeito (S1 1750 µs, S2 1749 µs) mas o p99 sim (−125 µs, do `resumo.txt`); causa não identificada; teste: mais rodadas por célula e S1/S2 do D0 com a mesma carga alternada.
 
 Dados: `docs/resultados_quantum.json`, chave `irf_0210` (aditiva).
+
+## #0212: plano irf (F07–F11, F15–F18): balão F18, repetição das IRs de 48/96 kHz e relógio do Pi (colheita 20261206-175156; só dado medido no LeanOS)
+
+Colheita `20261206-175156` (datada; `ultimo` nunca): 2026-12-06 19:02:09 | pacote #0212 | sessoes: semente ir_formatos. Comparada com a colheita `20261206-171541` (#0210). Só 48/96/192 kHz. Todo número tem unidade, N e configuração; `percentil_def`: posto mais próximo, ceil(n·p) (docs/PERCENTIS.md). Medido (Pi) separado de hipótese.
+
+### Higiene da colheita
+
+- pacote da colheita: #0212; sessões do plano com o mesmo pacote em `quando.txt`: 2 de 2.
+- `autoconf/real` (fora do pacote #0212): 322 de 372 arquivos com SHA-256 igual ao de colheita anterior (20261206-171541); são restos do cartão, **não entram** nesta análise.
+- `irf_hist/p0212/degraus.csv` idêntico de `ir_formatos/real/degraus.csv` (usado aqui).
+- restos de pacotes anteriores nesta colheita (fora do pacote #0212, **não entram**): `nam` (#0206), `oito` (#0208), `nam_hist` (sem quando.txt), `oito_hist` (sem quando.txt).
+- `semente`: RESULTADO semente OK 4/4; `ir_formatos`: RESULTADO ir_formatos OK 3/3; `degraus.csv`: 64 passos de dados; avisos de leitura: 0; `lat_decl_am` no csv: [0.0]; cliques por passo íntegro: [72].
+
+### Conclusão (dado medido; causa é hipótese)
+
+- **F18 (192 kHz int16 estéreo, 7067 ms, só `rig sim` bloco 6, N 20000):** média 18.6 µs, p50 0.2 µs, p99,9 68.3 µs, pior 93.3 µs (75 % de 125 µs); **não estoura o bloco** (0 blocos acima de 100 %, 217 acima de 50 %). Custo 11–14× o das IRs de ≤ 1000 ms (média 1,3–1,7 µs): não é linear no comprimento.
+- **Repetição (7 IRs de 48/96 kHz, #0210 × #0212):** passos íntegros 55/56 no #0210 e 55/56 no #0212; custo por IR no `rig sim` difere até 0.1 µs na média e 0.2 µs no p99,9 entre as duas execuções; D0 p50 1750/1750 µs (S1).
+- **Relógio do Pi:** o horário gravado no Pi parte do carimbo da imagem (primeira linha 2026-12-06 19:02:04; imagem 2026-12-06 16:02 no PC, diferença 3.00 h); só durações valem. O `vigia` avisou "sem progresso" 21 vezes em plano que avançava (ver seção).
+
+### (1) Custo por IR no `rig sim` (48 kHz, bloco 6, N=20000 blocos; orçamento 125 µs), F18 contra as demais
+
+| IR | formato | comprimento (ms) | média (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) | blocos > 50 % | blocos > 100 % | latência declarada (amostras) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| F07 | 48 kHz i16 mono | 53 | 1.3 | 0.2 | 18.6 | 18.7 | 19.9 | 16 | 0 | 0 | 0 |
+| F08 | 48 kHz i16 est | 249 | 1.5 | 0.2 | 19.1 | 19.2 | 21.3 | 17 | 0 | 0 | 0 |
+| F09 | 48 kHz i24 mono | n/d | 1.4 | 0.2 | 18.7 | 18.7 | 20.4 | 16 | 0 | 0 | 0 |
+| F10 | 48 kHz i24 est | n/d | 1.3 | 0.2 | 18.5 | 18.5 | 19.8 | 16 | 0 | 0 | 0 |
+| F11 | 48 kHz f32 mono | 105 | 1.3 | 0.2 | 18.7 | 18.7 | 20.0 | 16 | 0 | 0 | 0 |
+| F15 | 96 kHz i24 mono | n/d | 1.4 | 0.2 | 18.6 | 18.6 | 19.9 | 16 | 0 | 0 | 0 |
+| F16 | 96 kHz i24 est | n/d | 1.3 | 0.2 | 18.4 | 18.5 | 19.9 | 16 | 0 | 0 | 0 |
+| F17 | 96 kHz f32 mono | 1000 | 1.7 | 0.2 | 19.6 | 19.6 | 22.2 | 18 | 0 | 0 | 0 |
+| F18 | 192 kHz i16 est (balao tunel) | 7067 | 18.6 | 0.2 | 62.7 | 68.3 | 93.3 | 75 | 217 | 0 | 0 |
+
+F18 **não roda nos degraus** (só `rig sim`): sem round trip. O `rig sim` não devolve áudio nem lê o conteúdo do arquivo.
+
+Extrapolação do ajuste linear da média contra o comprimento nas IRs ≤ 1000 ms (4 células; calculado): 0.41 µs por 1000 ms → 4.2 µs previstos a 7067 ms; medido 18.6 µs.
+
+### (2) Reprodutibilidade #0210 × #0212 (IRs de 48/96 kHz; duas execuções, N 20000 blocos por IR em cada)
+
+Custo por IR no `rig sim` (bloco 6):
+
+| IR | média #0210 / #0212 (µs) | p50 (µs) | p99,9 #0210 / #0212 (µs) | pior #0210 / #0212 (µs) | Δ p99,9 (µs) | Δ pior (µs) |
+|---|---|---|---|---|---|---|
+| F07 | 1.3 / 1.3 | 0.2 / 0.2 | 18.6 / 18.7 | 18.7 / 19.9 | +0.1 | +1.2 |
+| F08 | 1.5 / 1.5 | 0.2 / 0.2 | 19.0 / 19.2 | 20.3 / 21.3 | +0.2 | +1.0 |
+| F09 | 1.4 / 1.4 | 0.2 / 0.2 | 18.6 / 18.7 | 19.9 / 20.4 | +0.1 | +0.5 |
+| F10 | 1.3 / 1.3 | 0.2 / 0.2 | 18.4 / 18.5 | 19.7 / 19.8 | +0.1 | +0.1 |
+| F11 | 1.3 / 1.3 | 0.2 / 0.2 | 18.8 / 18.7 | 18.8 / 20.0 | -0.1 | +1.2 |
+| F15 | 1.4 / 1.4 | 0.2 / 0.2 | 18.7 / 18.6 | 20.0 / 19.9 | -0.1 | -0.1 |
+| F16 | 1.3 / 1.3 | 0.2 / 0.2 | 18.5 / 18.5 | 18.8 / 19.9 | +0.0 | +1.1 |
+| F17 | 1.6 / 1.7 | 0.2 / 0.2 | 19.4 / 19.6 | 21.9 / 22.2 | +0.2 | +0.3 |
+
+Round trip (p50 por chamada íntegra, mediana; µs; S1 bloco fixo, S2 bloco variável; carga 0 e 62,5 µs/mf). Cada pacote tem 2 rodadas × 2 cargas por célula:
+
+| célula | íntegros #0210 | íntegros #0212 | S1 p50 c0 #0210 / #0212 | S2 p50 c0 #0210 / #0212 | S1 p50 c62,5 #0210 / #0212 | S2 p50 c62,5 #0210 / #0212 | maior \|Δ\| entre pacotes (µs) |
+|---|---|---|---|---|---|---|---|
+| D0 | 8/8 | 8/8 | 1750 / 1750 | 1749 / 1749 | 1750 / 1750 | 1749 / 1625 | 124 |
+| F07 | 8/8 | 8/8 | 1874 / 1812 | 1750 / 1750 | 1874 / 1812 | 1812 / 1750 | 62 |
+| F08 | 8/8 | 8/8 | 1875 / 1812 | 1812 / 1688 | 1875 / 1812 | 1750 / 1687 | 124 |
+| F09 | 8/8 | 8/8 | 1875 / 3937 | 1750 / 1750 | 1875 / 1874 | 1750 / 1749 | 2062 |
+| F10 | 8/8 | 8/8 | 1750 / 1750 | 1687 / 1687 | 1750 / 1750 | 1687 / 1687 | 0 |
+| F11 | 8/8 | 8/8 | 1750 / 1749 | 1687 / 1624 | 1750 / 1750 | 1687 / 1625 | 62 |
+| F15 | 8/8 | 7/8 | 1812 / 1812 | 1687 / 1750 | 1812 / 1812 | 1688 / 1874 | 186 |
+| F16 | 7/8 | 8/8 | 1812 / 1812 | 1749 / 1750 | 1874 / 1812 | 1750 / 1750 | 62 |
+
+Passos íntegros nas 7 células de IR: #0210 55/56, #0212 55/56. Diferença do p50 por célula, config e carga (32 pares #0212 − #0210; calculado): mediana -0 µs, extremos -124 e 2062 µs; 2 de 32 com |Δ| ≥ 125 µs (1 patamar).
+- S2 − S1 pareado na mesma chamada, p50, #0210 (só as 7 IRs): N 27 pares, mediana -125 µs, extremos -125 e -1 µs, 0 pares positivos.
+- S2 − S1 pareado na mesma chamada, p50, #0212: N 27 pares, mediana -124 µs, extremos -4250 e -1 µs, 0 pares positivos.
+
+Passos não íntegros nas 7 células: #0210 1; #0212 1. Causas no `relatorio.txt` do #0212: F16 `varre_piso_achado` 1. Atenção: FALHA no nível da rodada (`varre_piso_achado`, no passo de aquecimento) não implica passo de dados não íntegro.
+
+#### Excursões de round trip (p50 acima de 3000 µs)
+
+| pacote | passos de aquecimento (5 s, fora do `degraus.csv`) com p50 > 3000 µs | desses, com 0 reinícios do `assentar` | células de dados com chamada > 3000 µs (p50 máximo, µs) |
+|---|---|---|---|
+| #0210 | 13 de 34 | 7 | F02 s1n1 c0: 3375; F02 s1n1 c62.5: 3375; F02 s2 c0: 3250; F02 s2 c62.5: 3374 |
+| #0212 | 11 de 16 | 6 | F09 s1n1 c0: 6000 |
+
+O aquecimento é descartado da análise. No #0212 há um passo de dados **íntegro** com p50 6000 µs (F09 S1, carga 0, rodada 2; as outras chamadas da célula ficam em 1750–1876 µs); a mediana por célula e o pareado por chamada o isolam, mas ele puxa o extremo do S2 − S1 (−4250 µs). No #0210 a célula F02 tem +1500 µs em todas as chamadas (44,1 kHz, fora do escopo).
+
+### (3) Relógio e uptime do início (autorun.log, quando.txt, progresso.txt)
+
+| item | valor (dado) |
+|---|---|
+| primeira linha do autorun.log (relógio do Pi) | 2026-12-06 19:02:04 |
+| carimbo da imagem (`os/historico/pacotes`, hora do PC) | commit 51c4746, 2026-12-06 16:02 |
+| Pi − imagem | 10804 s (3.00 h) |
+| sessão `semente`: início → fim (relógio do Pi) | 2026-12-06 19:02:10 → 2026-12-06 19:02:11 |
+| sessão `ir_formatos`: início → fim (relógio do Pi) | 2026-12-06 19:02:11 → 2026-12-06 19:23:22 |
+| boot estimado = hora do aviso − uptime citado (21 avisos) | 2026-12-06 19:01:57 (dispersão 0 s) |
+| uptime no 1º passo dos degraus / no fim | 21 s / 1285 s (`degraus: fim, 16 passos, 1263 s`) |
+| avisos "sem progresso" no autorun.log | 21 (todos citando o passo [2]); `progresso.txt` tem 17 linhas (16 passos avançando) |
+| mesmo no #0210 | primeira linha 2026-12-06 17:52:56; imagem 2026-12-06 14:53; Pi − imagem 3.00 h; 44 avisos "sem progresso" |
+
+`quando.txt` de cada sessão registra o instante do **fim** da sessão (semente 19:02:11 = fim da semente de 1 s; ir_formatos 19:23:22 = fim dos ~21 min), não o início.
+
+### Hipóteses (interpretação, não dado)
+
+- **H1 (H-len: o custo segue o comprimento da IR):** sustenta: média 18.6 µs a 7067 ms contra 1,3–1,7 µs até 1000 ms (a ordem é a esperada); refutaria: média de F18 dentro da faixa das IRs curtas; medido: sustenta na direção, mas **não linear** (o ajuste linear das IRs curtas prevê 4.2 µs; medido 18.6 µs). Leitura candidata: a convolução particionada muda de regime em IRs longas (mais partições por bloco ou um nível extra), ou a taxa de 192 kHz do arquivo pesa; teste: F18 truncada a 1000 ms (separa comprimento de taxa e formato) e uma IR de 3–4 s a 48 kHz.
+- **H2 (H-balão: F18 é uma resposta ao impulso de um estouro de balão, não uma varredura):** o dado desta colheita não decide (o `rig sim` mede custo, não lê o conteúdo; o mapa só traz o rótulo `balao tunel`); sustenta: energia concentrada no início da resposta e decaimento exponencial; refutaria: espectro plano e envelope longo e uniforme, típico de varredura; teste: ler `irf18.nbi` no PC e olhar envelope e espectro (só leitura).
+- **H3 (o resultado do #0210 se reproduz nas IRs de 48/96 kHz):** sustenta: custo por IR com p99,9 e média iguais dentro do passo de leitura (0,1 µs na média), passos íntegros e Δ de round trip na mesma faixa; refutaria: |Δ| ≥ 125 µs em células ou queda de integridade; teste: a tabela da seção (2) e uma terceira execução; ressalva: 2 execuções, mesma placa e mesmo cartão (sem independência de hardware).
+- **H4 (o relógio do Pi parte do carimbo da imagem em UTC e não tem fonte de hora real):** sustenta: primeira linha do autorun.log = carimbo da imagem + 3 h (fuso do PC −03:00; o carimbo da imagem só tem minuto, então ±1 min) nos dois pacotes (#0210: 17:52:56 contra 14:53; #0212: 19:02:04 contra 16:02); refutaria: diferença que não seja o fuso, ou hora do Pi coerente com o PC; teste: comparar um carimbo do PC no momento de ligar e olhar o relógio no log do primeiro boot de uma imagem montada a outra hora. Consequência: horários do Pi (`quando.txt`, autorun.log) servem para duração e ordem, não para hora do dia.
+- **H5 (o `vigia` de progresso olha só a pasta de topo da sessão):** sustenta: 21 avisos "sem progresso" citando sempre o passo [2] enquanto `progresso.txt` avançava 16 passos (a cada ~76 s) e o `degraus.csv` ficou completo; refutaria: avisos só quando o plano de fato parou; teste: o vigia olhar `real/` e `progresso.txt`, ou um passo parado de propósito. É erro de aviso, não de dado: o resultado não depende dele.
+- **H6 (o round trip tem excursões de milissegundos que não dependem do reinício do `assentar`):** sustenta: aquecimento acima de 3000 µs em boa parte das rodadas dos dois pacotes, inclusive com 0 reinícios, e um passo de dados com 6000 µs; refutaria: excursões só em rodadas com reinício, ou nenhuma em passo de dados em novas colheitas; teste: registrar o p50 do aquecimento no `degraus.csv` e repetir a célula F09 com mais rodadas. Causa: nenhuma sustentada.
+
+Dados: `docs/resultados_quantum.json`, chave `irf_0212` (aditiva).

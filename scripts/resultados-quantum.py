@@ -577,9 +577,9 @@ def pacote_0210(base, pacote, commit, data):
     rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
     res = rd("ir_formatos/resultado.txt")
     mapa = {}
-    for m in re.finditer(r"^INFO mapa_(f\d+): ([\d,]+)k (\w+) (mono|est)(?: (\d+) ms)?\s*$", res, re.M):
+    for m in re.finditer(r"^INFO mapa_(f\d+): ([\d,]+)k (\w+) (mono|est)(?: (\d+) ms)?(?: ([a-z ]+))?\s*$", res, re.M):
         mapa[m[1].upper()] = {"taxa_arquivo_khz": m[2], "formato": m[3], "canais": "mono" if m[4] == "mono" else "estereo",
-                              "comprimento_ms": int(m[5]) if m[5] else None, "escopo": m[2] not in ("44,1", "88,2")}
+                              "comprimento_ms": int(m[5]) if m[5] else None, "escopo": m[2] not in ("44,1", "88,2"), **({"obs": m[6].strip()} if m[6] else {})}
     sim_t = rd("ir_formatos/sim_b6/resultado.txt")
     lat = {m[1].upper(): int(m[2]) for m in re.finditer(r"^INFO latencia (f\d+): declarada (\d+) amostras", sim_t, re.M)}
     sim = {}
@@ -629,6 +629,40 @@ def pacote_0210(base, pacote, commit, data):
                         "assentar_round_trip_us": {"rodadas": len(ass), "min": min(ass) if ass else None, "max": max(ass) if ass else None},
                         "lat_decl_am_valores": sorted({r["lat_decl_am"] for r in rows if "lat_decl_am" in r}),
                         "nota": "cadeia a 48 kHz em todas as celulas; p50 e p99 por chamada de 15 s (72 cliques), mediana das chamadas integras; celulas de 44,1/88,2 kHz (F01-F06, F12-F14) rodaram antes da decisao so 48/96/192 kHz; F17 so tem rig sim"}}
+
+
+def pacote_0212(base, pacote, commit, data, anterior, imagem_txt):
+    """#0212 (plano irf, 9 celulas): F18 (balao, 192 kHz) no rig sim, repeticao das IRs de 48/96 kHz contra o #0210 e o relogio do Pi. So o medido."""
+    import statistics as st
+    d = pacote_0210(base, pacote, commit, data)
+    a = pacote_0210(anterior, 210, "8267de2", "2026-12-06")
+    comuns = ["F07", "F08", "F09", "F10", "F11", "F15", "F16", "F17"]
+    comp = {z: {"media_us": [a["custo_ir_b6"][z]["media_us"], d["custo_ir_b6"][z]["media_us"]],
+                "p999_us": [a["custo_ir_b6"][z]["p999_us"], d["custo_ir_b6"][z]["p999_us"]],
+                "pior_us": [a["custo_ir_b6"][z]["pior_us"], d["custo_ir_b6"][z]["pior_us"]]} for z in comuns if z in a["custo_ir_b6"] and z in d["custo_ir_b6"]}
+    zs = {"D0", "F07", "F08", "F09", "F10", "F11", "F15", "F16"}
+    ca = {(c["degrau"], c["config"], c["carga_us_mf"]): c for c in a["degraus"]["celulas"]}
+    cb = {(c["degrau"], c["config"], c["carga_us_mf"]): c for c in d["degraus"]["celulas"]}
+    dif = [cb[k]["p50_mediana_us"] - ca[k]["p50_mediana_us"] for k in cb if k in ca and k[0] in zs]
+    i10 = sum(v["integros"] for k, v in a["degraus"]["por_degrau"].items() if k in zs and k != "D0")
+    p10 = sum(v["passos"] for k, v in a["degraus"]["por_degrau"].items() if k in zs and k != "D0")
+    i12 = sum(v["integros"] for k, v in d["degraus"]["por_degrau"].items() if k in zs and k != "D0")
+    p12 = sum(v["passos"] for k, v in d["degraus"]["por_degrau"].items() if k in zs and k != "D0")
+    log = io.open(f"{base}/autorun.log", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/autorun.log") else ""
+    ini = re.search(r"^== (\S+ \S+) boot", log, re.M)
+    upt = re.findall(r"^\S+ \S+ .*sem progresso ha \d+ min, uptime (\S+), passo (\d+)", log, re.M)
+    sess = {m[2]: {"inicio": m[1]} for m in re.finditer(r"^(\S+ \S+) testes: \d+/\d+ sessao \[(\w+)\]", log, re.M)}
+    for m in re.finditer(r"^(\S+ \S+) testes: (\w+): terminou com codigo", log, re.M):
+        sess.setdefault(m[2], {})["fim"] = m[1]
+    img = io.open(imagem_txt, encoding="utf-8").readline().strip() if os.path.exists(imagem_txt) else None
+    d["f18_balao"] = d["custo_ir_b6"].get("F18")
+    d["comparacao_0210"] = {"irs": comuns, "custo_ir_b6_0210_0212": comp,
+                            "passos_integros_7_irs": {"0210": f"{i10}/{p10}", "0212": f"{i12}/{p12}"},
+                            "p50_celulas_0212_menos_0210_us": {"pares": len(dif), "mediana": st.median(dif), "min": min(dif), "max": max(dif), "com_modulo_ge_125": sum(1 for x in dif if abs(x) >= 125)}}
+    d["relogio_pi"] = {"primeira_linha_autorun": ini[1] if ini else None, "imagem_cabecalho": img, "sessoes": sess, "avisos_sem_progresso": len(upt),
+                       "passos_citados": sorted({int(p) for _, p in upt}),
+                       "nota": "o relogio do Pi parte do carimbo da imagem + 3 h (UTC; hipotese); quando.txt registra o fim da sessao; so duracoes valem; o vigia avisou 'sem progresso' com o plano avancando (aviso espurio, hipotese: olha so a pasta de topo)"}
+    return d
 
 
 regs = []
@@ -726,6 +760,9 @@ out = {
     # #0210 (colheita 20261206-171541, pacote #0210, commit 8267de2): plano irf (semente + ir_formatos): custo e latencia declarada por IR (17 formatos) e round trip no laco real com assentar OK.
     # Higiene: as 2 sessoes do plano tem pacote #0210 em quando.txt; autoconf/real, nam/ e oito/ desta colheita sao restos de pacotes anteriores e NAO entram aqui.
     "irf_0210": pacote_0210("../os-pkgteste/out/testes/20261206-171541", 210, "8267de2", "2026-12-06"),
+    # #0212 (colheita 20261206-175156, pacote #0212, commit 51c4746): plano irf com 9 celulas (F07-F11, F15-F18); F18 (balao, 192 kHz) so no rig sim; repeticao das IRs de 48/96 kHz contra o #0210; relogio do Pi.
+    # Higiene: as 2 sessoes do plano tem pacote #0212 em quando.txt; autoconf/real, nam/ e oito/ sao restos de pacotes anteriores e NAO entram.
+    "irf_0212": pacote_0212("../os-pkgteste/out/testes/20261206-175156", 212, "51c4746", "2026-12-06", "../os-pkgteste/out/testes/20261206-171541", "../os/historico/pacotes/p0212.txt"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

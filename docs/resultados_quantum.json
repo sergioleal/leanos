@@ -55556,5 +55556,825 @@
       ],
       "nota": "cadeia a 48 kHz em todas as celulas; p50 e p99 por chamada de 15 s (72 cliques), mediana das chamadas integras; celulas de 44,1/88,2 kHz (F01-F06, F12-F14) rodaram antes da decisao so 48/96/192 kHz; F17 so tem rig sim"
     }
+  },
+  "irf_0212": {
+    "pacote": 212,
+    "commit": "51c4746",
+    "data": "2026-12-06",
+    "plataforma": "Raspberry Pi 500 (rig no LeanOS)",
+    "percentil_def": "posto_mais_proximo (igual ao rig)",
+    "mapa_formatos": {
+      "F07": {
+        "taxa_arquivo_khz": "48",
+        "formato": "i16",
+        "canais": "mono",
+        "comprimento_ms": 53,
+        "escopo": true
+      },
+      "F08": {
+        "taxa_arquivo_khz": "48",
+        "formato": "i16",
+        "canais": "estereo",
+        "comprimento_ms": 249,
+        "escopo": true
+      },
+      "F09": {
+        "taxa_arquivo_khz": "48",
+        "formato": "i24",
+        "canais": "mono",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F10": {
+        "taxa_arquivo_khz": "48",
+        "formato": "i24",
+        "canais": "estereo",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F11": {
+        "taxa_arquivo_khz": "48",
+        "formato": "f32",
+        "canais": "mono",
+        "comprimento_ms": 105,
+        "escopo": true
+      },
+      "F15": {
+        "taxa_arquivo_khz": "96",
+        "formato": "i24",
+        "canais": "mono",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F16": {
+        "taxa_arquivo_khz": "96",
+        "formato": "i24",
+        "canais": "estereo",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F17": {
+        "taxa_arquivo_khz": "96",
+        "formato": "f32",
+        "canais": "mono",
+        "comprimento_ms": 1000,
+        "escopo": true
+      },
+      "F18": {
+        "taxa_arquivo_khz": "192",
+        "formato": "i16",
+        "canais": "estereo",
+        "comprimento_ms": 7067,
+        "escopo": true,
+        "obs": "balao tunel"
+      }
+    },
+    "custo_ir_b6": {
+      "F07": {
+        "nome": "f07",
+        "media_us": 1.3,
+        "p50_us": 0.2,
+        "p99_us": 18.6,
+        "p999_us": 18.7,
+        "pior_us": 19.9,
+        "pior_pct_do_bloco": 15.9,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "48",
+        "formato": "i16",
+        "canais": "mono",
+        "comprimento_ms": 53,
+        "escopo": true
+      },
+      "F08": {
+        "nome": "f08",
+        "media_us": 1.5,
+        "p50_us": 0.2,
+        "p99_us": 19.1,
+        "p999_us": 19.2,
+        "pior_us": 21.3,
+        "pior_pct_do_bloco": 17.1,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "48",
+        "formato": "i16",
+        "canais": "estereo",
+        "comprimento_ms": 249,
+        "escopo": true
+      },
+      "F09": {
+        "nome": "f09",
+        "media_us": 1.4,
+        "p50_us": 0.2,
+        "p99_us": 18.7,
+        "p999_us": 18.7,
+        "pior_us": 20.4,
+        "pior_pct_do_bloco": 16.3,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "48",
+        "formato": "i24",
+        "canais": "mono",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F10": {
+        "nome": "f10",
+        "media_us": 1.3,
+        "p50_us": 0.2,
+        "p99_us": 18.5,
+        "p999_us": 18.5,
+        "pior_us": 19.8,
+        "pior_pct_do_bloco": 15.9,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "48",
+        "formato": "i24",
+        "canais": "estereo",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F11": {
+        "nome": "f11",
+        "media_us": 1.3,
+        "p50_us": 0.2,
+        "p99_us": 18.7,
+        "p999_us": 18.7,
+        "pior_us": 20.0,
+        "pior_pct_do_bloco": 16.0,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "48",
+        "formato": "f32",
+        "canais": "mono",
+        "comprimento_ms": 105,
+        "escopo": true
+      },
+      "F15": {
+        "nome": "f15",
+        "media_us": 1.4,
+        "p50_us": 0.2,
+        "p99_us": 18.6,
+        "p999_us": 18.6,
+        "pior_us": 19.9,
+        "pior_pct_do_bloco": 15.9,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "96",
+        "formato": "i24",
+        "canais": "mono",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F16": {
+        "nome": "f16",
+        "media_us": 1.3,
+        "p50_us": 0.2,
+        "p99_us": 18.4,
+        "p999_us": 18.5,
+        "pior_us": 19.9,
+        "pior_pct_do_bloco": 16.0,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "96",
+        "formato": "i24",
+        "canais": "estereo",
+        "comprimento_ms": null,
+        "escopo": true
+      },
+      "F17": {
+        "nome": "f17",
+        "media_us": 1.7,
+        "p50_us": 0.2,
+        "p99_us": 19.6,
+        "p999_us": 19.6,
+        "pior_us": 22.2,
+        "pior_pct_do_bloco": 17.7,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "96",
+        "formato": "f32",
+        "canais": "mono",
+        "comprimento_ms": 1000,
+        "escopo": true
+      },
+      "F18": {
+        "nome": "f18",
+        "media_us": 18.6,
+        "p50_us": 0.2,
+        "p99_us": 62.7,
+        "p999_us": 68.3,
+        "pior_us": 93.3,
+        "pior_pct_do_bloco": 74.7,
+        "n_blocos": 20000,
+        "latencia_declarada_amostras": 0,
+        "taxa_arquivo_khz": "192",
+        "formato": "i16",
+        "canais": "estereo",
+        "comprimento_ms": 7067,
+        "escopo": true,
+        "obs": "balao tunel"
+      }
+    },
+    "degraus": {
+      "passos_de_dados": 64,
+      "integros": 63,
+      "falhas": 1,
+      "causas_falha_rodada": {
+        "F16:varre_piso_achado": 1
+      },
+      "por_degrau": {
+        "F09": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "F15": {
+          "passos": 8,
+          "integros": 7,
+          "com_p50": 7
+        },
+        "F10": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "F16": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "F08": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "F11": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "D0": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        },
+        "F07": {
+          "passos": 8,
+          "integros": 8,
+          "com_p50": 8
+        }
+      },
+      "celulas": [
+        {
+          "degrau": "D0",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1750.0,
+          "p99_mediana_us": 1875.0,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 0.2
+        },
+        {
+          "degrau": "D0",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1750.0,
+          "p99_mediana_us": 1876.0,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 62.8
+        },
+        {
+          "degrau": "D0",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.0,
+          "p99_mediana_us": 1750.5,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 0.2
+        },
+        {
+          "degrau": "D0",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1625.0,
+          "p99_mediana_us": 1750.0,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 62.8
+        },
+        {
+          "degrau": "F07",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.0,
+          "p99_mediana_us": 1876.0,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F07",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.0,
+          "p99_mediana_us": 1875.5,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 81.1
+        },
+        {
+          "degrau": "F07",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1750.5,
+          "p50_menos_d0_mediana_us": 0.5,
+          "custo_p99_9_no_laco_mediana_us": 18.65
+        },
+        {
+          "degrau": "F07",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1750.5,
+          "p50_menos_d0_mediana_us": 124.5,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F08",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.0,
+          "p99_mediana_us": 1876.0,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 19.1
+        },
+        {
+          "degrau": "F08",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.0,
+          "p99_mediana_us": 1875.0,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 81.65
+        },
+        {
+          "degrau": "F08",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1687.5,
+          "p99_mediana_us": 1751.0,
+          "p50_menos_d0_mediana_us": -61.5,
+          "custo_p99_9_no_laco_mediana_us": 19.1
+        },
+        {
+          "degrau": "F08",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1687.0,
+          "p99_mediana_us": 1750.0,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 81.65
+        },
+        {
+          "degrau": "F09",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 3937.0,
+          "p99_mediana_us": 4001.0,
+          "p50_menos_d0_mediana_us": 2187.0,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F09",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1874.0,
+          "p99_mediana_us": 1876.0,
+          "p50_menos_d0_mediana_us": 124.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F09",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1750.0,
+          "p99_mediana_us": 1751.0,
+          "p50_menos_d0_mediana_us": 1.0,
+          "custo_p99_9_no_laco_mediana_us": 18.5
+        },
+        {
+          "degrau": "F09",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.0,
+          "p99_mediana_us": 1750.0,
+          "p50_menos_d0_mediana_us": 124.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F10",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1750.0,
+          "p99_mediana_us": 1829.5,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F10",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1750.0,
+          "p99_mediana_us": 1812.5,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F10",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1687.0,
+          "p99_mediana_us": 1750.5,
+          "p50_menos_d0_mediana_us": -62.0,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F10",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1687.0,
+          "p99_mediana_us": 1750.0,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F11",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.0,
+          "p99_mediana_us": 1750.5,
+          "p50_menos_d0_mediana_us": -1.0,
+          "custo_p99_9_no_laco_mediana_us": 18.9
+        },
+        {
+          "degrau": "F11",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1750.0,
+          "p50_menos_d0_mediana_us": -0.5,
+          "custo_p99_9_no_laco_mediana_us": 81.5
+        },
+        {
+          "degrau": "F11",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1624.5,
+          "p99_mediana_us": 1688.5,
+          "p50_menos_d0_mediana_us": -124.5,
+          "custo_p99_9_no_laco_mediana_us": 19.0
+        },
+        {
+          "degrau": "F11",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1625.0,
+          "p99_mediana_us": 1688.0,
+          "p50_menos_d0_mediana_us": 0.0,
+          "custo_p99_9_no_laco_mediana_us": 81.5
+        },
+        {
+          "degrau": "F15",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.5,
+          "p99_mediana_us": 1875.5,
+          "p50_menos_d0_mediana_us": 62.5,
+          "custo_p99_9_no_laco_mediana_us": 18.65
+        },
+        {
+          "degrau": "F15",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.0,
+          "p99_mediana_us": 1875.5,
+          "p50_menos_d0_mediana_us": 62.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F15",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1813.0,
+          "p50_menos_d0_mediana_us": 0.5,
+          "custo_p99_9_no_laco_mediana_us": 18.65
+        },
+        {
+          "degrau": "F15",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 1,
+          "n_cliques": 72,
+          "p50_mediana_us": 1874.0,
+          "p99_mediana_us": 1875.0,
+          "p50_menos_d0_mediana_us": 249.0,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F16",
+          "config": "s1n1",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.5,
+          "p99_mediana_us": 1938.0,
+          "p50_menos_d0_mediana_us": 62.5,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F16",
+          "config": "s1n1",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1812.5,
+          "p99_mediana_us": 1937.5,
+          "p50_menos_d0_mediana_us": 62.5,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        },
+        {
+          "degrau": "F16",
+          "config": "s2",
+          "carga_us_mf": 0.0,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1813.0,
+          "p50_menos_d0_mediana_us": 0.5,
+          "custo_p99_9_no_laco_mediana_us": 18.8
+        },
+        {
+          "degrau": "F16",
+          "config": "s2",
+          "carga_us_mf": 62.5,
+          "chamadas_integras": 2,
+          "n_cliques": 144,
+          "p50_mediana_us": 1749.5,
+          "p99_mediana_us": 1813.0,
+          "p50_menos_d0_mediana_us": 124.5,
+          "custo_p99_9_no_laco_mediana_us": 81.2
+        }
+      ],
+      "s2_menos_s1_us": {
+        "p50": {
+          "pares": 27,
+          "mediana": -124.0,
+          "min": -4250.0,
+          "max": -1.0
+        },
+        "p99": {
+          "pares": 27,
+          "mediana": -125.0,
+          "min": -4375.0,
+          "max": 1.0
+        }
+      },
+      "assentar_round_trip_us": {
+        "rodadas": 16,
+        "min": 1515,
+        "max": 1641
+      },
+      "lat_decl_am_valores": [
+        "0"
+      ],
+      "nota": "cadeia a 48 kHz em todas as celulas; p50 e p99 por chamada de 15 s (72 cliques), mediana das chamadas integras; celulas de 44,1/88,2 kHz (F01-F06, F12-F14) rodaram antes da decisao so 48/96/192 kHz; F17 so tem rig sim"
+    },
+    "f18_balao": {
+      "nome": "f18",
+      "media_us": 18.6,
+      "p50_us": 0.2,
+      "p99_us": 62.7,
+      "p999_us": 68.3,
+      "pior_us": 93.3,
+      "pior_pct_do_bloco": 74.7,
+      "n_blocos": 20000,
+      "latencia_declarada_amostras": 0,
+      "taxa_arquivo_khz": "192",
+      "formato": "i16",
+      "canais": "estereo",
+      "comprimento_ms": 7067,
+      "escopo": true,
+      "obs": "balao tunel"
+    },
+    "comparacao_0210": {
+      "irs": [
+        "F07",
+        "F08",
+        "F09",
+        "F10",
+        "F11",
+        "F15",
+        "F16",
+        "F17"
+      ],
+      "custo_ir_b6_0210_0212": {
+        "F07": {
+          "media_us": [
+            1.3,
+            1.3
+          ],
+          "p999_us": [
+            18.6,
+            18.7
+          ],
+          "pior_us": [
+            18.7,
+            19.9
+          ]
+        },
+        "F08": {
+          "media_us": [
+            1.5,
+            1.5
+          ],
+          "p999_us": [
+            19.0,
+            19.2
+          ],
+          "pior_us": [
+            20.3,
+            21.3
+          ]
+        },
+        "F09": {
+          "media_us": [
+            1.4,
+            1.4
+          ],
+          "p999_us": [
+            18.6,
+            18.7
+          ],
+          "pior_us": [
+            19.9,
+            20.4
+          ]
+        },
+        "F10": {
+          "media_us": [
+            1.3,
+            1.3
+          ],
+          "p999_us": [
+            18.4,
+            18.5
+          ],
+          "pior_us": [
+            19.7,
+            19.8
+          ]
+        },
+        "F11": {
+          "media_us": [
+            1.3,
+            1.3
+          ],
+          "p999_us": [
+            18.8,
+            18.7
+          ],
+          "pior_us": [
+            18.8,
+            20.0
+          ]
+        },
+        "F15": {
+          "media_us": [
+            1.4,
+            1.4
+          ],
+          "p999_us": [
+            18.7,
+            18.6
+          ],
+          "pior_us": [
+            20.0,
+            19.9
+          ]
+        },
+        "F16": {
+          "media_us": [
+            1.3,
+            1.3
+          ],
+          "p999_us": [
+            18.5,
+            18.5
+          ],
+          "pior_us": [
+            18.8,
+            19.9
+          ]
+        },
+        "F17": {
+          "media_us": [
+            1.6,
+            1.7
+          ],
+          "p999_us": [
+            19.4,
+            19.6
+          ],
+          "pior_us": [
+            21.9,
+            22.2
+          ]
+        }
+      },
+      "passos_integros_7_irs": {
+        "0210": "55/56",
+        "0212": "55/56"
+      },
+      "p50_celulas_0212_menos_0210_us": {
+        "pares": 32,
+        "mediana": -0.25,
+        "min": -124.5,
+        "max": 2062.0,
+        "com_modulo_ge_125": 2
+      }
+    },
+    "relogio_pi": {
+      "primeira_linha_autorun": "2026-12-06 19:02:04",
+      "imagem_cabecalho": "# imagem local do cartao LeanOS - commit 51c4746 - 2026-12-06 16:02",
+      "sessoes": {
+        "semente": {
+          "inicio": "2026-12-06 19:02:10",
+          "fim": "2026-12-06 19:02:11"
+        },
+        "ir_formatos": {
+          "inicio": "2026-12-06 19:02:11",
+          "fim": "2026-12-06 19:23:22"
+        }
+      },
+      "avisos_sem_progresso": 21,
+      "passos_citados": [
+        2
+      ],
+      "nota": "o relogio do Pi parte do carimbo da imagem + 3 h (UTC; hipotese); quando.txt registra o fim da sessao; so duracoes valem; o vigia avisou 'sem progresso' com o plano avancando (aviso espurio, hipotese: olha so a pasta de topo)"
+    }
   }
 }
