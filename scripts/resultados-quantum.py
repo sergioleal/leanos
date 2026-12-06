@@ -665,6 +665,78 @@ def pacote_0212(base, pacote, commit, data, anterior, imagem_txt):
     return d
 
 
+def pacote_0213(base, pacote, commit, data):
+    """#0213 (sessoes semente, f18len, blocos): F18 cortada em 1000/2000/4000 ms e inteira (rig sim), custo de D3 e D8 por bloco 6/12/24/48 (rig sim) e degraus
+    D0/D3/D8 x blocos com round trip no laco real (S1 bloco fixo, S2 bloco variavel, cargas 0 e 62,5 us/mf). So o medido; leituras ficam no report do Lab."""
+    import csv, statistics as st
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
+    pat = (r"media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, p99,9 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); "
+           r"blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)")
+    mk = lambda m, o=0: {"media_us": float(m[1 + o]), "p50_us": float(m[2 + o]), "p99_us": float(m[3 + o]), "p999_us": float(m[4 + o]), "pior_us": float(m[5 + o]),
+                         "pior_pct_bloco": float(m[6 + o]), "blocos_acima_50pct": int(m[7 + o]), "blocos_acima_100pct": int(m[8 + o]), "n_blocos": int(m[9 + o])}
+    taps = {"1000": 48000, "2000": 96000, "4000": 192000, "7067": 339222}
+    f18 = {}
+    for e in (1, 2):
+        for m in re.finditer(r"^INFO t(\d+): " + pat, rd(f"f18len/sim{e}/resultado.txt"), re.M):
+            f18.setdefault(f"t{m[1]}", {"corte_ms": int(m[1]), "taps_48k": taps.get(m[1]), "execucoes": []})["execucoes"].append(mk(m, 1))
+    cb = {}
+    for m in re.finditer(r"^INFO custo_d(\d)_b(\d+): INFO [\w +]+?: " + pat, rd("blocos/resultado.txt"), re.M):
+        v = mk(m, 2)
+        v["orcamento_bloco_us"] = int(m[2]) / 6 * 125.0
+        v["outlier_no_pior"] = v["pior_us"] > 10 * v["p999_us"]
+        cb[f"{'D3' if m[1] == '3' else 'D8'}b{m[2]}"] = v
+    rows = []
+    p = f"{base}/blocos_hist/p0213/degraus.csv"
+    if os.path.exists(p):
+        rows = list(csv.DictReader(io.open(p, encoding="utf-8", newline="")))
+    num = lambda x: None if x in ("", "N/A") else float(x)
+    key = lambda r: (r["degrau"], r["config"], round(float(r["carga_us_mf"]), 2))
+    ok = [r for r in rows if r["integro"] == "OK" and num(r["p50_us"]) is not None]
+    tot, g = {}, {}
+    for r in rows:
+        t = tot.setdefault(key(r), [0, 0])
+        t[0] += 1
+        t[1] += r["integro"] == "OK"
+    for r in ok:
+        g.setdefault(key(r), []).append(r)
+    ref0 = {(r["degrau"][2:], r["config"], round(float(r["carga_us_mf"]), 2), r["chamada"]): num(r["p50_us"]) for r in ok if r["degrau"].startswith("D0")}
+    cel = []
+    for k in sorted(tot):
+        v = g.get(k, [])
+        blo = k[0].split("b")[1]
+        dif = [num(r["p50_us"]) - ref0[(f"b{blo}", k[1], k[2], r["chamada"])] for r in v if not k[0].startswith("D0") and (f"b{blo}", k[1], k[2], r["chamada"]) in ref0]
+        aq = [num(r["aquec_p50_us"]) for r in v if num(r.get("aquec_p50_us", "")) is not None]
+        cel.append({"degrau": k[0], "config": k[1], "carga_us_mf": k[2], "passos": tot[k][0], "integros": tot[k][1], "chamadas_com_p50": len(v),
+                    "p50_mediana_us": st.median(num(r["p50_us"]) for r in v) if v else None, "p99_mediana_us": st.median(num(r["p99_us"]) for r in v) if v else None,
+                    "p50_menos_d0_mediana_us": st.median(dif) if dif else None, "pares_menos_d0": len(dif),
+                    "custo_p99_9_no_laco_mediana_us": st.median(num(r["custo_p99_9_us"]) for r in v) if v else None,
+                    "aquec_p50_mediana_us": st.median(aq) if aq else None})
+    idx = {key(r) + (r["chamada"],): r for r in ok}
+    s2 = {}
+    for (z, cf, c, k), a in idx.items():
+        if cf == "s1n1" and (z, "s2", c, k) in idx:
+            s2.setdefault(f"{z}|carga {c:g}", []).append(num(idx[(z, "s2", c, k)]["p50_us"]) - num(a["p50_us"]))
+    hb2 = {}
+    for (z, cf, c, k), a in idx.items():
+        if z.startswith("D0") and z != "D0b6" and (("D0b6", cf, c, k) in idx):
+            hb2.setdefault(f"{z}-D0b6|{cf}|carga {c:g}", []).append(num(a["p50_us"]) - num(idx[("D0b6", cf, c, k)]["p50_us"]))
+    rel = rd("blocos/real/relatorio.txt")
+    causas = dict(Counter(f"{m[1].upper()}:{m[3]}" for m in re.finditer(r"^/dados/testes/blocos/real/(d\w+?)r(\d+): FALHA (\w+):", rel, re.M)))
+    rs = io.open(f"{base}/blocos/real/resumo.txt", "rb").read() if os.path.exists(f"{base}/blocos/real/resumo.txt") else b""
+    alvo = b"D8b48 carga 0.00 PAREADO"
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "f18len_rig_sim_b6": f18, "custo_d3_d8_rig_sim": cb,
+            "degraus": {"passos_de_dados": len(rows), "integros": sum(1 for r in rows if r["integro"] == "OK"), "falhas": sum(1 for r in rows if r["integro"] != "OK"),
+                        "causas_falha_rodada": causas, "celulas": cel,
+                        "s2_menos_s1_p50_us": {k: {"pares": len(v), "mediana": st.median(v), "min": min(v), "max": max(v)} for k, v in sorted(s2.items())},
+                        "d0_bloco_x_menos_b6_p50_us": {k: {"pares": len(v), "mediana": st.median(v), "min": min(v), "max": max(v)} for k, v in sorted(hb2.items())},
+                        "colunas_novas": ["bloco_quadros", "aquec_p50_us"]},
+            "real_pareado": {"resumo_bytes": len(rs), "byte_da_linha_d8b48": rs.find(alvo), "buffer_do_grep_do_pi_bytes_lido_do_codigo": 16384,
+                             "nota": "a linha existe no resumo.txt; hipotese: o grep do Pi le so os primeiros 16384 B (user/src/bin/sh.rs, TXTBUF), nao medido no Pi"},
+            "nota": "S2 rodou tambem nos itens com NAM (config s2, sem s2na); P99,9 do laco do D8 = 512,0 us em todos os passos (provavel teto do estimador, hipotese H7 do Lab); "
+                    "D8b24 tem 1 bloco de 46134 us no rig sim (outlier, 1 em 20000)"}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -763,6 +835,9 @@ out = {
     # #0212 (colheita 20261206-175156, pacote #0212, commit 51c4746): plano irf com 9 celulas (F07-F11, F15-F18); F18 (balao, 192 kHz) so no rig sim; repeticao das IRs de 48/96 kHz contra o #0210; relogio do Pi.
     # Higiene: as 2 sessoes do plano tem pacote #0212 em quando.txt; autoconf/real, nam/ e oito/ sao restos de pacotes anteriores e NAO entram.
     "irf_0212": pacote_0212("../os-pkgteste/out/testes/20261206-175156", 212, "51c4746", "2026-12-06", "../os-pkgteste/out/testes/20261206-171541", "../os/historico/pacotes/p0212.txt"),
+    # #0213 (colheita 20261206-195136, pacote #0213, commit fa5c20e): f18len (F18 cortada), custo de D3/D8 por bloco no rig sim e degraus D0/D3/D8 x blocos 6/12/24/48 com round trip; so 48 kHz (NAM).
+    # Higiene: as 3 sessoes do plano tem pacote #0213 em quando.txt; blocos_hist/p0213 identico a blocos/real; nam/, oito/, ir_formatos/ e autoconf/ desta colheita sao restos e NAO entram.
+    "blocos_0213": pacote_0213("../os-pkgteste/out/testes/20261206-195136", 213, "fa5c20e", "2026-12-06"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

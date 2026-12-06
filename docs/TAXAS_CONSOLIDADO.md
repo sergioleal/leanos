@@ -2094,3 +2094,304 @@ O aquecimento é descartado da análise. No #0212 há um passo de dados **ínteg
 - **H6 (o round trip tem excursões de milissegundos que não dependem do reinício do `assentar`):** sustenta: aquecimento acima de 3000 µs em boa parte das rodadas dos dois pacotes, inclusive com 0 reinícios, e um passo de dados com 6000 µs; refutaria: excursões só em rodadas com reinício, ou nenhuma em passo de dados em novas colheitas; teste: registrar o p50 do aquecimento no `degraus.csv` e repetir a célula F09 com mais rodadas. Causa: nenhuma sustentada.
 
 Dados: `docs/resultados_quantum.json`, chave `irf_0212` (aditiva).
+
+## #0213 — `f18len` (F18 cortada), `blocos` (D3/D8 nos blocos 6/12/24/48 com round trip) e hipóteses H-b1, H-b2, H-b3
+
+Colheita `20261206-195136` (datada; `ultimo` nunca): 2026-12-06 22:42:02 | pacote #0213 | limite 21600 s (horário do Pi, relógio da imagem + 3 h; só durações valem; hora da pasta no PC 19:51). Só 48 kHz (o NAM só roda a 48 kHz; 96 e 192 kHz são N/A para cadeias com NAM). Todo número tem unidade, N e configuração; `percentil_def`: posto mais próximo, ceil(n·p) (docs/PERCENTIS.md) nos percentis por chamada e no `rig sim`; medianas entre chamadas são medianas. Medido (Pi) separado de calculado e de hipótese.
+
+### Higiene da colheita
+
+- pasta datada `20261206-195136`; pacote da colheita: #0213 (`colheita.txt`/`origem.txt`).
+- sessões do plano com `pacote #0213` em `quando.txt`: 3 de 3 (semente, f18len, blocos).
+- `blocos_hist/p0213/degraus.csv` idêntico a `blocos/real/degraus.csv` (usado aqui: `blocos_hist/p0213`).
+- `degraus.csv`: 184 passos de dados; configs ['s1n1', 's2']; `lat_decl_am` [0.0]; boots ['p0213_70087']; colunas novas `bloco_quadros`, `aquec_p50_us` presentes.
+- restos de pacotes anteriores na colheita (`nam`, `oito`, `ir_formatos`, `irf_hist`, `rig*` …): **não entram**; só `f18len`, `blocos` e `blocos_hist/p0213`.
+- resultados das sessões: `RESULTADO semente OK 4/4`; `RESULTADO f18len OK 1/1`; `RESULTADO blocos FALHA 2/3`.
+
+### Conclusão (dado medido; causa é hipótese)
+
+- **f18len (`rig sim`, bloco 6, N 20000 blocos, 2 execuções):** média 2.5 / 3.4 / 8.7 / 18.1 µs para 1000 / 2000 / 4000 / 7067 ms; as duas execuções diferem até 0.1 µs na média. **H-len: o corte de 1000 ms (2.5 µs) não cai na faixa que sustentaria (1,4–2,0 µs) nem na que refutaria (> 3 µs).** H-cache: sem joelho em ~1,3 s; a inclinação sobe entre 2 e 4 s (tabela 1.2). Nenhuma das duas decidida.
+- **D3 (NAM A2 Full + IR, `rig sim`):** pior caso de 24.6 % do orçamento do bloco no pior bloco, nos 4 blocos. **D8 (oito cadeias):** p99,9 de 553 / 847 / 905 / 1026 µs contra orçamentos de 125 / 250 / 500 / 1000 µs; só o bloco 48 fica perto de caber (p99,9 102.6 % do orçamento, 182 de 20000 blocos acima de 100 %).
+- **Round trip (laço real, S1, carga 0):** D8 íntegro em b6 4/4, b12 2/3, b24 4/4, b48 4/4; com carga 62,5 µs/mf: b6 0/4, b12 0/3, b24 4/4, b48 4/4. H-b1 não refutada; H-b2 não refutada no bloco fixo (D0b48 − D0b6 = 750 µs, previsto 875 µs) e não vale no bloco variável; H-b3 depende da carga (seção 4). `real_pareado` falhou por limite do `grep` do Pi (seção 3.7), não por falta de dado.
+
+### (1) `f18len`: a mesma F18 cortada em 1000 / 2000 / 4000 ms e inteira (`rig sim`, 48 kHz, bloco 6, N 20000 blocos por execução; orçamento 125 µs)
+
+| corte | taps (48 kHz) | partições etapa 2 (calc.) | espectros (KB, calc.) | execução | média (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) | blocos > 50 % | blocos > 100 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1000 ms | 48000 | 185 | 371 | 1 | 2.5 | 0.2 | 21.9 | 22.2 | 29.4 | 23.5 | 0 | 0 |
+| 1000 ms | 48000 | 185 | 371 | 2 | 2.5 | 0.2 | 21.8 | 22.2 | 28.7 | 22.9 | 0 | 0 |
+| 2000 ms | 96000 | 372 | 747 | 1 | 3.4 | 0.2 | 24.3 | 24.6 | 80.8 | 64.7 | 3 | 0 |
+| 2000 ms | 96000 | 372 | 747 | 2 | 3.4 | 0.2 | 24.3 | 24.5 | 76.4 | 61.1 | 3 | 0 |
+| 4000 ms | 192000 | 747 | 1500 | 1 | 8.7 | 0.2 | 39.2 | 44.2 | 64.2 | 51.3 | 1 | 0 |
+| 4000 ms | 192000 | 747 | 1500 | 2 | 8.7 | 0.2 | 39.3 | 43.7 | 73.3 | 58.6 | 1 | 0 |
+| 7067 ms (inteira) | 339222 | 1323 | 2656 | 1 | 18.0 | 0.2 | 64.6 | 69.9 | 104.6 | 83.7 | 402 | 0 |
+| 7067 ms (inteira) | 339222 | 1323 | 2656 | 2 | 18.1 | 0.2 | 64.6 | 69.6 | 149.3 | 119.4 | 397 | 1 |
+
+Partições e espectros são **calculados** (partições = ceil((taps − 768)/256), espectros = partições × 257 bins × 2 floats × 4 B; `os-irf/nam/src/conv.rs`, b = 16), não medidos.
+
+#### 1.1 Mesma contagem de taps, outro arquivo (referência medida no #0212, `rig sim` bloco 6, N 20000)
+
+| arquivo (#0212 ou #0213) | média (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | N (blocos) |
+|---|---|---|---|---|---|---|
+| F08 | 1.5 | 0.2 | 19.1 | 19.2 | 21.3 | 20000 |
+| F17 | 1.7 | 0.2 | 19.6 | 19.6 | 22.2 | 20000 |
+| F18 | 18.6 | 0.2 | 62.7 | 68.3 | 93.3 | 20000 |
+| F18 cortada 1000 ms (#0213, execução 1) | 2.5 | 0.2 | 21.9 | 22.2 | 29.4 | 20000 |
+
+F17 (1000 ms, 48000 taps) e F18-1000 ms têm a **mesma contagem de taps**, mas a média difere 0.8 µs (47 %) e o p99,9 2.6 µs; as duas execuções do #0213 coincidem (±0,0 a 0,1 µs na média). A previsão do Lab ("o `rig sim` não olha o conteúdo") estava ancorada na igualdade F17 = F18-1000 ms: ela **não se confirma** na média.
+
+#### 1.2 Custo marginal por partição (calculado das médias das duas execuções)
+
+| corte | partições (calc.) | média das 2 execuções (µs) | média ÷ partições (ns/partição) | inclinação desde o corte anterior (ns/partição) |
+|---|---|---|---|---|
+| 1000 ms | 185 | 2.5 | 13.5 | — |
+| 2000 ms | 372 | 3.4 | 9.1 | 4.8 |
+| 4000 ms | 747 | 8.7 | 11.6 | 14.1 |
+| 7067 ms | 1323 | 18.1 | 13.6 | 16.2 |
+
+Previsão do Lab (nota `F18_balao_nota.md`, linear em partições a partir de F08 e F17 do #0210/#0212): 1000 ms 1.7 µs (observado 2.5 µs, 0.8 µs acima); 2000 ms 1.9 µs (observado 3.4 µs, 1.5 µs acima); 4000 ms 2.3 µs (observado 8.7 µs, 6.4 µs acima). Valores da previsão: calculados; observados: medidos.
+
+#### 1.3 Veredito (hipóteses; o pré-registro está em `F18_balao_nota.md`)
+
+- **H-len (custo segue o comprimento, não o formato): nem sustentada nem refutada.** Critério do pré-registro: sustenta se F18-1000 ms ficar entre 1,4 e 2,0 µs; refuta se passar de 3 µs. Medido 2.5 µs nas duas execuções: fora da faixa de sustento e abaixo da de refutação. A direção se confirma (média cresce com o corte), mas não é linear: média ÷ partições = 13.5 / 9.1 / 11.6 / 13.6 ns.
+- **H-cache (espectro além do L2/L3): não decidida; o joelho previsto não aparece onde foi previsto.** A inclinação entre 1000 e 2000 ms é a menor (4.8 ns/partição; espectros 371 → 747 KB, onde o L2 de 512 KB seria cruzado) e o salto vem entre 2000 e 4000 ms (14.1 ns/partição; 747 → 1500 KB, abaixo dos 2 MB de L3; caches por especificação do BCM2712, não medidos). Com 4 pontos, uma curva suave convexa (sem joelho de cache) explica os dados igualmente bem. Teste que decide: cortes em 1500 e 3000 ms no `rig sim` (só CPU).
+
+### (2) Custo de D3 (NAM A2 Full + IR de caixa) e D8 (oito cadeias) por bloco no `rig sim` (48 kHz, N 20000 blocos por célula)
+
+| item | orçamento do bloco (µs) | média (µs) | média por quadro (µs) | p50 (µs) | p99 (µs) | p99,9 (µs) | pior (µs) | pior (% do orçamento) | blocos > 50 % | blocos > 100 % | blocos > 100 % (% de 20000) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| D3b6 | 125 | 9.5 | 1.58 | 7.4 | 28.0 | 28.1 | 30.7 | 24.6 | 0 | 0 | 0.0 |
+| D3b12 | 250 | 15.1 | 1.26 | 12.1 | 35.6 | 49.9 | 50.0 | 20.0 | 0 | 0 | 0.0 |
+| D3b24 | 500 | 29.7 | 1.24 | 25.5 | 61.5 | 61.7 | 61.9 | 12.4 | 0 | 0 | 0.0 |
+| D3b48 | 1000 | 60.3 | 1.26 | 68.3 | 83.1 | 84.1 | 86.4 | 8.6 | 0 | 0 | 0.0 |
+| D8b6 | 125 | 118.2 | 19.70 | 88.2 | 508.6 | 552.8 | 637.9 | 510.4 | 20000 | 2930 | 14.7 |
+| D8b12 | 250 | 188.8 | 15.73 | 127.7 | 604.4 | 846.9 | 918.9 | 367.5 | 12482 | 2952 | 14.8 |
+| D8b24 (outlier no pior) | 500 | 351.0 | 14.62 | 262.6 | 863.4 | 904.8 | 46134.2 | 9226.8 | 12700 | 4090 | 20.4 |
+| D8b48 | 1000 | 652.3 | 13.59 | 721.3 | 999.2 | 1025.9 | 1082.6 | 108.3 | 11665 | 182 | 0.9 |
+
+**Outlier em D8b24:** pior bloco 46134.2 µs (9226.8 % do orçamento de 500 µs), 51× o p99,9 do mesmo `rig sim` (904.8 µs); 1 bloco em 20000. Fica na tabela como medido. Sem ele, a média seria 348.7 µs (calculado de média × N − pior, com a média arredondada a 0,1 µs); p50, p99 e p99,9 não mudam por 1 bloco. Interpretação (H8): interrupção/preempção de um único bloco; sustenta: 1 bloco entre 20000 e p99,9 normal; refuta: repetir o `rig sim` D8b24 e o mesmo valor aparecer; teste: nova execução (só CPU, cerca de 1 min).
+
+Razão D8 ÷ D3 (calculada; 8 se o custo fosse linear nas 8 instâncias):
+
+| bloco | média | p50 | p99 |
+|---|---|---|---|
+| b6 | 12.4 | 11.9 | 18.2 |
+| b12 | 12.5 | 10.6 | 17.0 |
+| b24 | 11.8 | 10.3 | 14.0 |
+| b48 | 10.8 | 10.6 | 12.0 |
+
+### (3) Degraus D0/D3/D8 × blocos 6/12/24/48, laço real com round trip
+
+184 passos de dados (de 192 previstos), 28 não íntegros; 4 rodadas de 15 s por passo; S1 = bloco fixo, S2 = bloco variável (`config` `s1n1` e `s2` no csv; não aparece `s2na`: o S2 também rodou nos itens com NAM); cargas sintéticas 0 e 62,5 µs/mf; unidade de análise = chamada (rodada). Estatística só sobre passos íntegros com cliques; N entre parênteses.
+
+#### 3.1 Integridade (passos íntegros / passos de dados)
+
+| item | S1 carga 0 | S1 carga 62,5 | S2 carga 0 | S2 carga 62,5 |
+|---|---|---|---|---|
+| D0b6 | 3/3 | 3/3 | 3/3 | 3/3 |
+| D0b12 | 4/4 | 4/4 | 2/4 | 2/4 |
+| D0b24 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D0b48 | 4/4 | 4/4 | 2/4 | 2/4 |
+| D3b6 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D3b12 | 3/4 | 3/4 | 3/4 | 3/4 |
+| D3b24 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D3b48 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D8b6 | 4/4 | 0/4 | 4/4 | 0/4 |
+| D8b12 | 2/3 | 0/3 | 2/3 | 0/3 |
+| D8b24 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D8b48 | 4/4 | 4/4 | 4/4 | 4/4 |
+
+Chamadas sem nenhum passo de dados (`FALHA vivo_travou`, o laço não terminou no prazo): D0b6 rodada 2 (43 s, fase 3 de 5, local 10 = ler captura); D8b12 rodada 3 (68 s, fase 3 de 5, local 12 = cadeia).
+
+Passos com 0 cliques medidos (íntegro = FALHA, sem p50): 14, em D0b12 s2, D0b48 s2, D3b12 s1n1, D3b12 s2, D8b12 s1n1, D8b12 s2.
+
+#### 3.2 Round trip pela cadeia no passo (S1, bloco fixo): p50 e p99 por chamada, mediana [mín–máx] (N chamadas íntegras), µs
+
+| item | p50 carga 0 | p99 carga 0 | p50 carga 62,5 | p99 carga 62,5 |
+|---|---|---|---|---|
+| D0b6 | 1750 [1750–1750] (3) | 1750 [1750–1875] (3) | 1750 [1749–1750] (3) | 1750 [1750–1875] (3) |
+| D0b12 | 1812 [1749–1875] (4) | 1876 [1750–2001] (4) | 1812 [1750–1875] (4) | 1876 [1750–2000] (4) |
+| D0b24 | 2125 [2124–2249] (4) | 2251 [2250–2251] (4) | 2125 [2125–2250] (4) | 2250 [2250–2251] (4) |
+| D0b48 | 2562 [2499–2749] (4) | 2688 [2500–2751] (4) | 2562 [2499–2749] (4) | 2688 [2501–2751] (4) |
+| D3b6 | 2062 [1875–2125] (4) | 2126 [2000–2250] (4) | 2124 [1875–2125] (4) | 2250 [2000–2250] (4) |
+| D3b12 | 2250 [2125–2250] (3) | 2250 [2250–2375] (3) | 2250 [2125–2250] (3) | 2375 [2250–2375] (3) |
+| D3b24 | 2312 [2250–2375] (4) | 2376 [2375–2500] (4) | 2437 [2375–2500] (4) | 2501 [2500–2625] (4) |
+| D3b48 | 2938 [2875–3000] (4) | 3063 [3000–3125] (4) | 3062 [3000–3125] (4) | 3188 [3125–3250] (4) |
+| D8b6 | 2565 [2498–7276] (4) | 2638 [2636–8891] (4) | — (0) | — (0) |
+| D8b12 | 2621 [2619–2623] (2) | 2820 [2773–2866] (2) | — (0) | — (0) |
+| D8b24 | 2749 [2631–2877] (4) | 3016 [3014–3134] (4) | 2887 [2769–2994] (4) | 3130 [3109–3255] (4) |
+| D8b48 | 3190 [2990–3250] (4) | 3632 [3505–3749] (4) | 3122 [3000–3251] (4) | 3688 [3505–3752] (4) |
+
+Passos S1 não íntegros que têm p50 (ficam fora da tabela): D8b6 15128 [14872–15250] (4) µs; D8b12 18752 [18623–18882] (2) µs.
+Passos **íntegros** com p50 ≥ 2000 µs acima da mediana da própria célula (excursão de ms, H6): D8b6 s1n1 carga 0 rodada 4: p50 7276 µs (mediana da célula 2565).
+
+#### 3.3 Degrau − D0 na mesma rodada e no mesmo bloco (S1), µs: mediana [mín–máx] (N pares)
+
+| item | p50 carga 0 | p99 carga 0 | p50 carga 62,5 | p99 carga 62,5 |
+|---|---|---|---|---|
+| D3b6 | 250 [125–375] (3) | 375 [250–376] (3) | 375 [126–375] (3) | 375 [250–500] (3) |
+| D3b12 | 376 [375–500] (3) | 499 [249–500] (3) | 375 [375–500] (3) | 500 [375–500] (3) |
+| D3b24 | 187 [1–251] (4) | 124 [124–250] (4) | 312 [125–375] (4) | 250 [249–375] (4) |
+| D3b48 | 376 [126–500] (4) | 437 [250–500] (4) | 438 [375–625] (4) | 562 [375–625] (4) |
+| D8b6 | 877 [748–5526] (3) | 888 [888–7016] (3) | — (0) | — (0) |
+| D8b12 | 872 [869–874] (2) | 1006 [897–1116] (2) | — (0) | — (0) |
+| D8b24 | 624 [382–753] (4) | 765 [763–884] (4) | 762 [519–869] (4) | 880 [858–1005] (4) |
+| D8b48 | 508 [491–742] (4) | 1001 [885–1005] (4) | 562 [373–626] (4) | 1003 [874–1125] (4) |
+
+#### 3.4 S1 (bloco fixo) × S2 (bloco variável) na mesma chamada: S2 − S1, µs (regra: IC 95 % por bootstrap de chamadas, 2000 reamostragens, semente 1, exclui 0 e |efeito| ≥ 125 µs)
+
+| item | carga (µs/mf) | N pares | Δp50 mediana [mín–máx] (N) | veredito p50 | Δp99 mediana [mín–máx] (N) | veredito p99 |
+|---|---|---|---|---|---|---|
+| D0b6 | 0 | 3 | -125 [-125–-1] (3) | separa (≥ 1 patamar) | 0 [-125–0] (3) | não separa |
+| D0b6 | 62.5 | 3 | -124 [-125–-1] (3) | separa < 1 patamar | 0 [-125–0] (3) | não separa |
+| D0b12 | 0 | 2 | -188 [-250–-126] (2) | separa (≥ 1 patamar) | -188 [-251–-126] (2) | separa (≥ 1 patamar) |
+| D0b12 | 62.5 | 2 | -188 [-250–-126] (2) | separa (≥ 1 patamar) | -188 [-250–-126] (2) | separa (≥ 1 patamar) |
+| D0b24 | 0 | 4 | -438 [-499–-375] (4) | separa (≥ 1 patamar) | -500 [-501–-376] (4) | separa (≥ 1 patamar) |
+| D0b24 | 62.5 | 4 | -438 [-500–-376] (4) | separa (≥ 1 patamar) | -500 [-501–-373] (4) | separa (≥ 1 patamar) |
+| D0b48 | 0 | 2 | -937 [-998–-876] (2) | separa (≥ 1 patamar) | 21626 [-1001–44252] (2) | não separa |
+| D0b48 | 62.5 | 2 | -938 [-1000–-875] (2) | separa (≥ 1 patamar) | -1000 [-1001–-999] (2) | separa (≥ 1 patamar) |
+| D3b6 | 0 | 4 | -124 [-125–-1] (4) | separa < 1 patamar | -124 [-126–0] (4) | não separa |
+| D3b6 | 62.5 | 4 | -63 [-126–0] (4) | não separa | -125 [-250–-125] (4) | separa (≥ 1 patamar) |
+| D3b12 | 0 | 3 | -250 [-250–-250] (3) | separa (≥ 1 patamar) | -250 [-250–-125] (3) | separa (≥ 1 patamar) |
+| D3b12 | 62.5 | 3 | -250 [-250–-126] (3) | separa (≥ 1 patamar) | -250 [-250–-250] (3) | separa (≥ 1 patamar) |
+| D3b24 | 0 | 4 | -438 [-500–-376] (4) | separa (≥ 1 patamar) | -500 [-501–-375] (4) | separa (≥ 1 patamar) |
+| D3b24 | 62.5 | 4 | -562 [-625–-501] (4) | separa (≥ 1 patamar) | -624 [-626–-501] (4) | separa (≥ 1 patamar) |
+| D3b48 | 0 | 4 | -1000 [-1000–-876] (4) | separa (≥ 1 patamar) | -1000 [-1001–-999] (4) | separa (≥ 1 patamar) |
+| D3b48 | 62.5 | 4 | -1125 [-1125–-1125] (4) | separa (≥ 1 patamar) | -1125 [-1125–-1125] (4) | separa (≥ 1 patamar) |
+| D8b6 | 0 | 4 | -65 [-4649–1] (4) | não separa | -124 [-3149–-13] (4) | separa < 1 patamar |
+| D8b6 | 62.5 | 0 | — (0) | sem dados | — (0) | sem dados |
+| D8b12 | 0 | 2 | -124 [-127–-120] (2) | separa < 1 patamar | -248 [-254–-242] (2) | separa (≥ 1 patamar) |
+| D8b12 | 62.5 | 0 | — (0) | sem dados | — (0) | sem dados |
+| D8b24 | 0 | 4 | -132 [-254–-127] (4) | separa (≥ 1 patamar) | -367 [-389–-268] (4) | separa (≥ 1 patamar) |
+| D8b24 | 62.5 | 4 | -254 [-267–-245] (4) | separa (≥ 1 patamar) | -414 [-489–-356] (4) | separa (≥ 1 patamar) |
+| D8b48 | 0 | 4 | -694 [-751–-616] (4) | separa (≥ 1 patamar) | -1112 [-1124–-979] (4) | separa (≥ 1 patamar) |
+| D8b48 | 62.5 | 4 | -504 [-628–-500] (4) | separa (≥ 1 patamar) | -988 [-1107–-975] (4) | separa (≥ 1 patamar) |
+
+Com N ≤ 4 pares o IC por bootstrap é grosseiro; a coluna de pares mostra todos os extremos.
+
+#### 3.5 Custo da cadeia por bloco no laço real (S1, carga 0) contra o `rig sim` do mesmo bloco, µs
+
+| item | P99,9 no laço: mediana [mín–máx] (N passos) | máximo no laço, pior passo | `rig sim` p99,9 | `rig sim` pior |
+|---|---|---|---|---|
+| D0b6 | 0.2 [0.2–0.2] (3) | 0.1 | — | — |
+| D0b12 | 0.2 [0.2–0.2] (4) | 0.3 | — | — |
+| D0b24 | 0.2 [0.2–0.2] (4) | 0.4 | — | — |
+| D0b48 | 0.2 [0.2–0.2] (4) | 0.4 | — | — |
+| D3b6 | 28.5 [28.2–46.5] (4) | 46.7 | 28.1 | 30.7 |
+| D3b12 | 50.1 [50.0–50.2] (4) | 50.3 | 49.9 | 50.0 |
+| D3b24 | 61.5 [61.5–62.0] (4) | 61.9 | 61.7 | 61.9 |
+| D3b48 | 83.0 [82.8–83.5] (4) | 83.7 | 84.1 | 86.4 |
+| D8b6 | 512.0 [512.0–512.0] (4) | 872.6 | 552.8 | 637.9 |
+| D8b12 | 512.0 [512.0–512.0] (3) | 883.4 | 846.9 | 918.9 |
+| D8b24 | 512.0 [512.0–512.0] (4) | 991.1 | 904.8 | 46134.2 |
+| D8b48 | 512.0 [512.0–512.0] (4) | 1111.7 | 1025.9 | 1082.6 |
+
+D3: o P99,9 no laço (mediana dos passos) e o p99,9 do `rig sim` do mesmo bloco diferem até 1.1 µs nos 4 blocos.
+
+**P99,9 do laço = 512,0 µs em 60 de 60 passos de D8** (todos os blocos), enquanto o máximo do mesmo passo chega a 46182.7 µs e o `rig sim` dá p99,9 de 553 a 1026 µs. Isso é medido; a causa é a hipótese H7 (a seção 4).
+
+#### 3.6 Aquecimento (`aquec_p50_us`: p50 do passo de aquecimento da chamada) × p50 dos passos de dados (S1, carga 0)
+
+| item | aquec p50 por chamada: mediana [mín–máx] (N) | chamadas com aquec = 0 (sem cliques) | p50 dos dados S1 c0: mediana [mín–máx] (N) | aquec − dados: mediana [mín–máx] (N) | chamadas com diferença ≥ 125 µs |
+|---|---|---|---|---|---|
+| D0b6 | 2500 [2500–2500] (3) | 0 | 1750 [1750–1750] (3) | 750 [750–750] (3) | 3 |
+| D0b12 | 2562 [2374–4500] (4) | 0 | 1812 [1749–1875] (4) | 750 [625–2625] (4) | 4 |
+| D0b24 | 2625 [2624–5249] (4) | 0 | 2125 [2124–2249] (4) | 500 [375–3124] (4) | 4 |
+| D0b48 | 2625 [2375–9375] (4) | 0 | 2562 [2499–2749] (4) | -62 [-124–6875] (4) | 1 |
+| D3b6 | 3062 [2750–3750] (4) | 0 | 2062 [1875–2125] (4) | 938 [750–1875] (4) | 4 |
+| D3b12 | 2812 [0–3000] (4) | 1 | 2250 [2125–2250] (3) | 625 [625–750] (3) | 3 |
+| D3b24 | 2750 [2625–2750] (4) | 0 | 2312 [2250–2375] (4) | 376 [375–500] (4) | 4 |
+| D3b48 | 3625 [3000–6750] (4) | 0 | 2938 [2875–3000] (4) | 688 [0–3875] (4) | 3 |
+| D8b6 | 2440 [2376–2628] (4) | 0 | 2565 [2498–7276] (4) | -184 [-4648–-5] (4) | 0 |
+| D8b12 | 2500 [0–2623] (3) | 1 | 2621 [2619–2623] (2) | -60 [-119–0] (2) | 0 |
+| D8b24 | 2746 [2630–2883] (4) | 0 | 2749 [2631–2877] (4) | -0 [-6–6] (4) | 0 |
+| D8b48 | 3126 [2996–3248] (4) | 0 | 3190 [2990–3250] (4) | -5 [-122–6] (4) | 0 |
+
+Chamadas com aquecimento medido (> 0 µs) e dado íntegro S1 c0: 44; aquecimento > 3000 µs em 11; diferença ≥ 125 µs em 26 de 44.
+
+Por grupo: D0 e D3 têm aquecimento ≥ 125 µs acima do p50 dos dados em 26 de 30 chamadas (diferença mediana 626 µs); D8, em 0 de 14 (diferença mediana -6 µs, pois o próprio p50 de dados do D8 é de 2,5 a 3,2 ms). Aquecimento ≥ 4000 µs em 4 de 44 chamadas.
+
+**Aquecimento × reinício do `assentar`** (reinícios lidos de `relatorio.txt`): 0 reinício(s): 2628 [2375–9375] (33) µs; 1 reinício(s): 2750 [2374–6750] (10) µs; 2 reinício(s): 2741 [2741–2741] (1) µs.
+
+#### 3.7 Por que `real_pareado` falhou
+
+- Código (`os-nam/sdcard/files/testes/blocos/teste.sh:29`): `ck real_pareado "grep 'D8b48 carga 0.00 PAREADO' $1/real/resumo.txt"`. Medido na colheita: a linha **existe** em `blocos/real/resumo.txt` (sim), a partir do byte 18268 de 19578 B.
+- `grep` do shell do Pi (`user/src/bin/sh.rs`, `cmd_text`) lê o arquivo em `TXTBUF` de 16384 B (lido do código, não medido no Pi). Linhas que cabem: 97 de 118. Os `resumo.txt` das sessões que passaram em `real_pareado` na mesma colheita têm ir_formatos 13490 B, nam 8351 B, oito 4111 B (todos < 16384 B).
+- **H9: `real_pareado` falhou porque o `resumo.txt` (19578 B) passa do buffer de leitura do `grep` do Pi, e a linha procurada fica depois do corte.** Sustenta: byte da linha > tamanho do buffer; as outras sessões têm resumo menor e passam; as demais linhas `ck`/`tinfo` do mesmo teste usam linhas do início do arquivo. Refutaria: `grep 'D8b48 carga 0.00 PAREADO'` achar a linha no Pi com este mesmo arquivo. Teste: no Pi, `grep -c 'D8b48 LATENCIA' /dados/testes/blocos/real/resumo.txt` deve dar 0 (linha também depois do corte) e `grep -c 'D0b6 carga 0.00 S1' ...` deve dar 1. **Não é falha de medição**: os 184 passos de dados e o `resumo.txt` estão completos. Proposta ao Core (escrita, não aplicada): checar a linha no início do arquivo ou ampliar o buffer.
+
+#### 3.8 Falhas por chamada e estabilidade do microquadro por passo
+
+Linhas `FALHA` do `relatorio.txt` por causa e item (rodada inteira, não passo de dados): D0B6 vivo_travou × 1; D3B12 varre_piso_achado × 1; D8B12 varre_piso_achado × 3; D8B12 vivo_travou × 1; D8B24 varre_piso_achado × 4; D8B48 varre_piso_achado × 4; D8B6 varre_piso_achado × 4.
+
+Passos de dados com critério de microquadro ESTAVEL / passos de dados (do `resultado.txt` de cada chamada, linha `INFO varre`):
+
+| item | S1 carga 0 | S1 carga 62,5 | S2 carga 0 | S2 carga 62,5 |
+|---|---|---|---|---|
+| D0b6 | 3/3 | 3/3 | 3/3 | 3/3 |
+| D0b12 | 4/4 | 4/4 | 2/4 | 2/4 |
+| D0b24 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D0b48 | 4/4 | 4/4 | 2/4 | 2/4 |
+| D3b6 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D3b12 | 3/4 | 3/4 | 3/4 | 3/4 |
+| D3b24 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D3b48 | 4/4 | 4/4 | 4/4 | 4/4 |
+| D8b6 | 0/4 | 0/4 | 0/4 | 0/4 |
+| D8b12 | 0/3 | 0/3 | 0/3 | 0/3 |
+| D8b24 | 0/4 | 0/4 | 0/4 | 0/4 |
+| D8b48 | 0/4 | 0/4 | 4/4 | 4/4 |
+
+### (4) Hipóteses (interpretação, não dado)
+
+#### H-b1: D8 em bloco 6 não cabe no microquadro
+
+- **Veredito: não refutada.** O critério de refutação do pré-registro (chamadas D8b6 íntegras com P99,9 no laço < 125 µs) **não ocorre**: D8b6 S1 carga 0 tem 4/4 passos íntegros, mas com P99,9 no laço de 512.0 [512.0–512.0] (4) µs (≥ 125 µs em todos; ver H7 sobre o teto de 512,0 µs); com carga 62,5 µs/mf são 0/4 íntegros (p50 dos passos FALHA: 15128 [14872–15250] (4) µs).
+- Sustenta: `rig sim` D8b6 p99,9 553 µs (442 % de 125 µs), 2930 de 20000 blocos acima de 100 %; microquadro ESTAVEL em 0 de 16 passos de dados de D8b6; D8b6 − D0b6 (p50, carga 0) 877 [748–5526] (3) µs.
+- Ressalva medida: com carga 0 o D8b6 passa na integridade (sequência e contagem), mas já às custas de latência (+875 µs ≈ 7 microquadros no round trip); integridade não é critério de microquadro. Refutaria: passos D8b6 com ESTAVEL e P99,9 < 125 µs. Teste: já feito aqui; repetir só se o código do laço mudar.
+
+#### H-b2: o round trip cresce com o bloco em cerca de (bloco/6 − 1) × 125 µs
+
+| diferença (p50, mesma rodada) | S | carga (µs/mf) | observado, µs: mediana [mín–máx] (N pares) | previsto (bloco/6 − 1) × 125 (µs, calc.) | veredito (IC 95 %) |
+|---|---|---|---|---|---|
+| D0b12 − D0b6 | S1 | 0 | 0 [-1–124] (3) | 125 | não separa |
+| D0b12 − D0b6 | S1 | 62.5 | 1 [0–125] (3) | 125 | não separa |
+| D0b12 − D0b6 | S2 | 0 | -1 [-1–-1] (1) | 125 | separa < 1 patamar |
+| D0b12 − D0b6 | S2 | 62.5 | 0 [0–0] (1) | 125 | não separa |
+| D0b24 − D0b6 | S1 | 0 | 375 [374–499] (3) | 375 | separa (≥ 1 patamar) |
+| D0b24 − D0b6 | S1 | 62.5 | 375 [375–501] (3) | 375 | separa (≥ 1 patamar) |
+| D0b24 − D0b6 | S2 | 0 | 1 [0–125] (3) | 375 | não separa |
+| D0b24 − D0b6 | S2 | 62.5 | 0 [0–125] (3) | 375 | não separa |
+| D0b48 − D0b6 | S1 | 0 | 750 [749–999] (3) | 875 | separa (≥ 1 patamar) |
+| D0b48 − D0b6 | S1 | 62.5 | 751 [749–875] (3) | 875 | separa (≥ 1 patamar) |
+| D0b48 − D0b6 | S2 | 0 | 126 [126–126] (1) | 875 | separa (≥ 1 patamar) |
+| D0b48 − D0b6 | S2 | 62.5 | 125 [125–125] (1) | 875 | separa (≥ 1 patamar) |
+
+- **Veredito: não refutada (sustentada).** D0b48 − D0b6 (S1, carga 0, p50) = 750 µs (previsto 875 µs; o critério de refutação era "perto de 0 ou muito acima de 875 µs"). Os blocos 12 e 24 dão 0 e 375 µs (previstos 125 e 375 µs): desvio de até 1 patamar de 125 µs, que é a resolução do relógio de cliques.
+- **Só vale para o bloco fixo (S1).** No S2 (bloco variável) o round trip do D0 quase não cresce com o bloco: D0b24 − D0b6 = 1 µs (previsto 375 µs; N 3 pares), e D0b48 S2 tem 1 par (2 de 4 chamadas sem cliques). Hipótese (H11): no bloco variável o laço processa o que chegou, sem juntar o bloco inteiro. Sustenta: Δ de S2 ≈ 0 em b12 e b24. Refuta: S2 crescer como S1 com N ≥ 4 pares em b48. Teste: repetir D0b48 S2 (os passos sem cliques são o H2, fora do escopo). Critério de refutação do pré-registro da H-b2: D0b48 − D0b6 perto de 0 ou muito acima de 875 µs (não ocorre no S1).
+
+#### H-b3: o menor bloco em que D8 é íntegro é 24 ou 48 quadros
+
+| item | íntegros S1 carga 0 | íntegros S1 carga 62,5 | microquadro ESTAVEL S1 carga 0 | microquadro ESTAVEL S1 carga 62,5 | microquadro ESTAVEL S2 carga 0 | microquadro ESTAVEL S2 carga 62,5 | `rig sim` p99,9 (µs) | orçamento (µs) | p99,9 (% do orçamento) |
+|---|---|---|---|---|---|---|---|---|---|
+| D8b6 | 4/4 | 0/4 | 0/4 | 0/4 | 0/4 | 0/4 | 553 | 125 | 442 |
+| D8b12 | 2/3 | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 | 847 | 250 | 339 |
+| D8b24 | 4/4 | 4/4 | 0/4 | 0/4 | 0/4 | 0/4 | 905 | 500 | 181 |
+| D8b48 | 4/4 | 4/4 | 0/4 | 0/4 | 4/4 | 4/4 | 1026 | 1000 | 103 |
+
+- **Veredito: não decidida; depende da carga e do critério.** (a) Pelo critério literal do pré-registro ("D8b12 íntegro" refuta), D8b12 carga 0 tem 2/3 íntegros, **o que refuta H-b3 em carga 0**; mas D8b6 também é íntegro em carga 0 (4/4), então integridade em carga 0 não separa os blocos. (b) Com carga 62,5 µs/mf, o menor bloco íntegro é 24 (b6 0/4, b12 0/3, b24 4/4, b48 4/4), **o que sustenta H-b3**. D8b48 é íntegro (não refuta pelo segundo critério).
+- O custo por bloco do `rig sim` não prevê isso: D8b24 tem p99,9 de 905 µs (181 % de 500 µs) e mesmo assim passa; só o b48 fica em 103 %. Isto sugere que o laço absorve estouros de bloco em latência (H-b2) antes de perder quadros. Sugestão para o pré-registro seguinte: dizer a carga e usar ESTAVEL do microquadro além de íntegro.
+
+#### H6 (Lab): o round trip tem excursões de milissegundos no aquecimento que não dependem do reinício do `assentar`
+
+- **Veredito: sustentada em parte.** Critério de refutação (pré-registro): `aquec_p50_us` perto do p50 dos passos de dados. Em D0 e D3 não está perto: aquecimento acima do dado em 26 de 30 chamadas (mediana 626 µs, quase sempre um deslocamento de 375 a 940 µs, não uma excursão), com 4 chamadas de 44 em ≥ 4000 µs (excursões de ms). Em D8 o aquecimento é igual ao dado (0 de 14). Independência do reinício: 0 reinício(s): mediana 2628 µs (N 33); 1 reinício(s): mediana 2750 µs (N 10); 2 reinício(s): mediana 2741 µs (N 1) (sem diferença de ordem de patamar).
+- Alternativa a testar (H12): o aquecimento é o primeiro passo depois do `assentar`, de 5 s (`seg_aq=5`), e carrega o transitório de acomodação; sustenta: deslocamento quase constante por item (D0b6: 750 µs nas 3 chamadas); refuta: aquecimento de 15 s com o mesmo deslocamento; teste: `autoconf` com `seg_aq=15` (Core; proposta escrita).
+
+#### Hipóteses novas
+
+| # | afirmação | sustenta | refutaria | teste |
+|---|---|---|---|---|
+| H7 | o P99,9 de 512,0 µs no laço é teto do histograma de custo, não medida | 512,0 em 60/60 passos de D8 de blocos de orçamento diferentes, com máximo do mesmo passo acima disso e `rig sim` p99,9 de 553 a 1026 µs | algum passo D8 com P99,9 ≠ 512,0 e máximo < 512 µs | ler o código do histograma do laço (Core; proposta escrita) |
+| H-len | o custo da IR longa segue o número de taps, não o conteúdo | direção: média sobe com o corte (2.5 / 3.4 / 8.7 / 18.1 µs) | F18-1000 ms > 3 µs (não ocorreu: 2.5 µs) | F17 e F18-1000 ms (mesmos taps) diferem 0.8 µs: contradiz "só taps"; teste: `rig sim` de um arquivo de 48000 taps de outra fonte, no mesmo boot |
+| H-cache | o custo por partição sobe quando o espectro passa do L2/L3 | inclinação marginal sobe de 4.8 a 14.1 ns/partição entre 1–2 s e 2–4 s | média ÷ partições constante de 1 a 7 s (não é: 13.5 / 9.1 / 11.6 / 13.6 ns) | cortes em 1500 e 3000 ms e `perf` de cache-miss (não existe no LeanOS: fora do alcance) |
+| H10 | oito cadeias custam mais que 8× uma cadeia (razão 10,8–12,5× na média) | razão > 8 nos 4 blocos | razão ≤ 8 em algum bloco com N 20000 | `rig sim` com 2, 4 e 8 instâncias no mesmo bloco |
+
+Dados: `docs/resultados_quantum.json`, chave `blocos_0213` (aditiva).
