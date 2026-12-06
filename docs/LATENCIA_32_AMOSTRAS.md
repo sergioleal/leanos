@@ -71,3 +71,29 @@ ou depois; o pré-eco de filtro de fase linear também é em amostras).
 
 1. p50 do piso, na mesma config, a 96 kHz: dentro de 1540..1670 µs sustenta H1 (+H2 pequena); fora disso refuta o modelo.
 2. Ajuste com 3 pontos (Player, quando o 96 kHz chegar): n e a com resíduo, por config.
+
+## Mesma config nas duas taxas (dados já colhidos, 2026-12-06)
+
+Cada busca do autoconf já mede S2 e S1 N=1mf (guarda 0) na mesma taxa: piso (carga 0), fronteiras e 5 aberturas na carga de
+operação. Então o par justo da H4 já existe para 48 e 192 kHz. Fontes: #0200 (192 kHz, os\out\testes\ultimo\autoconf\real) e
+#0201 (48 kHz, os-pkgteste\out\testes\ultimo\autoconf\real), relatório e resumo de cada um.
+
+| medida | config | 192 kHz | 48 kHz | Δ (µs) | n = Δ/15,625 µs |
+|---|---|---|---|---|---|
+| piso p50 (carga 0) | S2 | 1500 | 1749 | 249 | ≈16 |
+| piso p50 (carga 0) | S1 N=1 | 1624 | 1750 | 126 | ≈8 |
+| p50 mediana das 5 aberturas (carga de operação) | S2 | 1375 | 1874 | ≈500 | ≈32 |
+| p50 mediana das 5 aberturas (carga de operação) | S1 N=1 | 1499 | 1875 | ≈376 | ≈24 |
+| p99 agrupado (≈2200 cliques, carga de operação) | S2 | 1501 | 2000 | 499 | ≈32 |
+| p99 agrupado (≈2200 cliques, carga de operação) | S1 N=1 | 1625 | 2000 | 375 | ≈24 |
+
+Cargas de operação: S2 114,95 (192) e 116,75 (48) µs/mf. S1 71,85 (192) e 116,75 (48) µs/mf, ou seja, cargas diferentes.
+Tudo em patamares de 125 µs (resolução de n ≈ ±8 amostras com 2 taxas).
+
+**Correção do que escrevi acima:** "n ≈ 32" só aparece com S2 na carga de operação. No piso (carga 0) e no S1, n fica entre 8 e
+24. Hipóteses:
+- H4' (o termo em 1/fs depende da carga e do modo, não só do conversor): sustenta = piso com n 8–16 e carga de operação com n 24–32.
+  Refutaria = 96 kHz com o mesmo n no piso e na carga. Teste = piso e carga de operação por config a 96 kHz (#0202).
+- H1 continua possível com n pequeno (8–16 amostras no conversor) mais um termo da carga.
+- Previsões a 96 kHz ficam por medida e por config: S2 piso ≈ 1500 + n·(1/96k − 1/192k) = 1500 + 5,2·n µs, ou seja 1583 µs
+  (n=16) ou 1667 µs (n=32). Um patamar de diferença: só o 3º ponto e o 2º boot decidem.
