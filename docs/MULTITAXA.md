@@ -211,3 +211,10 @@ O `BLOCK_BUDGET_US` deixa de ser constante e passa a ser função do bloco do pa
   dá ~30–76 µs, **na vizinhança da meta de ≤ ~50 µs**, mas o pior bloco do QEMU mistura a rajada com ruído do host (o tunerlite, de média 3,0 µs, mostrou pior 429 µs).
   **Decide o Pi**: se o pior bloco do octavesp a 6 amostras passar de ~50 µs, o passo seguinte é reduzir `spread_max`/o custo por candidato (hipótese H1: o
   pior bloco é a soma de `per` pontuações de candidatos num só bloco; refutaria: pior bloco que não cai ao reduzir `per`).
+
+### 7.7 Medido no Pi (#0203, colheita 20261206-092333, bloco 64, N=20000; fonte: Lab, `docs/resultados_quantum.json`)
+
+- Reamostrador FIR (média / pior, µs): 192k q1 7,7/10,1; 192k q0 2,9/4,1; 96k q1 8,0/9,2; 96k q0 3,0/4,1; bypass 0,3/1,2. A previsão do QEMU (63/1076 µs) estava ~8× alta, como esperado do TCG.
+  Contra o limite pré-registrado de ~6 µs de média para 8 cadeias a 192 kHz: **q1 excede (7,7–8,0 µs), q0 atende (2,9–3,0 µs)**. O atraso (1,44/0,46 ms) segue do protótipo no PC, não medido no Pi.
+  `KNOWN.resamp.cost_us` passou de 15,0 (provisório) para 8,0 (pior média medida).
+- Octavesp (bloco 64): pior bloco 111,7 µs (8,4%) contra 648 µs do original; falta o dado a block=6 (`plugins_custo_alt_b6`).
