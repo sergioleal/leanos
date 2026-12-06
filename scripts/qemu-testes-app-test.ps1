@@ -22,11 +22,39 @@ Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 # sessao que emula o update_ab_ciclo: PARCIAL ate a 3a execucao (reentrada entre reinicios), OK na 3a; estado em /dados/ciclo.txt
 [IO.File]::WriteAllText((Join-Path $extra 'x_ciclo.sh'), "N=0`ntest -f /dados/ciclo.txt && N=`$(head 1 /dados/ciclo.txt)`nN=`$((N+1))`nwrite /dados/ciclo.txt `$N`ntest `$N -ge 3 && echo RESULTADO ciclo OK 1/1 > `$1/resultado.txt`ntest `$N -lt 3 && echo RESULTADO ciclo PARCIAL `$N/3 > `$1/resultado.txt`n")
+[IO.File]::WriteAllText((Join-Path $extra 'x_trava.sh'), "echo comecou > `$1/inicio.txt`nread X`necho RESULTADO trava OK 1/1 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_ok.sh'), "echo RESULTADO ok OK 1/1 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_parc.sh'), "echo RESULTADO parc PARCIAL 1/2 > `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_lenta.sh'), "echo comecou > `$1/inicio.txt`nsleep 30`necho RESULTADO lenta OK 1/1 > `$1/resultado.txt`n")
 $grande = "# plano de teste acima de 1 KiB (o eachline do sh lia no maximo 1023 bytes; o #0199 tinha 1490)`n" + (("# comentario de enchimento do plano, so para passar de 1 KiB`n") * 24) + "ok`nlenta limite=3`nausente`n"
 [IO.File]::WriteAllText((Join-Path $extra 'x_grande.txt'), $grande)
+$fase = @'
+mkdir /testes/trava
+cp /x_trava.sh /testes/trava/teste.sh
+echo ==TRAVA==
+write /pacote.txt pacote #TESTE7 commit 7777777
+echo montado: 2026-12-05 16:00 >> /pacote.txt
+write /testes/lista.txt trava limite=2
+source /x_init.sh
+echo ==LOGT-INI==
+cat /dados/testes/autorun.log
+echo ==LOGT-FIM==
+echo "==TMARCA== [$(head 1 /dados/testes/autorun.txt)]"
+'@
+[IO.File]::WriteAllText((Join-Path $extra 'x_fase_trava.sh'), ($fase -replace "`r", ''))
+$faseC = @'
+echo ==CICLO==
+write /pacote.txt pacote #TESTE5 commit 5555555
+echo montado: 2026-12-05 14:00 >> /pacote.txt
+write /testes/lista.txt ciclo
+source /x_init.sh
+echo "==CMARCA1== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_init.sh
+echo "==CMARCA2== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_init.sh
+echo "==CMARCA3== [$(head 1 /dados/testes/autorun.txt)]"
+'@
+[IO.File]::WriteAllText((Join-Path $extra 'x_fase_ciclo.sh'), ($faseC -replace "`r", ''))
 $init = @'
 mkdir /testes
 mkdir /testes/ok
@@ -56,6 +84,7 @@ echo ==LOG-INI==
 cat /dados/testes/autorun.log
 echo ==LOG-FIM==
 echo "==MARCA== [$(head 1 /dados/testes/autorun.txt)]"
+echo "==COLH== [$(head 1 /dados/testes/colheita.txt)]"
 test -f /dados/q_b2 || exit 0
 echo ==PARC==
 write /pacote.txt pacote #TESTE2 commit def5678
@@ -72,16 +101,7 @@ echo ==OK2==
 write /testes/lista.txt ok
 source /x_init.sh
 echo "==MARCA3== [$(head 1 /dados/testes/autorun.txt)]"
-echo ==CICLO==
-write /pacote.txt pacote #TESTE5 commit 5555555
-echo montado: 2026-12-05 14:00 >> /pacote.txt
-write /testes/lista.txt ciclo
-source /x_init.sh
-echo "==CMARCA1== [$(head 1 /dados/testes/autorun.txt)]"
-source /x_init.sh
-echo "==CMARCA2== [$(head 1 /dados/testes/autorun.txt)]"
-source /x_init.sh
-echo "==CMARCA3== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_fase_ciclo.sh
 echo ==PARADA==
 write /pacote.txt pacote #TESTE6 commit 6666666
 echo montado: 2026-12-05 15:00 >> /pacote.txt
@@ -90,6 +110,7 @@ source /x_init.sh
 echo ==LOGS-INI==
 cat /dados/testes/autorun.log
 echo ==LOGS-FIM==
+source /x_fase_trava.sh
 echo ==FBA==
 write /pacote.txt pacote #TESTE3 commit 3333333
 echo montado: 2026-12-05 12:00 >> /pacote.txt
@@ -126,7 +147,7 @@ try {
     $fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
     & $storepack mkexfat $img 131072 131072 | Out-Null
     foreach ($b in 1, 2) {
-        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $(if ($b -eq 1) { 150 } else { 420 }) -SdImage $img | Out-Null
+        & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Seconds $(if ($b -eq 1) { 150 } else { 520 }) -SdImage $img | Out-Null
         Copy-Item (Join-Path $root 'out\sd.img') $img -Force
         $serial[$b] = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
         Copy-Item (Join-Path $root 'out\test-serial.txt') (Join-Path $root "out\test-serial-testes$b.txt") -Force
@@ -145,6 +166,7 @@ Confere 'boot 1: lenta cortada por tempo (codigo 124)' ($l1 -match 'lenta: termi
 Confere 'boot 1: ausente = roteiro_ausente (3/3)' ($l1 -match '3/3 sessao \[ausente\]' -and $l1 -match 'roteiro_ausente')
 Confere 'boot 1: fim do plano com as 3 linhas rodadas' ($l1 -match 'fim do plano: FALHA \(rodadas 3 de 3; falhas 2')
 Confere 'boot 1: marcador gravado (plano inteiro rodado, sem PARCIAL)' ($s1 -match '==MARCA== \[montado:2026-12-0510:00\]' -and $l1 -match 'plano completo: linhas rodadas 3 de 3')
+Confere 'boot 1: carimbo da colheita (colheita.txt: hora | pacote | sessoes do plano)' ($s1 -match '==COLH== \[\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d \| pacote #TESTE commit abc1234 \| sessoes: ok lenta ausente')
 $l2 = Trecho $s2 '==LOG-INI==' '==LOG-FIM=='
 Confere 'boot 2: NAO repetiu (log diz que ja rodou)' ($s2 -match '==BOOT2==' -and $l2 -match 'NAO roda: o pacote .* ja rodou' -and $l2 -notmatch '1/3 sessao')
 $p1 = Trecho $s2 '==PARC==' '==MARCA2'
@@ -164,6 +186,9 @@ $pd = Trecho $s2 '==PARADA==' '==LOGS-INI=='
 Confere 'tela: linha da sessao com prefixo hh:mm:ss e n/N' ($pd -match '(?m)^\d\d:\d\d:\d\d 1/1 parada')
 Confere 'tela: "sem progresso ha 1 min" e "ha 2 min" com prefixo hh:mm:ss' ($pd -match '\d\d:\d\d:\d\d parada: sem progresso ha 1 min' -and $pd -match '\d\d:\d\d:\d\d parada: sem progresso ha 2 min')
 Confere 'tela: RESULTADO plano com prefixo hh:mm:ss' ($pd -match '(?m)^\d\d:\d\d:\d\d RESULTADO plano OK 1/1')
+$lt = Trecho $s2 '==LOGT-INI==' '==LOGT-FIM=='
+Confere 'sessao que trava o sh (read sem teclado, limite 2 s): o app mata o sh em limite + 30 s e registra' ($lt -match 'trava: o sh nao cortou no limite; app matou o sh \(limite 2 s \+ 30 s\)')
+Confere 'sessao travada: o plano termina (fim do plano) e registra FALHA da sessao, sem pendurar' ($lt -match 'fim do plano: FALHA \(rodadas 1 de 1; falhas 1' -and $lt -match 'plano completo: linhas rodadas 1 de 1')
 $ls = Trecho $s2 '==LOGS-INI==' '==LOGS-FIM=='
 Confere 'log: sem progresso ha 1 min e ha 2 min' ($ls -match 'parada: sem progresso ha 1 min' -and $ls -match 'parada: sem progresso ha 2 min')
 if ($bad -gt 0) { Write-Host "$bad problema(s) (veja out\test-serial-testes1..2.txt)"; exit 1 }

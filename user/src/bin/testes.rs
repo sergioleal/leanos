@@ -498,6 +498,18 @@ fn main() {
         tp!("testes do pacote em 5 s (Ctrl+C cancela)");
         ulib::sleep(5000);
     }
+    // carimbo da colheita (pacote + hora + sessoes do plano): a pasta /dados/testes guarda tambem o que a colheita ANTERIOR deixou
+    // (sessoes que nao rodam neste plano); o report compara o quando.txt de cada pasta com este pacote e marca a herdada.
+    {
+        let mut nomes = Buf::<400>::new();
+        for l in plano.lines() {
+            if let Some(p) = parse_linha(l) {
+                let _ = write!(nomes, "{} ", p.sessao);
+            }
+        }
+        let c = fmt!(600, "{} | {} | sessoes: {}\n", agora().s(), pacote().s(), nomes.s());
+        fs::write("/dados/testes/colheita.txt", &c.b[..c.n]);
+    }
     resumo(plano, "");
     ulib::quiet(true);
     ulib::quiet_steps(0, total as u32);
