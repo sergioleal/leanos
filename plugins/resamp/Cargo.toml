@@ -1,0 +1,28 @@
+[package]
+name = "plg-resamp"
+version = "0.1.0"
+edition = "2024"
+description = "Plugin LOPS: resamp (prototipo de envelope multitaxa, docs/MULTITAXA.md; projeto de origem: lops-plugins/resamp)"
+
+[workspace]
+
+[lib]
+name = "plg_resamp"
+path = "src/lib.rs"
+
+# Liga o alvo do modulo (.PLG); desligado nos testes do PC.
+[features]
+module = []
+
+[[bin]]
+required-features = ["module"]
+name = "plg-resamp"
+path = "src/main.rs"
+
+[dependencies]
+lops = { path = "../../lops", features = ["global-alloc"] }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = false
