@@ -358,8 +358,8 @@ def core1(regs, base):
     return regs
 
 
-def autoconf48(base, pacote, commit, data, pasta):
-    """#0201: AutoConfig a 48 kHz (cadeia vazia), UMA rodada com 101 passos de 30 s; so o que o proprio autoconf mediu no LeanOS.
+def autoconf48(base, pacote, commit, data, pasta, taxa_hz=48000, n=6):
+    """AutoConfig (cadeia vazia; #0201 a 48 kHz, #0202 a 96 kHz via taxa_hz/n), UMA rodada com 101 passos de 30 s; so o que o proprio autoconf mediu no LeanOS.
     `base` = pasta da colheita lida; `pasta` = rotulo gravado no JSON. p99 por passo (147 cliques) e EXPLORATORIO (p99 pede N >= 100, p99,9 N >= 1000)."""
     import csv
     real = f"{base}/autoconf/real"
@@ -392,17 +392,21 @@ def autoconf48(base, pacote, commit, data, pasta):
     fase3 = re.search(r"^## fase 3: recuperacao.*$", rel, re.M)
     recup = [l.strip() for l in rel[fase3.end():].split("## candidatos")[0].splitlines() if l.strip()] if fase3 else []
     cam = {int(m[1]): m[2].strip() for m in re.finditer(r"^camada (\d) \((?:[^)]*)\): (.*)$", rel, re.M)}
+    if taxa_hz != 48000:  # camada 1 tem parenteses aninhados no titulo; o #0201 (48 kHz) fica como foi publicado (so aditivo)
+        cam = {int(m[1]): m[2].strip() for m in re.finditer(r"^camada (\d) \(.*?\): (.*)$", rel, re.M)}
     sug = g(r"^sugerido: (.*)$"); conf = g(r"^confianca: (.*)$")
     dur = re.search(r"tempo (\d+) min", rel)
     return {
-        "pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "taxa_hz": 48000, "n": 6, "degrau": "D0 (cadeia vazia)",
+        "pacote": pacote, "commit": commit, "data": data, "pasta": pasta, "taxa_hz": taxa_hz, "n": n, "degrau": "D0 (cadeia vazia)",
         "xhci": "usb0 xhci0@0x1f00200000", "porta": 2, "percentil_def": "posto_mais_proximo (posto = ceil(n*p), sem interpolacao; igual ao rig)",
         "duracao_s": int(re.search(r"^duracao: (\d+) s", res, re.M)[1]) if re.search(r"^duracao: (\d+) s", res, re.M) else None,
         "passos": passos, "candidatos": cand, "fronteiras": fron, "recuperabilidade_fase3": recup,
         "camadas": {str(k): v for k, v in sorted(cam.items())},
         "sugerido": sug[1] if sug else None, "confianca": conf[1] if conf else None,
-        "rotulo": ("hipotese (1 rodada de 101 passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 2 (outro boot) e 5 (soak) nao medidas; "
-                   "recuperabilidade: nenhuma sobrecarga testada (125/127/130 us/mf) perdeu de verdade no S1 N=4mf, entao so ha limite inferior)"),
+        "rotulo": (("hipotese (1 rodada de 101 passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 2 (outro boot) e 5 (soak) nao medidas; "
+                    "recuperabilidade: nenhuma sobrecarga testada (125/127/130 us/mf) perdeu de verdade no S1 N=4mf, entao so ha limite inferior)") if taxa_hz == 48000 else
+                   (f"hipotese (1 rodada de {len(passos)} passos de 30 s, 147 cliques por passo; p99 por passo exploratorio; camada 1 e 2 (outro boot) nao medidas e 5 (soak) nao medida; "
+                    "os numeros descrevem esta taxa, nao outras")),
     }
 
 
@@ -498,6 +502,10 @@ out = {
     # O commit do pacote #0201 nao esta registrado nos arquivos da colheita. rig_core1 e update desta pasta sao do #0200 (herdados) e NAO entram aqui.
     "autoconf48_0201": autoconf48("../os-pkgteste/out/testes/20261205-211941", 201, "nao-registrado", "2026-12-05", "out/testes/20261205-211941/autoconf/real"),
     "plugins_pi_0201": plugins_pi("../os-pkgteste/out/testes/20261205-211941", 201, "nao-registrado", "2026-12-05", "out/testes/20261205-211941/plugins_custo"),
+    # #0202 (colheita 20261206-084913, pacote #0202, commit ab6c14b = pacote-96k): AutoConfig a 96 kHz (N = 12 amostras por microquadro) e custo dos plugins (12 casos).
+    # Nada herdado: so autoconf/real e plugins_custo desta colheita (higiene: 0 arquivos de resultado iguais a colheita anterior, p50 dos cliques = patamares.txt em todos os passos).
+    "autoconf96_0202": autoconf48("out/testes/20261206-084913", 202, "ab6c14b", "2026-12-06", "out/testes/20261206-084913/autoconf/real", 96000, 12),
+    "plugins_pi_0202": plugins_pi("out/testes/20261206-084913", 202, "ab6c14b", "2026-12-06", "out/testes/20261206-084913/plugins_custo"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
