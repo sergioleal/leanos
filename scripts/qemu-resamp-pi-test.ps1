@@ -94,7 +94,8 @@ if ($res -notmatch '(?m)^INFO config: N 20000 blocos de 64 amostras, 48000 Hz') 
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
 Write-Host '--- tela do runner ---'; $linhas | ForEach-Object { Write-Host "  | $_" }
-$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' })
+# linhas de progresso levam o uptime 'hh:mm:ss ' na frente (5b687a1): tirado antes de comparar
+$tela = @($linhas | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\d ' } | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
 if ($tela.Count -ne 2 -or $tela[0] -notmatch '^1/1 ' -or $tela[1] -notmatch '^RESULTADO plano ') { Write-Host '  FALHA  a tela deveria ter so: 1/1 e RESULTADO plano ...'; $bad++ }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host 'resamp_pi no QEMU: ok (os numeros do QEMU nao valem para o Pi).'
