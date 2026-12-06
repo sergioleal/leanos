@@ -25,6 +25,9 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <label>Duplicatas <select id="fdup"><option value="all">mostrar tudo</option><option value="hide">esconder duplicatas</option><option value="group">agrupar duplicatas</option><option value="fam">agrupar por família (todas as taxas)</option></select></label>
 </div>
 <div style="margin-top:6px">
+<label>Agrupar por <select id="g1"><option value="">(sem)</option><option value="pkg">pacote</option><option value="fmt">formato</option><option value="sr">taxa</option><option value="ch">canais</option><option value="dur">faixa de duração</option></select> &gt; <select id="g2"><option value="">(sem)</option><option value="pkg">pacote</option><option value="fmt">formato</option><option value="sr">taxa</option><option value="ch">canais</option><option value="dur">faixa de duração</option></select></label>
+<label>Ordenar grupos <select id="gord"><option value="name:1">nome ▲</option><option value="name:-1">nome ▼</option><option value="count:-1">contagem ▼</option><option value="count:1">contagem ▲</option><option value="dur:1">menor duração ▲</option></select></label>
+<button id="gopen">Expandir tudo</button> <button id="gclose">Recolher tudo</button>
 <span id="cnt"></span> &nbsp;
 <button id="reidx">Reindexar</button> <button id="exp">Exportar favoritas (.txt)</button> <button id="clr">Limpar filtros</button>
 <span id="info" style="opacity:.7"></span>
@@ -32,9 +35,10 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <div style="margin-top:6px"><button id="play">▶ Tocar selecionada</button> <span id="cur" style="opacity:.8"></span> <canvas id="wf" width="700" height="60"></canvas></div>
 </header>
 <table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table>
+<script src="/grouping.js"></script>
 <script>
 const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)'],['dupkey','Único / duplicata de']];
-let GROUPS=new Map(),FAMS=new Map(),EXP=new Set(),ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
+let NODES=null,COLL=new Set(),GROUPS=new Map(),FAMS=new Map(),EXP=new Set(),ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
 const $=id=>document.getElementById(id);
 const key=r=>r.rel; // favorita identificada pelo caminho relativo
 async function load(){
@@ -62,20 +66,22 @@ function apply(){
 function render(){
   $('hd').innerHTML=COLS.map(([k,t])=>`<th data-k="${k}">${t}${sort.k==k?(sort.d>0?' ▲':' ▼'):''}</th>`).join('');
   document.querySelectorAll('#hd th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sort={k,d:sort.k==k?-sort.d:1};apply()});
-  const fm=$('fdup').value=='fam',gp=fm||$('fdup').value=='group',rows=VIEW.slice(0,2000);
+  const fm=$('fdup').value=='fam',gp=fm||$('fdup').value=='group';
   const g=gk,GM=()=>fm?FAMS:GROUPS;
   const last=r=>{if(gp){const n=GM().get(g(r)).length;return n>1?`<span class="grp" data-g="${g(r)}" style="cursor:pointer;color:#fc3">×${n} ${EXP.has(g(r))?'▾':'▸'}${fm?' ('+[...new Set(GM().get(g(r)).map(m=>m.sr))].sort((a,b)=>a-b).map(x=>x/1000).join('/')+' kHz)':''}</span>`:'único'}
     return r.dup_of<0?'único':`<span title="${esc(ALL[r.dup_of].rel)}">dup de ${esc(r.dupkey)}</span>`};
-  let html='';
-  rows.forEach(r=>{
-    html+=`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td>${last(r)}</td></tr>`;
-    if(gp&&EXP.has(g(r)))GM().get(g(r)).forEach(m=>{html+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${m.sr} Hz ${m.fmtbits} · ${esc(m.rel)}</td></tr>`});
-  });
-  $('tb').innerHTML=html+(VIEW.length>2000?`<tr><td colspan=9>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
+  const rowHtml=r=>{let x=`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td>${last(r)}</td></tr>`;
+    if(gp&&EXP.has(g(r)))GM().get(g(r)).forEach(m=>{x+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${m.sr} Hz ${m.fmtbits} · ${esc(m.rel)}</td></tr>`});return x};
+  const gf=[$('g1').value,$('g2').value].filter(Boolean);
+  if(gf.length){const [o,dr]=$('gord').value.split(':');NODES=IRGroup.group(VIEW,gf,{order:o,dir:+dr});
+    $('tb').innerHTML=IRGroup.render(NODES,{collapsed:COLL,rowHtml,colspan:9,esc});return}
+  NODES=null;
+  $('tb').innerHTML=VIEW.slice(0,2000).map(rowHtml).join('')+(VIEW.length>2000?`<tr><td colspan=9>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
 }
 const gk=r=>$('fdup').value=='fam'?r.fam:(r.dup_of<0?r.id:r.dup_of);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('tb').onclick=e=>{
+  const gh=e.target.closest('tr.gh');if(gh){const p=gh.dataset.gp;COLL.has(p)?COLL.delete(p):COLL.add(p);render();return}
   if(e.target.classList.contains('grp')){const g=+e.target.dataset.g;EXP.has(g)?EXP.delete(g):EXP.add(g);render();return}
   const id=e.target.dataset.id||e.target.closest('tr')?.dataset.id;if(id==null)return;const r=ALL[+id];
   if(e.target.classList.contains('star')){const k=key(r);favs.has(k)?favs.delete(k):favs.add(k);localStorage.setItem('irfavs',JSON.stringify([...favs]));apply();return}
@@ -99,8 +105,11 @@ async function play(){
   const g=ctx.createGain();g.gain.value=0.5;srcN.connect(g).connect(ctx.destination);srcN.start();
 }
 $('play').onclick=play;
+['g1','g2','gord'].forEach(i=>$(i).onchange=()=>{COLL.clear();render()});
+$('gopen').onclick=()=>{COLL.clear();render()};
+$('gclose').onclick=()=>{if(NODES){IRGroup.paths(NODES).forEach(p=>COLL.add(p));render()}};
 ['fsr','fch','fbits','fpkg','ffav','fdup'].forEach(i=>$(i).onchange=apply);['q','dmin','dmax'].forEach(i=>$(i).oninput=apply);
-$('clr').onclick=()=>{['fsr','fch','fbits','fpkg','q','dmin','dmax'].forEach(i=>$(i).value='');$('ffav').checked=false;$('fdup').value='all';apply()};
+$('clr').onclick=()=>{['fsr','fch','fbits','fpkg','q','dmin','dmax'].forEach(i=>$(i).value='');$('ffav').checked=false;$('fdup').value='all';$('g1').value='';$('g2').value='';apply()};
 $('reidx').onclick=async()=>{if(!confirm('Reindexar a biblioteca (alguns minutos)?'))return;await fetch('/api/reindex',{method:'POST'});$('info').textContent=' indexando…';ALL=[];VIEW=[];render();setTimeout(load,3000)};
 $('exp').onclick=()=>{const l=ALL.filter(r=>favs.has(key(r))).map(r=>'Fonts\\ir\\'+r.rel.replace(/\//g,'\\')+'\t'+r.sr+' Hz\t'+r.fmtbits+'\t'+r.ch+' ch\t'+r.ms.toFixed(1)+' ms\t'+r.size+' B');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([l.join('\n')+'\n'],{type:'text/plain'}));a.download='ir_favoritas.txt';a.click()};

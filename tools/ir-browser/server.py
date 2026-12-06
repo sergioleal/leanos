@@ -167,6 +167,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == '/':
             self.send(200, open(os.path.join(HERE, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
+        elif u.path == '/grouping.js':
+            self.send(200, open(os.path.join(HERE, 'grouping.js'), 'rb').read(), 'application/javascript; charset=utf-8')
         elif u.path == '/api/index':
             slim = [{k: v for k, v in r.items() if k not in ('src', 'hash')} for r in IX.items]
             self.send(200, json.dumps(dict(built=IX.built, busy=IX.busy, items=slim, unread=IX.unread)))
