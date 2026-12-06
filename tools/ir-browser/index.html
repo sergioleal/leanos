@@ -22,7 +22,7 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <label>Pacote <select id="fpkg"><option value="">todos</option></select></label>
 <label>Busca <input id="q" size="22" placeholder="texto no caminho"></label>
 <label><input type="checkbox" id="ffav"> só favoritas</label>
-<label>Duplicatas <select id="fdup"><option value="all">mostrar tudo</option><option value="hide">esconder duplicatas</option><option value="group">agrupar duplicatas</option></select></label>
+<label>Duplicatas <select id="fdup"><option value="all">mostrar tudo</option><option value="hide">esconder duplicatas</option><option value="group">agrupar duplicatas</option><option value="fam">agrupar por família (todas as taxas)</option></select></label>
 </div>
 <div style="margin-top:6px">
 <span id="cnt"></span> &nbsp;
@@ -34,13 +34,13 @@ canvas{background:#0e1013;border:1px solid #333;vertical-align:middle}
 <table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table>
 <script>
 const COLS=[['fav','★'],['pkg','Pacote'],['name','Arquivo'],['sr','Taxa (Hz)'],['fmtbits','Bits/formato'],['ch','Canais'],['ms','Duração (ms)'],['size','Tamanho (B)'],['dupkey','Único / duplicata de']];
-let GROUPS=new Map(),EXP=new Set(),ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
+let GROUPS=new Map(),FAMS=new Map(),EXP=new Set(),ALL=[],VIEW=[],sort={k:'pkg',d:1},sel=null,favs=new Set(JSON.parse(localStorage.getItem('irfavs')||'[]'));
 const $=id=>document.getElementById(id);
 const key=r=>r.rel; // favorita identificada pelo caminho relativo
 async function load(){
   const d=await (await fetch('/api/index')).json();
   if(d.busy||!d.items.length){$('info').textContent=' indexando… aguarde';setTimeout(load,3000);return}
-  ALL=d.items;GROUPS=new Map();ALL.forEach(r=>{const g=r.dup_of<0?r.id:r.dup_of;(GROUPS.get(g)||GROUPS.set(g,[]).get(g)).push(r)});ALL.forEach(r=>{r.dupkey=r.dup_of<0?'':ALL[r.dup_of].pkg;r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
+  ALL=d.items;GROUPS=new Map();FAMS=new Map();ALL.forEach(r=>{const g=r.dup_of<0?r.id:r.dup_of;(GROUPS.get(g)||GROUPS.set(g,[]).get(g)).push(r);(FAMS.get(r.fam)||FAMS.set(r.fam,[]).get(r.fam)).push(r)});ALL.forEach(r=>{r.dupkey=r.dup_of<0?'':ALL[r.dup_of].pkg;r.name=r.rel.split('/').pop();r.fmtbits=(r.fmt==='float'?'float ':'int ')+r.bits});
   $('info').textContent=' únicos: '+ALL.filter(r=>r.dup_of<0).length+' · índice de '+d.built+' · não lidos: '+d.unread.length;
   fill('fsr',[...new Set(ALL.map(r=>r.sr))].sort((a,b)=>a-b));
   fill('fbits',[...new Set(ALL.map(r=>r.fmtbits))].sort());
@@ -50,29 +50,30 @@ async function load(){
 function fill(id,vals){const s=$(id),v=s.value;s.length=1;vals.forEach(x=>s.add(new Option(x,x)));s.value=v}
 function apply(){
   const sr=$('fsr').value,ch=$('fch').value,b=$('fbits').value,p=$('fpkg').value,q=$('q').value.toLowerCase(),
-  mn=parseFloat($('dmin').value),mx=parseFloat($('dmax').value),fv=$('ffav').checked,hd=$('fdup').value=='hide',gp=$('fdup').value=='group';
+  mn=parseFloat($('dmin').value),mx=parseFloat($('dmax').value),fv=$('ffav').checked,hd=$('fdup').value=='hide',gp=['group','fam'].includes($('fdup').value);
   VIEW=ALL.filter(r=>(!sr||r.sr==sr)&&(!ch||r.ch==ch)&&(!b||r.fmtbits==b)&&(!p||r.pkg==p)&&(!q||r.rel.toLowerCase().includes(q))
    &&(isNaN(mn)||r.ms>=mn)&&(isNaN(mx)||r.ms<=mx)&&(!fv||favs.has(key(r)))&&(!hd||r.dup_of<0));
-  if(gp){const seen=new Map();VIEW.forEach(r=>{const g=r.dup_of<0?r.id:r.dup_of;if(!seen.has(g))seen.set(g,r)});VIEW=[...seen.values()]}
+  if(gp){const seen=new Map();VIEW.forEach(r=>{const g=gk(r);if(!seen.has(g))seen.set(g,r)});VIEW=[...seen.values()]}
   const k=sort.k,d=sort.d;
   VIEW.sort((x,y)=>{let a=k=='fav'?+favs.has(key(x)):x[k],c=k=='fav'?+favs.has(key(y)):y[k];return (a<c?-1:a>c?1:0)*d});
-  $('cnt').textContent=VIEW.length+(gp?' grupos':' IRs')+' de '+ALL.length+' arquivos';
+  $('cnt').textContent=VIEW.length+(gp?($('fdup').value=='fam'?' famílias':' grupos'):' IRs')+' de '+ALL.length+' arquivos';
   render();
 }
 function render(){
   $('hd').innerHTML=COLS.map(([k,t])=>`<th data-k="${k}">${t}${sort.k==k?(sort.d>0?' ▲':' ▼'):''}</th>`).join('');
   document.querySelectorAll('#hd th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sort={k,d:sort.k==k?-sort.d:1};apply()});
-  const gp=$('fdup').value=='group',rows=VIEW.slice(0,2000);
-  const g=r=>r.dup_of<0?r.id:r.dup_of;
-  const last=r=>{if(gp){const n=GROUPS.get(g(r)).length;return n>1?`<span class="grp" data-g="${g(r)}" style="cursor:pointer;color:#fc3">×${n} ${EXP.has(g(r))?'▾':'▸'}</span>`:'único'}
+  const fm=$('fdup').value=='fam',gp=fm||$('fdup').value=='group',rows=VIEW.slice(0,2000);
+  const g=gk,GM=()=>fm?FAMS:GROUPS;
+  const last=r=>{if(gp){const n=GM().get(g(r)).length;return n>1?`<span class="grp" data-g="${g(r)}" style="cursor:pointer;color:#fc3">×${n} ${EXP.has(g(r))?'▾':'▸'}${fm?' ('+[...new Set(GM().get(g(r)).map(m=>m.sr))].sort((a,b)=>a-b).map(x=>x/1000).join('/')+' kHz)':''}</span>`:'único'}
     return r.dup_of<0?'único':`<span title="${esc(ALL[r.dup_of].rel)}">dup de ${esc(r.dupkey)}</span>`};
   let html='';
   rows.forEach(r=>{
     html+=`<tr data-id="${r.id}" class="${sel&&sel.id==r.id?'sel':''}"><td><span class="star ${favs.has(key(r))?'on':''}" data-id="${r.id}">★</span></td><td>${esc(r.pkg)}</td><td title="${esc(r.rel)}">${esc(r.name)}</td><td class="n">${r.sr}</td><td>${r.fmtbits}</td><td class="n">${r.ch}</td><td class="n">${r.ms.toFixed(1)}</td><td class="n">${r.size}</td><td>${last(r)}</td></tr>`;
-    if(gp&&EXP.has(g(r)))GROUPS.get(g(r)).forEach(m=>{html+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${esc(m.rel)}</td></tr>`});
+    if(gp&&EXP.has(g(r)))GM().get(g(r)).forEach(m=>{html+=`<tr data-id="${m.id}" class="${sel&&sel.id==m.id?'sel':''}" style="opacity:.8"><td></td><td colspan="8">&nbsp;&nbsp;↳ <b>${esc(m.pkg)}</b> · ${m.sr} Hz ${m.fmtbits} · ${esc(m.rel)}</td></tr>`});
   });
   $('tb').innerHTML=html+(VIEW.length>2000?`<tr><td colspan=9>… mostrando as 2000 primeiras; refine o filtro</td></tr>`:'');
 }
+const gk=r=>$('fdup').value=='fam'?r.fam:(r.dup_of<0?r.id:r.dup_of);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('tb').onclick=e=>{
   if(e.target.classList.contains('grp')){const g=+e.target.dataset.g;EXP.has(g)?EXP.delete(g):EXP.add(g);render();return}

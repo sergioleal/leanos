@@ -6,6 +6,8 @@ Lê WAV/AIFF/FLAC (inclusive dentro de .zip, em memória). Nunca grava na biblio
 O índice (com caminhos locais) fica em out/ e não vai para o git.
 """
 import argparse, hashlib, io, json, os, struct, sys, threading, time, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import families
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -68,7 +70,7 @@ class Indexer:
         try:
             d = json.load(open(self.index_path, encoding='utf-8'))
             if d.get('lib') == self.lib and d['items'] and 'dup_of' in d['items'][0]:
-                self.items = d['items']; self.unread = d['unread']; self.built = d['built']; return True
+                self.items = d['items']; self.unread = d['unread']; self.built = d['built']; families.assign(self.items); return True
         except Exception:
             pass
         return False
@@ -126,6 +128,7 @@ class Indexer:
                 h = r['hash']
                 if h in first: r['dup_of'] = first[h]
                 else: first[h] = i; r['dup_of'] = -1
+            families.assign(items)
             built = time.strftime('%Y-%m-%d %H:%M:%S')
             os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
             json.dump(dict(lib=self.lib, built=built, items=items, unread=unread), open(self.index_path, 'w', encoding='utf-8'))

@@ -309,7 +309,63 @@ Duração: mínima 2,1 ms, mediana 82,1 ms, máxima 18000,0 ms; > 500 ms: 972 (5
 
 Relevância para o loader de 48 kHz (só únicos): 12862 fora de 48 kHz exigiriam reamostragem (73,8 %); 3628 a 96 kHz; 4372 são 48 kHz, mono, 24 bits ou mais.
 
-### 6.4 Quase-duplicatas (mesmo áudio em taxa ou bits diferentes)
+### 6.4 Quase-duplicatas: o mesmo conjunto em taxas/bits diferentes (famílias)
 
-**Não avaliado** (custo: exigiria reamostrar e comparar formas de onda). Hipótese de valor: pacotes como `celestion`, `Mesa Boogie 4x12 (Gods Cab)` e `3Sigma Audio` trazem o mesmo conjunto de IRs em 44,1/48/88,2/96 kHz (contagens iguais por taxa na seção 2), o que reduziria os "únicos" reais a ~1/4 nesses pacotes; refutaria: comparar o nome do arquivo e a duração entre as pastas de cada taxa.
+Método (barato, sem ler o áudio): **família** = pacote + caminho normalizado (sem pastas de taxa/bits/duração, sem `.zip`, `-`/`_` como espaço) + duração dentro de ±1 ms, só sobre os 17426 conteúdos únicos da seção 6. Uma família com 2 ou mais taxas é "a mesma IR em várias taxas" (hipótese; ver a confirmação abaixo).
+
+| Item | Valor |
+|---|---:|
+| Conteúdos únicos (seção 6) | 17426 |
+| Famílias (estimativa de IRs realmente distintas) | **7524** (43,2 % dos únicos; 34,3 % dos 21904 arquivos) |
+| Famílias multi-taxa (2+ taxas) | 2495 (reúnem 12360 arquivos) |
+| Famílias de 1 só arquivo | 5007 |
+| Tamanho das famílias (arquivos: nº) | 1: 5007, 2: 16, 3: 722, 4: 1001, 5: 2, 7: 1, 8: 775 |
+
+**Hipótese:** há ~7524 IRs realmente distintas, não 21904. Refutaria: (a) correlação baixa entre irmãos de uma família (abaixo); (b) famílias de tamanho 8 ou 5/7 serem na verdade IRs diferentes com o mesmo nome normalizado (conferir os nomes originais); (c) IRs iguais em pacotes diferentes com nomes diferentes não são agrupadas aqui (sub-contagem possível).
+
+#### Por pacote (só pacotes com famílias multi-taxa mostram confirmação)
+
+| Pacote | Únicos | Famílias | Famílias multi-taxa | Amostra confirmada (corr. ≥ 0,99 / amostradas) | Pior corr. da amostra | Controle: corr. entre famílias diferentes (mediana / máx.) |
+|---|---:|---:|---:|---|---:|---|
+| Complete Impulse Response Pack | 7976 | 2537 | 777 | 20 / 20 | 0,9999 | 0,837 / 0,986 |
+| celestion | 3829 | 1039 | 930 | 3 / 20 | 0,9757 | 0,838 / 0,98 |
+| Mesa Boogie 4x12 (Gods Cab) | 2169 | 724 | 723 | 20 / 20 | 0,9992 | 0,74 / 0,976 |
+| Amps IRs-20210715T164435Z-001 | 693 | 693 | 0 | - | - | - |
+| Peavey | 579 | 579 | 0 | - | - | - |
+| Online Impulses | 473 | 440 | 0 | - | - | - |
+| The Metal Factory Studios | 276 | 276 | 0 | - | - | - |
+| 3Sigma Audio | 260 | 65 | 65 | 15 / 20 | 0,9651 | 0,242 / 0,991 |
+| 247 Cabinet IR Impulse Reponses | 246 | 246 | 0 | - | - | - |
+| Joey Sturgis | 210 | 210 | 0 | - | - | - |
+| Acoustic Guitar | 134 | 134 | 0 | - | - | - |
+| DSS3 Impulses (Mesa 4x12) | 100 | 100 | 0 | - | - | - |
+| Devil_s Lab | 71 | 71 | 0 | - | - | - |
+| Vintage Microphones | 65 | 65 | 0 | - | - | - |
+| Rosen Digital | 55 | 55 | 0 | - | - | - |
+| GuitarHacks Impulses | 54 | 54 | 0 | - | - | - |
+| BStarA412 FREE IR PACK | 36 | 36 | 0 | - | - | - |
+| Mesa Boogie 24 Impulses 4x12 | 23 | 23 | 0 | - | - | - |
+| Mesa Stiletto 4x12 JSX KT77 Power Amp | 23 | 23 | 0 | - | - | - |
+| Mesa Nomad 55 | 19 | 19 | 0 | - | - | - |
+| Burny Mesa OS 6505 HR | 17 | 17 | 0 | - | - | - |
+| Mesa Boogie 412 (RECABINET) | 16 | 16 | 0 | - | - | - |
+| Mesa Boogie 4x12 E906 | 12 | 12 | 0 | - | - | - |
+| Mesa Boogie OS 4x12 V30 | 11 | 11 | 0 | - | - | - |
+| Ola Englund - Impulse Pack | 10 | 10 | 0 | - | - | - |
+| Orange | 10 | 10 | 0 | - | - | - |
+| CriticalCabs | 8 | 8 | 0 | - | - | - |
+| Mesa Boogie 4x12 V30 | 8 | 8 | 0 | - | - | - |
+| Misc | 8 | 8 | 0 | - | - | - |
+| Mesa Boogie 4x12 SM57 V30 (Brohymn) | 6 | 6 | 0 | - | - | - |
+| Travis Mesa Impulses 2 | 6 | 6 | 0 | - | - | - |
+| IR Pack JB | 5 | 5 | 0 | - | - | - |
+| Mesa Stiletto 4x12 V30 SM57 | 5 | 5 | 0 | - | - | - |
+| RSHarsh Cab #Week 1-20180226T015608Z-001 | 5 | 5 | 0 | - | - | - |
+| Mesa Boogie Studio 22 1x12 | 4 | 4 | 0 | - | - | - |
+| IR Guitarist Style Modern Sounds | 3 | 3 | 0 | - | - | - |
+| BestPlugins Pack | 1 | 1 | 0 | - | - | - |
+
+Confirmação: por pacote com famílias multi-taxa, até 20 famílias sorteadas (semente fixa); cada membro foi reamostrado por FFT para a menor taxa da família e comparado ao membro de menor taxa pela correlação cruzada normalizada de pico (1ª canal). **Leitura (hipótese):** em `Complete Impulse Response Pack` (0,9999 no pior caso, controle ≤ 0,986) e `Mesa Boogie 4x12 (Gods Cab)` (0,9992; controle ≤ 0,976) as famílias são a mesma IR; em `3Sigma Audio` 15 de 20 e em `celestion` só 3 de 20 passam de 0,99 (pior 0,965 e 0,976). Em `celestion` o controle (IRs diferentes do mesmo pacote) chega a 0,98, então a correlação sozinha **não separa** bem "mesma IR em outra taxa" de "outra IR parecida"; a evidência a favor é o nome e a duração iguais. Hipótese para a correlação menor: filtros/anti-aliasing diferentes em cada render de taxa (a reamostragem FFT usada aqui é simples, sem janela). Refutaria: comparar cada irmão com o melhor entre as demais famílias do mesmo pacote (o irmão deveria ser o primeiro) ou ouvir/medir a resposta em frequência até 20 kHz.
+
+Dica de uso: no app web (`tools/ir-browser`), a opção **agrupar por família (todas as taxas)** mostra uma linha por família com o contador (×N) e as taxas disponíveis; para o plugin `ir` a 48 kHz, a versão de 48 kHz de cada família evita reamostrar.
 
