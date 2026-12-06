@@ -83,6 +83,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-resamp"
+version = "0.1.0"
+dependencies = [
+ "lops",
+]
+
+[[package]]
 name = "plg-tuner"
 version = "0.1.0"
 dependencies = [
@@ -104,5 +111,6 @@ dependencies = [
  "plg-mute",
  "plg-nam",
  "plg-octave",
+ "plg-resamp",
  "plg-tuner",
 ]

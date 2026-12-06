@@ -1,0 +1,22 @@
+lops-rig 1
+name "resamp no Pi"
+sample_rate 48000
+block 64
+
+# Custo por bloco de 64 amostras da TAXA ALTA (o filtro e sempre 48 kHz x ratio; docs/MULTITAXA.md §2): decimar para 48 kHz, ganho, interpolar.
+# ratio 4 = interface a 192 kHz, ratio 2 = 96 kHz; quality 1 = 90 dB/20 kHz (atraso ida e volta 1,44 ms), quality 0 = 60 dB/16 kHz (0,46 ms).
+board "resamp: bypass (referencia)"
+  plugin com.leanos.resamp bypass=1
+end
+board "resamp: 192k qualidade 1"
+  plugin com.leanos.resamp ratio=4 quality=1
+end
+board "resamp: 192k qualidade 0"
+  plugin com.leanos.resamp ratio=4 quality=0
+end
+board "resamp: 96k qualidade 1"
+  plugin com.leanos.resamp ratio=2 quality=1
+end
+board "resamp: 96k qualidade 0"
+  plugin com.leanos.resamp ratio=2 quality=0
+end

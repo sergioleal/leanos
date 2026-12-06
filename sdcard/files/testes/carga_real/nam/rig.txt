@@ -1,0 +1,14 @@
+lops-rig 1
+name "carga real: cadeia completa"
+sample_rate 48000
+block 64
+
+# Cadeia de referencia do estudo MULTITAXA (docs/MULTITAXA.md): gate + NAM Full + eq + IR de caixa + delay (~86 us por bloco de 64 no Pi).
+# Os modelos vem de /rig (models/mesa.nbn, ir/cab.nbi): o teste.sh os copia para ca antes de rodar.
+board "cadeia: gate nam eq ir delay"
+  gate -60 6 1 50 100 -80
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  eq peak 800 3 1.0
+  plugin com.leanos.ir ir=ir/cab.nbi mode=0 level=0
+  plugin com.leanos.delay
+end

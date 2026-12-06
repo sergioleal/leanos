@@ -572,6 +572,7 @@ FALHA pacote: {e}
         dt.sort_unstable();
         let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
         let p99 = us(dt[(runs * 99 / 100).min(runs - 1)]);
+        let p999 = us(dt[(runs * 999 / 1000).min(runs - 1)]);
         println!(
             "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
             b.name,
@@ -582,7 +583,7 @@ FALHA pacote: {e}
             rigpkg::board_cost_us_at(&l.pkg.boards[i], l.pkg.block) * blk() as f32 / 64.0
         );
         corpo.push_str(&format!(
-            "INFO {}: media {media:.1} us, p50 {med:.1} us, p99 {p99:.1} us, pior {worst:.1} us ({:.1}% do bloco); blocos acima de 50%: {acima50}, acima de 100%: {acima100} (N {runs})
+            "INFO {}: media {media:.1} us, p50 {med:.1} us, p99 {p99:.1} us, p99,9 {p999:.1} us, pior {worst:.1} us ({:.1}% do bloco); blocos acima de 50%: {acima50}, acima de 100%: {acima100} (N {runs})
 ",
             b.name,
             100.0 * worst / budget

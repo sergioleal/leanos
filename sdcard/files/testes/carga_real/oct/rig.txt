@@ -1,0 +1,9 @@
+lops-rig 1
+name "carga real: octave"
+sample_rate 48000
+block 64
+
+# Octave +7 st (o mesmo board do plugins_custo): rajadas de ate ~650 us por bloco no Pi.
+board "plugin: octave +7 st"
+  plugin com.leanos.octave shift=7 dry=-6 wet=-3
+end
