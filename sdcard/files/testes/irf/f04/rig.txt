@@ -1,9 +1,0 @@
-lops-rig 1
-name "ir formatos: f04"
-sample_rate 48000
-block 64
-
-# degrau F04 do autoconf: 44,1k i24 est 101 ms (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf04.nbi)
-board "f04"
-  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
-end

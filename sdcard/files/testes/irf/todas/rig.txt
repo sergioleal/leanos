@@ -1,33 +1,9 @@
 lops-rig 1
-name "ir formatos: 17 IRs"
+name "ir formatos: 8 IRs"
 sample_rate 48000
 block 64
 
 # rig sim em bloco 6: custo de cada IR (uma por board); H-len: o custo segue o comprimento, nao o formato de origem
-# f01: 44,1k i16 mono 107 ms
-board "f01"
-  plugin com.leanos.ir ir=ir/f01.nbi mode=0 level=0
-end
-# f02: 44,1k i16 est 93 ms
-board "f02"
-  plugin com.leanos.ir ir=ir/f02.nbi mode=0 level=0
-end
-# f03: 44,1k i24 mono 100 ms
-board "f03"
-  plugin com.leanos.ir ir=ir/f03.nbi mode=0 level=0
-end
-# f04: 44,1k i24 est 101 ms
-board "f04"
-  plugin com.leanos.ir ir=ir/f04.nbi mode=0 level=0
-end
-# f05: 44,1k f32 mono 100 ms
-board "f05"
-  plugin com.leanos.ir ir=ir/f05.nbi mode=0 level=0
-end
-# f06: 44,1k f32 est 24 ms
-board "f06"
-  plugin com.leanos.ir ir=ir/f06.nbi mode=0 level=0
-end
 # f07: 48k i16 mono 53 ms
 board "f07"
   plugin com.leanos.ir ir=ir/f07.nbi mode=0 level=0
@@ -47,18 +23,6 @@ end
 # f11: 48k f32 mono 105 ms
 board "f11"
   plugin com.leanos.ir ir=ir/f11.nbi mode=0 level=0
-end
-# f12: 88,2k i16 mono 99 ms
-board "f12"
-  plugin com.leanos.ir ir=ir/f12.nbi mode=0 level=0
-end
-# f13: 88,2k i24 mono
-board "f13"
-  plugin com.leanos.ir ir=ir/f13.nbi mode=0 level=0
-end
-# f14: 88,2k i24 est
-board "f14"
-  plugin com.leanos.ir ir=ir/f14.nbi mode=0 level=0
 end
 # f15: 96k i24 mono
 board "f15"

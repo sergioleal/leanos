@@ -41,7 +41,13 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
 
 ## 3. No Pi (pacote seguinte ao #0207)
 
-- Sessão `ir_formatos`: degrau D2c com 1 IR de cada célula coberta da matriz (17 de 24 células).
+- **Só taxas não fracionárias no Pi (usuário, 2026-12-06 15:52: "pare de testar fracionado como 44,1 kHz").** Ficam as 8 células
+  de 48/96 kHz (f07–f11, f15–f17, numeração da matriz mantida). As de 44,1/88,2 kHz saem do Pi (#0211 em diante) e seguem só na
+  conferência do PC; o `ir2nbi` continua convertendo qualquer taxa. Testes no Pi: só 48, 96 e 192 kHz (usuário 15:54).
+- **192 kHz fica sem célula** por falta de IR nativa na biblioteca (nenhuma em 176,4/192 kHz). Por decisão do usuário (15:55), não
+  se testa: nada de IR sintética nem reamostrada para fingir célula nativa. O rig continua operando a 48 kHz, com a IR convertida
+  para 48 kHz.
+- Sessão `ir_formatos`: degrau D2c com 1 IR de cada célula de 48/96 kHz coberta da matriz (8 células; até o #0210 eram 17 de 24).
   - Mesmo laço do autoconf `degraus`: S1/S2 pareados, cargas 0 e 62,5 µs/mf, 48 kHz.
   - Fonte = um pacote por IR (`ir=ir/<célula>.nbi`).
   - Mede o custo (P99,9 e máx. por chamada de 15 s) e a integridade. O custo depende do comprimento da IR, não do formato
@@ -53,7 +59,8 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
   - sustenta: depois do `ir2nbi`, toda IR é f32 a 48 kHz;
   - refutaria: duas IRs de mesmo comprimento e formatos de origem diferentes com custo P99,9 diferente além do ruído
     entre chamadas;
-  - teste: as células de ~100 ms (44,1 i16/i24/f32 mono) lado a lado.
+  - teste: as células de 48 kHz mono f07/f09/f11 (i16/i24/f32) lado a lado, normalizadas pelo comprimento (até o #0210 eram as de
+    ~100 ms de 44,1 kHz, que saíram do Pi).
 
 ## 4. Resultado no PC (2026-12-06, `scripts/ir_formatos_teste.py`)
 
