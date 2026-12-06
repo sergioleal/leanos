@@ -244,3 +244,7 @@ Como a colheita NÃO herda resultado antigo (o #0201 trouxe `rig_core1` e `updat
 (pacote, hora, sessões), e cada sessão grava `quando.txt` com o pacote. O report (`python lab.py analisar <colheita>`) só trata como desta colheita a sessão que
 está no `autorun.log` E cujo `quando.txt` tem o pacote da colheita; o resto sai como HERDADO, fora das conclusões, e `analisar-update` devolve HERDADO quando
 `update_real` e `update_dados` são idênticos aos de uma colheita anterior. Nada é apagado do cartão (a pasta antiga continua lá, só deixa de contar).
+
+Limitação conhecida do app (registrada 2026-12-06): só o `sh` de cada sessão tem watchdog (o app mata o `sh` em limite + 30 s, provado no QEMU com uma sessão que
+trava no `read`). O app `testes` INTEIRO não tem watchdog: um laço infinito dentro dele não é cortado por ninguém, e o fallback do `init.sh` só cobre saída com
+código 2 ou app ausente, não travamento. Por isso a estreia no Pi é um plano curto de minutos; se a tela parar sem `sem progresso ha N min` avançando, o app travou.
