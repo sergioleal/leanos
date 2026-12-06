@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f09"
+sample_rate 48000
+block 64
+
+# degrau F09 do autoconf: 48k i24 mono (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf09.nbi)
+board "f09"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f11"
+sample_rate 48000
+block 64
+
+# degrau F11 do autoconf: 48k f32 mono 105 ms (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf11.nbi)
+board "f11"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

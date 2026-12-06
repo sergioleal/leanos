@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f07"
+sample_rate 48000
+block 64
+
+# degrau F07 do autoconf: 48k i16 mono 53 ms (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf07.nbi)
+board "f07"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

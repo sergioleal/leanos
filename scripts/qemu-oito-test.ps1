@@ -114,6 +114,7 @@ if ($res -match '(?m)^FALHA (pacote_oito|real_)') { Write-Host '  ha FALHA de pa
 if ($res -notmatch '(?m)^INFO custo_oito_b6: .*INFO oito: media .*N 300') { Write-Host '  FALTA  custo conjunto das 8 cadeias (rig sim, N 300)'; $bad++ }
 if ($res -notmatch '(?m)^INFO custo_d3_b6: .*INFO nam full \+ ir: media .*p50 .*N 300') { Write-Host '  FALTA  custo de 1 cadeia D3 em bloco 6 (rig sim, N 300)'; $bad++ }
 if ($res -notmatch '(?m)^\d\d:\d\d:\d\d degraus 3/3: D\S+ rodada 1/1, cargas') { Write-Host '  FALTA  progresso.txt com uptime e n/N'; $bad++ }
+if ($res -notmatch '(?m)^D8 LATENCIA: declarada (\d+|N/A) amostras') { Write-Host '  FALTA  linha LATENCIA do D8 (P0c; NAM e IR Hib declaram 0)'; $bad++ }
 if ($res -notmatch 'D8 carga 0.00 PAREADO') { Write-Host '  FALTA  linha D8 no resumo'; $bad++ }
 $t = [regex]::Match($text, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })

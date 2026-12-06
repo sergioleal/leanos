@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f10"
+sample_rate 48000
+block 64
+
+# degrau F10 do autoconf: 48k i24 est (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf10.nbi)
+board "f10"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

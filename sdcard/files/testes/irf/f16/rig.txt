@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f16"
+sample_rate 48000
+block 64
+
+# degrau F16 do autoconf: 96k i24 est (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf16.nbi)
+board "f16"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

@@ -1,0 +1,6 @@
+# Plano do teste de FORMATOS de IR (sd-stage -Plano irf; docs/IR_FORMATOS.md). Vira /testes/lista.txt: < 1024 B.
+# Limites >= 4x o esperado. Cabo Main 1 -> entrada 1, ganho no minimo, 48 kHz (boot).
+# ir_formatos: rig sim das 17 IRs em bloco 6 + degraus D0, F01..F16 (2 rodadas, S1/S2 pareados) e linha LATENCIA (~45 min).
+# As IRs /irf01.nbi .. /irf17.nbi vem de models\ir (fora do git): so cartao local.
+semente limite=60
+ir_formatos limite=10800

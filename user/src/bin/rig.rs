@@ -156,6 +156,9 @@ fn s2_possivel() -> bool {
 }
 /// Algum plugin montado exige bloco exato (ver `s2_possivel`).
 static FIXO_NA_CADEIA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// Maior latencia DECLARADA (amostras, ABI v2 `get_latency` ou descritor v1) entre os boards montados: o `vivo malha varre` a registra por
+/// passo (`INFO varre_latencia`) para o autoconf somar ao round trip medido da cadeia completa (P0c). O IR em bloco alinhado (Hib) declara 0.
+static LAT_DECL: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 /// `cadeia=pacote` (degraus da cadeia do autoconf, docs/AUTOCONFIG_PROPOSTA.md): o S2 (bloco variavel) liga TAMBEM com a cadeia do
 /// pacote (plugins de verdade). Cada chamada da cadeia leva o que chegou, ate `blk()` quadros (o max_block com que os plugins foram
 /// criados; o ABI do LOPS aceita n <= max_block). Plugin que exige bloco exato recusa o bloco (Instance::process da erro).
@@ -350,6 +353,7 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
         b: vec![0.0; blk()],
         latency,
     };
+    LAT_DECL.fetch_max(latency, core::sync::atomic::Ordering::Relaxed);
     b.reset();
     Ok(b)
 }
@@ -3542,6 +3546,10 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
         res.info("varre_blocos", &format!("lead {lat} us{tag}: quadros por bloco executado {}; quadros por leitura da captura {}", dist_txt(&BL_HIST), dist_txt(&RD_HIST)));
         res.info("varre_acumulo", &acum);
         res.info("varre_integridade", &format!("lead {lat} us{tag}: {ig_txt}"));
+        {
+            let ld = LAT_DECL.load(core::sync::atomic::Ordering::Relaxed);
+            res.info("varre_latencia", &format!("lead {lat} us{tag} passo {passo_k}: declarada {ld} amostras ({:.1} us a {} Hz; ja contida no round trip medido)", ld as f64 * 1e6 / hz() as f64, hz()));
+        }
         {
             res.info("varre_pacotes", &format!("lead {lat} us{tag} passo {passo_k}: {}", pk_delta(pk0, pk1)));
         }

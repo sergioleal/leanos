@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f02"
+sample_rate 48000
+block 64
+
+# degrau F02 do autoconf: 44,1k i16 est 93 ms (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf02.nbi)
+board "f02"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

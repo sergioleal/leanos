@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f03"
+sample_rate 48000
+block 64
+
+# degrau F03 do autoconf: 44,1k i24 mono 100 ms (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf03.nbi)
+board "f03"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

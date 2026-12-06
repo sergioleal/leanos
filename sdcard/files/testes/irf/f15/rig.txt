@@ -1,0 +1,9 @@
+lops-rig 1
+name "ir formatos: f15"
+sample_rate 48000
+block 64
+
+# degrau F15 do autoconf: 96k i24 mono (IR da biblioteca pessoal convertida pelo ir2nbi; so cartao local, /irf15.nbi)
+board "f15"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

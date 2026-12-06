@@ -54,3 +54,60 @@ Comparação feita na taxa original. A IR de 48 kHz é reamostrada de volta, e a
   - refutaria: duas IRs de mesmo comprimento e formatos de origem diferentes com custo P99,9 diferente além do ruído
     entre chamadas;
   - teste: as células de ~100 ms (44,1 i16/i24/f32 mono) lado a lado.
+
+## 4. Resultado no PC (2026-12-06, `scripts/ir_formatos_teste.py`)
+
+### Autoteste sintético
+
+- Montagem: g(t) analítica, 4 taxas × 3 formatos × mono/estéreo, total 24 células.
+- `ir2nbi` atual, contra a convenção h[n] = g(n/sr)/sr: ganho a 1 kHz de +0,735 dB (44,1 kHz), −5,285 dB (88,2 kHz) e
+  −6,024 dB (96 kHz). É exatamente 20·log10(48k/sr): o `resample` mantém a amplitude por amostra.
+- Com o fator sr/48k aplicado:
+  - ganho entre −0,003 e −0,001 dB;
+  - pior erro de magnitude: 0,018 dB (44,1), 0,082 dB (88,2), 0,109 dB (96, na borda de 18 kHz);
+  - atraso de grupo de −0,17 a +0,73 amostra a 48 kHz; 1º pico deslocado no máximo 0,50 amostra.
+- Quantização medida: int16 −96 dBFS, int24 −144 dBFS, f32 −157 dBFS.
+
+### Biblioteca do usuário
+
+17 representantes de `out\ir_matriz.md`, lidos dentro dos zips, mais 2 pares da mesma IR em várias taxas.
+
+- **Pares entre taxas:** a referência é a versão nativa de 48 kHz do mesmo fabricante; conversão pelo `ir2nbi` atual, sem fator.
+
+  | Par | Taxa convertida | Ganho a 1 kHz | Pior erro, faixa −20 dB |
+  |---|---|---|---|
+  | Marshall 1960A R121 ConeEdge 6in | 44,1 kHz | +0,05 dB | 0,07 dB |
+  | Marshall 1960A R121 ConeEdge 6in | 88,2 kHz | −0,00 dB | 0,01 dB |
+  | Marshall 1960A R121 ConeEdge 6in | 96 kHz | −0,06 dB | 0,06 dB |
+  | Gods Cab C02 stereo pres 1 | 44,1 kHz | +0,00 dB | 0,00 dB |
+  | Gods Cab C02 stereo pres 1 | 96 kHz | −0,01 dB | 0,10 dB |
+
+  Com o fator sr/48k, os mesmos pares ficam +5,28 dB (88,2) e +5,96/+6,01 dB (96) acima da versão nativa.
+- **Representantes:** a "faixa −20 dB" é a banda até 20 dB abaixo do máximo. O "pior" erro sem esse corte vem dos vales
+  profundos, onde o dB relativo explode: 4–18 dB.
+  - Descontado o fator esperado 20·log10(48k/sr), 14 de 17 passam: |ganho residual| ≤ 0,05 dB e pior erro residual
+    ≤ 0,1 dB na faixa −20 dB.
+  - Os 3 que não passam:
+
+    | Representante | Resíduo |
+    |---|---|
+    | 44,1 kHz f32 mono | ganho 0,053 dB |
+    | 88,2 kHz i24 estéreo | 0,38 dB e atraso de grupo de 1,45 amostra |
+    | 96 kHz f32 mono, 1 s | 0,32 dB |
+
+  - Estéreo: L−R de −1,4 a −11,6 dB em 5 dos 7 estéreos (−1,4; −7,1; −7,1; −11,1; −11,6). Os outros 2 são cópias mono
+    (L−R de −155 e −297 dB).
+
+### Hipóteses
+
+- **H-fab: os fabricantes gravam a mesma IR em várias taxas com o mesmo nível POR AMOSTRA, não com a mesma H(f).**
+  - sustenta: os 2 pares acima, em 3 taxas;
+  - refutaria: um par de outro fabricante com diferença de nível ≈ 20·log10(sr/48k);
+  - teste: mais pares (`PARES` no script).
+  - Por isso o `ir2nbi` NÃO muda: aplicar o fator deixaria as IRs de 88,2/96 kHz 5–6 dB mais altas que a versão de 48 kHz do
+    próprio fabricante. A H-ganho (convenção g/sr), da seção 2, fica refutada como regra para IRs comerciais.
+- **H-st (estéreo de verdade pede duas vias):**
+  - sustenta: L−R de −1,4 dB no 44,1 kHz i16 estéreo;
+  - refutaria: L−R abaixo de −20 dB em todos os estéreos;
+  - teste: ouvir/medir a média contra uma via só. Duas instâncias do plugin `ir` (`--canal`) só se isso for decidido.
+- Os `.nbi` do Pi (`models\ir\irf01..17.nbi`, fora do git) são do `ir2nbi` atual (`--nbi`).

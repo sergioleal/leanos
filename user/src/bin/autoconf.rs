@@ -232,6 +232,8 @@ struct Passo {
     direto_p50: i64,
     /// custo da cadeia por bloco no passo, P99,9 e max (us; -1 = nao lido): linha `INFO varre` do rig (degraus da cadeia)
     custo_p999: f64,
+    /// latencia declarada da cadeia em amostras (ABI v2; -1 = rig nao informou)
+    lat_decl: i64,
     custo_max: f64,
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
@@ -892,6 +894,8 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
         let f = |k: &str| l.find(k).and_then(|i| l[i + k.len()..].split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(-1.0);
         (f("custo por bloco P99,9 "), l.find("custo por bloco P99,9 ").map_or(-1.0, |i| { let r = &l[i..]; r.find(" max ").and_then(|j| r[j + 5..].split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(-1.0) }))
     }).collect();
+    // latencia declarada da cadeia (rig: `INFO varre_latencia: ... declarada N amostras`), uma por passo na ordem dos `INFO varre: lead`
+    let lats: Vec<i64> = txt.lines().filter(|l| l.starts_with("INFO varre_latencia: ")).map(|l| num_apos(l, "declarada ").unwrap_or(-1)).collect();
     let ps = le_passos(sub, fpm, false);
     let mut vistos: Vec<usize> = vec![0; cargas.len()];
     let mut na_s2 = 0usize;
@@ -906,6 +910,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
         }
         p.direto_p50 = diretos.get(i).copied().unwrap_or(0);
         (p.custo_p999, p.custo_max) = custos.get(i).copied().unwrap_or((-1.0, -1.0));
+        p.lat_decl = lats.get(i).copied().unwrap_or(-1);
         let ci = cargas.iter().position(|c| (p.carga - c).abs() < 0.01).unwrap_or(0);
         let pos = vistos[ci];
         vistos[ci] += 1;
@@ -942,7 +947,11 @@ struct RegDg {
 fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
     let conhecidos = ["D0", "D1", "D2a", "D2b", "D2c", "D3", "D8"];
-    let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| conhecidos.iter().find(|c| c.eq_ignore_ascii_case(x)).copied()).collect();
+    // degraus GENERICOS `Fxx` (teste de formatos de IR, docs/IR_FORMATOS.md): pacote <nam>/fxx (minusculo); o nome vive o processo todo
+    let generico = |x: &str| x.len() >= 2 && x.len() <= 8 && x.starts_with('F') && x[1..].bytes().all(|b| b.is_ascii_alphanumeric());
+    let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| {
+        conhecidos.iter().find(|c| c.eq_ignore_ascii_case(x)).copied().or_else(|| if generico(x) { Some(&*alloc::boxed::Box::leak(String::from(x).into_boxed_str())) } else { None })
+    }).collect();
     let nomes = if nomes.is_empty() { conhecidos.to_vec() } else { nomes };
     let cham: usize = get("chamadas=").and_then(|v| v.parse().ok()).unwrap_or(8).clamp(1, 40);
     let carga: f64 = get("carga=").and_then(|v| v.parse().ok()).unwrap_or(62.5f64).clamp(0.0, 124.0);
@@ -972,6 +981,7 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             "D2b" => format!("pacote={nam}/full cadeia=pacote"),
             "D2c" => format!("pacote={nam}/ir cadeia=pacote"),
             "D3" => format!("pacote={nam}/namir cadeia=pacote"),
+            g if g.starts_with('F') => format!("pacote={nam}/{} cadeia=pacote", g.to_ascii_lowercase()),
             // OITO cadeias completas (NAM Full + IR) na mesma chamada do laco de audio: execucao CONJUNTA medida (P0b do usuario)
             _ => format!("pacote={nam}/oito cadeia=pacote"),
         }
@@ -1024,12 +1034,12 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pac = le("/pacote.txt");
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
-    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us\n");
+    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am\n");
     for g in &regs {
         let v = &g.p.cadeia;
-        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
+        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
             pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(g.p.integro()),
-            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max));
+            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }));
     }
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());
@@ -1078,6 +1088,16 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
                 }
             }
         }
+        // P0c: round trip da cadeia completa com a latencia DECLARADA (ABI v2). O round trip pela cadeia medido ja a contem (o plugin atrasa o
+        // audio de verdade); a linha poe lado a lado o medido e o esperado D0 + declarada (carga 0), por modo.
+        let lds: Vec<i64> = regs.iter().filter(|g| g.d == di && g.p.lat_decl >= 0).map(|g| g.p.lat_decl).collect();
+        let ld = lds.iter().copied().max();
+        let d0 = nomes.iter().position(|x| *x == "D0");
+        let med = |d: usize, m: usize| mediana(&regs.iter().filter(|g| g.d == d && g.modo == m && g.carga.abs() < 0.01).map(|g| g.p.p50).collect::<Vec<i64>>());
+        let ld_us = ld.map(|n| n * 1_000_000 / hz.max(1) as i64);
+        let esp = |m: usize| d0.and_then(|d| med(d, m)).zip(ld_us).map(|(a, b)| a + b);
+        res.push_str(&format!("{dn} LATENCIA: declarada {} amostras ({} us a {hz} Hz; min {} em {} passos); round trip pela cadeia carga 0 p50 mediana S1 {} / S2 {} us (medido, ja contem a declarada); D0 + declarada S1 {} / S2 {} us\n",
+            na(ld), na(ld_us), na(lds.iter().copied().min()), lds.len(), na(med(di, 0)), na(med(di, 1)), na(esp(0)), na(esp(1))));
     }
     let _ = grava(&format!("{dir}/resumo.txt"), &res);
     let _ = grava(&format!("{dir}/relatorio.txt"), &format!("{nota}\n{res}"));
