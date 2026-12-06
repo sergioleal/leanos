@@ -1,0 +1,19 @@
+lops-rig 1
+name "resamp q2 no Pi"
+sample_rate 48000
+block 64
+
+# Qualidade 2 do resamp (FIR de FASE MINIMA, 90 dB, passa ate 20 kHz, rejeicao a partir de 28 kHz): custo por bloco de 64 amostras da TAXA ALTA,
+# ao lado da qualidade 1 (referencia da mesma rodada) e do bypass. docs/MULTITAXA.md §8.1.
+board "resamp q2: bypass (referencia)"
+  plugin com.leanos.resamp bypass=1
+end
+board "resamp q2: 192k qualidade 1"
+  plugin com.leanos.resamp ratio=4 quality=1
+end
+board "resamp q2: 192k qualidade 2"
+  plugin com.leanos.resamp ratio=4 quality=2
+end
+board "resamp q2: 96k qualidade 2"
+  plugin com.leanos.resamp ratio=2 quality=2
+end

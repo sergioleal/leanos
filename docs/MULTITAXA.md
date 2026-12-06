@@ -324,3 +324,10 @@ O pior bloco supõe ~5–10 µs de pico por sala nas FFT da fronteira de períod
 - **H3 (desenho mais barato, se a convolução não servir):** reverb algorítmico (FDN de 8 linhas com matriz de Hadamard e amortecimento por linha; RT60 de 2 s por ganho de realimentação; ~100 ms de memória por linha), sem IR, sem pico e sem material de terceiros:
   0,03–0,06 µs por amostra (≈ 60 flops por amostra), isto é, 0,2–0,4 µs por chamada a 6 amostras para 2 reverbs e ~3 µs a 48, **abaixo da convolução (0,14 µs por amostra)**, mas com timbre de sala sintética (não é a sala gravada).
   **Refutaria:** custo medido acima de 0,14 µs por amostra, ou um ouvinte rejeitar o timbre. **Teste:** plugin `reverb` no PC e `rig sim` no Pi com a mesma sessão `reverb_custo_bloco`.
+
+### 8.5 Qualidade 2 do resamp implementada (FIR de fase mínima, 2026-12-06)
+
+`quality=2` no `plugins/resamp` (tabela gerada por `scripts/resamp_gerar_q2.py`, 129 taps a 192 kHz e 64 a 96 kHz). Medido no PC com o plugin real (`cargo test --release --target x86_64-pc-windows-msvc`):
+atraso de ida e volta a 192 kHz: **pico do impulso em 20 amostras = 104 µs**, centroide de energia 27,6 amostras = 144 µs, atraso de grupo em DC 88,5 µs (a 96 kHz: pico 83 µs, centroide 120 µs); todos **< 499 µs** (3,5× de folga no pior).
+Passagem 100 Hz–19,5 kHz com ganho 1 ± 0,02, DC 0,5 → 0,5 ± 5e-4, rejeição 93–102 dB em 28/30/40 kHz, saída idêntica em qualquer tamanho de bloco, troca de qualidade em voo sem NaN.
+No QEMU (só forma; TCG) a q2 custou 26,9 µs contra 57,6 µs da q1 (razão 0,47, a mesma de 129/277 = 0,466): sustenta H1 de §8.1 (custo ∝ taps), o valor no Pi vem da sessão `resamp_q2_pi` (plano `resamp_q2_pi limite=300`, < 1 min). A latência não é medida no Pi (o `rig sim` não devolve áudio).

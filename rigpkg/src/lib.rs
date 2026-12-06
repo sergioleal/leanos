@@ -240,7 +240,7 @@ pub const KNOWN: &[KnownPlugin] = &[
     // tuner: porte mono do PluginBoard (lops-plugins/tuner); cost_us = pior bloco medido no Pi (#0202, N 6000, 48 kHz, bloco 64, com on=1).
     KnownPlugin { id: "com.leanos.tuner", assets: &[], params: &[("on", 0.0, 1.0, 0.0), ("a4", 400.0, 480.0, 440.0), ("freq", 0.0, 2000.0, 0.0), ("note", -1.0, 127.0, -1.0), ("cents", -50.0, 50.0, 0.0), ("level", 0.0, 1.0, 0.0)], cost_us: 64.2 },
     // resamp: PROTOTIPO do estudo MULTITAXA (lops-plugins/resamp): reamostra para 48 kHz por dentro; cost_us MEDIDO no Pi (#0203, bloco 64): media 8,0 us (pior config: 96k q1; 192k q1 7,7; q0 ~3,0).
-    KnownPlugin { id: "com.leanos.resamp", assets: &[], params: &[("bypass", 0.0, 1.0, 0.0), ("ratio", 2.0, 4.0, 4.0), ("quality", 0.0, 1.0, 1.0), ("gain", -24.0, 24.0, 0.0)], cost_us: 8.0 },
+    KnownPlugin { id: "com.leanos.resamp", assets: &[], params: &[("bypass", 0.0, 1.0, 0.0), ("ratio", 2.0, 4.0, 4.0), ("quality", 0.0, 2.0, 1.0), ("gain", -24.0, 24.0, 0.0)], cost_us: 8.0 },
     // metronome: porte mono do PluginBoard (lops-plugins/metronome); cost_us = pior bloco medido no Pi (#0202, N 6000, 48 kHz, bloco 64, com on=1).
     KnownPlugin { id: "com.leanos.metronome", assets: &[], params: &[("on", 0.0, 1.0, 0.0), ("bpm", 20.0, 300.0, 120.0), ("beats", 1.0, 32.0, 4.0), ("unit", 1.0, 32.0, 4.0), ("groups", 0.0, 16777215.0, 0.0), ("accent", 0.0, 1.0, 1.0), ("volume", -60.0, 6.0, -6.0), ("restart", 0.0, 16777215.0, 0.0)], cost_us: 1.0 },
     // meter: porte mono do PluginBoard (lops-plugins/meter); cost_us = pior bloco medido no Pi (#0202, N 6000, 48 kHz, bloco 64).
