@@ -1690,3 +1690,105 @@ O atraso do reamostrador não foi medido neste pacote (o `resamp_pi` mede só cu
 
 Dados: `docs/resultados_quantum.json`, chaves `plugins_pi_0203` e `custo_pi_0203` (aditivas).
 
+
+## #0206: NAM + IR, degraus D0–D3, custo por bloco e carga real a bloco 6 (colheita 20261206-143247; só dado medido no LeanOS)
+
+Colheita `20261206-143247` (pacote #0206, commit do pacote 7148859; sessões semente, nam, plugins_custo_bloco, carga_real_b6, plugins_custo_alt_b6, todas com pacote #0206 em `quando.txt`); só medido, N e configuração em cada tabela; hipóteses no fim. `percentil_def`: posto mais próximo, ceil(n·p). `autoconf/real` desta colheita é herdado da colheita 20261206-094413 e **não entra**.
+
+### Conclusão
+
+- **Degraus sem round trip:** 96 de 104 passos de dados são FALHA (192 previstos; causas por sessão d<degrau>r<rodada>: `varre_piso_achado` 24, `vivo_travou` 22). Os passos íntegros têm p50 N/A (0 cliques); não há S2−S1, degrau−D0 nem p99 por patamar.
+- **Custo (rig sim, 48 kHz, bloco 6, N 20000):** NAM Full sozinho média 8.3 µs, p50 7.2 µs, pior 30.1 µs (24 % de 125 µs).
+- **Carga real a bloco 6:** 45 passos de `rig lead` em 5 cargas (0 a 4 cadeias), 0 perdas em 630 cliques, 0 erros, 0 underruns, nenhuma pausa > 5 ms; jitter máximo 0,12 ms.
+
+### Integridade e custo no laço por degrau (µs por bloco de 6 amostras; orçamento 125 µs)
+
+A carga sintética entra no custo bruto (D0 com 62,5 µs/mf marca ~63 µs): a coluna útil é o líquido (− D0, mesma config e carga). Passos = chamadas de 15 s (rodadas) com linha no `degraus.csv`; íntegros = sem perda, erro, underrun ou falha de sequência; direto p50 só dos íntegros.
+
+| degrau | config | carga (µs/mf) | passos | íntegros | com p50 | P99,9 mediana (µs) | líquido − D0 (µs) | máx pior (µs) | direto p50 (µs, íntegros) |
+|---|---|---|---|---|---|---|---|---|---|
+| D0 | s1n1 | 0.0 | 5 | 0 | 0 | 0.2 | 0.0 | 0.1 | — |
+| D0 | s1n1 | 62.5 | 5 | 0 | 0 | 62.8 | 0.0 | 63.4 | — |
+| D0 | s2 | 0.0 | 5 | 0 | 0 | 0.2 | 0.0 | 0.1 | — |
+| D0 | s2 | 62.5 | 5 | 0 | 0 | 62.8 | 0.0 | 73.0 | — |
+| D1 | s1n1 | 0.0 | 3 | 0 | 0 | 0.2 | 0.0 | 0.4 | — |
+| D1 | s1n1 | 62.5 | 3 | 0 | 0 | 62.8 | 0.0 | 62.8 | — |
+| D1 | s2 | 0.0 | 3 | 0 | 0 | 0.2 | 0.0 | 0.3 | — |
+| D1 | s2 | 62.5 | 3 | 0 | 0 | 62.8 | 0.0 | 73.0 | — |
+| D2a | s1n1 | 0.0 | 4 | 1 | 0 | 13.5 | 13.3 | 15.0 | 1634 |
+| D2a | s1n1 | 62.5 | 4 | 1 | 0 | 76.2 | 13.4 | 76.0 | 1582 |
+| D2a | s2 | 0.0 | 4 | 1 | 0 | 13.5 | 13.3 | 13.8 | 1583 |
+| D2a | s2 | 62.5 | 4 | 1 | 0 | 76.2 | 13.4 | 77.1 | 1520 |
+| D2b | s1n1 | 0.0 | 4 | 1 | 0 | 29.1 | 28.9 | 29.2 | 1848 |
+| D2b | s1n1 | 62.5 | 4 | 1 | 0 | 91.7 | 28.9 | 91.7 | 1806 |
+| D2b | s2 | 0.0 | 4 | 1 | 0 | 29.1 | 28.9 | 29.5 | 1810 |
+| D2b | s2 | 62.5 | 4 | 1 | 0 | 91.7 | 28.9 | 93.1 | 1744 |
+| D2c | s1n1 | 0.0 | 4 | 0 | 0 | 28.5 | 28.3 | 31.7 | — |
+| D2c | s1n1 | 62.5 | 4 | 0 | 0 | 91.0 | 28.2 | 94.3 | — |
+| D2c | s2 | 0.0 | 4 | 0 | 0 | 28.5 | 28.3 | 32.9 | — |
+| D2c | s2 | 62.5 | 4 | 0 | 0 | 91.0 | 28.2 | 94.6 | — |
+| D3 | s1n1 | 0.0 | 6 | 0 | 0 | 47.6 | 47.4 | 47.7 | — |
+| D3 | s1n1 | 62.5 | 6 | 0 | 0 | 92.0 | 29.2 | 110.1 | — |
+| D3 | s2 | 0.0 | 6 | 0 | 0 | 40.8 | 40.6 | 48.1 | — |
+| D3 | s2 | 62.5 | 6 | 0 | 0 | 110.1 | 47.3 | 129.7 | — |
+
+O custo vem de passos quase todos não íntegros: vale como medida do laço quando ele rodou, não como custo em operação validada.
+
+### Custo por tamanho de bloco (`rig sim`, 48 kHz, N=20000 por board; µs por bloco; orçamento = N/48 ms)
+
+| board | média N=6 | média N=12 | média N=24 | média N=48 | média N=64 | p50 N=6 | p50 N=64 | pior N=6 (% de 125 µs) |
+|---|---|---|---|---|---|---|---|---|
+| nam Full (so) | 8.3 | 13.0 | 24.8 | 50.7 | 63.7 | 7.2 | 74.3 | 30.1 (24 %) |
+| nam Lite (so) | 2.9 | 4.6 | 9.0 | 18.7 | 22.9 | 2.4 | 28.2 | 13.5 (11 %) |
+| octave +12 st | 2.7 | 5.3 | 10.5 | 15.9 | 21.3 | 0.1 | 1.0 | 646.8 (517 %) |
+| octave +7 st | 1.4 | 2.8 | 5.5 | 8.6 | 11.6 | 0.2 | 1.1 | 645.2 (516 %) |
+| octave -12 st | 1.0 | 1.9 | 5.4 | 8.4 | 11.1 | 0.1 | 1.0 | 645.2 (516 %) |
+| tuner ligado | 5.1 | 10.4 | 20.9 | 41.6 | 55.9 | 5.3 | 55.9 | 14.3 (11 %) |
+| delay padrao | 0.6 | 1.0 | 2.0 | 4.0 | 5.3 | 0.6 | 5.3 | 1.8 (2 %) |
+
+Octave: pior bloco ~647 µs em todos os tamanhos de 6 a 48 (acima do orçamento do bloco), igual ao #0203 em bloco 64: dado; a leitura está na hipótese H4.
+
+### Carga real a bloco 6: custo por processo (`rig sim`, N=20000 blocos de 6 amostras; cadeia gate nam eq delay, sem IR)
+
+| processo | média (µs) | p50 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) |
+|---|---|---|---|---|---|
+| cadeia_c1a | 9.0 | 7.9 | 29.6 | 30.0 | 24 |
+| cadeia_c2a | 9.0 | 7.9 | 29.6 | 33.1 | 26 |
+| cadeia_c2b | 9.0 | 8.0 | 29.7 | 30.2 | 24 |
+| cadeia_c3a | 9.1 | 8.0 | 29.7 | 30.8 | 25 |
+| cadeia_c3b | 9.1 | 8.0 | 29.7 | 55.3 | 44 |
+| cadeia_c3c | 9.0 | 8.0 | 29.6 | 30.4 | 24 |
+| cadeia_c4a | 9.0 | 7.9 | 29.6 | 30.2 | 24 |
+| cadeia_c4b | 9.1 | 8.0 | 29.7 | 45.6 | 36 |
+| octave_c4o | 1.5 | 0.2 | 644.0 | 1228.1 | 982 |
+
+### Carga real a bloco 6: o que a Quantum viu (`rig lead modo=tardio kernel`, 9 passos de lead por carga, 15 cliques por passo)
+
+| carga | passos | perdas (soma) | erros (soma) | underruns (soma) | jitter máx (ms) | gap_audio máx (µs) | pausas > 5 ms |
+|---|---|---|---|---|---|---|---|
+| 0 processos (referência) | 9 | 0/126 | 0 | 0 | 0.12 | 47 | 0 |
+| 1 cadeia | 9 | 0/126 | 0 | 0 | 0.12 | 49 | 0 |
+| 2 cadeias | 9 | 0/126 | 0 | 0 | 0.12 | 45 | 0 |
+| 3 cadeias | 9 | 0/126 | 0 | 0 | 0.12 | 44 | 0 |
+| 2 cadeias + octave +7 st | 9 | 0/126 | 0 | 0 | 0.12 | 57 | 0 |
+
+A cadeia deste teste não tem o IR (o `carga_real` do #0203 tinha, a bloco 64): as médias de custo por processo não se comparam entre os dois pacotes.
+
+### Variantes de plugin a bloco 6 (`plugins_custo_alt_b6`; N=20000)
+
+| plugin | média (µs) | p50 (µs) | p99,9 (µs) | pior (µs) | pior (% de 125 µs) |
+|---|---|---|---|---|---|
+| octave -12 st | 1.1 | 0.2 | 10.5 | 11.7 | 9 |
+| octave +12 st | 2.9 | 0.3 | 10.5 | 12.0 | 10 |
+| octave +7 st | 1.6 | 0.3 | 10.5 | 11.0 | 9 |
+| tuner ligado | 0.3 | 0.1 | 8.8 | 8.8 | 7 |
+
+### Hipóteses (interpretação, não dado)
+
+- **H1 (custo fixo por bloco, H-d3):** sustenta: p50 do NAM Full em bloco 6 acima de ~15 µs; refutaria: p50 ≈ 8 µs (proporcional ao bloco 64); medido: p50 7.2 µs contra 7.0 µs proporcional (p50 74.3 µs × 6/64), do lado do refutador para o NAM sozinho (o IR não tem `rig sim` próprio); teste: `custo_d3_b6` do #0207.
+- **H2 (o IR cabe no bloco 6, H-ir6):** sustenta: P99,9 líquido do D2c ≤ 60 µs (medido até 28.3 µs); refutaria: > 60 µs ou violação do microquadro; ressalva: passos não íntegros; teste: repetir com passos íntegros.
+- **H3 (as FALHAs dos degraus não vêm do custo do NAM):** sustenta: D0 e D1 (cadeia vazia e ganho) falharam como os demais, com as mesmas causas; refutaria: falha só nos degraus com NAM; teste: D0 isolado.
+- **H4 (o pior bloco do octave é rajada, não custo médio):** sustenta: média 1–3 µs e pior ~647 µs em todos os tamanhos; a variante alt_b6 fica em 11–12 µs de pior bloco; refutaria: pior bloco da variante voltar a > 50 % do bloco; teste: variante com carga real.
+
+Dados: `docs/resultados_quantum.json`, chave `nam_0206` (aditiva).
+
