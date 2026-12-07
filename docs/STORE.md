@@ -108,8 +108,8 @@ Um app que morre no meio deixa o espaço reservado até a próxima gravação em
 
 ## Testes automáticos no cartão (docs/TESTES.md)
 
-* `scripts/testes-colher.ps1` (Windows, **somente leitura** no cartão): acha o volume exFAT de rótulo `DADOS`, copia `\testes`
-  para `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\`; mostra quantos arquivos e a primeira linha
+* `scripts/testes-colher.ps1` (Windows, **somente leitura** no cartão): acha o volume exFAT de rótulo `DADOS`, copia as sessões do pacote atual de `\testes` (`-Tudo`: todas)
+  para `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\` (conveniência; a análise usa a pasta datada); mostra quantos arquivos e a primeira linha
   `RESULTADO` de cada sessão. Avisa e sai com 1 se não achar o volume ou a pasta `\testes`. `-Drive X:` (vários volumes
   DADOS) e `-Origem <pasta>` (testar o script sem cartão).
 * Roteiro do `/dados`: `sdcard/files/testes/dados/teste.sh` (parte do SHELL: `mkdir` aninhado, `>`, `>>` 20 vezes, `cp`,
