@@ -8,10 +8,11 @@ D6 só tem a tecla Menu (15 = Shift+F3).
 | Tecla | O que faz |
 |---|---|
 | Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** (em ordem de bytes, como o `ls` do Unix). Nomes longos (VFAT) completam inteiros, **espaços são escapados** (`arquivo\ com\ espaco.txt`) e pastas ganham a `/`. `/bin` e `/lib` listam também os programas embutidos no kernel, mesmo que a pasta do cartão tenha outro nome |
-| Setas cima/baixo | histórico (8 linhas, guardado no estado do app) |
-| Setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
+| Setas cima/baixo | percorrem o histórico persistente (veja abaixo) |
+| Setas esquerda/direita (ou Ctrl+B/Ctrl+F), Home/End (ou Ctrl+A/Ctrl+E), Del (ou Ctrl+D) | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
+| Ctrl+U / Ctrl+K / Ctrl+W | apaga do início até o cursor / do cursor até o fim / a palavra antes do cursor (como no bash) |
 | Backspace | apaga |
-| Ctrl+C | **interrompe o programa em primeiro plano** (o kernel o mata no caminho do teclado, sem depender do shell; o shell avisa `[prog interrompido]`, `$?` = 130) e **aborta o script/`for`/`eachline` em curso** (a rodada do `/testes.sh` inteira); no prompt cancela a linha |
+| Ctrl+C | **interrompe o programa em primeiro plano** (o kernel o mata no caminho do teclado, sem depender do shell; o shell avisa `[prog interrompido]`, `$?` = 130; o corte é **imediato**: o kernel marca a thread e a mata na primeira troca de contexto, não só no próximo tick do core onde ela rodava) e **aborta o script/`for`/`eachline` em curso** (a rodada do `/testes.sh` inteira); no prompt cancela a linha |
 | Ctrl+\ | mata só o programa em primeiro plano (o script continua) |
 | Ctrl+L | limpa a tela |
 
@@ -98,7 +99,7 @@ tend SESSAO ARQ                 grava RESULTADO SESSAO OK|FALHA passou/total + a
 tedit VAR teclas                digita na edição de linha e guarda o resultado em VAR (Tab, setas...)
 ```
 
-`tedit` aceita `{T}` Tab, `{L}` `{R}` setas, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{U}` `{N}` cima/baixo; por exemplo
+`tedit` aceita `{T}` Tab, `{L}` `{R}` setas, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{U}` `{N}` cima/baixo; minúsculas são Ctrl: `{a}` `{e}` `{u}` `{k}` `{w}` `{b}` `{f}` `{d}`; por exemplo
 `tedit L "cat /testes/sh/tmp/al{T}"` deixa em `$L` o que o Tab escreveu.
 
 ## Hora e data

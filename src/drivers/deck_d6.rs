@@ -284,6 +284,9 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (11, 0xFC), // eco<Enter>: programa em primeiro plano que espera teclas
     (11, 0xFE), // deixa o eco rodar
     (11, 0xFC), // Ctrl+C: o kernel mata o eco (primeiro plano) e o shell volta ao prompt
+    (11, 0xFC), // echo hist-um
+    (11, 0xFC), // !!
+    (11, 0xFC), // !ec
     (11, 14), // shell: Menu
     // File Commander. Painel esquerdo "/" (BIN, LEIAME.TXT), direito "/BIN". Teclas do fc (= F1..F15): 0 Ajuda, 1 Renom, 2 Ver, 3 Hex, 4 Copia, 5 Move, 6 Pasta, 7 Apaga, 8 Cima, 9 Baixo, 10 Enter, 11 Tab, 12 Voltar, 13 Pag, 14 Menu.
     (12, 5),  // menu: abre o File Commander
@@ -371,6 +374,9 @@ const DEMO_TEXT: &[&str] = &[
     "!ec\n",
     "eco\n",
     "\x03",
+    "echo hist-um\n",
+    "!!\n",
+    "!ec\n",
     "nova",
     "bin",
 ];
