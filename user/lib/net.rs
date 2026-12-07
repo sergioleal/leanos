@@ -206,6 +206,11 @@ extern "C" fn open() -> u32 {
 
     let g = unsafe { &mut *STORAGE.0.get() };
     // Sockets: os buffers apontam para arrays estáticos (`'static`).
+    // Reabrir a rede no MESMO processo (open, close, open): o armazenamento estático ainda guarda os sockets da abertura
+    // anterior e o `add` dava "adding a socket to a full SocketSet" (visto no Pi com o app update: apply e depois o retorno).
+    for slot in g.sockets.iter_mut() {
+        *slot = SocketStorage::EMPTY;
+    }
     let mut set = SocketSet::new(leak(&mut g.sockets[..]));
     s.dhcp = Some(set.add(dhcpv4::Socket::new()));
     s.dns = Some(set.add(dns::Socket::new(&[], leak(&mut g.dns_queries[..]))));
