@@ -84,6 +84,7 @@ function Chk($pat, $nome) {
 Chk 'RESULTADO usb_retry OK \d+/\d+' 'RESULTADO usb_retry OK'
 Chk '(?m)^INFO tentativas: ' 'tinfo tentativas'
 Chk '(?m)^OK contadores' 'ck contadores'
+Chk '(?m)^INFO midi: 0 linha' 'tinfo midi (QEMU sem USB: 0)'
 Chk 'IRQs/nuc  : c0=\d+' 'linha IRQs/nuc'
 Chk 'Espurias  : c0=\d+' 'linha Espurias'
 # ticks do c0 crescem entre info_0 e info_30 (30 s)
