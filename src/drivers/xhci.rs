@@ -1260,7 +1260,7 @@ impl Xhci {
         match result {
             Ok(()) => self.known_ports.push(port),
             Err(e) => {
-                super::usb::aviso_t(format!("{} porta {port}: {e} (tentativa {})", self.tag, *tries));
+                super::usb::aviso_t(format!("{} porta {port}: {e} (tentativa {}; PORTSC antes {sc:#010x}, depois {:#010x})", self.tag, *tries, r32(reg)));
                 if *tries >= 6 {
                     self.known_ports.push(port); // desiste até desconectar e conectar de novo
                 }
@@ -1311,7 +1311,8 @@ impl Xhci {
         let cs = self.ctx_size;
 
         // 1) Pede um "slot" (identificador do dispositivo na controladora).
-        let ev = self.command(Trb { control: TRB_ENABLE_SLOT << 10, ..Default::default() })?;
+        // (diag Scarlett, gestora 12:33: o erro passa a dizer o PASSO da enumeracao que falhou)
+        let ev = self.command(Trb { control: TRB_ENABLE_SLOT << 10, ..Default::default() }).map_err(|e| format!("enable slot: {e}"))?;
         let slot = ev.slot();
         dma::set_owner(((self.db as u64) << 8) | slot as u64); // tudo o que este dispositivo alocar volta ao pool na remocao (dma::free_owner)
 
@@ -1336,7 +1337,7 @@ impl Xhci {
         w(2 * cs + 16, 8);
 
         // 3) Address Device: a controladora dá um endereço USB ao dispositivo.
-        self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (slot << 24) })?;
+        self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (slot << 24) }).map_err(|e| format!("address device (slot {slot}): {e}"))?;
 
         // 4) Descritor do dispositivo (quem é você?).
         let buf = dma::alloc(512, 64);
@@ -1345,7 +1346,7 @@ impl Xhci {
             // Full-speed: o pacote do EP0 pode ser 8, 16, 32 ou 64 bytes. Lê só os
             // 8 primeiros bytes do descritor (que trazem o tamanho certo) e, se
             // for diferente, avisa a controladora com Evaluate Context.
-            self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 8)?;
+            self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 8).map_err(|e| format!("descritor 8 bytes (slot {slot}): {e}"))?;
             let real = b(7) as u32;
             if real != mps0 && matches!(real, 8 | 16 | 32 | 64) {
                 mps0 = real;
@@ -1355,7 +1356,7 @@ impl Xhci {
                 self.command(Trb { param: in_bus, status: 0, control: (TRB_EVALUATE_CTX << 10) | (slot << 24) })?;
             }
         }
-        self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 18)?;
+        self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 18).map_err(|e| format!("descritor 18 bytes (slot {slot}): {e}"))?;
         let vid = b(8) as u16 | (b(9) as u16) << 8;
         let pid = b(10) as u16 | (b(11) as u16) << 8;
         let device_class = b(4);
