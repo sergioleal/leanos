@@ -190,3 +190,16 @@ Ficam para os pacotes seguintes (montados um a um assim que prontos):
 - round trip do multitaxa.
 
 Os sims do multitaxa A/B/C/D (plano `multitaxa_sim`, docs/MULTITAXA.md §10) vão no pacote seguinte.
+
+### Sessão `longos` (#0219; item 7, H-tempo do Lab, gestora 10:44)
+
+O `rig sim` passa a datar cada bloco >= 40 ms em cntpct (o relógio do kernel), com a duração e o núcleo (lido fora do trecho cronometrado),
+linhas `INFO longos <board>` e `INFO longo <board> <i>`. O novo `tempo=S` roda cada board mais S s só contando e datando (`INFO tempo`,
+`INFO longo_t`). O instante dos ticks de 100 Hz fica N/D: o kernel não o expõe ao app (precisa de contador no kernel; proposta à parte).
+Boards ir8def e namir8 (os do escala), 48 kHz, bloco 6, N 200000 + 60 s cada (~3 min).
+- **H-tempo:** o evento é proporcional ao tempo de execução (~1,2 por 10 s no #0217).
+  - **Sustenta:** ~6 eventos (entre 2 e 14) em cada 60 s, nos dois boards.
+  - **Refutaria:** 0 em >= 60 s.
+- **H-46b:** preempção por ~4,5 ticks.
+  - **Sustenta:** duração agrupada em ~45 ms e o mesmo núcleo antes e depois.
+  - O teste que decide de vez precisa do instante dos ticks (kernel).

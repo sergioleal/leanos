@@ -1,0 +1,7 @@
+# Plano #0219 (usuario 10:30, gestora 10:36/10:44). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# longos (item 7, H-tempo): rig sim ir8def/namir8 b6 + 60 s datando blocos >= 40 ms, ~3 min.
+# decomp_rt: cabo Main 1 -> entrada 1, ganho no minimo. Round trip da cadeia vazia por etapa (traco T1-T10) a 48/96/192 kHz,
+# guarda 0 e 250 us, bloco de 1 e 2 microquadros; volta a 48 kHz no fim. ~20 min.
+semente limite=60
+longos limite=900
+decomp_rt limite=4800

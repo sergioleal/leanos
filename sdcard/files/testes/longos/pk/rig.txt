@@ -1,0 +1,35 @@
+lops-rig 1
+name "longos"
+sample_rate 48000
+block 64
+
+# longos (item 7 da diretriz 09:40; Lab/gestora 10:44, H-tempo e H-46b): mesmos boards ir8def e namir8 do pacote escala (#0217),
+# mesmo modelo NAM (mesa.nbn) e IR. Em serie no board, 1 nucleo (rig sim).
+board "ir8def"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=5
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=10
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=15
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=4
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=9
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=14
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=3
+end
+board "namir8"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

@@ -176,6 +176,8 @@ const RATE: f32 = 48000.0;
 /// Taxa do fluxo em uso (Hz), lida do kernel no inicio (`audio_info`); 48 kHz sem aparelho. So para converter quadros em tempo nos relatorios
 /// e no prazo do bloco (o DSP da cadeia do pacote segue em 48 kHz; a cadeia vazia nao depende da taxa). docs/RIG.md 13.11
 static TAXA_HZ: AtomicUsize = AtomicUsize::new(48_000);
+/// `rig sim ... tempo=S`: depois da medida de N blocos, cada board roda mais S segundos so contando/datando os blocos >= 40 ms (H-tempo, item 7)
+static SIM_TEMPO_S: AtomicUsize = AtomicUsize::new(0);
 fn hz() -> usize {
     TAXA_HZ.load(Ordering::Relaxed)
 }
@@ -658,12 +660,53 @@ FALHA pacote: {e}
         let mut dt = vec![0u32; runs];
         // Lab (HN6, 2026-12-07): nucleo no inicio/fim e gravacoes do rig no /dados durante a medida (le antes/depois, nada no laco medido)
         let (cpu0, grav0) = (ulib::cpu(), GRAV_N.load(Ordering::Relaxed));
+        // blocos longos (>= 40 ms; H-tempo/H-46b, item 7): instante (cntpct, o relogio do kernel), duracao e nucleo logo depois do bloco.
+        // So os primeiros 64 guardados; o nucleo e lido FORA do trecho cronometrado e so quando o bloco foi longo.
+        let lim40 = f * 40 / 1000;
+        let mut longos: Vec<(u64, u64, u64)> = Vec::new();
+        let mut n_longos = 0usize;
+        let tm0 = ticks();
         for (k, d) in dt.iter_mut().enumerate() {
             let t0 = ticks();
             b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
-            *d = (ticks() - t0) as u32;
+            let dd = ticks() - t0;
+            *d = dd.min(u32::MAX as u64) as u32;
+            if dd >= lim40 {
+                n_longos += 1;
+                if longos.len() < 64 {
+                    longos.push((t0, dd, ulib::cpu()));
+                }
+            }
         }
+        let tm1 = ticks();
         let (cpu1, grav1) = (ulib::cpu(), GRAV_N.load(Ordering::Relaxed));
+        // fase extra por tempo (tempo=S): sem guardar os custos, so conta/data os blocos longos
+        let tempo_s = SIM_TEMPO_S.load(Ordering::Relaxed) as u64;
+        let (mut nt, mut nt_longos, mut nt_pior) = (0u64, 0usize, 0u64);
+        let mut longos_t: Vec<(u64, u64, u64)> = Vec::new();
+        let (tt0, cput0) = (ticks(), ulib::cpu());
+        if tempo_s > 0 {
+            let fim = tt0 + tempo_s * f;
+            let mut k = 0usize;
+            loop {
+                let t0 = ticks();
+                if t0 >= fim {
+                    break;
+                }
+                b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
+                let dd = ticks() - t0;
+                nt += 1;
+                nt_pior = nt_pior.max(dd);
+                if dd >= lim40 {
+                    nt_longos += 1;
+                    if longos_t.len() < 64 {
+                        longos_t.push((t0, dd, ulib::cpu()));
+                    }
+                }
+                k += 1;
+            }
+        }
+        let (tt1, cput1, gravt) = (ticks(), ulib::cpu(), GRAV_N.load(Ordering::Relaxed));
         let us = |t: u32| t as f64 * 1e6 / f as f64;
         let media = dt.iter().map(|&t| us(t)).sum::<f64>() / runs as f64;
         let acima100 = dt.iter().filter(|&&t| us(t) > budget).count();
@@ -710,6 +753,34 @@ INFO log {}: {} gravacoes do rig no /dados durante a medida; ocupacao de filas: 
 ",
             b.name, b.name, b.name, b.name, grav1 - grav0
         ));
+        let ms = |t: u64| t as f64 * 1e3 / f as f64;
+        // um bloco longo por linha (as linhas do tinfo cortam perto de 256 caracteres)
+        corpo.push_str(&format!(
+            "INFO longos {}: {n_longos} blocos >= 40 ms em {:.2} s de execucao da medida (N {runs}); inicio da medida em cntpct {tm0}, {f} Hz
+",
+            b.name,
+            ms(tm1 - tm0) / 1e3
+        ));
+        for (i, &(t0, dd, c)) in longos.iter().enumerate() {
+            corpo.push_str(&format!("INFO longo {} {}: cntpct {t0} (+{:.3} ms da medida), {:.2} ms, nucleo {c}
+", b.name, i + 1, ms(t0 - tm0), ms(dd)));
+        }
+        if tempo_s > 0 {
+            corpo.push_str(&format!(
+                "INFO tempo {}: {nt_longos} blocos >= 40 ms em {:.2} s ({nt} blocos, pior {:.2} ms); nucleo {cput0} no inicio, {cput1} no fim; {} gravacoes do rig; inicio cntpct {tt0}
+",
+                b.name,
+                ms(tt1 - tt0) / 1e3,
+                ms(nt_pior),
+                gravt - grav1
+            ));
+            for (i, &(t0, dd, c)) in longos_t.iter().enumerate() {
+                corpo.push_str(&format!("INFO longo_t {} {}: cntpct {t0} (+{:.3} ms), {:.2} ms, nucleo {c}
+", b.name, i + 1, ms(t0 - tt0), ms(dd)));
+            }
+            corpo.push_str(&format!("INFO ticks {}: N/D (o instante dos ticks de 100 Hz do kernel nao e visivel ao app; precisa de contador no kernel)
+", b.name));
+        }
         let tl = if l.pkg.taxa_dsp == TaxaDsp::Legado { RATE } else { hz() as f32 };
         let (lat_n, lat_us) = rigpkg::chain_latency(&[(b.latency, tl)], tl);
         corpo.push_str(&format!("INFO latencia {}: declarada {lat_n} amostras na taxa do plugin ({lat_us:.1} us se essa taxa for {:.0} Hz; o resamp conta em amostras da taxa alta)
@@ -5805,6 +5876,10 @@ fn main() {
         // `rig sim ... hz=192000`: a taxa do fluxo para o custo (multitaxa; nao toca no aparelho). Nao consome o token (o `rig taxa hz=` o le)
         if let Some(v) = t.strip_prefix("hz=") {
             sim_hz = v.parse().ok().filter(|&h| matches!(h, 48000 | 96000 | 192000));
+        }
+        if let Some(v) = t.strip_prefix("tempo=") {
+            SIM_TEMPO_S.store(v.parse().unwrap_or(0).min(3600), Ordering::Relaxed);
+            continue;
         }
         if t == "jitter" {
             jit = Some(5);
