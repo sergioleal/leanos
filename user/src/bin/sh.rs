@@ -247,6 +247,17 @@ fn remove_at(line: &mut Text<LINE>, pos: usize) {
     *line = t;
 }
 
+/// Apaga os bytes [a, b) da linha (a cursor em `b`): o cursor volta para `a` e o resto da linha e redesenhado.
+fn delete_range(line: &mut Text<LINE>, a: usize, b: usize) {
+    let s = line.as_str();
+    let mut t = Text::<LINE>::new();
+    t.push_str(&s[..a]);
+    t.push_str(&s[b..]);
+    cursor(false, b - a);
+    *line = t;
+    redraw_tail(line, a, b - a);
+}
+
 /// Reescreve o resto da linha a partir do cursor (mais `extra` espaços para apagar o que sobrou) e
 /// volta o cursor para onde estava.
 fn redraw_tail(line: &Text<LINE>, pos: usize, extra: usize) {
@@ -948,6 +959,53 @@ impl Shell {
                     if pos < line.len() {
                         pos += 1;
                         cursor(true, 1);
+                    }
+                }
+                // Ctrl+U apaga do inicio ate o cursor; Ctrl+K do cursor ate o fim; Ctrl+W a palavra antes do cursor.
+                21 => {
+                    delete_range(&mut line, 0, pos);
+                    pos = 0;
+                }
+                11 => {
+                    let n = line.len();
+                    if pos < n {
+                        cursor(true, n - pos); // delete_range espera o cursor no fim do trecho
+                        delete_range(&mut line, pos, n);
+                    }
+                }
+                23 => {
+                    let b = line.as_str().as_bytes();
+                    let mut a = pos;
+                    while a > 0 && b[a - 1] == b' ' {
+                        a -= 1;
+                    }
+                    while a > 0 && b[a - 1] != b' ' {
+                        a -= 1;
+                    }
+                    if a < pos {
+                        delete_range(&mut line, a, pos);
+                        pos = a;
+                    }
+                }
+                2 => {
+                    // Ctrl+B = seta esquerda
+                    if pos > 0 {
+                        pos -= 1;
+                        cursor(false, 1);
+                    }
+                }
+                6 => {
+                    // Ctrl+F = seta direita
+                    if pos < line.len() {
+                        pos += 1;
+                        cursor(true, 1);
+                    }
+                }
+                4 => {
+                    // Ctrl+D = Del
+                    if pos < line.len() {
+                        remove_at(&mut line, pos);
+                        redraw_tail(&line, pos, 1);
                     }
                 }
                 ulib::KEY_HOME | 1 => {
@@ -2123,7 +2181,8 @@ impl Shell {
     }
 
     /// `tedit NOME teclas`: digita `teclas` na edição de linha (com Tab, setas...) e guarda a linha na variável.
-    /// `{L}` esquerda, `{R}` direita, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{T}` Tab, `{U}` cima, `{N}` baixo.
+    /// `{L}` esquerda, `{R}` direita, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{T}` Tab, `{U}` cima, `{N}` baixo;
+    /// minusculas = Ctrl: `{a}` A, `{e}` E, `{u}` U, `{k}` K, `{w}` W, `{b}` B, `{f}` F, `{d}` D.
     fn cmd_tedit(&mut self, rest: &str) -> bool {
         let (name, seq) = rest.split_once(' ').unwrap_or((rest, ""));
         if !valid_name(name) {
@@ -2147,6 +2206,14 @@ impl Shell {
                     b'D' => Some(ulib::KEY_DEL),
                     b'B' => Some(0x08),
                     b'T' => Some(b'\t'),
+                    b'a' => Some(1),  // Ctrl+A
+                    b'e' => Some(5),  // Ctrl+E
+                    b'u' => Some(21), // Ctrl+U
+                    b'k' => Some(11), // Ctrl+K
+                    b'w' => Some(23), // Ctrl+W
+                    b'b' => Some(2),  // Ctrl+B
+                    b'f' => Some(6),  // Ctrl+F
+                    b'd' => Some(4),  // Ctrl+D
                     b'U' => Some(ulib::KEY_UP),
                     b'N' => Some(ulib::KEY_DOWN),
                     _ => None,
