@@ -278,6 +278,9 @@ const DEMO_SCRIPT: &[(u32, u8)] = &[
     (11, 0xFC), // ls /tabtest/pa<Tab>: pasta ganha a barra
     (11, 0xFC), // echo $PA<Tab>: variavel
     (11, 0xFC), // mid<Tab>: comando de /bin
+    (11, 0xFC), // echo hist-um<Enter>: vai para o historico
+    (11, 0xFC), // !!<Enter>: o shell mostra o comando expandido e o repete
+    (11, 0xFC), // !ec<Enter>: idem, pelo prefixo
     (11, 0xFC), // eco<Enter>: programa em primeiro plano que espera teclas
     (11, 0xFE), // deixa o eco rodar
     (11, 0xFC), // Ctrl+C: o kernel mata o eco (primeiro plano) e o shell volta ao prompt
@@ -363,6 +366,9 @@ const DEMO_TEXT: &[&str] = &[
     "ls /tabtest/pa\t\x03",
     "echo $PA\t\x03",
     "mid\t\x03",
+    "echo hist-um\n",
+    "!!\n",
+    "!ec\n",
     "eco\n",
     "\x03",
     "nova",

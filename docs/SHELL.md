@@ -29,6 +29,22 @@ argumentos), `$PWD`. Já existem `PATH=/bin` (pastas separadas por `:`, onde o s
 `nome.sh`) e `HOME=/` (`cd` sem argumento). Nomes: letras, números e `_`, até 12; até 28 variáveis;
 valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sair do shell e a reiniciar.
 
+## Histórico persistente e `!`
+
+O histórico dos comandos digitados sobrevive ao fim do shell e ao reboot. Fica no arquivo `/dados/sh_historico` (um comando por
+linha; se o `/dados` não estiver montado, em `/state/sh_historico`). Até 1000 linhas (48 KiB); passou disso, as mais antigas saem.
+Comando igual ao anterior não é repetido. O shell lê o arquivo ao abrir e regrava a cada comando digitado, na hora do Enter (antes de
+executar), fora de qualquer medição.
+
+- **Só o que você digita é guardado.** Scripts, `/init.sh` (autorun), o `testes` e o modo `sh script` não leem nem gravam o histórico.
+- Setas cima/baixo percorrem o histórico.
+- Expansão com `!` (o shell imprime a linha expandida antes de rodá-la, como o bash):
+  `!!` último comando; `!n` comando de número n; `!-n` o n-ésimo contando de trás; `!texto` o último que começa com texto;
+  `!?texto` o último que contém texto. Vale no meio da linha (`sudo !!`). `!` solto ou seguido de espaço é literal. Não achou:
+  `!zzz: event not found` e nada roda.
+- `history` lista com número; `history N` só os N últimos; `history -c` apaga (memória e arquivo); `history -r` relê o arquivo;
+  `history -w` regrava; `history -s CMD` acrescenta sem executar; `history -p LINHA` imprime a expansão (usado nos testes).
+
 ## Interromper um programa
 
 O shell avisa o kernel qual programa está em primeiro plano (syscall `state` op 6, `ulib::state::set_foreground`) e o driver do
