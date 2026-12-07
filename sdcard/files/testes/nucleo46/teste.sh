@@ -5,11 +5,11 @@
 # board com mais eventos dele e a volta do padrao (Lab v7). Ordem: A/C = nao_rt, rt_sem, rt_com e ir8def->namir8; B/D = o inverso
 # (rt_com, rt_sem, nao_rt e namir8->ir8def). Ordem no boot: A/C 1-2 nao_rt, 3-4 variante/volta, 5-6 rt_sem, 7-8 rt_com; B/D 1-2 rt_com,
 # 3-4 rt_sem, 5-6 nao_rt, 7-8 variante/volta. ~85 min por boot.
-# Estado e CSVs em /dados/testes/n46 (FORA da pasta da sessao: o app move a pasta da sessao para .ant a cada boot).
+# Estado e CSVs em /dados/testes/nucleo46_hist (padrao <sessao>_hist da colheita; FORA da pasta da sessao: o app move a pasta da sessao para .ant a cada boot).
 #passos 9
 #passo_s 640
 tstart
-R=/dados/testes/n46
+R=/dados/testes/nucleo46_hist
 mkdir $R
 B=A
 test -f $R/fim_A.txt && B=B

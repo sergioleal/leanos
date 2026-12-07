@@ -80,13 +80,13 @@ echo ==INICIO-RESULTADO==
 cat /dados/testes/nucleo46/resultado.txt
 cat /dados/testes/nucleo46.ant/resultado.txt
 ls /dados/testes
-ls /dados/testes/n46
-ls /dados/testes/n46/boot_A
-ls /dados/testes/n46/boot_B
-cat /dados/testes/n46/nucleo46_execucoes.csv
-cat /dados/testes/n46/nucleo46_eventos.csv
-cat /dados/testes/n46/nucleo46_nucleo_1s.csv
-cat /dados/testes/n46/boot_A/longos0219/resultado.txt
+ls /dados/testes/nucleo46_hist
+ls /dados/testes/nucleo46_hist/boot_A
+ls /dados/testes/nucleo46_hist/boot_B
+cat /dados/testes/nucleo46_hist/nucleo46_execucoes.csv
+cat /dados/testes/nucleo46_hist/nucleo46_eventos.csv
+cat /dados/testes/nucleo46_hist/nucleo46_nucleo_1s.csv
+cat /dados/testes/nucleo46_hist/boot_A/longos0219/resultado.txt
 echo ==FIM-RESULTADO==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
