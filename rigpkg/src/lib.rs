@@ -42,6 +42,20 @@ pub struct Package {
     pub boards: Vec<Board>,
     /// Mapa de controles MIDI (instrucoes `midi ...`): troca de board, mudo e niveis.
     pub midi: Vec<MidiMap>,
+    /// Taxa do PROCESSAMENTO (instrucao `taxa_dsp`, multitaxa: docs/MULTITAXA.md §10).
+    pub taxa_dsp: TaxaDsp,
+}
+
+/// `taxa_dsp fluxo` | `taxa_dsp 48000 [q0|q1|q2]`: em que taxa os plugins rodam, independente da taxa do transporte USB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum TaxaDsp {
+    /// Sem a instrucao (como sempre): os plugins sao criados a 48 kHz e processam as amostras do fluxo como vierem (so correto a 48 kHz).
+    #[default]
+    Legado,
+    /// Os plugins rodam na taxa do FLUXO (48/96/192 kHz); a IR de 48 kHz e reamostrada no carregamento; o NAM de 48 kHz so carrega a 48 kHz.
+    Fluxo,
+    /// Os plugins rodam a 48 kHz; com o fluxo a 96/192 kHz o host desce/sobe a taxa em volta do board (`nam::multitaxa`, qualidade 0/1/2).
+    Baixa { qualidade: u8 },
 }
 
 /// O que dispara a acao: um CC, uma nota ou o Program Change (qualquer canal; qualquer aparelho).
@@ -81,7 +95,7 @@ pub struct MidiMap {
 
 impl Default for Package {
     fn default() -> Self {
-        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new(), midi: Vec::new() }
+        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new(), midi: Vec::new(), taxa_dsp: TaxaDsp::Legado }
     }
 }
 
@@ -451,6 +465,20 @@ pub fn parse(text: &str) -> Parsed {
                 ("midi", None) => {
                     pkg.midi.push(parse_midi(args, line)?);
                 }
+                ("taxa_dsp", None) => {
+                    pkg.taxa_dsp = match (args.first().map(|a| a.as_str()), args.get(1).map(|a| a.as_str())) {
+                        (Some("fluxo"), None) => TaxaDsp::Fluxo,
+                        (Some("48000"), q) => TaxaDsp::Baixa {
+                            qualidade: match q {
+                                None | Some("q2") => 2,
+                                Some("q1") => 1,
+                                Some("q0") => 0,
+                                Some(x) => return Err(format!("taxa_dsp 48000: qualidade \"{x}\" (use q0, q1 ou q2)")),
+                            },
+                        },
+                        _ => return Err(String::from("taxa_dsp espera `fluxo` ou `48000 [q0|q1|q2]`")),
+                    };
+                }
                 ("block", None) => {
                     pkg.block = args.first().and_then(|a| a.parse().ok()).ok_or("block espera um inteiro (16, 32, 64 ou 128)")?;
                 }
@@ -463,7 +491,7 @@ pub fn parse(text: &str) -> Parsed {
                     }
                     pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
                 }
-                ("name" | "sample_rate" | "block" | "input" | "module" | "midi", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
+                ("name" | "sample_rate" | "block" | "input" | "module" | "midi" | "taxa_dsp", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
                 ("in_gain" | "volume" | "gate" | "eq" | "plugin", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
                 _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
             }
@@ -556,6 +584,11 @@ impl Package {
             s.push_str(&format!("block {}\n", self.block));
         }
         s.push_str(&format!("input {}\n", self.input));
+        match self.taxa_dsp {
+            TaxaDsp::Legado => {}
+            TaxaDsp::Fluxo => s.push_str("taxa_dsp fluxo\n"),
+            TaxaDsp::Baixa { qualidade } => s.push_str(&format!("taxa_dsp 48000 q{qualidade}\n")),
+        }
         for m in &self.modules {
             s.push_str(&format!("module {} {}\n", q(&m.id), q(&m.path)));
         }

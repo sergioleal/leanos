@@ -30,7 +30,8 @@ use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use lops::host::{Instance, Module};
 use nam::fx::{Band, BandKind, Eq, Gain, Gate};
-use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage};
+use nam::multitaxa::Multitaxa;
+use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage, TaxaDsp};
 use ulib::app::{self, App};
 use ulib::util::{tick_freq, ticks};
 use ulib::{args, print, println, read_file};
@@ -244,7 +245,15 @@ struct BoardRt {
     a: Vec<f32>,
     b: Vec<f32>,
     /// Latencia declarada somada dos plugins do board, em amostras (`Instance::latency`: ABI v2 dinamica, v1 do descritor), medida na montagem.
+    /// Com `taxa_dsp` (multitaxa) ja em amostras do FLUXO: plugins x razao + o reamostrador.
     latency: u32,
+    /// Multitaxa (`taxa_dsp 48000` com o fluxo a 96/192 kHz, docs/MULTITAXA.md §10): o host desce para 48 kHz, roda a cadeia em `lo` e sobe.
+    mt: Option<Multitaxa>,
+    lo: Vec<f32>,
+    /// maior bloco do fluxo por chamada (quadros)
+    nmax: usize,
+    /// Como o board roda (linha INFO do `rig sim`): taxa dos plugins, do fluxo e o reamostrador.
+    dsp_txt: String,
 }
 
 impl BoardRt {
@@ -263,8 +272,35 @@ impl BoardRt {
             _ => {}
         }
         // n quadros (S1: sempre blk(); S2 com `cadeia=pacote`: 1..=blk())
-        let n = input.len().min(self.a.len());
+        let n = input.len().min(self.nmax);
+        if let Some(mut mt) = self.mt.take() {
+            // multitaxa: desce (0 a blk/razao amostras a 48 kHz), a cadeia inteira nelas, sobe as n amostras do fluxo (sem buffer extra)
+            let mut lo = core::mem::take(&mut self.lo);
+            let nb = mt.desce(&input[..n], &mut lo);
+            self.cadeia(&mut lo[..nb]);
+            mt.sobe(&lo[..nb], &mut out[..n]);
+            self.lo = lo;
+            self.mt = Some(mt);
+            return;
+        }
         self.a[..n].copy_from_slice(&input[..n]);
+        self.cadeia_a(n);
+        out[..n].copy_from_slice(&self.a[..n]);
+    }
+
+    /// A cadeia em `buf` (no lugar), via `a`/`b`.
+    fn cadeia(&mut self, buf: &mut [f32]) {
+        let n = buf.len().min(self.a.len());
+        if n == 0 {
+            return;
+        }
+        self.a[..n].copy_from_slice(&buf[..n]);
+        self.cadeia_a(n);
+        buf[..n].copy_from_slice(&self.a[..n]);
+    }
+
+    /// A cadeia nas `n` primeiras amostras de `a` (resultado em `a`).
+    fn cadeia_a(&mut self, n: usize) {
         self.in_gain.process(&mut self.a[..n]);
         if let Some(g) = &mut self.gate {
             g.process(&mut self.a[..n]);
@@ -279,7 +315,6 @@ impl BoardRt {
             }
         }
         self.volume.process(&mut self.a[..n]);
-        out[..n].copy_from_slice(&self.a[..n]);
     }
 
     fn reset(&mut self) {
@@ -287,6 +322,9 @@ impl BoardRt {
         self.volume.snap();
         if let Some(g) = &mut self.gate {
             g.reset();
+        }
+        if let Some(m) = &mut self.mt {
+            m.reset();
         }
         for s in &mut self.stages {
             match s {
@@ -311,13 +349,31 @@ fn band_kind(k: EqKind) -> BandKind {
 fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, fbuf: &mut Vec<u8>) -> Result<BoardRt, String> {
     let mut stages = Vec::new();
     let mut latency = 0u32;
+    // taxa dos plugins e reamostrador do host (multitaxa, docs/MULTITAXA.md §10). Legado: 48 kHz sempre (so correto com o fluxo a 48 kHz).
+    let fluxo = hz() as u32;
+    let (rate, mt): (f32, Option<Multitaxa>) = match pkg.taxa_dsp {
+        TaxaDsp::Legado => (RATE, None),
+        TaxaDsp::Fluxo => (fluxo as f32, None),
+        TaxaDsp::Baixa { .. } if fluxo == 48000 => (RATE, None),
+        TaxaDsp::Baixa { qualidade } if fluxo == 96000 || fluxo == 192000 => {
+            let mt = Multitaxa::new((fluxo / 48000) as usize, qualidade as u32);
+            if blk() % mt.razao() != 0 {
+                return Err(format!("taxa_dsp 48000: bloco de {} quadros nao e multiplo da razao {} (fluxo a {fluxo} Hz)", blk(), mt.razao()));
+            }
+            (RATE, Some(mt))
+        }
+        TaxaDsp::Baixa { .. } => return Err(format!("taxa_dsp 48000: fluxo a {fluxo} Hz (so 48/96/192 kHz)")),
+    };
+    let razao = mt.as_ref().map_or(1, |m| m.razao());
+    // bloco dos plugins: com o reamostrador, no maximo blk()/razao amostras a 48 kHz por chamada (blk multiplo da razao)
+    let pblk = blk() / razao;
     for st in &def.stages {
         match st {
-            Stage::Eq(e) => stages.push(Rt::Eq(Eq::new(RATE, &[Band { kind: band_kind(e.kind), freq: e.freq, gain_db: e.gain_db, q: e.q }]))),
+            Stage::Eq(e) => stages.push(Rt::Eq(Eq::new(rate, &[Band { kind: band_kind(e.kind), freq: e.freq, gain_db: e.gain_db, q: e.q }]))),
             Stage::Plugin(p) => {
                 let mi = mods.get(pkg, dir, &p.id).map_err(|e| format!("linha {}: {e}", p.line))?;
                 let m = &mods.list[mi].1;
-                let mut inst = m.instance(&HOST, RATE, blk() as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia ({e:?})", p.line, p.id))?;
+                let mut inst = m.instance(&HOST, rate, pblk as u32).map_err(|e| format!("linha {}: {}: nao criou a instancia a {rate:.0} Hz, bloco {pblk} ({e:?})", p.line, p.id))?;
                 if m.desc.block != 0 || m.desc.block_is_arg {
                     FIXO_NA_CADEIA.store(true, Ordering::Relaxed);
                 }
@@ -342,16 +398,27 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
             }
         }
     }
-    let gate = def.gate.map(|g| Gate::new(RATE, g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db));
+    let gate = def.gate.map(|g| Gate::new(rate, g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db));
+    let dsp_txt = match (&pkg.taxa_dsp, &mt) {
+        (TaxaDsp::Legado, _) => format!("legado: plugins criados a 48000 Hz, fluxo a {fluxo} Hz (so correto a 48 kHz)"),
+        (_, Some(m)) => format!("multitaxa: fluxo a {fluxo} Hz, plugins a 48000 Hz com bloco de ate {pblk}, reamostrador do host q{} ({} taps, ida e volta {} amostras do fluxo = {:.1} us + fase de 0 a {} amostras)",
+            match pkg.taxa_dsp { TaxaDsp::Baixa { qualidade } => qualidade, _ => 0 }, m.taps(), m.latencia(), m.latencia() as f64 * 1e6 / fluxo as f64, m.razao() - 1),
+        _ => format!("nativo: plugins e fluxo a {rate:.0} Hz, bloco {pblk}"),
+    };
+    let latency = latency * razao as u32 + mt.as_ref().map_or(0, |m| m.latencia() as u32);
     let mut b = BoardRt {
         name: def.name.clone(),
-        in_gain: Gain::new(RATE, def.in_gain, 10.0),
+        in_gain: Gain::new(rate, def.in_gain, 10.0),
         gate,
         stages,
-        volume: Gain::new(RATE, def.volume, 10.0),
-        a: vec![0.0; blk()],
-        b: vec![0.0; blk()],
+        volume: Gain::new(rate, def.volume, 10.0),
+        a: vec![0.0; pblk.max(1)],
+        b: vec![0.0; pblk.max(1)],
         latency,
+        lo: vec![0.0; pblk.max(1)],
+        mt,
+        nmax: blk(),
+        dsp_txt,
     };
     LAT_DECL.fetch_max(latency, core::sync::atomic::Ordering::Relaxed);
     b.reset();
@@ -589,19 +656,37 @@ FALHA pacote: {e}
             b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
         }
         let mut dt = vec![0u32; runs];
+        // Lab (HN6, 2026-12-07): nucleo no inicio/fim e gravacoes do rig no /dados durante a medida (le antes/depois, nada no laco medido)
+        let (cpu0, grav0) = (ulib::cpu(), GRAV_N.load(Ordering::Relaxed));
         for (k, d) in dt.iter_mut().enumerate() {
             let t0 = ticks();
             b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut out);
             *d = (ticks() - t0) as u32;
         }
+        let (cpu1, grav1) = (ulib::cpu(), GRAV_N.load(Ordering::Relaxed));
         let us = |t: u32| t as f64 * 1e6 / f as f64;
         let media = dt.iter().map(|&t| us(t)).sum::<f64>() / runs as f64;
         let acima100 = dt.iter().filter(|&&t| us(t) > budget).count();
+        // violacoes CONSECUTIVAS (na ordem da medida, antes de ordenar): maior sequencia e quantas sequencias
+        let (mut seq, mut seq_max, mut seqs) = (0usize, 0usize, 0usize);
+        for &t in &dt {
+            if us(t) > budget {
+                seq += 1;
+                if seq == 1 {
+                    seqs += 1;
+                }
+                seq_max = seq_max.max(seq);
+            } else {
+                seq = 0;
+            }
+        }
         let acima50 = dt.iter().filter(|&&t| us(t) > budget / 2.0).count();
         dt.sort_unstable();
         let (med, worst) = (us(dt[runs / 2]), us(dt[runs - 1]));
         let p99 = us(dt[(runs * 99 / 100).min(runs - 1)]);
         let p999 = us(dt[(runs * 999 / 1000).min(runs - 1)]);
+        let p95 = us(dt[(runs * 95 / 100).min(runs - 1)]);
+        let p9999 = us(dt[(runs * 9999 / 10000).min(runs - 1)]);
         println!(
             "  {:<28} {:>8.1} / {:>8.1}       {:>5.1}% / {:>5.1}%          {:>6.0}",
             b.name,
@@ -617,9 +702,20 @@ FALHA pacote: {e}
             b.name,
             100.0 * worst / budget
         ));
-        let (lat_n, lat_us) = rigpkg::chain_latency(&[(b.latency, RATE)], RATE);
+        corpo.push_str(&format!(
+            "INFO extra {}: p95 {p95:.1} us, p99,99 {p9999:.1} us, violacoes consecutivas: maior sequencia {seq_max}, {seqs} sequencias (N {runs})
+INFO nucleo {}: {cpu0} no inicio, {cpu1} no fim da medida (1 processo, 1 thread, cadeias em serie)
+INFO interrupcoes {}: N/D (o kernel nao expoe contador de interrupcoes ao app)
+INFO log {}: {} gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas)
+",
+            b.name, b.name, b.name, b.name, grav1 - grav0
+        ));
+        let tl = if l.pkg.taxa_dsp == TaxaDsp::Legado { RATE } else { hz() as f32 };
+        let (lat_n, lat_us) = rigpkg::chain_latency(&[(b.latency, tl)], tl);
         corpo.push_str(&format!("INFO latencia {}: declarada {lat_n} amostras na taxa do plugin ({lat_us:.1} us se essa taxa for {:.0} Hz; o resamp conta em amostras da taxa alta)
-", b.name, RATE));
+", b.name, tl));
+        corpo.push_str(&format!("INFO dsp {}: {}
+", b.name, b.dsp_txt));
         if !base_txt.is_empty() {
             let chave = format!("INFO {}: media ", b.name);
             match base_txt.lines().find(|l| l.starts_with(chave.as_str())) {
@@ -5704,7 +5800,12 @@ fn main() {
     let mut dsp_mode = false;
     let mut assentar_cli = false; // `rig assentar`: no rig interativo, faz o settle antes de abrir (precisa do loopback)
     let mut prev = "";
+    let mut sim_hz: Option<usize> = None;
     for t in args().split(' ').filter(|t| !t.is_empty()) {
+        // `rig sim ... hz=192000`: a taxa do fluxo para o custo (multitaxa; nao toca no aparelho). Nao consome o token (o `rig taxa hz=` o le)
+        if let Some(v) = t.strip_prefix("hz=") {
+            sim_hz = v.parse().ok().filter(|&h| matches!(h, 48000 | 96000 | 192000));
+        }
         if t == "jitter" {
             jit = Some(5);
         } else if prev == "jitter" && t.parse::<u64>().is_ok() {
@@ -5758,6 +5859,8 @@ fn main() {
             lead_mode = true; // `rig lead <pasta> [modo=atual|tardio] [carga]`: varredura do lead sozinha (docs/TESTES.md)
         } else if t == "selftest" {
             selftest_mode = true; // `rig selftest <pasta>`: autoteste para o /testes.sh (docs/TESTES.md)
+        } else if t.starts_with("hz=") && sim_mode {
+            // ja lido acima (sim_hz); no `rig sim` nao e a pasta do pacote
         } else if let Some(v) = t.strip_prefix("n=") {
             runs = v.parse().unwrap_or(400).clamp(10, 20000);
         } else if let Some(v) = t.strip_prefix("resultado=") {
@@ -5877,6 +5980,9 @@ fn main() {
     }
     let dir = dir.unwrap_or_else(find_package);
     if sim_mode {
+        if let Some(h) = sim_hz {
+            TAXA_HZ.store(h, Ordering::Relaxed);
+        }
         sim(&dir, runs, sim_resultado.as_deref(), sim_base.as_deref(), &sim_rotulo);
         println!("fim.");
         return;

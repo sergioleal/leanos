@@ -1,0 +1,5 @@
+# Plano escala-1 (diretriz do usuario 2026-12-07 09:40; gestora 09:34/09:46). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# So rig sim (CPU), 48 kHz no boot; nao precisa da Quantum. ~7 min.
+# escala: reproducao do #0216 (nam8/ir8/ir8def/namir8), namir8def e NAM isolado 1/2/3/4/6/8, blocos 6/12/24/48, N 20000, 2 execucoes (~6 min).
+semente limite=60
+escala limite=1800

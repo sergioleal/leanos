@@ -18,6 +18,8 @@ pub mod chain;
 pub mod conv;
 pub mod format;
 pub mod fx;
+mod minfase;
+pub mod multitaxa;
 mod wavenet;
 
 pub use chain::Chain;

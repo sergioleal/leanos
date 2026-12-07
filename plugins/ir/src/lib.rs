@@ -1,6 +1,7 @@
 //! Plugin LOPS `com.leanos.ir`: convolucao com uma resposta ao impulso (`.nbi`).
 //!
-//! - asset 0 `ir` (`.nbi`, convertido por `scripts/ir2nbi.py`), na taxa do host;
+//! - asset 0 `ir` (`.nbi`, convertido por `scripts/ir2nbi.py`), na taxa do host; uma IR de 48 kHz num host de 96/192 kHz e REAMOSTRADA no
+//!   carregamento (`nam::multitaxa::sobe_ir`: fase linear centrada, sem atraso; cenarios B/C da multitaxa, docs/MULTITAXA.md §10);
 //! - parametro 0 `mode` (inteiro): 0 = **caixa** (substitui o sinal pela convolucao, convolver
 //!   uniforme); 1 = **sala** (soma ao sinal seco `level` dB de reverb em paralelo; IR normalizada para
 //!   norma L2 = 1; convolver nao uniforme);
@@ -221,10 +222,13 @@ impl Plugin for IrPlugin {
             return Err(AssetError::BadIndex);
         }
         let ir = Ir::parse(data).map_err(|_| AssetError::BadData)?;
-        if ir.sample_rate != self.sample_rate {
+        self.ir = if ir.sample_rate == self.sample_rate {
+            ir.samples
+        } else if ir.sample_rate == 48000 && (self.sample_rate == 96000 || self.sample_rate == 192000) {
+            nam::multitaxa::sobe_ir(&ir.samples, (self.sample_rate / 48000) as usize)
+        } else {
             return Err(AssetError::BadData);
-        }
-        self.ir = ir.samples;
+        };
         self.rebuild();
         Ok(())
     }

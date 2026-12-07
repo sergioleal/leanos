@@ -1,0 +1,101 @@
+lops-rig 1
+name "escala"
+sample_rate 48000
+block 64
+
+# Escala (diretriz do usuario 2026-12-07 09:40; docs/BLOCOS_OITO.md, HN1-HN9): mesmos modelo NAM (mesa.nbn, Full) e IR do #0216.
+# nam1..nam8: NAM isolado com 1/2/3/4/6/8 instancias (item 5). nam8/ir8/ir8def/namir8: reproducao do #0216 (item 2).
+# namir8def: 8 x (NAM + IR com `fase` 0,5,10,15,4,9,14,3 blocos de 16): so o CALENDARIO das convolucoes da cauda e defasado,
+# o sinal nao (saida igual, plugins/ir/tests/bitexact.rs fase_nao_muda_a_saida) (item 3). Em serie no board, 1 nucleo (rig sim).
+board "nam1"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam2"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam3"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam4"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam6"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam8"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "ir8"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
+board "ir8def"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=5
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=10
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=15
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=4
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=9
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=14
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=3
+end
+board "namir8"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
+board "namir8def"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=5
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=10
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=15
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=4
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=9
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=14
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=3
+end

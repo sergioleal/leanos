@@ -355,3 +355,121 @@ Rascunho do §7.5 feito no `lops` (host e plugin), no `rigpkg`/`rig` e em dois p
   No `rig sim` cada board imprime `INFO latencia <board>: declarada N amostras na taxa do plugin (... us se essa taxa for 48000 Hz; o resamp conta em amostras da taxa alta)` (confirmado no QEMU com o `resamp_q2_pi`: 0/276/17/7 amostras).
 - **Pendente (decisão do usuário):** mudar o `COST_LIMIT_US` e o check do `rig.txt` para 6/12/24/48; o Player já usa o `Hib` (latência zero) no IR, o `irbuf` é só o exemplo da ABI com latência declarada.
 - Cuidado achado nos testes: `Module::from_table(&lops::table::<P>())` com a tabela **temporária** deixa o `Module` com ponteiro solto (basta para ler o descritor, não para `Instance::latency`/`process`); use `static T: PluginTable = lops::table::<P>();`.
+
+## 10. Transporte x processamento: os quatro cenários A–D (proposta do usuário, 2026-12-07 07:40)
+
+Ideia do usuário: **desacoplar a taxa do transporte (USB) da taxa do processamento**. O transporte a 192 kHz encurta o caminho USB/xHCI; o DSP continua
+a 48 kHz (a taxa dos modelos NAM e das IRs gravadas). O sinal é reamostrado em tempo real nos dois sentidos, sem acumular vários
+microquadros para converter. Pacotes: o **custo** (`multitaxa sim`, só `rig sim`, ~5 min) vai no pacote logo depois do `escala` (plano `multitaxa_sim`). O **round trip** (`multitaxa real`, plano `multitaxa`, ~105 min, limite 25200 s) vai no pacote seguinte.
+
+Cenários, **todos com o mesmo arquivo de IR gravado a 48 kHz** (o do cartão: `/mesa412.nbi`, senão `/rig/ir/cab.nbi`):
+
+| Cenário | USB | Plugins | IR | `rig.txt` | NAM |
+|---|---|---|---|---|---|
+| A (referência) | 48 kHz | 48 kHz | 48 kHz, sem reamostrar | `taxa_dsp fluxo` | sim |
+| B | 96 kHz | 96 kHz | reamostrada no carregamento | `taxa_dsp fluxo` | N/A (o NAM só roda a 48 kHz) |
+| C | 192 kHz | 192 kHz | reamostrada no carregamento | `taxa_dsp fluxo` | N/A |
+| D (multitaxa) | 192 kHz | **48 kHz** | 48 kHz, sem reamostrar; o **host** desce e sobe o sinal (q2, fase mínima) | `taxa_dsp 48000 q2` | sim |
+
+### 10.1 O que mudou no código (commit desta etapa)
+
+- **`rig.txt`: instrução nova `taxa_dsp fluxo | 48000 [q0|q1|q2]`** (rigpkg `TaxaDsp`).
+  - Sem ela (legado), os plugins são criados a 48 kHz e processam as amostras do fluxo como vierem (só correto a 48 kHz). É como sempre foi: os pacotes antigos não mudam.
+  - `fluxo`: os plugins, o gate e o eq são criados na taxa do fluxo (`hz()`).
+  - `48000`: com o fluxo a 96/192 kHz, o host põe `nam::multitaxa::Multitaxa` em volta do board.
+- **`nam::multitaxa::Multitaxa`** (reamostrador do host, em blocos):
+  - Usa os mesmos filtros do plugin `resamp` (q0/q1 de fase linear; q2 de fase mínima; a tabela `nam/src/minfase.rs` é cópia exata da do plugin, e um teste confere).
+  - `desce` decima o bloco do fluxo. A cadeia inteira roda nas amostras de 48 kHz (bloco 24 a 192 kHz = 6 amostras). `sobe` devolve exatamente as `n` amostras do fluxo.
+  - A amostra baixa calculada no instante *s* já sai no instante *s*, como no `resamp` amostra a amostra. **Não há buffer além do atraso do FIR e da fase de alinhamento (0 a 3 amostras a 192 kHz, 0 a 15,6 µs).**
+  - Saída idêntica bit a bit com blocos de 1, 24, 48 e variáveis (S2): teste `bloco_nao_muda_a_saida`.
+  - A latência declarada do board passa a ser contada em amostras do fluxo: plugins × razão + reamostrador (q2 a 192 kHz: 17 amostras = 88,5 µs).
+- **Plugin `ir`:** uma IR de 48 kHz num host de 96/192 kHz é **reamostrada no carregamento** (`nam::multitaxa::sobe_ir`).
+  - Interpolador de fase linear **centrado** (atraso zero), Kaiser 100 dB, passa até 20 kHz, rejeita as imagens a partir de 28 kHz, saída × 1/razão.
+  - Teste `ir_de_48k_reamostrada_no_carregamento`: igual à convolução direta com a IR reamostrada; 44,1 kHz continua recusada.
+- **`rig sim ... hz=96000|192000`**: mede o custo na taxa do fluxo pedida sem tocar no aparelho. O orçamento passa a ser bloco/taxa: 24 amostras a 192 kHz = 125 µs.
+  Cada board ganha a linha `INFO dsp <board>` (como roda) e a latência em amostras do fluxo.
+
+### 10.2 Medido no PC (o código é o mesmo do Pi; `cargo test --release --target x86_64-pc-windows-msvc --test multitaxa -- --nocapture` em `nam/`)
+
+Atraso de ida e volta do reamostrador sozinho, 192 kHz (pico do impulso / atraso de grupo):
+
+| Qualidade | taps | pico | atraso de grupo a 0,1 / 1 / 5 / 10 / 18 kHz | magnitude a 18 / 20 kHz | imagens > 24 kHz (impulso unitário) |
+|---|---|---|---|---|---|
+| q2 (fase mínima) | 129 | 20 amostras = 104,2 µs | 88,3 / 88,4 / 91,6 / 103,3 / 167,0 µs | 0,000 / 0,000 dB | −27,1 dB |
+| q0 (linear, 60 dB) | 89 | 88 = 458,3 µs | 458,3 em todas | −2,04 / −12,05 dB | −76,5 dB |
+| q1 (linear, 90 dB) | 277 | 276 = 1437,5 µs | 1437,5 em todas | 0,000 / 0,000 dB | −111,3 dB |
+
+A 96 kHz, q2: pico de 8 amostras = 83,3 µs; declarada 7 amostras = 72,9 µs.
+As "imagens" do impulso unitário medem o filtro sozinho com entrada plana até 24 kHz. Com as IRs de caixa, que têm pouca energia acima de 20 kHz, a mesma medida dá −66 a −87 dB (abaixo).
+
+Fidelidade contra a IR original de 48 kHz, por IR (sintética de 2048 taps com passa-baixas de 4 polos em 5 kHz; `mesa412.nbi` de 1115 taps; `cab.nbi` de 3960 taps; as duas últimas são locais, fora do git):
+
+| Cenário | Medida | sintética | mesa412 | cab |
+|---|---|---|---|---|
+| A | (é a referência: `Hib` = convolução direta, `plugins/ir/tests/bitexact.rs`) | 0 | 0 | 0 |
+| B 96 kHz | erro complexo 20 Hz–20 kHz (magnitude e fase) | −45,4 dB | −46,7 dB | −54,4 dB |
+| B 96 kHz | magnitude por 1/3 de oitava, maior erro até 16 kHz | 0,042 dB | 2,07 dB (em bandas a −45 dB do pico, ver H-mt4) | 0,197 dB |
+| C 192 kHz | erro complexo 20 Hz–20 kHz | −42,0 dB | −42,5 dB | −51,3 dB |
+| C 192 kHz | magnitude por 1/3 de oitava, maior erro até 16 kHz | 0,066 dB | 3,24 dB (idem) | 0,283 dB |
+| B/C | imagens acima de 24 kHz | −51,0 / −53,0 dB | −51,2 / −51,3 dB | −56,8 / −59,3 dB |
+| D q2 | magnitude por 1/3 de oitava, maior erro até 16 / 20 kHz | 0,000 / 0,000 dB | 0,000 / 0,000 dB | 0,000 / 0,000 dB |
+| D q2 | imagens acima de 24 kHz | −66,1 dB | −87,3 dB | −68,6 dB |
+| D q2 | atraso | = o do reamostrador (tabela acima): 88–167 µs, depende da frequência | | |
+
+### 10.3 Hipóteses pré-registradas (dado medido é dado; o resto é H)
+
+- **H-mt0 (modelo aditivo do usuário; hipótese, NÃO medida):**
+  - O modelo: ~100 µs de custo de reamostragem em cada sentido; round trip de 2000 µs a 48 kHz nativo contra 1601 µs a 192 kHz em multitaxa; ganho potencial de 399 µs.
+  - Já medido:
+    - cadeia vazia D0b6 a 48 kHz: p50 1750 µs (#0213, S1, carga 0);
+    - cadeia vazia a 192 kHz: p50 entre 1250 e 1500 µs (`TAXAS_CONSOLIDADO`, varredura do atraso sintético de 0 a 120 µs);
+    - reamostrador q2 no PC: ida e volta de 88–104 µs em 0,1–1 kHz (não são 2 × 100 µs);
+    - custo do `resamp` q2 no Pi: média 3,9 µs por bloco de 64 a 192 kHz.
+  - **Sustenta:** FDI (D, 192 kHz) com round trip p50 menor que FAI (A, 48 kHz) no mesmo número de microquadros (FDIb24 contra FAIb6), carga 0, S1, nas 3 rodadas.
+  - **Refutaria:** FDIb24 ≥ FAIb6.
+  - **Teste:** esta sessão (degraus FAI/FAN/FA8 a 48 kHz contra FDI/FDN/FD8 a 192 kHz).
+- **H-mt1 (o atraso da reamostragem no Pi é o do PC):** FDRb24 − D0b24 (192 kHz, mesma rodada) p50 entre ~90 e ~125 µs (88 µs de atraso de grupo em DC, 104 µs de pico, mais a fase de 0 a 15,6 µs e o eq de 0 dB).
+  **Refutaria:** diferença fora de 50–250 µs. **Teste:** esta sessão. A latência do reamostrador nunca foi medida no Pi (só no PC).
+- **H-mt2 (custo: o D custa o mesmo que o A mais o reamostrador):** por microquadro, o D roda a mesma cadeia em 6 amostras de 48 kHz (igual ao A em bloco 6) mais o reamostrador.
+  Estimativa: 3,9 µs × 24/64 ≈ 1,5 µs. Logo, custo p50 de d_ir/d_namir/d_oito em bloco 24 a 192 kHz ≈ a_ir/a_namir/a_oito em bloco 6 + 1 a 3 µs.
+  O C custa mais que o A: a IR a 192 kHz tem 4× os taps e roda 4× mais amostras.
+  **Refutaria:** D − A > 10 µs no p50, ou mais violações do prazo de 125 µs no D que no A.
+  **Teste:** `rig sim` desta sessão (N 20000; p50/p99/p99,9/pior e blocos acima de 100 % do prazo).
+- **H-mt3 (não há bufferização adicional no D):** por construção, o bloco do fluxo entra e sai no mesmo ciclo. A única espera é a fase do decimador: 0 a 3 amostras a 192 kHz.
+  **Sustenta:** `bloco_nao_muda_a_saida` (PC).
+  **Refutaria:** no Pi, FDRb24 − D0b24 > FDRb48 − D0b48 + 125 µs (um bloco a mais de espera).
+  **Teste:** esta sessão (blocos 24 e 48).
+- **H-mt4 (fidelidade de B/C):** o erro de −42 a −54 dB vem só de cortar o pré-eco do interpolador antes do 1.º tap (o preço do atraso zero).
+  **Sustenta (PC):** com 1 ms de zeros na frente da IR, o mesmo interpolador dá −114 a −126 dB nas três IRs.
+  O preço de não cortar seria um atraso de meia janela: ~406 µs a 96 e a 192 kHz. Os 2–3 dB por terço de oitava da `mesa412` estão em bandas de 8 a 13 kHz que ficam 40–45 dB abaixo das principais. Hipótese: inaudível.
+  **Refutaria:** ABX distinguir B/C de A com guitarra.
+  **Teste:** ABX (fora desta sessão; a sessão mede custo e latência).
+- **H-mt5 (fidelidade do D):** a magnitude é a da IR (erro 0,000 dB até 20 kHz). O que muda é a fase: o atraso cresce de 88 µs (graves) a 167 µs (18 kHz).
+  **Refutaria:** ABX distinguir D de A.
+  **Teste:** ABX.
+
+### 10.4 Sessão `multitaxa` (sdcard/files/testes/multitaxa; prova no QEMU: `scripts\qemu-multitaxa-test.ps1`)
+
+Ordem pedida pelo usuário: reamostrador sozinho → + IR → + NAM → oito cadeias completas.
+Pacotes em `/testes/nam/<f..>` (modelo e IR copiados de `/rig`, que fica fora do git e só no cartão local):
+
+- A: `fai` (IR), `fan` (NAM Full + IR), `fa8` (8 cadeias).
+- B: `fbi` (IR).
+- C: `fci` (IR).
+- D:
+  - `fdr`: o reamostrador sozinho, com um eq de 0 dB porque o rig não aceita board vazio;
+  - `fdi`: IR;
+  - `fdn`: NAM + IR;
+  - `fd8`: 8 cadeias com um único reamostrador.
+
+1. **Custo** (`rig sim`, N 20000; ~5 min):
+   - em 1 e 2 microquadros de cada taxa: A blocos 6/12 a 48 kHz, B 12/24 a 96 kHz, C e D 24/48 a 192 kHz;
+   - por board: média, p50, p99, p99,9, pior, % do prazo e blocos acima de 50 % e de 100 % do prazo (a 1 microquadro, prazo de 125 µs);
+   - mais a latência declarada e a linha `dsp`.
+2. **Round trip** (`autoconf degraus`, 3 rodadas, S1/S2 pareados, cargas 0 e 62,5 µs/mf, toda chamada assentada; ~100 min):
+   - 48 kHz: D0/FAI/FAN/FA8 × blocos 6, 12;
+   - `rig taxa` 96 kHz: D0/FBI × 12, 24;
+   - `rig taxa` 192 kHz: D0/FCI/FDR/FDI/FDN/FD8 × 24, 48;
+   - `rig taxa` 48 kHz de volta.
+   - O degrau − D0 da mesma rodada dá o custo de latência de cada etapa. FDR − D0 dá o atraso do reamostrador no Pi (H-mt1).
+3. **Fidelidade:** no PC (§10.2). A sessão não devolve áudio.

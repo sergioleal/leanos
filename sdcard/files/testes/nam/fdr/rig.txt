@@ -1,0 +1,11 @@
+lops-rig 1
+name "multitaxa fdr"
+sample_rate 48000
+block 64
+taxa_dsp 48000 q2
+
+# Multitaxa (proposta do usuario 2026-12-07, docs/MULTITAXA.md secao 10): D: fluxo a 192 kHz, reamostrador do host q2 SOZINHO (eq de 0 dB: o rig nao aceita board vazio).
+# Mesma IR de 48 kHz em todos os cenarios; modelo e IR vem de /rig (fora do git): o teste.sh os copia para ca.
+board "d_resamp"
+  plugin com.leanos.eq kind=4 freq=1000 gain=0 q=1
+end

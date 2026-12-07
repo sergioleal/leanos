@@ -1,0 +1,6 @@
+# Plano multitaxa (proposta do usuario 2026-12-07, gestora 07:40). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# Cabo Main 1 -> entrada 1, ganho no minimo; boot a 48 kHz. A sessao troca a taxa (rig taxa 96/192 kHz) e volta a 48 kHz.
+# multitaxa: a mesma IR de 48 kHz em A 48k / B 96k / C 192k / D 192k com DSP a 48 kHz (reamostrador do host q2):
+# rig sim (custo, prazo de 125 us) + round trip com autoconf degraus, 3 rodadas (~105 min; limite 25200 s = 4x).
+semente limite=60
+multitaxa real limite=25200

@@ -365,3 +365,27 @@ fn fase_nao_muda_a_saida() {
         }
     }
 }
+
+#[test]
+fn ir_de_48k_reamostrada_no_carregamento() {
+    // multitaxa B/C (docs/MULTITAXA.md §10): host a 96/192 kHz com a IR de 48 kHz = convolucao direta com nam::multitaxa::sobe_ir; 44,1 segue recusada
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    let (bytes, h) = nbi(700, 48000);
+    let x = guitar(4000);
+    for (hz, b) in [(96000.0f32, 12u32), (192000.0, 24), (192000.0, 48)] {
+        let mut p = m.instance(&HOST, hz, b).unwrap();
+        p.load_asset(0, &bytes).unwrap();
+        let up = nam::multitaxa::sobe_ir(&h, (hz as usize) / 48000);
+        let esp = direct(&up, &x);
+        let mut y = vec![0.0f32; x.len()];
+        for (xi, yi) in x.chunks(b as usize).zip(y.chunks_mut(b as usize)) {
+            p.process(xi, yi).unwrap();
+        }
+        let pico = esp.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let err = y.iter().zip(&esp).fold(0.0f64, |a, (u, v)| a.max((*u as f64 - v).abs()));
+        assert!(err <= 1e-4 * pico, "{hz} Hz bloco {b}: erro {err} (pico {pico})");
+    }
+    let mut p = m.instance(&HOST, 96000.0, 12).unwrap();
+    let (b44, _) = nbi(100, 44100);
+    assert!(p.load_asset(0, &b44).is_err(), "44,1 kHz num host de 96 kHz: recusada");
+}

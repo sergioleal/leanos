@@ -143,3 +143,50 @@ Objetivo: achar a origem do sobrecusto do D8 antes de promover um bloco maior co
   - Sustenta: a média do D8 em b6 (118,2 µs) está perto de 8 × 14,8 µs.
   - Refutaria: `namir8` com média ≤ (`nam8` + `ir8`) × 1,05 e pior bloco perto da soma.
   - Teste: `namir8` contra `nam8` + `ir8` (média, p99,9 e pior) no mesmo boot, por bloco.
+
+## Escala, determinismo e distribuição das 8 cadeias (diretriz do usuário, 2026-12-07 09:40)
+
+Latência primeiro: otimizar custo, distribuição no tempo e núcleos ANTES de aumentar a bufferização. Etapas pequenas; cada uma decide a seguinte.
+Hipóteses com prefixo **HN** (numeração do usuário), para não colidir com H1–H3 do decomp.
+
+**Item 1 (lido no código, não medido):** o `rig sim` roda num processo só, numa thread só, e chama `board.process` em série.
+As 8 cadeias de um board rodam uma depois da outra no mesmo núcleo, no núcleo que o escalonador der (sem afinidade fixada).
+**Todos os `rig sim` anteriores (decomp, fronteira, #0213 a #0216) mediram 1 núcleo, em série.** O laço de áudio do `rig vivo` é outra coisa (núcleo do áudio, `docs/AUDIO.md` §16).
+
+### Sessão `escala` (1.º pacote da diretriz: itens 2, 3 e 5; só `rig sim`, ~6 min)
+
+Pacote `sdcard/files/testes/escala/pk`, mesmos modelo NAM (`mesa.nbn`, Full) e IR do #0216. Blocos 6/12/24/48 a 48 kHz, N 20000 por célula,
+**2 execuções independentes** (r1, r2) de cada bloco.
+
+| Board | Item | O que é |
+|---|---|---|
+| nam1, nam2, nam3, nam4, nam6, nam8 | 5 | NAM isolado, sem IR, com 1/2/3/4/6/8 instâncias |
+| nam8, ir8, ir8def, namir8 | 2 | reprodução do #0216 (referências da gestora: média 91,5 / 10,3 / 10,3 / 118,3 µs; ir8 pior 155,1 µs com 469 violações; ir8def pior 43,4 µs com 0 violações; namir8 3204 violações) |
+| namir8def | 3 | 8 × (NAM + IR) com o calendário das convoluções da cauda defasado (`fase` 0,5,10,15,4,9,14,3 blocos de 16). O sinal **não** é defasado: a saída é igual (`fase_nao_muda_a_saida`, tolerância fixada antes: 1e-4 do pico) e a latência algorítmica é a mesma (o `Hib` tem latência zero com ou sem fase) |
+
+Pré-registro (bloco 6, orçamento 125 µs; "violação" = bloco acima de 100 % do orçamento):
+- **Reprodutibilidade (item 2):**
+  - **Sustenta:** a média de cada board de referência dentro de ±10 % do #0216 nas duas execuções, e violações na mesma ordem de grandeza (ir8def com 0).
+  - **Refutaria:** uma diferença maior. Nesse caso, a comparação entre boards deste pacote só vale dentro do mesmo boot.
+- **HN2/HN3 (defasagem das convoluções):**
+  - **Sustenta:** namir8def com menos violações e pior bloco menor que o namir8 nas 2 execuções, e média até +2 % (o sobrecusto da defasagem).
+  - **Refutaria:** violações iguais ou maiores.
+  - A equivalência sonora é a do teste do PC: a mesma saída, sem atraso extra.
+- **HN1 (o NAM é o principal custo médio das 8 cadeias):**
+  - **Sustenta:** média de nam8 ≥ 70 % da de namir8.
+  - **Refutaria:** < 50 %.
+- **HN7, parte do NAM (o NAM ganha com bloco maior):**
+  - É a curva custo por amostra × bloco de nam1..nam8: custo fixo por chamada = intercepto do ajuste custo(B) = fixo + por_amostra × B.
+  - **Sustenta:** custo por amostra do nam8 em bloco 48 ≤ 80 % do custo em bloco 6.
+  - **Refutaria:** > 95 %.
+  - A comparação com a IR usa ir8 nos mesmos blocos.
+- **Crescimento não linear (item 5):** a razão custo(nam k)/custo(nam1) contra k. O início do crescimento não linear é o primeiro k em que a razão passa de 1,1 × k.
+
+Ficam para os pacotes seguintes (montados um a um assim que prontos):
+- distribuição em núcleos (item 4, precisa de threads no `rig sim`);
+- instrumentação dos ~46 ms (item 7);
+- bufferização seletiva (item 8, só depois);
+- round trip com USB (item 9);
+- round trip do multitaxa.
+
+Os sims do multitaxa A/B/C/D (plano `multitaxa_sim`, docs/MULTITAXA.md §10) vão no pacote seguinte.

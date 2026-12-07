@@ -1,0 +1,11 @@
+lops-rig 1
+name "multitaxa fci"
+sample_rate 48000
+block 64
+taxa_dsp fluxo
+
+# Multitaxa (proposta do usuario 2026-12-07, docs/MULTITAXA.md secao 10): C: fluxo e plugins a 192 kHz, IR de 48 kHz reamostrada no carregamento (NAM: so 48 kHz, N/A).
+# Mesma IR de 48 kHz em todos os cenarios; modelo e IR vem de /rig (fora do git): o teste.sh os copia para ca.
+board "c_ir"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

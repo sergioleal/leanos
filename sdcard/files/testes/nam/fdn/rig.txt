@@ -1,0 +1,12 @@
+lops-rig 1
+name "multitaxa fdn"
+sample_rate 48000
+block 64
+taxa_dsp 48000 q2
+
+# Multitaxa (proposta do usuario 2026-12-07, docs/MULTITAXA.md secao 10): D: fluxo a 192 kHz, desce -> NAM Full + IR a 48 kHz -> sobe (q2).
+# Mesma IR de 48 kHz em todos os cenarios; modelo e IR vem de /rig (fora do git): o teste.sh os copia para ca.
+board "d_namir"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

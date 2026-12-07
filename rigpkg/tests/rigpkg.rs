@@ -373,3 +373,22 @@ end
         assert!(has_errors(&check(&p)), "{bad} devia ser recusado");
     }
 }
+
+#[test]
+fn taxa_dsp_multitaxa() {
+    // docs/MULTITAXA.md §10: sem a instrucao = Legado; `fluxo`; `48000` (q2 padrao) e q0/q1; erro fora disso; to_text ida e volta
+    let base = "lops-rig 1\nname \"m\"\nsample_rate 48000\n";
+    let fim = "board \"b\"\nend\n";
+    let le = |meio: &str| rigpkg::parse(&format!("{base}{meio}{fim}"));
+    assert_eq!(le("").package.unwrap().taxa_dsp, rigpkg::TaxaDsp::Legado);
+    assert_eq!(le("taxa_dsp fluxo\n").package.unwrap().taxa_dsp, rigpkg::TaxaDsp::Fluxo);
+    assert_eq!(le("taxa_dsp 48000\n").package.unwrap().taxa_dsp, rigpkg::TaxaDsp::Baixa { qualidade: 2 });
+    assert_eq!(le("taxa_dsp 48000 q0\n").package.unwrap().taxa_dsp, rigpkg::TaxaDsp::Baixa { qualidade: 0 });
+    assert!(!le("taxa_dsp 44100\n").errors.is_empty());
+    assert!(!le("taxa_dsp 48000 q9\n").errors.is_empty());
+    for t in ["taxa_dsp fluxo\n", "taxa_dsp 48000 q1\n"] {
+        let p = le(t).package.unwrap();
+        let q = rigpkg::parse(&p.to_text()).package.unwrap();
+        assert_eq!((q.taxa_dsp, q.to_text()), (p.taxa_dsp, p.to_text()));
+    }
+}
