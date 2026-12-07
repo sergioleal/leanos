@@ -252,6 +252,17 @@ impl Scheduler {
         let cur = self.current_index(core);
         self.leaving[core] = u64::MAX; // já estamos numa pilha nova: a thread largada antes não é mais usada
         self.threads[cur].frame = frame;
+        // Ctrl+C / kill em thread que estava RODANDO em outro core: kill_pending so era visto no tick do core onde ela estava; se ela
+        // saisse de la antes (dormir, ceder, ser trocada) e acordasse depois, vivia ate o proximo tick dela. Agora toda troca de
+        // contexto mata na hora quem esta marcado e nao esta mais rodando (e a atual, que esta saindo agora).
+        for i in 0..self.threads.len() {
+            let t = &mut self.threads[i];
+            if t.kill_pending && !matches!(t.state, State::Dead { .. }) && (i == cur || !self.current.contains(&t.id)) {
+                t.state = State::Dead { code: -9 };
+                crate::gfx::owner_gone(t.id);
+                crate::drivers::usb_audio::owner_gone(t.group);
+            }
+        }
         if self.threads[cur].state == State::Running {
             self.threads[cur].state = State::Ready;
         }

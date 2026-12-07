@@ -73,6 +73,7 @@ $checks = @(
     @('tab: variavel ($PA -> $PATH)',      "$bs$bs" + 'PATH '),
     @('tab: comando de /bin (mid)',        "$bs$bs$bs" + 'midimon '),
     @('ctrl+c: o kernel mata o programa em primeiro plano', 'Ctrl+C interrompeu o processo'),
+    @('ctrl+c imediato: o shell volta ao prompt e ja aceita o comando seguinte', '[eco interrompido]' + [string][char]13 + [string][char]10 + 'leanos:/$   e  c  h  o'),
     @('ctrl+c: o shell avisa e volta ao prompt', '[eco interrompido]'),
     @('redirecao >',                     'T-REDIR'),
     @('redirecao >>',                    'T-APPEND'),
