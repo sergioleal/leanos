@@ -737,6 +737,82 @@ def pacote_0213(base, pacote, commit, data):
                     "D8b24 tem 1 bloco de 46134 us no rig sim (outlier, 1 em 20000)"}
 
 
+def pacote_0216(base, pacote, commit, data):
+    """#0216 (semente, f18len, decomp, fronteira): F18 cortada em 5 cortes e inteira (rig sim), decomp do D8 por componente e bloco (rig sim), cadeias 1/2/4/6/8 no bloco 6
+    (rig sim), D8 b24 repetido 2x e degraus D0/D4/D6/D8 x blocos 6/12/24 com round trip (histograma de custo do laco ate 2048 us). So o medido; leituras ficam no report do Lab."""
+    import csv, glob, statistics as st
+    rd = lambda rel: io.open(f"{base}/{rel}", encoding="utf-8", errors="replace").read() if os.path.exists(f"{base}/{rel}") else ""
+    pat = (r"media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, p99,9 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); "
+           r"blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)")
+    mk = lambda m, o=0: {"media_us": float(m[1 + o]), "p50_us": float(m[2 + o]), "p99_us": float(m[3 + o]), "p999_us": float(m[4 + o]), "pior_us": float(m[5 + o]),
+                         "pior_pct_bloco": float(m[6 + o]), "blocos_acima_50pct": int(m[7 + o]), "blocos_acima_100pct": int(m[8 + o]), "n_blocos": int(m[9 + o])}
+    taps = {"1000": 48000, "1500": 72000, "2000": 96000, "3000": 144000, "4000": 192000, "7067": 339222}
+    f18 = {}
+    for m in re.finditer(r"^INFO custo_t(\d+)_\d: INFO t\d+: " + pat, rd("f18len/resultado.txt"), re.M):
+        f18.setdefault(f"t{m[1]}", {"corte_ms": int(m[1]), "taps_48k": taps.get(m[1]), "execucoes": []})["execucoes"].append(mk(m, 1))
+    dec = {}
+    for b in (6, 12, 24, 48):
+        for m in re.finditer(r"^INFO ([^:\n]+): " + pat, rd(f"decomp/sim_b{b}/resultado.txt"), re.M):
+            v = mk(m, 1)
+            v["outlier_no_pior"] = v["pior_us"] > 10 * v["p999_us"]
+            dec.setdefault(m[1], {})[f"b{b}"] = v
+    fr = {}
+    for d in sorted(glob.glob(f"{base}/fronteira/sim_*/resultado.txt")):
+        nome = os.path.basename(os.path.dirname(d))[4:]
+        for m in re.finditer(r"^INFO ([^:\n]+): " + pat, io.open(d, encoding="utf-8", errors="replace").read(), re.M):
+            fr.setdefault(nome, {})[m[1]] = mk(m, 1)
+    gaps = []
+    for f in sorted(glob.glob(f"{base}/decomp/sim_b*/resultado.txt") + glob.glob(f"{base}/fronteira/sim_*/resultado.txt") + glob.glob(f"{base}/fronteira/real/d*/resultado.txt")):
+        t = io.open(f, encoding="utf-8", errors="replace").read()
+        g = re.search(r"^INFO gap_audio: gaps>5ms \(ms_desde_boot:gap_us\):(.*)$", t, re.M)
+        w = re.search(r"^INFO gravacoes_dados: (\d+) gravacoes do rig; ultimas \(ms_desde_boot:duracao_ms:bytes\):(.*?)\(agora (\d+) ms\)", t, re.M)
+        if not g or not w:
+            continue
+        gr = [(int(a), int(b)) for a, b, _ in re.findall(r"(\d+):(\d+):(\d+)", w[2])]
+        for T, G in ((int(a), int(b)) for a, b in re.findall(r"(\d+):(\d+)", g[1])):
+            if 40000 <= G <= 50000:
+                ini = T - G / 1000
+                test = bool(gr) and ini >= gr[0][0]
+                gaps.append({"resultado": os.path.relpath(os.path.dirname(f), base).replace(os.sep, "/"), "instante_ms": T, "duracao_ms": G / 1000,
+                             "gravacoes_no_resultado": int(w[1]), "testavel": test,
+                             "inicio_menos_fim_da_gravacao_mais_proxima_ms": round(min((ini - (a + d) for a, d in gr), key=abs)) if test else None})
+    rows = []
+    p = f"{base}/fronteira_hist/p0216/degraus.csv"
+    if os.path.exists(p):
+        rows = list(csv.DictReader(io.open(p, encoding="utf-8", newline="")))
+    num = lambda x: None if x in ("", "N/A", None) else float(x)
+    key = lambda r: (r["degrau"], r["config"], round(float(r["carga_us_mf"]), 2))
+    ok = [r for r in rows if r["integro"] == "OK" and num(r["p50_us"]) is not None]
+    tot, g2 = {}, {}
+    for r in rows:
+        t = tot.setdefault(key(r), [0, 0])
+        t[0] += 1
+        t[1] += r["integro"] == "OK"
+    for r in ok:
+        g2.setdefault(key(r), []).append(r)
+    ref0 = {(r["degrau"][2:], r["config"], round(float(r["carga_us_mf"]), 2), r["chamada"]): num(r["p50_us"]) for r in ok if r["degrau"].startswith("D0")}
+    cel = []
+    for k in sorted(tot):
+        v = g2.get(k, [])
+        blo = k[0].split("b")[1]
+        dif = [num(r["p50_us"]) - ref0[(f"b{blo}", k[1], k[2], r["chamada"])] for r in v if not k[0].startswith("D0") and (f"b{blo}", k[1], k[2], r["chamada"]) in ref0]
+        todos = [r for r in rows if key(r) == k]
+        c999 = [num(r["custo_p99_9_us"]) for r in todos if num(r["custo_p99_9_us"]) is not None]
+        cmx = [num(r["custo_max_us"]) for r in todos if num(r["custo_max_us"]) is not None]
+        cel.append({"degrau": k[0], "config": k[1], "carga_us_mf": k[2], "passos": tot[k][0], "integros": tot[k][1], "chamadas_com_p50": len(v),
+                    "p50_mediana_us": st.median(num(r["p50_us"]) for r in v) if v else None, "p99_mediana_us": st.median(num(r["p99_us"]) for r in v) if v else None,
+                    "p50_menos_d0_mediana_us": st.median(dif) if dif else None, "pares_menos_d0": len(dif),
+                    "custo_p99_9_no_laco_mediana_us": st.median(c999) if c999 else None, "custo_max_pior_us": max(cmx) if cmx else None})
+    resumo1 = (rd("fronteira/real/resumo.txt").splitlines() or [""])[0]
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "f18len_rig_sim_b6": f18, "decomp_rig_sim": dec, "fronteira_rig_sim": fr,
+            "degraus": {"passos_de_dados": len(rows), "integros": sum(1 for r in rows if r["integro"] == "OK"), "falhas": sum(1 for r in rows if r["integro"] != "OK"),
+                        "primeira_linha_resumo": resumo1, "celulas": cel},
+            "intervalos_kernel_40_50ms": gaps,
+            "nota": "histograma de custo do laco ate 2048 us (no #0213 ia ate 512 us); gap_audio guarda os ultimos 16 intervalos > 5 ms e gravacoes_dados as ultimas gravacoes do rig: "
+                    "so da para cruzar quando o intervalo cai depois da primeira gravacao listada; so 48 kHz"}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -838,6 +914,9 @@ out = {
     # #0213 (colheita 20261206-195136, pacote #0213, commit fa5c20e): f18len (F18 cortada), custo de D3/D8 por bloco no rig sim e degraus D0/D3/D8 x blocos 6/12/24/48 com round trip; so 48 kHz (NAM).
     # Higiene: as 3 sessoes do plano tem pacote #0213 em quando.txt; blocos_hist/p0213 identico a blocos/real; nam/, oito/, ir_formatos/ e autoconf/ desta colheita sao restos e NAO entram.
     "blocos_0213": pacote_0213("../os-pkgteste/out/testes/20261206-195136", 213, "fa5c20e", "2026-12-06"),
+    # #0216 (colheita 20261207-091005 em os/out/testes, pacote #0216, commit 173c891): f18len (5 cortes), decomp do D8 por bloco, fronteira (1-8 cadeias; D0/D4/D6/D8 x blocos 6/12/24), D8 b24 repetido e intervalos do kernel x gravacoes; so 48 kHz.
+    # Higiene: as 4 sessoes do plano tem pacote #0216 em quando.txt; fronteira_hist/p0216 identico a fronteira/real; nam/, oito/, blocos/, ir_formatos/ e autoconf/ sao restos e NAO entram.
+    "fronteira_0216": pacote_0216("../os/out/testes/20261207-091005", 216, "173c891", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
