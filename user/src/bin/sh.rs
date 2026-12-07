@@ -50,11 +50,11 @@ const APPEND_MAX: usize = 24 * 1024;
 const MAX_JOBS: usize = 8;
 
 /// Comandos internos (Tab os completa).
-const BUILTINS: [&str; 59] = [
+const BUILTINS: [&str; 60] = [
     "help", "ls", "cd", "pwd", "cat", "echo", "ps", "kill", "info", "dmesg", "audio", "lsusb", "uptime", "clear",
     "reboot", "poweroff", "exit", "set", "unset", "env", "source", "test", "true", "false", "sleep", "read", "for",
     "mkdir", "rm", "mv", "cp", "touch", "write", "date", "jobs", "wait", "fg", "head", "grep", "timeout", "tstart",
-    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline", "tplano",
+    "ck", "ckeq", "tinfo", "tmanual", "tend", "tedit", "tpass", "drain", "eachline", "history", "tplano",
     "tquiet", "tconta", "tabre", "tmarca", "tstep", "tfecha", "tfim", "tparcial",
 ];
 
@@ -90,8 +90,6 @@ enum Kind {
 
 struct Shell {
     cwd: Text<128>,
-    history: [Text<LINE>; HIST],
-    hist_count: usize,
     deck: Deck,
     vars: [Var; MAX_VARS],
     nvars: usize,
@@ -175,6 +173,7 @@ fn next_key(deck: &mut Deck) -> u8 {
 fn main() {
     let mut sh = Shell::new();
     let restored = ulib::state::load(STATE_VERSION, |r| sh.load_state(r));
+    hist_load(); // o histórico vem do arquivo (/dados/sh_historico ou /state/sh_historico)
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (S-F3, ou o comando exit).");
@@ -487,12 +486,184 @@ fn split_command(s: &str) -> (&str, Op, &str) {
     (s, Op::End, "")
 }
 
+// ---------------------------------------------------------------- histórico persistente
+// As linhas digitadas ficam num buffer estático (uma por linha, até HLINES linhas e HBYTES bytes) e vão para o arquivo
+// /dados/sh_historico (ou /state/sh_historico se o /dados não estiver montado), então sobrevivem a sair do shell e a reiniciar.
+// Só as linhas DIGITADAS entram (`execute`): o /init.sh, os scripts e os roteiros de teste não passam por aqui.
+const HLINES: usize = 1000;
+const HBYTES: usize = 48 * 1024;
+static mut HBUF: [u8; HBYTES] = [0; HBYTES];
+static mut HLEN: usize = 0;
+static mut HCOUNT: usize = 0;
+
+fn hist_text() -> &'static str {
+    let b = unsafe { &*(&raw const HBUF) };
+    core::str::from_utf8(&b[..unsafe { HLEN }]).unwrap_or("")
+}
+
+fn hist_count() -> usize {
+    unsafe { HCOUNT }
+}
+
+/// A linha de índice `i` (0 = a mais antiga; o número mostrado por `history` é i + 1).
+fn hist_line(i: usize) -> &'static str {
+    hist_text().lines().nth(i).unwrap_or("")
+}
+
+fn hist_drop_first() {
+    let b = unsafe { &mut *(&raw mut HBUF) };
+    let len = unsafe { HLEN };
+    let cut = b[..len].iter().position(|&c| c == b'\n').map_or(len, |p| p + 1);
+    b.copy_within(cut..len, 0);
+    unsafe {
+        HLEN = len - cut;
+        HCOUNT = HCOUNT.saturating_sub(1);
+    }
+}
+
+/// Acrescenta uma linha (sem repetir a anterior). Retorna true se entrou.
+fn hist_add(line: &str) -> bool {
+    let line = line.trim();
+    if line.is_empty() || line.len() >= HBYTES / 4 || line.contains('\n') {
+        return false;
+    }
+    if hist_count() > 0 && hist_line(hist_count() - 1) == line {
+        return false;
+    }
+    while hist_count() >= HLINES || unsafe { HLEN } + line.len() + 1 > HBYTES {
+        hist_drop_first();
+    }
+    let b = unsafe { &mut *(&raw mut HBUF) };
+    let len = unsafe { HLEN };
+    b[len..len + line.len()].copy_from_slice(line.as_bytes());
+    b[len + line.len()] = b'\n';
+    unsafe {
+        HLEN = len + line.len() + 1;
+        HCOUNT += 1;
+    }
+    true
+}
+
+fn hist_clear() {
+    unsafe {
+        HLEN = 0;
+        HCOUNT = 0;
+    }
+}
+
+fn hist_path() -> &'static str {
+    if let Some((_, true)) = ulib::fs::stat("/dados") { "/dados/sh_historico" } else { "/state/sh_historico" }
+}
+
+/// Grava o histórico no arquivo (no /dados; se não der, no /state).
+fn hist_save() -> bool {
+    let b = unsafe { &*(&raw const HBUF) };
+    let data = &b[..unsafe { HLEN }];
+    let path = hist_path();
+    ulib::fs::write(path, data) || (path.starts_with("/dados") && ulib::fs::write("/state/sh_historico", data))
+}
+
+/// Lê o histórico do arquivo (o do /dados, senão o do /state). Retorna quantas linhas leu.
+fn hist_load() -> usize {
+    hist_clear();
+    let b = unsafe { &mut *(&raw mut HBUF) };
+    for path in ["/dados/sh_historico", "/state/sh_historico"] {
+        if ulib::fs::stat(path).is_none() {
+            continue;
+        }
+        let Some(n) = ulib::read_file(path, b) else { continue };
+        let Ok(text) = core::str::from_utf8(&b[..n]) else { continue };
+        let lines = text.lines().count();
+        // Só aceita arquivo terminado em quebra de linha e dentro dos limites; senão recomeça vazio.
+        if lines <= HLINES && text.ends_with('\n') {
+            unsafe {
+                HLEN = n;
+                HCOUNT = lines;
+            }
+            while hist_count() > HLINES {
+                hist_drop_first();
+            }
+            return lines;
+        }
+        hist_clear();
+    }
+    0
+}
+
+/// Expansão com `!` (como o bash, só no começo de uma palavra): `!!` a última linha, `!n` a linha número n (do `history`),
+/// `!-n` a n-ésima contando de trás, `!texto` a última que começa com texto, `!?texto` a última que contém texto.
+/// Aspas simples e `\!` protegem. Retorna Ok(None) se não havia nada a expandir, Err(mensagem) se o evento não existe.
+fn bang_expand(line: &str) -> Result<Option<Text<256>>, Text<96>> {
+    let b = line.as_bytes();
+    let mut out = Text::<256>::new();
+    let (mut quote, mut i, mut changed) = (0u8, 0usize, false);
+    while i < b.len() {
+        let c = b[i];
+        let mut e = i + 1;
+        while e < b.len() && !line.is_char_boundary(e) {
+            e += 1;
+        }
+        if quote == b'\'' {
+            if c == b'\'' {
+                quote = 0;
+            }
+        } else if c == b'\'' {
+            quote = b'\'';
+        } else if c == b'\\' && i + 1 < b.len() {
+            let mut e2 = i + 2;
+            while e2 < b.len() && !line.is_char_boundary(e2) {
+                e2 += 1;
+            }
+            out.push_str(&line[i..e2]);
+            i = e2;
+            continue;
+        } else if c == b'!' {
+            let start_of_word = i == 0 || matches!(b[i - 1], b' ' | b'\t' | b';' | b'&' | b'|' | b'(');
+            let next = b.get(i + 1).copied().unwrap_or(b' ');
+            if start_of_word && !matches!(next, b' ' | b'\t' | b'=' | b'(') {
+                // a palavra do evento vai até o próximo espaço
+                let end = line[i + 1..].find([' ', '\t']).map_or(b.len(), |p| i + 1 + p);
+                let word = &line[i + 1..end];
+                let count = hist_count();
+                let mut ev = || -> Option<usize> {
+                    if word == "!" {
+                        return count.checked_sub(1);
+                    }
+                    if let Some(n) = word.strip_prefix('-').and_then(|d| d.parse::<usize>().ok()) {
+                        return if n >= 1 && n <= count { Some(count - n) } else { None };
+                    }
+                    if let Ok(n) = word.parse::<usize>() {
+                        return if n >= 1 && n <= count { Some(n - 1) } else { None };
+                    }
+                    if let Some(t) = word.strip_prefix('?') {
+                        let t = t.strip_suffix('?').unwrap_or(t);
+                        return (0..count).rev().find(|&k| hist_line(k).contains(t));
+                    }
+                    (0..count).rev().find(|&k| hist_line(k).starts_with(word))
+                };
+                let Some(k) = ev() else {
+                    let mut m = Text::<96>::new();
+                    m.push_str("!");
+                    m.push_str(word);
+                    m.push_str(": event not found");
+                    return Err(m);
+                };
+                out.push_str(hist_line(k));
+                changed = true;
+                i = end;
+                continue;
+            }
+        }
+        out.push_str(&line[i..e]);
+        i = e;
+    }
+    Ok(if changed { Some(out) } else { None })
+}
+
 impl Shell {
     fn new() -> Self {
         let mut sh = Shell {
             cwd: Text::new(),
-            history: [Text::new(); HIST],
-            hist_count: 0,
             deck: Deck::new(),
             vars: [NO_VAR; MAX_VARS],
             nvars: 0,
@@ -540,10 +711,10 @@ impl Shell {
     /// Pasta, histórico e variáveis: o shell reabre como foi deixado.
     fn load_state(&mut self, r: &mut StateReader) {
         let cwd = Text::<128>::from_str(r.get_str());
+        // Estados antigos guardavam as últimas 8 linhas aqui: lê e descarta (o histórico agora é o arquivo sh_historico).
         let n = (r.get_u8() as usize).min(HIST);
-        let mut history = [Text::new(); HIST];
-        for h in history.iter_mut().take(n) {
-            *h = Text::from_str(r.get_str());
+        for _ in 0..n {
+            let _ = r.get_str();
         }
         let nv = (r.get_u8() as usize).min(MAX_VARS);
         let mut vars = [NO_VAR; MAX_VARS];
@@ -553,8 +724,6 @@ impl Shell {
         }
         if !r.failed() && cwd.as_str().starts_with('/') {
             self.cwd = cwd;
-            self.history = history;
-            self.hist_count = n;
             self.vars = vars;
             self.nvars = nv;
         }
@@ -563,12 +732,7 @@ impl Shell {
     fn save_state(&self) {
         ulib::state::save(STATE_VERSION, |w: &mut StateWriter| {
             w.put_str(self.cwd.as_str());
-            let n = self.hist_count.min(HIST);
-            w.put_u8(n as u8);
-            // Do mais antigo ao mais novo, na ordem em que `load_state` guarda.
-            for i in self.hist_count - n..self.hist_count {
-                w.put_str(self.history[i % HIST].as_str());
-            }
+            w.put_u8(0); // sem histórico aqui: ele fica no arquivo sh_historico
             w.put_u8(self.nvars as u8);
             for v in &self.vars[..self.nvars] {
                 w.put_str(v.name.as_str());
@@ -728,7 +892,7 @@ impl Shell {
     fn edit_line(&mut self, main: bool, prompt: &str) -> Text<LINE> {
         let mut line = Text::<LINE>::new();
         let mut pos = 0usize; // onde está o cursor dentro da linha
-        let mut hist_pos = self.hist_count; // "depois do último" = linha nova
+        let mut hist_pos = hist_count(); // "depois do último" = linha nova
         let mut tabs = 0u32; // Tabs seguidos (o segundo lista as opções)
         if main {
             self.report_jobs();
@@ -807,19 +971,14 @@ impl Shell {
                     print!("{}", line.as_str());
                     pos = line.len();
                 }
-                key @ (ulib::KEY_UP | ulib::KEY_DOWN) if main && self.hist_count > 0 => {
-                    let oldest = self.hist_count.saturating_sub(HIST);
-                    hist_pos = if key == ulib::KEY_UP {
-                        hist_pos.saturating_sub(1).max(oldest)
-                    } else {
-                        (hist_pos + 1).min(self.hist_count)
-                    };
+                key @ (ulib::KEY_UP | ulib::KEY_DOWN) if main && hist_count() > 0 => {
+                    hist_pos = if key == ulib::KEY_UP { hist_pos.saturating_sub(1) } else { (hist_pos + 1).min(hist_count()) };
                     // Apaga o que está na tela (do fim para o começo) e mostra a linha do histórico.
                     cursor(true, line.len() - pos);
                     for _ in 0..line.len() {
                         print!("\x08");
                     }
-                    line = if hist_pos < self.hist_count { self.history[hist_pos % HIST] } else { Text::new() };
+                    line = if hist_pos < hist_count() { Text::from_str(hist_line(hist_pos)) } else { Text::new() };
                     print!("{}", line.as_str());
                     pos = line.len();
                 }
@@ -970,11 +1129,11 @@ impl Shell {
 
     // ------------------------------------------------------------ execução
 
+    /// Guarda a linha digitada no histórico e no arquivo (fora de qualquer medição: é antes de o comando rodar).
     fn remember(&mut self, line: &str) {
-        let mut s = Text::<LINE>::new();
-        s.push_str(line);
-        self.history[self.hist_count % HIST] = s;
-        self.hist_count += 1;
+        if hist_add(line) {
+            hist_save();
+        }
     }
 
     /// Transforma um caminho (absoluto ou relativo ao diretório atual) em absoluto,
@@ -1009,6 +1168,21 @@ impl Shell {
     /// Uma linha digitada: guarda no histórico e executa.
     fn execute(&mut self, line: &str) -> Flow {
         let line = line.trim();
+        // `!!`, `!n`, `!texto`...: mostra a linha expandida (como o bash) e é ela que vai ao histórico.
+        let expanded;
+        let line = match bang_expand(line) {
+            Ok(Some(x)) => {
+                println!("{}", x.as_str());
+                expanded = x;
+                expanded.as_str().trim()
+            }
+            Ok(None) => line,
+            Err(msg) => {
+                println!("{}", msg.as_str());
+                self.status = 1;
+                return Flow::Next;
+            }
+        };
         if !line.is_empty() && !line.starts_with('#') {
             self.remember(line);
         }
@@ -1362,6 +1536,7 @@ impl Shell {
                     false
                 }
             }
+            "history" => self.cmd_history(rest),
             "tedit" => self.cmd_tedit(rest),
             "drain" => {
                 // descarta o que estiver na fila do teclado (os testes do QEMU digitam enquanto um script roda)
@@ -1889,6 +2064,60 @@ impl Shell {
                 print!("{}", head.as_str());
                 let path = self.resolve(file);
                 ulib::fs::write(path.as_str(), &out[..hb.len() + n])
+            }
+        }
+    }
+
+    /// history [N] lista (com número); -c apaga; -r relê o arquivo; -w grava; -s TEXTO acrescenta uma linha;
+    /// -p TEXTO mostra a expansão de `!` sem executar (ex.: history -p '!!').
+    fn cmd_history(&mut self, rest: &str) -> bool {
+        let (flag, arg) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).unwrap_or((rest, ""));
+        match flag {
+            "-c" => {
+                hist_clear();
+                hist_save();
+                true
+            }
+            "-r" => {
+                hist_load();
+                true
+            }
+            "-w" => hist_save(),
+            "-s" => {
+                let text = unsp(arg);
+                if hist_add(text.as_str()) {
+                    hist_save();
+                }
+                true
+            }
+            "-p" => match bang_expand(unsp(arg).as_str()) {
+                Ok(Some(x)) => {
+                    println!("{}", x.as_str());
+                    true
+                }
+                Ok(None) => {
+                    println!("{}", unsp(arg).as_str());
+                    true
+                }
+                Err(m) => {
+                    println!("{}", m.as_str());
+                    false
+                }
+            },
+            _ => {
+                let count = hist_count();
+                let from = match flag.parse::<usize>() {
+                    Ok(n) => count.saturating_sub(n),
+                    Err(_) if flag.is_empty() => 0,
+                    Err(_) => {
+                        println!("uso: history [N] | -c | -r | -w | -s TEXTO | -p TEXTO");
+                        return false;
+                    }
+                };
+                for (k, l) in hist_text().lines().enumerate().skip(from) {
+                    println!("{:>5}  {l}", k + 1);
+                }
+                true
             }
         }
     }
