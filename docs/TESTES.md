@@ -246,6 +246,24 @@ Como a colheita NÃO herda resultado antigo (o #0201 trouxe `rig_core1` e `updat
 está no `autorun.log` E cujo `quando.txt` tem o pacote da colheita; o resto sai como HERDADO, fora das conclusões, e `analisar-update` devolve HERDADO quando
 `update_real` e `update_dados` são idênticos aos de uma colheita anterior. Nada é apagado do cartão (a pasta antiga continua lá, só deixa de contar).
 
+### Arquivo dos pacotes anteriores: `/dados/testes_arq` (gestora 2026-12-07 10:39; a partir do #0220)
+
+As colheitas estavam lentas: a `\testes` do #0217 tinha 4104 arquivos e 339 MB, a maior parte de pacotes antigos (rig_lcpc1b 91 MB + `.ant` 91 MB, autoconf 43 MB, 97 pastas).
+- **Quando arquiva:** no autorun, quando o app `testes` decide rodar um pacote NOVO (marcador diferente). Antes do plano, ele move tudo o que está em `/dados/testes` para `/dados/testes_arq/p<número do pacote anterior>/`.
+  - Isso inclui as pastas de sessão, os `<sessao>.ant`, o `resumo.txt` e o `colheita.txt`.
+  - O número vem do `colheita.txt` antigo (`pacote #0218` vira `p0218`). Sem ele, a pasta é `psem_numero`; se a pasta já existir, ganha `_2`, `_3`...
+- **O que fica em `/dados/testes`:** o `autorun.log` e o `autorun.log.ant`, o marcador `autorun.txt` e o que o `/init.sh` deste boot já gravou (`autorun_env.txt`, `dmesg_boot.txt`, `autorun_sh_estado.bin`).
+- **Como move:** `rename` do exFAT (mesmo volume, sem copiar dados, também pastas). Se o rename falhar, faz cópia arquivo por arquivo; a origem só é apagada depois de conferir que o tamanho é igual.
+  - Uma falha deixa o item em `/dados/testes`, com uma linha `arquivo: FALHOU ...` no log.
+  - Nada é apagado: tudo continua no cartão.
+- **Rodada repetida do mesmo pacote** (plano PARCIAL, sem marcador): o `colheita.txt` é do mesmo pacote, então nada é arquivado e as sessões se sobrepõem como antes.
+- `testes` manual (sem `autorun`) não arquiva.
+- **Log:** uma linha por arquivamento no `autorun.log`: `arquivo: N item(ns) do pacote anterior [0218] movidos para /dados/testes_arq/p0218 (R por rename, C por copia verificada), F falha(s), T ms`.
+- **Colheita:** o `testes-colher` copia só `\testes`, então leva só o pacote atual. Os antigos ficam em `\testes_arq` no volume DADOS (recuperáveis no PC copiando essa pasta).
+- **Prova:** `scripts\qemu-autorun-test.ps1`. Em 3 pacotes seguidos no mesmo cartão (TESTE, TESTE2, TESTE3):
+  - `sh` vai para `pteste`; `parc` e `ok` vão para `pteste2`;
+  - o `ok` do pacote atual fica em `/dados/testes`, e o log e o env do boot também ficam.
+
 Limitação conhecida do app (registrada 2026-12-06): só o `sh` de cada sessão tem watchdog (o app mata o `sh` em limite + 30 s, provado no QEMU com uma sessão que
 trava no `read`). O app `testes` INTEIRO não tem watchdog: um laço infinito dentro dele não é cortado por ninguém, e o fallback do `init.sh` só cobre saída com
 código 2 ou app ausente, não travamento. Por isso a estreia no Pi é um plano curto de minutos; se a tela parar sem `sem progresso ha N min` avançando, o app travou.

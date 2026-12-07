@@ -7,13 +7,10 @@
 #   Pacote novo = roda de novo. PARCIAL (o runner pede "rode de novo", ex.: update_ab_ciclo entre reinicios) = roda no proximo boot.
 # - Cancelar sem cartao: Ctrl+C na contagem (ou entre linhas do roteiro) = shell. Desligar de vez: touch /dados/sem_autorun.
 # - Sem /dados: uma linha de ERRO e o shell (o /init.sh roda uma vez por boot: sem laco).
-# - Estado do sh (#0193, 2o boot repetiu o plano): o "sh autorun" restaura /state/sh.bin com as variaveis de TODOS os boots anteriores
-#   (o menu salva ao sair). Com a tabela do sh cheia (28), as TA_* nao gravam e a comparacao com o marcador falhava -> repetia.
-#   Agora: (1) unset das variaveis que os roteiros do cartao deixam; (2) o env e o estado vao para /dados/testes (a colheita traz);
-#   (3) sem conseguir ler o pacote ou o marcador = NAO roda (ERRO e shell), nunca repete por duvida.
+# - Estado do sh (#0193): unset das variaveis dos roteiros; env e estado em /dados/testes; sem ler pacote/marcador = NAO roda.
 # - Marcador so com o plano INTEIRO feito (#0199: o plano tinha 1490 bytes, o eachline le ate 1 KiB, nada rodou e o pacote foi
 #   marcado): conta as linhas do plano (eachline aqui tambem; plano grande = 0 = nao marca) e as "feito" do /dados/testes/rodada.txt
-#   (o um.sh escreve uma por sessao que rodou). Diferente = ERRO na tela, sem marcador: roda de novo no proximo boot.
+#   (o um.sh escreve uma por sessao; o init zera o arquivo antes, gestora 2026-12-07). Diferente = ERRO, sem marcador.
 # - LOG PERSISTENTE (regra do usuario 2026-12-05 16:03: "nao pode depender de foto da tela, tudo deve ir pro log"):
 #   /dados/testes/autorun.log (um por boot, o anterior em autorun.log.ant): cada decisao do autorun com o motivo, cada linha do
 #   plano lida pelo testes.sh/um.sh com o codigo de saida, e o fechamento (linhas rodadas X de N, marcador gravado ou nao).
@@ -80,6 +77,7 @@ test $TA_GO -eq 1 && sleep 1
 test $TA_GO -eq 1 && sleep 1
 test $TA_GO -eq 1 && sleep 1
 test $TA_GO -eq 1 && echo "$(date) init: source /testes.sh" >> /dados/testes/autorun.log
+test $TA_GO -eq 1 && write /dados/testes/rodada.txt rodada
 test $TA_GO -eq 1 && source /testes.sh
 TA_X=$?
 test $TA_GO -eq 1 && echo "$(date) init: /testes.sh voltou com codigo $TA_X" >> /dados/testes/autorun.log

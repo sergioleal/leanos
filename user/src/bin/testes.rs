@@ -43,6 +43,15 @@ static mut RSM: [u8; 12 * 1024] = [0; 12 * 1024];
 
 const LOG_ARQ: &str = "/dados/testes/autorun.log";
 
+// ---- arquivo das sessoes de pacotes anteriores (gestora 2026-12-07 10:39: a colheita copiava 339 MB de pacotes antigos)
+/// Pasta do arquivo: FORA de /dados/testes (o testes-colher so copia \testes); nada e apagado, tudo continua no cartao.
+const ARQ_DIR: &str = "/dados/testes_arq";
+/// O que fica sempre em /dados/testes: log e marcador do autorun e o que o /init.sh DESTE boot ja gravou antes de chamar o app.
+const FICA: [&str; 6] = ["autorun.log", "autorun.log.ant", "autorun.txt", "autorun_env.txt", "dmesg_boot.txt", "autorun_sh_estado.bin"];
+const ARQ_PROF: usize = 6; // profundidade maxima de pastas na copia de reserva
+static mut LST: [[u8; 16384]; ARQ_PROF + 1] = [[0; 16384]; ARQ_PROF + 1];
+static mut ARQ_LOGS: usize = 0;
+
 /// Escritor de texto em fatia fixa (buffers estaticos grandes: a pilha do app tem so 64 KiB).
 struct SBuf<'a> {
     b: &'a mut [u8],
@@ -234,6 +243,127 @@ fn pacote() -> Buf<96> {
     let mut b = Buf::<96>::new();
     let _ = b.write_str(le("/pacote.txt").map(primeira_linha).unwrap_or("sem_pacote"));
     b
+}
+
+/// Numero do pacote numa linha "pacote #0218 ..." (o que vem depois do 1o '#', so letras/digitos, em minusculas).
+fn numero_pacote(t: &str) -> Buf<24> {
+    let mut b = Buf::<24>::new();
+    if let Some(i) = t.find('#') {
+        for c in t[i + 1..].chars().take_while(|c| c.is_ascii_alphanumeric()).take(20) {
+            let _ = b.write_char(c.to_ascii_lowercase());
+        }
+    }
+    b
+}
+
+/// Move `src` para `dst`: rename (mesmo volume, sem copiar); se falhar, copia com verificacao do tamanho e so entao apaga a
+/// origem (pastas: arquivo por arquivo, ate ARQ_PROF niveis). Devolve (movido, por_copia).
+fn move_item(src: &str, dst: &str, pasta: bool, prof: usize) -> (bool, bool) {
+    if fs::rename(src, dst) {
+        return (true, false);
+    }
+    if !pasta {
+        let ok = fs::copy(src, dst) && matches!((fs::stat64(src), fs::stat64(dst)), (Some((a, _)), Some((b, _))) if a == b);
+        if ok {
+            return (fs::remove(src), true);
+        }
+        let _ = fs::remove(dst); // copia incompleta: a origem fica intacta
+        arq_log(fmt!(600, "arquivo: FALHOU copiar {src} (ficou em /dados/testes)").s());
+        return (false, true);
+    }
+    if prof >= ARQ_PROF {
+        arq_log(fmt!(600, "arquivo: FALHOU {src}: pastas fundas demais (ficou em /dados/testes)").s());
+        return (false, true);
+    }
+    if fs::stat(dst).is_none() && !fs::mkdir(dst) {
+        arq_log(fmt!(600, "arquivo: FALHOU criar {dst} (ficou {src})").s());
+        return (false, true);
+    }
+    let lb = unsafe { &mut (*(&raw mut LST))[prof] };
+    let Some(lista) = fs::list(src, lb) else {
+        arq_log(fmt!(600, "arquivo: FALHOU listar {src}").s());
+        return (false, true);
+    };
+    let mut tudo = true;
+    for l in lista.lines() {
+        let nome = l.split('\t').next().unwrap_or("");
+        let (nome, dir) = match nome.strip_suffix('/') {
+            Some(n) => (n, true),
+            None => (nome, false),
+        };
+        if nome.is_empty() || nome == "." || nome == ".." {
+            continue;
+        }
+        let a = fmt!(512, "{src}/{nome}");
+        let b = fmt!(512, "{dst}/{nome}");
+        tudo &= move_item(a.s(), b.s(), dir, prof + 1).0;
+    }
+    (tudo && fs::remove(src), true)
+}
+
+fn arq_log(m: &str) {
+    // no maximo 20 linhas de falha (o log tem 56 KiB)
+    if unsafe { ARQ_LOGS } < 20 {
+        unsafe { ARQ_LOGS += 1 };
+        log(m);
+    }
+}
+
+/// Pacote novo no autorun: move tudo o que ficou em /dados/testes de pacotes ANTERIORES (pastas de sessao, .ant, resumo,
+/// colheita...) para /dados/testes_arq/p<numero>/ (numero do pacote anterior, lido do colheita.txt). Fica so o que esta em FICA.
+/// Se o colheita.txt for do MESMO pacote (rodada repetida por PARCIAL), nao mexe em nada (como antes: cada sessao se sobrepoe).
+fn arquiva_anteriores() {
+    let atual = numero_pacote(pacote().s());
+    let ant = numero_pacote(le("/dados/testes/colheita.txt").unwrap_or(""));
+    if ant.n > 0 && ant.s() == atual.s() {
+        log(fmt!(200, "arquivo: colheita.txt e do mesmo pacote ({}): nada a arquivar", atual.s()).s());
+        return;
+    }
+    let lb = unsafe { &mut (*(&raw mut LST))[0] };
+    let Some(lista) = fs::list("/dados/testes", lb) else {
+        log("arquivo: FALHOU listar /dados/testes: nada arquivado");
+        return;
+    };
+    let mover = lista.lines().filter(|l| {
+        let n = l.split('\t').next().unwrap_or("").trim_end_matches('/');
+        !n.is_empty() && n != "." && n != ".." && !FICA.contains(&n)
+    });
+    if mover.clone().next().is_none() {
+        log("arquivo: /dados/testes so tem o log e o marcador: nada a arquivar");
+        return;
+    }
+    if fs::stat(ARQ_DIR).is_none() {
+        fs::mkdir(ARQ_DIR);
+    }
+    let base = fmt!(40, "p{}", if ant.n > 0 { ant.s() } else { "sem_numero" });
+    let mut destino = fmt!(96, "{ARQ_DIR}/{}", base.s());
+    let mut k = 2;
+    while fs::stat(destino.s()).is_some() && k < 100 {
+        destino = fmt!(96, "{ARQ_DIR}/{}_{k}", base.s());
+        k += 1;
+    }
+    if !fs::mkdir(destino.s()) {
+        log(fmt!(200, "arquivo: FALHOU criar {}: nada arquivado", destino.s()).s());
+        return;
+    }
+    let t0 = ulib::uptime_ms();
+    let (mut ok, mut copia, mut falha) = (0usize, 0usize, 0usize);
+    for l in mover {
+        let nome = l.split('\t').next().unwrap_or("");
+        let (nome, dir) = match nome.strip_suffix('/') {
+            Some(n) => (n, true),
+            None => (nome, false),
+        };
+        let a = fmt!(512, "/dados/testes/{nome}");
+        let b = fmt!(512, "{}/{nome}", destino.s());
+        match move_item(a.s(), b.s(), dir, 1) {
+            (true, false) => ok += 1,
+            (true, true) => copia += 1,
+            _ => falha += 1,
+        }
+    }
+    log(fmt!(400, "arquivo: {} item(ns) do pacote anterior [{}] movidos para {} ({} por rename, {} por copia verificada), {} falha(s) (ficaram em /dados/testes), {} ms",
+        ok + copia, if ant.n > 0 { ant.s() } else { "sem numero" }, destino.s(), ok, copia, falha, ulib::uptime_ms() - t0).s());
 }
 
 /// resumo.txt: pacote, hora, plano e uma linha por sessao do plano com resultado (igual ao resumo.sh).
@@ -507,6 +637,8 @@ fn main() {
             return;
         }
         log(fmt!(400, "pacote [{}] chave [{}] marcador [{}] rodar=1", pacote().s(), chave.s(), marcador.s()).s());
+        // pacote novo: o que os pacotes anteriores deixaram em /dados/testes vai para /dados/testes_arq (fora da colheita)
+        arquiva_anteriores();
     }
 
     // ---- plano

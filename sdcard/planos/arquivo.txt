@@ -1,0 +1,7 @@
+# Plano #0220 (gestora 10:39, 11:35, 11:16, 11:55). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# SO a Scarlett, na MESMA porta da Quantum (pos3, usb0 p2), sem Easy Start; Quantum fora; pos1 vazia (este pacote nao mede audio).
+# Pacote novo: o app testes move o que sobrou de pacotes anteriores para /dados/testes_arq/p<anterior> (docs/TESTES.md).
+# sh = historico persistente (1bc6847). scarlett_diag = o que o LeanOS ve da Scarlett (lsusb, audio-diag). ~3 min.
+semente limite=60
+sh limite=480
+scarlett_diag limite=120

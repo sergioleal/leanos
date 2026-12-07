@@ -473,3 +473,87 @@ Pacotes em `/testes/nam/<f..>` (modelo e IR copiados de `/rig`, que fica fora do
    - `rig taxa` 48 kHz de volta.
    - O degrau − D0 da mesma rodada dá o custo de latência de cada etapa. FDR − D0 dá o atraso do reamostrador no Pi (H-mt1).
 3. **Fidelidade:** no PC (§10.2). A sessão não devolve áudio.
+
+## 11. Validação da arquitetura multitaxa (diretriz do usuário, gestora 2026-12-07 10:48)
+
+**Latency First, pacotes incrementais.**
+- **Cenários:**
+  - A 48/48; B 96/96; C 192/192.
+  - D: transporte 192 kHz, DSP 48 kHz (4:1 e 1:4).
+  - **E: transporte 96 kHz, DSP 48 kHz (2:1 e 1:2)**. O E usa os MESMOS pacotes do D (`taxa_dsp 48000 q2`), com a taxa da USB em 96 kHz: o host deduz m = 2.
+- **Blocos** alinhados ao microquadro (6/12/24 amostras); o DSP interno recebe nominalmente 6 amostras por microquadro.
+- **Referências do usuário** (experimentais, não critérios):
+  - RTL p99 nativo 48/96/192 kHz = 2000/1875/1501 µs;
+  - projeção aditiva D = 1590 a 1605 µs. É PROJEÇÃO: o USB pode quantizar em microquadros.
+- **Atraso algorítmico não é custo computacional.** Os dois são medidos separadamente.
+
+### 11.1 Medido no PC: atraso REAL do reamostrador por impulso (`nam/tests/multitaxa_atraso.rs`; o código é o do Pi)
+
+`cargo test --release --target x86_64-pc-windows-msvc --test multitaxa_atraso -- --nocapture` em `nam/`. Impulso único, blocos de 1 microquadro.
+Pico = posição do maior |y|; início = 1ª amostra acima de −60 dB do pico; atraso de grupo = −dφ/dω.
+
+| Reamostrador | Declarado ida e volta | Pico | Início | Atraso de grupo 0,1/1/5/10/15/18 kHz (amostras altas) |
+|---|---|---|---|---|
+| q2, 192 kHz (m=4, 129 taps) | 17 = 88,54 µs | 20 = 104,17 µs | 6 = 31,25 µs | 16,9/17,0/17,6/19,8/25,2/32,1 |
+| q2, 96 kHz (m=2, 64 taps) | 7 = 72,92 µs | 8 = 83,33 µs | 2 = 20,83 µs | 6,7/6,7/7,0/8,1/10,7/14,2 |
+| q0, 192 kHz (89 taps) | 88 = 458,33 µs | 88 | 35 | 88,0 em todas (fase linear) |
+| q0, 96 kHz (45 taps) | 44 = 458,33 µs | 44 | 18 | 44,0 em todas |
+| q1, 192 kHz (277 taps) | 276 = 1437,50 µs | 276 | 158 | 276,0 em todas |
+| q1, 96 kHz (139 taps) | 138 = 1437,50 µs | 138 | 79 | 138,0 em todas |
+
+- **Fase de entrada:** a ida e volta deu a MESMA resposta nas m fases (0 a m−1), com igualdade na impressão de 0,01 amostra. O "+ fase 0 a m−1" declarado não apareceu na resposta ao impulso.
+- **Só o desce** (q2): pico 11 amostras altas depois do impulso a 192 kHz (57,29 µs); 5 a 96 kHz (52,08 µs).
+- **Só o sobe** (q2): pico 10 amostras altas depois do instante da amostra baixa a 192 kHz (52,08 µs); 4 a 96 kHz (41,67 µs).
+- **Contagens variáveis do transporte:**
+  - Microquadros de 22 a 26 amostras a 192 kHz, e de 10 a 14 a 96 kHz, deram saída **idêntica bit a bit** à de blocos fixos de 24/12.
+  - Cada bloco devolve as suas amostras baixas na hora (5/6/7 por bloco). O total de amostras baixas é exatamente o total de altas / m: nenhuma fica esperando o microquadro seguinte.
+  - Com bloco fixo, sempre 6 por microquadro.
+- **Pico no mesmo microquadro?** Com impulso em cada posição do microquadro:
+  - a 192 kHz q2, o pico sai no mesmo microquadro em 4 de 24 posições e no seguinte em 20;
+  - a 96 kHz, em 4 de 12 e no seguinte em 8.
+  - Isso é o atraso algorítmico (17/7 amostras), não fila: não há buffer entre blocos. Se isso custa um microquadro inteiro no RTL é o que o round trip no Pi decide.
+
+### 11.2 Hipóteses HM1–HM9 (pré-registradas antes da execução no Pi; dado medido é dado)
+
+- **HM1 — o multitaxa reduz o RTL contra o 48 nativo.**
+  - **Sustenta:** p50 E p99 do RTL de D menores que os do A na mesma abertura/boot, em ≥ 3 aberturas e 2 boots, sem perdas.
+  - **Refutaria:** p99 de D ≥ p99 de A.
+  - **Inconclusivo:** diferença menor que a variação entre aberturas.
+- **HM2 — atraso real compatível com o declarado.**
+  - **Sustenta (PC):** atraso de grupo a 1 kHz dentro de declarado + fase ± 1 amostra. Medido: 16,97 contra 17 (q2, 192 kHz); 6,70 contra 7 (96 kHz). O teste falha se sair disso.
+  - **No Pi:** RTL(D) − RTL(C) entre 17 e 17 + 24 amostras de 192 kHz (88 a 213 µs).
+  - **Refutaria:** acima de 213 µs.
+- **HM3 — reamostra sem acumular vários microquadros.**
+  - **Sustenta:** a saída é idêntica com contagens variáveis e não há amostra baixa pendente entre blocos (medido no PC: igual bit a bit).
+  - **No Pi:** RTL(D) − RTL(C) < 1 microquadro (125 µs) + 17 amostras.
+  - **Refutaria:** um degrau de ≥ 1 microquadro extra.
+- **HM4 — preserva a qualidade do 48 nativo** dentro de tolerâncias fixadas antes:
+  - resposta de 20 Hz a 20 kHz dentro de ±0,1 dB;
+  - imagens e aliasing abaixo de −60 dB na banda audível;
+  - erro complexo da cadeia A × D abaixo de −40 dB depois de alinhar atraso e ganho (§10.2 deu −42 a −54 dB com a IR; Pacote 3).
+- **HM5 — q2 é a melhor relação qualidade/custo/latência.**
+  - **Sustenta:** q2 dentro das tolerâncias de HM4 com o menor atraso. q0 tem −12 dB a 20 kHz (fora); q1 tem 1437 µs.
+  - **Refutaria:** q2 fora de HM4 numa medida em que q0/q1 ficam dentro.
+- **HM6 — preserva ~a capacidade computacional do 48 nativo.**
+  - **Sustenta:** custo médio e p99,9 de D8 dentro de +10 % de A8 no `rig sim` (8 cadeias); a referência do usuário é 117,3 contra 120,5 µs.
+  - **Refutaria:** > +25 %.
+- **HM7 — a IR na taxa original é mais eficiente que reamostrar a IR para 192.**
+  - **Sustenta:** custo de D_ir < custo de C_ir com a mesma IR (rig sim).
+  - **Refutaria:** o contrário.
+- **HM8 — transporte a 96 com DSP a 48 pode ser compromisso superior em certas cadeias.**
+  - **Sustenta:** E com RTL p99 ≤ D e menor custo/maior folga numa cadeia.
+  - **Refutaria:** E pior que D em RTL e em custo em todas as cadeias.
+- **HM9 — reduz a latência sem mudar a granularidade dos plugins.**
+  - **Sustenta:** os plugins recebem 6 amostras por microquadro em D e E (como no A b6); a linha `INFO dsp` dá "bloco de até 6/7".
+  - **Refutaria:** um plugin recebendo outro tamanho nominal.
+
+**Adoção operacional** só com tudo isto, e nunca só pela média:
+- RTL menor que o nativo equivalente;
+- qualidade dentro de HM4;
+- sem perdas;
+- margem de CPU;
+- estabilidade prolongada;
+- reprodutível entre aberturas e boots;
+- sem bufferização extra.
+
+Os picos de ~46 ms são uma investigação à parte (sessão `longos`, BLOCOS_OITO). Não se atribuem ao multitaxa sem evidência, e o buffer não sobe sem achar a origem.

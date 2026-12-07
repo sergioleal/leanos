@@ -33,10 +33,12 @@ if ($EstadoDe -or $Cheio -gt 0) {
     $vars = @()
     if ($EstadoDe) {
         $txt = Get-Content $EstadoDe -Raw
-        $m = [regex]::Match($txt, '(?s)==ENV-INI==?
+        $m = [regex]::Match($txt, '(?s)==ENV-INI==
+?
 (.*?)==ENV-FIM==')
         if (-not $m.Success) { throw "sem bloco ==ENV== em $EstadoDe" }
-        $vars = @($m.Groups[1].Value -split '?
+        $vars = @($m.Groups[1].Value -split '
+?
 ' | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' })
     }
     for ($z = 0; $z -lt $Cheio; $z++) { $vars += ('Z{0:D2}=lixo' -f $z) }
@@ -58,6 +60,18 @@ $hdr = [BitConverter]::GetBytes([uint32]0x4C455354) + [BitConverter]::GetBytes([
 # plano acima de 1 KiB (#0199) e plano so de comentarios: o autorun NAO pode gravar o marcador
 [IO.File]::WriteAllText((Join-Path $extra 'x_grande.txt'), (('# comentario longo do plano, como no #0199' + (' x' * 30) + "`n") * 16) + "ok`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_vazio.txt'), "# so comentario`n")
+# conferencias do arquivo /dados/testes_arq (gestora 2026-12-07 10:39) fora do init.sh (o source do sh recusa > 12288 bytes)
+[IO.File]::WriteAllText((Join-Path $extra 'x_arq1.sh'), @'
+test -d /dados/testes_arq/pteste/sh && echo ==ARQ1_SH==
+test -d /dados/testes/sh || echo ==ARQ1_SAIU==
+test -f /dados/testes/autorun.log && test -f /dados/testes/autorun_env.txt && echo ==ARQ1_FICA==
+'@)
+[IO.File]::WriteAllText((Join-Path $extra 'x_arq2.sh'), @'
+test -d /dados/testes_arq/pteste2/parc && test -d /dados/testes_arq/pteste2/ok && echo ==ARQ2_OK==
+test -d /dados/testes/parc || echo ==ARQ2_SAIU==
+test -f /dados/testes/ok/resultado.txt && echo ==ARQ2_ATUAL==
+echo "==ARQLOG== [$(grep -c 'arquivo: ' /dados/testes/autorun.log)] [$(grep -c 'mesmo pacote' /dados/testes/autorun.log.ant)]"
+'@)
 # /init.sh do TESTE (o do pacote e o x_init.sh, chamado no fim de cada fase): monta a arvore e escolhe a fase pelo /dados/q_boot1
 $init = @'
 mkdir /testes
@@ -100,6 +114,7 @@ echo montado: 2026-12-05 11:00 >> /pacote.txt
 write /testes/lista.txt parc
 source /x_init.sh
 echo "==MARCA2== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_arq1.sh
 echo ==PARC2==
 source /x_init.sh
 echo ==OK2==
@@ -115,6 +130,7 @@ rm /testes/lista.txt
 cp /x_grande.txt /testes/lista.txt
 source /x_init.sh
 echo "==MARCA4== [$(head 1 /dados/testes/autorun.txt)]"
+source /x_arq2.sh
 echo ==VAZIO==
 write /pacote.txt pacote #TESTE4 commit 4444aaa
 echo montado: 2026-12-05 13:00 >> /pacote.txt
@@ -180,6 +196,11 @@ $v5 = Trecho $s2 '==VAZIO==' '==MARCA5'
 Confere 'plano so de comentarios (pacote novo, 13:00): ERRO e NAO grava o marcador' ($v5 -match 'ERRO testes: plano sem nenhuma linha de sessao' -and $s2 -match '==MARCA5== \[montado:2026-12-0512:00\]')
 # o limite de 1024 B ficou no sd-stage (o eachline do sh le ate 1023); aqui so confere que a recusa continua no script (NAO roda o sd-stage)
 Confere 'sd-stage ainda recusa lista >= 1024 B (checagem presente no script; estatica, nada e gravado)' ((Get-Content (Join-Path $PSScriptRoot 'sd-stage.ps1') -Raw) -match 'if \(\$listaTam -ge 1024\) \{ throw')
+# arquivo dos pacotes anteriores (gestora 2026-12-07 10:39): pacote novo move o que sobrou para /dados/testes_arq/p<numero anterior>
+Confere 'pacote novo (TESTE2): a sessao sh do TESTE foi para /dados/testes_arq/pteste' ($s2 -match '==ARQ1_SH==' -and $s2 -match '==ARQ1_SAIU==')
+Confere 'pacote novo: o log e o env do boot ficam em /dados/testes' ($s2 -match '==ARQ1_FICA==')
+Confere 'pacote novo (TESTE3): parc e ok do TESTE2 em /dados/testes_arq/pteste2; o ok do TESTE3 ficou em /dados/testes' ($s2 -match '==ARQ2_OK==' -and $s2 -match '==ARQ2_SAIU==' -and $s2 -match '==ARQ2_ATUAL==')
+Confere 'pacote novo registra no autorun.log (linha arquivo:)' ($s2 -match '==ARQLOG== \[[1-9]')
 Confere 'depois do OK nao repete' ($o3 -match 'ja rodaram' -and $o3 -notmatch '1/1 ok')
 # boot 3: /state/sh.bin no cartao (estado restaurado) + /autostart "sh autorun": o /init.sh roda MESMO assim
 Confere 'boot 3: sh autorun com estado restaurado roda o /init.sh' ($s3 -match '==BOOT3==')
