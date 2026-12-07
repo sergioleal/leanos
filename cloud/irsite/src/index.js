@@ -46,7 +46,7 @@ export default {
     const url = new URL(req.url);
     const m = req.method;
     if (m === 'GET' && url.pathname === '/robots.txt')
-      return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
+      return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     if ((m === 'GET' || m === 'HEAD') && url.pathname === '/')
       return new Response(m === 'HEAD' ? null : SHELL, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
     if (m !== 'GET' || (url.pathname !== '/a' && url.pathname !== '/d')) return VAZIO();
