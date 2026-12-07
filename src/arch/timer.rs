@@ -11,6 +11,9 @@ pub const IRQ_ID: u32 = 30;
 pub const TICK_HZ: u64 = 100;
 
 static TICKS: AtomicU64 = AtomicU64::new(0);
+/// Ticks do timer por nucleo, SO LEITURA (diagnostico do nucleo46, gestora 14:57): contam as IRQs de tick que cada nucleo tratou; nao
+/// mudam o escalonamento. Um nucleo com o tick desligado (core de audio exclusivo, `tick_off`) fica parado aqui.
+pub static TICKS_CORE: [AtomicU64; super::MAX_CORES] = [const { AtomicU64::new(0) }; super::MAX_CORES];
 static INTERVAL: AtomicU64 = AtomicU64::new(0);
 
 pub fn frequency() -> u64 {
@@ -59,6 +62,9 @@ pub fn tick_on() {
 /// escalonador dele), mas só o core 0 avança o relógio global.
 pub fn handle_irq() {
     unsafe { asm!("msr cntp_tval_el0, {}", in(reg) INTERVAL.load(Ordering::Relaxed)) };
+    if let Some(c) = TICKS_CORE.get(super::core_id()) {
+        c.fetch_add(1, Ordering::Relaxed); // so este nucleo escreve no seu contador
+    }
     if super::core_id() == 0 {
         // Só um escritor: load + store basta.
         let t = TICKS.load(Ordering::Relaxed) + 1;

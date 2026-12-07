@@ -576,7 +576,8 @@ fn sysinfo_text() -> String {
     alloc::format!(
         "Placa     : {}\nCPU       : {} ({} cores ativos)\nUptime    : {:02}:{:02}:{:02}\n\
          RAM       : {} MiB livres de {} MiB\nHeap      : {} KiB usados, {} KiB livres\n\
-         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\nBootargs  : {}\nMarca     : {}\n",
+         Threads   : {}\nTeclados  : {}\nArquivos  : {}\nFirmware  : {}\nTryboot   : {}\nBootargs  : {}\nMarca     : {}\n\
+         Ticks/nuc : {}\nIRQs/nuc  : {}\nEspurias  : {}\n",
         board::NAME,
         arch::cpu_name(),
         smp::online(),
@@ -594,7 +595,22 @@ fn sysinfo_text() -> String {
         if mm::memmap::tryboot() { "sim (este boot leu tryboot.txt)" } else { "nao" },
         mm::memmap::bootargs(),
         MARCA,
+        por_nucleo(&timer::TICKS_CORE),
+        por_nucleo(&crate::irq::IRQS_CORE),
+        por_nucleo(&crate::irq::SPURIOUS_CORE),
     )
+}
+
+/// "c0=N c1=N c2=N c3=N" de um contador por nucleo (so leitura; diagnostico do nucleo46).
+fn por_nucleo(v: &[core::sync::atomic::AtomicU64]) -> String {
+    let mut s = String::new();
+    for (i, c) in v.iter().enumerate() {
+        if i > 0 {
+            s.push(' ');
+        }
+        s.push_str(&alloc::format!("c{i}={}", c.load(core::sync::atomic::Ordering::Relaxed)));
+    }
+    s
 }
 
 /// Saude da placa segundo o firmware: temperatura, clock do ARM medido e flags de

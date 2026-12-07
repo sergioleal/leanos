@@ -1537,7 +1537,7 @@ impl Shell {
                 }
             },
             "info" => {
-                let mut buf = [0u8; 1024];
+                let mut buf = [0u8; 2048]; // sysinfo cresceu (ticks/IRQs por nucleo)
                 print!("{}", ulib::sysinfo(&mut buf));
                 true
             }

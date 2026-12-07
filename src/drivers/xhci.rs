@@ -784,6 +784,9 @@ pub struct Xhci {
     known_ports: Vec<u32>,
     /// Tentativas de enumeração por porta (índice = número da porta).
     retries: Vec<u8>,
+    /// Proxima enumeracao de porta raiz usa o "esquema antigo" (Address Device com BSR=1, le os 8 bytes do descritor no endereco 0 e
+    /// so entao da o endereco). Ligado nas tentativas pares de uma porta que falhou (nova tentativa da Scarlett, gestora 14:57).
+    bsr_first: bool,
     last_scan_us: u64,
     /// Último estado visto de cada porta (conexão, habilitação, energia,
     /// sobrecorrente, velocidade); u32::MAX = ainda não visto.
@@ -888,6 +891,7 @@ impl Xhci {
             pending: VecDeque::new(),
             known_ports: Vec::new(),
             retries: alloc::vec![0; max_ports as usize + 1],
+            bsr_first: false,
             last_scan_us: 0,
             last_port_state: alloc::vec![u32::MAX; max_ports as usize + 1],
             devices: Vec::new(),
@@ -1228,6 +1232,21 @@ impl Xhci {
     /// Algo foi conectado numa porta raiz: reseta (se preciso) e enumera.
     fn handle_new_port(&mut self, port: u32) {
         let reg = self.port_reg(port);
+        // Nova tentativa (a anterior falhou): o aparelho pode ter ficado com o endereco da tentativa anterior (a porta continua
+        // habilitada e o slot foi liberado). Reseta a porta mesmo habilitada, para ele voltar ao endereco 0, e alterna o esquema
+        // de enumeracao (tentativas 2, 4, 6 = esquema antigo).
+        let prev = self.retries[port as usize];
+        if prev > 0 && r32(reg) & PORT_CCS != 0 {
+            let sc = r32(reg);
+            w32(reg, (sc & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+            w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_PR);
+            let deadline = timer::uptime_us() + 500_000;
+            while r32(reg) & PORT_PRC == 0 && timer::uptime_us() < deadline {}
+            w32(reg, (r32(reg) & PORT_KEEP_MASK) | PORT_CHANGE_BITS);
+            timer::delay_us(50_000);
+        }
+        self.bsr_first = prev % 2 == 1;
+        let esquema = if self.bsr_first { "esquema antigo" } else { "esquema novo" };
         // Portas USB 2 precisam de reset para habilitar (as USB 3 já vêm prontas).
         // Aparelhos que acabaram de ligar podem não responder ao primeiro reset:
         // tenta algumas vezes, com pausas.
@@ -1254,13 +1273,19 @@ impl Xhci {
             let loc = Location { root_port: port, route: 0, depth: 0, speed: (sc >> 10) & 0xF, tt: None };
             self.attach(loc, &format!("{} porta {port}", self.tag))
         };
+        self.bsr_first = false; // os filhos de hub enumeram no esquema normal
         // Falhou? Tenta de novo nas próximas varreduras (até 3 vezes no total).
         let tries = &mut self.retries[port as usize];
         *tries += 1;
         match result {
-            Ok(()) => self.known_ports.push(port),
+            Ok(()) => {
+                if *tries > 1 {
+                    super::usb::aviso_t(format!("{} porta {port}: enumerou na tentativa {} ({esquema})", self.tag, *tries));
+                }
+                self.known_ports.push(port)
+            }
             Err(e) => {
-                super::usb::aviso_t(format!("{} porta {port}: {e} (tentativa {}; PORTSC antes {sc:#010x}, depois {:#010x})", self.tag, *tries, r32(reg)));
+                super::usb::aviso_t(format!("{} porta {port}: {e} (tentativa {}, {esquema}; PORTSC antes {sc:#010x}, depois {:#010x})", self.tag, *tries, r32(reg)));
                 if *tries >= 6 {
                     self.known_ports.push(port); // desiste até desconectar e conectar de novo
                 }
@@ -1286,6 +1311,20 @@ impl Xhci {
         }
         self.devices.retain(|d| d.root_port != port);
         super::usb::log_t(format!("{} porta {port}: dispositivo removido", self.tag));
+    }
+
+    /// A enumeracao falhou depois do Enable Slot: devolve o slot (Disable Slot), zera a entrada do DCBAA e os blocos de DMA dele,
+    /// para a proxima tentativa comecar do zero (antes o slot ficava preso e o aparelho com o endereco da tentativa anterior).
+    fn release_slot(&mut self, slot: u32, e: String) -> String {
+        let r = self.command(Trb { control: (TRB_DISABLE_SLOT << 10) | (slot << 24), ..Default::default() });
+        unsafe { write_volatile((self.dcbaa + slot as usize * 8) as *mut u64, 0) };
+        let freed = dma::free_owner(((self.db as u64) << 8) | slot as u64);
+        let ds = match r {
+            Ok(_) => String::from("slot liberado"),
+            Err(x) => format!("Disable Slot: {x}"),
+        };
+        super::usb::log_t(format!("{} slot {slot}: enumeracao falhou, {ds}, {freed} bytes de DMA devolvidos", self.tag));
+        e
     }
 
     /// Escreve o contexto do slot (onde está o dispositivo) no contexto de entrada.
@@ -1336,27 +1375,52 @@ impl Xhci {
         w(2 * cs + 12, (ep0_bus >> 32) as u32);
         w(2 * cs + 16, 8);
 
-        // 3) Address Device: a controladora dá um endereço USB ao dispositivo.
-        self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (slot << 24) }).map_err(|e| format!("address device (slot {slot}): {e}"))?;
-
-        // 4) Descritor do dispositivo (quem é você?).
         let buf = dma::alloc(512, 64);
         let b = |i: usize| unsafe { read_volatile((buf + i) as *const u8) };
+        // 3a) Esquema antigo (so em porta raiz USB 2, nas novas tentativas): Address Device com BSR=1 (o aparelho fica no endereco 0,
+        // sem SET_ADDRESS), le os 8 primeiros bytes do descritor, acerta o pacote do EP0 e so entao manda o endereco (BSR=0) com um
+        // anel do EP0 novo (o contexto do EP0 e relido do contexto de entrada).
+        if self.bsr_first && loc.speed != SPEED_SUPER {
+            self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (1 << 9) | (slot << 24) })
+                .map_err(|e| self.release_slot(slot, format!("address device BSR=1 (slot {slot}): {e}")))?;
+            timer::delay_us(2_000);
+            self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 8)
+                .map_err(|e| self.release_slot(slot, format!("descritor 8 bytes no endereco 0 (slot {slot}): {e}")))?;
+            let real = b(7) as u32;
+            if matches!(real, 8 | 16 | 32 | 64) {
+                mps0 = real;
+            }
+            ep0 = Ring::new(32, self.dma_off);
+            let ep0_bus = self.bus(ep0.base);
+            w(0, 0);
+            w(4, 0b11);
+            w(2 * cs + 4, (3 << 1) | (4 << 3) | (mps0 << 16));
+            w(2 * cs + 8, ep0_bus as u32 | 1);
+            w(2 * cs + 12, (ep0_bus >> 32) as u32);
+        }
+
+        // 3) Address Device: a controladora dá um endereço USB ao dispositivo.
+        self.command(Trb { param: in_bus, status: 0, control: (TRB_ADDRESS_DEVICE << 10) | (slot << 24) })
+            .map_err(|e| self.release_slot(slot, format!("address device (slot {slot}): {e}")))?;
+        timer::delay_us(2_000); // SET_ADDRESS: o aparelho tem 2 ms de recuperacao (USB 2.0 9.2.6.3)
+
+        // 4) Descritor do dispositivo (quem é você?).
         if loc.speed == SPEED_FULL {
             // Full-speed: o pacote do EP0 pode ser 8, 16, 32 ou 64 bytes. Lê só os
             // 8 primeiros bytes do descritor (que trazem o tamanho certo) e, se
             // for diferente, avisa a controladora com Evaluate Context.
-            self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 8).map_err(|e| format!("descritor 8 bytes (slot {slot}): {e}"))?;
+            self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 8).map_err(|e| self.release_slot(slot, format!("descritor 8 bytes (slot {slot}): {e}")))?;
             let real = b(7) as u32;
             if real != mps0 && matches!(real, 8 | 16 | 32 | 64) {
                 mps0 = real;
                 w(0, 0);
                 w(4, 0b10); // só o EP0
                 w(2 * cs + 4, (3 << 1) | (4 << 3) | (mps0 << 16));
-                self.command(Trb { param: in_bus, status: 0, control: (TRB_EVALUATE_CTX << 10) | (slot << 24) })?;
+                self.command(Trb { param: in_bus, status: 0, control: (TRB_EVALUATE_CTX << 10) | (slot << 24) })
+                    .map_err(|e| self.release_slot(slot, format!("evaluate context (slot {slot}): {e}")))?;
             }
         }
-        self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 18).map_err(|e| format!("descritor 18 bytes (slot {slot}): {e}"))?;
+        self.control(slot, &mut ep0, 0x80, 6, 0x0100, 0, buf, 18).map_err(|e| self.release_slot(slot, format!("descritor 18 bytes (slot {slot}): {e}")))?;
         let vid = b(8) as u16 | (b(9) as u16) << 8;
         let pid = b(10) as u16 | (b(11) as u16) << 8;
         let device_class = b(4);
@@ -1365,9 +1429,9 @@ impl Xhci {
         let label = if name.is_empty() { format!("{vid:04x}:{pid:04x}") } else { format!("{name} ({vid:04x}:{pid:04x})") };
 
         // 5) Descritor de configuração: interfaces e endpoints.
-        self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, 9)?;
+        self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, 9).map_err(|e| self.release_slot(slot, format!("configuracao 9 bytes (slot {slot}): {e}")))?;
         let total = (b(2) as u16 | (b(3) as u16) << 8).min(512);
-        self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, total)?;
+        self.control(slot, &mut ep0, 0x80, 6, 0x0200, 0, buf, total).map_err(|e| self.release_slot(slot, format!("configuracao {total} bytes (slot {slot}): {e}")))?;
         let config_value = b(5);
         let cfg_bytes: Vec<u8> = (0..total as usize).map(|k| b(k)).collect();
         let mut is_hub = device_class == 9;
@@ -1430,7 +1494,7 @@ impl Xhci {
             return Ok(());
         }
         // 6) Ativa a configuração.
-        self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0)?;
+        self.control(slot, &mut ep0, 0x00, 9, config_value as u16, 0, 0, 0).map_err(|e| self.release_slot(slot, format!("SET_CONFIGURATION (slot {slot}): {e}")))?;
 
         let mut audio_info = if super::usb_audio::has_audio(cfg_bytes.as_slice()) { super::usb_audio::describe(&cfg_bytes) } else { Vec::new() };
         if !audio_info.is_empty() {

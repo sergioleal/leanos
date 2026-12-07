@@ -1,0 +1,4 @@
+# Plano usb_retry (gestora 14:57). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# Scarlett na pos3 (usb0 p2), Quantum fora, pos1 vazia, sem o Easy Start. ~2 min.
+semente limite=60
+usb_retry limite=600
