@@ -4,6 +4,15 @@ Objetivo: provar, no Pi de verdade, que o `update` baixa um pacote da Cloudflare
 for ruim, volta sozinho ao kernel antigo. São duas rodadas: **sucesso** e **falha**. Tudo vai para arquivos de log; a tela do Pi
 é só para acompanhar. Não precisa tirar foto da tela: quem lê os resultados são os arquivos colhidos e o retorno pela Cloudflare.
 
+## Resumo de 1 passada (janela curta, cerca de 15 a 20 minutos)
+Pacotes: sucesso **#0220**, falha **#0221** (só publicado depois do OK do sucesso). Cabo de rede ligado; cartão com número menor que o pacote.
+1. `update apply verbose` e depois `update install verbose` (reinicia sozinho em tryboot).
+2. Depois do boot, espere cerca de 1 minuto e o `RESULTADO update_hash` na tela. Não digite nada antes.
+3. `update real /dados/testes/update_real marca=real1 conferir verbose` (esperado PARCIAL).
+4. Reinicie uma vez (boot normal) e repita o comando do passo 3 (esperado `RESULTADO update_real OK`).
+5. Desligue com `poweroff`; no PC: `.\scripts	estes-colher.ps1` e `.\scripts\cf-log.ps1 -Pacote 220`.
+A rodada de falha (#0221) é outra janela: ver "Rodada de falha" abaixo. Antes de cada janela confira o `D:\pacote.txt` / `HISTORICO.md`: se o cartão passou de #0219, remonte com números maiores.
+
 ## Antes de começar
 - O cartão tem um `update`: se for o antigo (#0200, só `instalar`), use `update instalar` no passo 2; o `update` novo (comandos `install` e `real`)
   chega junto com o pacote de sucesso, e é ele que roda os passos 4 e 5. Se o cartão já tiver o `update` novo, `install` também serve.
