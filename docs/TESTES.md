@@ -4,8 +4,8 @@ Objetivo: o usuário roda **um único comando no Pi** e todas as sessões recebe
 
 ```
 Pi 500:      source /testes.sh                      (roda o roteiro de cada sessão e grava o resultado em /dados)
-Windows:     .\scripts\testes-colher.ps1            (só LÊ o cartão: copia /dados/testes para out\testes\ultimo)
-Cada sessão: lê out\testes\ultimo\<sessao>\resultado.txt
+Windows:     .\scripts\testes-colher.ps1            (só LÊ o cartão: copia só o pacote atual de /dados/testes para out\testes\AAAAMMDD-HHMMSS; -Tudo traz os pacotes antigos)
+Cada sessão: lê out\testes\<AAAAMMDD-HHMMSS>\<sessao>\resultado.txt (a pasta datada; out\testes\ultimo é só cópia de conveniência)
 ```
 
 O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o último resultado de cada sessão.
@@ -31,8 +31,10 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    a hora, roda o roteiro e, se ele não escrever `resultado.txt` (travou, não existe), grava `RESULTADO <sessao> FALHA 0/0`
    com o motivo. No fim grava `/dados/testes/resumo.txt` com o `/pacote.txt` (número e commit do pacote testado), a hora e
    uma linha por sessão. Cada execução apaga o `resultado.txt` anterior da pasta antes de rodar.
-5. **O `testes-colher.ps1`** (sessão do `/dados`) acha o volume `DADOS` (somente leitura), copia `\testes` para
-   `out\testes\AAAAMMDD-HHMMSS\` e replica em `out\testes\ultimo\`. Nunca escreve no cartão. Cada sessão lê só a sua pasta.
+5. **O `testes-colher.ps1`** (sessão do `/dados`) acha o volume `DADOS` (somente leitura), copia de `\testes` só as sessões do pacote atual
+   (`quando.txt` com `pacote #N`, mais `semente`, `cartao` e as pastas `<sessao>_hist`; `-Pacote N` escolhe outro, `-Tudo` traz as antigas) para
+   `out\testes\AAAAMMDD-HHMMSS\` com robocopy `/MT`, confere a pasta datada contra a origem (nomes, tamanhos e SHA-256 no modo de pacote) e replica
+   em `out\testes\ultimo\` (só conveniência; `-SemUltimo` dispensa). Mostra os segundos de cada fase. Nunca escreve no cartão. Cada sessão lê só a sua pasta datada.
 6. **Tudo o que o teste precisa vai no pacote** (decisão do usuário): arquivos de teste, modelos, amostras, scripts auxiliares,
    apps de apoio. O usuário **não** copia nada à mão para o cartão. Arquivos de apoio vão em
    `sdcard\files\testes\<sessao>\` (viram `/testes/<sessao>/...` na partição FAT) e o roteiro os copia para `/dados`
