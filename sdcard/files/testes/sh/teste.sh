@@ -179,6 +179,34 @@ naoexisteprog $B$B$B
 ckeq limite_args_programa_288_erro 2 $?
 unset B X
 
+# --- historico (history e !): semeado com history -s; o arquivo do usuario e guardado e restaurado
+HF=/dados/sh_historico
+test -f $HF && cp $HF $W/hist.bak
+history -c
+history -s echo um
+history -s ls /dados
+history -s echo dois
+history -s echo dois
+ckeq hist_ultimo "echo dois" "$(history -p '!!')"
+ckeq hist_numero "echo um" "$(history -p '!1')"
+ckeq hist_de_tras "ls /dados" "$(history -p '!-2')"
+ckeq hist_prefixo "echo dois" "$(history -p '!echo')"
+ckeq hist_contem "ls /dados" "$(history -p '!?dad')"
+ckeq hist_no_meio_da_linha "sudo echo dois" "$(history -p 'sudo !!')"
+ckeq hist_bang_literal "echo oi!" "$(history -p 'echo oi!')"
+ckeq hist_nao_achou "!zzz: event not found" "$(history -p '!zzz')"
+history > $W/h.txt
+ckeq hist_sem_duplicata_seguida 3 "$(grep -c '  ' $W/h.txt)"
+ckeq hist_arquivo_gravado 3 "$(grep -c o $HF)"
+write $HF "echo carregado"
+history -r
+ckeq hist_recarrega_do_arquivo "echo carregado" "$(history -p '!!')"
+history -c
+ckeq hist_limpo "!!: event not found" "$(history -p '!!')"
+test -f $W/hist.bak && cp $W/hist.bak $HF
+test -f $W/hist.bak || history -c
+history -r
+
 # --- informacoes
 tinfo pacote "$(cat /pacote.txt)"
 tinfo relogio "$(date)"

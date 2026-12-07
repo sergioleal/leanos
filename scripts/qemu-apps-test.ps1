@@ -101,6 +101,8 @@ foreach ($c in $checks) {
 }
 foreach ($errado in 'T-CAIXA-ERRADA-1', 'T-CAIXA-ERRADA-2', 'T-MV-ERRADO', 'T-RM-ERRADO', 'T-RMR-ERRADO', 'T-TEST-FALHOU') { if ($serial.Contains($errado)) { Write-Host "  FALHA  $errado"; $bad++ } }
 if ($serial.Contains('T-NUNCA-DEVE-APARECER')) { Write-Host "  FALHA  exit nao parou o script"; $bad++ }
+$nh = ([regex]::Matches($serial, '\r?\nhist-um\r?\n')).Count
+if ($nh -ge 3) { Write-Host "  ok     historico: echo + !! + !ec deram $nh linhas hist-um" } else { Write-Host "  FALHA  historico: esperava >=3 linhas hist-um (echo, !!, !ec), vieram $nh"; $bad++ }
 if ($serial -match 'ERRO:') { Write-Host "  FALHA  mensagem de erro do File Commander"; $bad++ }
 if ($serial -match 'panic') { Write-Host "  FALHA  panic na saida"; $bad++ }
 # O File Commander reaberto volta onde estava: com o visualizador aberto no mesmo arquivo.
