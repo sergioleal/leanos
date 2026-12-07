@@ -1,0 +1,5 @@
+# Plano nucleo46 (Lab NUCLEO46_CRITERIOS v6; gestora 2026-12-07). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# SO a Quantum na pos3 (usb0 p2), pos1 vazia, cabo Main 1 -> entrada 1 (rt_com_fluxo abre o fluxo). Cartao de 128 GB, o MESMO nos 4 boots,
+# sem gravar entre eles. 4 boots de ~85 min: o Pi reinicia sozinho depois de A, B e C (~5,7 h). O plano so termina no boot D.
+semente limite=60
+nucleo46 limite=21600

@@ -3194,6 +3194,291 @@ fn traco_cliques(ws: &TracoWs, pares: &str, pre: &str) -> (String, usize, usize)
     (out, linhas, fora)
 }
 
+// ---- n46: blocos longos (~46 ms) x CONDICAO de escalonamento (lab/docs/NUCLEO46_CRITERIOS.md v6; gestora/Lab 2026-12-07) -----------
+// Sem mudar o escalonador (decisao do usuario): a CONDICAO e o fator e o nucleo real e covariavel. O que o escalonador faz com cada uma
+// (src/task/mod.rs): nao_rt_sem_fluxo = sem thread rt nem audio fixado: qualquer nucleo 0-3 (e a condicao do `rig sim` do #0219);
+// rt_sem_fluxo = este processo rt, sem fluxo: reserva rt nos nucleos 2-3; rt_com_fluxo = rt com o fluxo aberto (passagem so no kernel,
+// modo tardio): a thread de audio fixada no 3 e o resto em 0-2. Observadores = 2 threads NAO fixadas e nao rt lendo CNTPCT.
+
+static N46_FIM: AtomicUsize = AtomicUsize::new(0);
+/// Lacunas >= 125 us de cada observador: (instante do fim em ticks, duracao em ticks, nucleo lido no fim). Escrito so pelo dono.
+static mut N46_GAPS: [Vec<(u64, u64, u64)>; 2] = [Vec::new(), Vec::new()];
+/// Amostras de nucleo dos observadores (1 a cada ~1 ms de cada observador), por nucleo.
+static N46_COB: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static N46_STK: [ulib::thread::Stack<32768>; 2] = [ulib::thread::Stack::new(), ulib::thread::Stack::new()];
+static N46_VIVOS: AtomicUsize = AtomicUsize::new(0);
+
+fn n46_obs(i: usize) {
+    let f = tick_freq();
+    let lim = f * 125 / 1_000_000;
+    let ms = f / 1000;
+    let g = unsafe { &mut (*(&raw mut N46_GAPS))[i] };
+    let mut ant = ticks();
+    let mut prox = ant + ms;
+    while N46_FIM.load(Ordering::Relaxed) == 0 {
+        let t = ticks();
+        let d = t - ant;
+        if d >= lim && g.len() < g.capacity() {
+            g.push((t, d, ulib::cpu()));
+        }
+        if t >= prox {
+            N46_COB[(ulib::cpu() as usize).min(3)].fetch_add(1, Ordering::Relaxed);
+            prox = t + ms;
+        }
+        ant = ticks();
+    }
+    N46_VIVOS.fetch_sub(1, Ordering::Relaxed);
+}
+
+/// Acrescenta `linhas` ao csv (cria com o cabecalho se nao existe). Fora do trecho medido.
+fn n46_csv(path: &str, cab: &str, linhas: &str) {
+    let mut b = vec![0u8; 8 << 20];
+    let mut txt = match read_file(path, &mut b) {
+        Some(n) if n > 0 && n < b.len() => String::from_utf8_lossy(&b[..n]).into_owned(),
+        _ => String::from(cab),
+    };
+    txt.push_str(linhas);
+    let _ = grava(path, txt.as_bytes());
+}
+
+const N46_EXEC: &str = "boot,boot_unix,plano,board,condicao,observadores,nucleo_real_ini,nucleo_real_fim,nucleo_dominante,frac_nucleo_dominante,duracao_s,blocos,ordem_no_boot,cartao_id,versao,desde_boot_s_inicio,n_gt125us,n_gt1ms,n_gt5ms,n_gt10ms,n_ge40ms,obs_cobertura,maior_lacuna_us_nucleo,pior_us,fluxo\n";
+const N46_EV: &str = "boot,plano,board,condicao,observadores,nucleo_real,inicio_cntpct,duracao_us,desde_boot_s,desde_plano_s,observadores_max_us,atividade_grav_cntpct\n";
+const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real\n";
+
+/// `rig n46 <saida> <pacote> board=ir8def cond=nao_rt_sem_fluxo|rt_sem_fluxo|rt_com_fluxo obs=com|sem secs=600 plano=P ordem=N boot=A
+/// [csv=/dados/testes/nucleo46] [dmesg=arquivo]`: UMA execucao. Grava em <csv>/nucleo46_{execucoes,eventos,nucleo_1s}.csv e em
+/// <saida>/n_ge40ms.txt a contagem de eventos >= 40 ms (o roteiro escolhe a board da variante sem observadores por ela).
+fn n46_run(out: &str, extra: &[String]) {
+    let get = |k: &str| extra.iter().find_map(|a| a.strip_prefix(k)).map(|v| v.to_string());
+    let pk = extra.iter().find(|a| !a.contains('=')).cloned().unwrap_or_else(|| String::from("/testes/longos/pk"));
+    let board = get("board=").unwrap_or_else(|| String::from("ir8def"));
+    let cond = get("cond=").unwrap_or_else(|| String::from("nao_rt_sem_fluxo"));
+    let obs = get("obs=").map_or(true, |v| v != "sem");
+    let secs = get("secs=").and_then(|v| v.parse::<u64>().ok()).unwrap_or(600).clamp(1, 3600);
+    let plano = get("plano=").unwrap_or_else(|| String::from("matriz"));
+    let ordem = get("ordem=").unwrap_or_else(|| String::from("0"));
+    let boot = get("boot=").unwrap_or_else(|| String::from("N/D"));
+    let csvd = get("csv=").unwrap_or_else(|| String::from("/dados/testes/nucleo46"));
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(&csvd);
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    let boot_unix = ulib::clock::now().saturating_sub(ulib::uptime_ms() / 1000);
+    // cartao: tamanho e rotulo da linha do sdhci no dmesg (o serial do volume FAT nao e lido pelo kernel: N/D)
+    let mut cartao = String::from("N/D");
+    if let Some(dm) = get("dmesg=") {
+        let mut b = vec![0u8; 256 * 1024];
+        if let Some(n) = read_file(&dm, &mut b) {
+            let t = String::from_utf8_lossy(&b[..n.min(b.len())]).into_owned();
+            if let Some(l) = t.lines().find(|l| l.contains("cartao de ") && l.contains(" MiB")) {
+                let mib = l.split("cartao de ").nth(1).and_then(|r| r.split(' ').next()).unwrap_or("?");
+                let rot = l.split("FAT32 ").nth(1).unwrap_or("").replace(',', " ").replace('"', "");
+                cartao = format!("{mib} MiB {} serial N/D", rot.trim());
+            }
+        }
+    }
+    let versao = {
+        let mut b = vec![0u8; 512];
+        read_file("/pacote.txt", &mut b).map(|n| String::from_utf8_lossy(&b[..n.min(512)]).lines().next().unwrap_or("").replace(',', " ")).unwrap_or_else(|| String::from("N/D"))
+    };
+    let l = match load_package(&pk) {
+        Ok(l) => l,
+        Err(e) => {
+            res.check("n46_pacote", false, &format!("pacote {pk}: {e}"));
+            grava_res(out, &res);
+            return;
+        }
+    };
+    let Some(i) = l.pkg.boards.iter().position(|b| b.name == board) else {
+        res.check("n46_board", false, &format!("board {board} nao esta no pacote {pk}"));
+        grava_res(out, &res);
+        return;
+    };
+    let Some(mut b) = l.boards.into_iter().nth(i).flatten() else {
+        res.check("n46_board", false, &format!("board {board} com erro no pacote"));
+        grava_res(out, &res);
+        return;
+    };
+    let f = tick_freq();
+    let sig = test_signal(blk() * 64);
+    let mut outb = vec![0.0f32; blk()];
+    // condicao
+    let mut fluxo = String::from("nao");
+    if cond != "nao_rt_sem_fluxo" {
+        ulib::rt(true);
+    }
+    if cond == "rt_com_fluxo" {
+        let mut ib = vec![0u8; 4096];
+        let info = ulib::audio_info(&mut ib).to_string();
+        if info.contains("nenhuma interface") {
+            fluxo = String::from("N/D sem interface de audio");
+        } else {
+            // passagem so no kernel (como `rig inline`): modo tardio, guarda 1 ms, a thread de audio fixada no 3
+            ulib::audio_latency(1000 | ulib::audio::LATE_FLAG);
+            ulib::sleep(300);
+            ulib::audio_soak_ctl(12, 2);
+            ulib::audio_soak_ctl(0, 200);
+            ulib::sleep(500);
+            fluxo = String::from("passagem inline guarda 1000 us");
+        }
+    }
+    // observadores
+    N46_FIM.store(0, Ordering::Relaxed);
+    for c in N46_COB.iter() {
+        c.store(0, Ordering::Relaxed);
+    }
+    for k in 0..2 {
+        let g = unsafe { &mut (*(&raw mut N46_GAPS))[k] };
+        g.clear();
+        if g.capacity() < 200_000 {
+            g.reserve_exact(200_000);
+        }
+    }
+    let mut n_obs = 0;
+    if obs {
+        for k in 0..2 {
+            N46_VIVOS.fetch_add(1, Ordering::Relaxed);
+            if ulib::thread::spawn(&N46_STK[k], n46_obs, k).is_some() {
+                n_obs += 1;
+            } else {
+                N46_VIVOS.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+        ulib::sleep(200);
+    }
+    for k in 0..30 {
+        b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+    }
+    let lim = [f * 125 / 1_000_000, f / 1000, f * 5 / 1000, f * 10 / 1000, f * 40 / 1000];
+    let mut hist = [0u64; 5];
+    let mut evs: Vec<(u64, u64, u64)> = Vec::with_capacity(4096);
+    let mut amostras: Vec<(u64, u64)> = Vec::with_capacity(4096);
+    let (mut nb, mut pior) = (0u64, 0u64);
+    let up0_ms = ulib::uptime_ms();
+    let cpu_ini = ulib::cpu();
+    let t_ini = ticks();
+    let fim = t_ini + secs * f;
+    let mut prox_s = t_ini + f;
+    let mut k = 0usize;
+    loop {
+        let t0 = ticks();
+        if t0 >= fim {
+            break;
+        }
+        b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+        let dd = ticks() - t0;
+        nb += 1;
+        k += 1;
+        pior = pior.max(dd);
+        if dd >= lim[0] {
+            for (h, &lm) in hist.iter_mut().zip(lim.iter()) {
+                if dd >= lm {
+                    *h += 1;
+                }
+            }
+            // o nucleo e lido FORA do trecho cronometrado e so quando o bloco passou de 1 ms
+            if dd >= lim[1] && evs.len() < evs.capacity() {
+                evs.push((t0, dd, ulib::cpu()));
+            }
+        }
+        if t0 >= prox_s {
+            amostras.push(((t0 - t_ini) / f, ulib::cpu()));
+            prox_s += f;
+        }
+    }
+    let t_fim = ticks();
+    let cpu_fim = ulib::cpu();
+    N46_FIM.store(1, Ordering::Relaxed);
+    let t_esp = ulib::uptime_ms();
+    while N46_VIVOS.load(Ordering::Relaxed) > 0 && ulib::uptime_ms() - t_esp < 2000 {
+        ulib::sleep(10);
+    }
+    if cond == "rt_com_fluxo" && fluxo.starts_with("passagem") {
+        ulib::audio_soak_ctl(1, 0);
+        ulib::sleep(100);
+        ulib::audio_soak_ctl(12, 0);
+        ulib::audio_latency(0);
+    }
+    ulib::rt(false);
+    // ---- analise (fora da medida)
+    let us = |t: u64| t * 1_000_000 / f;
+    let dur_s = (t_fim - t_ini) as f64 / f as f64;
+    let mut cont = [0usize; 4];
+    for &(_, c) in &amostras {
+        cont[(c as usize).min(3)] += 1;
+    }
+    let (dom, ndom) = cont.iter().enumerate().max_by_key(|x| *x.1).map(|(i, &n)| (i, n)).unwrap_or((0, 0));
+    let frac = if amostras.is_empty() { 0.0 } else { ndom as f64 / amostras.len() as f64 };
+    let gaps = unsafe { &*(&raw const N46_GAPS) };
+    let janela = f * 5 / 1000;
+    // maior lacuna por nucleo FORA das janelas dos eventos >= 40 ms (+-5 ms)
+    let ev40: Vec<(u64, u64)> = evs.iter().filter(|e| e.1 >= lim[4]).map(|e| (e.0.saturating_sub(janela), e.0 + e.1 + janela)).collect();
+    let mut maior = [0u64; 4];
+    for g in gaps.iter() {
+        for &(te, d, c) in g {
+            let ti = te - d;
+            if !ev40.iter().any(|&(a, z)| ti < z && te > a) {
+                let m = &mut maior[(c as usize).min(3)];
+                *m = (*m).max(d);
+            }
+        }
+    }
+    let cob = (0..4).map(|c| format!("{c}:{}", N46_COB[c].load(Ordering::Relaxed))).collect::<Vec<_>>().join("|");
+    let mlac = if n_obs == 0 { String::from("N/D") } else { (0..4).map(|c| format!("{c}:{}", us(maior[c]))).collect::<Vec<_>>().join("|") };
+    let cobs = if n_obs == 0 { String::from("N/D") } else { cob };
+    let obs_txt = if obs { if n_obs == 2 { "com" } else { "com_falhou" } } else { "sem" };
+    let n40 = hist[4];
+    let exec = format!(
+        "{boot},{boot_unix},{plano},{board},{cond},{obs_txt},{cpu_ini},{cpu_fim},{dom},{frac:.3},{dur_s:.1},{nb},{ordem},{cartao},{versao},{:.1},{},{},{},{},{},{cobs},{mlac},{},{fluxo}\n",
+        up0_ms as f64 / 1000.0,
+        hist[0],
+        hist[1],
+        hist[2],
+        hist[3],
+        hist[4],
+        us(pior)
+    );
+    let mut evtxt = String::new();
+    for &(t0, dd, c) in &evs {
+        let (a, z) = (t0.saturating_sub(janela), t0 + dd + janela);
+        let om = if n_obs == 0 {
+            String::from("N/D")
+        } else {
+            let mut v = Vec::new();
+            for (oi, g) in gaps.iter().enumerate() {
+                // a maior lacuna do observador que cruza a janela; o nucleo e o lido no fim dela
+                let m = g.iter().filter(|&&(te, d, _)| te - d < z && te > a).max_by_key(|x| x.1);
+                v.push(match m {
+                    Some(&(_, d, cc)) => format!("{}:{cc}:{}", oi + 1, us(d)),
+                    None => format!("{}:-:0", oi + 1),
+                });
+            }
+            v.join("|")
+        };
+        let tb = t0 as f64 / f as f64;
+        evtxt.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{c},{t0},{},{tb:.3},{:.3},{om},\n", us(dd), (t0 - t_ini) as f64 / f as f64));
+    }
+    let mut s1 = String::new();
+    for &(t, c) in &amostras {
+        s1.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{t},{c}\n"));
+    }
+    n46_csv(&join(&csvd, "nucleo46_execucoes.csv"), N46_EXEC, &exec);
+    n46_csv(&join(&csvd, "nucleo46_eventos.csv"), N46_EV, &evtxt);
+    n46_csv(&join(&csvd, "nucleo46_nucleo_1s.csv"), N46_1S, &s1);
+    let _ = grava(&join(out, "n_ge40ms.txt"), format!("{n40}\n").as_bytes());
+    res.info(
+        "n46",
+        &format!(
+            "boot {boot} {plano} {board} {cond} observadores {obs_txt}: {n40} blocos >= 40 ms em {dur_s:.1} s ({nb} blocos, pior {:.2} ms); nucleo {cpu_ini} no inicio, {cpu_fim} no fim, dominante {dom} ({:.0}%); fluxo {fluxo}",
+            us(pior) as f64 / 1000.0,
+            frac * 100.0
+        ),
+    );
+    res.check("n46_rodou", nb > 0 && (!obs || n_obs == 2), &format!("{nb} blocos; observadores {n_obs}/{}", if obs { 2 } else { 0 }));
+    res.check("n46_fluxo", cond != "rt_com_fluxo" || fluxo.starts_with("passagem"), &format!("fluxo: {fluxo}"));
+    grava_res(out, &res);
+}
+
 /// Capacidade do anel do kernel (drivers/traco.rs).
 const TRACO_CAP: usize = 65536;
 
@@ -5930,6 +6215,7 @@ fn main() {
     let mut selftest_mode = false;
     let mut lead_mode = false;
     let mut inline_mode = false;
+    let mut n46_mode = false;
     let mut taxa_mode = false;
     let mut diag_mode = false;
     let mut vivo_mode = false;
@@ -6009,6 +6295,8 @@ fn main() {
             taxa_mode = true; // `rig taxa <pasta> hz=N`: troca a taxa no kernel normal (reinicio completo do fluxo), docs/RIG.md 13.11
         } else if t == "diag" {
             diag_mode = true; // `rig diag <pasta> [secs=2]`: linha DIAG do fluxo
+        } else if t == "n46" {
+            n46_mode = true; // `rig n46 <saida> <pacote> board= cond= obs= secs= ...`: blocos longos x condicao (lab NUCLEO46)
         } else if t == "inline" {
             inline_mode = true; // `rig inline <pasta> [secs=5] [leads=...]`: cadeia vazia na thread de audio (docs/RIG.md 13.9)
         } else if t == "lead" {
@@ -6113,6 +6401,11 @@ fn main() {
     if diag_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
         diag_run(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if n46_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/n46"));
+        n46_run(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inline_mode {
