@@ -189,7 +189,7 @@ export default {
     },
   },
   pages: {
-    'beyond-audio': { title: 'Inscenity OS — Beyond Audio', desc: 'A latency-oriented operating system: professional audio is the first domain, not the limit.', html: `
+    'beyond-audio': { title: 'Inscenity OS — Beyond Audio', desc: 'A latency-oriented operating system: professional audio is the first domain, not the limit. Vision, application areas as hypotheses and what is left to validate.', html: `
 <h2 class="verb">A latency-oriented operating system</h2>
 <p>Inscenity OS was born with the proposal of rethinking the way computing systems handle time-sensitive applications. Its architecture is oriented to low latency, timing predictability, computational efficiency and direct control of hardware resources.</p>
 <p>Although professional audio processing is its first domain of development and validation, its architectural principles have the potential to be applied in different technology sectors.</p>
@@ -216,6 +216,83 @@ export default {
 <p>Professional audio processing is a particularly demanding environment for developing real-time technologies. Small delays, timing variations and interruptions can directly compromise the user experience.</p>
 <p>The technologies developed and validated in this domain may serve as a foundation for other applications in which every microsecond matters.</p>
 <p>Inscenity OS is being developed with this perspective of expansion. Adoption in specific domains will depend on experimental validation, operational requirements and, where applicable, safety certifications.</p>
+<p class="note">This page describes a vision and application hypotheses. Only audio has measurements today; in the other areas nothing has been measured and nothing here claims performance or safety.</p>
+<h2 class="verb">Overview of the areas</h2>
+<p>Each area below is an application hypothesis. The status column says what can be claimed today: nothing beyond a vision to be validated.</p>
+<div class="tbl"><table><thead><tr><th>Area</th><th>Timing demand</th><th>Example use</th><th>Status</th></tr></thead><tbody><tr><td><b>Audio and video</b></td><td>Round trip in milliseconds; no audio dropouts</td><td>Digital instrument played live, effects processing</td><td>vision / to be validated</td></tr><tr><td><b>Robotics</b></td><td>Control loop with a fixed period; predictable response</td><td>Reading sensors and commanding actuators on an arm or vehicle</td><td>vision / to be validated</td></tr><tr><td><b>Industrial automation</b></td><td>Deterministic periodic cycle; reaction to events within a deadline</td><td>Controlling a machine or a production line</td><td>vision / to be validated</td></tr><tr><td><b>Real-time artificial intelligence</b></td><td>Inference per block within a time budget</td><td>Neural model running locally on a continuous data stream</td><td>vision / to be validated</td></tr><tr><td><b>Telecommunications</b></td><td>Continuous stream of samples without loss; block processing</td><td>Software-defined radio (SDR), signal processing</td><td>vision / to be validated</td></tr><tr><td><b>Scientific instrumentation and metrology</b></td><td>Regular, synchronized sampling with a reliable timestamp</td><td>Acquiring signals from an experiment or a precision sensor</td><td>vision / to be validated</td></tr><tr><td><b>Edge Computing</b></td><td>Local response in a predictable time, without depending on the network</td><td>Processing data near the sensor and responding on site</td><td>vision / to be validated</td></tr><tr><td><b>Embedded systems</b></td><td>Predictable behavior on dedicated hardware; limited resources</td><td>Dedicated device that opens a single program at power-on</td><td>vision / to be validated</td></tr><tr><td><b>Medicine and neurotechnology</b></td><td>Physiological signals with limited delay and no loss; patient safety</td><td>Signal monitoring, brain-computer interface, assistive technology</td><td>vision / to be validated</td></tr><tr><td><b>Automotive technology and mobility</b></td><td>Response within a deadline in on-board systems; functional safety</td><td>Processing sensors and telemetry in a vehicle</td><td>vision / to be validated</td></tr><tr><td><b>Energy and critical infrastructure</b></td><td>Acquisition and event detection with reliable time; high reliability</td><td>Monitoring of power grids, event recording and detection</td><td>vision / to be validated</td></tr><tr><td><b>Haptic interfaces and immersive environments</b></td><td>Response to motion and touch in a short, stable time</td><td>Tactile feedback, virtual and augmented reality</td><td>vision / to be validated</td></tr><tr><td><b>Financial markets</b></td><td>Event processing with a low, known delay</td><td>Continuous analysis of market events</td><td>vision / to be validated</td></tr></tbody></table></div>
+<h2 class="verb">Application areas, one by one</h2>
+<p>For each area: (a) what it demands in real time, (b) why the Inscenity OS architecture (Latency First, scheduling and buffering chosen per application, direct hardware control and, in USB audio, transport by microframes) is relevant, and (c) what would need validating first. What is in (b) is an application hypothesis, not a result.</p>
+<h3>Audio and video</h3>
+<p><b>(a) What it demands in real time.</b> Musicians hear their own sound late: if the round trip is long, playing falls apart; if a delivery of samples fails, the audio clicks. What matters is the smallest delay and that it does not vary from block to block.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> This is the domain where Inscenity OS was born: Latency First, a processing block chosen per chain and USB transport in 125 µs microframes. For video, the hypothesis is that the same control of scheduling and buffering helps keep image and sound in sync.</p>
+<p><b>(c) What would need validating.</b> For audio, what has been measured is in <a href="@/latencia/">/latencia/</a>. For video nothing has been measured: tests are missing for audio-to-image sync, dropped frames, and with the real interfaces and capture cards of each use.</p>
+<h3>Robotics</h3>
+<p><b>(a) What it demands in real time.</b> Each cycle reads sensors, computes and commands actuators within a period. A late cycle, or a delay that varies, can make the motion unstable; predictability weighs as much as average speed.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: the real-time loop on a reserved core, direct control of peripherals and per-application scheduling, which in audio keep the delay stable, would be useful for a control loop. This has not been tested with sensors or actuators.</p>
+<p><b>(c) What would need validating.</b> Measure the loop delay and its variation with real sensors and actuators, define the period the robot requires, test behavior under faults and, when people are nearby, meet the equipment safety standards.</p>
+<h3>Industrial automation</h3>
+<p><b>(a) What it demands in real time.</b> Machine control runs in cycles and must react to events within a known deadline; missing it can stop the line or damage the product.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: a system without general-purpose layers and with scheduling chosen by the application could make known deadlines easier. There is no measurement of Inscenity OS with industrial buses and protocols.</p>
+<p><b>(c) What would need validating.</b> Validate with the industrial buses and protocols in use, measure the worst case and not only the average, run long-duration tests and, where applicable, go through functional safety standards.</p>
+<h3>Real-time artificial intelligence</h3>
+<p><b>(a) What it demands in real time.</b> Inference must finish for every block of data within a budget; the average cost is not enough, the worst block decides whether the stream is continuous.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> In audio the per-block cost of neural models is already measured (NAM, in <a href="@/latencia/">/latencia/</a>). The application hypothesis is that the same per-block budget discipline serves other models; this depends on the model, the block size and the hardware.</p>
+<p><b>(c) What would need validating.</b> Measure the per-block cost of each model on the target hardware, including the worst block, and the quality of the result; the audio results do not transfer automatically to other models.</p>
+<h3>Telecommunications</h3>
+<p><b>(a) What it demands in real time.</b> Samples arrive without pause and must be processed at the same pace; lost samples degrade the signal, and the processing delay limits the link response.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: the continuous-stream handling with per-application buffering already used in audio could serve a radio link. Inscenity OS today has no radio driver and no radio test.</p>
+<p><b>(c) What would need validating.</b> Integrate the radio hardware, measure loss and delay at the real sampling rates of the link and verify compliance with the applicable spectrum and type-approval rules.</p>
+<h3>Scientific instrumentation and metrology</h3>
+<p><b>(a) What it demands in real time.</b> Each sample must be taken at the right instant and labeled with its time; regularity and synchronization between channels matter more than speed.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: direct control of the clock and peripherals and the absence of general-system interrupts could improve regularity. In audio, the variation from one run to another was measured (see <a href="@/latencia/">/latencia/</a>); for instrumentation, nothing was measured.</p>
+<p><b>(c) What would need validating.</b> Characterize regularity and synchronization against a suitable time reference, calibrate and document the measurement uncertainty.</p>
+<h3>Edge Computing</h3>
+<p><b>(a) What it demands in real time.</b> The decision happens close to where the data originates; the network cannot be on the critical path, and the local response time must be predictable.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: a small system that fits on a micro SD card and boots straight on the hardware would reduce the layers between data and response. There is no measurement of any edge case beyond audio.</p>
+<p><b>(c) What would need validating.</b> Define the use case, measure the local response end to end, and handle updates, faults and device security in the field.</p>
+<h3>Embedded systems</h3>
+<p><b>(a) What it demands in real time.</b> The device does one thing and must start fast, always respond the same way and fit the hardware resources.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> This is close to what Inscenity OS already does: the /autostart file opens the program straight at boot, with no general-purpose system. Boot time has not been measured yet.</p>
+<p><b>(c) What would need validating.</b> Measure boot time and memory use, test the complete device in its environment of use and define how it is updated and recovered.</p>
+<h3>Medicine and neurotechnology</h3>
+<p><b>(a) What it demands in real time.</b> Physiological signals are continuous and a loss or a delay can change what is interpreted; in devices that act on the person, a failure has a direct health consequence.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: low, predictable latency could benefit interfaces and assistive technologies where response time matters. No claim of safety or efficacy is made.</p>
+<p><b>(c) What would need validating.</b> Before any use, experimental studies, risk management and the certification and registration required for medical devices in the applicable jurisdiction are needed. Inscenity OS is not a certified system for clinical use.</p>
+<h3>Automotive technology and mobility</h3>
+<p><b>(a) What it demands in real time.</b> Sensors and telemetry must be handled within known deadlines, and safety-related functions require predictable behavior even in failure.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: predictable deadlines and direct control of the hardware would be desirable in on-board units. There is no measurement of Inscenity OS in any automotive equipment.</p>
+<p><b>(c) What would need validating.</b> Go through automotive functional safety processes and standards, temperature, vibration and long-duration tests, and integration with the vehicle networks. Inscenity OS is not a certified system for this use.</p>
+<h3>Energy and critical infrastructure</h3>
+<p><b>(a) What it demands in real time.</b> Grid events must be recorded at the right time and without loss, and the equipment must operate for long periods without failing.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: continuous acquisition with regular timing could be useful for event recording. None of this was measured, and long-term reliability was only observed in audio, in 2 × 30 min tests.</p>
+<p><b>(c) What would need validating.</b> Long-duration tests, the sector's reliability and cybersecurity requirements and the applicable certifications, before any use in critical infrastructure. Inscenity OS is not a certified system for this use.</p>
+<h3>Haptic interfaces and immersive environments</h3>
+<p><b>(a) What it demands in real time.</b> If tactile or visual feedback is late or varies relative to the person's movement, perception breaks down and can cause discomfort.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: Latency First and per-application scheduling, which in audio keep the delay stable, could serve tactile feedback loops. None of this was measured with haptic actuators or displays.</p>
+<p><b>(c) What would need validating.</b> Measure end-to-end latency with the real device and evaluate comfort and perception with people; for use with people, observe the equipment safety standards.</p>
+<h3>Financial markets</h3>
+<p><b>(a) What it demands in real time.</b> Events arrive in sequence and the response must go out within a known deadline; the variation of the delay matters as much as the average value.</p>
+<p><b>(b) Why Inscenity OS is relevant.</b> Application hypothesis: reducing the layers between input and processing could benefit this kind of workload. There is no production network driver and no Inscenity OS measurement in this scenario.</p>
+<p><b>(c) What would need validating.</b> Integrate with the market network and data infrastructure, measure the delay and its variation end to end, and meet the applicable regulatory and risk-control rules.</p>
+<h2 class="verb">What has been measured in audio and what it says for the other areas</h2>
+<p>These are the only Inscenity OS numbers, all from USB audio on the Pi 500 and detailed in <a href="@/latencia/">Measurements</a>. The highlight is the smallest measured value, not a guaranteed one.</p>
+<ul class="list">
+<li><b>@BEST_MS@</b>: direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user rig, empty chain with no DSP, Quantum ES 2, USB, loopback@BEST_NOTE@ {m}</li>
+<li><b>3 to 6 µs</b>: jitter per minute within a run, Quantum ES 2 {m}</li>
+<li><b>~68 µs</b>: NAM Full per block of 64 samples on the Pi 500 (NAM A2) {m}</li>
+<li><b>2 × 30 min</b>: no loss, error or underrun {m}</li>
+</ul>
+<p>Reading hypothesis: if the round trip and the delay variation stay low in audio, the same method (measuring the worst case, the jitter and the per-block continuity) can be applied to other areas. This does not prove the result transfers: what would refute it is measuring, in another area, larger delay or variation with equivalent hardware and load. The deciding test is to repeat the same measurement on the real equipment of each area. Each number above holds only for audio on the Pi 500 with the interface stated.</p>
+<h2 class="verb">What Inscenity OS does not promise</h2>
+<ul class="list">
+<li>No adoption in any area without experimental validation.</li>
+<li>Inscenity OS is not a certified system: it has no functional safety, medical, automotive, industrial or energy certification.</li>
+<li>Audio is the only domain with measurements today; video, robotics and the other areas have none.</li>
+<li>No number on this page holds outside audio on the Pi 500.</li>
+<li>There is no promise of lower latency than other systems beyond what is measured and cited in <a href="@/latencia/">Measurements</a>.</li>
+</ul>
+<h2 class="verb">How to collaborate</h2>
+<p>The code is open (Apache License 2.0) and lives in the <a href="${GH}">project repository on GitHub</a>. If you have a use case in one of these areas, the way is to open a discussion or an issue in the repository describing the required deadline, the hardware and how the measurement would be validated; independent measurements and reviews are welcome.</p>
 <p class="lead"><b>Inscenity OS. Latency First. Beyond Audio.</b></p>
 ` },
     latencia: { title: 'Audio latency', desc: 'InscenityOS audio latency measurements on the Pi 500: what was measured and what has not been yet.', html: `
