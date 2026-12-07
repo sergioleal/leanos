@@ -57,6 +57,7 @@ X=$(cat /pacote.txt)       $(comando) = o que o comando INTERNO imprime (quebras
 N=$((N+1))  $((2+3*4))     contas com inteiros: + - * / % e parênteses; nomes de variável valem o número que guardam
 head [N] ARQ               as N primeiras linhas (padrão 1)
 grep [-c|-q|-v] TEXTO ARQ  linhas que têm o texto (-c conta, -q silencioso, -v as que NÃO têm); sucesso se achou
+                           (head e grep leem até 256 KB do arquivo; acima disso avisam e usam só o começo. Era 16 KB até 2026-12-07)
 tplano VAR_LIMITE VAR_RESTO palavras...   separa `limite=SEGUNDOS` (1..7200) das outras palavras (usado pelo um.sh)
 eachline VAR ARQ cmd       roda cmd para cada linha útil de ARQ (sem vazias nem #): VAR = 1a palavra, VAR_ARGS = o resto
 timeout S cmd              corta o programa, o script ou o `for` depois de S segundos (aceita 0.5); código 124

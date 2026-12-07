@@ -58,6 +58,15 @@ echo L > "$W/nome muito longo de arquivo para testar o exfat.txt"
 ck dados_nome_longo "test -f '$W/nome muito longo de arquivo para testar o exfat.txt'"
 ls $W > $W/ls.txt
 ck dados_ls_mostra_nome "grep -q 'nome muito longo' $W/ls.txt"
+# grep alem dos 16 KB (TXTBUF de 256 KB, OK do usuario 2026-12-07; o real_pareado do #0213 falhou com a linha no byte 18268):
+# 150 linhas de 128 caracteres (VALMAX das variaveis; ~19,4 KB, abaixo do limite de 24 KB do >>) e a marca no fim
+L=x
+for I in 1 2 3 4 5 6 7 do L=$L$L
+for I in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 do echo $L >> $W/grande.txt
+for I in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 do echo $L >> $W/grande.txt
+echo marca-depois-dos-16kb >> $W/grande.txt
+ck grep_alem_de_16kb "grep -q marca-depois-dos-16kb $W/grande.txt"
+ckeq grep_conta_linhas_grandes 150 "$(grep -c xxxxxxxx $W/grande.txt)"
 ck dados_rm "rm $W/a/b/d.txt"
 ckeq dados_rm_sumiu 1 "$(test -e $W/a/b/d.txt; echo $?)"
 ck dados_rm_r "rm -r $W/a"

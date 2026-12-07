@@ -214,8 +214,12 @@ static mut OUTBUF: [u8; 6400] = [0; 6400];
 /// Saída capturada de `$(...)` e de `ck`.
 static mut SUBBUF: [u8; 2048] = [0; 2048];
 static mut CKBUF: [u8; 1024] = [0; 1024];
-/// Arquivo lido por `head` e `grep`.
-static mut TXTBUF: [u8; 16384] = [0; 16384];
+/// Arquivo lido por `head` e `grep`. Tamanho (OK do usuario 2026-12-07, via gestora): era 16 KB e o `grep` do `real_pareado` do #0213
+/// falhou porque a linha estava no byte 18268 de um resumo de 19578 B. A maior saida de teste que nao e traco, na colheita do #0213,
+/// e um resultado.txt do rig de 150681 B (rig_p2c/a192000): 256 KB cobre com ~70% de folga. E .bss (o ELF nao cresce; o carregador so
+/// aloca as paginas). Arquivo maior que o buffer: `head`/`grep` avisam que leram so os primeiros 256 KB.
+const TXTMAX: usize = 256 * 1024;
+static mut TXTBUF: [u8; TXTMAX] = [0; TXTMAX];
 /// Lista do plano lida por `tconta`.
 static mut LISTBUF: [u8; 4096] = [0; 4096];
 
@@ -1675,8 +1679,11 @@ impl Shell {
         let mut load = |name: &str| -> Option<usize> {
             let path = self.resolve(name);
             let n = ulib::read_file(path.as_str(), buf);
-            if n.is_none() {
-                println!("{cmd}: {name}: arquivo nao encontrado");
+            match n {
+                None => println!("{cmd}: {name}: arquivo nao encontrado"),
+                // o kernel le so o que cabe: buffer cheio = o arquivo pode ser maior (o resto nao foi lido)
+                Some(k) if k == TXTMAX => println!("{cmd}: {name}: AVISO: arquivo com {TXTMAX} bytes ou mais; so os primeiros {TXTMAX} foram lidos"),
+                _ => {}
             }
             n
         };
