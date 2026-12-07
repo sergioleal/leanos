@@ -5,13 +5,13 @@ for ruim, volta sozinho ao kernel antigo. São duas rodadas: **sucesso** e **fal
 é só para acompanhar. Não precisa tirar foto da tela: quem lê os resultados são os arquivos colhidos e o retorno pela Cloudflare.
 
 ## Resumo de 1 passada (janela curta, cerca de 15 a 20 minutos)
-Pacotes: sucesso **#0220**, falha **#0221** (só publicado depois do OK do sucesso). Cabo de rede ligado; cartão com número menor que o pacote.
-1. `update apply verbose` e depois `update install verbose` (reinicia sozinho em tryboot).
-2. Depois do boot, espere cerca de 1 minuto e o `RESULTADO update_hash` na tela. Não digite nada antes.
-3. `update real /dados/testes/update_real marca=real1 conferir verbose` (esperado PARCIAL).
-4. Reinicie uma vez (boot normal) e repita o comando do passo 3 (esperado `RESULTADO update_real OK`).
-5. Desligue com `poweroff`; no PC: `.\scripts\testes-colher.ps1` e `.\scripts\cf-log.ps1 -Pacote 220`.
-A rodada de falha (#0221) é outra janela: ver "Rodada de falha" abaixo. Antes de cada janela confira o `D:\pacote.txt` / `HISTORICO.md`: se o cartão passou de #0219, remonte com números maiores.
+Pacotes: sucesso **#0222** (`marca=real1`), falha **#0223** (`marca=ruim`, só publicado depois do OK do sucesso). Cabo de rede ligado; o cartão tem de ter número **menor** que o publicado (o `update real` só segue se o Worker tiver um pacote mais novo).
+O `update real` é o teste inteiro: ele mesmo baixa, confere, instala e reinicia. **Não rode `update apply` nem `update install` antes** (isso já instala o pacote e o `real` passa a ver "nada mais novo": foi o que deu FALHA 1/2 em 2026-12-07).
+1. `update real /dados/testes/update_real marca=real1 verbose`: baixa, instala e reinicia sozinho em tryboot.
+2. Depois do boot, espere cerca de 1 minuto (o `update` confirma o kernel e instala os arquivos em segundo plano) e rode **o mesmo comando** de novo (esperado PARCIAL).
+3. Reinicie uma vez (boot normal) e rode **o mesmo comando** (esperado `RESULTADO update_real OK`).
+4. Desligue com `poweroff`; no PC: `.\scripts\testes-colher.ps1` e `.\scripts\cf-log.ps1 -Pacote 222`.
+A rodada de falha (#0223) é outra janela: ver "Rodada de falha" abaixo. Antes de cada janela confira o `D:\pacote.txt` / `HISTORICO.md`: se o cartão passou de #0221, remonte com números maiores.
 
 ## Antes de começar
 - O cartão tem um `update`: se for o antigo (#0200, só `instalar`), use `update instalar` no passo 2; o `update` novo (comandos `install` e `real`)
@@ -20,21 +20,16 @@ A rodada de falha (#0221) é outra janela: ver "Rodada de falha" abaixo. Antes d
 - Os dois pacotes de teste estão publicados no Worker, com números **maiores** que o do cartão (o `update` só instala número maior).
   Quem monta e confere é o script `scripts\pkg-teste-real.ps1` (sucesso: `-Marca real1`; falha: `-Marca ruim`); quem publica é o usuário,
   na aba do Terminal dele: `cd <pasta da worktree>; .\scripts\pkg-publish.ps1 -Site`.
-- Números de hoje (cartão em **#0216**, commit `173c891`): sucesso = **#0220** (`marca=real1`, worktree `os-pkgteste`, publicado em 2026-12-07 09:22) e falha = **#0221** (`marca=ruim`, worktree **separada** `os-pkgteste-ruim`, montado e guardado, só publicado depois da rodada de sucesso OK). Os dois saem do mesmo commit `173c891`; só muda a marca do kernel (os binários não são idênticos byte a byte porque o caminho da worktree entra na compilação; o `bin/update` do pacote de falha nunca chega a ser instalado). Se o número do cartão passar de 220, o teste não acha pacote novo: remonte com números maiores (`pkg-teste-real.ps1 -Base <commit do cartão> -Numero <maior>`).
+- Números de hoje (cartão em **#0216**, commit `173c891`): sucesso = **#0222** (`marca=real1`, worktree `os-pkgteste`, publicado em 2026-12-07 09:22) e falha = **#0223** (`marca=ruim`, worktree **separada** `os-pkgteste-ruim`, montado e guardado, só publicado depois da rodada de sucesso OK). Os dois saem do mesmo commit `173c891`; só muda a marca do kernel (os binários não são idênticos byte a byte porque o caminho da worktree entra na compilação; o `bin/update` do pacote de falha nunca chega a ser instalado). Se o número do cartão passar de 220, o teste não acha pacote novo: remonte com números maiores (`pkg-teste-real.ps1 -Base <commit do cartão> -Numero <maior>`).
 - O manifesto publicado pode diferir do guardado em `out\pkg-<marca>-manifest.txt` **só na linha `data`** (o `-Site` reconstrói e reassina o manifesto na hora de publicar; a lista de arquivos e hashes é a mesma). Vale o que está no Worker: confira com `curl` (hash do manifesto baixado).
 - Publique **primeiro o de sucesso**. O da falha só depois de a rodada de sucesso fechar OK (o Worker serve sempre o pacote mais novo).
 
 ## Rodada de sucesso (kernel novo bom)
-Digite no shell do Pi, um comando por vez, esperando cada um terminar (de 3 a 5 minutos por etapa é normal):
-1. `update apply verbose`  
-   Baixa o pacote e confere a assinatura e o SHA-256 de cada arquivo. No fim aparece que o pacote está pronto.
-2. `update install verbose`  
-   Grava o kernel novo no slot B e **reinicia sozinho** em modo de teste (tryboot).
-3. O Pi sobe no kernel novo. Espere cerca de 1 minuto (o `update` confirma o kernel e instala os arquivos em segundo plano) **e espere aparecer `RESULTADO update_hash` na tela**: o plano do pacote roda o `update_hash` (até uns 20 s, sem reinício) no primeiro boot; digitar outro comando antes interrompe esse teste (foi o que aconteceu na colheita de 17:28).
-4. `update real /dados/testes/update_real marca=real1 conferir verbose`  
-   Resultado esperado: **PARCIAL** (o kernel confirmou, falta provar o slot permanente).
-5. Reinicie o Pi **uma vez** (boot normal: desligar e ligar, ou o comando de reinício do shell) e rode **o mesmo comando** de novo.  
-   Resultado esperado: `RESULTADO update_real OK`.
+Um comando só, repetido depois de cada boot (o `update real` guarda o estado em `/dados/update/real-real1.txt`):
+1. `update real /dados/testes/update_real marca=real1 verbose`
+   Baixa o pacote, confere a assinatura e o SHA-256, grava o kernel novo no slot B e **reinicia sozinho** em modo de teste (tryboot).
+2. O Pi sobe no kernel novo. Espere cerca de 1 minuto e **o `RESULTADO update_hash` na tela** (o plano do pacote roda o `update_hash` no primeiro boot; digitar antes interrompe esse teste). Rode **o mesmo comando**: esperado **PARCIAL** (o kernel confirmou, falta provar o slot permanente).
+3. Reinicie o Pi **uma vez** (boot normal) e rode **o mesmo comando** de novo: esperado `RESULTADO update_real OK`.
 
 ## Rodada de falha (kernel novo ruim)
 1. `update real /dados/testes/update_real marca=ruim verbose`  
