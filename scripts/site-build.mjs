@@ -93,7 +93,7 @@ ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 ${body}
 </main>
 <footer><div class="wrap foot">
-  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a></span>
+  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a></span>
   <span><a href="${GH}"><code>github.com/sergioleal/leanos</code></a></span>
 </div></footer>
 ${script}
@@ -125,6 +125,7 @@ function homeSections(L, from) {
 <p class="note">${H.steps.note}</p><p class="cta"><a class="btn" href="${lk(L, from, H.steps.href)}">${H.steps.cta}</a></p></section>
 <section class="hs"><h2 class="verb">${H.inside.h}</h2>
 <div class="grid">${H.inside.cards.map((c) => `<a class="card" href="${lk(L, from, c.href)}"><span class="ey">${c.ey}</span><h3>${c.h}</h3><p>${f(c.p)}</p></a>`).join('')}</div></section>
+<section class="hs"><h2 class="verb">${H.beyond.h}</h2><p>${H.beyond.p}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'beyond-audio/'))}">${H.beyond.cta}</a></p></section>
 <section class="hs final"><h2>${H.open.h}</h2><p>${H.open.p}</p><a class="btn" href="${GH}">${H.open.cta}</a></section>
 <section class="hs"><h2 class="verb">${H.next.h}</h2><ul class="list">${H.next.items.map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
 }
@@ -276,7 +277,7 @@ ${fin}
   }
   casoPage(L);
   // Paginas de apoio
-  for (const k of ['latencia', 'zero', 'aberto', 'docs']) {
+  for (const k of ['latencia', 'zero', 'aberto', 'docs', 'beyond-audio']) {
     const pg = L.pages[k];
     const from = full(L, k + '/');
     const body = `<section class="trailtop"><h1>${pg.title}</h1></section>\n${fx(pg.html, L, from)}`;

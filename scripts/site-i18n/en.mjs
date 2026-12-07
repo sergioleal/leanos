@@ -13,7 +13,7 @@ export default {
     skip: 'Skip to content',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
     nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'Write a plugin', measure: 'Measurements', docs: 'Docs' },
-    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', license: 'Apache License 2.0',
+    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', license: 'Apache License 2.0',
     titleHome: 'InscenityOS: built from scratch, for low latency',
     descHome: 'inscenity is the project; InscenityOS is the system inside it: an own kernel in Rust, written from scratch, that runs directly on the Raspberry Pi 500. The whole of InscenityOS fits on a micro SD card.',
     scope: SCOPE,
@@ -40,6 +40,7 @@ export default {
       { ey: 'Plugins', h: 'LOPS', p: 'Plugins per audio block; NAM Full ~68 µs {m}', href: '@/plugins/' },
       { ey: 'Rig', h: 'Rig', p: 'Plays NAM and IR packages and boots straight into them.', href: '@/musico/' },
       { ey: 'Editor', h: 'PluginBoard', p: 'Edits the rig on Windows; the card runs it.', href: 'DOC:RIG.md' } ] },
+    beyond: { h: 'Beyond Audio', p: 'Professional audio is the first domain of Inscenity OS, not the limit: the principle is the lowest sustainable latency for each workload.', cta: 'Read Beyond Audio' },
     open: { h: 'Open and free', p: 'Code under the Apache License 2.0, on GitHub. Bring your own NAM models and IRs: the project ships none.', cta: 'Open the repository' },
     next: { h: 'What comes next', items: [
       'DSP in stages: gain, NAM and IR, measured at each stage.',
@@ -188,6 +189,35 @@ export default {
     },
   },
   pages: {
+    'beyond-audio': { title: 'Inscenity OS — Beyond Audio', desc: 'A latency-oriented operating system: professional audio is the first domain, not the limit.', html: `
+<h2 class="verb">A latency-oriented operating system</h2>
+<p>Inscenity OS was born with the proposal of rethinking the way computing systems handle time-sensitive applications. Its architecture is oriented to low latency, timing predictability, computational efficiency and direct control of hardware resources.</p>
+<p>Although professional audio processing is its first domain of development and validation, its architectural principles have the potential to be applied in different technology sectors.</p>
+<h2 class="verb">Application areas</h2>
+<ul class="list">
+<li><b>Audio and video</b> — Digital signal processing, real-time effects, audiovisual production, broadcast systems, digital instruments and low-latency interactive experiences.</li>
+<li><b>Robotics</b> — Sensor processing, motion control, actuator coordination and integration of autonomous systems that demand fast, predictable responses.</li>
+<li><b>Industrial automation</b> — Machine control, monitoring of production processes, sensor integration and execution of industrial operations under timing constraints.</li>
+<li><b>Real-time artificial intelligence</b> — Local execution of neural models, continuous data processing and inference with specific latency and predictability requirements.</li>
+<li><b>Telecommunications</b> — Digital signal processing, software-defined radio (SDR), low-latency communication and management of continuous data streams.</li>
+<li><b>Scientific instrumentation and metrology</b> — Acquisition, synchronization and processing of experimental signals, development of precision instruments and monitoring of physical phenomena.</li>
+<li><b>Edge Computing</b> — Processing close to where the data originates, reducing dependence on remote services and enabling faster, more efficient local responses.</li>
+<li><b>Embedded systems</b> — Development of specialized equipment with dedicated computing resources, less dependence on general-purpose operating systems and precise control over its execution.</li>
+<li><b>Medicine and neurotechnology</b> — Processing of physiological signals, real-time monitoring, brain-computer interfaces and development of assistive technologies.</li>
+<li><b>Automotive technology and mobility</b> — Sensor processing, telemetry, embedded systems and applications that depend on computational responses within specific deadlines.</li>
+<li><b>Energy and critical infrastructure</b> — Monitoring of power grids, acquisition of operational data, event detection and processing of signals associated with energy infrastructure.</li>
+<li><b>Haptic interfaces and immersive environments</b> — Tactile feedback systems, virtual reality, augmented reality and interactive experiences in which response time directly influences the user's perception.</li>
+<li><b>Financial markets</b> — Event processing, continuous data analysis and computing systems that are sensitive to latency.</li>
+</ul>
+<h2 class="verb">Latency First</h2>
+<p>The fundamental principle of Inscenity OS is to reach the lowest sustainable latency for each workload, considering at the same time computational efficiency, stability, the quality of the results and the timing requirements of the application.</p>
+<p>Instead of imposing a universal computing configuration, its architecture seeks to adapt processing, scheduling, communication and buffering strategies to the characteristics of each application.</p>
+<h2 class="verb">Audio is the beginning, not the limit</h2>
+<p>Professional audio processing is a particularly demanding environment for developing real-time technologies. Small delays, timing variations and interruptions can directly compromise the user experience.</p>
+<p>The technologies developed and validated in this domain may serve as a foundation for other applications in which every microsecond matters.</p>
+<p>Inscenity OS is being developed with this perspective of expansion. Adoption in specific domains will depend on experimental validation, operational requirements and, where applicable, safety certifications.</p>
+<p class="lead"><b>Inscenity OS. Latency First. Beyond Audio.</b></p>
+` },
     latencia: { title: 'Audio latency', desc: 'InscenityOS audio latency measurements on the Pi 500: what was measured and what has not been yet.', html: `
 <p class="lead">The values below apply to the ${SCOPE}: not external analog latency, and not valid for other interfaces.</p>
 <div class="stats"><div><b>@BEST_MS@</b><span>direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP@BEST_NOTE@ {m}</span></div><div><b>2 × 30 min</b><span>no drops, errors or underruns {m}</span></div><div><b>~68 µs</b><span>NAM A2 Full per 64-sample block, on the Pi 500 {m}</span></div></div>
