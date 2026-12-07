@@ -3133,7 +3133,8 @@ Dados: `docs/resultados_quantum.json`, chave `longos_decomp_rt_0219` (aditiva).
 ## #0219 — 2o boot (boot 1 × boot 2 pareado)
 
 Colheita `20261207-115201` (boot 2), pacote #0219; boot 1 = `20261207-112313`. 1 boot por lado; unidade = boot; nada é decidido pelos critérios do Lab; hipóteses, não vereditos.
-> **Correção de registro (2026-12-07):** a primeira versão deste relatório dizia que os boots usaram cartões diferentes. O usuário afirma que foi o **mesmo cartão microSD**, sem troca; o erro era de registro (informação repassada à sessão do Lab). Mantém-se só o fato objetivo: entre os boots houve sd-wipe + sd-install do #0219 (11:24–11:26), FAT recriada. A hipótese do cartão não é investigada.
+
+> **Correção de registro (2026-12-07, 2ª):** uma correção intermediária disse “mesmo cartão”, por afirmação repassada; **o dado medido manda**: o `dmesg_boot.txt` do boot 1 registra `Cartao SD: cartao de 122070 MiB` e o do boot 2 registra `cartao de 30250 MiB`. **Os dois boots foram em cartões DIFERENTES (fato medido).** Também houve sd-wipe + sd-install do #0219 entre os boots (11:24–11:26, FAT recriada; informado pela Gestora).
 
 ### Conclusão primeiro (medido; causa é hipótese)
 
@@ -3156,7 +3157,7 @@ Intervalo "0.0 s" em namir8 boot 1 = 49 ms entre dois eventos seguidos (40,25 e 
 
 - **H-tempo** (eventos ∝ tempo de execução, ~1,2 por 10 s): sustentaria ≥ 1 evento em 60 s de board leve em todo boot; refutaria 0 eventos em ≥ 60 s de board leve. Boot 1: 4 e 6 eventos; boot 2: 0 e 0. **Como proposição geral (vale em todo boot): refutada pelo boot 2** (0 eventos em 60 s, 2 boards). Sobra: existe um estado do boot (abaixo) que liga e desliga os eventos.
 - **H-nucleo** (os eventos só ocorrem com o app no núcleo 2; no núcleo 3 não): boot 1 = núcleo 2 (início e fim, todos os 10 instantes registrados com núcleo 2), 10 eventos; boot 2 = núcleo 3, 0 eventos. Sustentaria: eventos só com núcleo 2 em ≥ 2 boots em cada núcleo; refutaria: evento com núcleo 3 ou ausência com núcleo 2. **Indício a favor, N = 1 boot por núcleo, confundido com o boot (H-boot): não decide.** Teste: forçar o núcleo do app (afinidade) em ≥ 2 boots por núcleo.
-- **H-boot** (algo do estado do boot, não do núcleo, causa os eventos; a hipótese do cartão **não é investigada**): fato objetivo entre os dois boots, informado pela Gestora e não medido pelo Lab: sd-wipe + sd-install do #0219 (11:24–11:26), FAT recriada; mesmo cartão microSD, sem troca (afirmação do usuário). Nenhuma causa é atribuída. Não separável de H-nucleo com os dados atuais. Refutaria H-boot: eventos no núcleo 2 em boots de estados distintos e ausência no núcleo 3 em ≥ 2 boots.
+- **H-boot** (algo do estado do boot, não do núcleo, causa os eventos): fato **medido**: os boots foram em cartões diferentes (dmesg: 122070 MiB no boot 1, 30250 MiB no boot 2); também sd-wipe + sd-install do #0219 entre eles (informado pela Gestora). Nenhuma causa é atribuída. **Cartão, boot e núcleo estão confundidos**; não separável de H-nucleo com os dados atuais. O 3º boot, no cartão de 128 GB (122070 MiB), é o que começa a separar cartão de boot e núcleo. Refutaria H-boot: eventos no núcleo 2 em boots de estados distintos e ausência no núcleo 3 em ≥ 2 boots.
 - **H-46b** (periodicidade): **sem eventos no boot 2, não há intervalos**; a leitura do boot 1 (≈ 15 s em ir8def, múltiplos de ~8 s em namir8, n = 4 e 6) fica como estava, não decidida. Teste: ≥ 10 min no núcleo que produz eventos.
 
 ### 3. decomp_rt: boot 1 × boot 2 por célula (Δ = boot 2 − boot 1; passos de 10 s; N = 4 por célula e boot)
@@ -3196,6 +3197,6 @@ RT = round trip p50 (mediana dos 4 passos); TI = T10 − T1 (mediana dos traços
 - **H8 (fase do relógio de 125 µs muda entre boots):** este par é compatível (o sinal de ΔRT varia entre células e fica em múltiplos de ~125 µs) mas **não decide**: 2 boots, sem as aberturas de P3. Refutaria: ΔRT estável em sinal e valor nas 24 células em ≥ 2 pares de boots.
 - **Efeito do que o Pi controla:** como ΔTI não acompanha ΔRT, o que mudou entre boots não é o carimbo de software medido (T1..T10). Isso **não** atribui o RN ao Pi nem à interface (limitação do instrumento; ver `docs/RTL_INSTRUMENTO_EXTERNO.md` v3).
 
-Limites: 1 boot por lado, 1 abertura por taxa, passos de 10 s; resolução 125 µs; entre os boots houve sd-wipe + sd-install do #0219 (FAT recriada; mesmo cartão, sem troca), então a diferença **não** é atribuível a nenhum fator isolado.
+Limites: 1 boot por lado, 1 abertura por taxa, passos de 10 s; resolução 125 µs; os boots usaram cartões diferentes (dmesg: 122070 MiB × 30250 MiB) e entre eles houve sd-wipe + sd-install do #0219 (FAT recriada), então a diferença **não** é atribuível a nenhum fator isolado.
 
 Dados: `docs/resultados_quantum.json`, chave `boot2_0219` (aditiva).
