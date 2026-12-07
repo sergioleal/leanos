@@ -845,6 +845,42 @@ def pacote_0217(base, pacote, commit, data):
             "nota": "rig sim em 1 processo, 1 thread, cadeias em serie; interrupcoes N/D (o kernel nao expoe contador); log: 0 gravacoes do rig no /dados durante a medida; so 48 kHz"}
 
 
+def pacote_0218(base, pacote, commit, data):
+    """#0218 (multitaxa_sim): `rig sim` com o fluxo a 48/96/192 kHz; cenarios A (48 nativo), B (96), C (192), D (transporte 192, DSP a 48 pelo reamostrador q2).
+    Por celula (board x bloco): media, p50, p99, p99,9, pior, blocos > 50 % e > 100 % do prazo do item (bloco/taxa), N, prazo, e as linhas do Core
+    (p95, p99,99, violacoes consecutivas, nucleo, log, latencia declarada, dsp). So o medido; razoes e hipoteses ficam no report do Lab.
+    NAO foi medido: round trip no laco real nem latencia do reamostrador (a latencia e a declarada pelo plugin)."""
+    import glob
+    pat = (r"^INFO ([^:\n]+): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, p99,9 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); "
+           r"blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)")
+    celulas = []
+    for f in sorted(glob.glob(f"{base}/multitaxa/sim_*_b*/resultado.txt")):
+        t = io.open(f, encoding="utf-8", errors="replace").read()
+        cfg = re.search(r"^INFO config: N (\d+) blocos de (\d+) amostras, (\d+) Hz, orcamento (\d+) us por bloco", t, re.M)
+        extra = {m[1]: m[2] for m in re.finditer(r"^INFO extra ([^:\n]+): (.*)$", t, re.M)}
+        nuc = {m[1]: m[2].strip() for m in re.finditer(r"^INFO nucleo ([^:\n]+): (.*)$", t, re.M)}
+        lg = {m[1]: m[2].strip() for m in re.finditer(r"^INFO log ([^:\n]+): (.*)$", t, re.M)}
+        lat = {m[1]: m[2].strip() for m in re.finditer(r"^INFO latencia ([^:\n]+): (.*)$", t, re.M)}
+        dsp = {m[1]: m[2].strip() for m in re.finditer(r"^INFO dsp ([^:\n]+): (.*)$", t, re.M)}
+        if not cfg:
+            continue
+        for m in re.finditer(pat, t, re.M):
+            ex = extra.get(m[1], "")
+            g = lambda rx, tp=float: tp(re.search(rx, ex)[1]) if re.search(rx, ex) else None
+            celulas.append({"board": m[1], "cenario": m[1][0].upper(), "taxa_hz": int(cfg[3]), "bloco_amostras": int(cfg[2]), "prazo_us": int(cfg[4]),
+                            "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "p999_us": float(m[5]), "pior_us": float(m[6]),
+                            "blocos_acima_50pct": int(m[8]), "blocos_acima_100pct": int(m[9]), "n_blocos": int(m[10]),
+                            "p95_us": g(r"p95 ([\d.]+)"), "p9999_us": g(r"p99,99 ([\d.]+)"), "violacoes_maior_sequencia": g(r"maior sequencia (\d+)", int),
+                            "violacoes_n_sequencias": g(r"(\d+) sequencias", int), "nucleo": nuc.get(m[1]), "log": lg.get(m[1]),
+                            "latencia_declarada": lat.get(m[1]), "dsp": dsp.get(m[1])})
+    ev = [c for c in celulas if c["pior_us"] >= 40000]
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "multitaxa_rig_sim": celulas, "execucoes_por_celula": 1,
+            "blocos_ge_40ms": {"limiar_us": 40000, "celulas": len(celulas), "com_evento": len(ev),
+                               "tempo_execucao_somado_s_calculado": round(sum(c["n_blocos"] * c["media_us"] for c in celulas) / 1e6, 1)},
+            "nota": "rig sim em 1 processo, 1 thread, cadeias em serie; so custo; round trip e latencia do reamostrador NAO medidos (latencia = declarada); 1 execucao por celula"}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -952,6 +988,9 @@ out = {
     # #0217 (colheita 20261207-101419 em os/out/testes, pacote #0217, commit 6fc1d0e): escala-1, rig sim, 2 execucoes x blocos 6/12/24/48; so 48 kHz.
     # Higiene: sessoes semente e escala com pacote #0217 em quando.txt; decomp/fronteira/blocos etc. da pasta sao restos de pacotes anteriores e NAO entram.
     "escala_0217": pacote_0217("../os/out/testes/20261207-101419", 217, "6fc1d0e", "2026-12-07"),
+    # #0218 (colheita 20261207-102928 em os/out/testes, pacote #0218, commit dc2980b): multitaxa_sim A/B/C/D no rig sim, so custo.
+    # Higiene: sessoes semente e multitaxa com pacote #0218 em quando.txt; as demais pastas sao restos de pacotes anteriores e NAO entram.
+    "multitaxa_0218": pacote_0218("../os/out/testes/20261207-102928", 218, "dc2980b", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

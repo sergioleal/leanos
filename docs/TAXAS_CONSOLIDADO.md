@@ -2987,3 +2987,55 @@ Total: 26 células com evento em 221.7 s de execução somada (calc.) = 1.2 por 
 **H-tempo (nova, formulada depois de ver estes dados; hipótese):** o evento de ~45 ms acontece em função do tempo de execução, não do bloco, do board nem do núcleo. Sustentaria: taxa por 10 s parecida entre blocos, boards e núcleos (razão máx./mín. ≤ 4× onde há ≥ 10 s de execução) e 0 gravações do rig em todas. Refutaria: eventos concentrados num bloco ou board com a mesma duração de execução, ou 0 eventos em ≥ 60 s de um board leve. Teste que decide: um board leve (ir8def b6) por 60 s seguidos (N 200000 blocos), contando blocos ≥ 40 ms e anotando o instante de cada um; com ~1 célula por 10 s seriam esperados ~6 eventos. É pedido ao Player para um pacote próximo; sem os instantes o espaçamento entre eventos não se testa.
 
 Dados: `docs/resultados_quantum.json`, chave `escala_0217` (aditiva).
+
+## #0218 — multitaxa A/B/C/D no rig sim (só custo; 1 execução por célula; 48/96/192 kHz)
+
+Colheita `20261207-102928`, pacote #0218, commit dc2980b. Round trip e latência do reamostrador não foram medidos; hipóteses, não vereditos.
+
+### Resumo (multitaxa) (medido e calculado; causa é hipótese)
+
+- **Multitaxa (custo, 1 microquadro de 125 µs, 1 execução por célula):** ir: p50 A 0.2 → D 1.6 µs, violações 0 → 0; nam+ir: p50 A 7.5 → D 8.9 µs, violações 0 → 0; 8 cadeias: p50 A 87.1 → D 91.8 µs, violações 2978 → 3568; reamostrador sozinho (d_resamp): 1.5 µs a bloco 24 (1.2 % do prazo de 125 µs), 2.9 µs a bloco 48 (1.2 % do prazo de 250 µs) (seção 4). Round trip e latência do reamostrador: não medidos neste pacote.
+- **Blocos ≥ 40 ms:** 3 de 18 células (b6 0, b12 1, b24 0, b48 2), nos blocos b12, b48; log das células com evento: 0 gravacoes do rig no /dados durante a medida (seção 7); 3 células com evento em 16.5 s de execução somada (calc.).
+- **Hipóteses do #0216 (critérios escritos no report #0216):** H-b24 (evento só em b24): refutada (3 células com evento fora de b24); H-f3 (o evento acompanha gravação no /dados): a gravação não é necessária (eventos com 0 gravações do rig; não prova que gravação nunca cause).
+
+### 4. Multitaxa A/B/C/D (só custo)
+
+| cenário | board | item | taxa do fluxo | bloco (amostras do fluxo) | microquadros | prazo µs | execução | média µs | p50 µs | p99 µs | p99,9 µs | pior µs | violações do prazo/N | razão da média contra o A | razão do p50 contra o A | latência |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A | a_ir | ir | 48 kHz | 6 | 1 | 125 | r1 | 1.2 | 0.2 | 18.4 | 18.4 | 19.7 | 0/20000 | — | — | 0 amostras do fluxo (declarada) |
+| A | a_ir | ir | 48 kHz | 12 | 2 | 250 | r1 | 2.4 | 1.5 | 18.5 | 18.6 | 19.8 | 0/20000 | — | — | 0 amostras do fluxo (declarada) |
+| A | a_namir | nam+ir | 48 kHz | 6 | 1 | 125 | r1 | 9.6 | 7.5 | 29.1 | 29.1 | 32.2 | 0/20000 | — | — | 0 amostras do fluxo (declarada) |
+| A | a_namir | nam+ir | 48 kHz | 12 | 2 | 250 | r1 | 15.3 | 12.2 | 36.7 | 51.0 | 51.0 | 0/20000 | — | — | 0 amostras do fluxo (declarada) |
+| A | a_oito | 8 cadeias | 48 kHz | 6 | 1 | 125 | r1 | 117.3 | 87.1 | 502.8 | 547.7 | 606.0 | 2978/20000 | — | — | 0 amostras do fluxo (declarada) |
+| A | a_oito | 8 cadeias | 48 kHz | 12 | 2 | 250 | r1 | 200.9 | 129.6 | 599.4 | 831.2 | 45997.4 | 2959/20000 | — | — | 0 amostras do fluxo (declarada) |
+| B | b_ir | ir | 96 kHz | 12 | 1 | 125 | r1 | 2.5 | 1.6 | 18.7 | 18.8 | 19.0 | 0/20000 | 2.08× | 8.00× | 0 amostras do fluxo (declarada) |
+| B | b_ir | ir | 96 kHz | 24 | 2 | 250 | r1 | 5.0 | 3.1 | 20.4 | 20.4 | 21.7 | 0/20000 | 2.08× | 2.07× | 0 amostras do fluxo (declarada) |
+| C | c_ir | ir | 192 kHz | 24 | 1 | 125 | r1 | 5.3 | 3.6 | 20.6 | 20.6 | 21.8 | 0/20000 | 4.42× | 18.00× | 0 amostras do fluxo (declarada) |
+| C | c_ir | ir | 192 kHz | 48 | 2 | 250 | r1 | 10.5 | 8.6 | 22.5 | 22.6 | 22.8 | 0/20000 | 4.38× | 5.73× | 0 amostras do fluxo (declarada) |
+| D | d_ir | ir | 192 kHz | 24 | 1 | 125 | r1 | 2.7 | 1.6 | 19.9 | 19.9 | 20.2 | 0/20000 | 2.25× | 8.00× | 17 amostras do fluxo (declarada) |
+| D | d_ir | ir | 192 kHz | 48 | 2 | 250 | r1 | 5.2 | 4.3 | 21.5 | 21.5 | 22.8 | 0/20000 | 2.17× | 2.87× | 17 amostras do fluxo (declarada) |
+| D | d_namir | nam+ir | 192 kHz | 24 | 1 | 125 | r1 | 11.0 | 8.9 | 30.5 | 30.5 | 32.3 | 0/20000 | 1.15× | 1.19× | 17 amostras do fluxo (declarada) |
+| D | d_namir | nam+ir | 192 kHz | 48 | 2 | 250 | r1 | 52.2 | 15.3 | 39.8 | 54.0 | 45206.3 | 15/20000 | 3.41× | 1.25× | 17 amostras do fluxo (declarada) |
+| D | d_oito | 8 cadeias | 192 kHz | 24 | 1 | 125 | r1 | 120.5 | 91.8 | 506.6 | 551.1 | 596.2 | 3568/20000 | 1.03× | 1.05× | 17 amostras do fluxo (declarada) |
+| D | d_oito | 8 cadeias | 192 kHz | 48 | 2 | 250 | r1 | 257.6 | 137.2 | 581.8 | 45434.8 | 46028.7 | 2903/20000 | 1.28× | 1.06× | 17 amostras do fluxo (declarada) |
+| D | d_resamp | resamp | 192 kHz | 24 | 1 | 125 | r1 | 1.5 | 1.5 | 1.6 | 1.6 | 3.1 | 0/20000 | N/D | N/D | 17 amostras do fluxo (declarada) |
+| D | d_resamp | resamp | 192 kHz | 48 | 2 | 250 | r1 | 2.9 | 2.9 | 2.9 | 3.0 | 4.1 | 0/20000 | N/D | N/D | 17 amostras do fluxo (declarada) |
+
+Razão contra o A = mesmo item e mesmos microquadros (prazo igual: 125 µs em 1, 250 µs em 2). A média sofre com blocos de ~45 ms (ver seção 7): a razão do p50 não. **Não medidos neste pacote:** o round trip no laço real e a latência do reamostrador (a latência acima é a *declarada* pelo plugin, em amostras do fluxo; o round trip é o pacote `multitaxa real`, seguinte). O prazo é o do próprio item (bloco ÷ taxa): em 2 microquadros é 250 µs, não 125 µs; violação contada contra 125 µs em 2 microquadros: N/D.
+
+**H-mt2 (o D custa o mesmo que o A mais o reamostrador; hipótese pré-registrada em `os-nam/docs/MULTITAXA.md` §10.3).** Sustenta: D − A ≤ 10 µs no p50 e D sem mais violações do prazo que o A. Refuta: D − A > 10 µs, ou mais violações no D. Decisão exige ≥ 2 execuções; aqui há 1.
+
+| microquadros | item | execução | p50 A µs | p50 D µs | D − A µs | violações A | violações D | critério (literal) |
+|---|---|---|---|---|---|---|---|---|
+| 1 µq | ir | r1 | 0.2 | 1.6 | +1.4 | 0 | 0 | satisfaz o critério |
+| 1 µq | nam+ir | r1 | 7.5 | 8.9 | +1.4 | 0 | 0 | satisfaz o critério |
+| 1 µq | 8 cadeias | r1 | 87.1 | 91.8 | +4.7 | 2978 | 3568 | viola o critério (D tem mais violações) |
+| 2 µq | ir | r1 | 1.5 | 4.3 | +2.8 | 0 | 0 | satisfaz o critério |
+| 2 µq | nam+ir | r1 | 12.2 | 15.3 | +3.1 | 0 | 15 | viola o critério (D tem mais violações) |
+| 2 µq | 8 cadeias | r1 | 129.6 | 137.2 | +7.6 | 2959 | 2903 | satisfaz o critério |
+
+Status: inconclusivo (1 execução; o critério exige ≥ 2). O que o custo **não** decide: H-mt0 (ganho de round trip do modelo aditivo), H-mt1 (atraso do reamostrador no Pi) e H-mt3 (sem bufferização adicional): as três pedem o round trip no laço real (`multitaxa real`).
+
+**Hipótese de desacoplar taxa de transporte e taxa de processamento (D: transporte 192 kHz, DSP 48 kHz).** O custo mostra só o que o D acrescenta ao A: o reamostrador sozinho (`d_resamp`) e a diferença D − A acima; não mostra o atraso (a latência acima é a declarada, não medida), o jitter do laço nem o efeito no round trip. Sustenta, do lado do custo: D − A pequeno frente ao prazo. Refutaria, do lado do custo: D − A acima de 10 µs no p50 ou mais violações no D que no A em ≥ 2 execuções. Teste que decide a hipótese: `multitaxa real` com ≥ 2 execuções, comparando o round trip do D com o do A e o do C.
+
+Dados: `docs/resultados_quantum.json`, chave `multitaxa_0218` (aditiva).
