@@ -6,6 +6,9 @@
 //!   norma L2 = 1; convolver nao uniforme);
 //! - parametro 1 `level` (dB): no modo 0 e o ganho da saida (0 dB = sem multiplicar); no modo 1 e
 //!   "quanto de sala sobre o som seco";
+//! - parametro 2 `fase` (inteiro, 0..64; padrao 0 = como sempre): so no `Hib` (blocos 6/12/24/48), adianta o calendario das particoes da
+//!   cauda em `fase` x 16 amostras (passa zeros pelo convolver ao montar e no reset; a saida nao muda, e LTI). Serve para DEFASAR os
+//!   picos de convolucao entre instancias (H2 do usuario, #0215: as violacoes de 8 IRs vem da coincidencia das particoes alinhadas?).
 //! - bloco escolhido na criacao (16, 32, 64 ou 128 amostras; sem `FLAG_BLOCK_IS_ARG` desde 2026-12-06: n variavel so no `Hib`). Com 64 a caixa usa o convolver
 //!   uniforme (resultado identico ao do codigo antigo); com os outros tamanhos, caixa e sala usam o nao uniforme
 //!   (cabeca de 16 blocos, etapas de 4 e 16 blocos), que tem latencia zero em qualquer bloco. Sem IR a saida e o
@@ -21,9 +24,10 @@ use alloc::vec::Vec;
 use lops::{AssetDesc, AssetError, ParamDesc, Plugin, PluginDesc};
 use nam::{Convolver, Ir, LongConvolver};
 
-static PARAMS: [ParamDesc; 2] = [
+static PARAMS: [ParamDesc; 3] = [
     ParamDesc::new(c"mode", c"", 0.0, 1.0, 0.0).stepped(),
     ParamDesc::new(c"level", c"dB", -60.0, 24.0, 0.0),
+    ParamDesc::new(c"fase", c"", 0.0, 64.0, 0.0).stepped(),
 ];
 static ASSETS: [AssetDesc; 1] = [AssetDesc::new(c"ir", c"nbi")];
 static DESC: PluginDesc = PluginDesc::new(c"com.leanos.ir", c"Convolucao de IR", c"LeanOS", c"MIT", 2, &PARAMS, &ASSETS, 0, 0);
@@ -114,11 +118,27 @@ pub struct IrPlugin {
     ir: Vec<f32>,
     conv: Conv,
     wet: Vec<f32>,
+    /// `fase` em blocos de 16 amostras (so `Hib`)
+    fase: usize,
 }
 
 impl IrPlugin {
+    /// `fase`: passa `fase` x 16 zeros pelo `Hib` (adianta o calendario das particoes; saida inalterada).
+    fn defasa(&mut self) {
+        if let Conv::Hib(h) = &mut self.conv {
+            let z = [0.0f32; HIB_B];
+            let mut o = [0.0f32; HIB_B];
+            for _ in 0..self.fase {
+                h.process(&z, &mut o);
+            }
+        }
+    }
     /// (Re)constroi o convolver a partir da IR guardada e do modo atual.
     fn rebuild(&mut self) {
+        self.rebuild0();
+        self.defasa();
+    }
+    fn rebuild0(&mut self) {
         if self.ir.is_empty() {
             self.conv = Conv::None;
             return;
@@ -155,6 +175,7 @@ impl Plugin for IrPlugin {
             ir: Vec::new(),
             conv: Conv::None,
             wet: alloc::vec![0.0; max_block as usize],
+            fase: 0,
         }
     }
 
@@ -176,12 +197,23 @@ impl Plugin for IrPlugin {
                 self.level_db = value;
                 self.level = nam::fx::db_to_lin(value);
             }
+            2 => {
+                let f = (value.max(0.0) as usize).min(64);
+                if f != self.fase {
+                    self.fase = f;
+                    self.rebuild();
+                }
+            }
             _ => {}
         }
     }
 
     fn param(&self, index: u32) -> f32 {
-        if index == 0 { self.mode } else { self.level_db }
+        match index {
+            0 => self.mode,
+            1 => self.level_db,
+            _ => self.fase as f32,
+        }
     }
 
     fn load_asset(&mut self, index: u32, data: &[u8]) -> Result<(), AssetError> {
@@ -204,6 +236,7 @@ impl Plugin for IrPlugin {
             Conv::Hib(h) => h.reset(),
             Conv::None => {}
         }
+        self.defasa();
     }
 
     fn process(&mut self, input: &[f32], output: &mut [f32]) {

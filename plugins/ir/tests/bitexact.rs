@@ -337,3 +337,31 @@ fn usb_aligned_blocks_match_direct_convolution() {
         assert_eq!(bits(&oa), bits(&ob), "max_block {max}: n variavel por chamada muda a saida");
     }
 }
+
+/// `fase` (H2 do #0215): adianta o calendario das particoes da cauda do `Hib`, mas a saida e a MESMA convolucao (so a ordem das somas
+/// em ponto flutuante muda): igual a fase 0 dentro de 1e-4 do pico, em bloco 6/12/24/48, inclusive depois do reset.
+#[test]
+fn fase_nao_muda_a_saida() {
+    let (bytes, _) = nbi(1115, 48000);
+    let m = unsafe { Module::from_table(&TABLE) }.unwrap();
+    assert_eq!(m.desc.params[2].name, "fase");
+    for blk in [6usize, 12, 24, 48] {
+        let x = guitar(blk * 2000);
+        let mut saidas = Vec::new();
+        for fase in [0.0f32, 5.0, 14.0, 64.0] {
+            let mut p = m.instance(&HOST, 48000.0, blk as u32).unwrap();
+            p.set_param(2, fase).unwrap();
+            p.load_asset(0, &bytes).unwrap();
+            let mut y = vec![0.0f32; x.len()];
+            for (i, o) in x.chunks(blk).zip(y.chunks_mut(blk)) {
+                p.process(i, o).unwrap();
+            }
+            saidas.push(y);
+        }
+        let pico = saidas[0].iter().fold(0f32, |a, v| a.max(v.abs()));
+        for (k, y) in saidas.iter().enumerate().skip(1) {
+            let d = y.iter().zip(&saidas[0]).fold(0f32, |a, (u, v)| a.max((u - v).abs()));
+            assert!(d <= 1e-4 * pico, "bloco {blk}, fase #{k}: diferenca {d} (pico {pico})");
+        }
+    }
+}

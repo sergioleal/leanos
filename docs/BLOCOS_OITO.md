@@ -113,3 +113,33 @@ Conclusão: com carga de 62,5 µs/mf, o menor bloco em que as 8 cadeias ficaram 
   - Sustenta: no #0213 houve um com D0 e outro com D8.
   - Refutaria: travamentos só com D6/D8.
   - Teste: "chamadas travadas" e as pastas com `vivo_travou`.
+
+## decomp: o D8 decomposto nos componentes (proposta do usuário, gestora 2026-12-06 20:25; sessão `decomp`, no mesmo plano)
+
+Objetivo: achar a origem do sobrecusto do D8 antes de promover um bloco maior como referência.
+
+- **Método:** igual ao do #0213. `rig sim` (só CPU, um núcleo, sequencial), 48 kHz, blocos 6, 12, 24 e 48, N 20000. Mesmo modelo NAM (mesa.nbn, Full) e mesma IR (`/mesa412.nbi`, 1115 taps, ou `/rig/ir/cab.nbi`).
+- **Boards** (`testes/decomp/pk/rig.txt`):
+  - `lops1` (gate + eq + delay), `lops8a` (8× gate + eq) e `lops8b` (8× delay). O board aceita até 16 estágios, então o 8× LOPS é a SOMA de `lops8a` com `lops8b`;
+  - `octave1`, só 1×: o validador do pacote estima 648 µs de pior bloco por octave e recusa 8× no mesmo board;
+  - `tuner1`/`tuner8`;
+  - `nam1`/`nam8`, `ir1`/`ir8`;
+  - `ir8def`: 8 IRs com `fase` 0, 5, 10, 15, 4, 9, 14, 3, em blocos de 16. Os calendários das partições ficam defasados (o ciclo de 4 blocos e o de 16 são cobertos);
+  - `namir1`/`namir8`: o D3/D8 do #0213, repetido no MESMO boot, para comparar com nam8 + ir8 sem misturar boots.
+- **Por cenário (análise da colheita):** custo médio por amostra (média ÷ bloco), p50, p99, p99,9, pior bloco, blocos acima de 50% e de 100% do prazo, razão 8×/1× e latência declarada (`INFO latencia <board>`).
+- **Novo no plugin IR:** parâmetro `fase`, registrado também no validador `rigpkg` (padrão 0, igual ao de antes). Ao montar e no reset, passa `fase` × 16 zeros pelo `Hib`; a saída é a mesma. Teste do PC: `fase_nao_muda_a_saida`, com diferença ≤ 1e-4 do pico nos blocos 6/12/24/48.
+
+### Hipóteses do usuário (pré-registro)
+
+- **H1: o NAM ganha eficiência com bloco maior** (vetorização e custo fixo por chamada).
+  - Sustenta: no #0213, D3 rig sim com média de 9,5 µs em b6 (1,58 µs/amostra) e 60,3 µs em b48 (1,26 µs/amostra).
+  - Refutaria: `nam1` e `nam8` com custo por amostra igual (±5%) entre b6 e b48.
+  - Teste: média ÷ bloco do `nam1`/`nam8` nos 4 blocos.
+- **H2: as violações das 8 IRs vêm da coincidência temporal dos picos de convolução** (partições alinhadas nas 8 instâncias).
+  - Sustenta: a cauda processa um bloco de 16 a cada 16 amostras, no mesmo instante em todas as instâncias.
+  - Refutaria: `ir8def` com pior bloco e p99,9 iguais aos do `ir8` (±10%).
+  - Teste: `ir8` contra `ir8def`, no p99,9, no pior bloco e nos blocos acima de 100%, por bloco.
+- **H3: NAM e IR isolados vão bem e juntos disputam cache e memória.**
+  - Sustenta: a média do D8 em b6 (118,2 µs) está perto de 8 × 14,8 µs.
+  - Refutaria: `namir8` com média ≤ (`nam8` + `ir8`) × 1,05 e pior bloco perto da soma.
+  - Teste: `namir8` contra `nam8` + `ir8` (média, p99,9 e pior) no mesmo boot, por bloco.

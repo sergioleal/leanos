@@ -1,0 +1,117 @@
+lops-rig 1
+name "decomposicao do D8"
+sample_rate 48000
+block 64
+
+# Decomposicao do D8 (proposta do usuario, gestora 2026-12-06 20:25): cada componente 1x e 8x na mesma chamada, no rig sim (so CPU,
+# mesmo nucleo e mesmo metodo do #0213), mesmos modelo NAM (mesa.nbn, Full) e IR (a mesma do blocos). Um board por cenario:
+#   lops1 gate+eq+delay e lops8a (8x gate+eq) + lops8b (8x delay): o board aceita ate 16 estagios, entao o 8x LOPS e a SOMA dos
+#   dois | octave1 (so 1x: o validador do pacote estima 648 us de pior por octave e recusa 8x no board) | tuner1/tuner8 | nam1/nam8 | ir1/ir8 | ir8def (8 IRs com `fase` 0,5,10,15,4,9,14,3
+#   blocos de 16: calendarios das particoes defasados, H2) | namir1/namir8 (o D3/D8 do #0213 repetido no MESMO boot, para H3).
+board "lops1"
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.delay
+end
+board "lops8a"
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+end
+board "lops8b"
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+  plugin com.leanos.delay
+end
+board "octave1"
+  plugin com.leanos.octave shift=-12 dry=0 wet=0
+end
+board "tuner1"
+  plugin com.leanos.tuner on=1
+end
+board "tuner8"
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+  plugin com.leanos.tuner on=1
+end
+board "nam1"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "nam8"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end
+board "ir1"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
+board "ir8"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
+board "ir8def"
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=0
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=5
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=10
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=15
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=4
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=9
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=14
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=3
+end
+board "namir1"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
+board "namir8"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

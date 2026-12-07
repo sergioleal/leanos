@@ -228,7 +228,7 @@ pub struct KnownPlugin {
 /// Os plugins LOPS que existem hoje (o PluginBoard em modo LeanOS so oferece estes).
 pub const KNOWN: &[KnownPlugin] = &[
     KnownPlugin { id: "com.leanos.nam", assets: &[("model", "nbn")], params: &[("size", 0.0, 1.0, 1.0)], cost_us: 68.0 },
-    KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0)], cost_us: 10.0 },
+    KnownPlugin { id: "com.leanos.ir", assets: &[("ir", "nbi")], params: &[("mode", 0.0, 1.0, 0.0), ("level", -60.0, 24.0, 0.0), ("fase", 0.0, 64.0, 0.0)], cost_us: 10.0 },
     // gate e eq: o mesmo codigo dos estagios internos do rig, agora como modulos .plg (plugins/gate, plugins/eq).
     // gate, eq, octave e delay: cost_us = PIOR bloco medido no Pi (#0201, N=6000, bloco 64, 48 kHz; docs/medicao-pi): gate 0,8 us, 1 eq 0,8 us, delay 6,5 us, octave 648 us (media 11-21 us, p99 646,7 us: a busca do SOLA vem em rajadas). Pior e nao media porque o limite do board e de prazo (soma na cadeia).
     KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 0.8 },
