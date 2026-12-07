@@ -10,7 +10,7 @@ Pacotes: sucesso **#0220**, falha **#0221** (só publicado depois do OK do suces
 2. Depois do boot, espere cerca de 1 minuto e o `RESULTADO update_hash` na tela. Não digite nada antes.
 3. `update real /dados/testes/update_real marca=real1 conferir verbose` (esperado PARCIAL).
 4. Reinicie uma vez (boot normal) e repita o comando do passo 3 (esperado `RESULTADO update_real OK`).
-5. Desligue com `poweroff`; no PC: `.\scripts	estes-colher.ps1` e `.\scripts\cf-log.ps1 -Pacote 220`.
+5. Desligue com `poweroff`; no PC: `.\scripts\testes-colher.ps1` e `.\scripts\cf-log.ps1 -Pacote 220`.
 A rodada de falha (#0221) é outra janela: ver "Rodada de falha" abaixo. Antes de cada janela confira o `D:\pacote.txt` / `HISTORICO.md`: se o cartão passou de #0219, remonte com números maiores.
 
 ## Antes de começar
