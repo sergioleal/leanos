@@ -3129,3 +3129,71 @@ Ajuste calculado fora = a + N · (1e6 / taxa) por mínimos quadrados sobre as 3 
 - **Teste que decide:** ≥ 5 aberturas e ≥ 2 boots por taxa, e um segundo caminho de transporte para separar conversor de pacote.
 
 Dados: `docs/resultados_quantum.json`, chave `longos_decomp_rt_0219` (aditiva).
+
+## #0219 — 2o boot (boot 1 × boot 2 pareado)
+
+Colheita `20261207-115201` (boot 2), pacote #0219; boot 1 = `20261207-112313`. 1 boot por lado; unidade = boot; nada é decidido pelos critérios do Lab; hipóteses, não vereditos.
+### Conclusão primeiro (medido; causa é hipótese)
+
+- **Longos (60 s, 48 kHz, bloco 6):** blocos ≥ 40 ms no boot 1: ir8def 4, namir8 6; no boot 2: ir8def 0, namir8 0 (0,67 e 1,00 por 10 s contra 0,00 e 0,00 por 10 s). **H-tempo não reproduziu** entre boots. Núcleo no boot 1 = 2 (início e fim), no boot 2 = 3. Com 1 execução por board e por boot, N = 2 boots: **nada se decide**.
+- **decomp_rt (cadeia vazia, guarda 0 e 250 µs, 48/96/192 kHz, 24 células, 4 passos de 10 s por célula e boot):** ΔRT = boot 2 − boot 1 vai de -250 a +249 µs (mediana +1 µs); |ΔRT| ≥ 125 µs (um microquadro) em 10 de 24 células. ΔTI (medido, T10 − T1) de -0 a +62 µs; ΔRN (calculado) de -250 a +186 µs.
+- **Pelos critérios do Lab (unidade = boot; exigem ≥ 5 aberturas × ≥ 2 boots): todas as hipóteses de decomposição ficam inconclusivas com 1 boot por lado.** O que dá para dizer é descritivo: os patamares de 125 µs do RT mudaram entre boots (H8, fase).
+
+### 1. Longos por boot (medido)
+
+| board | boot | tempo s | blocos | eventos ≥ 40 ms | eventos por 10 s (calc.) | pior ms | intervalos s (calc.) | núcleo ini/fim | custo médio µs | custo p99 µs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ir8def | boot 1 | 60 | 5820133 | 4 | 0.67 | 45.20 | 16.1 / 15.1 / 15.1 | 2/2 | 10.2 | 32.4 |
+| ir8def | boot 2 | 60 | 5839112 | 0 | 0.00 | 0.03 | N/D | 3/3 | 10.3 | 32.5 |
+| namir8 | boot 1 | 60 | 504249 | 6 | 1.00 | 45.85 | 7.0 / 16.1 / 8.0 / 0.0 / 7.0 | 2/2 | 118.0 | 500.4 |
+| namir8 | boot 2 | 60 | 508753 | 0 | 0.00 | 0.71 | N/D | 3/3 | 117.9 | 500.3 |
+
+Intervalo "0.0 s" em namir8 boot 1 = 49 ms entre dois eventos seguidos (40,25 e 45,85 ms). Custo por bloco medido em 20000 blocos por board (`custo`), cada boot: o custo do cálculo **não mudou** entre boots (médias e p99 dentro de 0,1 µs entre boots, em ambas as boards); só os eventos ≥ 40 ms sumiram.
+
+### 2. Hipóteses de longos (hipótese ≠ conclusão)
+
+- **H-tempo** (eventos ∝ tempo de execução, ~1,2 por 10 s): sustentaria ≥ 1 evento em 60 s de board leve em todo boot; refutaria 0 eventos em ≥ 60 s de board leve. Boot 1: 4 e 6 eventos; boot 2: 0 e 0. **Como proposição geral (vale em todo boot): refutada pelo boot 2** (0 eventos em 60 s, 2 boards). Sobra: existe um estado do boot (abaixo) que liga e desliga os eventos.
+- **H-nucleo** (os eventos só ocorrem com o app no núcleo 2; no núcleo 3 não): boot 1 = núcleo 2 (início e fim, todos os 10 instantes registrados com núcleo 2), 10 eventos; boot 2 = núcleo 3, 0 eventos. Sustentaria: eventos só com núcleo 2 em ≥ 2 boots em cada núcleo; refutaria: evento com núcleo 3 ou ausência com núcleo 2. **Indício a favor, N = 1 boot por núcleo, confundido com o boot (H-boot): não decide.** Teste: forçar o núcleo do app (afinidade) em ≥ 2 boots por núcleo.
+- **H-boot** (algo do estado do boot, não do núcleo, causa os eventos, por exemplo outro cartão ou o que roda no núcleo 2): os dois boots também diferem em cartão (boot 1 em outro cartão, boot 2 com cartão zerado e #0219 regravado). Não separável de H-nucleo com os dados atuais. Refutaria H-boot: eventos no núcleo 2 em boots de estados distintos e ausência no núcleo 3 em ≥ 2 boots.
+- **H-46b** (periodicidade): **sem eventos no boot 2, não há intervalos**; a leitura do boot 1 (≈ 15 s em ir8def, múltiplos de ~8 s em namir8, n = 4 e 6) fica como estava, não decidida. Teste: ≥ 10 min no núcleo que produz eventos.
+
+### 3. decomp_rt: boot 1 × boot 2 por célula (Δ = boot 2 − boot 1; passos de 10 s; N = 4 por célula e boot)
+
+| guarda | taxa | bloco (am.) | modo | RT b1 µs | RT b2 µs | ΔRT µs | TI b1 µs | TI b2 µs | ΔTI µs | RN b1 µs | RN b2 µs | ΔRN µs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 µs | 48 kHz | 6 | S1 | 1625 | 1750 | +125 | 252 | 252 | 0 | 1373 | 1498 | +125 |
+| 0 µs | 48 kHz | 6 | S2 | 1624 | 1749 | +125 | 127 | 127 | 0 | 1497 | 1622 | +125 |
+| 0 µs | 48 kHz | 12 | S1 | 1874 | 1875 | +1 | 377 | 377 | 0 | 1497 | 1498 | +1 |
+| 0 µs | 48 kHz | 12 | S2 | 1625 | 1749 | +124 | 127 | 127 | 0 | 1498 | 1622 | +124 |
+| 0 µs | 96 kHz | 12 | S1 | 1500 | 1500 | 0 | 252 | 252 | 0 | 1248 | 1248 | 0 |
+| 0 µs | 96 kHz | 12 | S2 | 1499 | 1375 | -124 | 127 | 127 | 0 | 1372 | 1248 | -124 |
+| 0 µs | 96 kHz | 24 | S1 | 1625 | 1625 | 0 | 377 | 377 | 0 | 1248 | 1248 | 0 |
+| 0 µs | 96 kHz | 24 | S2 | 1375 | 1375 | 0 | 127 | 127 | 0 | 1248 | 1248 | 0 |
+| 0 µs | 192 kHz | 24 | S1 | 1624 | 1437 | -187 | 252 | 252 | 0 | 1372 | 1185 | -187 |
+| 0 µs | 192 kHz | 24 | S2 | 1500 | 1375 | -125 | 127 | 190 | +62 | 1373 | 1186 | -188 |
+| 0 µs | 192 kHz | 48 | S1 | 1500 | 1626 | +126 | 377 | 377 | 0 | 1122 | 1248 | +126 |
+| 0 µs | 192 kHz | 48 | S2 | 1313 | 1562 | +249 | 190 | 252 | +62 | 1124 | 1310 | +186 |
+| 250 µs | 48 kHz | 6 | S1 | 2124 | 1875 | -249 | 502 | 502 | 0 | 1622 | 1373 | -249 |
+| 250 µs | 48 kHz | 6 | S2 | 2000 | 1750 | -250 | 378 | 377 | 0 | 1622 | 1373 | -250 |
+| 250 µs | 48 kHz | 12 | S1 | 2370 | 2125 | -246 | 627 | 627 | 0 | 1744 | 1498 | -246 |
+| 250 µs | 48 kHz | 12 | S2 | 2124 | 1999 | -126 | 377 | 377 | 0 | 1748 | 1622 | -126 |
+| 250 µs | 96 kHz | 12 | S1 | 1875 | 1938 | +62 | 502 | 502 | 0 | 1373 | 1436 | +62 |
+| 250 µs | 96 kHz | 12 | S2 | 1750 | 1874 | +124 | 377 | 377 | 0 | 1373 | 1498 | +124 |
+| 250 µs | 96 kHz | 24 | S1 | 2124 | 2062 | -62 | 627 | 627 | 0 | 1498 | 1435 | -62 |
+| 250 µs | 96 kHz | 24 | S2 | 1875 | 1874 | 0 | 377 | 377 | 0 | 1498 | 1498 | 0 |
+| 250 µs | 192 kHz | 24 | S1 | 1750 | 1874 | +124 | 502 | 502 | 0 | 1248 | 1372 | +124 |
+| 250 µs | 192 kHz | 24 | S2 | 1688 | 1750 | +62 | 440 | 502 | +62 | 1248 | 1248 | 0 |
+| 250 µs | 192 kHz | 48 | S1 | 1938 | 2000 | +62 | 627 | 628 | 0 | 1310 | 1372 | +62 |
+| 250 µs | 192 kHz | 48 | S2 | 1750 | 1812 | +62 | 377 | 377 | 0 | 1373 | 1435 | +62 |
+
+RT = round trip p50 (mediana dos 4 passos); TI = T10 − T1 (mediana dos traços; **medido**); RN = RT − TI (**calculado**, resíduo não localizado; quantizado em 125 µs). Cada boot é uma unidade; a variação entre passos dentro de um boot está em `report` do #0219 (colunas min–máx).
+
+### 4. Leitura (hipótese)
+
+- **Descritivo:** em S1, ΔRT por célula vai de -249 a +126 µs; ΔTI é pequeno (-0 a +62 µs), logo a mudança entre boots aparece no RN (calculado), não no trecho instrumentado.
+- **H8 (fase do relógio de 125 µs muda entre boots):** este par é compatível (o sinal de ΔRT varia entre células e fica em múltiplos de ~125 µs) mas **não decide**: 2 boots, sem as aberturas de P3. Refutaria: ΔRT estável em sinal e valor nas 24 células em ≥ 2 pares de boots.
+- **Efeito do que o Pi controla:** como ΔTI não acompanha ΔRT, o que mudou entre boots não é o carimbo de software medido (T1..T10). Isso **não** atribui o RN ao Pi nem à interface (limitação do instrumento; ver `docs/RTL_INSTRUMENTO_EXTERNO.md` v3).
+
+Limites: 1 boot por lado, 1 abertura por taxa, passos de 10 s; resolução 125 µs; os boots diferem também no cartão (boot 1 outro cartão, boot 2 cartão zerado), então a diferença **não** é atribuível a nenhum fator isolado.
+
+Dados: `docs/resultados_quantum.json`, chave `boot2_0219` (aditiva).

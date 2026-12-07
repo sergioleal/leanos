@@ -1042,6 +1042,9 @@ out = {
     # #0219 (colheita 20261207-112313 em os/out/testes, pacote #0219, commit bc118a3): longos (ir8def e namir8 b6, 60 s datados) e decomp_rt (T1..T10, 48/96/192 kHz).
     # Higiene: sessoes semente, longos e decomp_rt com pacote #0219 em quando.txt; as demais pastas sao restos e NAO entram.
     "longos_decomp_rt_0219": pacote_0219("../os/out/testes/20261207-112313", 219, "bc118a3", "2026-12-07"),
+    # #0219, 2o BOOT (colheita 20261207-115201 em os/out/testes, mesmo pacote #0219 gravado em cartao zerado; commit herdado do boot 1, nao reverificado): mesmas sessoes, 1 boot por chave.
+    # Higiene: sessoes semente, longos e decomp_rt com pacote #0219 em quando.txt; 1 boot nao decide nada (unidade = boot).
+    "boot2_0219": pacote_0219("../os/out/testes/20261207-115201", 219, "bc118a3", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
