@@ -12,8 +12,8 @@
 #   -Provar          prova SHA-256 datada x origem tambem com -Tudo (o padrao com -Tudo confere so nomes e tamanhos)
 #   -Threads N       processos do robocopy (padrao 16)
 #
-# O pacote atual = sessoes cujo quando.txt tem 'pacote #N' (mais as citadas em 'sessoes:' de colheita.txt, mais -Sempre), com a pasta
-# <sessao>_hist de cada uma, e todos os arquivos soltos de \testes (colheita.txt, resumo.txt, boots.txt...). Sem pacote identificavel
+# O pacote atual = sessoes cujo quando.txt tem 'pacote #N' (mais as citadas em 'sessoes:' de colheita.txt, as da linha 'plano:' do resumo.txt
+# do mesmo pacote, mais -Sempre), com as pastas <sessao>_hist e <sessao>_b<N> (por boot) de cada uma, e todos os arquivos soltos de \testes (colheita.txt, resumo.txt, boots.txt...). Sem pacote identificavel
 # (colheita.txt sem 'pacote #'), colhe tudo, com aviso. Ao final mostra os segundos de cada fase.
 # Sai com codigo 1 (e uma mensagem clara) se o volume DADOS ou a pasta \testes nao existirem.
 param(
@@ -97,10 +97,21 @@ if (-not $Tudo) {
             $q = Join-Path $d.FullName 'quando.txt'
             if ((Test-Path -LiteralPath $q) -and ([IO.File]::ReadAllText($q, $utf8) -match $re)) { [void]$nomes.Add($d.Name) }
         }
-        # <sessao>_hist acompanha a sessao (ex.: fronteira_hist\p0216\degraus.csv); '.ant' e pasta de rodada antiga: so com -Tudo
+        # as sessoes da linha 'plano:' do resumo.txt do mesmo pacote (ex.: 'plano: semente limite=60 rtl_decomp limite=6000' -> semente, rtl_decomp),
+        # mesmo sem quando.txt proprio (sessao que falhou cedo)
+        $rs = [IO.Path]::Combine($fonte, 'resumo.txt')
+        if (Test-Path -LiteralPath $rs) {
+            $linhasRs = [IO.File]::ReadAllLines($rs, $utf8)
+            if (@($linhasRs | Where-Object { $_ -match $re }).Count -gt 0) {
+                $lp = $linhasRs | Where-Object { $_ -like 'plano:*' } | Select-Object -First 1
+                if ($lp) { foreach ($n in (($lp -replace '^plano:\s*', '') -split '\s+' | Where-Object { $_ -and $_ -notlike '*=*' })) { [void]$nomes.Add($n) } }
+            }
+        }
+        # <sessao>_hist e <sessao>_b<N> (pastas por boot, ex.: rtl_decomp_b1, rtl_decomp_b2) acompanham a sessao do plano
+        # (ex.: fronteira_hist\p0216\degraus.csv); '.ant' e pasta de rodada antiga: so com -Tudo
         foreach ($d in $todas) {
-            $base = $d.Name -replace '_hist$', ''
-            if (-not ($nomes.Contains($d.Name) -or ($d.Name -like '*_hist' -and $nomes.Contains($base)))) { $excluir += $d.FullName }
+            $base = $d.Name -replace '_hist$', '' -replace '_b\d+$', ''
+            if (-not ($nomes.Contains($d.Name) -or (($d.Name -like '*_hist' -or $d.Name -match '_b\d+$') -and $nomes.Contains($base)))) { $excluir += $d.FullName }
         }
     }
 }
@@ -210,8 +221,10 @@ if (Test-Path -LiteralPath $resumo) {
     if ($lp) { $plano = @(($lp -replace '^plano:\s*', '') -split '\s+' | Where-Object { $_ }) }
 }
 if ($plano.Count -gt 0) {
-    $antigas = @($sessoes | Where-Object { $plano -notcontains $_.Name })
-    $sessoes = @($sessoes | Where-Object { $plano -contains $_.Name })
+    # pasta por boot (<sessao>_b<N>) pertence a sessao do plano e e mostrada com ela
+    $noPlano = { param($n) ($plano -contains $n) -or (($n -match '_b\d+$') -and ($plano -contains ($n -replace '_b\d+$', ''))) }
+    $antigas = @($sessoes | Where-Object { -not (& $noPlano $_.Name) })
+    $sessoes = @($sessoes | Where-Object { & $noPlano $_.Name })
     if ($antigas.Count -gt 0) { Write-Host ("  ({0} pastas fora do plano ocultas)" -f $antigas.Count) }
 }
 foreach ($d in $sessoes) {

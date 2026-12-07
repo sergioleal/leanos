@@ -32,7 +32,7 @@ O painel de gestão (aba **Testes**, http://localhost:8770/#testes) mostra o úl
    com o motivo. No fim grava `/dados/testes/resumo.txt` com o `/pacote.txt` (número e commit do pacote testado), a hora e
    uma linha por sessão. Cada execução apaga o `resultado.txt` anterior da pasta antes de rodar.
 5. **O `testes-colher.ps1`** (sessão do `/dados`) acha o volume `DADOS` (somente leitura), copia de `\testes` só as sessões do pacote atual
-   (`quando.txt` com `pacote #N`, mais `semente`, `cartao` e as pastas `<sessao>_hist`; `-Pacote N` escolhe outro, `-Tudo` traz as antigas) para
+   (`quando.txt` com `pacote #N`, mais `semente`, `cartao`, as sessoes da linha `plano:` do `resumo.txt` do mesmo pacote e as pastas `<sessao>_hist` e `<sessao>_b<N>` (por boot, ex.: `rtl_decomp_b1`); `-Pacote N` escolhe outro, `-Tudo` traz as antigas) para
    `out\testes\AAAAMMDD-HHMMSS\` com robocopy `/MT`, confere a pasta datada contra a origem (nomes, tamanhos e SHA-256 no modo de pacote) e replica
    em `out\testes\ultimo\` (só conveniência; `-SemUltimo` dispensa). Mostra os segundos de cada fase. Nunca escreve no cartão. Cada sessão lê só a sua pasta datada.
 6. **Tudo o que o teste precisa vai no pacote** (decisão do usuário): arquivos de teste, modelos, amostras, scripts auxiliares,
