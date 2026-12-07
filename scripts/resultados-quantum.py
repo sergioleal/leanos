@@ -813,6 +813,38 @@ def pacote_0216(base, pacote, commit, data):
                     "so da para cruzar quando o intervalo cai depois da primeira gravacao listada; so 48 kHz"}
 
 
+def pacote_0217(base, pacote, commit, data):
+    """#0217 (semente, escala): `rig sim` a 48 kHz, 2 execucoes independentes (sim_r1_b*, sim_r2_b*) x blocos 6/12/24/48: nam1/2/3/4/6/8, ir8, ir8def, namir8, namir8def.
+    Por celula: media, p50, p99, p99,9, pior, blocos > 50 % e > 100 % do prazo, N, e as linhas novas do Core (p95, p99,99, violacoes consecutivas, nucleo no inicio/fim, log).
+    So o medido; o ajuste, as razoes e as hipoteses ficam no report do Lab."""
+    import glob
+    pat = (r"^INFO ([^:\n]+): media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, p99,9 ([\d.]+) us, pior ([\d.]+) us \(([\d.]+)% do bloco\); "
+           r"blocos acima de 50%: (\d+), acima de 100%: (\d+) \(N (\d+)\)")
+    celulas = []
+    for f in sorted(glob.glob(f"{base}/escala/sim_r*_b*/resultado.txt")):
+        mr = re.search(r"sim_r(\d+)_b(\d+)", f.replace(os.sep, "/"))
+        t = io.open(f, encoding="utf-8", errors="replace").read()
+        cfg = re.search(r"^INFO config: N (\d+) blocos de (\d+) amostras, (\d+) Hz", t, re.M)
+        extra = {m[1]: m[2] for m in re.finditer(r"^INFO extra ([^:\n]+): (.*)$", t, re.M)}
+        nuc = {m[1]: m[2].strip() for m in re.finditer(r"^INFO nucleo ([^:\n]+): (.*)$", t, re.M)}
+        lg = {m[1]: m[2].strip() for m in re.finditer(r"^INFO log ([^:\n]+): (.*)$", t, re.M)}
+        for m in re.finditer(pat, t, re.M):
+            ex = extra.get(m[1], "")
+            g = lambda rx, tp=float: tp(re.search(rx, ex)[1]) if re.search(rx, ex) else None
+            celulas.append({"board": m[1], "execucao": int(mr[1]), "bloco_amostras": int(mr[2]), "taxa_hz": int(cfg[3]) if cfg else 48000,
+                            "media_us": float(m[2]), "p50_us": float(m[3]), "p99_us": float(m[4]), "p999_us": float(m[5]), "pior_us": float(m[6]),
+                            "blocos_acima_50pct": int(m[8]), "blocos_acima_100pct": int(m[9]), "n_blocos": int(m[10]),
+                            "p95_us": g(r"p95 ([\d.]+)"), "p9999_us": g(r"p99,99 ([\d.]+)"), "violacoes_maior_sequencia": g(r"maior sequencia (\d+)", int),
+                            "violacoes_n_sequencias": g(r"(\d+) sequencias", int), "nucleo": nuc.get(m[1]), "log": lg.get(m[1])})
+    ev = [c for c in celulas if c["pior_us"] >= 40000]
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "rig_sim_48k": celulas,
+            "blocos_ge_40ms": {"limiar_us": 40000, "celulas": len(celulas), "com_evento": len(ev),
+                               "por_bloco": {str(b): sum(1 for c in ev if c["bloco_amostras"] == b) for b in (6, 12, 24, 48)},
+                               "tempo_execucao_somado_s_calculado": round(sum(c["n_blocos"] * c["media_us"] for c in celulas) / 1e6, 1)},
+            "nota": "rig sim em 1 processo, 1 thread, cadeias em serie; interrupcoes N/D (o kernel nao expoe contador); log: 0 gravacoes do rig no /dados durante a medida; so 48 kHz"}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -917,6 +949,9 @@ out = {
     # #0216 (colheita 20261207-091005 em os/out/testes, pacote #0216, commit 173c891): f18len (5 cortes), decomp do D8 por bloco, fronteira (1-8 cadeias; D0/D4/D6/D8 x blocos 6/12/24), D8 b24 repetido e intervalos do kernel x gravacoes; so 48 kHz.
     # Higiene: as 4 sessoes do plano tem pacote #0216 em quando.txt; fronteira_hist/p0216 identico a fronteira/real; nam/, oito/, blocos/, ir_formatos/ e autoconf/ sao restos e NAO entram.
     "fronteira_0216": pacote_0216("../os/out/testes/20261207-091005", 216, "173c891", "2026-12-07"),
+    # #0217 (colheita 20261207-101419 em os/out/testes, pacote #0217, commit 6fc1d0e): escala-1, rig sim, 2 execucoes x blocos 6/12/24/48; so 48 kHz.
+    # Higiene: sessoes semente e escala com pacote #0217 em quando.txt; decomp/fronteira/blocos etc. da pasta sao restos de pacotes anteriores e NAO entram.
+    "escala_0217": pacote_0217("../os/out/testes/20261207-101419", 217, "6fc1d0e", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

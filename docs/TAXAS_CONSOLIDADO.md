@@ -2773,3 +2773,217 @@ Nas duas execuções dedicadas nenhum bloco passa de 40 ms (pior 1166 e 952 µs)
 | H-nam | o NAM 8× custa mais que 8× o 1× (razão 10.89 em b6, 9.29 em b48) | razão > 8 nos 4 blocos (IR e LOPS ficam em ~8) | razão ≤ 8 em algum bloco | `nam2` e `nam4` no mesmo bloco |
 
 Dados: `docs/resultados_quantum.json`, chave `fronteira_0216` (aditiva).
+
+## #0217 — Escala (escala-1): reprodução, defasagem, NAM 1–8 por bloco e multitaxa A/B/C/D — `20261207-101419`
+
+Fonte: escala; 9 resultado.txt; execuções por célula (máximo): 2. `rig sim` = custo do plugin por bloco, 1 núcleo, em série (medido); percentis por posto mais próximo (`docs/PERCENTIS.md`); violação = bloco acima de 100 % do prazo do item. Medido ≠ calculado (ajuste, razões, sobrecusto) ≠ referência (#0216). Causa é hipótese. `N/D` = sem dado.
+
+### Resumo (medido e calculado; causa é hipótese)
+
+- **Reprodução (b6, 48 kHz, 2 execuções):** 4 de 4 boards reproduzem o #0216 (média ±10 %, p99,9 ±25 %, violações na mesma ordem).
+- **Defasagem (namir8def × namir8, calculado):** b6: menos violações e pior menor; b12: menos violações e pior menor; b24: menos violações e pior menor; b48: misto. O sobrecusto de média por execução está na seção 2.
+- **NAM por bloco:** custo por amostra b48 ÷ b6 de nam1 0.77, nam2 0.75, nam3 0.76, nam4 0.74, nam6 0.71, nam8 0.63; queda de 23 a 37 % (seção 3).
+- **Blocos ≥ 40 ms:** 26 de 80 células (b6 1, b12 6, b24 7, b48 12), nos blocos b6, b12, b24, b48; log das células com evento: 0 gravacoes do rig no /dados durante a medida (seção 7); 26 células com evento em 221.7 s de execução somada (calc.).
+- **Hipóteses do #0216 (critérios escritos no report #0216):** H-b24 (evento só em b24): refutada (19 células com evento fora de b24); H-f3 (o evento acompanha gravação no /dados): a gravação não é necessária (eventos com 0 gravações do rig; não prova que gravação nunca cause).
+
+### 1. Reprodução contra o #0216 (bloco 6, 48 kHz)
+
+| board (b6, 48 kHz) | ref. média µs (#0216) | média µs, execuções lado a lado | Δ % vs ref. | diferença entre execuções µs | p99,9 µs: ref. → execuções | violações/20000: ref. → execuções | média ±10% (todas) | p99,9 ±25% (todas) | leitura |
+|---|---|---|---|---|---|---|---|---|---|
+| nam8 | 91.5 | 89.7 / 97.2 | -2.0 % / +6.2 % | 7.50 | 406.2 → 406.0 / 403.7 | 1028 → 1007 / 1008 | sim | sim | 2 exec.; violações mesma ordem: sim |
+| ir8 | 10.3 | 10.2 / 10.2 | -1.0 % / -1.0 % | 0.00 | 149.2 → 149.1 / 149.0 | 469 → 469 / 469 | sim | sim | 2 exec.; violações mesma ordem: sim |
+| ir8def | 10.3 | 10.3 / 10.3 | +0.0 % / +0.0 % | 0.00 | 32.6 → 32.5 / 32.6 | 0 → 0 / 0 | sim | sim | 2 exec.; violações mesma ordem: sim |
+| namir8 | 118.3 | 117.6 / 117.7 | -0.6 % / -0.5 % | 0.10 | 551.9 → 534.9 / 537.9 | 3204 → 3097 / 3104 | sim | sim | 2 exec.; violações mesma ordem: sim |
+
+Referência: #0216 `rig sim` b6, N 20000. Sustenta a reprodutibilidade (BLOCOS_OITO): média de cada board a ±10 % nas duas execuções e violações na mesma ordem de grandeza (ir8def com 0). Com 1 execução só não há comparação entre execuções (N/D).
+
+### 2. NAMIR8 × NAMIR8DEF (calculado sobre o medido; nada atribuído sem dado)
+
+| bloco | board | pior µs | p99 µs | p99,9 µs | média µs | violações (>100 % do orçamento)/N | sobrecusto da defasagem (média, calculado) | nota |
+|---|---|---|---|---|---|---|---|---|
+| b6 | namir8 r1 | 561 | 493.3 | 534.9 | 117.6 | 3097/20000 | N/D | N/D |
+| b6 | namir8 r2 | 672 | 492.1 | 537.9 | 117.7 | 3104/20000 | N/D | N/D |
+| b6 | namir8def r1 | 546 | 500.4 | 524.9 | 114.0 | 2427/20000 | -3.60 µs (-3.1 %) | pareado com a execução de mesmo número |
+| b6 | namir8def r2 | 589 | 501.5 | 523.5 | 114.0 | 2440/20000 | -3.70 µs (-3.1 %) | pareado com a execução de mesmo número |
+| b12 | namir8 r1 | 919 | 566.7 | 776.8 | 188.6 | 2887/20000 | N/D | N/D |
+| b12 | namir8 r2 | 45825 | 567.1 | 782.6 | 198.0 | 2900/20000 | N/D | N/D |
+| b12 | namir8def r1 | 776 | 566.4 | 592.4 | 187.7 | 2008/20000 | -0.90 µs (-0.5 %) | pareado com a execução de mesmo número |
+| b12 | namir8def r2 | 683 | 566.3 | 594.0 | 187.8 | 2002/20000 | -10.20 µs (-5.2 %) | pareado com a execução de mesmo número |
+| b24 | namir8 r1 | 46083 | 841.5 | 877.5 | 354.1 | 4039/20000 | N/D | N/D |
+| b24 | namir8 r2 | 46019 | 848.1 | 881.0 | 353.8 | 4057/20000 | N/D | N/D |
+| b24 | namir8def r1 | 45930 | 669.0 | 703.6 | 346.3 | 4002/20000 | -7.80 µs (-2.2 %) | pareado com a execução de mesmo número |
+| b24 | namir8def r2 | 46016 | 674.9 | 713.3 | 350.3 | 4002/20000 | -3.50 µs (-1.0 %) | pareado com a execução de mesmo número |
+| b48 | namir8 r1 | 46020 | 935.1 | 960.9 | 625.0 | 8/20000 | N/D | N/D |
+| b48 | namir8 r2 | 46102 | 939.9 | 994.4 | 639.5 | 18/20000 | N/D | N/D |
+| b48 | namir8def r1 | 68221 | 846.4 | 934.7 | 658.9 | 11/20000 | +33.90 µs (+5.4 %) | pareado com a execução de mesmo número |
+| b48 | namir8def r2 | 46114 | 857.0 | 916.3 | 659.6 | 6/20000 | +20.10 µs (+3.1 %) | pareado com a execução de mesmo número |
+
+Sobrecusto da defasagem = média(namir8def) − média(namir8) da mesma execução. Critério HN2/HN3 da sessão: menos violações e pior bloco menor nas 2 execuções e média até +2 %.
+
+### 3. NAM isolado 1/2/3/4/6/8 por bloco
+
+#### 3.1 Custo por amostra e custo fixo por chamada (ajuste linear custo × bloco, pontos = blocos × execuções)
+
+| board | custo por amostra (média de execuções, µs/amostra) | custo fixo por chamada (ajuste, µs) | custo por amostra (inclinação, µs/amostra) | R² | N (pontos bloco × execução) | custo/amostra b48 ÷ b6 |
+|---|---|---|---|---|---|---|
+| nam1 | b6: 1.383 / b12: 1.058 / b24: 1.025 / b48: 1.065 | 0.92 | 1.033 | 0.9970 | 8 | 0.77×  (23 % de queda) |
+| nam2 | b6: 2.908 / b12: 2.192 / b24: 2.104 / b48: 2.186 | 2.24 | 2.114 | 0.9955 | 8 | 0.75×  (25 % de queda) |
+| nam3 | b6: 4.533 / b12: 3.504 / b24: 3.327 / b48: 3.441 | 3.76 | 3.324 | 0.9939 | 8 | 0.76×  (24 % de queda) |
+| nam4 | b6: 6.150 / b12: 4.633 / b24: 4.667 / b48: 4.547 | 6.98 | 4.387 | 0.9904 | 8 | 0.74×  (26 % de queda) |
+| nam6 | b6: 9.600 / b12: 7.671 / b24: 6.577 / b48: 6.775 | 14.43 | 6.389 | 0.9960 | 8 | 0.71×  (29 % de queda) |
+| nam8 | b6: 15.575 / b12: 12.300 / b24: 10.354 / b48: 9.870 | 37.31 | 9.045 | 0.9955 | 8 | 0.63×  (37 % de queda) |
+| ir8 | b6: 1.700 / b12: 1.700 / b24: 1.677 / b48: 1.655 | 0.53 | 1.646 | 1.0000 | 8 | 0.97×  (3 % de queda) |
+
+Ajuste: custo(B) = fixo + por_amostra × B (calculado; só 4 blocos, então o R² alto não prova linearidade). Ganho b6→b48 = custo por amostra no bloco 48 ÷ no bloco 6.
+
+#### 3.2 Onde o custo por cadeia deixa de ser linear
+
+| bloco | média por k (razão contra nam1; µs/cadeia) | primeiro k com razão > 1,1 × k (custo por cadeia deixa de ser linear) |
+|---|---|---|
+| b6 | nam1: 8.3 µs, 1.00× (8.3 µs/cadeia); nam2: 17.4 µs, 2.10× (8.7 µs/cadeia); nam3: 27.2 µs, 3.28× (9.1 µs/cadeia); nam4: 36.9 µs, 4.45× (9.2 µs/cadeia); nam6: 57.6 µs, 6.94× (9.6 µs/cadeia); nam8: 93.5 µs, 11.26× (11.7 µs/cadeia) | k = 4 |
+| b12 | nam1: 12.7 µs, 1.00× (12.7 µs/cadeia); nam2: 26.3 µs, 2.07× (13.2 µs/cadeia); nam3: 42.0 µs, 3.31× (14.0 µs/cadeia); nam4: 55.6 µs, 4.38× (13.9 µs/cadeia); nam6: 92.0 µs, 7.25× (15.3 µs/cadeia); nam8: 147.6 µs, 11.62× (18.5 µs/cadeia) | k = 3 |
+| b24 | nam1: 24.6 µs, 1.00× (24.6 µs/cadeia); nam2: 50.5 µs, 2.05× (25.2 µs/cadeia); nam3: 79.8 µs, 3.25× (26.6 µs/cadeia); nam4: 112.0 µs, 4.55× (28.0 µs/cadeia); nam6: 157.9 µs, 6.42× (26.3 µs/cadeia); nam8: 248.5 µs, 10.10× (31.1 µs/cadeia) | k = 4 |
+| b48 | nam1: 51.1 µs, 1.00× (51.1 µs/cadeia); nam2: 105.0 µs, 2.05× (52.5 µs/cadeia); nam3: 165.2 µs, 3.23× (55.1 µs/cadeia); nam4: 218.2 µs, 4.27× (54.6 µs/cadeia); nam6: 325.2 µs, 6.36× (54.2 µs/cadeia); nam8: 473.8 µs, 9.27× (59.2 µs/cadeia) | k = 8 |
+
+### 4. Multitaxa A/B/C/D (só custo)
+
+sem linhas dos boards fai/fan/fa8/fbi/fci/fdr/fdi/fdn/fd8 nesta colheita (N/D).
+
+### 5. HN1–HN9 (`docs/HN_CRITERIOS.md`)
+
+| HN | hipótese | medido / calculado | status (≥ 2 execuções para decidir) |
+|---|---|---|---|
+| HN1 | NAM é o principal custo médio | b6: 76 %, b12: 73 %, b24: 71 %, b48: 73 % | inconclusivo (2 execuções; sem sustento nem refutação em todas) |
+| HN2 | coincidência das convoluções causa os picos das IRs | razão p99,9 ir8/ir8def: b6: 4.6×, b12: 4.4×, b24: 2.5×, b48: 1.8× | inconclusivo (2 execuções; sem sustento nem refutação em todas) |
+| HN3 | defasagem reduz picos sem mudar qualidade nem latência | namir8def vs namir8: b6: menos violações e pior menor, b12: menos violações e pior menor, b24: menos violações e pior menor, b48: misto | inconclusivo (2 execuções; sem sustento nem refutação em todas); só a parte de custo: a equivalência sonora vem do teste do PC (tolerância 1e-4 do pico), não da colheita; latência: ver `INFO latencia` na seção 4 |
+| HN4 | distribuição entre núcleos sustenta 8 cadeias no bloco 6 | `INFO nucleo`: 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie); 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie); 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | inconclusivo (sem o mesmo cenário em 1/2/4 núcleos; exige a distribuição medida e 0 violações nas 2 execuções) |
+| HN5 | sobrecusto NAM+IR vem de memória/cache/infraestrutura | N/D | inconclusivo (sem variação do comprimento da IR neste pacote) |
+| HN6 | ~46 ms têm causa distinta do DSP | 26 de 80 células com pior ≥ 40000 µs (por bloco: b6 1, b12 6, b24 7, b48 12); boards com DSP leve (média ≤ 10 % do prazo) entre elas: ir8def; log nessas células: 0 gravacoes do rig no /dados durante a medida; duração dos picos 45.2–46.1 ms | inconclusivo pelo critério escrito (não há D0 nem board vazio neste pacote e não há contador de interrupções); os picos ocorrem com 0 gravações do rig e em boards de 2 a 16 instâncias, então (ii) não é necessária e (iii) a duração não escala com as cadeias (observação, não veredito) |
+| HN7 | NAM ganha mais com bloco maior que a IR | custo/amostra nam8 b48 ÷ b6 = 0.63 (sessão: sustenta ≤ 0,80, refutaria > 0,95); ir8: 0.97 | sustenta (2 execuções) |
+| HN8 | bufferizar só o NAM dá menor latência total | N/D | inconclusivo (sem cenário misto; round trip fora deste pacote) |
+| HN9 | 8 cadeias completas + 2 salas de reverb sem acumular microframes | namir8def com 0 violações: nenhum bloco | inconclusivo (sem reverb e sem laço real neste pacote; 0 violações em 20000 = candidato, não validado) |
+
+### 6. Colunas novas do Core (`INFO extra`, `INFO nucleo`, `INFO interrupcoes`, `INFO log`)
+
+| board | bloco | taxa | execução | p95 µs | p99,99 µs | violações consecutivas (maior sequência; nº de sequências) | núcleo | interrupções | log (gravações no /dados durante a medida) |
+|---|---|---|---|---|---|---|---|---|---|
+| ir8 | 6 | 48 kHz | r1 | 35.9 | 149.9 | 1 blocos; 469 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 6 | 48 kHz | r2 | 35.9 | 150.4 | 1 blocos; 469 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 12 | 48 kHz | r1 | 37.3 | 151.1 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 12 | 48 kHz | r2 | 37.2 | 150.6 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 24 | 48 kHz | r1 | 162.2 | 164.1 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 24 | 48 kHz | r2 | 162.8 | 164.9 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 48 | 48 kHz | r1 | 178.3 | 179.1 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8 | 48 | 48 kHz | r2 | 178.6 | 179.4 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 6 | 48 kHz | r1 | 32.4 | 40.7 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 6 | 48 kHz | r2 | 32.4 | 40.7 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 12 | 48 kHz | r1 | 33.7 | 34.2 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 12 | 48 kHz | r2 | 33.6 | 34.2 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 24 | 48 kHz | r1 | 65.9 | 66.5 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 24 | 48 kHz | r2 | 66.1 | 66.7 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 48 | 48 kHz | r1 | 100.6 | 101.2 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| ir8def | 48 | 48 kHz | r2 | 100.7 | 45304.9 | 1 blocos; 6 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 6 | 48 kHz | r1 | 28.7 | 30.1 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 6 | 48 kHz | r2 | 28.7 | 30.4 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 12 | 48 kHz | r1 | 32.1 | 33.4 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 12 | 48 kHz | r2 | 32.1 | 33.4 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 24 | 48 kHz | r1 | 41.8 | 43.1 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 24 | 48 kHz | r2 | 41.8 | 43.2 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 48 | 48 kHz | r1 | 61.9 | 63.1 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam1 | 48 | 48 kHz | r2 | 61.9 | 63.2 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 6 | 48 kHz | r1 | 58.7 | 60.7 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 6 | 48 kHz | r2 | 58.6 | 60.6 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 12 | 48 kHz | r1 | 65.5 | 67.3 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 12 | 48 kHz | r2 | 65.5 | 68.0 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 24 | 48 kHz | r1 | 85.2 | 85.9 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 24 | 48 kHz | r2 | 85.2 | 85.9 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 48 | 48 kHz | r1 | 124.4 | 45283.2 | 1 blocos; 2 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam2 | 48 | 48 kHz | r2 | 124.4 | 126.4 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 6 | 48 kHz | r1 | 89.6 | 91.1 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 6 | 48 kHz | r2 | 89.4 | 97.9 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 12 | 48 kHz | r1 | 100.0 | 109.7 | 1 blocos; 1 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 12 | 48 kHz | r2 | 100.0 | 106.3 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 24 | 48 kHz | r1 | 129.7 | 45236.0 | 1 blocos; 2 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 24 | 48 kHz | r2 | 129.7 | 139.6 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 48 | 48 kHz | r1 | 187.4 | 45309.4 | 1 blocos; 2 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam3 | 48 | 48 kHz | r2 | 187.4 | 45373.2 | 1 blocos; 7 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 6 | 48 kHz | r1 | 119.7 | 132.7 | 1 blocos; 4 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 6 | 48 kHz | r2 | 119.6 | 141.2 | 1 blocos; 5 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 12 | 48 kHz | r1 | 133.9 | 143.6 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 12 | 48 kHz | r2 | 133.9 | 153.8 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 24 | 48 kHz | r1 | 173.3 | 186.9 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 24 | 48 kHz | r2 | 173.3 | 45413.4 | 1 blocos; 7 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 48 | 48 kHz | r1 | 251.5 | 45551.7 | 1 blocos; 9 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam4 | 48 | 48 kHz | r2 | 251.5 | 269.2 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 6 | 48 kHz | r1 | 181.8 | 184.0 | 1 blocos; 1000 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 6 | 48 kHz | r2 | 181.6 | 196.9 | 1 blocos; 1000 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 12 | 48 kHz | r1 | 203.0 | 219.6 | 1 blocos; 1 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 12 | 48 kHz | r2 | 203.0 | 45406.1 | 1 blocos; 5 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 24 | 48 kHz | r1 | 261.9 | 279.2 | 0 blocos; 0 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 24 | 48 kHz | r2 | 261.9 | 284.0 | 0 blocos; 0 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 48 | 48 kHz | r1 | 380.0 | 45577.4 | 1 blocos; 3 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam6 | 48 | 48 kHz | r2 | 380.0 | 45590.2 | 1 blocos; 6 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 6 | 48 kHz | r1 | 371.3 | 442.3 | 2 blocos; 1000 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 6 | 48 kHz | r2 | 353.3 | 45338.6 | 2 blocos; 1003 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 12 | 48 kHz | r1 | 411.9 | 569.9 | 1 blocos; 2000 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 12 | 48 kHz | r2 | 412.2 | 45742.3 | 2 blocos; 2004 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 24 | 48 kHz | r1 | 458.4 | 45800.4 | 1 blocos; 21 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 24 | 48 kHz | r2 | 461.2 | 604.7 | 1 blocos; 28 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 48 | 48 kHz | r1 | 567.7 | 679.6 | 0 blocos; 0 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| nam8 | 48 | 48 kHz | r2 | 569.7 | 45909.8 | 1 blocos; 13 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 6 | 48 kHz | r1 | 445.1 | 560.1 | 4 blocos; 1885 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 6 | 48 kHz | r2 | 434.6 | 608.3 | 4 blocos; 1887 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 12 | 48 kHz | r1 | 515.0 | 811.4 | 3 blocos; 2624 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 12 | 48 kHz | r2 | 515.4 | 45711.1 | 3 blocos; 2627 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 24 | 48 kHz | r1 | 633.7 | 45859.3 | 2 blocos; 4002 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 24 | 48 kHz | r2 | 639.9 | 45578.6 | 2 blocos; 4003 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 48 | 48 kHz | r1 | 919.9 | 1088.6 | 1 blocos; 8 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8 | 48 | 48 kHz | r2 | 925.0 | 46049.2 | 1 blocos; 18 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 6 | 48 kHz | r1 | 458.0 | 543.2 | 3 blocos; 1166 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 6 | 48 kHz | r2 | 462.3 | 568.4 | 3 blocos; 1184 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 12 | 48 kHz | r1 | 523.9 | 704.5 | 2 blocos; 2001 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 12 | 48 kHz | r2 | 526.2 | 646.4 | 2 blocos; 2000 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 24 | 48 kHz | r1 | 640.4 | 45619.4 | 2 blocos; 4001 sequências | 2 no inicio, 2 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 24 | 48 kHz | r2 | 645.9 | 45860.3 | 1 blocos; 4002 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 48 | 48 kHz | r1 | 823.8 | 46204.4 | 1 blocos; 11 sequências | 3 no inicio, 3 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+| namir8def | 48 | 48 kHz | r2 | 839.2 | 46099.5 | 1 blocos; 6 sequências | 1 no inicio, 1 no fim da medida (1 processo, 1 thread, cadeias em serie) | N/D (o kernel nao expoe contador de interrupcoes ao app) | 0 gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas) |
+
+Interrupções: o kernel não expõe contador (`N/D` quando o Core assim declara); sem ele, o cruzamento dos ~46 ms com interrupções não se faz.
+
+### 7. Blocos ≥ 40 ms por bloco, board, tempo de execução e núcleo (calculado sobre o medido)
+
+Células = (board, bloco, execução), N 20000 blocos cada. Evento = pior bloco ≥ 40000 µs (medido). Duração da célula = N × média (calculada, tempo de execução do `rig sim`); taxa = células com evento por 10 s de execução (calculada).
+
+| bloco | células | com evento | tempo de execução somado (s, calc.) | células com evento por 10 s (calc.) |
+|---|---|---|---|---|
+| b6 | 20 | 1 | 19.7 | 0.5 |
+| b12 | 20 | 6 | 31.9 | 1.9 |
+| b24 | 20 | 7 | 58.2 | 1.2 |
+| b48 | 20 | 12 | 111.8 | 1.1 |
+
+| board | células | com evento | tempo de execução somado (s, calc.) | células com evento por 10 s (calc.) |
+|---|---|---|---|---|
+| ir8 | 8 | 0 | 6.0 | 0.0 |
+| ir8def | 8 | 1 | 6.3 | 1.6 |
+| nam1 | 8 | 0 | 3.9 | 0.0 |
+| nam2 | 8 | 1 | 8.0 | 1.3 |
+| nam3 | 8 | 4 | 12.6 | 3.2 |
+| nam4 | 8 | 2 | 16.9 | 1.2 |
+| nam6 | 8 | 4 | 25.3 | 1.6 |
+| nam8 | 8 | 5 | 38.5 | 1.3 |
+| namir8 | 8 | 5 | 51.9 | 1.0 |
+| namir8def | 8 | 4 | 52.4 | 0.8 |
+
+Núcleo informado no início da medida (`INFO nucleo`):
+
+| núcleo | células | com evento | tempo de execução somado (s, calc.) | células com evento por 10 s (calc.) |
+|---|---|---|---|---|
+| 1 | 40 | 15 | 117.6 | 1.3 |
+| 2 | 20 | 4 | 38.8 | 1.0 |
+| 3 | 20 | 7 | 65.3 | 1.1 |
+
+Total: 26 células com evento em 221.7 s de execução somada (calc.) = 1.2 por 10 s.
+
+**H-tempo (nova, formulada depois de ver estes dados; hipótese):** o evento de ~45 ms acontece em função do tempo de execução, não do bloco, do board nem do núcleo. Sustentaria: taxa por 10 s parecida entre blocos, boards e núcleos (razão máx./mín. ≤ 4× onde há ≥ 10 s de execução) e 0 gravações do rig em todas. Refutaria: eventos concentrados num bloco ou board com a mesma duração de execução, ou 0 eventos em ≥ 60 s de um board leve. Teste que decide: um board leve (ir8def b6) por 60 s seguidos (N 200000 blocos), contando blocos ≥ 40 ms e anotando o instante de cada um; com ~1 célula por 10 s seriam esperados ~6 eventos. É pedido ao Player para um pacote próximo; sem os instantes o espaçamento entre eventos não se testa.
+
+Dados: `docs/resultados_quantum.json`, chave `escala_0217` (aditiva).
