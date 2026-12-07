@@ -3133,8 +3133,65 @@ struct TracoWs {
     k: [Vec<i64>; 5],
     d: [Vec<i64>; 15],
     csv: String,
+    /// blocos casados do passo: (T1 em ticks, T10 em ticks, fase de T1 no microquadro em us ou -1), para o rtl_cliques.csv
+    bl: Vec<(u64, u64, i64)>,
     /// Orcamento do ultimo passo analisado (us): (folga T8-T7e min, p1, orcamento da cadeia p1, p50, n). None = sem blocos casados.
     orc: Option<(i64, i64, i64, i64, usize)>,
+}
+
+/// rtl_cliques.csv (Lab, RTL_DECOMP_CRITERIOS; gestora 2026-12-07 11:42): UM REGISTRO POR CLIQUE dentro da janela do traco, com as MESMAS
+/// amostras do inicio ao fim (docs/AUDITORIA_TRACO.md secao 3). O par do kernel da (direto a, cadeia b, instante do 1o retorno em us desde o
+/// boot). T1 = evento IN tratado que trouxe o 1o retorno (o ultimo IN ate o instante da deteccao); T10 = conclusao do pacote OUT do bloco do rig
+/// que comecou nesse IN (ou no IN anterior mais proximo); T1' = IN tratado que trouxe o 2o retorno. Tudo RELATIVO ao 1o retorno.
+/// residual = T1' - T10: o trecho NAO instrumentado (T10 -> barramento -> interface -> conversores -> cabo -> IN tratado).
+const CLIQ_CAB: &str = "# rtl_cliques: um registro por clique na janela do traco (docs/AUDITORIA_TRACO.md 3). Tempos em us; t1_us, t10_us e t1_ret2_us RELATIVOS ao 1o retorno (instante_us, us desde o boot); rt_us = cadeia_us = 2o retorno - 1o retorno (round trip pela cadeia do rig; lat2 do kernel); direto_us = emissao -> 1o retorno; residual_us = t1_ret2_us - t10_us (trecho nao instrumentado); fase_us = fase de T1 no microquadro (-1 = sem ajuste); nucleo_rig_ini/fim = nucleo do laco do rig lido no inicio e no fim do passo (nao controlado: sem afinidade, decisao do usuario); nucleo_audio = 3 FIXADO pelo kernel (AUDIO_CORE, src/task/mod.rs), declarado, nao lido
+boot,abertura,taxa_hz,modo,bloco,guarda_us,passo,nucleo_rig_ini,nucleo_rig_fim,nucleo_audio,clique,rt_us,t1_us,t10_us,fase_us,instante_us,direto_us,cadeia_us,t1_ret2_us,residual_us
+";
+
+fn traco_cliques(ws: &TracoWs, pares: &str, pre: &str) -> (String, usize, usize) {
+    use core::fmt::Write;
+    let f = tick_freq() as f64;
+    let us = |t: u64| t as f64 * 1e6 / f;
+    let ev = &ws.ev;
+    let e_in = &ev[ev.partition_point(|e| e.0 < 1)..ev.partition_point(|e| e.0 <= 1)];
+    let mut out = String::new();
+    let (mut k, mut fora) = (0usize, 0usize);
+    let mut linhas = 0usize;
+    for par in pares.split(';').filter(|p| !p.is_empty()) {
+        k += 1;
+        let mut it = par.split(',').map(|x| x.trim().parse::<u64>().unwrap_or(0));
+        let (a, b, tabs) = (it.next().unwrap_or(0), it.next().unwrap_or(0), it.next().unwrap_or(0));
+        // a = emissao -> 1o retorno (direto); b = 1o -> 2o retorno (lat2 do kernel = o round trip pela cadeia do rig); 0 = nao detectado
+        if a == 0 || b == 0 || tabs == 0 {
+            continue;
+        }
+        let ret1 = tabs as f64;
+        let ret2 = ret1 + b as f64;
+        // ultimo IN tratado ate a deteccao (a deteccao roda na thread de audio logo depois do IN): ate 250 us antes, senao fora da janela
+        let ate = |t: f64| e_in.partition_point(|e| us(e.1) <= t + 2.0);
+        let i1 = ate(ret1);
+        let i2 = ate(ret2);
+        if i1 == 0 || i2 == 0 {
+            fora += 1;
+            continue;
+        }
+        let (t1, t1r) = (e_in[i1 - 1].1, e_in[i2 - 1].1);
+        if ret1 - us(t1) > 250.0 || ret2 - us(t1r) > 250.0 {
+            fora += 1;
+            continue;
+        }
+        // bloco do rig que comecou no IN do 1o retorno (ou no IN anterior mais proximo, ate 1 ms antes)
+        let j = ws.bl.partition_point(|x| x.0 <= t1);
+        if j == 0 || us(t1) - us(ws.bl[j - 1].0) > 1000.0 {
+            fora += 1;
+            continue;
+        }
+        let (_, t10, fase) = ws.bl[j - 1];
+        let (r1, r10, rr) = (us(t1) - ret1, us(t10) - ret1, us(t1r) - ret1);
+        let _ = writeln!(out, "{pre},{k},{},{r1:.1},{r10:.1},{fase},{tabs},{a},{b},{rr:.1},{:.1}", b, rr - r10);
+        linhas += 1;
+    }
+    (out, linhas, fora)
 }
 
 /// Capacidade do anel do kernel (drivers/traco.rs).
@@ -3149,6 +3206,7 @@ impl TracoWs {
             k: core::array::from_fn(|_| Vec::with_capacity(TRACO_CAP)),
             d: core::array::from_fn(|_| Vec::with_capacity(16384)),
             csv: String::with_capacity(640 * 1024),
+            bl: Vec::with_capacity(16384),
             orc: None,
         }
     }
@@ -3268,6 +3326,7 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
     let _ = writeln!(csv, "{rotulo}");
     csv.push_str("# p n | T1 T2 T3 T4 T5 T6 T7 T7e T8 T10 (us desde o 1o evento) | mf_T1 mf_T8 mf_T10 | s s-done fase_T7 fase_T8\n");
     let (mut casados, mut fora) = (0usize, 0usize);
+    ws.bl.clear();
     let r = |t: u64| (us(t) - us(t_min)) as i64;
     for b in blocos {
         let (t3, t4, t5, t6, t7) = (b[0], b[1], b[2], b[3], b[4]);
@@ -3290,6 +3349,9 @@ fn traco_analise(ws: &mut TracoWs, blocos: &[[u64; 7]], base: TracoBase, rotulo:
         }
         let e10 = e_out[i10];
         casados += 1;
+        if ws.bl.len() < ws.bl.capacity() {
+            ws.bl.push((e1.1, e10.1, fase_de(e1.1)));
+        }
         let (m1, m8, m10) = (mf_un(e1.1, e1.2), mf_un(e8.1, e8.2), mf_un(e10.1, e10.2));
         let vals = [
             r(e2.1) - r(e1.1),
@@ -3446,6 +3508,12 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
     let rodadas = get("rodadas=", 2).clamp(1, 8) as usize;
     // `traco=1` (etapa 5 do P2): em cada passo, 1,2 s de traco T0-T10 a partir de 2 s do inicio; `traco=0` e o controle sem instrumento
     let traco = get("traco=", 0) != 0;
+    // rtl_cliques.csv: boot = instante do boot (s unix, relogio do sistema - uptime), abertura = `abertura=` do roteiro ou o ms do boot em que
+    // esta abertura do fluxo comecou (cada `rig vivo` e uma abertura; cliques da mesma abertura NAO sao replicas)
+    let boot_id = ulib::clock::now().saturating_sub(ulib::uptime_ms() / 1000);
+    let abertura_id = get("abertura=", ulib::uptime_ms());
+    let mut cliq_csv = String::from(CLIQ_CAB);
+    let (mut cliq_n, mut cliq_fora) = (0usize, 0usize);
     if traco && rig.tb.capacity() < 16384 {
         rig.tb = Vec::with_capacity(16384);
     }
@@ -3601,6 +3669,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         let tbase = traco_base(fila_ig.len());
         let mut tr_fase = 0u8; // 0 esperando, 1 gravando, 2 feito
         passo_k += 1;
+        // nucleo do laco do rig no inicio do passo (rtl_cliques.csv; o do fim e lido na analise do traco, depois da medida)
+        let cpu_ini = ulib::cpu();
         let before = ulib::audio_info(&mut ib).to_string();
         let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
         ulib::audio_soak_ctl(12, 1);
@@ -3786,6 +3856,14 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
                     None => String::from("LATE_JUMPS N/A (audio info sem o modo tardio)"),
                 };
                 res.info("varre_traco", &format!("lead {lat} us{tag} passo {passo_k}: {resumo}; {lj_txt}"));
+                if !aq {
+                    let pre = format!("{boot_id},{abertura_id},{},{},{},{lat},{passo_k},{cpu_ini},{},3", hz(), if bm == 1 { "S2" } else { "S1" }, n, ulib::cpu());
+                    let (txt, nl, nf) = traco_cliques(ws, &pares, &pre);
+                    cliq_csv.push_str(&txt);
+                    cliq_n += nl;
+                    cliq_fora += nf;
+                    let _ = grava(&join(out_dir, "rtl_cliques.csv"), cliq_csv.as_bytes());
+                }
                 if grava(&join(out_dir, &format!("traco_{lat}_{passo_k:02}.txt")), ws.csv.as_bytes()) {
                     n_tracos += 1;
                 }
@@ -3866,6 +3944,9 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
     if !atrasos.is_empty() {
         // vigia=OK: em todo passo o vigia usava o prazo do passo (seg + 30 s); o roteiro confere (`grep vigia=OK`)
         let vig = if vig_ok == vig_n && vig_n > 0 { "OK" } else { "FALHA" };
+        if traco {
+            res.info("varre_rtl_cliques", &format!("{cliq_n} cliques na janela do traco gravados em rtl_cliques.csv ({cliq_fora} fora da janela ou sem bloco casado); boot {boot_id}, abertura {abertura_id}"));
+        }
         let feitos = format!("passos executados {} de {} previstos; atrasos lidos {} (conta={}/{}/{}); tracos gravados {} (tracos={}); prazo do vigia {}..{} s em {}/{} passos (vigia={vig})", out.len(), n_previstos, atrasos.len(), out.len(), n_previstos, atrasos.len(), n_tracos, n_tracos, if vig_min == usize::MAX { 0 } else { vig_min }, vig_max, vig_ok, vig_n);
         res.info("varre_feitos", &feitos);
         // o resumo do atraso vai tambem para <pasta>/atraso.txt (o resultado.txt passa dos 16 KB que o `grep` do sh le)

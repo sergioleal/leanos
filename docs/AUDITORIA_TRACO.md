@@ -69,3 +69,21 @@ Leitura (hipóteses, com teste):
 4. **Fora do Pi** (interface/conversores/cabo, ~10–11 microquadros): só com instrumento externo, analisador USB ou osciloscópio no DAC/ADC com referência do SOF. Sem ele, essa parcela fica declarada como residual não localizado; nenhuma causa é atribuída por exclusão.
 
 Hipóteses H1–H10 da diretiva: pré-registro na entrega do pacote do Pi, com critérios, antes de rodar.
+
+## 5. rtl_cliques.csv (pacote do P3, #0221: sessão `rtl_decomp`)
+
+Uma linha por clique dentro da janela do traço (passos com `traco=1`, fora do aquecimento), em `rtl_decomp_b<boot>/t<Hz>/a<N>t/`.
+- **Identificação:** `boot` (instante do boot em s Unix = relógio − uptime), `abertura` (1–5 do roteiro), `taxa_hz`, `modo` (S1/S2), `bloco`, `guarda_us`, `passo`.
+- **Núcleos:**
+  - `nucleo_rig_ini` e `nucleo_rig_fim`: núcleo do laço do rig no início do passo e na análise. Não é controlado: não há afinidade, por decisão do usuário.
+  - `nucleo_audio`: 3, fixado pelo kernel (`AUDIO_CORE`). É declarado, não lido.
+- **Tempos** (µs, relativos ao 1.º retorno, `instante_us` = µs desde o boot):
+  - `rt_us` = `cadeia_us` = 2.º − 1.º retorno (o `lat2` do kernel);
+  - `direto_us` = emissão → 1.º retorno;
+  - `t1_us` = IN tratado que trouxe o 1.º retorno (≤ 0);
+  - `t10_us` = conclusão do OUT do bloco do rig que começou nesse IN;
+  - `t1_ret2_us` = IN tratado que trouxe o 2.º retorno;
+  - `residual_us` = `t1_ret2_us − t10_us` (residual não localizado);
+  - `fase_us` = fase de T1 no microquadro (−1 = sem ajuste).
+- **Clique fora da janela:** fica fora do arquivo se não houver IN tratado até 250 µs antes da detecção, ou bloco casado até 1 ms antes. A contagem vai na linha `INFO varre_rtl_cliques`.
+- **Controle:** a abertura `a<N>c` (`traco=0`) roda logo depois da `a<N>t`. É o par para medir o sobrecusto do instrumento no `rt_us`, comparado por abertura, não por clique.

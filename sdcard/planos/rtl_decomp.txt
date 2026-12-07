@@ -1,0 +1,5 @@
+# Plano rtl_decomp (P3, gestora 11:40/11:42). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# Cabo Main 1 -> entrada 1, ganho no minimo. DOIS BOOTS: o boot 1 (~22 min) reinicia o Pi sozinho; o autorun roda o plano de novo no
+# boot 2 (~22 min). rtl_cliques.csv por abertura: residual POR CLIQUE (docs/AUDITORIA_TRACO.md 3); traco=0 x traco=1 alternados.
+semente limite=60
+rtl_decomp limite=6000
