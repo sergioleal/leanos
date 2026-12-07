@@ -28,6 +28,8 @@ const DEFAULT_STAGE: &str = "/dados/update";
 
 /// Console enxuto (regra do usuario 2026-12-05): so ERRO (FALHA ...) e o RESULTADO final vao para a tela; o resto (progresso, OK/INFO por
 /// arquivo, MANUAL) so aparece com `verbose` nos argumentos e fica nos arquivos (resultado.txt, progresso.txt, .log).
+/// Enquanto true, `fecha_teste` grava o resultado mas NAO envia o retorno (a troca de kernel vem antes; o retorno segue no boot seguinte).
+static SEM_RETORNO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static VERBOSO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 macro_rules! eco {
     ($($a:tt)*) => {
@@ -129,6 +131,22 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
 /// GET `rel` (relativo ao prefixo). Entrega o corpo em pedacos a `body` (que devolve false para abortar) e retorna o
 /// total de bytes do corpo. Exige status 200 e confere o Content-Length. Cada GET abre uma conexao (HTTP/1.0).
 fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool) -> Res<u64> {
+    // Ate 3 tentativas (2 repeticoes, 2 s entre elas) quando a conexao fecha SEM nenhum byte de cabecalho (visto no Pi logo apos o link
+    // subir: "sem resposta HTTP do servidor"). Nesse caso o `body` ainda nao foi chamado, entao repetir e seguro.
+    let mut tent = 0;
+    loop {
+        match get_uma_vez(net, s, rel, &mut body) {
+            Err("sem resposta HTTP do servidor") if tent < 2 => {
+                tent += 1;
+                prog(format_args!("GET {rel}: conexao fechou sem cabecalho; tentativa {} de 3 em 2 s", tent + 1));
+                ulib::sleep(2000);
+            }
+            r => return r,
+        }
+    }
+}
+
+fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]) -> bool) -> Res<u64> {
     let t_ini = uptime_ms();
     let tcp: Tcp = net.tcp_connect(s.ip, s.port).ok_or("sem socket TCP livre")?;
     if !wait(net, 8000, |_| {
@@ -1499,10 +1517,14 @@ fn retorno_enviar(dir: &str) {
         }
     }
     lista.push_str("/dados/update/progresso-acum.txt\n");
+    let t_ret = ulib::uptime_ms();
     let r = Net::open().and_then(|mut net| {
         let s = connect(&mut net, url.as_str())?;
         let mut enviados = 0u32;
         for caminho in lista.as_str().lines() {
+            if ulib::uptime_ms() - t_ret > 60_000 {
+                return Err("retorno: tempo total de 60 s esgotado (o teste nao depende disso)");
+            }
             let nome = caminho.rsplit('/').next().unwrap_or("");
             if !updcore::retorno_nome_ok(nome) {
                 continue;
@@ -1521,7 +1543,14 @@ fn retorno_enviar(dir: &str) {
             let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
             let rel = path(format_args!("r/{}", id.as_str()));
             let mut resp = [0u8; 256];
-            let (st, _) = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp)?;
+            let t_put = ulib::uptime_ms();
+            prog(format_args!("retorno: PUT {nome} ({tam} bytes)"));
+            let res = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp);
+            match &res {
+                Ok((st, _)) => prog(format_args!("retorno: PUT {nome} -> HTTP {st} em {} ms", ulib::uptime_ms() - t_put)),
+                Err(e) => prog(format_args!("retorno: PUT {nome} FALHOU apos {} ms: {e}", ulib::uptime_ms() - t_put)),
+            }
+            let (st, _) = res?;
             if st != 200 {
                 return Err(if st == 401 { "retorno: assinatura recusada (HTTP 401)" } else if st == 429 { "retorno: limite diario do Worker (HTTP 429)" } else { "retorno: o Worker recusou o arquivo" });
             }
@@ -1553,7 +1582,9 @@ fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     println!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
     ulib::fs::mkdir(dir);
     ulib::fs::write(path(format_args!("{dir}/resultado.txt")).as_str(), out.as_str().as_bytes());
-    retorno_enviar(dir);
+    if !SEM_RETORNO.load(core::sync::atomic::Ordering::Relaxed) {
+        retorno_enviar(dir);
+    }
 }
 
 /// `update ab-include-teste <pasta>` (4 rodadas, INOFENSIVO: mesmo kernel, o config.txt nao muda): descobre o que o firmware do Pi 500
@@ -1719,7 +1750,10 @@ fn real(dir: &str, marca: &str, o: &Opts) {
         let _ = write!(sv, "{pacote} {ant} {slot_ini}\n");
         ulib::fs::write(est.as_str(), sv.as_str().as_bytes());
         r.manual("reinicio", format_args!("instalando o kernel do pacote #{pacote} no slot inativo e reiniciando em tryboot; depois rode `source /testes.sh` de novo{}", if ruim { " (kernel ruim: ele NAO confirma; desligue e ligue o Pi e rode de novo)" } else { "" }));
+        // o retorno pela rede fica para DEPOIS da troca: instalar() reinicia, e o diario acumulado vai no boot seguinte
+        SEM_RETORNO.store(true, core::sync::atomic::Ordering::Relaxed);
         fecha_teste(dir, NOME, &r, "PARCIAL", 0);
+        SEM_RETORNO.store(false, core::sync::atomic::Ordering::Relaxed);
         if let Err(e) = instalar(o) {
             ulib::fs::remove(est.as_str());
             let mut r2 = Rel { corpo: Text::new(), ok: 0, falha: 0 };
