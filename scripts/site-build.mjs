@@ -47,7 +47,8 @@ const rel = (from, to) => {
 const fx = (s, L, from) => s
   .replace(/\s*\{m\}/g, '')
   .replace(/\{([eg])\}/g, (_, k) => `<span class="lbl">${L.tags[k]}</span>`)
-  .replace(/href="@\/([^"]*)"/g, (_, p) => `href="${rel(from, full(L, p))}"`);
+  .replace(/href="@\/([^"]*)"/g, (_, p) => `href="${rel(from, full(L, p))}"`)
+  .replace(/(href|src)="@@\/([^"]*)"/g, (_, a, p) => `${a}="${rel(from, p)}"`);
 
 function head(L, from, { title, desc, path }) {
   const r = (u) => rel(from, u);
@@ -338,9 +339,11 @@ for (const [L, path, html] of pages) {
 }
 copyFileSync(join(SRC, 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'favicon.svg'), join(OUT, 'favicon.svg'));
+mkdirSync(join(OUT, 'img'), { recursive: true });
+for (const n of readdirSync(join(SRC, 'img'))) copyFileSync(join(SRC, 'img', n), join(OUT, 'img', n));
 mkdirSync(join(OUT, 'fonts'), { recursive: true });
 for (const n of readdirSync(join(SRC, 'fonts'))) copyFileSync(join(SRC, 'fonts', n), join(OUT, 'fonts', n));
-const cache = '/*.css\n  Cache-Control: public, max-age=0, must-revalidate\n/*.html\n  Cache-Control: public, max-age=0, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n';
+const cache = '/*.css\n  Cache-Control: public, max-age=0, must-revalidate\n/*.html\n  Cache-Control: public, max-age=0, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/img/*\n  Cache-Control: public, max-age=86400\n';
 if (ENV === 'dev') {
   writeFileSync(join(OUT, '_headers'), `/*\n  X-Robots-Tag: noindex, nofollow\n${cache}`);
   writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');

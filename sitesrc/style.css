@@ -410,3 +410,7 @@ details.exp h3{margin:22px 0 8px}
 
 .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--on-accent);padding:12px 18px;font-weight:800;z-index:100}
 .skip:focus{left:8px;top:8px}
+
+.fig{margin:20px 0}
+.fig img{display:block;width:100%;height:auto;border:var(--bw) solid var(--text);background:#05070d}
+.fig figcaption{margin-top:8px;color:var(--text);font-size:16px;line-height:1.4}
