@@ -2,7 +2,8 @@
 # maquina) e as 3 taxas x 5 aberturas x (traco, controle) com os nomes certos. Sem Quantum no QEMU o rig vivo nao mede: o rtl_cliques.csv
 # NAO sai aqui (encanamento so). NAO representa o Pi 500.
 #   .\scripts\qemu-rtl-decomp-test.ps1
-param([int]$Seconds = 2400)
+param([int]$Seconds = 2400, [switch]$SemRetorno)
+# -SemRetorno: simula o loopback sem retorno (a 1a abertura com traco vira 'nenhum clique voltou'); prova que o rtl_decomp para cedo
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -26,7 +27,14 @@ Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 $t = [IO.File]::ReadAllText((Join-Path $files 'testes\rtl_decomp\teste.sh')) -replace '(?m)&& reboot\r?$', '&& write /dados/testes/reboot_pedido_b$B.txt reboot pedido no boot $B'
 if ($t -notmatch 'reboot_pedido_b') { throw 'teste.sh sem a linha do reboot' }
 [IO.File]::WriteAllText((Join-Path $extra 'x_rtl_teste.sh'), ($t -replace "`r", ''))
-foreach ($n in 'um.sh', 'ab.sh') { Copy-Item (Join-Path $files "testes\rtl_decomp\$n") (Join-Path $extra "x_rtl_$n") }
+Copy-Item (Join-Path $files 'testes\rtl_decomp\um.sh') (Join-Path $extra 'x_rtl_um.sh')
+$ab = [IO.File]::ReadAllText((Join-Path $files 'testes\rtl_decomp\ab.sh'))
+if ($SemRetorno) {
+    $ab2 = $ab.Replace('grep -q "nenhum clique voltou" $1/t$2/a${4}t/resultado.txt &&', 'test -d $1/t$2/a${4}t &&')
+    if ($ab2 -eq $ab) { throw 'ab.sh sem a checagem do retorno' }
+    $ab = $ab2
+}
+[IO.File]::WriteAllText((Join-Path $extra 'x_rtl_ab.sh'), ($ab -replace "`r", ''))
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "rtl_decomp curto limite=3000`n")
 $init = @'
 mkdir /testes
@@ -54,6 +62,7 @@ ls /dados/testes/rtl_decomp_b2/t96000
 cat /dados/testes/rtl_decomp_b1/feito.txt
 ls /dados/testes
 cat /dados/testes/reboot_pedido_b1.txt
+cat /dados/testes/rtl_decomp_b1/sem_retorno.txt
 echo ==FIM-RESULTADO==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
@@ -98,6 +107,14 @@ function Chk($pat, $nome) {
     if ($script:res -notmatch $pat) { Write-Host "  FALTA  $nome"; $script:bad++ } else { Write-Host "  OK     $nome" }
 }
 Chk 'RESULTADO rtl_decomp (OK|FALHA|PARCIAL) \d+/\d+' 'RESULTADO rtl_decomp'
+if ($SemRetorno) {
+    Chk '(?m)^FALHA retorno_loopback' 'ck retorno_loopback FALHA'
+    Chk 'sem retorno no loopback na abertura 1 a 48000 Hz' 'sem_retorno.txt da abertura 1 a 48 kHz'
+    if ($res -match 'taxa_96000|csv_48000_a2|reboot pedido') { Write-Host '  FALHA  seguiu depois da 1a abertura sem retorno'; $bad++ } else { Write-Host '  OK     parou na 1a abertura (sem 96 kHz, sem reboot)' }
+    if ($text -notmatch 'SEM RETORNO no loopback') { Write-Host '  FALHA  aviso SEM RETORNO fora da tela'; $bad++ } else { Write-Host '  OK     aviso SEM RETORNO na tela' }
+    if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
+    Write-Host 'rtl_decomp -SemRetorno no QEMU: parou cedo, sem reiniciar.'; exit 0
+}
 Chk 'boot 1 do rtl_decomp' 'boot 1 (sem feito.txt)'
 Chk 'boot 2 do rtl_decomp' 'boot 2 (viu o feito.txt do boot 1)'
 Chk '(?m)^boot1' 'feito.txt gravado no boot 1'
