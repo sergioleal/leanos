@@ -881,6 +881,54 @@ def pacote_0218(base, pacote, commit, data):
             "nota": "rig sim em 1 processo, 1 thread, cadeias em serie; so custo; round trip e latencia do reamostrador NAO medidos (latencia = declarada); 1 execucao por celula"}
 
 
+def pacote_0219(base, pacote, commit, data):
+    """#0219: sessao `longos` (ir8def e namir8, bloco 6, 48 kHz: N 20000 + 60 s datando cada bloco >= 40 ms em cntpct) e sessao `decomp_rt`
+    (round trip da cadeia vazia com traco T1..T10; 48/96/192 kHz x guarda 0/250 us x bloco de 1 e 2 microquadros; 4 passos de 10 s por modo S1/S2).
+    So o medido: por passo, round trip p50/p99, direto p50 e a mediana de T10-T1 (dentro do Pi) e T8-T1; o `fora` e as hipoteses ficam no report do Lab."""
+    import glob
+    import statistics as st
+    lg = {}
+    arq = f"{base}/longos/sim_b6/resultado.txt"
+    if os.path.exists(arq):
+        t = io.open(arq, encoding="utf-8", errors="replace").read()
+        for m in re.finditer(r"^INFO tempo (\S+): (\d+) blocos >= 40 ms em ([\d.]+) s \((\d+) blocos, pior ([\d.]+) ms\); nucleo (\d+) no inicio, (\d+) no fim; (\d+) gravacoes do rig", t, re.M):
+            ev = [(float(x[1]), float(x[2]), int(x[3])) for x in re.finditer(r"^INFO longo_t " + m[1] + r" \d+: cntpct \d+ \(\+([\d.]+) ms\), ([\d.]+) ms, nucleo (\d+)", t, re.M)]
+            ml = re.search(r"^INFO longos " + m[1] + r": (\d+) blocos >= 40 ms em ([\d.]+) s de execucao da medida \(N (\d+)\)", t, re.M)
+            mc = re.search(r"^INFO " + m[1] + r": media ([\d.]+) us, p50 ([\d.]+) us, p99 ([\d.]+) us, p99,9 ([\d.]+) us, pior ([\d.]+) us .*?acima de 100%: (\d+) \(N (\d+)\)", t, re.M)
+            lg[m[1]] = {"duracao_s": float(m[3]), "blocos": int(m[4]), "eventos_ge_40ms": int(m[2]), "pior_ms": float(m[5]), "nucleo_inicio": int(m[6]), "nucleo_fim": int(m[7]),
+                        "gravacoes_rig": int(m[8]), "eventos": [{"instante_ms": e[0], "duracao_ms": e[1], "nucleo": e[2]} for e in ev],
+                        "celula_n20000": ({"eventos": int(ml[1]), "execucao_s": float(ml[2]), "N": int(ml[3])} if ml else None),
+                        "custo_us": ({"media": float(mc[1]), "p50": float(mc[2]), "p99": float(mc[3]), "p999": float(mc[4]), "pior": float(mc[5]), "blocos_acima_100pct": int(mc[6]), "N": int(mc[7])} if mc else None)}
+    pat = re.compile(r"^lead (\d+) us bloco (fixo|var\w*) (aquecimento|par (\d+)).*?cliques (\d+) .*?direto min \d+ p50 (\d+).*?pela cadeia min \d+ p50 (\d+) p95 (\d+) p99 (\d+)", re.M)
+    passos = []
+    for d in sorted(glob.glob(f"{base}/decomp_rt/g*_*_b*")):
+        mm = re.search(r"g(\d+)_(\d+)_b(\d+)$", d.replace(os.sep, "/"))
+        vp = os.path.join(d, "varre_parcial.txt")
+        if not mm or not os.path.exists(vp):
+            continue
+        ps = list(pat.finditer(io.open(vp, encoding="utf-8", errors="replace").read()))
+        trs = sorted(glob.glob(os.path.join(d, "traco_*.txt")))
+        if len(ps) != len(trs):
+            continue
+        for p, f in zip(ps, trs):
+            if p[3] == "aquecimento":
+                continue
+            v = []
+            for ln in io.open(f, encoding="utf-8", errors="replace").read().splitlines():
+                if ln.startswith("#") or "|" not in ln:
+                    continue
+                tt = ln.split("|")[1].split()
+                if len(tt) >= 10:
+                    v.append((int(tt[0]), int(tt[8]), int(tt[9])))
+            if v:
+                passos.append({"guarda_us": int(mm[1]), "taxa_hz": int(mm[2]), "bloco_amostras": int(mm[3]), "modo": "S1" if p[2] == "fixo" else "S2", "par": int(p[4]),
+                               "cliques": int(p[5]), "rt_p50_us": int(p[7]), "rt_p95_us": int(p[8]), "rt_p99_us": int(p[9]), "direto_p50_us": int(p[6]),
+                               "n_tracos": len(v), "t10_menos_t1_p50_us": st.median([x[2] - x[0] for x in v]), "t8_menos_t1_p50_us": st.median([x[1] - x[0] for x in v])})
+    return {"pacote": pacote, "commit": commit, "data": data, "plataforma": "Raspberry Pi 500 (rig no LeanOS)", "percentil_def": "posto_mais_proximo (igual ao rig)",
+            "longos_b6_48k": lg, "decomp_rt_passos": passos,
+            "nota": "1 boot, 1 abertura por taxa; passo de 10 s (4 por modo, aquecimento descartado); resolucao do round trip e de T 125 us; ticks de 100 Hz do kernel N/D; interrupcoes N/D"}
+
+
 regs = []
 # (taxa, guarda) repetidos em outro pacote na mesma regua: 48k g125..1000 no #0169 (varredura N=6), 192k g125..1000 no #0172
 rep = {(48000, g) for g in range(125, 1001, 125)} | {(192000, g) for g in range(125, 1001, 125)}
@@ -991,6 +1039,9 @@ out = {
     # #0218 (colheita 20261207-102928 em os/out/testes, pacote #0218, commit dc2980b): multitaxa_sim A/B/C/D no rig sim, so custo.
     # Higiene: sessoes semente e multitaxa com pacote #0218 em quando.txt; as demais pastas sao restos de pacotes anteriores e NAO entram.
     "multitaxa_0218": pacote_0218("../os/out/testes/20261207-102928", 218, "dc2980b", "2026-12-07"),
+    # #0219 (colheita 20261207-112313 em os/out/testes, pacote #0219, commit bc118a3): longos (ir8def e namir8 b6, 60 s datados) e decomp_rt (T1..T10, 48/96/192 kHz).
+    # Higiene: sessoes semente, longos e decomp_rt com pacote #0219 em quando.txt; as demais pastas sao restos e NAO entram.
+    "longos_decomp_rt_0219": pacote_0219("../os/out/testes/20261207-112313", 219, "bc118a3", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")

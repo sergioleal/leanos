@@ -3039,3 +3039,93 @@ Status: inconclusivo (1 execução; o critério exige ≥ 2). O que o custo **n�
 **Hipótese de desacoplar taxa de transporte e taxa de processamento (D: transporte 192 kHz, DSP 48 kHz).** O custo mostra só o que o D acrescenta ao A: o reamostrador sozinho (`d_resamp`) e a diferença D − A acima; não mostra o atraso (a latência acima é a declarada, não medida), o jitter do laço nem o efeito no round trip. Sustenta, do lado do custo: D − A pequeno frente ao prazo. Refutaria, do lado do custo: D − A acima de 10 µs no p50 ou mais violações no D que no A em ≥ 2 execuções. Teste que decide a hipótese: `multitaxa real` com ≥ 2 execuções, comparando o round trip do D com o do A e o do C.
 
 Dados: `docs/resultados_quantum.json`, chave `multitaxa_0218` (aditiva).
+
+## #0219 — longos (H-tempo × H-46b) e decomp_rt (T1..T10, 48/96/192 kHz)
+
+Colheita `20261207-112313`, pacote #0219, commit bc118a3. 1 boot, 1 abertura por taxa; hipóteses, não vereditos.
+
+### Conclusão primeiro (medido e calculado; causa é hipótese)
+
+- **Longos (ir8def, bloco 6, 48 kHz, 60 s, 5820133 blocos):** 4 blocos ≥ 40 ms = 0.67 por 10 s (pior 45.20 ms), 0 gravações do rig. namir8 (60 s, 504249 blocos): 6 eventos = 1.00 por 10 s.
+- **decomp_rt (cadeia vazia, 1 microquadro, guarda 0, S1):** round trip p50 1625 µs a 48 kHz e 1624 µs a 192 kHz; dentro do Pi (T10 − T1) 252 e 252 µs; fora do Pi (calculado: round trip − dentro) 1373 µs = 65.9 amostras a 48 kHz e 1372 µs = 263.4 amostras a 192 kHz. Resolução do round trip e de T: 125 µs (microquadro).
+
+Ver as seções 1 e 2 para os critérios e o veredito de cada hipótese (por critério, não “confirmado”).
+
+### 1. Longos: H-tempo × H-46b
+
+| board (b6, 48 kHz) | tempo s (medido) | blocos | eventos ≥ 40 ms | eventos por 10 s (calc.) | pior ms | duração ms (min–máx) | instantes s | intervalos s (calc.) | núcleo ini/fim | gravações do rig |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ir8def | 60 | 5820133 | 4 | 0.67 | 45.20 | 45.17–45.20 | 9.6, 25.6, 40.7, 55.8 | 16.1, 15.1, 15.1 | 2/2 | 0 |
+| namir8 | 60 | 504249 | 6 | 1.00 | 45.85 | 40.25–45.85 | 9.5, 16.5, 32.6, 40.6, 40.7, 47.7 | 7.0, 16.1, 8.0, 0.0, 7.0 | 2/2 | 0 |
+
+Nas 2 células de 20000 blocos: ir8def: 0 eventos em 0.21 s de execução (N 20000); namir8: 0 eventos em 2.36 s de execução (N 20000).
+
+**H-tempo** (Lab, `report #0217` seção 7: eventos ∝ tempo de execução, ~1,2 por 10 s; sustentaria taxa por 10 s parecida entre boards e ≥ 1 evento em 60 s de board leve; refutaria 0 eventos em ≥ 60 s de board leve): ir8def teve 4 eventos em 60 s (esperado ≈ 7); namir8 6. Por este critério: **sustentada** quanto à presença e à ordem de grandeza (≥ 1 evento em 60 s de board leve; 0,7 a 1,0 por 10 s contra ~1,2 esperado). Com 1 execução por board isto é indício, não decisão.
+
+**H-46b** (periodicidade: os eventos seguem um relógio, não o acaso; formulação escrita na pré-gravação da sessão, definição completa fora do meu acesso — uso: espaçamento regular entre eventos): intervalos de ir8def 16.1, 15.1, 15.1 s (dispersão relativa (máx − mín)/média = 0.06). Com 4 eventos só há 3 intervalos: 16,1 / 15,1 / 15,1 s em ir8def (quase regulares, ≈ 15 s) e 7,0 / 16,1 / 8,0 / 7,0 s em namir8 (múltiplos de ~8 s, com um par a 49 ms entre si, 40,25 e 45,85 ms). Sustentaria periodicidade: intervalos iguais a ± 1 s em ≥ 6 eventos e instantes alinhados a um relógio do kernel (ticks de 100 Hz: **N/D**, o app não vê os ticks). Refutaria: intervalos exponenciais (CV ≈ 1). **Não decidida**: n = 4 e 6 eventos; o teste que decide é ≥ 10 min de ir8def b6 com os instantes (e o contador de ticks do kernel, proposta ao Core).
+
+### 2. decomp_rt: round trip da cadeia vazia por etapa (T1..T10)
+
+| guarda | taxa | bloco (amostras) | bloco (tempo) | modo | passos | round trip p50 µs (min–máx dos passos) | p99 µs | dentro do Pi: T10 − T1 µs | fora do Pi µs (calc.) | fora do Pi amostras (calc.) | direto p50 µs |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 µs | 48 kHz | 6 | 125 µs | S1 | 4 | 1625 (1625–1749) | 1750 | 252 | 1373 | 65.9 | 1544 |
+| 0 µs | 48 kHz | 6 | 125 µs | S2 | 4 | 1624 (1624–1625) | 1625 | 127 | 1497 | 71.9 | 1512 |
+| 0 µs | 48 kHz | 12 | 250 µs | S1 | 4 | 1874 (1874–1874) | 1877 | 377 | 1497 | 71.9 | 1585 |
+| 0 µs | 48 kHz | 12 | 250 µs | S2 | 4 | 1625 (1625–1625) | 1750 | 127 | 1498 | 71.9 | 1556 |
+| 0 µs | 96 kHz | 12 | 125 µs | S1 | 4 | 1500 (1500–1500) | 1625 | 252 | 1248 | 119.8 | 1400 |
+| 0 µs | 96 kHz | 12 | 125 µs | S2 | 4 | 1499 (1375–1499) | 1500 | 127 | 1372 | 131.7 | 1364 |
+| 0 µs | 96 kHz | 24 | 250 µs | S1 | 4 | 1625 (1625–1625) | 1750 | 377 | 1248 | 119.8 | 1366 |
+| 0 µs | 96 kHz | 24 | 250 µs | S2 | 4 | 1375 (1375–1375) | 1500 | 127 | 1248 | 119.8 | 1346 |
+| 0 µs | 192 kHz | 24 | 125 µs | S1 | 4 | 1624 (1499–1625) | 1626 | 252 | 1372 | 263.4 | 1450 |
+| 0 µs | 192 kHz | 24 | 125 µs | S2 | 4 | 1500 (1375–1625) | 1563 | 127 | 1373 | 263.6 | 1434 |
+| 0 µs | 192 kHz | 48 | 250 µs | S1 | 4 | 1500 (1375–1501) | 1501 | 377 | 1122 | 215.5 | 1189 |
+| 0 µs | 192 kHz | 48 | 250 µs | S2 | 4 | 1313 (1249–11001) | 1438 | 190 | 1124 | 215.7 | 1247 |
+| 250 µs | 48 kHz | 6 | 125 µs | S1 | 4 | 2124 (2000–2124) | 2125 | 502 | 1622 | 77.9 | 1918 |
+| 250 µs | 48 kHz | 6 | 125 µs | S2 | 4 | 2000 (1999–2000) | 2000 | 378 | 1622 | 77.9 | 1888 |
+| 250 µs | 48 kHz | 12 | 250 µs | S1 | 4 | 2370 (2250–2374) | 2377 | 627 | 1744 | 83.7 | 2043 |
+| 250 µs | 48 kHz | 12 | 250 µs | S2 | 4 | 2124 (2124–2125) | 2125 | 377 | 1748 | 83.9 | 2014 |
+| 250 µs | 96 kHz | 12 | 125 µs | S1 | 4 | 1875 (1874–1875) | 1876 | 502 | 1373 | 131.8 | 1705 |
+| 250 µs | 96 kHz | 12 | 125 µs | S2 | 4 | 1750 (1750–1750) | 1875 | 377 | 1373 | 131.8 | 1676 |
+| 250 µs | 96 kHz | 24 | 250 µs | S1 | 4 | 2124 (2124–2125) | 2250 | 627 | 1498 | 143.8 | 1836 |
+| 250 µs | 96 kHz | 24 | 250 µs | S2 | 4 | 1875 (1875–1875) | 2000 | 377 | 1498 | 143.8 | 1824 |
+| 250 µs | 192 kHz | 24 | 125 µs | S1 | 4 | 1750 (1625–1875) | 1875 | 502 | 1248 | 239.6 | 1632 |
+| 250 µs | 192 kHz | 24 | 125 µs | S2 | 4 | 1688 (1625–1750) | 1688 | 440 | 1248 | 239.6 | 1586 |
+| 250 µs | 192 kHz | 48 | 250 µs | S1 | 4 | 1938 (1873–2124) | 2001 | 627 | 1310 | 251.6 | 1670 |
+| 250 µs | 192 kHz | 48 | 250 µs | S2 | 4 | 1750 (1750–1875) | 1813 | 377 | 1373 | 263.6 | 1705 |
+
+Dentro do Pi = mediana de T10 − T1 dos traços (≈ 3000 por passo, 1 boot); fora do Pi = round trip p50 − dentro (interface, conversores, cabo; **calculado**, quantizado em 125 µs: ± 125 µs); amostras = fora × taxa. Passo = 10 s; S1 bloco fixo, S2 bloco variável; 4 passos por modo (ordem alternada); aquecimento descartado. 1 boot.
+
+#### Hipóteses (definição do cabeçalho de `decomp_rt/teste.sh`: fixo em amostras entre as taxas = conversor/FIFO da interface (H-conv/H-pacote); o que se move com guarda/bloco = nosso (H-nosso)); operacionalização escrita depois de ver os p50 por passo: indício, não pré-registro
+
+| guarda | modo | bloco | fora do Pi a 48 kHz | a 96 kHz | a 192 kHz | faixa em µs | faixa em amostras |
+|---|---|---|---|---|---|---|---|
+| 0 µs | S1 | 1 µq | 1373 µs / 65.9 am | 1248 µs / 119.8 am | 1372 µs / 263.4 am | 125 µs | 197.5 am |
+| 0 µs | S1 | 2 µq | 1497 µs / 71.9 am | 1248 µs / 119.8 am | 1122 µs / 215.5 am | 374 µs | 143.7 am |
+| 0 µs | S2 | 1 µq | 1497 µs / 71.9 am | 1372 µs / 131.7 am | 1373 µs / 263.6 am | 125 µs | 191.8 am |
+| 0 µs | S2 | 2 µq | 1498 µs / 71.9 am | 1248 µs / 119.8 am | 1124 µs / 215.7 am | 374 µs | 143.8 am |
+| 250 µs | S1 | 1 µq | 1622 µs / 77.9 am | 1373 µs / 131.8 am | 1248 µs / 239.6 am | 374 µs | 161.8 am |
+| 250 µs | S1 | 2 µq | 1744 µs / 83.7 am | 1498 µs / 143.8 am | 1310 µs / 251.6 am | 433 µs | 167.9 am |
+| 250 µs | S2 | 1 µq | 1622 µs / 77.9 am | 1373 µs / 131.8 am | 1248 µs / 239.6 am | 374 µs | 161.7 am |
+| 250 µs | S2 | 2 µq | 1748 µs / 83.9 am | 1498 µs / 143.8 am | 1373 µs / 263.6 am | 375 µs | 179.7 am |
+
+Ajuste calculado fora = a + N · (1e6 / taxa) por mínimos quadrados sobre as 3 taxas (3 pontos quantizados em 125 µs: **indício de forma**, não estimativa precisa):
+
+| guarda | modo | bloco | a (fixo em tempo) | N (fixo em amostras) | resíduo máx. |
+|---|---|---|---|---|---|
+| 0 µs | S1 | 1 µq | 1310 µs | 1.8 amostras | 80 µs |
+| 0 µs | S1 | 2 µq | 998 µs | 24.0 amostras | 0 µs |
+| 0 µs | S2 | 1 µq | 1310 µs | 8.5 amostras | 27 µs |
+| 0 µs | S2 | 2 µq | 998 µs | 24.0 amostras | 0 µs |
+| 250 µs | S1 | 1 µq | 1124 µs | 23.9 amostras | 0 µs |
+| 250 µs | S1 | 2 µq | 1188 µs | 27.1 amostras | 27 µs |
+| 250 µs | S2 | 1 µq | 1123 µs | 24.0 amostras | 0 µs |
+| 250 µs | S2 | 2 µq | 1248 µs | 24.0 amostras | 0 µs |
+
+- **H-conv** (fora fixo em AMOSTRAS entre as taxas; sustentaria: faixa ≤ max(8 amostras, 10 %); refutaria: amostras a 192 kHz ≥ 2× as de 48 kHz): das 8 linhas, sustentada em 0, refutada em 8, intermediária em 0. Por este critério: **refutada** como explicação única (o `fora` em amostras vai de ~66–84 a ~215–264 quando a taxa quadruplica).
+- **H-pacote** (fora fixo em TEMPO entre as taxas; sustentaria: faixa ≤ 125 µs; refutaria: faixa > 250 µs): sustentada em 2, refutada em 6, intermediária em 0 das 8 linhas. Por este critério: **não sustentada em geral**; o `fora` diminui com a taxa (até −375 µs de 48 a 192 kHz com bloco de 2 µq).
+- **H-mista (observação do Lab, formulada depois do dado):** o `fora` se ajusta a um termo fixo em tempo (coluna a, ~1,0–1,2 ms: pacote/microquadro) mais um termo em amostras (coluna N: conversor/FIFO). Refutaria: N ≈ 0 ou resíduo > 250 µs nas linhas. Teste: mais taxas ou ≥ 5 aberturas por taxa.
+- **H-nosso** (o que o Pi controla move com guarda e bloco; sustentaria: `dentro` +250 µs (± 125) com a guarda 0 → 250 µs e +125 µs com 1 → 2 µq, e `fora` sem mudar em ≥ 125 µs com a guarda): `dentro` com a guarda mudou +250 µs (mediana de 12 pares) e com o bloco +94 µs (mediana de 12 pares); `fora` com a guarda mudou +217 µs (mediana), com |Δ| ≥ 125 µs em 10 de 12 pares. Por este critério: **`dentro` sustenta; `fora` não é independente da guarda** (parte pode ser a quantização de 125 µs do round trip e de T10; indício, não decisão).
+- **Limites:** 1 boot, 1 abertura por taxa, passos de 10 s (4 por modo); resolução 125 µs; `fora` é calculado (round trip − (T10 − T1)), não medido; T1..T10 vêm do kernel e do rig no mesmo relógio (cntpct).
+- **Teste que decide:** ≥ 5 aberturas e ≥ 2 boots por taxa, e um segundo caminho de transporte para separar conversor de pacote.
+
+Dados: `docs/resultados_quantum.json`, chave `longos_decomp_rt_0219` (aditiva).
