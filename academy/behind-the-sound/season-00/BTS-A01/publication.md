@@ -21,7 +21,7 @@
 | Última versão publicada registrada | 0.3, em 2026-12-08, conforme registro anterior do projeto. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
 | Autorização de produção/revisão | Missão de revisão editorial integral recebida em 2026-12-08. |
-| Publicação da revisão atual | Não realizada. A missão exige autorização explícita antes de deploy em produção. |
+| Publicação da revisão atual | Publicação direta autorizada permanentemente pelo usuário em 2026-12-08; deploy desta revisão ainda não registrado. |
 
 ## Resumo da revisão
 
@@ -38,7 +38,7 @@ Texto completo com 3 bloco(s) Mermaid conceitual(is) e 8 entradas de referência
 - [x] Comparações delimitadas e modelos distinguidos de medições.
 - [x] Publicação anterior separada da versão local revisada.
 - [ ] Revisão validada com leitores músicos; notas editoriais não substituem esse teste.
-- [ ] Revisão atual liberada explicitamente para produção.
+- [x] Revisão atual liberada para publicação direta, sem prévia ou nova confirmação, pela autorização permanente do usuário.
 - [ ] Nova versão publicada e conferida no endereço preservado.
 
 O histórico abaixo documenta entregas anteriores; registros antigos de pendência não representam o estado atual acima. A renderização é verificada com os componentes existentes, sem alterar a identidade do site.

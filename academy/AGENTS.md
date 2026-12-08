@@ -6,7 +6,7 @@
 - Manter todos os documentos em Markdown. Não instalar ferramentas ou criar infraestrutura para cumprir tarefas editoriais simples.
 - Ler integralmente o [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md) antes de alterar a organização editorial. Consultar também [EDITORIAL.md](EDITORIAL.md), [ROADMAP.md](ROADMAP.md) e o [catálogo](CATALOG.md).
 - O planejamento inicial e o piloto foram autorizados em 2026-12-08. O usuário liberou a publicação direta do BTS-A01 v0.2, informou sucesso e solicitou a Temporada 0 completa. A produção de BTS-A02 a BTS-A12 está autorizada, conforme ROADMAP.md; não pedir novamente a validação do piloto para cumprir esse escopo.
-- Completar a Temporada 0 em ordem, mantendo a leitura cumulativa e as fichas de entrega. A aprovação e a autorização de publicação dos artigos novos devem refletir decisões efetivamente recebidas. Não estender automaticamente a liberação de BTS-A01 v0.2 a outras versões ou artigos. Não iniciar a Temporada 1 ou produção audiovisual sem escopo autorizado.
+- Completar a Temporada 0 em ordem, mantendo a leitura cumulativa e as fichas de entrega. A aprovação e a autorização de publicação dos artigos novos devem refletir decisões efetivamente recebidas. A autorização permanente mais recente abrange publicação direta dos conteúdos novos e revisados da Academy. Não iniciar a Temporada 1 ou produção audiovisual sem escopo autorizado.
 - Registrar aprovações efetivamente recebidas no ROADMAP.md, com data e escopo. Não inventar revisores, aprovações, fontes, resultados ou datas de publicação.
 - Preservar o plano de origem. Mudanças de escopo, títulos ou divisão das temporadas precisam de aprovação editorial; não renumerar IDs.
 
@@ -18,7 +18,7 @@
 - Usar o planejamento das 76 pautas em DIDACTIC_PLAN.md. Auditar os 12 textos existentes em AUDIT.md e reavaliar após alterar. Não dar notas a textos ainda inexistentes.
 - Separar analogia, simulação, hipótese, teoria, medição e conclusão. Não generalizar o Lab nem criar experimentos desnecessários.
 - Preservar IDs, títulos, URLs, referências e histórico publicado. Versão local revisada não é versão já republicada.
-- A missão atual exige autorização explícita antes de publicação em produção e prevalece sobre o automatismo anterior registrado pelo site. Commit/push na branch de revisão não é autorização de deploy. Registrar esse aviso no handoff; não acionar produção nesta revisão.
+- Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 - Manter alterações em academy/. Não mudar componentes, identidade ou outros produtos do site; verificar a compatibilidade das fontes com os componentes existentes e registrar limites concretos.
 - O parser atual aceita H1–H3 e fluxogramas TD acíclicos; não inserir details/summary, links para documentos operacionais no texto público ou recursos interativos não implementados. Preservar as âncoras já usadas.
 
@@ -51,4 +51,4 @@
 - Antes do commit, conferir alterações e arquivos preparados. Não incluir arquivos fora de `academy/`, não sobrescrever alterações de outras equipes e não usar push forçado. Se houver impedimento de autenticação, permissão ou divergência de histórico, registrar o bloqueio sem declarar o envio concluído.
 - Revisar links locais, unicidade dos IDs, ordem das dependências e consistência entre catálogo, artigo e planejamento.
 - Aplicar os critérios de publicação do EDITORIAL.md. Arquivo criado não significa artigo revisado, aprovado ou publicado.
-- Relatar o que mudou, a verificação realizada, o que está pendente e qual aprovação é necessária. Não publicar no site sem autorização de publicação.
+- Relatar o que mudou, a verificação realizada, o que está pendente e qual aprovação é necessária. A publicação direta da Academy já está autorizada permanentemente; aplicar a regra acima.

@@ -69,3 +69,9 @@ Os registros anteriores de publicação estão preservados no manifesto e nas fi
 | Produção | Não acionada; aguarda autorização explícita para as novas versões. |
 
 O [relatório incremental](REVIEW.md) registra resultados e limites. Não houve mudança de escopo do Inscenity OS, novo experimento ou reestruturação de temporadas. A proposta sobre processamento distribuído é uma lacuna de planejamento, sem criação automática de episódio.
+
+## Decisão posterior — publicação direta permanente
+
+Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
+
+Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.

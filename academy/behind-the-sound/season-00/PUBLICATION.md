@@ -72,3 +72,9 @@ Liberação: liberação do usuário em 2026-12-08 ("tudo que for produzido deve
 | BTS-A11 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
 | BTS-A12 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
 | Índice da temporada | n/a | https://inscenity.dev/academy/behind-the-sound/temporada-0/ |
+
+## Decisão posterior — publicação direta permanente
+
+Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
+
+Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.

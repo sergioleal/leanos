@@ -100,3 +100,9 @@ Não há package.json ou comando de lint/teste próprio da Academy. Foram execut
 - Manter verificações humanas de fontes externas bloqueadas quando necessárias.
 
 Commit e push entregam a revisão na branch, conforme a preferência permanente do usuário, sem publicar o site. Todas as alterações de conteúdo e documentação desta missão ficam em academy/.
+
+## Decisão posterior — publicação direta permanente
+
+Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
+
+Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.
