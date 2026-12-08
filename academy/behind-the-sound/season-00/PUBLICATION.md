@@ -3,7 +3,7 @@
 **Série:** Behind the Sound / Inscenity Academy.  
 **Data da entrega:** 2026-12-08.  
 **Escopo:** 12 textos completos; piloto existente mais 11 artigos novos.  
-**Estado:** redação e conferência inicial concluídas; versões locais em revisão. Não houve publicação externa nesta tarefa.
+**Estado:** revisão didática local concluída; publicação da revisão depende de autorização explícita conforme a missão. O histórico da publicação anterior foi preservado.
 
 ## Arquivos para a equipe do site
 
@@ -30,15 +30,13 @@ Os caminhos acima identificam a sede local atual; no transporte para outro ambie
 
 ## Alcance e autorizações
 
-O usuário autorizou anteriormente a publicação direta de BTS-A01 v0.2 e informou que funcionou. A URL e a data efetiva dessa publicação ainda não foram fornecidas. A versão local 0.3 apenas conecta o piloto aos artigos agora redigidos; não é registrada como já publicada.
-
-A produção da Temporada 0 completa foi autorizada em 2026-12-08. A aprovação final e a publicação dos novos textos ainda não estão registradas. As fichas individuais mantêm essa distinção; o pedido de produção não foi convertido em registro fictício de publicação.
+Os 12 artigos possuem publicação anterior registrada em 2026-12-08, na tabela histórica ao final. A missão atual revisa essas fontes e exige autorização explícita para produção. As versões locais são BTS-A01 v0.4 e BTS-A02–A12 v0.2; não foram republicadas nesta tarefa. Commit/push na branch não libera deploy.
 
 ## Conferência da entrega
 
 - Os 12 títulos e IDs correspondem ao catálogo original.
 - Os 11 artigos novos têm pergunta central, posição no fluxo, desenvolvimento técnico, exemplo, equívocos, conclusão, navegação e referências.
-- O piloto mantém três diagramas; cada artigo novo tem um diagrama conceitual. Total: 14 blocos Mermaid editáveis.
+- O piloto mantém três diagramas; BTS-A03 tem dois diagramas e cada outro artigo da sequência tem um. Total: 15 blocos Mermaid editáveis.
 - Cálculos de período, tensão, ganho, potência, capacitância, SNR e propagação são exemplos identificados; não há medições próprias ou benchmarks.
 - As citações apontam para âncoras locais, e a continuidade percorre a temporada em ordem.
 - Os 64 conteúdos digitais do catálogo continuam planejados; não foram iniciados.
@@ -49,6 +47,11 @@ A conferência de links, metadados e cálculos é local. A apresentação e a re
 ## Próximo passo operacional
 
 Usar o [índice](README.md) e o [handoff](../../WEBSITE_HANDOFF.md) para transferir os arquivos. Na liberação de publicação, registrar as versões abrangidas no roadmap. Depois da publicação, preencher URL e data efetiva nas fichas e atualizar os estados no catálogo.
+
+
+## Revisão didática de 2026-12-08
+
+A abordagem atual segue [EDITORIAL.md](../../EDITORIAL.md), com avaliação antes/depois em [AUDIT.md](../../AUDIT.md). O [relatório](../../REVIEW.md) registra verificações e limites. Não apresentar as versões revisadas como já publicadas.
 
 ## Publicação no site (2026-12-08)
 

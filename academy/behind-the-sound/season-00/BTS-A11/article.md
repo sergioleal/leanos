@@ -2,7 +2,7 @@
 
 > O som de um rig analógico chega instantaneamente aos seus ouvidos?
 
-<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Você toca diante de um amplificador e depois se afasta alguns metros. Mesmo sem acrescentar aparelho algum, muda o tempo que o som leva para chegar. Um delay analógico torna essa diferença ainda mais evidente: ele foi projetado justamente para atrasar parte do sinal.
 
 Vamos acompanhar o tempo nos trechos elétrico, eletromecânico e acústico do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). A palavra “analógico” não elimina o tempo de propagação nem a dinâmica dos circuitos.
+
+## Modelo mental: o tempo de uma viagem
+
+Uma viagem pode incluir deslocamento e etapas intermediárias. Informar só o tempo de um trecho não diz quando você chegará ao destino. No rig, o som também percorre um caminho: circuitos, reprodução e distância até o ouvido.
+
+A viagem representa a soma de trechos definidos; o deslocamento pelo ar corresponde à distância entre caixa e ouvinte. A resposta de um filtro não é necessariamente uma espera seguida de uma cópia perfeita da entrada. Esse é um limite importante da comparação.
+
+Musicalmente, afastar-se da caixa já muda um tempo do percurso sem mudar a eletrônica. Ao comparar equipamentos, pergunte onde começa e termina o número de latência. Uma medida elétrica e o tempo até o ouvido respondem a perguntas diferentes.
 
 ```mermaid
 flowchart TD
@@ -43,11 +51,9 @@ No ar próximo de 20 °C, uma aproximação usual é `c ≈ 343 m/s`. Para um pe
 
 São valores **calculados**, não medições do seu rig. A tabela descreve somente a propagação acústica direta, sem somar os demais estágios.
 
-### Circuitos respondem ao longo do tempo
+### Circuitos também têm uma resposta no tempo
 
-Filtros e sistemas eletromecânicos não são necessariamente cópias instantâneas da entrada. Uma rede RC tem uma constante de tempo relacionada a `R × C`; a resposta a uma mudança se estabelece ao longo do tempo. Isso não significa que a saída fica completamente parada e depois começa como uma cópia simplesmente deslocada.
-
-Filtros podem apresentar fase dependente da frequência. O **atraso de grupo** descreve a inclinação dessa fase em relação à frequência angular, sob um modelo linear: `τg = −dφ/dω`. Ele é útil para analisar componentes ou envelopes, mas não é automaticamente um único tempo de chegada de qualquer forma de onda. [R2](#r2)
+Filtros e alto-falantes podem alterar a forma e o tempo de diferentes componentes. Essa resposta não precisa equivaler a uma única espera. A explicação formal de atraso de grupo está no aprofundamento opcional. [R2](#r2)
 
 ### Há atraso elétrico e atraso deliberado
 
@@ -62,6 +68,16 @@ Imagine um sistema cujo trecho eletrônico medido por outra pessoa leve 2 ms. Se
 Essa soma é uma **estimativa construída**, não uma medição desse sistema. Ela só é válida se os 2 ms e os 8,75 ms corresponderem a trechos em sequência sem sobreposição. Se a medição eletrônica já incluísse a captura acústica, somar novamente a distância contaria uma parcela duas vezes.
 
 Para comparar rigs, identifique onde o tempo começa e termina: entrada elétrica e saída elétrica, evento mecânico e saída elétrica ou evento e som no ouvido. Um tempo de conversão não descreve sozinho a experiência completa de monitoração.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### Circuitos respondem ao longo do tempo
+
+Filtros e sistemas eletromecânicos não são necessariamente cópias instantâneas da entrada. Uma rede RC tem uma constante de tempo relacionada a `R × C`; a resposta a uma mudança se estabelece ao longo do tempo. Isso não significa que a saída fica completamente parada e depois começa como uma cópia simplesmente deslocada.
+
+Filtros podem apresentar fase dependente da frequência. O **atraso de grupo** descreve a inclinação dessa fase em relação à frequência angular, sob um modelo linear: `τg = −dφ/dω`. Ele é útil para analisar componentes ou envelopes, mas não é automaticamente um único tempo de chegada de qualquer forma de onda. [R2](#r2)
 
 ## Mitos e equívocos comuns
 

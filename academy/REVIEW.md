@@ -1,0 +1,102 @@
+# Revisão editorial e didática — registro incremental
+
+**Missão recebida:** 2026-12-08. **Branch:** `codex/academy-revisao-didatica`.  
+**Base inicial:** `24d0cdaedfebc650f2b8dcc4b7d07e3e0a055125`; Git inicialmente limpo.  
+**Limites:** alterações apenas em `academy/`, documentos em Markdown. Fontes e arquitetura do site inspecionadas em leitura. Sem deploy de produção, conforme a missão atual, que exige autorização explícita para essa etapa.
+
+## Inventário inicial
+
+Inventário estrutural do repositório: 714 arquivos listados por `rg --files`, incluindo 37 documentos da Academy e 41 arquivos em website/. O código do SO e seus dados não são alvo da revisão. A Academy contém 76 pautas únicas em 7 temporadas, 12 artigos e 12 fichas. Não foram encontrados artigos digitais produzidos, roteiros, storyboards, traduções de artigos, imagens raster, animações ou simulações executáveis dentro de academy/.
+
+A publicação dos 12 artigos está registrada no catálogo, manifesto e fichas, nas rotas `/academy/behind-the-sound/temporada-0/bts-aXX/`. Esses registros foram preservados como histórico; não se presume que a nova revisão já esteja publicada. O BTS-A03 v0.1 foi conferido diretamente no navegador: a página corresponde à fonte e apresenta definições elétricas antes de um modelo intuitivo.
+
+| Artigo | SHA-256 inicial | Diagramas | Entradas de referência |
+| --- | --- | --- | --- |
+| BTS-A01 | `328ab261eb0c0d533263c082d3cedbd2f4debd7a3bc50e728a657142257052d2` | 3 | 8 |
+| BTS-A02 | `b830466987ec628e4e5a59b72f992bf55c0b129a6dd15412c20c4dafd07fdac9` | 1 | 5 |
+| BTS-A03 | `1372e5bb3135ae946548bfaa5018775938f1e24844ba9aee6ebb06e7132958e0` | 1 | 4 |
+| BTS-A04 | `fa0b45ccea0635f78770b817e85352b2ea4d76f46831f0732ffbe961b41e8005` | 1 | 4 |
+| BTS-A05 | `6fd3d28588e94d87670c3cca0d60ca354348f0608cebb730ac5be48d61815473` | 1 | 6 |
+| BTS-A06 | `e5c4b701ed7a8453087ba70c786a0eece1b472cda53c16b4ea8ba69d562baaa5` | 1 | 4 |
+| BTS-A07 | `70f107cd5e5333f6d9a3cccba42917ead29ebb1cae0ca1416290b8d47cb9eb76` | 1 | 4 |
+| BTS-A08 | `2e3ab4814a3c326d2f704f4f3c4e9efad010d8e5ced6e17ef0b5e5cf0e8095b8` | 1 | 4 |
+| BTS-A09 | `6fee301b6af92cc4225dfd114358c757a66969b24d06e65720e90e75da33a67f` | 1 | 5 |
+| BTS-A10 | `26db86d868200abb896ba3cffee58067a70d64e7889ee86e835312e96e55b0c4` | 1 | 4 |
+| BTS-A11 | `f256a32e210df2c9a8e26a78ab7b75617b1f602ad5c6bf6eb8e9542a96c9ce24` | 1 | 3 |
+| BTS-A12 | `94cf278e9e05b6c47af21e0f7784c0d9d7de3eb51bef57d76edf2d7f6e73c3c6` | 1 | 4 |
+
+## Arquitetura e compatibilidade
+
+O site é gerado por `website/scripts/site-build.mjs`; `academy.mjs` lê `article.md` e a versão em `publication.md`. O parser aceita parágrafos, listas simples, tabelas, links, H1–H3 e Mermaid; não processa `<details>` como aprofundamento nativo. `mermaid-lite.mjs` suporta apenas `flowchart TD`, nós simples, setas, classes e cores; o layout presume grafos acíclicos. Por isso a revisão usa seções Markdown comuns, aprofundamento opcional explícito e diagramas acíclicos. Não exige alteração de componentes do site.
+
+O site geral possui PT e EN, mas a geração dos artigos da Academy é PT-only, com canonical e sem alternates de artigo EN. Não existe tradução editorial a sincronizar. Os arquivos `website/i18n/pt.mjs` e `en.mjs` contêm outros produtos e páginas técnicas; não foram reescritos. As imagens de caminhos físicos de áudio PT/EN pertencem a essas páginas, não aos 12 artigos. A página `website/academy/index.html` é um placeholder legado e não a fonte dos artigos publicados.
+
+Build completo do site grava em `out/`, fora de academy/, e limpa recursivamente esse destino. Para preservar o limite de arquivos e não interferir em outras sessões, a verificação utilizará o mesmo conversor e renderizador em memória. A eventual saída de revisão ficará em academy/ quando for documentação Markdown. Produção não será acionada.
+
+## Registro de atividades
+
+| Etapa | Evidência / resultado |
+| --- | --- |
+| Inventário | Contagem real de arquivos, 76 pautas e 12 artigos; versões publicadas e inconsistências identificadas. |
+| Investigação | Releitura de governança, parser, gerador, renderizador, idiomas e fontes do BTS-A03. |
+| Primeiro caso | Reestruturação do BTS-A03 iniciada antes da revisão transversal. |
+
+## Entregáveis desta revisão
+
+- EDITORIAL.md e AGENTS.md: regras permanentes; template atualizado.
+- ANALOGIES.md: biblioteca com correspondências, limites e propostas visuais.
+- AUDIT.md: notas antes/depois e exemplos concretos dos 12 artigos.
+- DIDACTIC_PLAN.md: briefing didático das 76 pautas, incluindo dependências e fontes a verificar.
+- VISUAL_INVENTORY.md: avaliação dos recursos e oportunidades de interação.
+- SCIENTIFIC_REVIEW.md: afirmações sensíveis, evidências, correções e limites.
+- Artigos e fichas revisados; manifesto e handoff coerentes com as versões locais.
+
+## Limites de avaliação
+
+Notas editoriais serão julgamentos documentados de 0 a 5, não medições de aprendizagem. Não houve teste com leitores músicos. Conteúdos apenas planejados não recebem notas fictícias de texto inexistente. Propostas interativas não serão apresentadas como recursos implementados. Compatibilidade de parser não equivale a validação visual de toda a página em celular.
+
+## Resultado final da revisão
+
+- Revisão efetiva dos 12 artigos: A01 v0.4 e A02–A12 v0.2. A03 foi o primeiro caso integral; os demais receberam modelo inicial e reorganização dos aprofundamentos.
+- 12 princípios didáticos permanentes, 34 registros de analogias/modelos, 76 briefings individuais e matriz antes/depois de 12 episódios por 11 critérios.
+- 15 diagramas editáveis: 14 na base; A03 passou de um para dois e A10 teve o ciclo adaptado ao renderer existente.
+- 55 entradas bibliográficas preservadas; títulos e IDs dos 76 conteúdos e rotas existentes mantidos. O plano v0.2 de origem não foi alterado.
+- Fichas passaram a separar versão local e publicação anterior, corrigindo contradições entre campos sem apagar o histórico.
+
+## Verificação do build
+
+O código do gerador existente foi avaliado em memória, com seus imports e fontes reais, interrompendo apenas a fase final de gravação em out/. Resultado: **43 páginas geradas, 13 da Academy**, com as verificações do próprio site aprovadas. Não houve escrita em out/ ou alteração de website/. A operação não foi um deploy.
+
+## Verificação dos diagramas
+
+Os 15 blocos foram analisados pelo parser Mermaid-lite real e verificados como acíclicos. A contagem foi afirmada explicitamente. A primeira sondagem do verificador encontrou zero por não normalizar CRLF; o verificador foi corrigido, sem mudar o significado dos diagramas. Não se atribuiu aprovação a essa sondagem inicial.
+
+## Verificação de links e metadados
+
+Links e âncoras locais resolvidos; 76 IDs/títulos/abordagens comparados ao catálogo de origem; 76 briefings e 34 registros conferidos; comentários de versão e fichas coerentes nos 12 artigos; citações R1 e seguintes com destino e sem referência órfã. Os textos das 55 entradas bibliográficas foram comparados à base, ignorando apenas espaçamento nas extremidades. O template foi avaliado como instrução, sem exigir que seus placeholders sejam destinos reais.
+
+## Verificação científica e editorial
+
+Exemplos de período, RC, dB, potência, associação de cargas, SNR, operadores não comutativos e propagação foram recalculados. A03 explicita a capacitância em derivação e a omissão do retorno no fluxograma; não coloca o capacitor em série. As analogias têm limites, e os resultados do Lab não foram generalizados ou inventados.
+
+As notas antes/depois são julgamentos da revisão editorial, não resultados de testes de aprendizagem. Não houve revisão científica independente ou ensaio com músicos. Essas pendências estão documentadas em AUDIT.md e SCIENTIFIC_REVIEW.md.
+
+## Verificação de responsividade e acessibilidade
+
+A03 foi aberto em prévia local com CSS e fontes existentes, em larguras de 1280 e 390 px. Não houve excesso horizontal da página ou de parágrafos/títulos; os SVGs couberam nos contêineres. Os SVGs têm role=img, title e desc, e há âncora de aprofundamento. O controle de viewport foi restaurado; o servidor temporário de prévia foi encerrado.
+
+A prévia foi gerada em memória e não foi publicada. O rótulo de versão/data no gerador ainda usa o registro histórico de RELEASED, mesmo em dev; o handoff alerta que isso não comprova publicação da revisão. Não se alterou esse componente fora de academy/.
+
+## Lint, testes e idiomas
+
+Não há package.json ou comando de lint/teste próprio da Academy. Foram executadas as verificações reais do gerador, a validação de diagramas e os testes documentais/cálculos pertinentes. Testes do SO não foram acionados, pois não verificam esta mudança editorial. Não há artigos traduzidos ou animações/simulações executáveis para testar equivalência ou integridade. O site geral permanece bilíngue e a Academy PT-only; não foram inventadas versões EN.
+
+## Pendências e continuidade
+
+- Autorizar explicitamente a publicação destas versões antes de qualquer deploy em produção, conforme a missão atual.
+- Conferir a revisão com músicos e ampliar testes assistivos quando houver acesso a leitores e dispositivos adequados.
+- Implementar somente as oportunidades visuais/interativas que trouxerem benefício demonstrável; seis propostas estão especificadas, sem afirmar que existem.
+- Avaliar a lacuna de processamento distribuído e as sobreposições documentadas, sem fundir ou excluir episódios automaticamente.
+- Manter verificações humanas de fontes externas bloqueadas quando necessárias.
+
+Commit e push entregam a revisão na branch, conforme a preferência permanente do usuário, sem publicar o site. Todas as alterações de conteúdo e documentação desta missão ficam em academy/.

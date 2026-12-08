@@ -44,3 +44,7 @@ Para medições externas, registrar também origem dos dados, método, condiçõ
 | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md#referências) | Ruído, interferência e realimentação |
 | [BTS-A11](behind-the-sound/season-00/BTS-A11/article.md#referências) | Propagação, filtros e atraso analógico |
 | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md#referências) | Conversão, processamento digital e IR |
+
+## Revisão e pesquisa futura
+
+A [revisão científica](SCIENTIFIC_REVIEW.md) registra a rechecagem dirigida de afirmações sensíveis e os limites de consulta. Preservar referências válidas não equivale a declarar todas as fontes novamente abertas. No [planejamento didático](DIDACTIC_PLAN.md), famílias de pesquisa para pautas futuras são indicações a verificar, não bibliografias concluídas ou suporte a resultados inexistentes.

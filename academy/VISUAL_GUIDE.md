@@ -75,3 +75,7 @@ Acrescentar ao texto abaixo o assunto, a pergunta didática, os blocos, as conex
 - [ ] A imagem mantém as convenções das demais imagens da série.
 - [ ] Ilustração e medição estão claramente distinguidas.
 - [ ] O recurso pode ser reutilizado no site e em vídeo quando pertinente.
+
+## Função pedagógica — revisão de 2026-12-08
+
+Preservar esta identidade ao explicar mecanismo, causa e consequência. Analogias visuais precisam de correspondência com o fenômeno real e de limites explícitos. Quando ajudar, combinar cena cotidiana e representação técnica. Não usar imagens genéricas para preencher espaço. O inventário e as propostas de animação/interação ficam em [VISUAL_INVENTORY.md](VISUAL_INVENTORY.md); a linguagem das analogias, em [ANALOGIES.md](ANALOGIES.md). Recursos propostos não devem ser anunciados como implementados ou medidos.

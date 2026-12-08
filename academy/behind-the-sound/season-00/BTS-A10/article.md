@@ -2,7 +2,7 @@
 
 > Por que hiss, zumbido e apito exigem explicações e ações diferentes?
 
-<!-- BTS-A10; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A10; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -11,16 +11,24 @@ Ao parar de tocar, você percebe um sopro contínuo. Em outra situação aparece
 
 O problema pode estar em diferentes pontos do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). Vamos usar [níveis](../BTS-A04/article.md), [pedais](../BTS-A05/article.md) e [conexões](../BTS-A09/article.md) para separar mecanismos.
 
+## Ouça a pista, depois procure o mecanismo
+
+Quando uma banda para, um sopro, um zumbido e um apito crescente contam histórias diferentes. Em vez de imaginar um único defeito chamado ruído, separe o que permanece constante, o que acompanha os controles e o que muda de acordo com posição e conexões.
+
+Para a microfonia, imagine um comentário que volta pelo sistema de som e é repetido novamente pelo microfone. Cada volta pode reforçá-lo até o limite do conjunto. A correspondência real é microfone → amplificação → alto-falante → retorno acústico. Esse modelo não explica hiss eletrônico ou todo zumbido.
+
+Na prática, reduzir o ganho do caminho que está realimentando e observar o posicionamento é uma investigação diferente de procurar uma alimentação ruidosa. Não é preciso alterar aterramentos de proteção ou abrir equipamentos para fazer essa distinção inicial.
+
 ```mermaid
 flowchart TD
     M["Microfone"] --> A["Mesa e amplificação"]
     A --> C["Alto-falante"]
-    C -. "som que retorna à captação" .-> M
+    C -. "som que retorna à captação" .-> R["Microfone capta novamente"]
     classDef default fill:#141416,stroke:#B8B8B4,color:#F6F6F2;
     linkStyle 0,1 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual de realimentação acústica:** nem todo ruído vem desse ciclo. O diagrama não representa necessariamente uma falha presente em qualquer sistema.
+**Esquema conceitual de realimentação acústica:** o último bloco é a nova passagem pelo mesmo microfone, não outro equipamento. O ciclo foi desenhado aberto para mostrar uma volta sem cruzar setas. Nem todo ruído vem desse ciclo. O diagrama não representa necessariamente uma falha presente em qualquer sistema.
 
 ## O que é e por que importa
 
@@ -65,6 +73,12 @@ Comece identificando o caminho ativo e use os controles normais do equipamento, 
 | O ruído diminui ao reduzir o ganho inicial. | Que parte do ruído está sendo amplificada nesse ponto? |
 
 Essas respostas restringem hipóteses; não constituem provas isoladas de defeito.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### Calculando a relação sinal-ruído
 
 Em um exemplo numérico ideal, 1 V RMS de sinal e 1 mV RMS de ruído, medidos na mesma banda, dão `20 log10(1/0,001) = 60 dB` de SNR. Multiplicar ambos por dez mantém 60 dB, se nenhum novo ruído ou limite for acrescentado.
 

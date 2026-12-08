@@ -2,7 +2,7 @@
 
 > Como a vibração de uma corda ou da sua voz chega aos circuitos de áudio?
 
-<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Toque a mesma nota em uma guitarra e cante essa nota. A altura pode ser semelhante, mas você reconhece imediatamente qual é a voz e qual é o instrumento. Para entender essa diferença e sua captura, precisamos separar **vibração**, **som no ar** e **sinal elétrico**.
 
 No [mapa do rig](../BTS-A01/article.md#figura-1--mapa-mestre-analógico), estamos na origem do sinal, antes dos cabos, pedais e amplificadores.
+
+## Entenda a nota pelo movimento
+
+Imagine dois balanços: um completa mais idas e voltas no mesmo tempo; outro se desloca mais longe a cada movimento. O primeiro ajuda a imaginar frequência, ligada à altura da nota; o segundo, amplitude, ligada à magnitude da vibração. Não são a mesma mudança.
+
+Se os balanços completam ciclos juntos, mas chegam às extremidades em momentos diferentes, temos uma imagem para sua relação de fase. Ela exige uma referência entre os movimentos. A analogia trata de oscilações: o ar não é um conjunto de balanços viajando até o ouvido, e dobrar o deslocamento não significa dobrar o volume percebido.
+
+Para o músico, a consequência é direta: tocar mais forte não é o mesmo que tocar mais agudo. E tocar a mesma nota em dois instrumentos não garante o mesmo timbre. A forma do movimento e a maneira como ele começa e termina também contam.
 
 ```mermaid
 flowchart TD
@@ -33,7 +41,7 @@ Na saída elétrica de um transdutor, podemos representar tensão em função do
 
 ### Frequência, amplitude e fase
 
-**Frequência** é o número de ciclos por segundo, medido em hertz, ou Hz. Uma oscilação de 440 Hz repete seu ciclo 440 vezes em um segundo. Seu período é `T = 1/f`, aproximadamente 2,27 ms. Frequência ajuda a explicar a altura percebida, mas sons complexos exigem considerar várias componentes.
+**Frequência** é o número de ciclos por segundo, medido em hertz, ou Hz. Uma oscilação de 440 Hz repete seu ciclo 440 vezes em um segundo. O tempo de cada ciclo é chamado de período; a conta aparece no aprofundamento opcional. Frequência ajuda a explicar a altura percebida, mas sons complexos exigem considerar várias componentes.
 
 **Amplitude** descreve a magnitude da variação. Maior amplitude de pressão, em condições comparáveis, corresponde a maior nível de pressão sonora. A sensação de volume também depende da frequência, da duração e da audição; amplitude e volume percebido não são sinônimos.
 
@@ -51,7 +59,13 @@ Um captador magnético utiliza a interação entre cordas ferromagnéticas, camp
 
 No microfone dinâmico de bobina móvel, o som movimenta um diafragma ligado a uma bobina em um campo magnético. No condensador, o movimento do diafragma altera um sistema capacitivo; a eletrônica associada necessita de alimentação apropriada. Ambos são transdutores, com respostas e limites próprios. [R5](#r5)
 
-## Exemplo prático: ler uma forma de onda
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+Para uma oscilação periódica, `T = 1/f`. Em 440 Hz, o período é aproximadamente 2,27 ms. A leitura abaixo formaliza as grandezas já apresentadas, sem exigir sua consulta para compreender a nota.
+
+### Exemplo prático: ler uma forma de onda
 
 Considere a tensão **ideal e ilustrativa** `v(t) = 0,1 × sen(2π × 440 × t)`, com `t` em segundos e tensão em volts.
 

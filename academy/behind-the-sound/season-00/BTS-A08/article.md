@@ -2,7 +2,7 @@
 
 > Por que o mesmo amplificador pode soar diferente quando muda a caixa ou a posição de escuta?
 
-<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Você mantém o amplificador e os ajustes, mas escuta o sistema de frente e depois se desloca para o lado. O resultado pode mudar. Trocar a caixa também pode alterar o equilíbrio de graves, médios e agudos. O sinal elétrico não determina sozinho uma reprodução idêntica em qualquer posição.
 
 Chegamos ao trecho final do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico): depois da [potência](../BTS-A07/article.md), o alto-falante e o gabinete transformam e irradiam energia; o ambiente e a posição do ouvinte participam da escuta.
+
+## Comece pela experiência de escuta
+
+Você conhece a diferença entre conversar de frente com alguém e ouvi-lo de outro ponto de uma sala. A pessoa continua falando, mas direção, distância e reflexões mudam o que chega. Com uma caixa, também importa **onde você está ouvindo**.
+
+O modelo aqui é o próprio percurso físico, sem uma metáfora adicional: a potência movimenta o alto-falante; alto-falante e gabinete irradiam; o ambiente combina som direto e reflexões. Uma especificação da caixa não descreve sozinha toda posição da sala.
+
+Se o timbre parece mais fechado ao sair da frente do amplificador, não conclua imediatamente que o pedal perdeu agudos. A posição de escuta e o sistema de reprodução são parte da comparação. Essa leitura prática vem antes de impedância, sensibilidade e watts.
 
 ```mermaid
 flowchart TD
@@ -46,12 +54,6 @@ A radiação não permanece necessariamente igual em todas as direções. A posi
 
 **Sensibilidade** relaciona nível acústico a uma excitação e distância de referência, por exemplo uma condição de tensão ou potência especificada. **Potência admissível** descreve capacidade sob um método de teste; não é o nível acústico produzido nem promessa de operação sem distorção em qualquer frequência. Consulte a definição usada na ficha técnica. [R1](#r1)
 
-## A engenharia por trás: impedância da carga
-
-Um alto-falante de impedância nominal 8 Ω não se comporta como resistor de 8 Ω em toda a faixa. A impedância varia com frequência e com os efeitos elétricos e mecânicos. O valor nominal ajuda a especificar compatibilidade, mas não substitui a curva ou as instruções do amplificador. [R4](#r4)
-
-Para **duas cargas resistivas ideais iguais** de 8 Ω, a associação em série produz 16 Ω; em paralelo, 4 Ω. O cálculo do paralelo é `1/Req = 1/8 + 1/8`. Isso não é uma instrução para refazer a ligação de uma caixa: potência distribuída, polaridade, impedância real e limites do amplificador também precisam ser verificados.
-
 ## Exemplo prático: comparar sem misturar variáveis
 
 Imagine duas caixas avaliadas com o mesmo amplificador. Para interpretar a diferença, registre:
@@ -64,6 +66,16 @@ Imagine duas caixas avaliadas com o mesmo amplificador. Para interpretar a difer
 | Alto-falante, gabinete e montagem | Define quais elementos foram realmente comparados. |
 
 Essa lista explica as limitações de uma comparação já disponível; não exige um novo laboratório. Uma gravação de caixa também inclui o microfone e seu posicionamento, assunto de BTS-A09.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### A engenharia por trás: impedância da carga
+
+Um alto-falante de impedância nominal 8 Ω não se comporta como resistor de 8 Ω em toda a faixa. A impedância varia com frequência e com os efeitos elétricos e mecânicos. O valor nominal ajuda a especificar compatibilidade, mas não substitui a curva ou as instruções do amplificador. [R4](#r4)
+
+Para **duas cargas resistivas ideais iguais** de 8 Ω, a associação em série produz 16 Ω; em paralelo, 4 Ω. O cálculo do paralelo é `1/Req = 1/8 + 1/8`. Isso não é uma instrução para refazer a ligação de uma caixa: potência distribuída, polaridade, impedância real e limites do amplificador também precisam ser verificados.
 
 ## Mitos e equívocos comuns
 

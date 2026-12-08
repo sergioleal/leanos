@@ -50,6 +50,22 @@ Etapa histórica concluída: responder o que acontece entre tocar uma nota e ouv
 | 2026-12-08 | Retorno e ampliação de escopo | Usuário informou “deu certo” e solicitou “faça a temporada 0 completa”. Piloto aceito para continuidade; redação de BTS-A02 a BTS-A12 autorizada. URL e data efetiva da publicação anterior não fornecidas. |
 | 2026-12-08 | Entrega da Academy | Onze artigos novos v0.1, suas fichas e manifesto entregues; piloto local v0.3 atualiza apenas links. Temporada 0 redigida; nenhuma nova publicação realizada pela Academy nesta tarefa. |
 
-## Pendências de publicação
+| 2026-12-08 | Missão de revisão recebida do usuário | Revisar integralmente fontes, diretrizes, analogias, visuais e planejamento; iniciar por A03; não publicar em produção sem autorização explícita. |
 
-Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 2026-12-08: BTS-A01 (v0.3) e BTS-A02 a BTS-A12 (v0.1), mais o índice da temporada. Liberação: liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado"). **Regra permanente do usuário:** todo conteúdo novo em `academy/` e commitado é publicado no site sem novo pedido de aprovação; a sessão do site faz build, conferência, deploy e registro. Sem pendências de publicação da Temporada 0. As fontes externas citadas que o verificador automático não consegue abrir (bloqueio a robôs) devem ser conferidas por pessoa.
+## Revisão didática — missão atual
+
+Os registros anteriores de publicação estão preservados no manifesto e nas fichas: A01 v0.3 e A02–A12 v0.1, em 2026-12-08. A missão atual identifica o excesso de formalização e autoriza revisar as fontes, diretrizes e planejamento. Ela exige autorização explícita antes de produção, substituindo para esta tarefa o automatismo anterior.
+
+| Decisão / entrega | Estado |
+| --- | --- |
+| Branch codex/academy-revisao-didatica, base 24d0cda | Estado inicial limpo registrado em REVIEW.md. |
+| Inventário real | 76 pautas em 7 temporadas; 12 artigos PT; sem artigos EN, roteiros ou simulações executáveis. |
+| Caso de referência | A03 v0.2 reestruturado integralmente; equação e modelo equivalente opcionais. |
+| Revisão transversal | A01 v0.4 e A02–A12 v0.2, com experiência/modelo antes da formalização. |
+| Governança | 12 princípios permanentes no EDITORIAL.md e regras de aplicação no AGENTS.md. |
+| Biblioteca e planejamento | 34 registros de analogias/modelos e briefings das 76 pautas. |
+| Auditoria / ciência / recursos | Matrizes e evidências em AUDIT.md, SCIENTIFIC_REVIEW.md e VISUAL_INVENTORY.md. |
+| Verificações | Parser/renderizador e geração do site em memória; links, metadados e contas na conferência final. |
+| Produção | Não acionada; aguarda autorização explícita para as novas versões. |
+
+O [relatório incremental](REVIEW.md) registra resultados e limites. Não houve mudança de escopo do Inscenity OS, novo experimento ou reestruturação de temporadas. A proposta sobre processamento distribuído é uma lacuna de planejamento, sem criação automática de episódio.

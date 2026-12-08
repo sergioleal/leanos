@@ -1,77 +1,53 @@
-<!-- Modelo editorial. Não é um artigo. Copiar somente após autorização de redação.
-Substituir os campos entre colchetes e remover instruções e seções irrelevantes.
-Os níveis coexistem: entrada L1; aprofundamentos L2/L3 apenas quando úteis. -->
-
-<!-- Direção visual: [VISUAL_GUIDE.md](../VISUAL_GUIDE.md).
-Aplicar às imagens e diagramas: fundo grafite, estruturas neutras, âmbar/laranja
-para sinal analógico, azul/ciano para digital e vermelho apenas para erro,
-clipping ou gargalo. Usar o prompt-base do guia quando gerar imagens.
-Conferir rótulos, conexões e legibilidade; não inserir elementos decorativos.
-Ao copiar o modelo para a pasta do artigo, ajustar os links relativos. -->
+<!-- Guia flexível, não um formulário rígido. Manter ID/título do catálogo.
+Registrar versão, data e estado num comentário editorial e na ficha publication.md.
+Consultar EDITORIAL.md, ANALOGIES.md e DIDACTIC_PLAN.md. Remover instruções ao redigir.
+Não usar H4, details/summary ou ciclos Mermaid no parser atual. -->
 
 # [Título do catálogo]
 
-> [Pergunta central ou resumo acessível ao músico]
+> [Pergunta que nasce de uma situação reconhecível pelo músico]
 
-| Campo | Valor |
-| --- | --- |
-| ID | [ID estável do catálogo] |
-| Série / temporada | Behind the Sound / [temporada] |
-| Versão | 0.1 |
-| Estado editorial | Em redação |
-| Atualização | [AAAA-MM-DD] |
-| Pré-requisitos | [Links para conceitos anteriores ou nenhum] |
-| Revisão técnica | [Pendente; registrar responsável e data quando realizada] |
-| Aprovação editorial | [Pendente; registrar decisão e data quando recebida] |
+<!-- ID: [ID estável]; versão: [versão]; atualização: [data]; estado: Em redação.
+Ficha e histórico: publication.md. Comentário fora do texto público. -->
 
-## Onde estamos no fluxo de áudio
+## [Situação musical e posição no caminho do áudio]
 
-[Abrir com situação prática familiar. Mostrar ou vincular o mapa mestre, destacar a etapa e explicitar limites do esquema. Na Temporada 0, não pressupor conhecimentos digitais.]
+[Começar pela experiência e pela pergunta; conectar um pré-requisito já explicado.]
 
-## O que é e por que importa
+## [Modelo mental que responde à pergunta]
 
-[L1: responder de forma acessível; definir termos novos e conectar à experiência do músico.]
+[Uma explicação que o leitor consiga recontar sem equações. Usar analogia somente se melhorar o entendimento.]
 
-## Como funciona
+### [Correspondência e limites, se houver analogia]
 
-[L2: explicar os blocos, suas relações e variações relevantes. Citar fontes junto às afirmações.]
+[Relacionar elementos ao sistema real. Dizer o que a comparação não representa e o equívoco que precisa evitar. Uma imagem deve mostrar o mecanismo, com legenda textual.]
 
-## A engenharia por trás
+## [O que isso muda ao tocar, gravar ou ouvir]
 
-[L3, se necessário: matemática, arquitetura ou metodologia. Explicar símbolos, unidades, hipóteses e limites.]
+[Aplicar a explicação ao rig e às decisões do músico, antes de exigir aprofundamento.]
 
-## Exemplo prático
+## [Como a tecnologia realiza essa função]
 
-[Aplicar a explicação a um rig ou situação concreta. Identificar exemplos conceituais e cálculos ilustrativos. Não exigir novo experimento.]
+[Introduzir os termos e os mecanismos depois da intuição. Citar as fontes junto às afirmações.]
 
-## Mitos e equívocos comuns
+## Para quem quer ir mais fundo
 
-[Somente equívocos pertinentes à pergunta e que possam ser esclarecidos com evidências.]
+[Seção opcional: equações, circuito equivalente, arquitetura, condições e método. Identificar modelos, hipóteses e cálculos; não apresentar como medição.]
 
-## Evidências e medições
+## [Conclusão prática]
 
-[Somente quando aplicável: separar fatos, hipóteses, estimativas e medições; informar origem, método, condições, amostra e limitações disponíveis. Não antecipar resultados.]
-
-## O que aprendemos
-
-[Responder à pergunta inicial com as conclusões sustentadas pelo texto.]
+[Responder à pergunta e indicar o que o músico pode agora interpretar melhor.]
 
 ## Próximos conteúdos
 
-[Links para pré-requisitos e conteúdos existentes. Identificar próximos IDs apenas planejados, sem criar links para arquivos inexistentes.]
+[Links a artigos existentes, preservando rotas e identificadores. Planejados sem arquivo não ganham link vazio.]
 
 ## Referências
 
 ### R1
 
-[Autor/organização, título, edição/versão/data quando disponível, URL ou identificação bibliográfica, seção/página e data de consulta. Citar no texto como [R1](#r1).]
+[Autor/organização, título, versão/data quando verificada, URL, seção e data de consulta. Citar no corpo como R1 com link para a âncora r1.]
 
-## Histórico de alterações
-
-| Versão | Data | Alteração |
-| --- | --- | --- |
-| 0.1 | [AAAA-MM-DD] | Primeira redação. |
-
-<!-- Antes da publicação, aplicar os critérios de EDITORIAL.md.
-Atualizar catálogo e glossário quando pertinente; registrar aprovação no ROADMAP.md.
-Adaptação audiovisual será feita posteriormente a partir da versão aprovada. -->
+<!-- Antes da entrega: verificar L1 autossuficiente, limites de analogias, fontes,
+links/âncoras, parser, metadados e atualização da auditoria. Decisões visuais do site
+pertencem à equipe do site. Publicação de produção só com autorização explícita. -->

@@ -2,12 +2,20 @@
 
 > Como um pequeno circuito pode filtrar, amplificar ou distorcer o sinal do instrumento?
 
-<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
 
 O pedal parece uma caixa com entrada, saída e alguns controles. Por dentro, essas peças participam de um circuito que recebe o sinal da guitarra e altera alguma de suas características. Aqui aprofundamos o bloco de efeitos do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico), usando [impedância](../BTS-A03/article.md) e [ganho](../BTS-A04/article.md).
+
+## Primeiro, acompanhe os trabalhos do pedal
+
+Imagine uma bancada de trabalho: uma ferramenta pode retirar parte do material, outra mudar sua forma e uma terceira preparar a entrega. Em um pedal, filtros mudam o equilíbrio de frequências, o estágio de efeito transforma o sinal e a saída o encaminha ao próximo equipamento.
+
+A bancada representa uma sequência de funções, não peças que esperam uma nota inteira chegar. Um circuito pode reunir esses trabalhos ou executá-los em outra ordem. A alimentação fornece energia às ferramentas ativas; não é uma camada de som que se mistura obrigatoriamente à música.
+
+Assim, mudar o controle de drive e mudar o controle de saída podem dar resultados distintos mesmo com volume final parecido. Para entender o pedal, interessa saber **qual trabalho o botão altera**. Os nomes dos componentes virão depois dessa pergunta.
 
 ```mermaid
 flowchart TD
@@ -24,8 +32,6 @@ flowchart TD
 ## O que é e por que importa
 
 Em um caminho de áudio analógico, a informação é representada por grandezas elétricas, sem precisar virar uma sequência de números para o efeito acontecer. Resistores, capacitores, transistores, amplificadores operacionais e diodos podem participar do processamento. O componente isolado não explica o timbre: importam as conexões, valores, condições de alimentação e interação com a fonte e a carga.
-
-“Analógico” também não significa “sempre sem clock”. Um delay BBD pode transportar valores analógicos de carga em etapas comandadas por um relógio. Analógico e contínuo no tempo não são categorias equivalentes em toda arquitetura. [R1](#r1)
 
 ## Como funciona
 
@@ -56,6 +62,16 @@ Os estágios ativos precisam de energia. Antes de conectar uma fonte, verifique 
 Imagine um circuito ilustrativo com filtro, ganho variável, limitador e atenuador de saída. Aumentar o ganho faz mais trechos da forma de onda atingirem o limitador; aumentar apenas o nível final amplia o sinal já processado, até que alguma etapa posterior também encontre seu limite.
 
 Por isso, dois ajustes que produzem volumes finais semelhantes podem ter timbres e respostas diferentes. A comparação faz sentido quando se informa onde cada controle atua, não apenas a posição dos botões.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### Áudio analógico e controle
+
+“Analógico” também não significa “sempre sem clock”. Um delay BBD pode transportar valores analógicos de carga em etapas comandadas por um relógio. Analógico e contínuo no tempo não são categorias equivalentes em toda arquitetura. [R1](#r1)
+
+BBD é a sigla de uma linha de atraso que transfere valores analógicos entre estágios. O relógio coordena essas transferências; não transforma por si só cada valor em um número.
 
 ## Mitos e equívocos comuns
 

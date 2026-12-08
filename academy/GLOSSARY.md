@@ -15,6 +15,19 @@ Vocabulário cumulativo de Behind the Sound, com o artigo de origem de cada expl
 
 Origem dessas convenções: [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md), §§1, 4 e 5.
 
+## Entrada pelo músico
+
+| Se você percebe… | Pense primeiro em… | Termo e aprofundamento |
+| --- | --- | --- |
+| A nota ficou mais alta em altura | Mais ciclos no mesmo tempo, não necessariamente maior amplitude. | Frequência, A02. |
+| O cabo mudou o brilho | Fonte, conexão e entrada interagindo, como no modelo da bolsa em derivação. | Capacitância e impedância, A03. |
+| Volume menor mas drive permanece | A redução posterior não desfaz o recorte anterior. | Ganho, headroom e clipping, A04. |
+| A resposta muda ao trocar pedais | Cada efeito passou a receber outro material. | Ordem e não linearidade, A06. |
+| A gravação direta não soa como a caixa | O ponto de retirada deixou etapas fora da captura. | DI e microfone, A09. |
+| O som chega depois ao se afastar | A viagem no ar tem tempo de percurso. | Propagação e latência, A11. |
+
+As definições abaixo são consulta, não pré-requisito de leitura. As analogias completas e seus limites ficam em [ANALOGIES.md](ANALOGIES.md); os artigos constroem o conceito antes da formalização.
+
 ## Termos técnicos
 
 | Termo | Definição de consulta | Aprofundamento e fontes |

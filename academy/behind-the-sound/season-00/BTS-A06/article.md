@@ -2,7 +2,7 @@
 
 > O que muda quando um efeito recebe o instrumento limpo ou o resultado de outro efeito?
 
-<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Coloque mentalmente um delay depois de um overdrive: as repetições recebem o sinal já distorcido. Inverta a ordem: o overdrive recebe a soma da nota atual com as repetições. Por que essas situações podem soar diferentes?
 
 Estamos organizando os [blocos do pedal](../BTS-A05/article.md) no percurso entre instrumento e amplificação do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). A pergunta não exige escolher uma ordem ideal de pedalboard.
+
+## Modelo mental: a ordem transforma o material recebido
+
+Torrar o pão e depois passar geleia não produz o mesmo resultado que colocar ambos juntos na torradeira. Não porque exista uma ordem moralmente correta, mas porque a segunda operação recebe algo diferente.
+
+Na comparação, o alimento é o sinal e cada operação é um efeito. Um drive depois de um delay recebe a nota somada às repetições; antes dele, o delay recebe o sinal já transformado pelo drive. Esse é o mecanismo a observar. A cozinha não prevê harmônicos, ruído ou impedância: essas relações pertencem ao circuito real.
+
+Para a música, a pergunta útil é: quero que este efeito reaja ao instrumento limpo ou ao som que os outros efeitos produziram? A ordem é uma escolha de processamento. Não há necessidade de copiar um pedalboard ideal para compreender a diferença.
 
 ```mermaid
 flowchart TD
@@ -47,7 +55,17 @@ Essas descrições indicam possibilidades. Limiar, tempos de resposta, ruído e 
 
 Tremolo modifica nível; chorus e flanger podem utilizar caminhos com atrasos variáveis; phaser trabalha com relações de fase. “Modulação” não significa que todos os efeitos fazem a mesma coisa. Delay produz cópias deslocadas no tempo; reverb produz um conjunto de reflexões ou uma resposta que representa um espaço. Dependendo da implementação, isso pode ocorrer por meios analógicos ou digitais. [R1](#r1) [R3](#r3)
 
-## A engenharia por trás: uma troca que não dá o mesmo resultado
+## Exemplo prático: série, paralelo e loop
+
+**Em paralelo**, o sinal é dividido em ramos cujas saídas são combinadas. A soma exige atenção a nível, polaridade e atraso relativo. Dois ramos que mantêm o sinal direto podem aumentar seu nível ou produzir cancelamentos dependentes da frequência; o ajuste “100% efeito” pode ser relevante conforme o roteamento.
+
+O **loop do amplificador** é um ponto de inserção, frequentemente entre pré e potência. Pode operar em série ou paralelo. Um delay nesse ponto recebe o resultado do pré; um delay na entrada é processado também pelo pré. Consulte o [exemplo de loop](../BTS-A01/article.md#figura-2--exemplo-de-loop-em-série) e a documentação do equipamento para conhecer sua arquitetura. [R4](#r4)
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### A engenharia por trás: uma troca que não dá o mesmo resultado
 
 Considere dois operadores ilustrativos: `G(x) = 2x` e `C(x)`, que limita o sinal ao intervalo de −1 a +1. Para `x = 0,75`:
 
@@ -59,12 +77,6 @@ Considere dois operadores ilustrativos: `G(x) = 2x` e `C(x)`, que limita o sinal
 Logo, `C(G(x))` e `G(C(x))` não são equivalentes. É uma demonstração matemática, não uma simulação de um pedal específico.
 
 Dois filtros ideais lineares e invariantes no tempo podem, em condições apropriadas, ser trocados sem mudar a resposta combinada. Isso não autoriza generalizar para pedais reais: há saturação, carregamento, ruído e parâmetros variáveis.
-
-## Exemplo prático: série, paralelo e loop
-
-**Em paralelo**, o sinal é dividido em ramos cujas saídas são combinadas. A soma exige atenção a nível, polaridade e atraso relativo. Dois ramos que mantêm o sinal direto podem aumentar seu nível ou produzir cancelamentos dependentes da frequência; o ajuste “100% efeito” pode ser relevante conforme o roteamento.
-
-O **loop do amplificador** é um ponto de inserção, frequentemente entre pré e potência. Pode operar em série ou paralelo. Um delay nesse ponto recebe o resultado do pré; um delay na entrada é processado também pelo pré. Consulte o [exemplo de loop](../BTS-A01/article.md#figura-2--exemplo-de-loop-em-série) e a documentação do equipamento para conhecer sua arquitetura. [R4](#r4)
 
 ## Mitos e equívocos comuns
 

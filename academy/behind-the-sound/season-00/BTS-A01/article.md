@@ -3,7 +3,7 @@
 > O que acontece entre tocar uma nota e ouvir o amplificador?
 
 <!-- Metadados editoriais: ID BTS-A01; série Behind the Sound; Temporada 0;
-versão 0.3; atualização 2026-12-08; estado Em revisão.
+versão 0.4; atualização 2026-12-08; estado Em revisão.
 Ficha de entrega, histórico e situação de aprovação: publication.md.
 Este comentário não faz parte do texto público. -->
 
@@ -12,6 +12,14 @@ Este comentário não faz parte do texto público. -->
 Você conecta a guitarra, toca uma nota e ouve o amplificador. Parece um único acontecimento. Entre a corda e seus ouvidos, porém, existem etapas com funções diferentes: gerar um sinal elétrico, modificá-lo, fornecer potência ao alto-falante e produzir som no ambiente.
 
 Chamaremos esse conjunto de **rig**: o instrumento e os equipamentos usados com ele. Começaremos por um rig analógico de guitarra. Depois veremos como esse mapa muda para baixo, voz e teclados.
+
+## Entenda o caminho antes dos nomes
+
+Pense na passagem de uma mensagem por uma equipe: uma pessoa a produz, outras a transformam e alguém a torna audível para o público. No rig, o instrumento dá origem ao sinal; pedais e pré podem moldá-lo; a potência aciona o alto-falante. Uma caixa física pode reunir vários desses trabalhos.
+
+Essa comparação representa funções encadeadas, não pessoas que recebem uma nota inteira e só depois a entregam. Os circuitos trabalham com sinais que mudam ao longo do tempo. O ponto útil é perceber **quem faz o quê** antes de decorar os nomes dos equipamentos.
+
+Na prática, se você quer entender uma mudança de timbre, pergunte em qual função ela aconteceu. Ao ligar um microfone diante da caixa, por exemplo, você inclui na captura uma etapa que uma saída direta anterior pode deixar de fora.
 
 ### Figura 1 — Mapa mestre analógico
 
@@ -138,6 +146,14 @@ Uma **DI**, ou direct box, adapta o sinal de uma fonte apropriada para uma conex
 Na reprodução pelo PA, a potência continua existindo: pode ficar em amplificadores separados ou dentro das caixas amplificadas. A função não desaparece porque deixou de haver um combo no palco. [R8](#r8)
 
 Esses percursos não determinam como o teclado gerou seu som ou como a mesa trabalha internamente. Aqui acompanhamos suas conexões de áudio; a tecnologia digital entrará na série depois da base analógica.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### Ler uma especificação com esse mapa
+
+O fluxograma separa funções, não todos os circuitos. Uma análise de engenharia acrescenta níveis, impedâncias, margens e condições de carga a cada ligação. Esses detalhes serão construídos nos artigos seguintes; não são pré-requisitos para acompanhar o caminho básico aqui apresentado.
 
 ## Mitos e equívocos comuns
 

@@ -1,0 +1,50 @@
+# Inventário e revisão de recursos didáticos
+
+**Data:** 2026-12-08. Base: 14 Mermaid nos 12 artigos; revisão: 15 Mermaid. Não há imagens raster, animações, roteiros de vídeo ou simulações executáveis na Academy. O renderer existente gera SVG estático com título, descrição e papel de imagem.
+
+## Figuras existentes e revisadas
+
+| ID | Recurso | Objetivo pedagógico | Revisão efetiva | Limite a manter |
+| --- | --- | --- | --- | --- |
+| A01-1 | Mapa do rig | Localizar funções e fronteira acústica. | Preservado; equipe cotidiana prepara a leitura. | Não mostra alimentação nem circuito completo. |
+| A01-2 | Loop em série | Separar posição dos efeitos. | Preservado, com contexto da cadeia. | Não representa todo tipo de loop. |
+| A01-3 | Captura por microfone | Mostrar retorno ao domínio elétrico e destinos. | Preservado. | Destinos opcionais, não equipamentos obrigatórios. |
+| A02-1 | Corda/voz e transdutores | Comparar origem mecânica e acústica. | Mantido depois do modelo dos balanços. | Movimento das partículas não é uma seta de transporte pelo cabo. |
+| A03-1 | Bolsa em derivação | Mostrar armazenamento/devolução e interação com fonte. | Novo, com rótulos curtos e tabela de correspondência. | Seta de relação não representa fluxo permanentemente unidirecional. |
+| A03-2 | Equivalente elétrico | Conectar a analogia a ramos reais. | Novo, no aprofundamento opcional. | Não é esquema de montagem; retorno compartilhado explicado em texto. |
+| A04-1 | Ganho, limite e controle posterior | Explicar o ponto de clipping. | Preservado depois da moldura. | Próxima oportunidade é comparar formas de onda, não acrescentar decoração. |
+| A05-1 | Blocos e alimentação | Separar caminho de sinal e energia. | Preservado depois da bancada. | Nem todos os pedais têm essa ordem. |
+| A06-1 | Duas ordens de efeitos | Mostrar material recebido por etapa. | Preservado depois do exemplo cotidiano. | Não sugere ligação simultânea ou uma preferência universal. |
+| A07-1 | Pré, potência e fonte | Relacionar comando e energia. | Preservado depois do megafone. | Alimentação de outros estágios foi omitida, como explicado. |
+| A08-1 | Eletricidade, movimento e escuta | Distinguir transformação e ambiente. | Preservado com contexto de posição de escuta. | Gabinete não é circuito posterior ao cone. |
+| A09-1 | Microfone, DI e linha | Comparar pontos de entrada. | Preservado depois da escolha de captura. | Conector não determina sozinho função ou balanceamento. |
+| A10-1 | Uma volta da realimentação | Mostrar reforço sem confundir com ruído eletrônico. | Ciclo reescrito como percurso aberto até nova passagem pelo mesmo microfone. | O renderer original pressupõe DAG; o último nó não é outro microfone. |
+| A11-1 | Percurso até ouvinte | Mostrar pontos de referência temporal. | Preservado depois da viagem. | Resposta de filtro não é necessariamente uma espera pura. |
+| A12-1 | Fronteiras ADC e DAC | Separar representação e reprodução. | Preservado depois da explicação de medições. | Transporte/clock/software seguem agrupados, sem prometer latência. |
+
+## Recursos fora das fontes da Academy
+
+O site possui duas imagens WebP equivalentes de caminhos físicos de áudio, PT/EN, em website/src/img/. Foram inventariadas por função e idioma; não são figuras destes artigos e não foram redesenhadas. Não se declara uma auditoria de conteúdo visual pixel a pixel dessas imagens. O placeholder website/academy/index.html não é a fonte do hub publicado. CSS, fontes e identidade foram preservados.
+
+## Oportunidades interativas com objetivo definido
+
+As propostas abaixo são especificações editoriais, não recursos implementados. Não há razão para instalar uma plataforma de simulação nesta revisão de Markdown.
+
+| Prioridade / pauta | Pergunta e controles | Modelo e saída | Correspondência e limite | Alternativa sem interação |
+| --- | --- | --- | --- | --- |
+| Alta — A03 | Como R e C alteram um passa-baixas ideal? Variar R e C com unidades. | H(f) = 1/(1+j2πfRC); mostrar corte e amplitude calculados. | Demonstra RC, não simula captador real nem mede cabo; RLC exige outro modelo. | Conta RC e dois exemplos já preservados. |
+| Alta — A11 | Quanto tempo o som leva nessa distância? Variar distância. | d/343, ar aproximado a 20 °C; saída em ms. | Apenas propagação direta; não somar de novo a um trecho acústico já medido. | Tabela de distâncias do artigo. |
+| Alta — BTS-022 | O que muda ao perder uma oportunidade de partida? Variar intervalo, fase de chegada e capacidade separadamente. | Fila e partidas discretas com ocupação/espera explícitas. | High-Speed e endpoint definidos; perder partida não implica perda de dado se a fila comporta. | Linha temporal e exemplo de passageiros. |
+| Média — BTS-021 | O que o bloco informa? Variar N e taxa. | Tempo nominal N/fs, com unidade e limites. | Não chamar o resultado de round-trip; capacidade e ocupação da fila são parâmetros distintos. | Duas contas e diagrama de fila. |
+| Média — A02 / BTS-006 | Frequência, amplitude e observação mudam a mesma coisa? Variar uma grandeza de cada vez. | Sinal matemático identificado e seus instantes de observação. | Reconstrução exige condições; evitar a imagem de escada como saída final. | Balanços, forma ideal e tabela. |
+| Futura — BTS-036/061 | Mais núcleos reduzem todo o trabalho? Variar tarefas e dependências. | Grafo com caminho crítico e custos sintéticos explícitos. | Não é benchmark de ARM/x86/OS; custos inventados devem ser rotulados como hipóteses. | Grafo serial e paralelo com mesma carga definida. |
+
+## Animações e comparações
+
+A02 pode animar ritmo, excursão e fase separadamente; A04 pode comparar sinal antes do limite e depois da atenuação; A03 pode mostrar armazenamento/devolução e depois o circuito. Só produzir se a animação esclarecer uma relação que a leitura estática ainda não comunica. Oferecer legenda e descrição textual; a implementação deve respeitar preferências de movimento reduzido quando houver animação. Não há animação existente cuja integridade pudesse ser testada nesta entrega.
+
+## Verificação visual e acessibilidade
+
+A03 revisado foi aberto em prévia local gerada em memória pelo site existente, em 1280 px e 390 px. Não houve excesso horizontal de parágrafos/títulos nem da página; os SVGs couberam no contêiner. Os dois SVGs têm role=img, title e desc, e o aprofundamento possui âncora. Rótulos foram encurtados para reduzir a largura dos diagramas; os detalhes ficam nas legendas.
+
+Isso não equivale a teste completo de teclado/leitor de tela ou de todos os artigos em todos os aparelhos. O renderizador limita o layout a grafos acíclicos. <details>, código interativo e mudanças em componentes do site não foram introduzidos. As decisões de apresentação pertencem à equipe do site; aqui se registram requisitos pedagógicos e problemas observados.

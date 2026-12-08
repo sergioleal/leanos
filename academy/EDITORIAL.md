@@ -1,6 +1,6 @@
 # Política editorial
 
-**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Estado:** piloto validado pelo retorno do usuário; Temporada 0 completamente redigida em 2026-12-08. Versões locais em revisão; publicação anterior de BTS-A01 v0.2 informada pelo usuário.
+**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Estado:** diretrizes atualizadas pela missão de revisão didática de 2026-12-08. Temporada 0 revisada localmente; publicações anteriores preservadas como histórico. A revisão atual não autoriza deploy de produção.
 
 ## Identidade e público
 
@@ -20,13 +20,54 @@ O foco é engenharia, sem exigir que o leitor seja engenheiro. Produção musica
 
 ## Profundidade e linguagem
 
-| Nível | Função no artigo |
-| --- | --- |
-| L1 — Conceitual | Explicar o fenômeno e sua importância prática ao músico. Deve permitir uma leitura autossuficiente. |
-| L2 — Técnico | Explicar funcionamento, arquitetura e especificações. |
-| L3 — Engenharia | Aprofundar matemática, metodologia, protocolos e medições quando pertinentes. |
+Explicar primeiro como em uma conversa com um músico; aprofundar depois para quem deseja engenharia. O público inclui guitarristas, baixistas, tecladistas, cantores, bateristas, produtores e técnicos. Não se pressupõem eletrônica, física avançada, programação, redes ou matemática avançada. Ausência dessa formação não significa menor capacidade de compreensão.
 
-Começar com uma situação familiar e introduzir teoria conforme ela resolve a pergunta. Não exigir matemática avançada, desmontagem ou novos ensaios na Temporada 0. Traduzir termos técnicos na primeira ocorrência. Os três níveis coexistem no mesmo texto; seções opcionais não precisam ser preenchidas.
+| Nível | Função | Critério de autonomia |
+| --- | --- | --- |
+| L1 — Entenda o fenômeno | Experiência musical, pergunta, modelo mental e consequência prática. | O leitor consegue explicar a mensagem principal sem ler equações. |
+| L2 — Entenda a tecnologia | Mecanismos e nomes técnicos apresentados no contexto do modelo. | Os termos chegam depois do fenômeno que ajudam a explicar. |
+| L3 — Vá mais fundo | Física, matemática, arquitetura, condições e metodologia. | Fica em seção opcional, intitulada “Para quem quer ir mais fundo”. |
+
+Os níveis coexistem no mesmo artigo. Não criar três versões independentes nem repetir mecanicamente a mesma sequência de títulos em todos os textos.
+
+## Princípios didáticos permanentes
+
+1. Experiência musical antes da teoria.
+2. Intuição antes da formalização.
+3. Analogia antes da equação, quando realmente útil.
+4. Explicação visual antes da complexidade abstrata, quando possível.
+5. Aplicação prática antes do aprofundamento especializado.
+6. Rigor científico em todos os níveis.
+7. Evidências antes de afirmações.
+8. Nenhuma exigência implícita de formação em engenharia.
+9. Nenhuma simplificação que crie novos equívocos.
+10. Independência editorial em relação ao marketing.
+11. Acessibilidade sem infantilização.
+12. Aprofundamento técnico disponível, mas não obrigatório.
+
+A complexidade fica na investigação; a comunicação oferece uma entrada compreensível. Linguagem simples não dispensa mecanismos, limites ou fontes.
+
+## Da experiência à explicação
+
+Começar por algo que o músico reconheça e uma pergunta sobre isso. Construir um modelo mental; quando uma analogia ajudar, usar a [biblioteca central](ANALOGIES.md) e explicar a correspondência entre seus elementos e o sistema real. Explicitar os limites perto da analogia, antes que o leitor transforme a comparação em lei física.
+
+Mostrar uma consequência para timbre, dinâmica, resposta ao toque, monitoração, gravação ou performance. Só então introduzir nomenclatura e relações técnicas. Uma sequência de definições ou um fluxograma de siglas não substitui o modelo mental.
+
+Fórmulas, derivadas, circuitos equivalentes e detalhes de implementação ficam no aprofundamento opcional. Números simples com aplicação direta, como tempo aproximado do som por metro, podem permanecer na explicação principal se forem compreensíveis e tiverem condições claras.
+
+Não inserir uma analogia em todo texto por obrigação. Um percurso físico bem explicado pode ser mais preciso. Não usar água para explicar integralmente corrente alternada, fotografias para afirmar que o som reconstruído é uma escada, nem ônibus para equiparar intervalo entre pacotes à latência total.
+
+A imagem deve explicar movimento, fluxo, transformação, interação ou causa e consequência. Sempre que ajudar, oferecer representação cotidiana e correspondência técnica. As limitações do renderizador atual são registradas no [inventário visual](VISUAL_INVENTORY.md); a forma de apresentação continua com Website.
+
+## Produção futura e auditoria
+
+Usar o [planejamento didático](DIDACTIC_PLAN.md) para cada pauta: pergunta, motivação musical, pré-requisitos, modelo, analogia opcional, consequência, recursos, oportunidade interativa, aprofundamento, fontes e dependências. Não fundir ou excluir pautas sem decisão registrada.
+
+Auditar artigos existentes com os 11 critérios de [AUDIT.md](AUDIT.md), antes e depois de uma revisão. As notas são julgamentos editoriais fundamentados em trechos, não medições de aprendizagem. Para pautas sem texto, registrar “não aplicável”, em vez de atribuir notas fictícias.
+
+Uma simulação precisa de pergunta, modelo, controles, unidades, condições e limites, além de uma alternativa textual. Separar analogia, simulação conceitual, limite teórico, hipótese, resultado experimental e conclusão sustentada. Não apresentar uma simulação como medição do Lab.
+
+Usar resultados do Lab apenas com configuração, método, amostra e limitações rastreáveis. Um resultado de uma interface ou boot não representa todas as arquiteturas. Nenhum novo experimento é exigido para dar aparência científica à explicação.
 
 ## Evidências e recursos visuais
 
@@ -69,7 +110,11 @@ Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outr
 
 ## Critérios de publicação
 
-- [ ] A pergunta central está respondida com uma entrada acessível.
+- [ ] A pergunta nasce de uma experiência musical e é respondida por um modelo compreensível sem formação técnica.
+- [ ] A camada L1 comunica a mensagem principal sem exigir o aprofundamento.
+- [ ] Analogias têm correspondências e limites explícitos, ou sua ausência foi uma escolha didática justificada.
+- [ ] Aplicação musical precede equações e detalhes especializados.
+- [ ] A avaliação antes/depois e as pendências reais estão registradas.
 - [ ] O artigo está posicionado no mapa mestre e respeita seus pré-requisitos.
 - [ ] Conceitos, cálculos, unidades e diagramas foram revisados.
 - [ ] Afirmações técnicas relevantes possuem fontes rastreáveis.

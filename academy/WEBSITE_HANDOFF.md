@@ -2,7 +2,9 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/).  
 **Atualização:** 2026-12-08. **Manutenção:** Academy.  
-**Entrega atual:** Temporada 0 completa, BTS-A01 a BTS-A12; versões e caminhos no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
+**Entrega atual:** revisão didática dos 12 artigos; BTS-A01 v0.4 e BTS-A02–A12 v0.2. Fontes em branch de revisão; versões publicadas anteriores preservadas no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
+
+**Publicação:** a missão atual exige autorização explícita antes de produção. Não aplicar a esta branch o automatismo antigo de publicar tudo que for commitado. Commit/push entrega a revisão para análise e não autoriza deploy.
 
 Este documento orienta a transferência e a manutenção do conteúdo. A equipe do site define a apresentação e a implementação usando sua identidade existente. As fontes editoriais permanecem em Markdown nesta pasta.
 
@@ -26,7 +28,7 @@ Cada ficha contém a versão entregue e o resumo da página. Comentários intern
 
 Preservar pergunta central, explicações, ressalvas técnicas, fórmulas, exemplos, legendas e fontes. Os diagramas são conceituais e os números calculados são identificados como exemplos; não há medições próprias nesta temporada.
 
-Os diagramas estão em Mermaid no próprio artigo. O piloto contém três; os demais contêm um cada. A forma de renderizá-los pertence à equipe do site. Alterações de topologia, direção do sinal, equações ou rótulos técnicos precisam de conferência editorial.
+Os diagramas estão em Mermaid no próprio artigo. O piloto contém três, A03 contém dois e os outros dez contêm um cada, totalizando 15. A forma de renderizá-los pertence à equipe do site. Alterações de topologia, direção do sinal, equações ou rótulos técnicos precisam de conferência editorial.
 
 Na passagem de A11 para A12, preservar a distinção entre som, sinal elétrico analógico e representação digital. ADC e DAC são fronteiras de conversão. Não apresentar o tempo nominal de um bloco como toda a latência do sistema.
 
@@ -36,19 +38,23 @@ Não há imagens raster ou vídeos no pacote. Não acrescentar benchmarks, resul
 
 Converter links relativos de arquivos Markdown para as rotas reais. As rotas são definidas pela equipe do site; os IDs BTS-A01 a BTS-A12 são estáveis. Preservar ou remapear todas as âncoras de referências, como `r1`, `r2` e seguintes, mantendo as citações funcionais.
 
-Os artigos têm navegação anterior/próximo. Os links do piloto foram atualizados na versão local 0.3. BTS-001, da Temporada 1, continua planejado e não possui artigo nesta entrega; não criar uma página vazia ou anunciar sua disponibilidade.
+Os artigos têm navegação anterior/próximo. A revisão preserva os links da versão publicada e as âncoras existentes, acrescentando apenas navegação de leitura interna quando pertinente. BTS-001, da Temporada 1, continua planejado e não possui artigo nesta entrega; não criar uma página vazia ou anunciar sua disponibilidade.
 
 Os links para catálogo e temporada devem apontar para índices públicos adequados, e não para documentos operacionais brutos. Não expor caminhos absolutos locais na página publicada. Referências externas devem permanecer acessíveis ao leitor.
 
 ## Estado e autorizações
 
-BTS-A01 v0.2 foi liberado para publicação direta e o usuário informou sucesso. A URL e a data efetiva não foram fornecidas; não presumir uma rota. A versão local 0.3 apenas atualiza a navegação e ainda não foi republicada nesta tarefa.
+Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.3 e A02–A12 v0.1. O BTS-A03 anterior foi conferido diretamente no navegador. As fichas agora separam esse registro da revisão atual, corrigindo os campos antigos que diziam ao mesmo tempo “publicado” e “não registrado”.
 
-BTS-A02 a BTS-A12 têm redação completa e conferência inicial, em revisão. A produção da temporada foi autorizada. Aprovação final e publicação dos novos artigos ainda não estão registradas; a autorização do piloto não foi automaticamente estendida.
+A missão de revisão atual abrange textos, diretrizes e planejamento, mas exige autorização explícita para deploy em produção. As versões locais A01 v0.4 e A02–A12 v0.2 não estão republicadas. Não alterar URLs, slugs, data da publicação anterior ou SEO por causa da revisão textual.
+
+O parser atual permite aprofundamento em seção Markdown comum, não seções expansíveis nativas. Não converter a seção opcional em conteúdo omitido por falta de suporte. A03 oferece analogia e modelo elétrico, ambos com legendas e limitações. A10 usa uma volta aberta da realimentação para preservar o significado num renderer acíclico.
+
+**Limitação observada na prévia:** o gerador usa a versão entregue da ficha e acrescenta a data histórica da lista RELEASED mesmo em dev. A faixa de esboço deixa claro que a página é prévia, mas esse rótulo não comprova publicação da revisão. A equipe do site deve manter a distinção na liberação; nenhum arquivo do gerador foi alterado nesta tarefa.
 
 ## Publicação e manutenção
 
-1. Conferir no roadmap a liberação e as versões abrangidas. Usar autorização direta quando efetivamente registrada, sem exigir uma aprovação adicional já concedida.
+1. Conferir no roadmap a autorização explícita de produção para a revisão atual e as versões abrangidas. A regra anterior de publicação automática está suspensa para esta missão. Não pedir novamente uma autorização que já tenha sido efetivamente concedida para essas versões.
 2. Integrar os arquivos ao fluxo de trabalho existente do site.
 3. Conferir a correspondência da página com a fonte: texto, equações, diagramas, legendas, referências, navegação e metadados.
 4. Publicar os conteúdos liberados e registrar URL, data efetiva e versão nas fichas, catálogo e roadmap.
@@ -62,3 +68,7 @@ A integração não exige mudanças de texto para acomodar a implementação. Qu
 | --- | --- |
 | 2026-12-08 | Entrega inicial do piloto, com escopo limitado à transferência de conteúdo. |
 | 2026-12-08 | Generalização para os 12 artigos da Temporada 0, com manifesto e fichas individuais. |
+
+## Material de revisão
+
+[Relatório e verificações](REVIEW.md) · [Auditoria antes/depois](AUDIT.md) · [Inventário visual](VISUAL_INVENTORY.md) · [Revisão científica](SCIENTIFIC_REVIEW.md). Esses documentos são operacionais e não entram no corpo público dos artigos.

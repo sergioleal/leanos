@@ -2,7 +2,7 @@
 
 > Como levar voz, instrumento ou amplificador à mesa sem confundir captura com adaptação elétrica?
 
-<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 A mesa recebe um microfone diante da caixa de guitarra, uma DI ligada ao baixo e a saída de linha de um teclado. Os três caminhos transportam áudio, mas começam em pontos diferentes e não capturam necessariamente o mesmo conjunto de transformações.
 
 Retomamos a [captura do mapa mestre](../BTS-A01/article.md#figura-3--captura-por-microfone), agora com a base de [sinal](../BTS-A02/article.md), [impedância](../BTS-A03/article.md) e [níveis](../BTS-A04/article.md).
+
+## Antes dos conectores, escolha o que será capturado
+
+Há uma diferença entre ouvir a voz de alguém no ambiente e receber um sinal elétrico que já saiu de outro equipamento. O microfone realiza a primeira tarefa; uma DI adapta a segunda. Eles não registram obrigatoriamente as mesmas etapas.
+
+O modelo mental é seguir o ponto de retirada: microfone diante da guitarra amplificada inclui o som da caixa e a captação; DI no instrumento pode retirar o sinal antes disso. Na mesa, ambos podem chegar por conectores parecidos, mas percorrem histórias diferentes.
+
+Isso ajuda a entender por que uma gravação direta pode não soar como você ouve o amplificador no quarto. Antes de julgar o resultado, identifique quais funções entraram na captura. Mais adiante veremos como uma conexão balanceada ajuda a tratar perturbações durante o transporte.
 
 ```mermaid
 flowchart TD
@@ -50,17 +58,21 @@ Uma interligação balanceada depende da simetria das impedâncias dos dois cond
 
 Ter duas tensões perfeitamente opostas é uma implementação possível, não a definição completa de balanceamento. Uma saída com balanceamento de impedância pode não excitar ambos os condutores com áudio. E um conector XLR ou TRS não garante sozinho que o circuito esteja balanceado.
 
-## A engenharia por trás: diferença e modo comum
-
-Em um exemplo ideal, uma entrada recebe `s + n` e a outra recebe `−s + n`, em que `s` é o sinal e `n` uma perturbação idêntica. A diferença é `2s`: a parcela comum desaparece. Se a perturbação chegar de forma desigual ou o receptor não for ideal, sobrará resíduo.
-
-O modelo explica o princípio; não prevê quantos decibels um cabo real rejeitará. A especificação de **CMRR**, rejeição de modo comum, precisa de frequência, condições de impedância e método. [R4](#r4)
-
 ## Exemplo prático: alimentar e conectar corretamente
 
 Muitos microfones condensadores e algumas DIs ativas utilizam **phantom power**. Em uma conexão convencional apropriada, a alimentação chega pelos condutores de áudio em relação à referência. O valor e a compatibilidade precisam ser conferidos. Phantom não é a mesma coisa que alimentação de pedal ou bias de microfone de lapela. [R5](#r5)
 
 Antes de conectar uma fonte elétrica à mesa, identifique sua saída e a entrada correta. Para microfonar a caixa, o trajeto inclui alto-falante, gabinete e ar; para usar uma DI no baixo, esses elementos podem ficar fora da captura. A mesa poderá receber os dois percursos, mas combiná-los exige atenção à polaridade, ao atraso relativo e ao resultado da soma.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### A engenharia por trás: diferença e modo comum
+
+Em um exemplo ideal, uma entrada recebe `s + n` e a outra recebe `−s + n`, em que `s` é o sinal e `n` uma perturbação idêntica. A diferença é `2s`: a parcela comum desaparece. Se a perturbação chegar de forma desigual ou o receptor não for ideal, sobrará resíduo.
+
+O modelo explica o princípio; não prevê quantos decibels um cabo real rejeitará. A especificação de **CMRR**, rejeição de modo comum, precisa de frequência, condições de impedância e método. [R4](#r4)
 
 ## Mitos e equívocos comuns
 

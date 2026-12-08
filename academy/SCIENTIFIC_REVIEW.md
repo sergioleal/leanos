@@ -1,0 +1,53 @@
+# Revisão científica e limites dos modelos
+
+**Data:** 2026-12-08. **Escopo:** 12 fontes da Temporada 0 e regras das 64 pautas futuras. Revisão documental/editorial e recálculo de exemplos; não é parecer independente, ensaio de laboratório ou teste de aprendizagem.
+
+## Afirmações e decisões por artigo
+
+| Artigo | Ponto sensível | Tratamento na revisão | Evidência / limite |
+| --- | --- | --- | --- |
+| A01 | Função versus aparelho físico; transição elétrica/acústica. | Equipe representa funções, sem espera pela nota inteira. Fronteira do alto-falante preservada. | Fontes R2/R3 do artigo; mapa conceitual, não circuito completo. |
+| A02 | Frequência, amplitude, fase e sensação de volume. | Balanços com correspondência e limites. Tocar forte não equivale a tocar agudo. | Fontes OpenStax e Shure; senoide e tabela continuam no aprofundamento. |
+| A03 | Cabo como filtro universal; energia consumida; capacitância em série. | Bolsa em derivação recebe e devolve; relação fonte/carga e ressonância continuam. Diagrama equivalente mostra ramos ao retorno. | Elliott, circuitos equivalentes e Project 214; Rane para impedâncias. A analogia não calcula a guitarra. |
+| A04 | Ganho, pico/RMS, dBu/dBV e clipping. | Moldura ilustra limite; não cria regra de limitação brusca universal. Referências e conversões preservadas. | Níveis nominais não são máximos; cálculos recalculados. |
+| A05 | Buffer analógico versus digital; clock em caminho analógico. | BBD explicado por extenso no aprofundamento; controle digital não implica ADC. | Documentação BOSS e filtros; alimentação não é apresentada como sinal obrigatório de áudio. |
+| A06 | Ordem universal de efeitos e comutatividade. | Comparação cotidiana mostra material recebido; prova com operador ideal permanece opcional. | Não extrapola o exemplo para todos os filtros; carregamento e não linearidade explícitos. |
+| A07 | Potência vem do captador; classe D significa digital; carga real resistiva. | Megafone separa comando e alimentação. Cálculo ideal mantém condições. | Fontes de amplificação e manual do produto concreto; não extrapolar suas cargas. |
+| A08 | Impedância nominal constante; watts como volume; caixa sempre com mesma resposta. | Experiência de posição vem primeiro; impedância e associação ficam opcionais. | Documentação Celestion e Shure; condições acústicas preservadas. |
+| A09 | Balanceamento significa necessariamente tensões opostas. | Simetria de impedâncias e recepção diferencial continuam explícitas; demonstração ideal não define todo circuito. | IPS e Rane; conexão física não garante função. Phantom continua separado de bias e fonte de pedal. |
+| A10 | Todo zumbido é loop de terra; gate resolve causa. | Mantidas hipóteses distintas; aterramento de proteção preservado. Ciclo visual aberto representa nova passagem no mesmo microfone. | Rane, AN-940 e Shure; adaptação gráfica não altera o mecanismo realimentado. |
+| A11 | Analógico instantâneo; fase como atraso fixo; cabo com velocidade universal. | Viagem delimitada; atraso de grupo opcional; velocidade elétrica segue hipótese identificada. | OpenStax para ar a aproximadamente 20 °C; filtros e derivada com referência. |
+| A12 | Digital elimina etapas físicas; reconstrução em escada; IR modela tudo. | Representação numérica não é partitura; filtros e limites físicos preservados. LTI explicado no aprofundamento. | Fontes de conversão, IR e controle BBD; nenhuma promessa de equivalência universal. |
+
+## Rechecagem externa dirigida
+
+Consultas de 2026-12-08:
+
+- Rod Elliott, [Magnetic Pickups for Guitar and Bass](https://sound-au.com/articles/pickups.htm), §2: relação entre fonte, resistência, indutância e capacitância. Não adotadas afirmações opinativas da fonte sobre preferências de timbre.
+- Rod Elliott, [Project 214](https://sound-au.com/project214.htm), introdução e circuito equivalente: cabo e captador interagem, com capacitância e ressonância. O projeto eletrônico não é atividade proposta ao leitor.
+- Paul White / Roland, [True bypass and buffered guitar pedals](https://www.roland.com/uk/blog/the-truth-about-true-bypass-and-buffered-guitar-pedals/): baixa impedância posterior ao buffer e importância do trecho anterior. Não generalizada compatibilidade de nível.
+- OpenStax, [Sound Waves](https://openstax.org/books/university-physics-volume-1/pages/17-1-sound-waves): pressão e periodicidade. A analogia mecânica não substitui a propagação no ar.
+- MathWorks, [Group Delay and Phase Delay](https://www.mathworks.com/help/signal/ug/delay.html): derivada negativa da fase. Em A11 a frequência angular precisa ter unidade coerente com a derivada.
+- USB 2.0 Specification, [cópia pública no ALSA Project](https://www.alsa-project.org/files/pub/datasheets/usb/usb_20.pdf), seções de serviço isócrono e temporização; [documentação Microsoft de endpoints isócronos](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/transfer-data-to-isochronous-endpoints). O microquadro High-Speed é de 125 µs; o período de serviço depende das condições do endpoint. Esses documentos fundamentam a restrição da analogia de ônibus, não uma medição do Inscenity.
+
+As demais referências válidas dos artigos foram preservadas. Não se afirma que todos os endereços foram reabertos com sucesso nesta revisão; fontes bloqueadas a robôs continuam identificadas como necessidade de verificação humana no registro anterior. O fato de uma referência existir não prova sozinho que toda frase de um artigo decorra dela.
+
+## Cálculos preservados e condições
+
+- A02: período de 440 Hz ≈ 2,2727 ms; pico 0,1 V, pico a pico 0,2 V. Tabela é observação de uma função, não digitalização medida.
+- A03: RC de 20 kΩ e 500 pF → 15,915 kHz; 1.000 pF → 7,958 kHz. Omissão de indutância e entrada finita explicitada.
+- A04: razão de tensão 2 → aproximadamente 6,02 dB; +4 dBu → aproximadamente 1,23 V RMS; −10 dBV → aproximadamente 0,316 V RMS. São referências, não máximos de qualquer aparelho.
+- A06: C(G(0,75)) = 1 e G(C(0,75)) = 1,5 nos operadores definidos. Não é simulação de pedal específico.
+- A07/A08: 20 V RMS em resistência ideal de 8 Ω → 50 W; duas resistências ideais de 8 Ω em paralelo → 4 Ω. Não instruem ligação de cargas reais.
+- A10: sinal 1 V e ruído 1 mV na mesma banda → SNR 60 dB, se o modelo não acrescentar ruído ou limitação.
+- A11: ar aproximado a 343 m/s → 2,92 ms/m; 3 m → 8,75 ms. Não atribuir a circuitos a soma que inclui distância acústica.
+
+## Uso do Lab e lacunas
+
+As fontes de resultados do Lab foram localizadas no repositório, incluindo docs/resultados_quantum.json, docs/TAXAS_CONSOLIDADO.md e docs/ORCAMENTO_TEMPORAL_DSP.md. A hipótese “perder o ônibus” está registrada no contexto de pacotes e microquadros, com configuração e limites próprios. Não foi convertida em lei geral de USB nem transportada para o cabo analógico.
+
+Não foram importados números do Lab aos artigos analógicos. Não houve experimento novo. O planejamento futuro exige referência de configuração, taxa, bloco, driver, carga, abertura/boot, amostra e método antes de comparar arquiteturas. Resíduo entre medição e parcelas conhecidas não será atribuído automaticamente ao SO ou a um componente.
+
+## Pendências reais
+
+Teste de compreensão com músicos; revisão científica independente; abertura humana de fontes bloqueadas quando indispensáveis; conferência de condições dos futuros artigos digitais. Ausência dessas etapas não deve ser escondida por notas altas, analogias atraentes ou aparência de gráfico medido.

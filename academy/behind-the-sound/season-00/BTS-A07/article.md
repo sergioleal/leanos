@@ -2,7 +2,7 @@
 
 > O que fazem o pré-amplificador, a potência e os controles que você vê no painel?
 
-<!-- BTS-A07; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A07; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Dois amplificadores ajustados para um volume semelhante podem responder de forma diferente ao ataque das notas. Para explicar essa diferença, precisamos olhar além da potência anunciada e reconhecer o caminho que o sinal percorre.
 
 No [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico), aprofundamos os blocos de pré e potência. [Ganho e limites](../BTS-A04/article.md) e [posição dos efeitos](../BTS-A06/article.md) já dão o vocabulário necessário.
+
+## Modelo mental: falar ao megafone
+
+Em um megafone eletrônico, sua voz controla uma reprodução alimentada por bateria. A energia que move o alto-falante não vem toda da força da voz. No amplificador, o sinal da guitarra também controla um sistema que recebe energia da sua alimentação.
+
+A comparação separa sinal de comando e energia de reprodução. A parte que recebe e prepara o sinal corresponde à pré-amplificação; a que fornece potência à carga corresponde à potência; o alto-falante produz o som. Um megafone não representa todos os controles e a saturação de um amplificador musical.
+
+Por isso, watts, ganho e timbre não são sinônimos. Para entender a resposta ao toque, acompanhe onde o sinal é moldado e onde encontra limites. Um master mais baixo pode reduzir o nível ouvido preservando o drive que surgiu antes dele.
 
 ```mermaid
 flowchart TD
@@ -50,15 +58,19 @@ Válvulas e transistores são dispositivos usados para controlar a amplificaçã
 
 **Classe A**, **AB** e **D** descrevem aspectos da operação da potência, não uma escala de qualidade. Em classe D, o estágio de saída é chaveado; a letra D não significa obrigatoriamente processamento de áudio digital. Há amplificação classe D com entrada e controle analógicos. [R3](#r3)
 
-## Exemplo prático: potência em uma carga ideal
+## Exemplo prático: ler as conexões do equipamento
+
+Leia a função de cada saída, as cargas admitidas e o tratamento do loop. Uma saída “speaker” não é uma saída de linha. Amplificadores valvulados frequentemente exigem carga apropriada mesmo quando se usa uma saída de captura; certos aparelhos permitem operação silenciosa por projeto, outros não. Siga a documentação específica. Não remova o terra de proteção nem abra o amplificador para investigar o circuito. [R4](#r4)
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### Exemplo prático: potência em uma carga ideal
 
 Para uma senoide aplicada a uma carga **puramente resistiva**, `P = VRMS²/R`. Com 20 V RMS em 8 Ω, a potência média é `400/8 = 50 W` e a corrente RMS é `20/8 = 2,5 A`.
 
 Se mantivéssemos idealmente a mesma tensão em 4 Ω, seriam 100 W e 5 A. Mas um amplificador real pode não sustentar isso: fonte, dissipação, dispositivos de saída e proteções impõem limites. O alto-falante real também tem impedância variável com a frequência. O cálculo mostra por que mudar a carga exige verificar o manual, não assumir que o amplificador simplesmente dobrará a potência.
-
-### O que conferir sem abrir o equipamento
-
-Leia a função de cada saída, as cargas admitidas e o tratamento do loop. Uma saída “speaker” não é uma saída de linha. Amplificadores valvulados frequentemente exigem carga apropriada mesmo quando se usa uma saída de captura; certos aparelhos permitem operação silenciosa por projeto, outros não. Siga a documentação específica. Não remova o terra de proteção nem abra o amplificador para investigar o circuito. [R4](#r4)
 
 ## Mitos e equívocos comuns
 

@@ -1,8 +1,8 @@
 # Ficha de entrega — BTS-A03
 
 **Texto público:** [article.md](article.md).  
-**Integração:** [WEBSITE_HANDOFF.md](../../../WEBSITE_HANDOFF.md).  
-**Índice da temporada:** [README.md](../README.md).
+**Handoff:** [WEBSITE_HANDOFF.md](../../../WEBSITE_HANDOFF.md).  
+**Auditoria:** [AUDIT.md](../../../AUDIT.md#bts-a03).
 
 ## Identificação
 
@@ -13,43 +13,35 @@
 | ID estável | BTS-A03 |
 | Título | O que realmente viaja pelo cabo do instrumento? |
 | Pergunta central | Por que trocar o comprimento do cabo pode mudar os agudos de uma guitarra? |
-| Versão entregue | 0.1 |
+| Versão entregue | 0.2 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Em revisão; redação completa e conferência documental inicial realizadas. |
-| Publicação efetiva | **v0.1 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ (liberação do usuário: "tudo que for produzido deve ser publicado"). |
-| Autorização de produção | Temporada 0 completa solicitada pelo usuário em 2026-12-08. |
-| Aprovação editorial e publicação deste artigo | Não registradas. |
-| URL / data de publicação | Ainda não disponíveis. |
+| Estado editorial | Em revisão: reformulação didática local. |
+| Última versão publicada registrada | 0.1, em 2026-12-08, conforme registro anterior do projeto. |
+| URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ |
+| Autorização de produção/revisão | Missão de revisão editorial integral recebida em 2026-12-08. |
+| Publicação da revisão atual | Não realizada. A missão exige autorização explícita antes de deploy em produção. |
 
-## Resumo para a página e o catálogo
+## Resumo da revisão
 
-Como fonte, cabo e carga interagem, por que a capacitância altera o timbre e o que um buffer pode mudar.
+O conteúdo agora apresenta um modelo compreensível ao músico antes da formalização. As equações e os detalhes especializados foram preservados em “Para quem quer ir mais fundo”. Analogias, quando usadas, incluem correspondências e limites. Referências, ID, título e navegação foram preservados.
 
-## Material e continuidade
+## Material entregue
 
-O artigo contém texto completo, um diagrama Mermaid conceitual com legenda e 4 entradas de referência, citadas junto aos conceitos. Os cálculos, tabelas e modelos são ilustrativos; não há medições próprias, imagens raster ou vídeo. Referências e ressalvas permanecem no texto público. Esta ficha e o comentário interno de metadados não integram a página pública.
+Texto completo com 2 bloco(s) Mermaid conceitual(is) e 4 entradas de referência. Não há medição nova, animação ou simulação executável. Esta ficha, comentários internos e auditoria não integram a página pública. A representação e a integração continuam sob responsabilidade da equipe do site.
 
-- Conteúdo anterior: [BTS-A02](../BTS-A02/article.md).
-- Conteúdo seguinte: BTS-A04.
-- A leitura cumulativa usa os conceitos dos artigos anteriores; os pré-requisitos estão vinculados na introdução.
+## Conferência e estado
 
-Preservar os links locais e as âncoras das referências na conversão para rotas reais. A equipe do site decide a implementação e a apresentação. Não acrescentar afirmações técnicas ou resultados ausentes da fonte.
+- [x] Redação efetivamente revista, com camada inicial compreensível sem matemática avançada.
+- [x] Aprofundamento técnico preservado e indicado como opcional.
+- [x] Comparações delimitadas e modelos distinguidos de medições.
+- [x] Publicação anterior separada da versão local revisada.
+- [ ] Revisão validada com leitores músicos; notas editoriais não substituem esse teste.
+- [ ] Revisão atual liberada explicitamente para produção.
+- [ ] Nova versão publicada e conferida no endereço preservado.
 
-## Conferência da entrega
-
-- [x] Pergunta central respondida, com situação prática inicial e conclusão.
-- [x] Posição no mapa de áudio e relações com conteúdos anteriores indicadas.
-- [x] Diagrama descrito como conceitual, com direção e tipos de conexão explícitos.
-- [x] Afirmações relevantes acompanhadas de referências e limites de uso.
-- [x] Exemplos calculados e hipóteses distinguidos de resultados medidos.
-- [x] Texto completo, sem campos de template a preencher.
-- [ ] Aprovação editorial deste artigo registrada.
-- [ ] Integração ao site, renderização do diagrama e links conferidos.
-- [ ] Publicação autorizada e URL/data efetiva registradas.
-
-A conferência inicial da Academy não equivale a revisão independente ou publicação. A autorização de publicar diretamente o piloto BTS-A01 não foi estendida automaticamente aos novos artigos.
+O histórico abaixo documenta entregas anteriores; registros antigos de pendência não representam o estado atual acima. A renderização é verificada com os componentes existentes, sem alterar a identidade do site.
 
 ## Histórico
 
@@ -57,3 +49,4 @@ A conferência inicial da Academy não equivale a revisão independente ou publi
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Redação completa para revisão e entrega da Temporada 0. |
 | 0.1 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ (liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado")); diagramas como SVG estático; links entre artigos e anterior/próximo com destino. |
+| 0.2 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |

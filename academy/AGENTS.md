@@ -10,6 +10,18 @@
 - Registrar aprovações efetivamente recebidas no ROADMAP.md, com data e escopo. Não inventar revisores, aprovações, fontes, resultados ou datas de publicação.
 - Preservar o plano de origem. Mudanças de escopo, títulos ou divisão das temporadas precisam de aprovação editorial; não renumerar IDs.
 
+## Revisão didática e publicação — missão de 2026-12-08
+
+- Aplicar os 12 princípios permanentes de EDITORIAL.md: experiência e intuição primeiro; rigor em todos os níveis; aprofundamento opcional, independência editorial e acessibilidade sem infantilização.
+- O nível inicial deve comunicar a mensagem ao músico sem exigir eletrônica, matemática avançada, programação ou formação em engenharia. Definir termos quando o modelo mental já lhes dá contexto.
+- Consultar ANALOGIES.md; explicitar correspondências, limites e interpretações erradas de qualquer analogia usada. Não forçar uma comparação que não explique o mecanismo.
+- Usar o planejamento das 76 pautas em DIDACTIC_PLAN.md. Auditar os 12 textos existentes em AUDIT.md e reavaliar após alterar. Não dar notas a textos ainda inexistentes.
+- Separar analogia, simulação, hipótese, teoria, medição e conclusão. Não generalizar o Lab nem criar experimentos desnecessários.
+- Preservar IDs, títulos, URLs, referências e histórico publicado. Versão local revisada não é versão já republicada.
+- A missão atual exige autorização explícita antes de publicação em produção e prevalece sobre o automatismo anterior registrado pelo site. Commit/push na branch de revisão não é autorização de deploy. Registrar esse aviso no handoff; não acionar produção nesta revisão.
+- Manter alterações em academy/. Não mudar componentes, identidade ou outros produtos do site; verificar a compatibilidade das fontes com os componentes existentes e registrar limites concretos.
+- O parser atual aceita H1–H3 e fluxogramas TD acíclicos; não inserir details/summary, links para documentos operacionais no texto público ou recursos interativos não implementados. Preservar as âncoras já usadas.
+
 ## Escrita e precisão técnica
 
 - Escrever em português, com linguagem direta e exemplos familiares ao músico. Não pressupor informática ou áudio digital na Temporada 0.

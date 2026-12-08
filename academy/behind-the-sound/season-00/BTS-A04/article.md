@@ -2,7 +2,7 @@
 
 > Por que baixar o volume depois de um estágio distorcido não devolve o sinal limpo?
 
-<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Você aumenta o ganho de um pedal, percebe distorção e reduz o volume do amplificador. O som fica mais baixo, mas continua distorcido. Isso acontece porque **quanto o sinal é amplificado**, **onde ele encontra um limite** e **qual nível chega ao ouvinte** são questões relacionadas, porém distintas.
 
 Estamos nos estágios elétricos entre a [saída do instrumento](../BTS-A03/article.md) e o alto-falante do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico).
+
+## Entenda o limite antes dos decibels
+
+Pense em ampliar uma imagem até ela ultrapassar as bordas de uma moldura. Reduzir depois a imagem já cortada não faz reaparecer o que ficou de fora. No áudio, aumentar o ganho pode pedir mais variação do que um estágio consegue fornecer; baixar um volume posterior deixa menor o resultado já alterado.
+
+Na comparação, ampliar corresponde ao ganho; a borda corresponde ao limite do estágio; a folga até ela corresponde ao headroom, ou margem disponível. O recorte é uma imagem para o clipping. O circuito real pode limitar de modo gradual ou assimétrico: não é literalmente uma imagem retangular perdendo pedaços.
+
+Musicalmente, isso explica por que um pedal pode distorcer mesmo com o volume final baixo. Se o recorte é indesejado, investigue o nível que chega **antes** da etapa que limita. Se é o efeito que você procura, controle também o nível enviado ao equipamento seguinte.
 
 ```mermaid
 flowchart TD
@@ -25,7 +33,7 @@ flowchart TD
 
 ## O que é e por que importa
 
-**Ganho de tensão** é a relação `Av = Vsaída / Ventrada`, sob condições definidas. Ganho 10 transforma 0,1 V em 1 V enquanto o estágio permanecer na região de operação considerada. Um controle chamado “volume” pode ajustar ganho ou atenuação em determinado ponto. O nome do botão não descreve sozinho o circuito. [R1](#r1)
+**Ganho de tensão** compara a variação na saída à variação na entrada, sob condições definidas. Ganho 10 transforma 0,1 V em 1 V enquanto o estágio permanecer na região de operação considerada. Um controle chamado “volume” pode ajustar ganho ou atenuação em determinado ponto. O nome do botão não descreve sozinho o circuito. [R1](#r1)
 
 **Nível de sinal** descreve uma magnitude com referência e método: tensão de pico, tensão eficaz ou um valor em decibels referido a uma tensão. **Volume percebido** envolve também amplificação, alto-falante, distância, ambiente e audição.
 
@@ -52,7 +60,11 @@ Distorção de um pedal pode ser intencional. Ainda assim, convém distinguir o 
 
 Distribuir níveis ao longo da cadeia é **gain staging**. O objetivo depende do uso: manter margem onde se deseja linearidade e controlar onde ocorrerá saturação intencional. Ganho excessivo no início pode sobrecarregar o estágio seguinte; sinal muito baixo pode precisar de amplificação posterior que também eleva ruídos existentes. Não há posição universal de botão que resolva todos os equipamentos. [R3](#r3)
 
-## A engenharia por trás: dB precisa de referência
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### A engenharia por trás: dB precisa de referência
 
 Para uma relação de tensões, `GdB = 20 log10(Vsaída/Ventrada)`. Dobrar a tensão equivale a aproximadamente +6,02 dB. Isso não significa automaticamente dobrar o volume percebido nem a potência em qualquer carga.
 
@@ -60,7 +72,7 @@ Para uma relação de tensões, `GdB = 20 log10(Vsaída/Ventrada)`. Dobrar a ten
 
 Em uma senoide ideal, `VRMS = Vpico / √2`. Essa relação não vale para qualquer forma de onda. Quando a especificação usa RMS e o exemplo usa pico, precisamos converter antes de calcular uma margem.
 
-## Exemplo prático: localizar a sobrecarga
+### Exemplo prático: localizar a sobrecarga
 
 Suponha um estágio ideal com entrada de 0,1 V de pico e limite simétrico de ±2 V. Com ganho 10, a saída solicitada é 1 V de pico. A margem até o limite é `20 log10(2/1) ≈ 6,02 dB`. Com ganho 30, a saída solicitada seria 3 V: o modelo atinge o limite.
 

@@ -2,7 +2,7 @@
 
 > O que permanece no caminho do som quando pedais e amplificadores passam a ser representados por algoritmos?
 
-<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.1; 2026-12-08;
+<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
 estado Em revisão. Metadados e histórico em publication.md. -->
 
 ## Onde estamos no fluxo de áudio
@@ -10,6 +10,14 @@ estado Em revisão. Metadados e histórico em publication.md. -->
 Uma pedaleira, um modelador e um computador com plugins podem executar funções que você reconhece do rig: ganho, equalização, distorção, delay e representação de amplificação ou caixa. A mudança é a forma de realizar parte dessas funções. O instrumento continua precisando entrar no sistema, e o músico continua ouvindo uma reprodução física.
 
 Este artigo encerra o percurso iniciado no [mapa analógico](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). Usaremos os conceitos já construídos para apresentar a conversão digital, sem exigir conhecimento prévio de informática.
+
+## Entenda a troca de representação
+
+Imagine descrever um movimento com medições feitas ao longo do tempo e usar essas informações para comandar outra reprodução. O sistema digital faz essa passagem com sinais elétricos: mede e representa, processa os dados e volta a produzir uma saída analógica.
+
+A correspondência é esta: ADC faz a conversão para dados; o processamento transforma a representação; DAC produz novamente um sinal analógico. Não se registram apenas os nomes das notas como em uma partitura. Tampouco o som reconstruído precisa ser uma escada: filtros e condições de representação participam do resultado.
+
+Para quem toca, as perguntas conhecidas permanecem: a entrada aceita meu instrumento? Onde o ganho é ajustado? Que blocos formam o timbre? Qual saída alimenta minha reprodução? A tecnologia muda a realização de parte do caminho, não elimina seus pontos físicos de entrada e escuta.
 
 ```mermaid
 flowchart TD
@@ -55,7 +63,7 @@ Depois, filtros de reconstrução e o comportamento do DAC participam da saída.
 
 Essa tabela não promete que toda implementação tenha o mesmo comportamento. Um modelo pode representar somente parte do sistema, e os parâmetros precisam ser identificados.
 
-Uma resposta ao impulso, ou **IR**, descreve uma resposta sob hipóteses de linearidade e invariância no tempo. Não captura automaticamente toda saturação ou comportamento dependente do nível de uma caixa e de um amplificador. O tema voltará em BTS-048. [R2](#r2)
+Uma **IR**, resposta ao impulso, pode representar como um sistema modifica o sinal. Uma IR fixa não reproduz automaticamente toda mudança que depende da intensidade da execução. A condição técnica desse modelo aparece no aprofundamento. [R2](#r2)
 
 ### O que é uma interface e o que é um plugin
 
@@ -74,6 +82,16 @@ Não existe uma regra única de preset para ambos. Identifique a saída utilizad
 A latência pode incluir conversão, transporte, blocos de processamento e algoritmos. A monitoração direta pode evitar parte do percurso de software e também deixar de incluir os efeitos que estão nesse percurso. Um tempo calculado para um bloco não é toda a latência de ida e volta. [R1](#r1) [R3](#r3)
 
 Não confunda tempo de resposta com qualidade sonora. Um sistema pode ter um atraso pequeno e um timbre inadequado para o objetivo, ou o contrário. Como vimos em [BTS-A11](../BTS-A11/article.md), é preciso definir começo e fim do caminho antes de comparar números.
+
+## Para quem quer ir mais fundo
+
+A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+
+### O que uma IR fixa representa
+
+Uma resposta ao impulso, ou **IR**, descreve uma resposta sob hipóteses de linearidade e invariância no tempo. Não captura automaticamente toda saturação ou comportamento dependente do nível de uma caixa e de um amplificador. O tema voltará em BTS-048. [R2](#r2)
+
+Linearidade significa, nesse modelo, que somar ou escalar entradas produz a mesma soma ou escala das saídas. Invariância no tempo significa que o comportamento não muda conforme o instante da aplicação. São condições para usar uma única resposta como descrição completa, não promessas de que todo equipamento real as satisfaz.
 
 ## Mitos e equívocos comuns
 
