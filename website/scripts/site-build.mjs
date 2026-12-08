@@ -330,8 +330,7 @@ ${fin}
     const a = articleToHtml(join(A.dir, 'article.md'), resolve);
     Object.assign(A, a);
     if (!live(A.id)) continue;
-    const pub = A.dataV === A.primeira ? ` · publicado em ${A.primeira}` : ` · publicado em ${A.primeira} · versão atual de ${A.dataV}`;
-    const meta = `<p class="meta"><a href="${hubHref(from)}">Inscenity Academy · Behind the Sound · Temporada 0</a> · ${A.id} · versão ${A.versao}${pub} · português (pt-BR)</p>`;
+    const meta = `<p class="meta"><a href="${hubHref(from)}">Inscenity Academy · Behind the Sound · Temporada 0</a></p>`;
     emit(L, route(A.id), { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
     // checagem: diagramas, referencias e citacoes
     const html = pages.find(([, p]) => p === route(A.id))[2];
@@ -351,11 +350,11 @@ ${fin}
     }
   }
   // indice da temporada
-  const linhas = arts.map((A) => `<tr><td>${A.id}</td><td>${live(A.id) ? `<a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a>` : esc(A.title)}</td><td>Publicado (v${A.versao}, ${A.dataV})</td></tr>`).join('\n');
+  const linhas = arts.filter((A) => live(A.id)).map((A) => `<li><a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a><span>${esc(A.lead)}</span></li>`).join('\n');
   emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.</p></section>
-<section><h2 class="verb">Artigos</h2><div class="tbl"><table><thead><tr><th>ID</th><th>Conteúdo</th><th>Estado</th></tr></thead><tbody>
+<section><ol class="acad-list">
 ${linhas}
-</tbody></table></div></section>` });
+</ol></section>` });
 }
 
 // ---- checagem: os numeros de destaque do HTML tem de bater com docs/resultados_quantum.json (falha o build) -----------
