@@ -669,6 +669,10 @@ static KEEP_TICK: AtomicU32 = AtomicU32::new(0);
 pub fn keep_tick() -> bool {
     KEEP_TICK.load(Relaxed) != 0
 }
+/// Nucleo em que a THREAD DE AUDIO esta (lido por ela mesma a cada volta; u64::MAX = ainda nao rodou) e quantas vezes o nucleo dela mudou
+/// entre voltas. So leitura (escada da gestora 23:41): o escalonador nao e tocado. Acumulados desde o boot; o `rig` le inicio e fim.
+pub static AUDIO_CORE_NOW: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(u64::MAX);
+pub static AUDIO_CORE_CHANGES: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 /// Quantas vezes o cursor do modo tardio teve que pular porque a janela de escrita ja tinha passado (audio atrasado).
 pub static LATE_JUMPS: AtomicU32 = AtomicU32::new(0);
 /// P4: vezes em que o audio esperava e o cursor estava num pacote JA CONCLUIDO (`LateCursor::late_done`; com guarda 0 e o unico atraso

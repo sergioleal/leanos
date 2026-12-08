@@ -69,9 +69,19 @@ pub mod sys {
 
 /// Contadores por nucleo do kernel, SO LEITURA e sem firmware: [ticks c0..c3, IRQs c0..c3, espurias c0..c3]. None num kernel antigo.
 pub fn core_counters() -> Option<[u64; 12]> {
-    let mut v = [0u64; 12];
+    core_counters16().map(|v| {
+        let mut a = [0u64; 12];
+        a.copy_from_slice(&v[..12]);
+        a
+    })
+}
+
+/// Os 12 de `core_counters` + [12] nucleo atual da thread de audio (lido por ela; u64::MAX = nao rodou), [13] trocas de nucleo dela, [14] pulos da
+/// janela do tardio (LATE_JUMPS), [15] pacotes ja concluidos (LATE_DONE). Num kernel so com os 12, [12..16] = u64::MAX (N/D).
+pub fn core_counters16() -> Option<[u64; 16]> {
+    let mut v = [u64::MAX; 16];
     let r = syscall(sys::CORE_COUNT, v.as_mut_ptr() as u64, core::mem::size_of_val(&v) as u64);
-    if r == ERR || r as usize != core::mem::size_of_val(&v) { None } else { Some(v) }
+    if r == ERR || (r as usize) < 96 { None } else { Some(v) }
 }
 
 /// Segundo monitor ligado e livre para programas? Retorna (largura, altura).

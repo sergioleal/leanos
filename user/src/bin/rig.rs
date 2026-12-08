@@ -3241,9 +3241,9 @@ fn n46_csv(path: &str, cab: &str, linhas: &str) {
     let _ = grava(path, txt.as_bytes());
 }
 
-const N46_EXEC: &str = "boot,boot_unix,plano,board,condicao,observadores,nucleo_real_ini,nucleo_real_fim,nucleo_dominante,frac_nucleo_dominante,duracao_s,blocos,ordem_no_boot,cartao_id,versao,desde_boot_s_inicio,n_gt125us,n_gt1ms,n_gt5ms,n_gt10ms,n_ge40ms,obs_cobertura,maior_lacuna_us_nucleo,pior_us,fluxo,eventos_1a10ms_cortados,ticks_ini,ticks_fim,irqs_ini,irqs_fim,espurias_ini,espurias_fim\n";
+const N46_EXEC: &str = "boot,boot_unix,plano,board,condicao,observadores,nucleo_real_ini,nucleo_real_fim,nucleo_dominante,frac_nucleo_dominante,duracao_s,blocos,ordem_no_boot,cartao_id,versao,desde_boot_s_inicio,n_gt125us,n_gt1ms,n_gt5ms,n_gt10ms,n_ge40ms,obs_cobertura,maior_lacuna_us_nucleo,pior_us,fluxo,eventos_1a10ms_cortados,ticks_ini,ticks_fim,irqs_ini,irqs_fim,espurias_ini,espurias_fim,audio_nucleo_ini,audio_nucleo_fim,audio_trocas_nucleo,tardio_pulos,tardio_concluidos,ticks_c3_janela,irqs_c3_janela,obs_n,laco\n";
 const N46_EV: &str = "boot,plano,board,condicao,observadores,nucleo_real,inicio_cntpct,duracao_us,desde_boot_s,desde_plano_s,observadores_max_us,atividade_grav_cntpct\n";
-const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real,ticks_c0,ticks_c1,ticks_c2,ticks_c3,irqs_c0,irqs_c1,irqs_c2,irqs_c3,espurias_c0,espurias_c1,espurias_c2,espurias_c3\n";
+const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real,ticks_c0,ticks_c1,ticks_c2,ticks_c3,irqs_c0,irqs_c1,irqs_c2,irqs_c3,espurias_c0,espurias_c1,espurias_c2,espurias_c3,audio_nucleo,audio_trocas_nucleo,tardio_pulos,tardio_concluidos\n";
 
 /// `rig n46 <saida> <pacote> board=ir8def cond=nao_rt_sem_fluxo|rt_sem_fluxo|rt_com_fluxo obs=com|sem secs=600 plano=P ordem=N boot=A
 /// [csv=/dados/testes/nucleo46] [dmesg=arquivo]`: UMA execucao. Grava em <csv>/nucleo46_{execucoes,eventos,nucleo_1s}.csv e em
@@ -3251,9 +3251,17 @@ const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real,tic
 fn n46_run(out: &str, extra: &[String]) {
     let get = |k: &str| extra.iter().find_map(|a| a.strip_prefix(k)).map(|v| v.to_string());
     let pk = extra.iter().find(|a| !a.contains('=')).cloned().unwrap_or_else(|| String::from("/testes/longos/pk"));
-    let board = get("board=").unwrap_or_else(|| String::from("ir8def"));
+    let board = if extra.iter().any(|a| a == "laco=vazio") { String::from("N/D") } else { get("board=").unwrap_or_else(|| String::from("ir8def")) };
     let cond = get("cond=").unwrap_or_else(|| String::from("nao_rt_sem_fluxo"));
-    let obs = get("obs=").map_or(true, |v| v != "sem");
+    // observadores: com = 2 (como o nucleo46), sem = 0, ou o numero (escada E1 = 1, E2 = 2)
+    let n_pedidos: usize = match get("obs=").as_deref() {
+        Some("sem") | Some("0") => 0,
+        Some("1") => 1,
+        _ => 2,
+    };
+    let obs = n_pedidos > 0;
+    // escada E0 (gestora 23:36): laco=vazio = o laco cronometrado sem DSP (so o par de leituras do CNTPCT); sem board
+    let vazio = get("laco=").as_deref() == Some("vazio");
     let secs = get("secs=").and_then(|v| v.parse::<u64>().ok()).unwrap_or(600).clamp(1, 3600);
     let plano = get("plano=").unwrap_or_else(|| String::from("matriz"));
     let ordem = get("ordem=").unwrap_or_else(|| String::from("0"));
@@ -3281,24 +3289,28 @@ fn n46_run(out: &str, extra: &[String]) {
         let mut b = vec![0u8; 512];
         read_file("/pacote.txt", &mut b).map(|n| String::from_utf8_lossy(&b[..n.min(512)]).lines().next().unwrap_or("").replace(',', " ")).unwrap_or_else(|| String::from("N/D"))
     };
-    let l = match load_package(&pk) {
-        Ok(l) => l,
-        Err(e) => {
-            res.check("n46_pacote", false, &format!("pacote {pk}: {e}"));
+    let mut bo = None;
+    if !vazio {
+        let l = match load_package(&pk) {
+            Ok(l) => l,
+            Err(e) => {
+                res.check("n46_pacote", false, &format!("pacote {pk}: {e}"));
+                grava_res(out, &res);
+                return;
+            }
+        };
+        let Some(i) = l.pkg.boards.iter().position(|b| b.name == board) else {
+            res.check("n46_board", false, &format!("board {board} nao esta no pacote {pk}"));
             grava_res(out, &res);
             return;
-        }
-    };
-    let Some(i) = l.pkg.boards.iter().position(|b| b.name == board) else {
-        res.check("n46_board", false, &format!("board {board} nao esta no pacote {pk}"));
-        grava_res(out, &res);
-        return;
-    };
-    let Some(mut b) = l.boards.into_iter().nth(i).flatten() else {
-        res.check("n46_board", false, &format!("board {board} com erro no pacote"));
-        grava_res(out, &res);
-        return;
-    };
+        };
+        let Some(b) = l.boards.into_iter().nth(i).flatten() else {
+            res.check("n46_board", false, &format!("board {board} com erro no pacote"));
+            grava_res(out, &res);
+            return;
+        };
+        bo = Some(b);
+    }
     let f = tick_freq();
     let sig = test_signal(blk() * 64);
     let mut outb = vec![0.0f32; blk()];
@@ -3336,7 +3348,7 @@ fn n46_run(out: &str, extra: &[String]) {
     }
     let mut n_obs = 0;
     if obs {
-        for k in 0..2 {
+        for k in 0..n_pedidos {
             N46_VIVOS.fetch_add(1, Ordering::Relaxed);
             if ulib::thread::spawn(&N46_STK[k], n46_obs, k).is_some() {
                 n_obs += 1;
@@ -3346,8 +3358,10 @@ fn n46_run(out: &str, extra: &[String]) {
         }
         ulib::sleep(200);
     }
-    for k in 0..30 {
-        b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+    if let Some(b) = bo.as_mut() {
+        for k in 0..30 {
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+        }
     }
     let lim = [f * 125 / 1_000_000, f / 1000, f * 5 / 1000, f * 10 / 1000, f * 40 / 1000];
     let mut hist = [0u64; 5];
@@ -3355,9 +3369,9 @@ fn n46_run(out: &str, extra: &[String]) {
     // TODOS os >= 40 ms) sempre, com espaco reservado para 1 a cada 10 ms da execucao inteira (gestora 23:14)
     let mut evs: Vec<(u64, u64, u64)> = Vec::with_capacity(4096 + secs as usize * 100 + 16);
     let (mut n_1a10, mut cortados) = (0usize, 0u64);
-    let mut amostras: Vec<(u64, u64, [u64; 12])> = Vec::with_capacity(secs as usize + 16);
+    let mut amostras: Vec<(u64, u64, [u64; 16])> = Vec::with_capacity(secs as usize + 16);
     // contadores por nucleo (ticks/IRQs/espurias, so leitura): no inicio, a cada 1 s (fora do trecho cronometrado) e no fim
-    let cc_ini = ulib::core_counters();
+    let cc_ini = ulib::core_counters16();
     let (mut nb, mut pior) = (0u64, 0u64);
     let up0_ms = ulib::uptime_ms();
     let cpu_ini = ulib::cpu();
@@ -3370,7 +3384,11 @@ fn n46_run(out: &str, extra: &[String]) {
         if t0 >= fim {
             break;
         }
-        b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+        if let Some(b) = bo.as_mut() {
+            b.process(&sig[(k % 64) * blk()..(k % 64) * blk() + blk()], &mut outb);
+        } else {
+            core::hint::black_box(&mut outb); // E0: a mesma chamada sem DSP
+        }
         let dd = ticks() - t0;
         nb += 1;
         k += 1;
@@ -3396,13 +3414,13 @@ fn n46_run(out: &str, extra: &[String]) {
             }
         }
         if t0 >= prox_s {
-            let cc = ulib::core_counters().unwrap_or([0; 12]);
+            let cc = ulib::core_counters16().unwrap_or([u64::MAX; 16]);
             amostras.push(((t0 - t_ini) / f, ulib::cpu(), cc));
             prox_s += f;
         }
     }
     let t_fim = ticks();
-    let cc_fim = ulib::core_counters();
+    let cc_fim = ulib::core_counters16();
     let cpu_fim = ulib::cpu();
     N46_FIM.store(1, Ordering::Relaxed);
     let t_esp = ulib::uptime_ms();
@@ -3442,10 +3460,10 @@ fn n46_run(out: &str, extra: &[String]) {
     let cob = (0..4).map(|c| format!("{c}:{}", N46_COB[c].load(Ordering::Relaxed))).collect::<Vec<_>>().join("|");
     let mlac = if n_obs == 0 { String::from("N/D") } else { (0..4).map(|c| format!("{c}:{}", us(maior[c]))).collect::<Vec<_>>().join("|") };
     let cobs = if n_obs == 0 { String::from("N/D") } else { cob };
-    let obs_txt = if obs { if n_obs == 2 { "com" } else { "com_falhou" } } else { "sem" };
+    let obs_txt = if !obs { "sem" } else if n_obs != n_pedidos { "com_falhou" } else if n_pedidos == 1 { "1" } else { "com" };
     let n40 = hist[4];
     // contadores "c0|c1|c2|c3" (N/D num kernel sem a syscall 50)
-    let ccs = |v: &Option<[u64; 12]>, k: usize| v.map_or(String::from("N/D"), |a| (0..4).map(|c| a[k * 4 + c].to_string()).collect::<Vec<_>>().join("|"));
+    let ccs = |v: &Option<[u64; 16]>, k: usize| v.map_or(String::from("N/D"), |a| (0..4).map(|c| a[k * 4 + c].to_string()).collect::<Vec<_>>().join("|"));
     let ccx = format!(
         "{cortados},{},{},{},{},{},{}",
         ccs(&cc_ini, 0),
@@ -3455,8 +3473,18 @@ fn n46_run(out: &str, extra: &[String]) {
         ccs(&cc_ini, 2),
         ccs(&cc_fim, 2)
     );
+    // PRODUTO (thread de audio real, lida por ela mesma; contadores do kernel, so leitura): nucleo dela no inicio/fim, trocas de nucleo,
+    // pulos da janela do tardio (prazo perdido) e pacotes ja concluidos na janela da execucao, ticks/IRQs do nucleo 3 na janela
+    let nd = |x: u64| if x == u64::MAX { String::from("N/D") } else { x.to_string() };
+    let dif = |k: usize| match (cc_ini, cc_fim) {
+        (Some(a), Some(z)) if a[k] != u64::MAX && z[k] != u64::MAX => z[k].wrapping_sub(a[k]).to_string(),
+        _ => String::from("N/D"),
+    };
+    let a_ini = cc_ini.map_or(String::from("N/D"), |a| nd(a[12]));
+    let a_fim = cc_fim.map_or(String::from("N/D"), |a| nd(a[12]));
+    let prod = format!("{a_ini},{a_fim},{},{},{},{},{},{n_obs},{}", dif(13), dif(14), dif(15), dif(3), dif(7), if vazio { "vazio" } else { "dsp" });
     let exec = format!(
-        "{boot},{boot_unix},{plano},{board},{cond},{obs_txt},{cpu_ini},{cpu_fim},{dom},{frac:.3},{dur_s:.1},{nb},{ordem},{cartao},{versao},{:.1},{},{},{},{},{},{cobs},{mlac},{},{fluxo},{ccx}\n",
+        "{boot},{boot_unix},{plano},{board},{cond},{obs_txt},{cpu_ini},{cpu_fim},{dom},{frac:.3},{dur_s:.1},{nb},{ordem},{cartao},{versao},{:.1},{},{},{},{},{},{cobs},{mlac},{},{fluxo},{ccx},{prod}\n",
         up0_ms as f64 / 1000.0,
         hist[0],
         hist[1],
@@ -3487,7 +3515,7 @@ fn n46_run(out: &str, extra: &[String]) {
     }
     let mut s1 = String::new();
     for (t, c, cc) in &amostras {
-        let v = cc.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        let v = cc.iter().map(|&x| if x == u64::MAX { String::from("N/D") } else { x.to_string() }).collect::<Vec<_>>().join(",");
         s1.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{t},{c},{v}\n"));
     }
     n46_csv(&join(&csvd, "nucleo46_execucoes.csv"), N46_EXEC, &exec);
@@ -3502,7 +3530,18 @@ fn n46_run(out: &str, extra: &[String]) {
             frac * 100.0
         ),
     );
-    res.check("n46_rodou", nb > 0 && (!obs || n_obs == 2), &format!("{nb} blocos; observadores {n_obs}/{}", if obs { 2 } else { 0 }));
+    res.info(
+        "n46_produto",
+        &format!(
+            "thread de audio no nucleo {a_ini} -> {a_fim}, trocas de nucleo {}, pulos do tardio {}, concluidos {}; nucleo 3 na janela: ticks +{}, IRQs +{}",
+            dif(13),
+            dif(14),
+            dif(15),
+            dif(3),
+            dif(7)
+        ),
+    );
+    res.check("n46_rodou", nb > 0 && n_obs == n_pedidos, &format!("{nb} blocos; observadores {n_obs}/{n_pedidos}"));
     res.check("n46_fluxo", cond != "rt_com_fluxo" || fluxo.starts_with("passagem"), &format!("fluxo: {fluxo}"));
     grava_res(out, &res);
 }
