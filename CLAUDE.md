@@ -12,6 +12,9 @@ O LeanOS é **um SO para processar streaming de dados (entrada e saída) com a m
   Ciclo de trabalho: **adicionar um componente à cadeia → medir (latência, prazo de bloco, determinismo) → otimizar.**
 - Instrumento novo no kernel só se um problema desse caminho ficar sem explicação pela medida simples. Escalonador: não mudar.
 - Em dúvida se algo está no escopo: **não faça; pergunte à gestora.**
+- **Sessões de apoio** (site, distribuição/Cloudflare, estúdio, documentação, análise) **não impactam o produto
+  diretamente** e têm outra abordagem: não são congeladas e seguem com as próprias regras, mas **nunca acrescentam
+  nada ao SO** nem mudam o que ele é; o que dizem do LeanOS deve refletir este escopo.
 
 ## Cartão SD: imagem local + um único script
 
