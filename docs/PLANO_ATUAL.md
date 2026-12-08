@@ -8,6 +8,7 @@ primeira linha de base.** "O que temos não serve pra nada": os dados #0213–#0
 linha de base. O pacote #0227 (rampa, ~5 h) fica gravado no cartão mas **não deve ser rodado agora**. O Lab propõe o desenho
 (fatores NAM/IR/taxa/cadeias, registro único, `LINHA_DE_BASE.md`); os passos 3 e 5 abaixo ficam **suspensos** até o usuário aprovar
 essa proposta, que então os reescreve (com o OK dele). As regras e o funil continuam valendo.
+Ordem decidida pelo usuário: **fase 1 = linha de base a 48 kHz; fase 2 = 96 e 192 kHz e a escolha dos casos em que se testa multitaxa.**
 
 Escopo (CLAUDE.md): SO de streaming IO → cadeia de plugins LOPS → IO, mínima latência e determinismo. Ciclo: adicionar
 componente → medir → otimizar. Funil antes de todo teste (afeta o produto? controlável? benefício medido? custo?).
