@@ -1,0 +1,34 @@
+# Plano atual (CONGELADO em 2026-12-08)
+
+**Congelado por decisão do usuário: qualquer mudança neste plano (passos, ordem, critérios, escopo) exige o OK dele.**
+Só a coluna *Situação* e as notas de andamento são atualizadas pela gestora, sem pedir OK.
+
+Escopo (CLAUDE.md): SO de streaming IO → cadeia de plugins LOPS → IO, mínima latência e determinismo. Ciclo: adicionar
+componente → medir → otimizar. Funil antes de todo teste (afeta o produto? controlável? benefício medido? custo?).
+
+Legenda: ✅ feito · 🔶 em andamento · ⏳ pendente · ⛔ bloqueado · ❄️ congelado (fora do foco, sem trabalho novo).
+
+| # | Passo (resumo) | Critério para passar ao próximo | Situação |
+|---|---|---|---|
+| 1 | **Escopo e regras**: escopo exclusivo no CLAUDE.md, funil, simplicidade, sessões de apoio com outra abordagem | Regras gravadas e repassadas a todas as sessões | ✅ feito |
+| 2 | **Números da Quantum para o site**: consolidar o que já foi medido (Lab) e publicar só o "afirmável" | Tabela no ar, só medido, com N, config e pacote | ✅ feito (Lab `QUANTUM_NUMEROS_SITE.md`; site `/latencia/#numeros`) |
+| 3 | **Teste da cadeia no áudio real, Quantum** (thread de áudio real, RT, 48 kHz, bloco 6): vazia; só NAM; só IR; NAM+IR; NAM+IR+n×LOPS (n=1,2,4); 1, 2 e 8 cadeias; 8 alinhadas × defasadas; 1, 2 e 3 núcleos. Ranking ≥3 boots × 120 s por célula; as que passam sobem para 4 boots × 1000 s | `CRITERIO_COMPONENTE`: 0 tardios, 0 perdas, pior bloco ≤ prazo (125 µs) em todos os boots; qualquer bloco ≥40 ms = prioridade 1 | 🔶 Player preparando (roteiro+QEMU+commit); não montado |
+| 4 | **Round trip com cadeia real** no laço de teste do produto (loopback) | Round trip por célula com N e config; loopback voltando | ⛔ loopback sem retorno no #0223 (cabo/ganho a conferir) |
+| 5 | **Rampa de carga: folga do microquadro** (carga calibrada de X µs na thread de áudio; maior X sem estouro) por taxa/bloco/estratégia/guarda | `CRITERIO_FOLGA`: ≥3 boots, N ≥ 10⁶ blocos por degrau, classes cabe/não cabe/sem prova | 🔶 critério pronto (Lab); Player preparando |
+| 6 | **Minimizar o "em volta" da cadeia**: levantar o que a thread de áudio faz por bloco além do DSP; histogramas em RAM e descarga ao disco por outra thread em núcleo diferente | Custo por item medido (µs); p99,9 com descarga × sem não piora | ⏳ levantamento pedido ao Player |
+| 7 | **Otimizar a cadeia**: NAM (NEON/lote, A2 Lite × Full, f16/int8), IR, LOPS, defasagem entre cadeias, nº de núcleos, multitaxa | 8 cadeias com p99,9 ≤ prazo e 0 tardios (ou limite declarado) | ⏳ ranking de otimizações pedido ao Player |
+| 8 | **Atualizar o site** a cada número melhor da Quantum | Lab altera `QUANTUM_NUMEROS_SITE.md` → Website publica | 🔶 contínuo (regra ativa) |
+| 9 | **Scarlett**: `#0225` (nova tentativa de enumeração, contadores por núcleo, MIDI da Quantum), depois os passos 3 e 5 com ela, mesmas linhas da tabela | Scarlett enumera e abre fluxo; tabela com a coluna Scarlett | ⏳ `#0225` gravado no cartão, **não rodado** (espera a Quantum) |
+| 10 | **Comparar Quantum × Scarlett** (mesmas linhas, N e config iguais) | Diferenças com N; hipótese: custo da cadeia igual, latência de IO diferente | ⏳ depende do 9 |
+
+**❄️ Congelado (código fica, nenhum trabalho novo):** estudos dos blocos de ~46/68 ms e da série de ~10 ms (`nucleo46`,
+`nucleo46b`, observadores, anel de trocas, escada, `rig sim`), `update`/OTA, apps fora do D6, rede, D6/MIDI/HID como produto.
+Só voltam se o passo 3 mostrar bloco ≥40 ms na thread de áudio real.
+
+**Regras do plano:** um passo só avança com o critério cumprido; pacote só é montado com a liberação da gestora; a gestora
+grava e ejeta o cartão (128 GB fixo); o usuário roda no Pi e colhe com `testes-colher.ps1`; hipótese ≠ conclusão.
+
+## Andamento
+
+- 2026-12-08: passos 1 e 2 concluídos; 3, 5, 6 e 7 pedidos ao Player; critérios do Lab prontos (`CRITERIO_COMPONENTE`, `CRITERIO_FOLGA`).
+- **Agora:** esperando o Player entregar o pacote do passo 3 (e depois o 5). Nada para o usuário rodar hoje.
