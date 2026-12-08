@@ -3,6 +3,12 @@
 **Congelado por decisão do usuário: qualquer mudança neste plano (passos, ordem, critérios, escopo) exige o OK dele.**
 Só a coluna *Situação* e as notas de andamento são atualizadas pela gestora, sem pedir OK.
 
+**DECISÃO DO USUÁRIO (2026-12-08, noite): recomeçar a medição com testes curtos, melhor planejados e registrados, para tirar uma
+primeira linha de base.** "O que temos não serve pra nada": os dados #0213–#0226 ficam arquivados como exploratórios, não como
+linha de base. O pacote #0227 (rampa, ~5 h) fica gravado no cartão mas **não deve ser rodado agora**. O Lab propõe o desenho
+(fatores NAM/IR/taxa/cadeias, registro único, `LINHA_DE_BASE.md`); os passos 3 e 5 abaixo ficam **suspensos** até o usuário aprovar
+essa proposta, que então os reescreve (com o OK dele). As regras e o funil continuam valendo.
+
 Escopo (CLAUDE.md): SO de streaming IO → cadeia de plugins LOPS → IO, mínima latência e determinismo. Ciclo: adicionar
 componente → medir → otimizar. Funil antes de todo teste (afeta o produto? controlável? benefício medido? custo?).
 
