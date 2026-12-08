@@ -70,3 +70,7 @@ Publicar diretamente, verificar as páginas públicas e só então registrar ver
 ## Estado
 
 Entrega editorial revista e destinada à publicação direta. As últimas versões efetivamente publicadas estão nos históricos das fichas. Commit e push não equivalem a deploy.
+
+## Publicação parcial (2026-12-08)
+
+Publicados em produção, nas mesmas URLs: A01 v0.7, A02–A12 v0.5, BTS-001–010 v0.2 e BTS-011–019 v0.2 (31 artigos), com HTML ao vivo idêntico ao gerado. A Temporada 3 (BTS-020 em diante) ainda não foi integrada nem publicada; fichas e manifestos por temporada registram as versões e datas.

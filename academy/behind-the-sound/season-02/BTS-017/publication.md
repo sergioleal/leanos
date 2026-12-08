@@ -17,12 +17,12 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | v0.2 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
+| Estado editorial | v0.2 revista e publicada em produção. |
 | Autorização de produção | Pedido do usuário: trabalhar na Temporada 2, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
-| Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
+| Última versão publicada registrada | 0.2, em 2026-12-08, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-2/bts-017/ |
-| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-017/ — 2026-12-08 (v0.1). |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ — 2026-12-08 (v0.2). |
 
 ## Resumo
 
@@ -57,3 +57,4 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |
+| 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

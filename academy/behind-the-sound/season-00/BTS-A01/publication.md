@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | v0.7 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
-| Última versão publicada registrada | 0.6, em 2026-12-08, conforme histórico. |
+| Estado editorial | v0.7 revista e publicada em produção. |
+| Última versão publicada registrada | 0.7, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
 | Publicação da revisão atual | Publicar v0.7 diretamente; deploy desta versão ainda sem registro. |
 
@@ -57,3 +57,4 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.7 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |
+| 0.7 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

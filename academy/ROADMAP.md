@@ -157,3 +157,7 @@ Após a entrega inicial da Temporada 3 e de BTS-012 v0.2 em b5c191a, foi feita a
 A01 passa a v0.7; A02–A12, v0.5; BTS-001–BTS-019, v0.2. BTS-012 mantém sua reescrita integral v0.2 já produzida. Os doze artigos novos da Temporada 3 permanecem em v0.1 antes da primeira publicação. BTS-025 foi relido e conservado; não se criou alteração artificial para cumprir uma cota de analogias.
 
 O [pacote consolidado](PUBLICATION.md) substitui o pacote parcial para a próxima integração: republicar os 31 artigos anteriores nas URLs existentes e integrar os doze novos, sem prévia ou nova confirmação. Não se registra deploy sem verificação. Novos testes perceptivos, experimentos, audiovisual e Temporadas 4–6 não foram iniciados.
+
+## Publicação da revisão autoral (2026-12-08)
+
+Publicados: A01 v0.7, A02–A12 v0.5, BTS-001–010 v0.2 e BTS-011–019 v0.2, nas mesmas URLs (versões anteriores preservadas nos históricos). Temporada 3 ainda não publicada. Registro: `website/academy-publicacoes.json`.

@@ -1,6 +1,6 @@
 # Manifesto de entrega — Temporada 1
 
-**Entrega autoral atual:** todos os artigos desta temporada em v0.2. Publicação direta autorizada; deploy destas redações ainda sem registro. O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
+**Entrega autoral atual:** todos os artigos desta temporada em v0.2. Publicação direta autorizada; publicadas em produção em 2026-12-08 (ver "Publicação da revisão autoral"). O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
 
 **Série:** Behind the Sound / Inscenity Academy.  
 **Atualização:** 2026-12-08.  
@@ -59,3 +59,20 @@ Publicação direta, autorizada permanentemente pelo usuário. Conferido no ende
 | BTS-009 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-009/ |
 | BTS-010 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-010/ |
 | Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/ |
+
+## Publicação da revisão autoral (2026-12-08)
+
+Publicação direta, autorizada permanentemente. Conferido no endereço público: HTML idêntico ao gerado a partir das fontes, diagramas, referências e âncoras. Versões anteriores preservadas nos históricos.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
+| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/behind-the-sound/ |
