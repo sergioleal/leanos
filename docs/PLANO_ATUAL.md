@@ -25,6 +25,10 @@ Legenda: ✅ feito · 🔶 em andamento · ⏳ pendente · ⛔ bloqueado · ❄�
 `nucleo46b`, observadores, anel de trocas, escada, `rig sim`), `update`/OTA, apps fora do D6, rede, D6/MIDI/HID como produto.
 Só voltam se o passo 3 mostrar bloco ≥40 ms na thread de áudio real.
 
+**Abrir mão de objetivos (OK do usuário, 2026-12-08):** não atingir um objetivo pode ser aceitável (ex.: 8 cadeias em um microquadro).
+Um objetivo que não compense perseguir (custo/complexidade > benefício medido) é **abandonado com o limite medido declarado**
+(o que cabe, o que não cabe, e por quê) e o plano é **realinhado**; a proposta de realinhamento vai ao usuário, que decide.
+
 **Regras do plano:** um passo só avança com o critério cumprido; pacote só é montado com a liberação da gestora; a gestora
 grava e ejeta o cartão (128 GB fixo); o usuário roda no Pi e colhe com `testes-colher.ps1`; hipótese ≠ conclusão.
 
@@ -32,4 +36,5 @@ grava e ejeta o cartão (128 GB fixo); o usuário roda no Pi e colhe com `testes
 
 - 2026-12-08: passos 1 e 2 concluídos; 3, 5, 6 e 7 pedidos ao Player; critérios do Lab prontos (`CRITERIO_COMPONENTE`, `CRITERIO_FOLGA`).
 - 2026-12-08: o usuário aprovou a mudança do passo 3 (caracterização × aprovação); informou que o cabo estava ligado e com o ganho usado em todos os testes.
+- 2026-12-08: o usuário permitiu abrir mão de objetivos que não compensem (ex.: 8 cadeias num microquadro), declarando o limite e realinhando.
 - **Agora:** esperando o Player entregar o pacote do passo 3 (e depois o 5). Nada para o usuário rodar hoje.
