@@ -113,3 +113,9 @@ O gerador do site foi inspecionado em leitura e ainda enumera apenas a Temporada
 ## Publicação da Temporada 1 (2026-12-08)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-1/ em 2026-12-08, por publicação direta permanentemente autorizada: **BTS-001 a BTS-010 v0.1** (rotas /temporada-1/bts-001/ a bts-010/). Verificados no site: texto, onze diagramas, referências, âncoras, índice e navegação entre as temporadas. A continuidade de BTS-A12 (v0.4) passou a ligar a BTS-001. Versões e datas: `season-01/PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Autorização da Temporada 2 — 2026-12-08
+
+Solicitação direta do usuário: “trabalhe na temporada 2”. Autoriza os nove artigos BTS-011 a BTS-019, pesquisa, diagramas, fichas e entrega ao site. A autorização permanente de publicação direta continua válida, sem prévia nem nova confirmação. O registro local da Temporada 1 ainda não confirma seu deploy; não se presume publicação a partir do prompt fornecido ao gerador.
+
+Base desta etapa: `7030e84`, branch `codex/academy-revisao-didatica`, Git inicialmente limpo. Alterar somente academy/, com documentos Markdown. Preservar os 76 IDs, títulos e abordagens do plano, as fontes anteriores e o escopo das Temporadas 3–6 e da produção audiovisual, que continuam futuros.
