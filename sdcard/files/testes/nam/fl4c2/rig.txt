@@ -1,0 +1,20 @@
+lops-rig 1
+name "eprod 2 x NAM+IR+4 LOPS"
+sample_rate 48000
+block 64
+
+# E-prod (gestora 08:08-08:27): 2 x NAM+IR+4 LOPS, cadeias em serie no board; LOPS = ganho, gate, EQ. Modelo e IR vem de /rig (fora do git).
+board "fl4c2"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+end

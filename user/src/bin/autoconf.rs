@@ -941,6 +941,8 @@ static AQ_P50: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::ne
 struct RegDg {
     blk: u64,
     aq: i64,
+    /// pulos da janela do tardio (LATE_JUMPS do kernel, syscall 50 [14], so leitura) durante a CHAMADA inteira (4 passos); -1 = N/D
+    tardios: i64,
     d: usize,
     k: usize,
     modo: usize,
@@ -1049,11 +1051,18 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             let _ = grava(&format!("{dir}/progresso.txt"), &prog);
             // TODA chamada assenta (#0206: 47/47 chamadas com assentar=off sairam com OUT submetidos 0 e saida recusada; a unica
             // assentada teve OUT = IN e 72 cliques; H-out: sem o assentar o rig nao religa a saida que o processo anterior desligou)
+            let lj = || ulib::core_counters16().map(|v| v[14]).filter(|&x| x != u64::MAX);
+            let lj0 = lj();
             let ps = chamada_ab(dir, &sub, hz, &cargas, seg, false, true, simula, &mut rnd, &mut nota, &fonte(base[itens[di].0]));
+            // E-prod (gestora 08:08): tardios = pulos do LATE_JUMPS do kernel na chamada (zera quando o modo tardio liga: delta saturado)
+            let tardios = match (lj0, lj()) {
+                (Some(a), Some(z)) => z.saturating_sub(a) as i64,
+                _ => -1,
+            };
             let aq = AQ_P50.load(Ordering::Relaxed);
             let blk = if itens[di].1 == 0 { fpm } else { itens[di].1 };
             for (m, c, pos, p) in ps {
-                regs.push(RegDg { blk, aq, d: di, k, modo: m, carga: c, pos, p });
+                regs.push(RegDg { blk, aq, tardios, d: di, k, modo: m, carga: c, pos, p });
             }
         }
     }
@@ -1069,12 +1078,14 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pac = le("/pacote.txt");
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
-    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us\n");
+    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us,rt_p99_9_us,rt_max_us,erros,underruns,perdas,sem_retorno,recusados,tardios_chamada\n");
     for g in &regs {
         let v = &g.p.cadeia;
-        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{},{},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
+        csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{},{},{},{},{},{},{},{},{},{},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
             pct(v, 0.5).map_or(String::from("N/A"), |x| x.to_string()), pct(v, 0.99).map_or(String::from("N/A"), |x| x.to_string()), ok(g.p.integro()),
-            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }, g.blk, if g.aq >= 0 { g.aq.to_string() } else { String::from("N/A") }));
+            if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }, g.blk, if g.aq >= 0 { g.aq.to_string() } else { String::from("N/A") },
+            pct(v, 0.999).map_or(String::from("N/A"), |x| x.to_string()), v.iter().max().map_or(String::from("N/A"), |x| x.to_string()),
+            g.p.erros, g.p.underruns, g.p.perdas, g.p.sem_ret, g.p.recusados, if g.tardios >= 0 { g.tardios.to_string() } else { String::from("N/D") }));
     }
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());
@@ -1086,7 +1097,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         regs.len(), total * 4, regs.iter().filter(|g| !g.p.integro()).count(), (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" }));
     res.push_str("pre-registro: unidade = CHAMADA (S1 e S2 pareados na mesma chamada; degrau - D0 na mesma rodada); nunca o clique\n");
     for (di, dn) in nomes.iter().enumerate() {
-        for &c in &[0.0, carga] {
+        // carga=0 (E-prod): uma carga so, sem linhas repetidas
+        let cs: &[f64] = if carga > 0.0 { &[0.0, carga] } else { &[0.0] };
+        for &c in cs {
             let un = |m: usize| -> Vec<&RegDg> { regs.iter().filter(|g| g.d == di && g.modo == m && (g.carga - c).abs() < 0.01).collect() };
             let (s1, s2) = (un(0), un(1));
             for (m, v) in [(0usize, &s1), (1, &s2)] {
@@ -1094,11 +1107,27 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
                 let p50: Vec<i64> = v.iter().map(|g| g.p.p50).collect();
                 let todos: Vec<i64> = v.iter().flat_map(|g| g.p.cadeia.iter().copied()).collect();
                 let cmax = v.iter().map(|g| g.p.custo_max).fold(-1.0f64, f64::max);
+                let soma = |f: fn(&Passo) -> i64| v.iter().map(|g| f(&g.p)).sum::<i64>();
+                // tardios: um valor por CHAMADA (rodada), contado uma vez
+                let mut tk: Vec<(usize, i64)> = Vec::new();
+                for g in v.iter().filter(|g| g.tardios >= 0) {
+                    if !tk.iter().any(|x| x.0 == g.k) {
+                        tk.push((g.k, g.tardios));
+                    }
+                }
+                let tard = if tk.is_empty() { String::from("N/D") } else { tk.iter().map(|x| x.1).sum::<i64>().to_string() };
                 let c999: Vec<i64> = v.iter().filter(|g| g.p.custo_p999 >= 0.0).map(|g| (g.p.custo_p999 * 10.0) as i64).collect();
                 res.push_str(&format!(
                     "{dn} carga {c:.2} {}: {} chamadas ({} integras); p50 mediana {} us; p99 por chamada min/mediana/max {}/{}/{} us; p99 agrupado {} us ({} cliques); custo da cadeia por bloco P99,9 mediana {} us, max {:.1} us\n",
                     nome(m), v.len(), v.iter().filter(|g| g.p.integro()).count(), na(mediana(&p50)), na(p99.iter().min().copied()), na(mediana(&p99)), na(p99.iter().max().copied()),
                     na(pct(&todos, 0.99)), todos.len(), mediana(&c999).map_or(String::from("N/A"), |x| format!("{:.1}", x as f64 / 10.0)), cmax
+                ));
+                // E-prod (gestora 08:08): a metrica simples de cada celula numa linha (tardios = da chamada inteira, S1 e S2 juntos)
+                res.push_str(&format!(
+                    "{dn} carga {c:.2} {} METRICA: round trip p50 {} us, p99 {} us, p99,9 {} us, pior {} us ({} cliques); custo do bloco P99,9 mediana {} us, pior {:.1} us; tardios {tard}; underruns {}, erros {}, perdas {}, sem retorno {}, recusados {}\n",
+                    nome(m), na(pct(&todos, 0.5)), na(pct(&todos, 0.99)), na(pct(&todos, 0.999)), na(todos.iter().max().copied()), todos.len(),
+                    mediana(&c999).map_or(String::from("N/A"), |x| format!("{:.1}", x as f64 / 10.0)), cmax,
+                    soma(|p| p.underruns), soma(|p| p.erros), soma(|p| p.perdas), soma(|p| p.sem_ret), soma(|p| p.recusados)
                 ));
             }
             let (mut menor, mut igual, mut maior) = (0, 0, 0);

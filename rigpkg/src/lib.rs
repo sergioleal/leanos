@@ -18,7 +18,8 @@ use alloc::vec::Vec;
 /// Versao do formato descrita aqui (`lops-rig 1`).
 pub const VERSION: u32 = 1;
 pub const MAX_BOARDS: usize = 64;
-pub const MAX_STAGES: usize = 16;
+/// 64 (E-prod, gestora 08:18: 8 cadeias NAM+IR+4 LOPS = 48 estagios num board); era 16. So a validacao usa o limite.
+pub const MAX_STAGES: usize = 64;
 pub const MAX_NAME: usize = 31;
 pub const MAX_MIDI: usize = 64;
 /// Orcamento de um bloco de 64 amostras a 48 kHz, em microssegundos.
@@ -246,6 +247,8 @@ pub const KNOWN: &[KnownPlugin] = &[
     // gate e eq: o mesmo codigo dos estagios internos do rig, agora como modulos .plg (plugins/gate, plugins/eq).
     // gate, eq, octave e delay: cost_us = PIOR bloco medido no Pi (#0201, N=6000, bloco 64, 48 kHz; docs/medicao-pi): gate 0,8 us, 1 eq 0,8 us, delay 6,5 us, octave 648 us (media 11-21 us, p99 646,7 us: a busca do SOLA vem em rajadas). Pior e nao media porque o limite do board e de prazo (soma na cadeia).
     KnownPlugin { id: "com.leanos.gate", assets: &[], params: &[("open", -90.0, 0.0, -60.0), ("hyst", 0.0, 24.0, 6.0), ("attack", 0.1, 50.0, 1.0), ("hold", 0.0, 500.0, 50.0), ("release", 1.0, 1000.0, 100.0), ("floor", -90.0, 0.0, -80.0)], cost_us: 0.8 },
+    // gain: o LOPS de ganho (plugins/gain) como componente da cadeia (E-prod, gestora 08:08); cost_us provisorio (um produto por amostra) ate medir.
+    KnownPlugin { id: "com.leanos.gain", assets: &[], params: &[("gain", -60.0, 24.0, 0.0)], cost_us: 0.8 },
     KnownPlugin { id: "com.leanos.eq", assets: &[], params: &[("kind", 0.0, 4.0, 4.0), ("freq", 10.0, 20000.0, 1000.0), ("gain", -24.0, 24.0, 0.0), ("q", 0.1, 20.0, 0.707)], cost_us: 0.8 },
     // octave: octaver mono (porte do Octave do PluginBoard); cost_us provisorio ate medir no Pi.
     KnownPlugin { id: "com.leanos.octave", assets: &[], params: &[("shift", -36.0, 36.0, -12.0), ("dry", -60.0, 12.0, 0.0), ("wet", -60.0, 12.0, 0.0)], cost_us: 648.0 },

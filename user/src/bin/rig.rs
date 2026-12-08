@@ -5262,6 +5262,13 @@ fn soak(out: &str, extra: &[String]) {
         if margem < 6.0 {
             res.manual("ganho", &format!("sinal perto do limiar (margem {margem:.1} dB < 6 dB): suba um pouco o ganho da entrada 1 (cada +6 dB dobra o nivel) ou o volume da saida; o teste segue com limiar {thr}"));
         }
+        // `so=preverif` (E-prod, gestora: verificacao inicial "retorno do clique"): so a pre-verificacao (~6 s), sem o soak nem os spins
+        if extra.iter().any(|a| a == "so=preverif") {
+            res.ok("soak_retorno");
+            ulib::audio_latency(0);
+            finish(res);
+            return;
+        }
     } else {
         let alive = pk1 > pk0 + 50;
         if !alive {

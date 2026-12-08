@@ -76,7 +76,7 @@ pub fn core_counters() -> Option<[u64; 12]> {
     })
 }
 
-/// Os 12 de `core_counters` + [12] nucleo atual da thread de audio (lido por ela; u64::MAX = nao rodou), [13] trocas de nucleo dela, [14] pulos da
+/// Os 12 de `core_counters` + [12]/[13] reservados (u64::MAX), [14] pulos da
 /// janela do tardio (LATE_JUMPS), [15] pacotes ja concluidos (LATE_DONE). Num kernel so com os 12, [12..16] = u64::MAX (N/D).
 pub fn core_counters16() -> Option<[u64; 16]> {
     let mut v = [u64::MAX; 16];

@@ -117,8 +117,8 @@ pub const SYS_AUDIO_SOAK: u64 = 48;
 /// ate o dono (quem ligou) desligar ou sair. Ver `console::set_quiet`.
 pub const SYS_QUIET: u64 = 49;
 /// core_count(ptr, len): contadores por nucleo SO LEITURA, sem firmware (barato, para ler a cada 1 s dentro de uma medida): 12 u64
-/// little-endian = ticks do timer c0..c3, IRQs do GIC c0..c3, espurias c0..c3; depois (16 u64) o nucleo atual da thread de
-/// audio (lido por ela), trocas de nucleo dela, pulos da janela do tardio (LATE_JUMPS) e pacotes ja concluidos (LATE_DONE). Copia o que couber.
+/// little-endian = ticks do timer c0..c3, IRQs do GIC c0..c3, espurias c0..c3; depois (16 u64) 2 reservados (u64::MAX), pulos da
+/// janela do tardio (LATE_JUMPS) e pacotes ja concluidos (LATE_DONE), contadores que ja existiam. Copia o que couber.
 pub const SYS_CORE_COUNT: u64 = 50;
 
 const ERR: u64 = u64::MAX;
@@ -367,8 +367,9 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             {
                 use crate::drivers::usb_audio as ua;
                 use core::sync::atomic::Ordering::Relaxed;
-                v[12] = ua::AUDIO_CORE_NOW.load(Relaxed);
-                v[13] = ua::AUDIO_CORE_CHANGES.load(Relaxed);
+                // [12]/[13] reservados (o instrumento da thread de audio saiu do E-prod, gestora 07:55): N/D
+                v[12] = u64::MAX;
+                v[13] = u64::MAX;
                 v[14] = ua::LATE_JUMPS.load(Relaxed) as u64;
                 v[15] = ua::LATE_DONE.load(Relaxed) as u64;
             }

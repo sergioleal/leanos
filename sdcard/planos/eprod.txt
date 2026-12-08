@@ -1,0 +1,5 @@
+# Plano eprod (gestora 08:27): matriz na QUANTUM: vazia + 1/2/8 cadeias x {NAM, IR, NAM+IR, +1/2/4 LOPS}, 8 alinhadas x defasadas;
+# audio real RT 48 kHz bloco 6, 120 s por celula. Quantum na pos3 (usb0 p2), pos1 vazia; o MESMO cartao nos 3 boots, sem gravar
+# entre eles. 3 boots de ~60 min (o Pi reinicia sozinho depois de A e B; ~3 h). O plano so termina no boot C. Limites >= 4x.
+semente limite=60
+eprod limite=15000

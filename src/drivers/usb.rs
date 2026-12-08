@@ -211,7 +211,6 @@ pub extern "C" fn poll_thread(_: usize) {
 /// (cores 2 e 3 so rodam threads "rt"), cedendo a vez a cada volta ociosa.
 pub extern "C" fn audio_thread(_: usize) {
     let mut pinned = false;
-    let mut ult_nucleo = usize::MAX; // nucleo da volta anterior (so leitura: AUDIO_CORE_NOW / AUDIO_CORE_CHANGES)
     // medida do round trip dentro desta thread (docs/AUDIO.md §16); so age quando `audio_soak::start` a liga
     let mut soak = super::audio_soak::SoakEngine::new();
     #[cfg(feature = "rigk_fake")]
@@ -235,15 +234,6 @@ pub extern "C" fn audio_thread(_: usize) {
                 task::kpin_audio(false);
             }
             pinned = low;
-        }
-        let c = crate::arch::core_id();
-        if c != ult_nucleo {
-            // so quando muda (escrita rara): a volta normal custa a leitura do MPIDR e uma comparacao
-            super::usb_audio::AUDIO_CORE_NOW.store(c as u64, core::sync::atomic::Ordering::Relaxed);
-            if ult_nucleo != usize::MAX {
-                super::usb_audio::AUDIO_CORE_CHANGES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-            }
-            ult_nucleo = c;
         }
         let did = super::xhci::audio_service();
         #[cfg(feature = "rigk_fake")]

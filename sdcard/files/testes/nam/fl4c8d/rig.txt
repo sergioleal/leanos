@@ -1,0 +1,56 @@
+lops-rig 1
+name "eprod 8 x NAM+IR+4 LOPS defas."
+sample_rate 48000
+block 64
+
+# E-prod (gestora 08:08-08:27): 8 x NAM+IR+4 LOPS defas., cadeias em serie no board; LOPS = ganho, gate, EQ. IR defasadas: fase (x16 amostras) distinta por cadeia, como o ir8def. Modelo e IR vem de /rig (fora do git).
+board "fl4c8d"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=0
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=5
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=10
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=15
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=4
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=9
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=14
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0 fase=3
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.gate
+  plugin com.leanos.eq kind=0 freq=80 gain=0 q=0.707
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+end

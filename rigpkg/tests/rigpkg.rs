@@ -234,7 +234,8 @@ fn known_table_matches_the_real_plugin_descriptors() {
     let metronome = unsafe { LModule::from_table(&lops::table::<plg_metronome::MetronomePlugin>()) }.unwrap();
     let meter = unsafe { LModule::from_table(&lops::table::<plg_meter::MeterPlugin>()) }.unwrap();
     let mute = unsafe { LModule::from_table(&lops::table::<plg_mute::MutePlugin>()) }.unwrap();
-    for m in [&nam, &ir, &gate, &eq, &octave, &delay, &mute, &meter, &metronome, &tuner, &resamp] {
+    let gain = unsafe { LModule::from_table(&lops::table::<plg_gain::GainPlugin>()) }.unwrap();
+    for m in [&nam, &ir, &gate, &eq, &octave, &delay, &mute, &meter, &metronome, &tuner, &resamp, &gain] {
         let k = known(&m.desc.id).unwrap_or_else(|| panic!("{} falta em KNOWN", m.desc.id));
         assert_eq!(k.assets.len(), m.desc.assets.len(), "{}", k.id);
         for (a, (name, ext)) in m.desc.assets.iter().zip(k.assets) {
@@ -245,7 +246,7 @@ fn known_table_matches_the_real_plugin_descriptors() {
             assert_eq!((p.name.as_str(), p.min, p.max, p.default), (*name, *lo, *hi, *def), "{}", k.id);
         }
     }
-    assert_eq!(KNOWN.len(), 11, "plugin novo: acrescente o teste de descritor aqui");
+    assert_eq!(KNOWN.len(), 12, "plugin novo: acrescente o teste de descritor aqui");
 }
 
 #[test]

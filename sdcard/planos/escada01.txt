@@ -1,4 +1,0 @@
-# Plano escada01 (gestora 23:50): instrumento + E0/E1 em RT com o fluxo (produto = thread de audio real) + 1 controle nao_rt.
-# Quantum na pos3 (usb0 p2), pos1 vazia; cartao de 128 GB. 1 boot, ~31 min. Limites >= 4x o esperado.
-semente limite=60
-escada01 limite=7800

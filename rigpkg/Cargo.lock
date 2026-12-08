@@ -27,6 +27,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "plg-gain"
+version = "0.1.0"
+dependencies = [
+ "lops",
+ "nam",
+]
+
+[[package]]
 name = "plg-gate"
 version = "0.1.0"
 dependencies = [
@@ -112,6 +120,7 @@ dependencies = [
  "lops",
  "plg-delay",
  "plg-eq",
+ "plg-gain",
  "plg-gate",
  "plg-ir",
  "plg-irbuf",

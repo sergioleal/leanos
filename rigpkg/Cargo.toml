@@ -28,6 +28,7 @@ plg-irbuf = { path = "../plugins/irbuf" }
 plg-metronome = { path = "../plugins/metronome" }
 plg-meter = { path = "../plugins/meter" }
 plg-mute = { path = "../plugins/mute" }
+plg-gain = { path = "../plugins/gain" }
 
 [profile.release]
 opt-level = 3
