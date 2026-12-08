@@ -9,6 +9,8 @@ linha de base. O pacote #0227 (rampa, ~5 h) fica gravado no cartão mas **não d
 (fatores NAM/IR/taxa/cadeias, registro único, `LINHA_DE_BASE.md`); os passos 3 e 5 abaixo ficam **suspensos** até o usuário aprovar
 essa proposta, que então os reescreve (com o OK dele). As regras e o funil continuam valendo.
 Ordem decidida pelo usuário: **fase 1 = linha de base a 48 kHz; fase 2 = 96 e 192 kHz e a escolha dos casos em que se testa multitaxa.**
+Decidido também: células de **30 s** para começar; escada da cadeia vazia até 8 NAM+IR; topologia série e paralelo; 1 e vários núcleos;
+IR em comprimentos reais (de ~1,1k a ~192k amostras) e os 2 modelos NAM existentes, sem teste genérico.
 
 Escopo (CLAUDE.md): SO de streaming IO → cadeia de plugins LOPS → IO, mínima latência e determinismo. Ciclo: adicionar
 componente → medir → otimizar. Funil antes de todo teste (afeta o produto? controlável? benefício medido? custo?).
