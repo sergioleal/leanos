@@ -1,0 +1,5 @@
+# Plano nucleo46b (gestora 23:14). Vira /testes/lista.txt: < 1024 B. Limites >= 4x o esperado.
+# SO nao_rt_sem_fluxo, contadores por nucleo a cada 1 s. Quantum na pos3 (usb0 p2), pos1 vazia. Cartao de 128 GB, o MESMO nos 4 boots,
+# sem gravar entre eles. 4 boots de ~21 min: o Pi reinicia sozinho depois de A, B e C (~1,5 h). O plano so termina no boot D.
+semente limite=60
+nucleo46b limite=6000

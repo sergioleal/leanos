@@ -3241,9 +3241,9 @@ fn n46_csv(path: &str, cab: &str, linhas: &str) {
     let _ = grava(path, txt.as_bytes());
 }
 
-const N46_EXEC: &str = "boot,boot_unix,plano,board,condicao,observadores,nucleo_real_ini,nucleo_real_fim,nucleo_dominante,frac_nucleo_dominante,duracao_s,blocos,ordem_no_boot,cartao_id,versao,desde_boot_s_inicio,n_gt125us,n_gt1ms,n_gt5ms,n_gt10ms,n_ge40ms,obs_cobertura,maior_lacuna_us_nucleo,pior_us,fluxo\n";
+const N46_EXEC: &str = "boot,boot_unix,plano,board,condicao,observadores,nucleo_real_ini,nucleo_real_fim,nucleo_dominante,frac_nucleo_dominante,duracao_s,blocos,ordem_no_boot,cartao_id,versao,desde_boot_s_inicio,n_gt125us,n_gt1ms,n_gt5ms,n_gt10ms,n_ge40ms,obs_cobertura,maior_lacuna_us_nucleo,pior_us,fluxo,eventos_1a10ms_cortados,ticks_ini,ticks_fim,irqs_ini,irqs_fim,espurias_ini,espurias_fim\n";
 const N46_EV: &str = "boot,plano,board,condicao,observadores,nucleo_real,inicio_cntpct,duracao_us,desde_boot_s,desde_plano_s,observadores_max_us,atividade_grav_cntpct\n";
-const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real\n";
+const N46_1S: &str = "boot,plano,board,condicao,observadores,t_s,nucleo_real,ticks_c0,ticks_c1,ticks_c2,ticks_c3,irqs_c0,irqs_c1,irqs_c2,irqs_c3,espurias_c0,espurias_c1,espurias_c2,espurias_c3\n";
 
 /// `rig n46 <saida> <pacote> board=ir8def cond=nao_rt_sem_fluxo|rt_sem_fluxo|rt_com_fluxo obs=com|sem secs=600 plano=P ordem=N boot=A
 /// [csv=/dados/testes/nucleo46] [dmesg=arquivo]`: UMA execucao. Grava em <csv>/nucleo46_{execucoes,eventos,nucleo_1s}.csv e em
@@ -3351,8 +3351,13 @@ fn n46_run(out: &str, extra: &[String]) {
     }
     let lim = [f * 125 / 1_000_000, f / 1000, f * 5 / 1000, f * 10 / 1000, f * 40 / 1000];
     let mut hist = [0u64; 5];
-    let mut evs: Vec<(u64, u64, u64)> = Vec::with_capacity(4096);
-    let mut amostras: Vec<(u64, u64)> = Vec::with_capacity(4096);
+    // eventos >= 1 ms: os de 1 a 10 ms ate 4096 por execucao (o resto so conta em eventos_1a10ms_cortados); os >= 10 ms (e entao
+    // TODOS os >= 40 ms) sempre, com espaco reservado para 1 a cada 10 ms da execucao inteira (gestora 23:14)
+    let mut evs: Vec<(u64, u64, u64)> = Vec::with_capacity(4096 + secs as usize * 100 + 16);
+    let (mut n_1a10, mut cortados) = (0usize, 0u64);
+    let mut amostras: Vec<(u64, u64, [u64; 12])> = Vec::with_capacity(secs as usize + 16);
+    // contadores por nucleo (ticks/IRQs/espurias, so leitura): no inicio, a cada 1 s (fora do trecho cronometrado) e no fim
+    let cc_ini = ulib::core_counters();
     let (mut nb, mut pior) = (0u64, 0u64);
     let up0_ms = ulib::uptime_ms();
     let cpu_ini = ulib::cpu();
@@ -3377,16 +3382,27 @@ fn n46_run(out: &str, extra: &[String]) {
                 }
             }
             // o nucleo e lido FORA do trecho cronometrado e so quando o bloco passou de 1 ms
-            if dd >= lim[1] && evs.len() < evs.capacity() {
-                evs.push((t0, dd, ulib::cpu()));
+            if dd >= lim[3] {
+                if evs.len() < evs.capacity() {
+                    evs.push((t0, dd, ulib::cpu()));
+                }
+            } else if dd >= lim[1] {
+                if n_1a10 < 4096 {
+                    n_1a10 += 1;
+                    evs.push((t0, dd, ulib::cpu()));
+                } else {
+                    cortados += 1;
+                }
             }
         }
         if t0 >= prox_s {
-            amostras.push(((t0 - t_ini) / f, ulib::cpu()));
+            let cc = ulib::core_counters().unwrap_or([0; 12]);
+            amostras.push(((t0 - t_ini) / f, ulib::cpu(), cc));
             prox_s += f;
         }
     }
     let t_fim = ticks();
+    let cc_fim = ulib::core_counters();
     let cpu_fim = ulib::cpu();
     N46_FIM.store(1, Ordering::Relaxed);
     let t_esp = ulib::uptime_ms();
@@ -3404,7 +3420,7 @@ fn n46_run(out: &str, extra: &[String]) {
     let us = |t: u64| t * 1_000_000 / f;
     let dur_s = (t_fim - t_ini) as f64 / f as f64;
     let mut cont = [0usize; 4];
-    for &(_, c) in &amostras {
+    for &(_, c, _) in &amostras {
         cont[(c as usize).min(3)] += 1;
     }
     let (dom, ndom) = cont.iter().enumerate().max_by_key(|x| *x.1).map(|(i, &n)| (i, n)).unwrap_or((0, 0));
@@ -3428,8 +3444,19 @@ fn n46_run(out: &str, extra: &[String]) {
     let cobs = if n_obs == 0 { String::from("N/D") } else { cob };
     let obs_txt = if obs { if n_obs == 2 { "com" } else { "com_falhou" } } else { "sem" };
     let n40 = hist[4];
+    // contadores "c0|c1|c2|c3" (N/D num kernel sem a syscall 50)
+    let ccs = |v: &Option<[u64; 12]>, k: usize| v.map_or(String::from("N/D"), |a| (0..4).map(|c| a[k * 4 + c].to_string()).collect::<Vec<_>>().join("|"));
+    let ccx = format!(
+        "{cortados},{},{},{},{},{},{}",
+        ccs(&cc_ini, 0),
+        ccs(&cc_fim, 0),
+        ccs(&cc_ini, 1),
+        ccs(&cc_fim, 1),
+        ccs(&cc_ini, 2),
+        ccs(&cc_fim, 2)
+    );
     let exec = format!(
-        "{boot},{boot_unix},{plano},{board},{cond},{obs_txt},{cpu_ini},{cpu_fim},{dom},{frac:.3},{dur_s:.1},{nb},{ordem},{cartao},{versao},{:.1},{},{},{},{},{},{cobs},{mlac},{},{fluxo}\n",
+        "{boot},{boot_unix},{plano},{board},{cond},{obs_txt},{cpu_ini},{cpu_fim},{dom},{frac:.3},{dur_s:.1},{nb},{ordem},{cartao},{versao},{:.1},{},{},{},{},{},{cobs},{mlac},{},{fluxo},{ccx}\n",
         up0_ms as f64 / 1000.0,
         hist[0],
         hist[1],
@@ -3459,8 +3486,9 @@ fn n46_run(out: &str, extra: &[String]) {
         evtxt.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{c},{t0},{},{tb:.3},{:.3},{om},\n", us(dd), (t0 - t_ini) as f64 / f as f64));
     }
     let mut s1 = String::new();
-    for &(t, c) in &amostras {
-        s1.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{t},{c}\n"));
+    for (t, c, cc) in &amostras {
+        let v = cc.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        s1.push_str(&format!("{boot},{plano},{board},{cond},{obs_txt},{t},{c},{v}\n"));
     }
     n46_csv(&join(&csvd, "nucleo46_execucoes.csv"), N46_EXEC, &exec);
     n46_csv(&join(&csvd, "nucleo46_eventos.csv"), N46_EV, &evtxt);

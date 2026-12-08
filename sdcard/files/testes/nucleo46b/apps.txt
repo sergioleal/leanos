@@ -1,0 +1,3 @@
+# apps de que os testes precisam (sem tecla no Menu)
+rig
+klog

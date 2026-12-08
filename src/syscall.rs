@@ -116,6 +116,9 @@ pub const SYS_AUDIO_SOAK: u64 = 48;
 /// quiet(on): liga (1) ou desliga (0) o modo silencioso dos testes: a saida dos outros processos some da tela
 /// ate o dono (quem ligou) desligar ou sair. Ver `console::set_quiet`.
 pub const SYS_QUIET: u64 = 49;
+/// core_count(ptr, len): contadores por nucleo SO LEITURA, sem firmware (barato, para ler a cada 1 s dentro de uma medida): 12 u64
+/// little-endian = ticks do timer c0..c3, IRQs do GIC c0..c3, espurias c0..c3. Retorna os bytes copiados.
+pub const SYS_CORE_COUNT: u64 = 50;
 
 const ERR: u64 = u64::MAX;
 /// Resposta do `wait` quando o processo ainda está rodando.
@@ -358,6 +361,16 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         SYS_THREAD_SPAWN => f.x[0] = task::spawn_thread(a[0], a[1], a[2]).unwrap_or(ERR),
         SYS_THREAD_EXIT => return task::thread_exit(frame),
         SYS_STATS => f.x[0] = sys_stats(f),
+        SYS_CORE_COUNT => {
+            let mut v = [0u64; 12];
+            for c in 0..4 {
+                v[c] = timer::TICKS_CORE.get(c).map_or(0, |x| x.load(core::sync::atomic::Ordering::Relaxed));
+                v[4 + c] = crate::irq::IRQS_CORE.get(c).map_or(0, |x| x.load(core::sync::atomic::Ordering::Relaxed));
+                v[8 + c] = crate::irq::SPURIOUS_CORE.get(c).map_or(0, |x| x.load(core::sync::atomic::Ordering::Relaxed));
+            }
+            let bytes = unsafe { core::slice::from_raw_parts(v.as_ptr() as *const u8, core::mem::size_of_val(&v)) };
+            f.x[0] = copy_out(f, bytes, a[0], a[1]);
+        }
         SYS_GFX => f.x[0] = sys_gfx(f),
         SYS_DMESG => {
             let text = console::log_tail(a[2].clamp(1, 100_000)); // ate o anel inteiro (klog); o shell pede 40
