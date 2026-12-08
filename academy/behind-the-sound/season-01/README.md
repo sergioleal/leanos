@@ -28,7 +28,7 @@ A leitura parte da [ponte entre o rig analógico e o digital](../season-00/BTS-A
 
 ## Entrega editorial
 
-Os dez artigos estão em v0.1, com referências, diagramas e aprofundamentos. A publicação direta está autorizada permanentemente; a entrega das fontes não equivale a deploy. A integração da nova temporada e de suas rotas pertence ao fluxo do site.
+Os dez artigos estão em v0.1, com referências, diagramas e aprofundamentos. A publicação direta está autorizada permanentemente; publicados em produção em 2026-12-08 (ver o manifesto). A integração da nova temporada e de suas rotas pertence ao fluxo do site.
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 

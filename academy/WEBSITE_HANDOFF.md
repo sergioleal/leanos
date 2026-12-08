@@ -2,7 +2,7 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/).  
 **Atualização:** 2026-12-08. **Manutenção:** Academy.  
-**Entrega atual:** Temporada 1 completa, BTS-001 a BTS-010 em v0.1, com fontes, fichas e manifesto. A Temporada 0 já tem publicação registrada em BTS-A01 v0.6 e BTS-A02–A12 v0.4. A nova temporada ainda não teve integração ou deploy registrados.
+**Entrega atual:** Temporada 1 completa, BTS-001 a BTS-010 em v0.1, com fontes, fichas e manifesto. A Temporada 0 já tem publicação registrada em BTS-A01 v0.6 e BTS-A02–A12 v0.4. A Temporada 1 (BTS-001 a BTS-010 v0.1) foi integrada e publicada em produção em 2026-12-08, com a continuidade de BTS-A12 apontando para BTS-001.
 
 **Publicação direta autorizada:** publicar os conteúdos novos e revisados da Academy após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A autorização é permanente e abrange a Temporada 1 solicitada pelo usuário. Registrar URL, versão e data somente depois de publicar e verificar.
 

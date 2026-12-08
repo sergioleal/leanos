@@ -119,7 +119,7 @@ function homeSections(L, from) {
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
 `;
-  const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, ACADEMY + 'bts-a01/'));
+  const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/'));
   return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a></p></section>
 <section class="hs"><h2 class="verb">${H.numbers.h}</h2>
 <div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
@@ -301,36 +301,45 @@ ${fin}
   const REG_FILE = join(ROOT, 'website', 'academy-publicacoes.json');
   const REG = JSON.parse(readFileSync(REG_FILE, 'utf8'));
   const hoje = new Date().toISOString().slice(0, 10);
-  const RELEASED = Object.fromEntries(readdirSync(join(ROOT, 'academy', 'behind-the-sound', 'season-00')).filter((n) => /^BTS-A\d\d$/.test(n)).map((n) => [n, true]));
-  const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/';
-  const base = join(ROOT, 'academy', 'behind-the-sound', 'season-00');
-  const ids = Object.keys(RELEASED).sort();
-  const route = (id) => ACAD + id.toLowerCase() + '/';
-  const live = (id) => ENV === 'dev' || id in RELEASED;
-  const hubHref = (from) => rel(from, full(L, ACAD));
+  // Temporadas: cada uma vem de academy/behind-the-sound/<dir>/<ID>/article.md e vira /academy/behind-the-sound/temporada-N/.
+  const ACADBASE = 'academy/behind-the-sound/';
+  const SEASONS = [
+    { n: 0, dir: 'season-00', idRe: /^BTS-A\d\d$/, title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', h1: 'Temporada 0: antes do digital', lead: 'O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.' },
+    { n: 1, dir: 'season-01', idRe: /^BTS-\d{3}$/, title: 'Temporada 1: do analógico ao digital', desc: 'Behind the Sound, Temporada 1: artigos da Inscenity Academy sobre o caminho do sinal numa gravação digital, da interface ao computador e de volta aos fones.', h1: 'Temporada 1: do analógico ao digital', lead: 'O sinal entra numa gravação: vira amostras, atravessa o computador e volta aos fones. Dez artigos, em ordem de leitura.' },
+  ];
+  const L = pt;
+  const OWNER = {}; // id -> temporada
+  for (const S of SEASONS) {
+    S.base = join(ROOT, 'academy', 'behind-the-sound', S.dir);
+    S.ACAD = `${ACADBASE}temporada-${S.n}/`;
+    S.ids = readdirSync(S.base).filter((n) => S.idRe.test(n)).sort();
+    for (const id of S.ids) OWNER[id] = S;
+  }
+  const route = (id) => OWNER[id].ACAD + id.toLowerCase() + '/';
+  const live = (id) => id in OWNER;
   let REG_DIRTY = false;
-  const arts = ids.map((id) => {
-    const ficha = readFileSync(join(base, id, 'publication.md'), 'utf8');
+  const arts = SEASONS.flatMap((S) => S.ids.map((id) => {
+    const ficha = readFileSync(join(S.base, id, 'publication.md'), 'utf8');
     const versao = (ficha.match(/\| Versão entregue \| ([\d.]+) \|/) || [])[1];
     if (!versao) throw new Error(`academy: ${id} sem versao na ficha`);
     const r = (REG[id] ??= { primeira: hoje, versoes: {} });
     if (!r.versoes[versao]) { if (ENV === 'prod') { r.versoes[versao] = hoje; REG_DIRTY = true; } }
     const dataV = r.versoes[versao] || hoje;
-    return { id, versao, dataV, primeira: r.primeira, dir: join(base, id) };
-  });
+    return { id, S, versao, dataV, primeira: r.primeira, dir: join(S.base, id) };
+  }));
   if (REG_DIRTY) writeFileSync(REG_FILE, JSON.stringify(REG, null, 2) + '\n');
+  const seasonNav = (from) => `<p class="meta">${SEASONS.map((S) => `<a href="${rel(from, full(L, S.ACAD))}">Temporada ${S.n}</a>`).join(' · ')}</p>`;
   for (const A of arts) {
     const from = full(L, route(A.id));
     const resolve = (u) => {
       let m;
-      if (u === '../README.md' || /CATALOG\.md$/.test(u)) return hubHref(from);
-      if ((m = u.match(/^\.\.\/(BTS-A\d\d)\/article\.md(?:#(.+))?$/))) return live(m[1]) ? rel(from, full(L, route(m[1]))) + (m[2] ? '#' + m[2] : '') : null;
+      if (u === '../README.md' || /CATALOG\.md$/.test(u)) return rel(from, full(L, A.S.ACAD));
+      if ((m = u.match(/^\.\.\/(?:\.\.\/season-0\d\/)?(BTS-(?:A\d\d|\d{3}))\/article\.md(?:#(.+))?$/))) return live(m[1]) ? rel(from, full(L, route(m[1]))) + (m[2] ? '#' + m[2] : '') : null;
       throw new Error(`academy: ${A.id}: link relativo sem destino no site: ${u}`);
     };
     const a = articleToHtml(join(A.dir, 'article.md'), resolve);
     Object.assign(A, a);
-    if (!live(A.id)) continue;
-    const meta = `<p class="meta"><a href="${hubHref(from)}">Inscenity Academy · Behind the Sound · Temporada 0</a></p>`;
+    const meta = `<p class="meta"><a href="${rel(from, full(L, A.S.ACAD))}">Inscenity Academy · Behind the Sound · Temporada ${A.S.n}</a></p>`;
     emit(L, route(A.id), { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
     // checagem: diagramas, referencias e citacoes
     const html = pages.find(([, p]) => p === route(A.id))[2];
@@ -338,23 +347,24 @@ ${fin}
     const refs = (a.html.match(/id="r\d+"/g) || []).length;
     if (!refs) throw new Error(`academy: ${A.id} sem referencias`);
     for (const [, r] of html.matchAll(/href="#(r\d+)"/g)) if (!html.includes(`id="${r}"`)) throw new Error(`academy: ${A.id} citacao #${r} sem destino`);
-    for (const [, h] of html.matchAll(/href="(?:\.\.\/)+academy\/[^"#]*#([^"]+)"/g)) { /* ancora em outro artigo: conferida abaixo */ void h; }
     if (/<!--|mermaid|publication\.md|Metadados|href="[^"]*\.md/.test(html)) throw new Error(`academy: ${A.id} metadado interno ou link .md vazou`);
   }
   // ancoras entre artigos: o destino precisa existir no artigo de destino
   for (const [, p, html] of pages.map((x) => [x[0], x[1], x[2]])) {
-    if (!p.startsWith(ACAD)) continue;
-    for (const [, alvo, anc] of html.matchAll(/href="(?:\.\.\/)+academy\/behind-the-sound\/temporada-0\/(bts-a\d\d)\/#([^"]+)"/g)) {
-      const dest = pages.find(([, q]) => q === ACAD + alvo + '/');
+    if (!p.startsWith(ACADBASE)) continue;
+    for (const [, alvo, anc] of html.matchAll(/href="(?:\.\.\/)+academy\/behind-the-sound\/(temporada-\d\/bts-[a\d]+)\/#([^"]+)"/g)) {
+      const dest = pages.find(([, q]) => q === ACADBASE + alvo + '/');
       if (!dest || !dest[2].includes(`id="${anc}"`)) throw new Error(`academy: ${p} aponta para ${alvo}#${anc}, que nao existe`);
     }
   }
-  // indice da temporada
-  const linhas = arts.filter((A) => live(A.id)).map((A) => `<li><a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a><span>${esc(A.lead)}</span></li>`).join('\n');
-  emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.</p></section>
+  // indices das temporadas
+  for (const S of SEASONS) {
+    const linhas = arts.filter((A) => A.S === S).map((A) => `<li><a href="${rel(full(L, S.ACAD), full(L, route(A.id)))}">${esc(A.title)}</a><span>${esc(A.lead)}</span></li>`).join('\n');
+    emit(L, S.ACAD, { title: S.title, desc: S.desc, ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>${S.h1}</h1><p class="lead">${S.lead}</p>${seasonNav(full(L, S.ACAD))}</section>
 <section><ol class="acad-list">
 ${linhas}
 </ol></section>` });
+  }
 }
 
 // ---- checagem: os numeros de destaque do HTML tem de bater com docs/resultados_quantum.json (falha o build) -----------

@@ -38,7 +38,7 @@ export default {
       { ey: 'IO', h: 'Input and output over USB', p: 'xHCI and USB Audio Class: @BEST_MS@ round trip@BEST_IND@ {m}', href: '@/latencia/' },
       { ey: 'Chain', h: 'LOPS plugin chain', p: 'Plugins per stream block; NAM Full ~68 µs per 64-sample block {m}', href: '@/plugins/' },
       { ey: 'Example', h: 'Guitar rig', p: 'A chain of NAM and IR over USB audio, started straight at boot.', href: '@/musico/' } ] },
-    academy: { ey: 'Behind the Sound · Season 0', h: 'Inscenity Academy', p: 'Before digital: the path of sound, from instrument to loudspeaker, explained for players. First article: “O caminho do som: do instrumento ao alto-falante” (the path of sound, from instrument to loudspeaker). The other articles of the season are in preparation. Articles are in Portuguese (pt-BR).', cta: 'See Season 0', cta2: 'Read the first article' },
+    academy: { ey: 'Behind the Sound · Seasons 0 and 1', h: 'Inscenity Academy', p: 'From instrument to loudspeaker, and from analog to digital, explained for players. Season 0: the analog musician’s world (12 articles). Season 1: the signal in a digital recording, from the interface to the headphones (10 articles). Articles are in Portuguese (pt-BR).', cta: 'Season 0', cta2: 'Season 1' },
     beyond: { h: 'Beyond Audio', p: 'Professional audio is the first domain of Inscenity OS, not the limit: the principle is the lowest sustainable latency for each workload.', cta: 'Read Beyond Audio' },
     open: { h: 'Open and free', p: 'Code under the Apache License 2.0, on GitHub. Bring your own NAM models and IRs: the project ships none.', cta: 'Open the repository' },
     next: { h: 'What comes next', items: [

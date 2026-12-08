@@ -3,7 +3,7 @@
 **Série:** Behind the Sound / Inscenity Academy.  
 **Atualização:** 2026-12-08.  
 **Escopo:** dez artigos completos, BTS-001 a BTS-010, todos em v0.1.  
-**Estado:** revisão editorial e técnica concluída; publicação direta autorizada, sem prévia ou nova confirmação. Deploy ainda não registrado.
+**Estado:** revisão editorial e técnica concluída; publicação direta autorizada, sem prévia ou nova confirmação. Publicada em produção em 2026-12-08 (BTS-001 a BTS-010, v0.1); ver "Publicação no site".
 
 ## Arquivos para integração
 
@@ -39,3 +39,21 @@ O gerador atual só enumera season-00 e IDs BTS-Axx. Esta pasta não entra autom
 Não alterar a redação para acomodar limitações do gerador. Usar a mesma conversão Markdown e o fluxo de publicação existentes, incluindo os diagramas, âncoras e as condições dos exemplos. As fichas não entram no corpo público.
 
 Depois de integrar e verificar, publicar diretamente. Registrar URL, versão e data efetiva nos registros e fichas. Manter o histórico da Temporada 0. O texto de continuidade de BTS-A12, que ainda anuncia BTS-001 como indisponível, deve ser atualizado junto com a entrada das novas páginas, conforme o handoff.
+
+## Publicação no site (2026-12-08)
+
+Publicação direta, autorizada permanentemente pelo usuário. Conferido no endereço público: HTML idêntico ao gerado, onze diagramas, referências, âncoras e navegação entre as temporadas; sem fichas, comentários ou links .md nas páginas.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-001 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-001/ |
+| BTS-002 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-002/ |
+| BTS-003 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-003/ |
+| BTS-004 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-004/ |
+| BTS-005 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-005/ |
+| BTS-006 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-006/ |
+| BTS-007 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-007/ |
+| BTS-008 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-008/ |
+| BTS-009 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-009/ |
+| BTS-010 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-010/ |
+| Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-1/ |

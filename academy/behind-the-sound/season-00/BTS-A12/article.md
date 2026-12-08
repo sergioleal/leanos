@@ -81,7 +81,7 @@ Por fim, controle e caminho de áudio podem usar tecnologias diferentes. MIDI, p
 
 [Anterior: latência analógica](../BTS-A11/article.md) · [Rever o mapa inicial](../BTS-A01/article.md) · [Temporada 0](../README.md)
 
-**BTS-001 — O fluxo completo de uma gravação**, planejado para a Temporada 1, separará captura, gravação e monitoração, incluindo o caminho direto. O conteúdo ainda não está disponível como artigo nesta entrega.
+**BTS-001 — [O fluxo completo de uma gravação](../../season-01/BTS-001/article.md)**, na Temporada 1, separa captura, gravação e monitoração, incluindo o caminho direto.
 
 ## Referências
 

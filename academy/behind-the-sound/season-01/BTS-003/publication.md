@@ -17,12 +17,12 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão editorial e técnica concluída; publicação direta autorizada. |
+| Estado editorial | Revisão editorial e técnica concluída; publicada em produção. |
 | Autorização de produção | Pedido do usuário: preparar a Temporada 1, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
-| Última versão publicada registrada | Nenhuma; primeira entrega deste artigo. |
+| Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-1/bts-003/ |
-| URL e data de publicação efetiva | Ainda não registradas; não declarar deploy antes de conferir. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-003/ — 2026-12-08 (v0.1). |
 
 ## Resumo
 
@@ -45,3 +45,4 @@ O renderizador Markdown foi verificado com as fontes. A integração da Temporad
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa de fontes, diagramas e revisão de compreensão. Publicação direta autorizada; deploy ainda não registrado. |
+| 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-003/ (primeira publicação; integração da Temporada 1 no site); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

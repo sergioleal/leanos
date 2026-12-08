@@ -2,7 +2,7 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** 22 artigos produzidos: 12 da Temporada 0 já publicados e dez da Temporada 1 em v0.1, revisados e preparados para publicação direta. As outras 54 pautas continuam planejadas. Entrega da nova temporada em [season-01](behind-the-sound/season-01/README.md).
+**Estado atual:** 22 artigos produzidos: 12 da Temporada 0 já publicados e dez da Temporada 1 em v0.1, também publicados em 2026-12-08. As outras 54 pautas continuam planejadas. Entrega da nova temporada em [season-01](behind-the-sound/season-01/README.md).
 
 **Prioridade:** integrar e publicar a Temporada 1 sob a autorização permanente. As Temporadas 2–6 continuam futuras; títulos experimentais não antecipam resultados.
 
@@ -27,16 +27,16 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-001 | [O fluxo completo de uma gravação](behind-the-sound/season-01/BTS-001/article.md) | Captura, gravação, processamento e monitoração. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-002 | [O que é um driver de áudio?](behind-the-sound/season-01/BTS-002/article.md) | Hardware, software, ASIO, Core Audio, ALSA e APIs de áudio. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-003 | [Como funciona uma interface de áudio?](behind-the-sound/season-01/BTS-003/article.md) | Arquitetura interna, entradas, saídas e componentes. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-004 | [Como funciona um pré-amplificador?](behind-the-sound/season-01/BTS-004/article.md) | Ganho, impedância, Hi-Z, ruído e headroom. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-005 | [Como funcionam os conversores ADC e DAC?](behind-the-sound/season-01/BTS-005/article.md) | Conversão, filtros e latência. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-006 | [Entendendo a amostragem digital](behind-the-sound/season-01/BTS-006/article.md) | Nyquist, aliasing e reconstrução. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-007 | [44,1, 48, 96 ou 192 kHz?](behind-the-sound/season-01/BTS-007/article.md) | Benefícios, limitações e custos. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-008 | [16, 24 ou 32 bits?](behind-the-sound/season-01/BTS-008/article.md) | Quantização, faixa dinâmica e ponto flutuante. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-009 | [O relógio do áudio digital](behind-the-sound/season-01/BTS-009/article.md) | Clock, sincronização, jitter e word clock. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
-| BTS-010 | [Como medir a qualidade de uma interface?](behind-the-sound/season-01/BTS-010/article.md) | SNR, THD+N, SINAD, EIN e resposta de frequência. | Revisão concluída v0.1; publicação direta autorizada, deploy não registrado. |
+| BTS-001 | [O fluxo completo de uma gravação](behind-the-sound/season-01/BTS-001/article.md) | Captura, gravação, processamento e monitoração. | **Publicado v0.1** em 2026-12-08. |
+| BTS-002 | [O que é um driver de áudio?](behind-the-sound/season-01/BTS-002/article.md) | Hardware, software, ASIO, Core Audio, ALSA e APIs de áudio. | **Publicado v0.1** em 2026-12-08. |
+| BTS-003 | [Como funciona uma interface de áudio?](behind-the-sound/season-01/BTS-003/article.md) | Arquitetura interna, entradas, saídas e componentes. | **Publicado v0.1** em 2026-12-08. |
+| BTS-004 | [Como funciona um pré-amplificador?](behind-the-sound/season-01/BTS-004/article.md) | Ganho, impedância, Hi-Z, ruído e headroom. | **Publicado v0.1** em 2026-12-08. |
+| BTS-005 | [Como funcionam os conversores ADC e DAC?](behind-the-sound/season-01/BTS-005/article.md) | Conversão, filtros e latência. | **Publicado v0.1** em 2026-12-08. |
+| BTS-006 | [Entendendo a amostragem digital](behind-the-sound/season-01/BTS-006/article.md) | Nyquist, aliasing e reconstrução. | **Publicado v0.1** em 2026-12-08. |
+| BTS-007 | [44,1, 48, 96 ou 192 kHz?](behind-the-sound/season-01/BTS-007/article.md) | Benefícios, limitações e custos. | **Publicado v0.1** em 2026-12-08. |
+| BTS-008 | [16, 24 ou 32 bits?](behind-the-sound/season-01/BTS-008/article.md) | Quantização, faixa dinâmica e ponto flutuante. | **Publicado v0.1** em 2026-12-08. |
+| BTS-009 | [O relógio do áudio digital](behind-the-sound/season-01/BTS-009/article.md) | Clock, sincronização, jitter e word clock. | **Publicado v0.1** em 2026-12-08. |
+| BTS-010 | [Como medir a qualidade de uma interface?](behind-the-sound/season-01/BTS-010/article.md) | SNR, THD+N, SINAD, EIN e resposta de frequência. | **Publicado v0.1** em 2026-12-08. |
 
 ## Temporada 2 — Como o áudio viaja
 
