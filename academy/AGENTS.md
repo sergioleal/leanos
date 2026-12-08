@@ -48,6 +48,7 @@
 ## Verificação e entrega
 
 - Preferência permanente do usuário, registrada em 2026-12-08: ao concluir o trabalho, fazer commit e push de todas as alterações pendentes de `academy/`, inclusive alterações preexistentes nesse escopo, após conferir o conteúdo. Não solicitar novamente autorização para esse fluxo já autorizado.
+- Manter os arquivos e as branches locais. Ao terminar, sincronizar a branch de trabalho com seu remoto e conferir o estado do Git; não apagar arquivos, remover branches ou mesclar na main automaticamente. Essa preferência substitui qualquer interpretação anterior de “limpar local”.
 - Antes do commit, conferir alterações e arquivos preparados. Não incluir arquivos fora de `academy/`, não sobrescrever alterações de outras equipes e não usar push forçado. Se houver impedimento de autenticação, permissão ou divergência de histórico, registrar o bloqueio sem declarar o envio concluído.
 - Revisar links locais, unicidade dos IDs, ordem das dependências e consistência entre catálogo, artigo e planejamento.
 - Aplicar os critérios de publicação do EDITORIAL.md. Arquivo criado não significa artigo revisado, aprovado ou publicado.
