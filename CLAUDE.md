@@ -1,5 +1,18 @@
 # LeanOS: regras para todas as sessões
 
+## Escopo exclusivo (decisão do usuário, 2026-12-08): vale acima de todas as outras regras
+
+O LeanOS é **um SO para processar streaming de dados (entrada e saída) com a mínima latência e de forma determinística**.
+- **IO** (USB, GPIO, ...) entra e sai do SO; o **processamento** é uma **cadeia de plugins LOPS** (`docs/LOPS.md`).
+- **A aplicação não importa** (áudio, vídeo, robótica...). O SO **não faz absolutamente nada além disso.**
+- **Nada adicional pode ser acrescentado**: nenhum app, serviço, driver, recurso, teste ou análise que não sirva a esse
+  caminho (IO → cadeia LOPS → IO). O código existente fora do foco **não é apagado**, mas fica **congelado** (sem novo
+  trabalho) até o usuário decidir.
+- Todo plano abre pelo funil: afeta o caminho IO → cadeia → IO? é controlável por projeto? qual benefício medido? qual o custo?
+  Ciclo de trabalho: **adicionar um componente à cadeia → medir (latência, prazo de bloco, determinismo) → otimizar.**
+- Instrumento novo no kernel só se um problema desse caminho ficar sem explicação pela medida simples. Escalonador: não mudar.
+- Em dúvida se algo está no escopo: **não faça; pergunte à gestora.**
+
 ## Cartão SD: imagem local + um único script
 
 - A **imagem local** do cartão é `out\sdroot\` (config.txt, leanos.img, `bin\`, modelos `.nbn`,
