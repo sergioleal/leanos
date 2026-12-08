@@ -13,24 +13,26 @@
 | ID estável | BTS-A09 |
 | Título | Microfones, DI e conexões balanceadas |
 | Pergunta central | Como levar voz, instrumento ou amplificador à mesa sem confundir captura com adaptação elétrica? |
-| Versão entregue | 0.3 |
+| Versão entregue | 0.4 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
- 0.3, em 2026-12-08. |
+| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ |
- **v0.3 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ (autorização permanente do usuário; sem prévia). |
+| Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
 ## Resumo da revisão
 
-Microfonar a caixa e usar DI dão contexto à diferença de captura. As definições entram junto às escolhas de conexão; balanceamento continua definido pelas impedâncias e pela recepção diferencial.
+Microfone e DI são distinguidos pelo que aconteceu antes da saída. A rejeição de interferência é construída antes das condições elétricas do balanceamento. Impedância, thru, direcionalidade, alimentação e CMRR deixam de formar uma sequência de nomes sem relação.
+
+A revisão anterior continuava comprimindo conceitos e foi rejeitada pelo usuário. Esta versão desenvolve as explicações, em vez de usar redução de tamanho ou de títulos como critério de qualidade.
 
 ## Material e conferência
 
-Texto completo, 1 diagrama(s) Mermaid conceitual(is) e 5 entradas de referência. Revisados encadeamento, ritmo, frases e naturalidade; mecanismos e ressalvas técnicos conferidos. Equações e hipóteses continuam identificadas. Sem medições novas ou teste com leitores. Esta ficha é operacional e não integra a página pública.
+Texto completo, 1 diagrama(s) Mermaid e 5 entradas bibliográficas. Conferidos encadeamento, introdução de termos, exemplos, cálculos, condições e links. Sem teste real com leitores ou alegação de aprovação do usuário. Esta ficha é operacional e não integra o artigo.
 
-O histórico preserva versões já publicadas. Registrar a republicação da v0.3 somente depois de integrar e verificar o site; commit e push não equivalem a deploy.
+Registrar a republicação da v0.4 após integração e conferência no site. O histórico preserva as versões já publicadas; commit e push não equivalem a deploy.
 
 ## Histórico
 
@@ -42,3 +44,4 @@ O histórico preserva versões já publicadas. Registrar a republicação da v0.
 | 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: Microfonar a caixa e usar DI dão contexto à diferença de captura. As definições entram junto às escolhas de conexão; balanceamento continua definido pelas impedâncias e pela recepção diferencial. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
+| 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: Microfone e DI são distinguidos pelo que aconteceu antes da saída. A rejeição de interferência é construída antes das condições elétricas do balanceamento. Impedância, thru, direcionalidade, alimentação e CMRR deixam de formar uma sequência de nomes sem relação. Publicação direta autorizada; deploy desta versão não registrado. |

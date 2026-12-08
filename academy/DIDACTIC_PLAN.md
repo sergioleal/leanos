@@ -8,6 +8,8 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 64 pautas futuras ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
+Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
+
 ## Temporada 0 — Antes do digital
 
 ### BTS-A01 — O caminho do som: do instrumento ao alto-falante
@@ -23,7 +25,7 @@ As sugestões de modelo, analogia e interação são possibilidades de pesquisa,
 
 - **Pergunta / experiência:** Como vibração vira sinal? Situação: Cantar a mesma nota da guitarra.
 - **Pré-requisitos e dependências:** A01.
-- **Modelo / analogia:** comparar corda e voz na mesma nota e explicar movimento e transdução.
+- **Modelo / analogia:** comparar corda e voz na mesma nota; desenvolver 110/220/330 Hz antes de nomear harmônicos e fundamental, e explicar a passagem do movimento ao sinal.
 - **Aplicação musical:** separar altura, intensidade e timbre.
 - **Visual / interação possível:** corda, voz e formas de onda. Interação: variar uma grandeza de cada vez.
 - **Aprofundamento / fontes:** fase, período e transdutores. Família [F-ACU](#f-acu); verificar documentação e evidências específicas antes de redigir.

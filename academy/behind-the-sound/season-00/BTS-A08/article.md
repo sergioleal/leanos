@@ -2,16 +2,18 @@
 
 > Por que o mesmo amplificador pode soar diferente quando muda a caixa ou a posição de escuta?
 
-<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
 O amplificador está no chão, apontado para suas pernas. De onde você toca, a guitarra parece fechada. Ao se abaixar diante da caixa, aparecem agudos que pareciam ter sumido.
 
-Nenhum botão mudou. Mudou o ponto de escuta. Esse pequeno deslocamento já revela que a caixa não envia exatamente o mesmo equilíbrio sonoro para toda a sala.
+O ajuste não mudou; você passou a ouvir outra direção do alto-falante. Esse é um dos motivos pelos quais o som no lugar do músico pode ser diferente do que chega a alguém na plateia.
 
-## O último trecho também faz o timbre
+## O alto-falante também escolhe o que você ouve
 
-O [amplificador de potência](../BTS-A07/article.md) fornece energia elétrica ao alto-falante. Num modelo dinâmico, a corrente na bobina e o campo magnético produzem movimento do conjunto móvel. Esse movimento interage com o ar e gera som. Massa, suspensão, geometria e montagem ajudam a definir sua resposta. [R1](#r1)
+No alto-falante dinâmico, uma bobina de fio fica num campo magnético e está ligada ao cone. A corrente do amplificador produz uma força que movimenta esse conjunto. O cone move o ar e cria as variações de pressão que ouvimos como som. [R1](#r1)
+
+Ele não faz isso igualmente em todas as frequências e direções. O peso das partes móveis, sua suspensão, o formato e a montagem influenciam o resultado. Por isso o alto-falante não é apenas a última peça que torna o sinal audível: numa caixa de guitarra, participa fortemente do timbre.
 
 ```mermaid
 flowchart TD
@@ -22,37 +24,41 @@ flowchart TD
     linkStyle 0 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** a ligação elétrica aciona o movimento; as setas tracejadas mostram a reprodução acústica e a chegada ao ouvinte. O gabinete atua junto ao alto-falante, não como um circuito colocado depois do cone.
+**Esquema conceitual:** a saída de potência aciona a bobina e o conjunto móvel. As setas tracejadas mostram o trecho acústico, incluindo o ambiente. O gabinete atua junto ao alto-falante; não é um circuito pelo qual o sinal passa depois do cone.
 
-Uma caixa de guitarra participa da construção do timbre. O gabinete influencia a interação entre a radiação frontal e a traseira do alto-falante e altera suas condições de funcionamento. Tamanho, montagem e projetos abertos, fechados ou com dutos podem produzir respostas diferentes. [R2](#r2)
+A caixa que abriga o alto-falante também muda seu funcionamento. Quando o cone se move, há som tanto à frente quanto atrás dele. A maneira como esses sons encontram o ambiente faz diferença, especialmente nos graves. Um gabinete aberto, um fechado e um com dutos organizam essa relação de formas diferentes. [R2](#r2)
 
-É tentador resumir tudo em frases como “caixa aberta tem menos graves”. Só que a comparação depende do alto-falante, do volume interno, da posição e da frequência observada. O nome do projeto não substitui essas condições.
+Isso não permite dar um único timbre a cada nome. Tamanho interno, alto-falante, montagem e posição continuam influenciando a resposta. Dizer apenas que uma caixa é aberta não basta para saber quanto grave ela terá comparada a outra.
 
-## O que a sala acrescenta
+## A nota pode mudar quando você muda de lugar
 
-Do lugar em que você ouve, chega som direto e também som refletido. As reflexões percorrem outras distâncias e se combinam de maneiras diferentes conforme a frequência. Mudar a posição da caixa ou do ouvinte pode alterar essa combinação. [R3](#r3)
+O som chega diretamente da caixa, mas também se reflete no chão, nas paredes e no teto. Cada reflexão percorre uma distância. Ao encontrar o som direto, pode reforçar certas frequências e reduzir outras, dependendo do lugar em que você ouve. [R3](#r3)
 
-As **ressonâncias** também participam da resposta: certas regiões são reforçadas ou demoram mais a decair por causa da dinâmica do sistema. Instrumentos musicais usam ressonâncias o tempo todo. Na reprodução, interessa reconhecer como elas contribuem para o resultado, em vez de tratá-las automaticamente como defeito.
+É uma razão para um grave parecer exagerado em um ponto da sala e fraco em outro. O músico pode tentar corrigir no equalizador algo que está ligado à posição de escuta. A correção feita para aquele ponto não será necessariamente a mesma para os demais.
 
-Uma curva de **resposta em frequência** mostra a relação entre frequências numa condição definida. Ela é útil, mas não descreve sozinha toda direção, nível ou posição de uma sala. Uma gravação da caixa acrescenta ainda o microfone e o local em que ele foi colocado.
+Algumas vibrações também são reforçadas pela própria resposta do conjunto. Isso se chama **ressonância**. Ela pode dar destaque a uma região ou fazer certas frequências demorarem mais para desaparecer. O alto-falante, o gabinete e a sala têm comportamentos próprios; não é preciso tratar toda ressonância como defeito para reconhecer sua participação no timbre.
 
-## Por que os watts não contam tudo
+Uma curva de **resposta em frequência** ajuda a observar essas diferenças: mostra o quanto cada faixa aparece na saída para uma entrada e uma condição de teste definidas. Uma curva medida numa direção não descreve automaticamente todas as outras, nem prevê o resultado em qualquer sala.
 
-A potência admissível do alto-falante informa uma capacidade sob um método de teste. Sua **sensibilidade** relaciona o nível acústico produzido a um sinal de entrada e uma distância de referência. Uma especificação diz quanto ele suporta em certas condições; a outra ajuda a entender quanto som ele produz com uma entrada definida. [R1](#r1)
+Na gravação entra mais uma escolha: o ponto do microfone. Mover a captação muda a mistura de som direto e ambiente que será registrada. Uma caixa gravada não é ouvida sem intermediários: o microfone também faz parte daquela comparação.
 
-Assim, uma caixa marcada como 100 W não precisa soar mais alta que outra de 50 W. É necessário saber o que esses números significam e como os conjuntos estão sendo usados.
+## Uma caixa de 100 W toca mais alto que uma de 50 W?
 
-Se você compara duas caixas, tente não mudar junto o ponto de escuta e o nível. Confira também a carga conectada ao amplificador, porque ela pode alterar a operação da potência. Caso uma gravação já existente seja a comparação, procure essas informações: sem elas, parte da diferença pode vir da captura ou do ambiente.
+Não necessariamente. A potência admissível informa o que o alto-falante pode suportar segundo um teste. Isso é diferente de informar quanto som ele produz com uma determinada entrada.
 
-Para quem toca, isso evita uma busca frustrante pelo ajuste de agudos que compense tudo. Às vezes a diferença mais evidente está diante da caixa, e não no pedal que acabou de ser ligado.
+Essa segunda relação aparece na **sensibilidade**: o nível acústico obtido com um sinal de referência, numa distância e em condições definidas. Dois alto-falantes podem receber a mesma potência e produzir níveis diferentes. Um número de watts maior na etiqueta, por si só, não garante mais volume. [R1](#r1)
+
+Ao comparar caixas, a posição e o nível precisam ser considerados junto com o timbre. Se uma estiver mais alta, mais perto ou apontada diretamente para você, a impressão já mudou antes de atribuir a diferença ao gabinete. Se a comparação vier de gravações, microfone e posição de captura também precisam entrar na conta.
+
+A ligação elétrica é outra parte da escolha. A caixa precisa ser compatível com a potência que a alimenta, não apenas soar como você deseja.
 
 ## Para quem quer ir mais fundo
 
-Um alto-falante de impedância nominal 8 Ω não é um resistor de 8 Ω em todas as frequências. A impedância varia com os efeitos elétricos e mecânicos do conjunto. O valor nominal ajuda a indicar compatibilidade, mas deve ser lido junto às instruções do amplificador. [R4](#r4)
+Um alto-falante marcado como 8 Ω não mantém essa impedância em todas as frequências. A bobina e o conjunto mecânico influenciam a relação entre tensão e corrente. O valor **nominal** resume uma característica útil à compatibilidade, mas não transforma o alto-falante num resistor constante de 8 Ω. [R4](#r4)
 
-Duas resistências ideais de 8 Ω em série somam 16 Ω. Em paralelo, `1/Req = 1/8 + 1/8`, resultando em 4 Ω. Uma caixa real exige considerar também potência distribuída, polaridade, impedância variável e limites da amplificação. Essa conta não é uma instrução para refazer a ligação dos alto-falantes.
+Podemos calcular associações usando resistências ideais para entender a diferença entre série e paralelo. Duas de 8 Ω em série somam 16 Ω. Em paralelo, cada uma forma um caminho entre os mesmos pontos: `1/Req = 1/8 + 1/8`, o que dá 4 Ω.
 
-Respeitar apenas os watts não basta. As condições de carga e as conexões admitidas pelo fabricante continuam valendo, mesmo quando a mudança procurada é somente de timbre. [R4](#r4)
+A conta não é uma instrução para refazer a fiação de uma caixa. Alto-falantes reais têm impedância variável; a ligação também afeta distribuição de potência e polaridade. Os requisitos da saída do amplificador e do conjunto precisam ser conferidos na documentação. [R4](#r4)
 
 ## Próximos conteúdos
 

@@ -13,24 +13,26 @@
 | ID estável | BTS-A01 |
 | Título | O caminho do som: do instrumento ao alto-falante |
 | Pergunta central | O que acontece entre tocar uma nota e ouvir o amplificador? |
-| Versão entregue | 0.5 |
+| Versão entregue | 0.6 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
- 0.5, em 2026-12-08. |
+| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.5, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
- **v0.5 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (autorização permanente do usuário; sem prévia). |
+| Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.6 ainda não registrado. |
 
 ## Resumo da revisão
 
-O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas.
+O percurso começa na guitarra desligada e explica como o sinal controla energia da alimentação. Pré, potência, efeito e captura são desenvolvidos pelas mudanças que produzem, sem depender do diagrama para completar a explicação.
+
+A revisão anterior continuava comprimindo conceitos e foi rejeitada pelo usuário. Esta versão desenvolve as explicações, em vez de usar redução de tamanho ou de títulos como critério de qualidade.
 
 ## Material e conferência
 
-Texto completo, 3 diagrama(s) Mermaid conceitual(is) e 8 entradas de referência. Revisados encadeamento, ritmo, frases e naturalidade; mecanismos e ressalvas técnicos conferidos. Equações e hipóteses continuam identificadas. Sem medições novas ou teste com leitores. Esta ficha é operacional e não integra a página pública.
+Texto completo, 3 diagrama(s) Mermaid e 8 entradas bibliográficas. Conferidos encadeamento, introdução de termos, exemplos, cálculos, condições e links. Sem teste real com leitores ou alegação de aprovação do usuário. Esta ficha é operacional e não integra o artigo.
 
-O histórico preserva versões já publicadas. Registrar a republicação da v0.5 somente depois de integrar e verificar o site; commit e push não equivalem a deploy.
+Registrar a republicação da v0.6 após integração e conferência no site. O histórico preserva as versões já publicadas; commit e push não equivalem a deploy.
 
 ## Histórico de alterações
 
@@ -44,3 +46,4 @@ O histórico preserva versões já publicadas. Registrar a republicação da v0.
 | 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
 | 0.5 | 2026-12-08 | Revisão integral de escrita e naturalidade: O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.5 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
+| 0.6 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: O percurso começa na guitarra desligada e explica como o sinal controla energia da alimentação. Pré, potência, efeito e captura são desenvolvidos pelas mudanças que produzem, sem depender do diagrama para completar a explicação. Publicação direta autorizada; deploy desta versão não registrado. |

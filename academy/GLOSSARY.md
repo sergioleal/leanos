@@ -1,6 +1,6 @@
 # Glossário compartilhado
 
-Vocabulário cumulativo de Behind the Sound, com o artigo de origem de cada explicação. **Atualização:** 2026-12-08. As definições refletem as versões locais da Temporada 0 em revisão; as ressalvas, demonstrações e referências completas ficam nos artigos.
+Vocabulário cumulativo de Behind the Sound, com o artigo de origem de cada explicação. **Atualização:** 2026-12-08. As definições acompanham A01 v0.6 e A02–A12 v0.4; as ressalvas, demonstrações e referências completas ficam nos artigos.
 
 ## Convenções editoriais
 
@@ -32,55 +32,57 @@ As definições abaixo são consulta, não pré-requisito de leitura. Os artigos
 
 | Termo | Definição de consulta | Aprofundamento e fontes |
 | --- | --- | --- |
-| Som | Perturbação mecânica que se propaga em um meio; no ar, envolve variações de pressão. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Sinal elétrico de áudio | Variação elétrica que representa informação sonora, dentro dos limites do sistema. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Transdutor | Dispositivo que converte uma forma de energia em outra, como microfone ou alto-falante. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Forma de onda | Representação de uma grandeza em função do tempo; exige identificar os eixos e as unidades. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Frequência | Número de ciclos por segundo, expresso em hertz (Hz). | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Período | Duração de um ciclo; para oscilação periódica, T = 1/f, em segundos. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Amplitude | Magnitude de uma variação física; não equivale sozinha a volume percebido. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Fase | Posição de uma componente oscilatória em relação a uma referência. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Harmônico | Componente em múltiplo inteiro da frequência fundamental. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Captador magnético | Transdutor em que a interação entre corda ferromagnética, campo e bobina produz sinal elétrico. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
-| Tensão | Diferença de potencial entre pontos, expressa em volts (V). | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
-| Corrente | Fluxo de carga elétrica, expresso em amperes (A). | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
-| Impedância | Relação entre tensão e corrente em regime alternado; pode variar com a frequência e é expressa em ohms (Ω). | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
-| Capacitância | Propriedade relacionada ao armazenamento de carga e à diferença de potencial, expressa em farads (F). No cabo, participa da carga vista pela fonte. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
+| Som | Variação mecânica que se propaga num meio. No ar, pequenas compressões e expansões chegam ao ouvido como variações de pressão. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Sinal elétrico de áudio | Variação elétrica que representa o som ou a execução. É o que segue pelo cabo entre os equipamentos. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Transdutor | Dispositivo que transforma uma forma de energia em outra: o microfone transforma som em sinal elétrico; o alto-falante faz a passagem para movimento e som. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Forma de onda | Desenho de como uma grandeza varia no tempo, por exemplo a tensão na saída de um captador. Os eixos dizem o que foi desenhado e em quais unidades. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Frequência | Quantas vezes uma oscilação se repete por segundo. Uma vibração de 440 Hz completa 440 ciclos em um segundo. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Período | Tempo de um ciclo. Em 440 Hz, cada ciclo dura cerca de 2,27 ms; a relação é T = 1/f. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Amplitude | Tamanho da variação. Uma corda pode vibrar com mais amplitude sem mudar de nota; volume percebido depende também de outros fatores. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Fase | Relação entre posições de oscilações: se sobem juntas ou se uma está descendo enquanto a outra sobe. Importa para entender sua soma. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Fundamental | Frequência que serve de base a uma sequência harmônica. No exemplo de 110, 220 e 330 Hz, a base é 110 Hz. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Senoide | Sinal simples de uma única frequência, com oscilação regular e suave. É útil para estudar separadamente o que uma nota real mistura. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Harmônico | Vibração cuja frequência acompanha uma base em proporção inteira: numa base de 110 Hz, a sequência inclui 110, 220, 330 e 440 Hz. A mistura ajuda a dar caráter à nota. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Captador magnético | Usa ímãs e uma bobina para produzir tensão a partir do movimento de uma corda apropriada. Não depende de ouvir o instrumento pelo ar. | [BTS-A02](behind-the-sound/season-00/BTS-A02/article.md) |
+| Tensão | Diferença elétrica entre dois pontos, medida em volts. Na saída do captador, varia com a vibração da corda. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
+| Corrente | Movimento de carga elétrica, medido em amperes. A ligação pode exigir corrente para acompanhar as variações de tensão. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
+| Impedância | Relação entre tensão e corrente num sinal alternado. Ajuda a entender quanto uma ligação exige da fonte; varia com a frequência e é expressa em ohms. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
+| Capacitância | Propriedade que permite acumular cargas opostas entre condutores separados. No cabo, sua carga muda com a tensão e exige corrente; é medida em farads. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
 | Carga | Circuito ou dispositivo conectado à saída de uma fonte; pode ser uma entrada de sinal ou um alto-falante, com requisitos distintos. | [BTS-A03](behind-the-sound/season-00/BTS-A03/article.md) |
-| Ganho | Relação entre saída e entrada, com grandeza e condições especificadas. Ganho de tensão não é volume percebido. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| Nível de sinal | Magnitude de um sinal com método e referência definidos, como tensão RMS ou dBu. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| RMS | Valor eficaz: raiz da média do quadrado da grandeza no intervalo considerado. A relação com o pico depende da forma de onda. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| Ganho | Relação entre o que saiu e o que entrou. Passar de 0,1 V para 1 V significa ganho de tensão de dez vezes, não volume percebido dez vezes maior. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| Nível de sinal | Medida da intensidade elétrica do sinal, com referência e método definidos. Pico e RMS, por exemplo, não descrevem o mesmo valor. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| RMS | Valor eficaz de um sinal variável. Numa resistência ideal, corresponde à tensão contínua de igual valor que produziria a mesma potência média. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
 | dBu / dBV | Níveis de tensão referidos respectivamente a aproximadamente 0,775 V RMS e 1 V RMS. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| Headroom | Margem entre um nível de referência ou operação e o limite definido, em condições comparáveis. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| Clipping | Limitação da excursão do sinal quando o estágio não consegue reproduzir a saída solicitada. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| Gain staging | Distribuição de níveis pela cadeia conforme as margens e os efeitos desejados. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
-| Buffer analógico | Circuito que adapta a relação entre fonte e carga, frequentemente com alta impedância de entrada e baixa de saída. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
-| True bypass | Conexão de bypass que retira o circuito de efeito do trajeto direto, conforme a implementação. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
-| Filtro | Sistema que altera a resposta de componentes em diferentes frequências, incluindo relações de amplitude e fase. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
-| Saturação | Operação não linear em que aumentar a entrada deixa de produzir crescimento proporcional da saída; pode ocorrer de formas diferentes. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
-| BBD | Linha de atraso que transfere valores analógicos em estágios controlados por clock; não exige representação numérica do áudio. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
+| Headroom | Folga entre o nível usado como referência e um limite definido. Picos mais fortes podem consumir essa margem e chegar à distorção. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| Clipping | Recorte dos picos quando um estágio não consegue entregar a variação solicitada. Baixar o sinal depois não desfaz o recorte. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| Gain staging | Ajuste dos níveis ao longo dos aparelhos: criar distorção onde ela é desejada e evitar sobrecarga nas entradas que devem continuar limpas. | [BTS-A04](behind-the-sound/season-00/BTS-A04/article.md) |
+| Buffer analógico | Circuito que recebe o sinal exigindo pouco da fonte e entrega o sinal ao trecho seguinte com outras condições de saída. Pode fazer isso sem aumentar a tensão. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
+| True bypass | Ligação que desvia do circuito de efeito quando o pedal está desligado, conforme o projeto. Os cabos continuam conectados. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
+| Filtro | Altera a proporção entre frequências e pode mudar suas relações de fase. Um passa-baixas, por exemplo, reduz os agudos em relação à parte mais grave. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
+| Saturação | Região de funcionamento em que aumentar a entrada deixa de aumentar a saída proporcionalmente. A forma do sinal pode mudar. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
+| BBD | Linha de atraso analógica que transfere carga por estágios comandados por um relógio. Ter esse clock não exige transformar o áudio em números. | [BTS-A05](behind-the-sound/season-00/BTS-A05/article.md) |
 | Série / paralelo | Em série, uma saída alimenta o próximo bloco; em paralelo, ramos derivados de uma fonte são combinados conforme o roteamento. | [BTS-A06](behind-the-sound/season-00/BTS-A06/article.md) |
 | Loop de efeitos | Ponto de inserção externo em um equipamento; posição, nível e operação dependem do projeto. | [BTS-A06](behind-the-sound/season-00/BTS-A06/article.md) |
-| Pré-amplificador | Estágio que recebe e prepara o sinal para etapas seguintes; em amplificadores de instrumentos também pode moldar o timbre. | [BTS-A07](behind-the-sound/season-00/BTS-A07/article.md) |
-| Amplificador de potência | Estágio que usa energia da alimentação para fornecer potência elétrica à carga sob controle do sinal. | [BTS-A07](behind-the-sound/season-00/BTS-A07/article.md) |
+| Pré-amplificador | Recebe o sinal para as etapas seguintes. Num amplificador de instrumento, pode aumentar o sinal, ajustar tonalidade e produzir distorção. | [BTS-A07](behind-the-sound/season-00/BTS-A07/article.md) |
+| Amplificador de potência | Usa energia da alimentação para acionar o alto-falante conforme o sinal musical. Precisa fornecer a tensão e a corrente exigidas pela carga. | [BTS-A07](behind-the-sound/season-00/BTS-A07/article.md) |
 | Classe D | Operação com estágio de saída chaveado; a letra D não implica, por si só, áudio digital. | [BTS-A07](behind-the-sound/season-00/BTS-A07/article.md) |
 | Impedância nominal | Valor de referência de uma carga que não substitui sua variação real de impedância com a frequência. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
-| Sensibilidade de alto-falante | Relação entre nível acústico e excitação em condições de referência; distinguir de potência admissível. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
-| Resposta em frequência | Relação de resposta com a frequência sob condições e pontos de observação definidos. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
-| Ressonância | Comportamento de resposta associado à dinâmica de um sistema, com efeitos possíveis de magnitude, fase e decaimento. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
-| DI | Dispositivo que adapta uma fonte elétrica para uma interligação apropriada, tipicamente uma entrada de microfone balanceada. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
-| Conexão balanceada | Interligação com simetria de impedâncias dos condutores de sinal e recepção diferencial apropriada. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
+| Sensibilidade de alto-falante | Quanto som ele produz com uma entrada e uma distância de referência. É diferente de quantos watts pode suportar. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
+| Resposta em frequência | Mostra quanto cada faixa aparece na saída para uma entrada e condição de teste definidas. Não descreve qualquer sala ou direção de escuta. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
+| Ressonância | Resposta que favorece certas vibrações, podendo destacá-las ou fazê-las durar mais. Captador, alto-falante, gabinete e sala têm comportamentos próprios. | [BTS-A08](behind-the-sound/season-00/BTS-A08/article.md) |
+| DI | Recebe uma saída elétrica e a adapta para outra entrada, frequentemente de microfone balanceada. Uma DI comum não capta a caixa pelo ar. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
+| Conexão balanceada | Usa caminhos de sinal com impedâncias equivalentes em relação à referência e uma entrada que responde à diferença. Pode rejeitar interferências comuns aos dois caminhos. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
 | Modo comum / CMRR | Modo comum é a parcela semelhante nas duas entradas; CMRR expressa a capacidade de rejeitá-la sob condições especificadas. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
 | Phantom power | Alimentação elétrica por uma interligação de áudio apropriada, usada por equipamentos compatíveis; não equivale à fonte de pedal. | [BTS-A09](behind-the-sound/season-00/BTS-A09/article.md) |
-| SNR | Relação sinal-ruído: exige referência, banda e condições definidas. | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md) |
+| SNR | Compara sinal e ruído em condições definidas. Aumentar os dois juntos não melhora essa relação. | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md) |
 | Loop de terra | Trajeto fechado de referências e interconexões que pode permitir correntes perturbadoras; não é a causa obrigatória de todo hum. | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md) |
-| Realimentação acústica | Retorno do som reproduzido à captação, fechando um ciclo que pode se sustentar ou crescer conforme ganho e fase. | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md) |
+| Realimentação acústica | O som reproduzido volta à captação e é amplificado novamente. Se o ciclo reforçar certas frequências suficientemente, elas podem crescer até o apito. | [BTS-A10](behind-the-sound/season-00/BTS-A10/article.md) |
 | Atraso de grupo | Medida relacionada à inclinação da fase com a frequência angular em um modelo linear; não equivale sempre a um atraso fixo de toda a forma de onda. | [BTS-A11](behind-the-sound/season-00/BTS-A11/article.md) |
 | Latência | Tempo entre eventos ou pontos de referência explicitados no percurso de áudio; precisa de método e condições. | [BTS-A11](behind-the-sound/season-00/BTS-A11/article.md) |
-| ADC / DAC | Conversores entre sinal analógico e representação digital, nos sentidos de entrada e saída. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
-| Taxa de amostragem | Quantidade de amostras por segundo; não é a frequência da nota musical. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
-| Quantização | Representação de valores com precisão finita na conversão ou no processamento digital. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
-| IR | Resposta ao impulso, utilizada para representar a resposta de um sistema sob hipóteses apropriadas; uma IR fixa não descreve toda não linearidade. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
+| ADC / DAC | ADC transforma o sinal analógico numa representação numérica; DAC transforma os dados numa saída analógica. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
+| Taxa de amostragem | Quantidade de amostras por segundo: 48 kHz significa 48 mil observações por segundo, não uma nota de 48 mil vibrações por segundo. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
+| Quantização | Representação da amplitude usando valores disponíveis com precisão limitada, em vez de detalhes infinitos. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
+| IR | Resposta ao impulso: descreve como um sistema responde a uma excitação breve ideal. O processamento pode aplicá-la a outros sinais; uma IR fixa não inclui toda saturação ou mudança com o nível. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
 | Plugin | Componente de software executado em um programa compatível para realizar uma função, como processamento de áudio. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
 
 Atualizar uma definição quando a revisão do artigo de origem exigir correção. Evitar explicações concorrentes: o glossário resume; o artigo desenvolve e documenta.

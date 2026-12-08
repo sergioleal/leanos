@@ -1,6 +1,6 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** revisão de escrita concluída nos 12 artigos, A01 v0.5 e A02–A12 v0.3. Diretrizes permanentes e entrega ao site atualizadas. Publicação direta autorizada; deploy destas versões ainda não registrado.
+**Atualização:** 2026-12-08. **Entrega atual:** Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicação direta já autorizada; deploy destas novas versões ainda não registrado.
 
 ## Escopo autorizado
 
@@ -87,3 +87,9 @@ A publicação direta destas versões já está autorizada permanentemente; não
 ## Publicação da revisão de escrita (2026-12-08)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 2026-12-08, por publicação direta permanentemente autorizada pelo usuário: **BTS-A01 v0.5** e **BTS-A02 a BTS-A12 v0.3** (mesmas URLs). Verificados no site: texto integral, 14 diagramas, âncoras das referências e das três figuras de A01; A03 sem o desenho hidráulico. Versões e datas: `PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Correção após rejeição da revisão de escrita
+
+O usuário rejeitou a clareza da revisão anterior, apontando o parágrafo de A02 que acumulava senoide, componentes, fundamental e harmônicos. Solicitou resolver a compreensão no conteúdo inteiro, sem repetir o pedido. Esta etapa reexplica os 12 artigos e endurece o critério permanente contra definições comprimidas. A01 v0.6; A02–A12 v0.4. O registro por artigo está em AUDIT.md.
+
+As publicações anteriores de A01 v0.5 e A02–A12 v0.3 constam das fichas. As novas fontes substituem essas versões para a integração direta; não se declara deploy nesta etapa. Mantidos o escopo em academy/, as rotas, o histórico e a sincronização Git autorizada.

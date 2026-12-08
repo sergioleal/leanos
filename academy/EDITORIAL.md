@@ -1,6 +1,6 @@
 # Política editorial
 
-**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Atualização:** 2026-12-08, incluindo a revisão de escrita e naturalidade. A publicação direta dos conteúdos novos e revisados está autorizada permanentemente pelo usuário; não solicitar prévia nem nova aprovação. Registrar a publicação somente depois de verificá-la.
+**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Atualização:** 2026-12-08, incluindo a correção da revisão de escrita rejeitada por insuficiência de explicação. A publicação direta dos conteúdos novos e revisados está autorizada permanentemente pelo usuário; não solicitar prévia nem nova aprovação. Registrar a publicação somente depois de verificá-la.
 
 ## Identidade e público
 
@@ -60,6 +60,20 @@ Cada artigo escolhe seu ritmo e sua sequência. Os níveis L1, L2 e L3 indicam p
 Cortar frases que apenas anunciam a próxima explicação, repetições que não acrescentam conhecimento, formalidade excessiva e conclusões genéricas. Preferir verbos concretos a expressões burocráticas. Não substituir precisão por um slogan nem encerrar todo texto com uma lição sobre a importância de compreender a tecnologia.
 
 Antes de concluir, reler o artigo inteiro como se estivesse conversando com um músico. Se uma frase soar estranha quando pronunciada, reescrevê-la. Conferir ritmo, encadeamento e variação entre episódios, além de gramática. Registrar isso como revisão editorial, sem alegar teste com leitores que não ocorreu.
+
+## O que conta como explicar
+
+A rejeição da revisão anterior mostrou uma falha que precisa ser tratada como critério editorial. “Uma senoide ideal tem uma única frequência” pode ser uma afirmação correta e ainda não ensinar nada a quem não sabe o que é uma senoide. Acrescentar fundamental, harmônicos e componentes no mesmo parágrafo aumenta o trabalho do leitor sem construir a ideia.
+
+O artigo precisa desenvolver a relação. Em A02, a explicação agora parte da mesma nota tocada e cantada, mostra uma sequência de 110, 220 e 330 Hz e explica por que essas vibrações podem ser ouvidas como um conjunto. Só então os nomes fundamental e harmônicos passam a identificar algo compreensível. A senoide é apresentada no aprofundamento como um sinal simplificado, em vez de ser o pré-requisito da explicação do timbre.
+
+Não há uma quantidade ideal de frases ou palavras. Uma explicação pode precisar crescer para ficar clara. Cortar a ponte entre duas ideias e deixar apenas as conclusões produz uma síntese para quem já conhece o assunto, não um texto de divulgação.
+
+Na segunda leitura, avaliar o corpo inteiro, além da abertura. Para cada termo, conferir se seu significado foi construído ou se o leitor precisa adivinhá-lo. Para cada consequência, conferir se o caminho até ela foi explicado. Se um parágrafo só pode ser recontado repetindo as mesmas palavras técnicas, reescrevê-lo com mais desenvolvimento ou deslocar o detalhe para onde possa ser explicado adequadamente.
+
+O aprofundamento também precisa de prosa. Uma fórmula vem acompanhada do que suas variáveis representam, da pergunta que responde e dos limites do exemplo. Não basta transferir uma sequência de definições para o fim do texto.
+
+A releitura em voz alta, real ou mental, ajuda no ritmo, mas não basta para avaliar compreensão. Registrar exemplos das pontes refeitas e não apresentar menos títulos, mais referências ou build aprovado como evidência de que o leitor aprendeu. Uma leitura editorial continua diferente de um teste real com músicos.
 
 ## Explicação direta e analogias
 
@@ -123,7 +137,9 @@ Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outr
 ## Critérios de publicação
 
 - [ ] A pergunta nasce de uma experiência musical e é respondida por um modelo compreensível sem formação técnica.
-- [ ] A camada L1 comunica a mensagem principal sem exigir o aprofundamento.
+- [ ] A camada L1 comunica a mensagem principal sem exigir o aprofundamento nem vocabulário de engenharia não explicado.
+- [ ] As relações entre as ideias foram desenvolvidas; os parágrafos não se limitam a empilhar definições.
+- [ ] Termos abstratos recebem contexto suficiente e exemplos quando necessários; a segunda leitura procura saltos de raciocínio no texto inteiro.
 - [ ] A explicação direta foi considerada primeiro; qualquer analogia usada torna o assunto mais fácil sem exigir uma aula sobre a comparação.
 - [ ] Aplicação musical precede equações e detalhes especializados.
 - [ ] A avaliação antes/depois e as pendências reais estão registradas.

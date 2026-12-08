@@ -57,3 +57,15 @@ Teste de compreensão com músicos; revisão científica independente; abertura 
 As novas versões são A01 v0.5 e A02–A12 v0.3. Foram comparadas à base `c94c4ff`: títulos, perguntas e as 55 entradas bibliográficas permanecem; todas continuam citadas no corpo. Os exemplos matemáticos e suas condições foram conferidos novamente. A linguagem mudou sem transformar hipóteses em medições ou retirar limites de arquitetura.
 
 Não houve nova pesquisa externa nem novo experimento nesta etapa; as consultas documentadas acima pertencem à revisão anterior. Não houve teste com leitores nem parecer independente. A releitura editorial não comprova aprendizagem.
+
+## Conferência da nova revisão de compreensão
+
+A01 v0.6 e A02–A12 v0.4, comparadas à base `c48b75a`. Foram mantidas as 55 entradas bibliográficas, os 14 diagramas, as hipóteses numéricas e as ressalvas de arquitetura. A explicação foi desenvolvida; precisão não foi substituída por frases de efeito.
+
+Rechecagem externa dirigida nesta etapa: [OpenStax — Sound Interference and Resonance](https://openstax.org/books/physics/pages/14-4-sound-interference-and-resonance), fundamental e sequência harmônica; [Analog Devices — Types of Audio Amplifiers](https://www.analog.com/en/resources/technical-articles/types-of-audio-amplifiers.html), classes A, AB e D; [Rane — Sound System Interconnection](https://www.ranecommercial.com/legacy/note110.html), caminhos de referência, interferência e aterramento. Consultado também [OpenStax — Sound Intensity](https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity), para distinguir grandezas físicas e sensação. São consultas dirigidas, não reabertura de toda a bibliografia.
+
+O exemplo harmônico 110/220/330/440 Hz é didático, não medição de corda: a sequência exata não é atribuída a todo som real. Fundamental e harmônicos não devem ser transformados em promessa de que a altura percebida sempre depende de uma única componente audível. A construção do texto mantém outros sons, ruídos e evolução temporal no timbre.
+
+Os 16 valores dos exemplos de período, RC, ganho, dBu/dBV, potência, corrente, associação, SNR, distância e propagação foram recalculados. Verificada também a troca dos operadores de ganho/limite. Valores e hipóteses foram preservados. O exemplo RC agora explicita fonte, resistência em série, capacitância ao retorno e observação da tensão na capacitância.
+
+A definição de balanceamento continua incluindo a simetria de impedâncias; o exemplo de sinais opostos permanece apenas uma implementação possível. Classes de potência não recebem nota de qualidade. As orientações de carga e proteção elétrica continuam presentes. Não houve novo experimento, medição ou parecer independente.

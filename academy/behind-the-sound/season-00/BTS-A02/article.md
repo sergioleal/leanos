@@ -2,34 +2,40 @@
 
 > Como a vibração de uma corda ou da sua voz chega aos circuitos de áudio?
 
-<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-Toque uma nota na guitarra e tente cantá-la. Mesmo quando a afinação coincide, ninguém confunde a voz com a corda. Há algo além da altura da nota que permite reconhecer cada som.
+Você reconhece uma guitarra e uma voz mesmo quando as duas fazem a mesma nota. A afinação pode coincidir, mas o som de uma não se confunde com o da outra. O que o ouvido reconhece aí é o **timbre**: o conjunto de características que dá identidade ao som.
 
-A diferença começa no movimento que cada fonte produz. A corda vibra; a voz põe o ar em vibração. Essas variações têm ritmo, intensidade e uma forma que muda durante o ataque e o fim da nota. Quando capturadas, precisam virar um sinal com o qual os equipamentos possam trabalhar.
+## A corda vibra; o ar também
 
-## O ritmo da vibração
+Depois da palhetada, a corda vai e volta muitas vezes por segundo. Essa rapidez da vibração está ligada à nota que ouvimos: uma vibração mais rápida corresponde a um som mais agudo; uma mais lenta, a um som mais grave. A contagem dessas repetições recebe o nome de **frequência**. Quando dizemos 440 hertz, ou 440 Hz, estamos dizendo que são 440 ciclos em um segundo. [R2](#r2)
 
-Uma corda que completa mais ciclos no mesmo tempo produz uma oscilação de frequência maior. **Frequência** é essa contagem por segundo, medida em hertz, ou Hz. Uma oscilação de 440 Hz completa 440 ciclos em um segundo. Ela ajuda a explicar a altura que percebemos. [R2](#r2)
+Tocar com mais força é outra mudança. Em geral, a corda se afasta mais da posição de repouso: aumenta a **amplitude** de seu movimento. Ela pode continuar fazendo a mesma nota, agora com outro ataque e outra intensidade. É a diferença que você já conhece entre tocar um lá com leveza e acentuar esse mesmo lá. A sensação de volume, porém, também depende da frequência, da duração e da nossa audição; não basta dobrar a amplitude para garantir um som percebido como duas vezes mais alto.
 
-A força da execução muda outra característica: a **amplitude**, o tamanho da variação. Tocar mais forte e tocar mais agudo são experiências distintas. A sensação de volume também depende da frequência, da duração e da nossa audição; ela não cresce numa proporção simples com a amplitude.
+Para o som chegar ao ouvido, o movimento precisa se propagar pelo ar. O ar sofre pequenas compressões e expansões, que passam de uma região para a seguinte. As partículas se movem perto de onde já estavam; não são lançadas da caixa até o ouvinte. O que chega é a variação de pressão. [R1](#r1)
 
-No ar, o som se propaga por variações de pressão. As partículas oscilam perto de suas posições; não precisam sair da caixa e atravessar a sala até o ouvido. Quando um gráfico mostra uma onda subindo e descendo, ele pode estar representando a pressão ao longo do tempo em um ponto. A linha não é a trajetória das partículas. [R1](#r1)
+Por isso, o desenho de uma onda exige um cuidado: a linha que sobe e desce pode mostrar como a pressão muda num ponto ao longo do tempo. Ela não desenha uma estrada que o ar percorre.
 
-## A mesma nota, outro timbre
+## Por que a mesma nota pode soar tão diferente?
 
-Uma senoide ideal tem uma única frequência. A nota de um instrumento costuma reunir várias componentes. Algumas estão em múltiplos inteiros da fundamental: são os **harmônicos**. Sua intensidade e sua evolução ajudam a formar o timbre. Sons reais também podem conter componentes que não seguem esses múltiplos. [R3](#r3)
+Ao tocar uma corda, você não produz apenas a vibração que dá nome à nota. Junto dela aparecem outras vibrações, mais rápidas, que se combinam no som que chega ao ouvido.
 
-O começo da nota faz diferença. O ataque de uma palheta e o de uma sílaba não evoluem da mesma maneira, ainda que depois sustentem uma altura parecida. Por isso não basta dizer qual é a nota para descrever o som.
+Num exemplo simples, um lá de 110 Hz pode vir acompanhado de vibrações a 220 Hz, 330 Hz, 440 Hz e assim por diante. A primeira estabelece a base dessa sequência e é chamada de **fundamental**. As que repetem duas, três, quatro vezes sua frequência são os **harmônicos**. Em vez de ouvir cada uma como uma nota separada, normalmente reconhecemos o conjunto como o som daquela corda. [R3](#r3)
 
-Ao combinar sinais, entra outra relação: a **fase**, a posição de uma oscilação em relação a uma referência. Duas componentes podem se reforçar ou se reduzir na soma. Cancelamento completo exige as condições certas de amplitude e oposição; inverter um sinal qualquer não faz desaparecer outro sinal diferente. [R2](#r2)
+A proporção entre essas vibrações faz diferença. Alguns harmônicos podem aparecer mais, outros menos. Trocar o ponto da palhetada ou o captador pode mudar essa proporção e dar outro caráter à mesma nota. É parte da diferença entre um som que descrevemos como brilhante e outro que parece mais fechado.
 
-## Como esse movimento chega ao cabo
+O som também muda enquanto a nota acontece. A palhetada tem um começo marcado; depois, a corda vai perdendo energia. Uma voz começa e sustenta a nota de outra maneira. O timbre inclui essa evolução, não apenas a combinação de frequências num instante.
 
-O captador magnético da guitarra usa a interação entre a corda, o campo magnético e uma bobina para produzir tensão elétrica. A construção e a posição do captador influenciam sua resposta. Ele não é um pequeno microfone ouvindo a corda pelo ar. [R4](#r4)
+Nem todo som segue a sequência exata do exemplo. O ruído da palheta, o sopro de uma voz e outras vibrações do instrumento também entram no que ouvimos. A sequência dos harmônicos explica uma parte importante do som musical, sem pretender descrever tudo o que um instrumento produz. [R3](#r3)
 
-Já o microfone recebe o som. Num modelo dinâmico de bobina móvel, a pressão movimenta um diafragma ligado a uma bobina em um campo magnético. Num condensador, o movimento altera um sistema capacitivo, acompanhado de eletrônica que precisa da alimentação apropriada. São maneiras diferentes de transformar movimento em sinal. [R5](#r5)
+## Como a vibração vira eletricidade
+
+O captador magnético tem ímãs e uma bobina de fio. Quando a corda de material apropriado se move nesse campo magnético, a interação produz uma **tensão elétrica** na bobina. Tensão é uma diferença elétrica entre dois pontos, medida em volts. No caso do captador, ela varia acompanhando a vibração da corda. Essa variação é o sinal de áudio que segue pelo cabo. [R4](#r4)
+
+O captador, portanto, não precisa ouvir a guitarra pelo ar. É diferente do microfone, que recebe as variações de pressão do som. Num microfone dinâmico de bobina móvel, elas fazem uma membrana fina — o diafragma — se mover junto com uma bobina num campo magnético, produzindo o sinal elétrico. [R5](#r5)
+
+Num microfone condensador, o movimento dessa membrana altera uma propriedade elétrica do conjunto. A eletrônica transforma a mudança em sinal utilizável e precisa de alimentação apropriada. O princípio muda, mas a tarefa continua sendo transformar uma vibração em algo que os circuitos possam receber. [R5](#r5)
 
 ```mermaid
 flowchart TD
@@ -41,15 +47,17 @@ flowchart TD
     linkStyle 1,3 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** as setas tracejadas indicam a interação mecânica ou acústica; as contínuas mostram as saídas elétricas. O [mapa do rig](../BTS-A01/article.md#figura-1--mapa-mestre-analógico) começa por uma dessas formas de captação.
+**Esquema conceitual:** a guitarra pode gerar sinal pela interação da corda com o captador; a voz chega ao microfone pelo ar. As setas contínuas começam nas saídas elétricas. São duas entradas possíveis para o [caminho do áudio](../BTS-A01/article.md#figura-1--mapa-mestre-analógico).
 
-Na saída do captador ou do microfone, já podemos observar uma tensão que varia com o tempo. Um gráfico dela é uma **forma de onda**. Se o gráfico for acústico, o eixo pode mostrar pressão em pascals; se for elétrico, tensão em volts. A representação carrega informação sobre a fonte, dentro da resposta e dos limites do dispositivo.
+Se desenharmos a tensão de saída ao longo do tempo, teremos uma **forma de onda**. É uma maneira de observar o sinal: quanto a tensão sobe, quanto desce e como varia durante a nota. O desenho já se refere à eletricidade no circuito, não ao deslocamento da corda nem ao ar. O captador e o microfone têm respostas próprias, por isso o sinal guarda uma representação do som dentro dos limites de cada dispositivo.
 
 ## Para quem quer ir mais fundo
 
-O tempo de um ciclo é o período: `T = 1/f`. Para 440 Hz, ele vale aproximadamente 2,27 ms.
+É possível começar a análise com um sinal muito mais simples que uma guitarra: uma **senoide**. Seu desenho tem uma oscilação regular e suave, com uma única frequência. Ela serve para estudar separadamente frequência e amplitude, sem todos os harmônicos e ruídos de uma nota real.
 
-Considere a tensão ideal `v(t) = 0,1 × sen(2π × 440 × t)`, com tempo em segundos e tensão em volts. Alguns pontos de um ciclo são:
+O tempo necessário para completar uma volta dessa oscilação é o **período**. A relação é `T = 1/f`. Com 440 ciclos por segundo, cada ciclo dura aproximadamente 2,27 ms.
+
+A função `v(t) = 0,1 × sen(2π × 440 × t)` descreve uma tensão desse tipo, com tempo em segundos e tensão em volts. O número 440 fixa a frequência; 0,1 fixa o pico da tensão. Em um ciclo, alguns valores são:
 
 | Instante aproximado | Tensão |
 | --- | --- |
@@ -59,9 +67,9 @@ Considere a tensão ideal `v(t) = 0,1 × sen(2π × 440 × t)`, com tempo em seg
 | 1,705 ms | −0,1 V |
 | 2,273 ms | 0 V |
 
-O pico é 0,1 V; o valor pico a pico, 0,2 V. Dobrar a amplitude mantém a frequência em 440 Hz. Dobrar a frequência reduz o período à metade. A tabela destaca posições de uma função contínua: não é uma medição de guitarra nem uma amostragem digital.
+O pico é 0,1 V; entre o extremo positivo e o negativo há 0,2 V, o valor pico a pico. Dobrar o pico torna a variação maior sem mudar seus 440 ciclos por segundo. Dobrar a frequência faz os ciclos acontecerem em metade do tempo. A tabela mostra pontos escolhidos de uma função contínua: não é medição de guitarra nem exemplo de amostragem digital.
 
-Uma nota tocada não precisa parecer essa senoide. O ataque, o decaimento e as outras componentes continuam presentes — justamente parte do que permite reconhecer quem está tocando ou cantando.
+Ao somar sinais, importa ainda como suas oscilações se encontram. Se duas senoides iguais sobem e descem juntas, a soma tem mais amplitude. Se uma estiver positiva exatamente quando a outra estiver igualmente negativa, podem se cancelar. Essa posição relativa é uma relação de **fase**. A soma só desaparece por completo quando amplitudes e oposição coincidem; inverter um sinal não apaga qualquer outro som. [R2](#r2)
 
 ## Próximos conteúdos
 

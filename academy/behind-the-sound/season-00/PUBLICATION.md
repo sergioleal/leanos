@@ -2,7 +2,7 @@
 
 **Série:** Behind the Sound / Inscenity Academy.  
 **Atualização:** 2026-12-08.  
-**Escopo:** revisão integral da escrita dos 12 artigos existentes.  
+**Escopo:** nova revisão integral de compreensão e escrita dos 12 artigos existentes.  
 **Estado:** fontes revisadas, verificadas e liberadas para publicação direta sob autorização permanente. Sem prévia nem nova confirmação. Deploy destas versões ainda não registrado.
 
 ## Arquivos para a equipe do site
@@ -13,24 +13,24 @@
 
 | ID | Versão local | Texto público | Ficha operacional |
 | --- | --- | --- | --- |
-| BTS-A01 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\publication.md` |
-| BTS-A02 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\publication.md` |
-| BTS-A03 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\publication.md` |
-| BTS-A04 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\publication.md` |
-| BTS-A05 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\publication.md` |
-| BTS-A06 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\publication.md` |
-| BTS-A07 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\publication.md` |
-| BTS-A08 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\publication.md` |
-| BTS-A09 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\publication.md` |
-| BTS-A10 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\publication.md` |
-| BTS-A11 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\publication.md` |
-| BTS-A12 | 0.3 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\publication.md` |
+| BTS-A01 | 0.6 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\publication.md` |
+| BTS-A02 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\publication.md` |
+| BTS-A03 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\publication.md` |
+| BTS-A04 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\publication.md` |
+| BTS-A05 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\publication.md` |
+| BTS-A06 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\publication.md` |
+| BTS-A07 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\publication.md` |
+| BTS-A08 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\publication.md` |
+| BTS-A09 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\publication.md` |
+| BTS-A10 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\publication.md` |
+| BTS-A11 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\publication.md` |
+| BTS-A12 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\publication.md` |
 
 Os caminhos identificam a sede local; em outro ambiente, preservar pastas e links relativos. As fontes não foram duplicadas neste manifesto.
 
 ## Conferência e integração
 
-A01 v0.5 e A02–A12 v0.3 substituem as fontes anteriores. A revisão retirou analogias trabalhosas, anúncios de explicação e recapitulações repetidas; cada artigo segue o assunto em prosa. Títulos, IDs, perguntas centrais, rotas e bibliografias foram preservados.
+A01 v0.6 e A02–A12 v0.4 substituem as fontes anteriores. Esta revisão corrige a compressão de conceitos que persistiu na entrega anterior. Harmônicos, impedância, RMS, filtros, balanceamento e conversão recebem explicações desenvolvidas, com exemplos e consequências. Não resumir essas passagens para caber na página. Títulos, IDs, perguntas centrais, rotas e bibliografias foram preservados.
 
 São 14 diagramas: três em A01 e um em cada outro artigo. O desenho da bolsa hidráulica de A03 foi retirado; o equivalente elétrico permanece no aprofundamento. Manter as âncoras das três figuras de A01 e das referências.
 
@@ -42,7 +42,7 @@ Publicar diretamente após as verificações existentes, registrar versão, URL 
 
 ## Publicação no site (2026-12-08)
 
-Publicação direta, autorizada permanentemente pelo usuário. Versões em produção e datas efetivas (registro do site: `website/academy-publicacoes.json`).
+Publicação direta, autorizada permanentemente pelo usuário. Últimas versões publicadas registradas antes da nova revisão de compreensão (registro do site: `website/academy-publicacoes.json`).
 
 | ID | Versão publicada | Data efetiva | URL |
 | --- | --- | --- | --- |

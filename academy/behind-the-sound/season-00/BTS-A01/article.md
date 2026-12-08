@@ -2,18 +2,20 @@
 
 > O que acontece entre tocar uma nota e ouvir o amplificador?
 
-<!-- BTS-A01; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A01; Behind the Sound; Temporada 0; versão 0.6; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-A guitarra está ligada, o amplificador está no volume certo e basta encostar a palheta na corda para o som preencher a sala. Entre esse gesto e o que você ouve, a informação muda de forma mais de uma vez. Primeiro há uma corda vibrando. Depois, um sinal elétrico. No alto-falante, esse sinal volta a produzir movimento e som.
+Toque a guitarra desligada do amplificador. Você ouve as cordas, mas o som é discreto. Ligue o equipamento e a mesma palhetada pode preencher a sala. O que aconteceu entre a corda e aquele alto-falante?
 
-É esse caminho que une instrumento, pedais, amplificador e caixa. O nome **rig** costuma designar esse conjunto. Conhecer suas etapas ajuda a entender por que trocar uma delas pode mudar tanto o resultado.
+A guitarra produziu um sinal elétrico que varia com a vibração das cordas. O amplificador recebeu esse sinal e usou energia de sua alimentação para acionar o alto-falante. É ele que move o ar e faz você ouvir a guitarra amplificada. No cabo, o que segue de um aparelho ao outro é eletricidade variando com a execução; o som no ar aparece em outro trecho do caminho.
+
+Instrumento, pedais, amplificador e caixa formam o conjunto que muitos músicos chamam de **rig**. Mesmo quando parecem um único sistema, cada parte faz algo com o sinal.
 
 ## Da corda à caixa
 
-Na guitarra com captadores magnéticos, o movimento das cordas produz uma variação elétrica por meio da interação com ímãs e bobinas. O captador não precisa ouvir a guitarra pelo ar: ele responde ao movimento da corda no campo magnético. [R1](#r1)
+Perto das cordas estão os captadores. Dentro de um captador magnético há ímãs e uma bobina, feita de fio enrolado. O movimento da corda nesse campo magnético produz uma variação elétrica na bobina. É o início do sinal que vai sair da guitarra. O captador não precisa captar pelo ar o som que você ouve ao tocar desligado. [R1](#r1)
 
-O cabo leva o sinal aos próximos equipamentos. Um pedal pode alterar seu equilíbrio de graves e agudos, acrescentar distorção ou produzir um efeito. Sem pedal, o sinal pode seguir direto para a entrada do amplificador. [R4](#r4)
+O cabo leva esse sinal à entrada do amplificador, diretamente ou passando por pedais. Se houver um drive no caminho, ele pode modificar a forma do sinal e produzir distorção. Um equalizador muda a proporção entre graves, médios e agudos. Um delay acrescenta repetições. Os efeitos recebem o que saiu da guitarra e entregam uma versão modificada à próxima etapa. [R4](#r4)
 
 ### Figura 1 — Mapa mestre analógico
 
@@ -34,17 +36,17 @@ flowchart TD
 
 **Legenda:** as setas contínuas mostram sinal elétrico analógico; a tracejada, som se propagando no ar. Os blocos indicam funções e podem estar reunidos no mesmo equipamento. Pedais são opcionais. O desenho é conceitual, sem valores medidos.
 
-Dentro do amplificador, o **pré-amplificador**, ou pré, recebe o sinal e o prepara para as etapas seguintes. Em um amplificador de guitarra, ele também costuma participar do timbre: controles de tonalidade, ganho e saturação podem estar nessa seção. [R2](#r2)
+Dentro do amplificador há duas funções que vale distinguir. O **pré-amplificador**, ou pré, recebe o sinal do instrumento. Ele pode aumentá-lo e mudar seu timbre por meio dos controles de graves, médios e agudos. Num canal de drive, pode também produzir distorção. Por isso, mudar o ajuste do pré pode transformar a guitarra antes mesmo de o sinal chegar à potência. [R2](#r2)
 
-Já o **estágio de potência** fornece energia elétrica para acionar o alto-falante. Essa energia vem da alimentação do amplificador, sob controle do sinal que entrou. A pequena energia captada das cordas não movimentaria sozinha todo o sistema de reprodução. [R8](#r8)
+O **estágio de potência** precisa fazer algo que a saída da guitarra não conseguiria sozinha: fornecer energia suficiente para mover o alto-falante. Essa energia vem da alimentação do amplificador. O sinal da guitarra controla como ela é entregue, acompanhando a execução. Pré e potência trabalham juntos, mas uma saída de sinal não substitui uma saída capaz de acionar um alto-falante. [R8](#r8)
 
-O alto-falante transforma energia elétrica em movimento e som. A caixa, também chamada de gabinete, influencia como ele trabalha e espalha esse som. Por isso uma caixa de guitarra participa do timbre: trocar o alto-falante ou o gabinete pode mudar o resultado mesmo com o amplificador nos mesmos ajustes. [R2](#r2) [R5](#r5)
+No alto-falante, a corrente elétrica faz um conjunto móvel vibrar. Esse movimento põe o ar em vibração: você volta a ter som no ambiente. O alto-falante e a caixa que o abriga, também chamada de gabinete, não reproduzem todas as frequências da mesma maneira. Sua resposta ajuda a dar o caráter conhecido de uma caixa de guitarra. Trocar esse conjunto pode mudar bastante o timbre sem mexer no pré. [R2](#r2) [R5](#r5)
 
 Quando pré, potência e alto-falante estão reunidos, temos um **combo**. Quando a amplificação fica em um **cabeçote**, a caixa é externa. A divisão em funções continua útil nos dois casos. [R2](#r2)
 
 ## O efeito antes ou depois do pré
 
-Você pode ligar um delay na entrada do amplificador e ouvir suas repetições passarem pelo mesmo pré que dá drive à guitarra. Se o amplificador tiver um loop entre pré e potência, há outra possibilidade: colocar o delay depois dessa primeira transformação. [R4](#r4)
+Com um delay antes da entrada do amplificador, o pré recebe a nota tocada e suas repetições. Se ele estiver distorcendo, tudo isso entra na distorção. Mas alguns amplificadores permitem inserir o efeito entre pré e potência. Nesse caso, o delay recebe o som já transformado pelo pré e cria repetições a partir dele. A posição mudou o que o efeito recebeu. [R4](#r4)
 
 ### Figura 2 — Exemplo de loop em série
 
@@ -85,9 +87,11 @@ flowchart TD
 
 **Legenda:** a mesa pode encaminhar o sinal à gravação e ao PA, o sistema de sonorização do público, conforme suas saídas e seu roteamento. O desenho omite as etapas internas desses destinos. [R8](#r8)
 
-Uma ligação elétrica retirada antes do alto-falante segue outro caminho. Ela pode ser muito útil, mas não inclui automaticamente o som da caixa no ar e a captação do microfone.
+Agora compare isso com retirar o sinal elétrico antes do alto-falante. Esse sinal ainda não passou pelo gabinete, pelo ar nem pelo microfone. Pode ser útil para gravar ou sonorizar, mas não se deve esperar que uma saída direta comum já contenha o mesmo som que você ouve diante da caixa.
 
-Com o baixo, é comum encontrar uma **DI**, ou direct box, entre instrumento e mesa. Ela adapta o sinal elétrico para uma conexão apropriada, tipicamente à entrada de microfone. A voz começa no ar e precisa de um microfone; um teclado com saída de áudio pode alimentar uma entrada de linha compatível. O ponto de partida muda, e com ele mudam as etapas necessárias. [R6](#r6)
+No baixo, você pode encontrar uma **DI**, também chamada de direct box, entre o instrumento e a mesa. Ela recebe o sinal elétrico e o adapta para uma entrada apropriada, frequentemente a de microfone. Apesar do nome dessa entrada, a DI não está ouvindo o baixo no ar. Está recebendo a saída do instrumento. [R6](#r6)
+
+Uma voz começa de outra forma: já existe como som no ar, então precisa de microfone. Um teclado com saída de áudio já fornece um sinal elétrico e pode alimentar uma entrada de linha compatível. Não é preciso encaixar todo instrumento no caminho da guitarra: a pergunta é de onde o sinal vem e o que ainda precisa acontecer para ouvi-lo.
 
 A potência de reprodução continua existindo no PA: pode estar em um amplificador separado ou dentro de uma caixa amplificada. [R8](#r8)
 

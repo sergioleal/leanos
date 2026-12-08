@@ -2,16 +2,22 @@
 
 > Como levar voz, instrumento ou amplificador à mesa sem confundir captura com adaptação elétrica?
 
-<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-Na passagem de som, o técnico põe um microfone diante do amplificador de guitarra e liga o baixo a uma DI. As duas saídas chegam à mesa por cabos parecidos. Ainda assim, uma delas leva o som de um alto-falante no ambiente; a outra recebe o sinal elétrico do instrumento. Essa diferença já explica boa parte do que você vai ouvir na gravação.
+Na passagem de som, o técnico coloca um microfone diante da caixa de guitarra e liga o baixo a uma DI. Os dois sinais podem chegar à mesa por conectores XLR. Mas o que aconteceu antes desses conectores é bem diferente: o microfone ouviu um alto-falante no ambiente; a DI recebeu diretamente um sinal elétrico.
 
-## O que entrou na gravação?
+## O microfone registra o que chegou até ele
 
-O microfone transforma som em sinal elétrico. Diante de um amplificador, ele capta o resultado do pré, da potência, do alto-falante, do gabinete e da posição escolhida na sala. Mover o microfone alguns centímetros pode mudar o timbre sem mexer em nenhum controle do amplificador. [R1](#r1)
+Diante da caixa, o microfone capta um som que já passou pelo amplificador, pelo alto-falante e pelo gabinete. O ar e a posição de captação também entram no resultado. Aproximar o microfone, afastá-lo ou movê-lo em frente ao alto-falante pode alterar bastante a gravação sem mudar a regulagem da guitarra. [R1](#r1)
 
-A **DI**, ou caixa de injeção direta, recebe um sinal que já é elétrico. Ela o adapta para outra entrada, frequentemente a entrada de microfone de uma mesa, por uma conexão balanceada. Uma DI comum ligada ao baixo não capta o som da caixa no ar. Por isso, gravar o instrumento direto e microfonar seu amplificador são escolhas de captura diferentes. [R2](#r2)
+Isso também vale para voz. O microfone recebe o som que chega ao seu diafragma, a membrana que responde às variações de pressão. Junto da voz, podem chegar bateria, reflexões da sala e caixas de retorno. Apontar o microfone ajuda a mudar a proporção entre essas fontes; não permite selecionar perfeitamente uma delas e apagar todas as outras.
+
+Um padrão **cardioide**, por exemplo, recebe mais som de certas direções e menos de outras. A resposta muda com a frequência. É uma característica útil para posicionar a captação, sem transformar a região traseira num lugar onde som algum entra. [R1](#r1)
+
+## A DI recebe eletricidade
+
+A **DI**, ou caixa de injeção direta, faz outra tarefa. Ela recebe uma saída elétrica e a adapta para uma ligação apropriada, frequentemente balanceada e destinada à entrada de microfone da mesa. Uma DI comum no baixo não ouve o som da caixa: aquela parte acústica ficou fora da captura. [R2](#r2)
 
 ```mermaid
 flowchart TD
@@ -24,35 +30,35 @@ flowchart TD
     linkStyle 1,2,3,4 stroke:#FF5A00,stroke-width:2px;
 ```
 
-Os caminhos do desenho são alternativas, não ligações que servem para qualquer aparelho. Uma DI de instrumento não deve ser ligada a uma saída de potência sem que tenha sido projetada para isso.
+**Esquema conceitual:** microfone, DI e saída de linha são caminhos possíveis, conforme a fonte e a entrada. Uma DI comum de instrumento não deve receber a saída de potência de um amplificador; isso exige um dispositivo projetado para essa aplicação.
 
-Ao escolher um microfone, as palavras *dinâmico* e *condensador* descrevem princípios de funcionamento, não duas faixas de qualidade. Resposta em frequência, direcionalidade e posição ajudam a entender o que cada um vai captar. A sensibilidade informa a saída para uma pressão sonora definida; não significa que o microfone consegue escolher um som distante e ignorar o restante. [R1](#r1)
+A entrada da DI precisa combinar com a fonte. Um captador passivo pode mudar de resposta se a entrada exigir corrente demais dele, como vimos em [BTS-A03](../BTS-A03/article.md). Uma saída ativa ou de linha oferece outras condições. Por isso, a escolha depende das características da fonte, do nível aceito e da impedância de entrada, não apenas da palavra “DI”. [R2](#r2)
 
-Um cardioide recebe mais som de certas direções e menos de outras. Essa resposta varia com a frequência, e nenhuma direção fica necessariamente imune ao som. Na prática, apontar o microfone e ajustar sua distância também muda quanto de sala, bateria e outras fontes entra na gravação.
+A saída **thru** permite continuar até o amplificador enquanto outro caminho segue à mesa. Em muitos aparelhos, essa saída é uma ligação em paralelo com a entrada: o instrumento continua conectado também ao que vem depois. Em outros, há um buffer separando os trechos. O manual informa qual caso você tem e, portanto, como essa ligação pode afetar o instrumento.
 
-## A DI certa para a fonte
+Também é possível captar o baixo pela DI e microfonar a caixa ao mesmo tempo. Você ganha duas versões, não duas cópias idênticas. Uma passou pelo alto-falante e pelo ar; a outra não. Ao somá-las, diferenças de tempo e de polaridade podem reforçar ou enfraquecer frequências. Vale ouvir a mistura, além de aprovar cada canal separadamente.
 
-DIs passivas podem usar transformador; as ativas usam eletrônica alimentada. Nenhum desses nomes garante a melhor escolha em toda situação. Um captador passivo, um piezoelétrico e uma saída de linha oferecem condições diferentes à entrada da DI. A impedância e o nível aceito precisam combinar com a fonte. [R2](#r2)
+## Por que uma ligação balanceada pode ser mais silenciosa?
 
-A saída **thru** permite, por exemplo, mandar o baixo ao amplificador enquanto a outra saída vai à mesa. Vale consultar como ela funciona: em muitos aparelhos é uma ligação em paralelo; em outros há um buffer. Isso muda a carga que o instrumento encontra.
+Num palco, cabos passam perto de outros cabos e equipamentos. Interferências podem se somar ao sinal durante a ligação. Uma conexão balanceada usa dois condutores de sinal e uma entrada que responde à diferença entre eles. Se uma interferência aparecer de maneira igual nos dois, ela pode ser rejeitada nessa diferença. [R3](#r3)
 
-Se você gravar o baixo pela DI e também microfonar a caixa, terá dois registros do mesmo instrumento, mas com timbres e tempos diferentes. Somá-los pode funcionar muito bem. Também pode enfraquecer algumas frequências, dependendo da polaridade e do atraso entre os percursos. Ouça a combinação, além de ouvir cada canal sozinho.
+Isso não acontece apenas por ter dois fios. As impedâncias dos dois caminhos em relação à referência precisam ser equivalentes: essa simetria elétrica faz parte do balanceamento. A entrada também precisa receber adequadamente a diferença. A rejeição é uma propriedade do conjunto, não uma promessa do formato do plugue.
 
-## O que o cabo balanceado ajuda a resolver
+Algumas saídas enviam o áudio com polaridades opostas pelos dois condutores. Outras equilibram as impedâncias, mas só enviam áudio por um deles. Ambas podem fazer parte de ligações balanceadas. Portanto, a explicação “um sinal normal e outro invertido” é um exemplo de funcionamento, não a definição completa. [R3](#r3)
 
-Em uma ligação balanceada, os dois condutores de sinal apresentam impedâncias equivalentes em relação à referência. A entrada receptora usa a diferença entre eles. Uma interferência que aparece de modo semelhante nos dois pode, assim, ser rejeitada. A rejeição tem limites: depende do circuito e das condições da ligação. [R3](#r3)
-
-É comum encontrar a explicação de que um fio leva o sinal e o outro leva sua versão invertida. Essa é uma implementação possível, mas não a definição de balanceamento. Há saídas que equilibram as impedâncias sem enviar áudio pelos dois condutores.
-
-O formato do conector também não resolve a questão. Um XLR não prova sozinho que a conexão seja balanceada; um TRS pode transportar um canal mono balanceado ou cumprir outra função, como estéreo. É preciso conhecer as entradas e saídas que ele liga.
-
-A alimentação merece uma conferência à parte. Muitos condensadores e algumas DIs ativas usam **phantom power**, fornecido pelos condutores de áudio em relação à referência, numa ligação apropriada. Isso não é a alimentação de um pedal nem o *bias* de certos microfones de lapela. Confira a compatibilidade antes de conectar. [R5](#r5)
+Conectores iguais podem ter usos diferentes. Um XLR não garante sozinho que o circuito seja balanceado. Um TRS, o plugue com três contatos, pode transportar um canal mono balanceado ou, em outra ligação, estéreo. É a função das entradas e saídas que determina o que passa por ele.
 
 ## Para quem quer ir mais fundo
 
-Em um exemplo ideal de recepção diferencial, uma entrada recebe `s + n` e a outra, `−s + n`. A letra `s` representa o sinal; `n`, uma perturbação idêntica nas duas. Ao subtrair as entradas, o receptor obtém `2s`: a parcela comum desaparece.
+Microfones dinâmicos e condensadores usam princípios de conversão diferentes, explicados em [BTS-A02](../BTS-A02/article.md). Não são automaticamente versões de menor e maior qualidade. A **sensibilidade** informa quanta saída elétrica se obtém para uma pressão sonora definida; não mede a capacidade de ouvir só uma fonte distante. Resposta em frequência e direcionalidade são outras características, com funções diferentes. [R1](#r1)
 
-Na ligação real, a interferência pode chegar de forma desigual e o receptor não é perfeito. A capacidade de rejeitar essa parcela comum é chamada **CMRR**. Para comparar especificações, é preciso conhecer a frequência e as condições de impedância e de teste. A conta ideal explica a rejeição; não informa quantos decibels qualquer cabo vai oferecer. [R4](#r4)
+Uma DI passiva pode usar transformador; uma ativa usa eletrônica alimentada. Para fontes como captadores piezoelétricos — comuns em alguns instrumentos acústicos e sensíveis ao movimento ou à deformação de sua estrutura — a escolha da impedância de entrada merece atenção particular. Ativa e passiva não são uma classificação universal de melhor e pior. [R2](#r2)
+
+Muitos condensadores e algumas DIs ativas usam **phantom power**: alimentação enviada pela conexão de áudio apropriada, pelos condutores de sinal em relação à referência. Ela precisa ser compatível com o dispositivo. Não é intercambiável com a alimentação de um pedal nem com o *bias*, outro tipo de alimentação usado por certos microfones, como alguns de lapela. [R5](#r5)
+
+Para ver a rejeição de interferência numa conta ideal, suponha uma entrada com `s + n` e outra com `−s + n`. A letra `s` representa o sinal e `n`, a mesma interferência nas duas. Ao subtrair, obtemos `2s`: o sinal permanece, mas as duas parcelas iguais de interferência se anulam.
+
+Na prática, elas podem chegar diferentes, e o circuito não subtrai de modo perfeito. A capacidade de rejeitar o que é comum às duas entradas é a **CMRR**, ou rejeição de modo comum. Uma especificação só pode ser comparada conhecendo frequência, impedâncias e condições de teste. A conta explica o princípio; não prevê a rejeição de um cabo qualquer. [R4](#r4)
 
 ## Próximos conteúdos
 

@@ -6,6 +6,8 @@ Preferir a explicação direta. Só retomar uma candidata se ela for mais clara 
 
 Os estados abaixo indicam decisões editoriais, não testes de aprendizagem. Prefixos A identificam a Temporada 0; números 001–064 pertencem ao catálogo digital.
 
+A rejeição da revisão anterior mostrou também que retirar uma analogia ruim não garante uma boa explicação. A alternativa precisa desenvolver o mecanismo em palavras comuns, com relações e exemplos suficientes; não apenas substituí-la por uma definição técnica curta.
+
 ## AN-01 — Tensão
 
 - **Conceito e cotidiano:** Pressão entre dois pontos de uma tubulação.

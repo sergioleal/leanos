@@ -2,46 +2,50 @@
 
 > Por que trocar o comprimento do cabo pode mudar os agudos de uma guitarra?
 
-<!-- BTS-A03; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A03; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-No meio do ensaio, você troca o cabo curto por um mais longo. A guitarra e o amplificador continuam nos mesmos ajustes, mas a palhetada parece ter perdido um pouco do brilho. O cabo não tem controle de tonalidade. Então de onde veio a mudança?
+Você troca o cabo curto por um mais longo e percebe que a palhetada perdeu um pouco do brilho. A guitarra continua igual, o amplificador também, e nenhum botão mudou. Como um cabo sem controle algum conseguiu alterar o timbre?
 
-Ela nasce da ligação entre o [captador](../BTS-A02/article.md), o cabo e a entrada do próximo equipamento. O cabo participa do circuito. Dependendo dessa combinação, ele pode mudar o equilíbrio de frequências que chega ao amplificador. [R3](#r3)
+O cabo faz parte da ligação elétrica do instrumento. Seu efeito depende do que existe nas duas pontas: o captador que produz o sinal e a entrada que o recebe. Numa guitarra passiva, essa combinação pode mudar os agudos antes de o sinal chegar ao primeiro controle de tonalidade. [R3](#r3)
 
-## Por que os agudos podem mudar
+## O cabo leva um sinal, não o som pelo ar
 
-Dentro do cabo há condutores separados por um isolante. Essa disposição permite armazenar e devolver carga elétrica; a propriedade envolvida é a **capacitância**. Ela faz parte do comportamento do cabo mesmo quando sua única função aparente é conectar dois aparelhos.
+Como vimos em [BTS-A02](../BTS-A02/article.md), o captador produz uma tensão que varia com a vibração da corda. É essa variação elétrica que segue pelo cabo. O som volta a existir no ar quando um alto-falante transforma o sinal em movimento.
 
-Quanto mais rapidamente a tensão varia, maior pode ser a corrente envolvida em carregar e descarregar essa capacitância. A saída de uma guitarra passiva tem suas próprias limitações e responde de maneiras diferentes conforme a frequência. A ligação inteira, portanto, pode deixar de apresentar o mesmo equilíbrio de graves, médios e agudos. [R1](#r1) [R3](#r3)
+No cabo de instrumento, um condutor leva o sinal e outro faz parte do retorno da ligação. Entre eles existe um isolante. Eles não precisam se tocar para interagir eletricamente: podem acumular cargas opostas, que mudam conforme a tensão varia. Essa propriedade recebe o nome de **capacitância**.
 
-Isso não significa que o cabo simplesmente consuma os agudos. A bobina do captador também participa: junto às capacitâncias e às perdas do circuito, pode criar uma região de destaque na resposta, uma **ressonância**. Trocar o cabo pode deslocar ou alterar esse destaque. O resultado pode ser percebido como mais brilho, menos brilho ou outra ênfase no timbre.
+Cada mudança de tensão exige que essas cargas se redistribuam. O movimento de carga é a **corrente elétrica**. Para acompanhar variações mais rápidas, a ligação pode exigir mais corrente da fonte. E o captador passivo não consegue manter qualquer tensão em qualquer condição: sua bobina tem resistência e outras propriedades que influenciam essa resposta. [R1](#r1) [R3](#r3)
 
-O comprimento importa porque costuma aumentar a capacitância total, mas não conta a história toda. Cabos de mesmo comprimento podem ter capacitâncias diferentes, e o mesmo cabo pode influenciar de outra forma uma guitarra com eletrônica ativa. Até a posição do volume do instrumento muda a rede ligada ao captador. [R3](#r3)
+É aí que o cabo pode mudar o timbre. Os agudos correspondem a variações mais rápidas; a interação elétrica pode alterar sua intensidade em relação aos graves. Não é necessário haver um defeito ou um fio partido para isso acontecer.
 
-## O que muda com um buffer
+## Por que o mesmo cabo não faz a mesma coisa em toda guitarra?
 
-Se um pedal com buffer entra no começo da cadeia, a guitarra passa a alimentar sua entrada. A saída desse circuito, por sua vez, alimenta o trecho seguinte. Um buffer bem projetado pode receber o sinal com pouco carregamento do captador e acionar o cabo posterior com uma impedância de saída baixa. [R4](#r4)
+A bobina do captador também entra nessa história. Em conjunto com as capacitâncias e as perdas da ligação, ela pode destacar uma região de frequências. Esse destaque é uma **ressonância**. Se o cabo muda, a região de destaque pode mudar junto: a guitarra pode ficar mais fechada, mais brilhante ou com outra ênfase no timbre. [R3](#r3)
 
-**Impedância** é o nome da relação entre tensão e corrente num sinal alternado. Para o músico, sua importância aqui é a interação: uma entrada que exige pouco da fonte tende a carregar menos a saída do instrumento. Isso não exige aumentar o volume do sinal. [R2](#r2)
+Por isso, resumir o cabo a uma quantidade fixa de agudos perdida por metro seria enganoso. Mais comprimento costuma significar mais capacitância, mas cabos de mesmo comprimento podem ter valores diferentes. Além disso, captador, controles e entrada continuam participando da resposta. Até baixar o volume da guitarra pode mudar a interação.
 
-É por esse motivo que o trecho depois do buffer pode afetar muito menos o captador. O cabo entre a guitarra e a entrada do buffer, porém, continua fazendo parte da ligação original. O circuito não recupera automaticamente o que já foi alterado antes dele.
+Uma guitarra com eletrônica ativa oferece outra condição ao cabo. Depois de um circuito de saída apropriado, o sinal pode sofrer uma mudança bem menor com o mesmo comprimento. O nome ou o preço do cabo, sozinho, não prevê o que você vai ouvir em todas essas ligações.
 
-O bypass também entra nessa conta. Quando um pedal em true bypass é desligado, seu circuito de efeito pode sair do percurso, mas os cabos continuam conectados. Num bypass com buffer, um estágio eletrônico permanece no caminho. Nenhuma dessas opções vence em qualquer combinação de instrumento e equipamentos. [R4](#r4)
+## O que um buffer muda nessa ligação
 
-## Uma comparação que vale a pena fazer
+Imagine a guitarra passiva ligada diretamente a um cabo longo. O próprio captador precisa alimentar aquela ligação. Agora coloque, antes desse trecho longo, um circuito que receba o sinal exigindo pouca corrente do captador e use sua alimentação para entregar o sinal à etapa seguinte. Essa é a função de um **buffer analógico**. [R4](#r4)
 
-Se dois cabos parecem soar diferentes, mantenha a mesma guitarra, o mesmo ajuste de volume e a mesma entrada. Observe também se o primeiro pedal mantém um buffer ativo. Se essas condições mudam junto com o cabo, fica difícil saber o que você está ouvindo.
+Ele não precisa aumentar o volume. Pode manter uma tensão de saída praticamente igual à de entrada e, mesmo assim, mudar bastante a maneira como fonte e cabo trabalham juntos.
 
-Uma guitarra passiva ligada diretamente ao amplificador e a mesma guitarra passando por uma saída ativa não oferecem necessariamente a mesma condição ao cabo. Por isso não há uma quantidade universal de agudos perdida por metro, nem um único comprimento ideal para todo rig.
+Nas especificações, essa relação aparece nas **impedâncias** de entrada e de saída. Aqui, uma entrada de impedância alta permite receber o sinal exigindo pouca corrente da guitarra; uma saída de impedância baixa pode manter a tensão mais estável ao alimentar o cabo posterior. Impedância não é sinônimo de volume nem de qualidade: descreve uma condição da ligação elétrica. [R2](#r2)
 
-Na hora de interpretar a mudança, interessa menos atribuir um “som” isolado ao cabo e mais reconhecer a ligação em que ele está trabalhando.
+O trecho antes do buffer ainda está ligado ao captador. Se o cabo longo estiver entre guitarra e buffer, colocar o circuito no fim não desfaz automaticamente a alteração que já aconteceu.
+
+O estado dos pedais também importa. Num pedal em **true bypass**, o circuito de efeito sai do caminho quando ele é desligado, conforme o projeto. Os cabos, porém, continuam conectados entre si. Num bypass com buffer, um circuito eletrônico permanece recebendo e entregando o sinal. É por isso que uma cadeia de pedais desligados não equivale necessariamente a ligar a guitarra ao amplificador por um único cabo curto. [R4](#r4)
+
+Para comparar dois cabos, mantenha guitarra, volume do instrumento, entrada e estado dos pedais. Se você mudar tudo junto, uma diferença real pode aparecer, mas não será possível atribuí-la apenas ao cabo.
 
 ## Para quem quer ir mais fundo
 
-Tensão é diferença de potencial, medida em volts; corrente é fluxo de carga elétrica, em amperes. A impedância, expressa em ohms, relaciona essas grandezas e pode variar com a frequência. Ela inclui efeitos de resistência, capacitância e indutância, não apenas a resistência de um fio.
+A tensão é medida em volts; a corrente, em amperes. Para um sinal alternado, a relação entre elas é descrita pela impedância, expressa em ohms. Ela pode variar com a frequência e reúne efeitos de resistência, capacitância e indutância.
 
-Um modelo do captador pode reunir uma fonte de tensão, a resistência e a indutância de sua bobina. As capacitâncias do captador e do cabo, os controles e a entrada completam a carga. Em ligações de sinal, uma impedância de entrada bem maior que a de saída costuma reduzir o carregamento. Isso não é uma regra para conectar potência a alto-falantes; esse caso aparece em [BTS-A08](../BTS-A08/article.md). [R1](#r1) [R2](#r2)
+A **resistência** está associada à dissipação de energia. A **indutância** da bobina está ligada à energia armazenada em seu campo magnético e à resposta às mudanças de corrente. Com as capacitâncias, essas propriedades ajudam a explicar por que o conjunto não responde igualmente a todas as frequências. [R1](#r1)
 
 ### Figura 2 — O modelo elétrico simplificado
 
@@ -55,13 +59,15 @@ flowchart TD
     linkStyle default stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** R indica resistência; L, indutância. Os ramos finais compartilham um retorno omitido no desenho. A capacitância do cabo aparece ligada entre condutor e retorno, não em série com o sinal. A fiação completa depende do instrumento.
+**Esquema conceitual:** R representa a resistência da bobina; L, sua indutância. As capacitâncias, os controles e a entrada estão ligados à saída e a um retorno comum omitido no desenho. A capacitância do cabo fica entre condutor e retorno, não em série como um componente inserido no fio. O desenho não é uma instrução de montagem.
 
-Se substituirmos a fonte por uma resistência `R` e a carga por uma capacitância `C`, supondo uma entrada de resistência muito alta, teremos um passa-baixas RC: `fc = 1 / (2πRC)`.
+Podemos estudar uma parte dessa interação num modelo ainda mais simples: uma fonte ideal alimenta, através de uma resistência `R`, uma capacitância `C` ligada ao retorno. Observamos a tensão sobre a capacitância e supomos que a entrada seguinte exija corrente desprezível. Esse é um filtro passa-baixas RC: preserva melhor as frequências baixas e reduz progressivamente as altas.
 
-Com `R = 20 kΩ` e `C = 500 pF`, o corte calculado é aproximadamente 15,9 kHz. Com 1.000 pF, cai para 7,96 kHz. Nesse ponto, a amplitude é cerca de 0,707 do valor em baixa frequência, ou −3 dB.
+Sua frequência de corte é `fc = 1 / (2πRC)`. Com `R = 20 kΩ` e `C = 500 pF`, o valor calculado é aproximadamente 15,9 kHz. Ao dobrar C para 1.000 pF, o corte cai para 7,96 kHz. Na frequência de corte, a amplitude fica em cerca de 0,707 do valor em baixa frequência, ou −3 dB. [R3](#r3)
 
-São valores ilustrativos. A conta mostra o efeito de R e C nesse modelo, mas não prevê sozinha a resposta da guitarra: deixa de fora a indutância, parte dos controles e a entrada real. Também não é uma medição de cabos. [R3](#r3)
+A conta isola o efeito de R e C. Ela não prevê sozinha o som de uma guitarra, porque deixa de fora a indutância do captador e parte da ligação real. Os números são ilustrativos, não medições de cabos.
+
+Em ligações de sinal, usar uma entrada com impedância bem maior que a de saída costuma reduzir a influência da entrada sobre a fonte. Não transfira essa regra para a saída de potência de um amplificador: a conexão com alto-falantes tem outros requisitos, discutidos em [BTS-A08](../BTS-A08/article.md). [R2](#r2)
 
 ## Próximos conteúdos
 

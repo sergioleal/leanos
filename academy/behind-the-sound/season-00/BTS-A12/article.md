@@ -2,16 +2,22 @@
 
 > O que permanece no caminho do som quando pedais e amplificadores passam a ser representados por algoritmos?
 
-<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-Você liga a guitarra a uma pedaleira e escolhe um amplificador no visor. Pelos fones, aparecem distorção, caixa e ambiência, embora não haja um gabinete de guitarra tocando na sala. As funções são familiares. O que mudou foi a maneira de realizá-las.
+Você liga a guitarra a uma pedaleira, escolhe um amplificador no visor e toca pelos fones. O som tem drive, caráter de caixa e reverberação, embora nenhum gabinete de guitarra esteja tocando na sala.
 
-O sinal ainda entrou por uma conexão elétrica, e os fones ainda precisam mover ar junto aos seus ouvidos. Entre esses dois pontos, parte do trabalho passou a ser feita com números.
+Parte das funções que você conhece passou a ser feita por cálculos. Mas a guitarra ainda entregou um sinal elétrico, e os fones ainda precisam movimentar ar para você ouvir. O mundo físico continua nas duas pontas do sistema.
 
-## Da entrada elétrica ao processamento
+## Como o sinal entra nos cálculos
 
-O **ADC**, conversor analógico-digital, produz uma representação numérica do sinal de entrada. O processador faz operações sobre esses dados. Na volta, o **DAC**, conversor digital-analógico, produz o sinal analógico que seguirá para a reprodução. Conversores e filtros têm faixas de operação e respostas próprias. [R1](#r1)
+A saída da guitarra não é uma lista de números. É uma tensão que varia com a execução. Para processá-la digitalmente, um circuito observa essa tensão em instantes definidos e produz valores numéricos que a representam. Esse circuito é o **ADC**, conversor analógico-digital. [R1](#r1)
+
+Cada observação produz uma **amostra**. Uma taxa de 48 kHz significa 48 mil amostras por segundo. Não quer dizer que a nota tocada tenha 48 mil vibrações por segundo: a taxa informa quantas vezes o sinal é observado, não qual nota você fez.
+
+A representação tem valores disponíveis com precisão limitada. Uma amplitude que fique entre dois desses valores precisa ser expressa por um dos que estão disponíveis. Ela não pode guardar qualquer valor imaginável com detalhe infinito. Essa escolha de valores é parte da **quantização**. Os números representam a variação do sinal, não apenas nomes de notas ou comandos para tocar uma partitura. [R1](#r1)
+
+O processador usa esses dados para realizar as funções escolhidas. Na saída, outro circuito, o **DAC**, conversor digital-analógico, usa os valores para produzir novamente um sinal analógico. A eletrônica de saída, incluindo os filtros de reconstrução, participa dessa formação. O sinal final não precisa ter os degraus que aparecem em alguns desenhos simplificados. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -29,41 +35,47 @@ flowchart TD
     linkStyle 2,3 stroke:#55C8E8,stroke-width:2px;
 ```
 
-No desenho, laranja indica sinal analógico, ciano indica o trecho digital e a seta tracejada indica som. ADC e DAC fazem a passagem entre as representações. O percurso mostrado é o da escuta através do processamento; outros caminhos de monitoração podem existir.
+**Esquema conceitual:** laranja indica os trechos analógicos e ciano, o digital. ADC e DAC fazem a passagem entre as representações. A última seta é som chegando ao ouvido. O desenho mostra escuta através do processamento; outros caminhos de monitoração podem existir.
 
-A conversão envolve observar o sinal em instantes definidos e representá-lo com precisão finita. A **taxa de amostragem** informa quantas amostras são produzidas por segundo, não qual nota você tocou. A **quantização** diz respeito aos valores disponíveis nessa representação. Os dados descrevem o sinal, não apenas os nomes das notas. [R1](#r1)
+A entrada continua precisando ser adequada ao instrumento. Se ela já distorcer de uma maneira indesejada antes da conversão, os cálculos recebem uma representação dessa distorção. Escolher um bom efeito depois não recupera automaticamente a forma que foi perdida.
 
-Na saída, o DAC e os filtros de reconstrução participam da formação do sinal analógico. O som não está condenado a sair em forma de escada, como alguns desenhos sugerem. As condições para representar e reconstruir frequências serão assunto da Temporada 1.
+## O drive mudou de lugar, não de função musical
 
-Tudo o que veio antes da conversão continua importando. O captador precisa encontrar uma entrada apropriada, e o nível precisa caber nela. Uma entrada analógica que já recortou o sinal não é recuperada automaticamente por escolher um bom algoritmo.
+Num drive analógico, o circuito muda a forma da tensão. Num drive digital, os cálculos mudam os valores que representam essa tensão. O músico continua ouvindo como a transformação responde às notas e à palhetada.
 
-## O que você reconhece nos blocos
+Um equalizador pode calcular a mudança de intensidade de cada faixa. Um delay guarda dados para reproduzi-los mais tarde. O modo de realizar o efeito mudou, mas a diferença entre colocar o delay antes ou depois do drive continua fazendo sentido. Os blocos ainda recebem o resultado uns dos outros. [R1](#r1)
 
-Um drive pode ser construído por operações não lineares sobre os dados. Um equalizador pode usar filtros calculados. Um delay armazena dados e os lê em outros instantes. O músico continua escolhendo essas funções pelo que elas fazem com a execução, embora sua realização tenha mudado. [R1](#r1)
+No computador, um **plugin** é um componente de software que executa uma função dentro de um programa compatível: pode ser um drive, um equalizador ou outro efeito. A **interface de áudio** conecta instrumento, computador e reprodução. Frequentemente inclui pré-amplificadores e os conversores ADC e DAC. Numa pedaleira, funções equivalentes podem estar reunidas sem um computador externo.
 
-A representação de uma caixa costuma usar uma **IR**, ou resposta ao impulso. Ela pode descrever a contribuição de alto-falante, gabinete e microfone sob determinadas condições. Isso ajuda a entender por que mudar de IR pode alterar tanto o resultado. Uma IR fixa, porém, não reproduz sozinha todo comportamento que varia com a intensidade da execução. [R2](#r2)
+O computador pode trabalhar com grupos de amostras. Precisa guardá-los, processá-los e entregar os resultados dentro dos prazos. A memória usada nesse percurso é chamada de **buffer**. É outra função que a do buffer analógico: aquele circuito recebe e entrega tensão sob condições elétricas diferentes, sem ser um depósito de amostras digitais. [R1](#r1)
 
-No computador, um **plugin** executa uma dessas funções dentro de um programa compatível. A **interface de áudio** faz a conexão com fontes e reprodução e frequentemente reúne pré-amplificadores, ADC e DAC. Numa pedaleira, essas funções podem estar integradas, sem computador externo.
+## Por que o preset dos fones muda quando vai para uma caixa?
 
-O programa também precisa receber, armazenar e entregar dados a tempo. Pode trabalhar em blocos, com prazos para processá-los. Esse armazenamento, frequentemente chamado de *buffer*, tem outra função que o buffer analógico de [BTS-A05](../BTS-A05/article.md). O nome se repete; o funcionamento é diferente. [R1](#r1)
+Uma parte importante do preset pode ser a representação de um gabinete com microfone. Ela costuma usar uma **IR**, ou resposta ao impulso: dados que descrevem como uma combinação modifica o sinal. O processamento aplica essa resposta à guitarra para reproduzir características daquela captura. Trocar a IR pode, portanto, mudar o caráter da caixa e da microfonação representadas, mesmo sem trocar o modelo de amplificador. [R2](#r2)
 
-## O destino muda o timbre
+Nos fones, você ouve essa representação através da resposta dos próprios fones. Numa caixa amplificada de reprodução ampla, é a caixa e o ambiente que reproduzem o resultado. Já ao usar uma potência apropriada e um gabinete real de guitarra, o alto-falante de guitarra volta a participar fisicamente do timbre.
 
-Um preset ouvido pelos fones pode soar diferente quando você leva a pedaleira para um ensaio. Além da sala e do volume, vale olhar para a reprodução escolhida.
+Nesse último caso, manter uma representação de gabinete antes do gabinete real combina duas respostas. Pode ser uma escolha musical, mas não é o mesmo percurso que você ouvia nos fones. Antes de procurar um defeito no preset, confira quais blocos estão ativos e o que está ligado à saída.
 
-Uma caixa amplificada de reprodução ampla pode receber o sinal com representação de gabinete. Já uma potência apropriada ligada a um gabinete de guitarra real volta a colocar aquele alto-falante no caminho físico. Manter uma representação de caixa antes dele combina duas respostas que talvez não fizessem parte da sua intenção. Não há uma regra de preset que sirva a todas essas ligações: confira a saída utilizada, os blocos ativos e o destino.
+A saída precisa também ter a função correta. Uma saída de sinal não move diretamente uma caixa passiva comum: é preciso o estágio de potência adequado, como explicado em [BTS-A07](../BTS-A07/article.md).
 
-Uma saída de sinal não substitui um estágio de potência. Para acionar uma caixa passiva, é preciso a amplificação adequada, como vimos em [BTS-A07](../BTS-A07/article.md).
+## O que você ouve enquanto toca
 
-A escuta também depende do percurso de monitoração. Conversão, transporte, blocos e algoritmos podem contribuir para a latência. A monitoração direta pode evitar parte do software, mas os efeitos desse trecho deixam de entrar na escuta direta. O tempo de um bloco não é toda a latência de ida e volta. [R1](#r1) [R3](#r3)
+Os conversores, o transporte dos dados e o processamento levam tempo. Certos efeitos também precisam guardar parte do sinal para realizar sua função. Por isso, o tamanho de um bloco não informa sozinho toda a latência entre tocar e ouvir. [R1](#r1) [R3](#r3)
 
-Ao avaliar o resultado, escute o timbre e a resposta ao tocar como questões relacionadas, mas diferentes. Um atraso pequeno não garante que o timbre sirva à música, assim como um timbre de que você gosta não informa o tempo do percurso.
+A **monitoração direta** oferece um caminho que pode evitar parte do software. Ela permite ouvir a entrada por outro percurso, mas não inclui automaticamente os efeitos que estavam naquele trecho evitado. Você pode ganhar uma escuta com menos atraso e deixar de ouvir o drive do plugin, por exemplo.
+
+Esse tempo e o timbre são questões diferentes. Um sistema pode responder rapidamente e não produzir o som que você procura. Também pode ter um timbre interessante, mas um percurso de escuta que atrapalha sua execução. Como em [BTS-A11](../BTS-A11/article.md), a comparação de tempos precisa dizer onde o caminho começa e termina.
 
 ## Para quem quer ir mais fundo
 
-Uma IR descreve completamente um sistema sob hipóteses de **linearidade** e **invariância no tempo**. No modelo linear, somar ou escalar entradas produz a mesma soma ou escala das saídas. No modelo invariante no tempo, o comportamento não depende do instante em que o sinal é aplicado. Uma IR fixa não inclui automaticamente toda saturação ou mudança com o nível de um amplificador e de uma caixa reais. O tema voltará em BTS-048. [R2](#r2)
+Uma IR descreve a resposta a um impulso e pode ser aplicada a outros sinais por uma operação chamada **convolução**. Essa operação combina o sinal recebido com a resposta ao longo do tempo. Para uma única IR descrever completamente um sistema, usamos duas hipóteses: linearidade e invariância no tempo. [R2](#r2)
 
-Também convém separar controle e áudio. Presets, MIDI ou uma CPU não provam que o sinal de áudio seja digital. Há delays BBD com caminho de áudio analógico e controle por CPU. Para identificar a arquitetura, siga o percurso do áudio, não apenas os recursos do painel. [R4](#r4)
+Na hipótese linear, dobrar a entrada dobra a saída, e somar duas entradas produz a soma das respostas separadas. Se aumentar a entrada provoca uma nova saturação, essa condição deixou de valer. Na hipótese de invariância no tempo, aplicar o mesmo sinal mais tarde produz a mesma resposta, apenas mais tarde; o comportamento do sistema não mudou nesse intervalo.
+
+Uma IR fixa não inclui, portanto, toda mudança de saturação ou de resposta com a intensidade num amplificador e num alto-falante reais. Ela pode representar uma parte muito útil do timbre sem ser um modelo completo de tudo o que acontece naquele equipamento. O assunto voltará em BTS-048. [R2](#r2)
+
+Por fim, controle e caminho de áudio podem usar tecnologias diferentes. MIDI, presets ou uma CPU no painel não provam que o sinal musical seja digital. Há delays BBD com áudio analógico e controle por processador. Para identificar a arquitetura, é preciso saber se o áudio passa por conversão, não apenas se o aparelho guarda regulagens. [R4](#r4)
 
 ## Próximos conteúdos
 

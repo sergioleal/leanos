@@ -2,20 +2,22 @@
 
 > O que fazem o pré-amplificador, a potência e os controles que você vê no painel?
 
-<!-- BTS-A07; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A07; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-Há um momento conhecido por quem regula um amplificador: o som começa a ganhar distorção, mas o volume ainda precisa caber no ensaio. Você mexe no gain, no volume do canal e no master, procurando manter a resposta ao toque sem encobrir a banda.
+Há amplificadores que ficam mais distorcidos quando você aumenta o gain, mesmo com o master baixo. Em outros ajustes, a guitarra parece limpar ao tocar de leve e ganhar aspereza quando a palheta pesa. O painel está controlando como o sinal atravessa os circuitos, não apenas quanto som sai da caixa.
 
-Esses controles podem agir em lugares diferentes. A guitarra entrega um sinal; o amplificador o prepara, pode transformá-lo e usa energia da alimentação para acionar o alto-falante. O caminho explica por que um ajuste muda principalmente o drive e outro pode baixar o resultado já distorcido. [R1](#r1)
+O amplificador também tem uma tarefa que a guitarra não pode cumprir sozinha: usar a energia da alimentação para mover o alto-falante. A forma desse movimento acompanha o sinal musical. [R1](#r1)
 
-## O que o pré faz com sua execução
+## O pré recebe a guitarra e participa do timbre
 
-O **pré-amplificador** recebe o sinal na entrada. Em amplificadores de instrumentos, ele costuma reunir ganho e controles de tonalidade; num canal de drive, vários estágios podem participar da saturação. Uma palhetada forte pode levar esses estágios mais perto dos limites do que uma nota tocada de leve, mudando a resposta.
+O **pré-amplificador**, ou pré, é a seção que recebe o sinal do instrumento. Ela pode aumentá-lo e modificar a proporção entre graves, médios e agudos. Num canal de drive, também pode levar o sinal à distorção.
 
-Graves, médios e agudos nem sempre se comportam como controles independentes. Em certas redes de tonalidade, um ajuste influencia os outros. Também não é garantido que todos no meio correspondam a uma resposta plana. [R1](#r1)
+Um estágio tem limites para a saída que consegue entregar. Perto desses limites, uma palhetada mais forte pode deixar de produzir apenas uma versão mais alta da palhetada leve: muda a forma do sinal e aparecem diferenças de timbre. É essa resposta à execução que o músico percebe quando diz que o amplificador reage à mão. [R1](#r1)
 
-O nome no painel dá uma pista, mas o circuito é que determina o efeito. Gain, volume de canal e master não têm posições universais em todos os projetos. Um master baixo pode deixar passar a distorção produzida no pré e reduzir a potência final.
+Os controles de tonalidade também fazem parte do circuito. Em certos projetos, mudar os médios altera a ação dos outros ajustes; não são três divisões perfeitamente independentes. Colocar todos os botões no meio tampouco garante que graves, médios e agudos passem sem alteração. Esse meio é uma posição do controle, não uma medida de neutralidade.
+
+Se um controle de master estiver depois de um pré que já distorce, ele pode reduzir o sinal entregue à potência sem retirar aquela distorção. Mas os nomes do painel não definem posições universais: gain, volume de canal e master podem agir de maneiras diferentes conforme o amplificador. É a distinção que desenvolvemos em [BTS-A04](../BTS-A04/article.md).
 
 ```mermaid
 flowchart TD
@@ -28,33 +30,39 @@ flowchart TD
     linkStyle 0,1,2,3 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** o sinal segue da entrada à carga. A alimentação fornece energia aos estágios ativos; o desenho destaca a potência e omite outras ligações de alimentação. O loop só existe nos equipamentos que o oferecem.
+**Esquema conceitual:** o pré recebe e modifica o sinal; a potência alimenta o alto-falante. A fonte fornece energia aos circuitos, embora o desenho destaque apenas sua ligação com a potência. A inserção de efeitos só existe nos equipamentos que oferecem esse recurso.
 
-## A potência precisa trabalhar com a caixa
+## Por que a potência precisa de uma caixa apropriada?
 
-Depois do pré, o estágio de potência fornece tensão e corrente ao alto-falante. Perto dos limites, pode acrescentar distorção, compressão e mudanças ligadas à carga. Se a carga exigir mais do que o projeto admite, pode haver atuação de proteção ou dano. [R2](#r2)
+Uma saída de sinal pode descrever eletricamente a música e ainda assim não ter condições de mover um alto-falante. A potência precisa fornecer tensão e corrente suficientes à ligação: não basta entregar a mesma forma de onda a uma entrada que quase não exige energia.
 
-Os watts descrevem potência sob condições: carga, distorção e método de medição precisam acompanhar o número. Eles não dizem sozinhos quanto volume você ouvirá na sala. O alto-falante, o gabinete e a posição de escuta entram nessa experiência, tema do [próximo artigo](../BTS-A08/article.md).
+O alto-falante conectado é chamado de **carga**. Suas características elétricas influenciam a corrente que o amplificador precisa fornecer. Se a exigência passar do que o projeto admite, o equipamento pode limitar a saída, acionar uma proteção ou sofrer dano. Perto de seus limites, a própria potência também pode acrescentar distorção e compressão. [R2](#r2)
 
-Num combo, pré, potência e alto-falante compartilham o equipamento. Num cabeçote, a caixa é externa. Nos dois casos, a amplificação precisa de uma carga apropriada. Uma saída marcada speaker não é uma saída comum de linha. [R1](#r1)
+É por isso que a saída marcada *speaker* tem outro papel que uma saída de linha. Ela se destina à carga adequada, nas condições indicadas pelo fabricante. Num **combo**, amplificação e alto-falante já ficam no mesmo conjunto. Num **cabeçote**, a caixa é externa, mas a exigência de compatibilidade continua. [R1](#r1)
 
-Amplificadores valvulados frequentemente precisam manter uma carga conectada mesmo ao usar uma saída de captura. Alguns projetos permitem operação silenciosa de outra forma, mas isso deve estar previsto no manual. Não é algo a descobrir desconectando a caixa com o equipamento em uso. Preserve o terra de proteção e não abra o amplificador para investigar o circuito. [R4](#r4)
+Os watts informam potência sob condições de medição. Para interpretá-los, é preciso conhecer a carga usada e o nível de distorção admitido. O número não conta sozinho quanto volume você ouvirá: o alto-falante, o gabinete e o ambiente também participam, como veremos em [BTS-A08](../BTS-A08/article.md).
 
-## Válvula, transistor e o que esses nomes revelam
+Amplificadores valvulados frequentemente precisam manter uma carga ligada mesmo quando você usa outra saída para gravar. Operação silenciosa só deve ser feita da maneira prevista no manual. Não retire a caixa durante o uso para experimentar. Preserve o terra de proteção e não abra o equipamento para investigar seu funcionamento. [R4](#r4)
 
-Válvulas e transistores podem controlar a amplificação. Eles participam do comportamento, mas uma dessas palavras na ficha técnica não conta tudo sobre o timbre. Alimentação, realimentação, carga e organização dos estágios também importam.
+## O que válvulas e transistores contam sobre o som
 
-Classe A, AB e D descrevem aspectos da operação da potência. A letra D indica uma classe com estágio de saída chaveado; não significa que o som tenha sido necessariamente convertido em números. Há classe D com entrada e controle analógicos. Essas classes também não formam uma escala de qualidade sonora. [R3](#r3)
+Válvulas e transistores são dispositivos que podem controlar a amplificação. Suas características participam da resposta, mas o som não vem de uma peça isolada. A alimentação, as ligações entre estágios e a carga também influenciam o resultado.
 
-Guitarra e baixo podem pedir respostas diferentes, e os projetos variam. Não é obrigatório que todo amplificador de guitarra distorça, nem que um de baixo permaneça perfeitamente linear. Para entender um aparelho, vale ouvir e identificar como seus controles alteram a execução, sem esperar que uma única especificação explique toda a resposta.
+Por isso, “valvulado” e “transistorizado” não dizem sozinhos quanto o aparelho vai distorcer, como reagirá à palheta ou de que timbre você vai gostar. Um projeto de guitarra pode procurar bastante distorção; outro, bastante margem para tocar limpo. Amplificadores de baixo também variam entre essas propostas.
+
+Classe A, AB e D são outra classificação, ligada à operação da potência. Não são nomes de timbre nem degraus de qualidade. Em especial, o D não quer dizer que o áudio tenha sido convertido em números digitais. [R3](#r3)
 
 ## Para quem quer ir mais fundo
 
-Para uma senoide aplicada a uma resistência ideal, a potência média é `P = VRMS²/R`. Com 20 V RMS em 8 Ω, são 50 W e 2,5 A RMS.
+As classes dizem respeito à maneira como os dispositivos de saída conduzem corrente. Numa classe A, o dispositivo considerado conduz ao longo de todo o ciclo do sinal. Em configurações classe AB, cada dispositivo de saída conduz por mais de meio ciclo, compartilhando o trabalho com outro. São diferenças de operação que afetam, entre outras coisas, a eficiência.
 
-Mantendo idealmente a mesma tensão em 4 Ω, seriam 100 W e 5 A. Um amplificador real pode não conseguir sustentar essa condição: alimentação, dispositivos, dissipação e proteções impõem limites. O alto-falante real também não se comporta como uma resistência constante.
+Na classe D, a saída trabalha por chaveamento: os dispositivos alternam entre estados de condução, e a reprodução recupera o sinal desejado a partir dessa operação. O controle pode ser analógico. O chaveamento não é, por si só, uma conversão da música em valores digitais. [R3](#r3)
 
-A conta mostra por que mudar a carga muda a exigência sobre a potência. Ela não autoriza concluir que qualquer amplificador dobrará os watts quando a impedância nominal cair pela metade.
+Para enxergar a exigência da carga numa conta simples, considere uma senoide aplicada a uma resistência ideal. A potência média é `P = VRMS²/R`. Com 20 V RMS em 8 Ω, são 50 W, com corrente de 2,5 A RMS.
+
+Se fosse possível manter os mesmos 20 V RMS em 4 Ω, a corrente subiria para 5 A e a potência para 100 W. O amplificador real pode não sustentar isso: há limites de alimentação, corrente e aquecimento. Além disso, um alto-falante não é uma resistência constante.
+
+A conta explica por que reduzir a impedância da carga pode exigir mais da potência. Não garante que qualquer amplificador dobre os watts quando a impedância nominal cai pela metade.
 
 ## Próximos conteúdos
 

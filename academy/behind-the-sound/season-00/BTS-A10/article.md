@@ -2,36 +2,36 @@
 
 > Por que hiss, zumbido e apito exigem explicações e ações diferentes?
 
-<!-- BTS-A10; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A10; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-A banda para, mas o sistema continua fazendo som. Pode ser um sopro discreto, um zumbido que muda quando você vira a guitarra ou um apito que cresce até alguém baixar o volume. O ouvido já oferece uma pista: esses sons não costumam ter a mesma origem.
+A banda para, mas o sistema continua fazendo som. Há um sopro constante. Em outro ensaio, é um zumbido que muda quando você vira a guitarra. E há o apito que cresce quando o microfone se aproxima da caixa.
 
-## O sopro que o ganho revela
+Chamar tudo de ruído faz sentido numa conversa. Para descobrir o que está acontecendo, porém, essas diferenças são úteis: cada som pode apontar para um caminho de investigação.
 
-Ligue um drive com bastante ganho e escute o intervalo entre as notas. O sopro que antes passava despercebido pode ficar evidente. Parte dele já estava no sinal e foi amplificada; parte pode ter sido acrescentada pelos próprios circuitos.
+## O sopro aparece quando a nota desaparece
 
-Resistores produzem ruído térmico, e os componentes ativos também contribuem com ruído. A impedância da fonte e a faixa de frequências considerada afetam o resultado. Portanto, o último aparelho da cadeia não é necessariamente o culpado pelo sopro que sai da caixa. [R1](#r1)
+Com bastante ganho num drive, um sopro discreto pode ficar evidente. Parte dele pode ter chegado junto com a guitarra; parte pode ter sido acrescentada pelo circuito. O amplificador recebe o conjunto. Por isso, o último aparelho da cadeia não é necessariamente onde o problema começou. [R1](#r1)
 
-A **relação sinal-ruído**, ou SNR, compara o sinal a esse ruído em condições definidas. Se você aumenta o volume depois que os dois já estão juntos, ambos crescem. A relação entre eles não melhora só porque tudo ficou mais alto. Para comparar valores de fabricantes, confira a referência, a largura de banda e a ponderação usadas na medida. [R2](#r2)
+Durante uma nota forte, o sopro pode passar despercebido. Quando a nota vai diminuindo, ele começa a aparecer. A diferença entre o nível da música e o do ruído é justamente o que a **relação sinal-ruído**, ou SNR, procura expressar em condições de medição definidas. [R2](#r2)
 
-Um gate pode fechar a passagem durante as pausas. Isso deixa o silêncio mais limpo, mas o ruído pode continuar audível durante as notas. A causa que o produz permanece.
+Aumentar o volume depois que música e sopro já estão juntos aumenta os dois. Não cria uma separação melhor entre eles. Um gate pode atenuar a passagem durante as pausas, quando o sinal cai abaixo de um limiar, mas não retira seletivamente o ruído que acompanha as notas. Ele pode tornar o intervalo silencioso sem resolver a causa do sopro.
 
-## Quando aparece um zumbido
+## O zumbido muda quando você se vira
 
-Experimente lembrar de uma guitarra que fica mais silenciosa quando você muda de posição no palco. Esse comportamento sugere que a captação de interferência no instrumento ou perto dele merece investigação. Não prova, sozinho, qual componente está envolvido.
+Se a guitarra fica mais silenciosa em certa posição, existe uma pista de que o instrumento ou sua ligação está recebendo interferência do ambiente. A proximidade e a orientação em relação a outros equipamentos podem mudar essa captação.
 
-Campos elétricos e magnéticos e sinais de radiofrequência podem entrar no áudio por mecanismos diferentes. Blindagem e a disposição dos condutores ajudam em determinadas condições; não existe uma blindagem comum que resolva todo tipo de interferência. [R3](#r3)
+Campos elétricos, magnéticos e sinais de radiofrequência podem interferir no circuito por mecanismos diferentes. A blindagem e a disposição dos condutores ajudam em determinadas condições, mas não bloqueiam toda forma de interferência com a mesma eficácia. Mudar de posição e ouvir a diferença ajuda a localizar uma relação; ainda não identifica sozinho um componente defeituoso. [R3](#r3)
 
-O zumbido também pode surgir quando dois aparelhos passam a ser interligados. Havendo diferentes caminhos de referência elétrica, correntes podem circular por trajetos que perturbam o áudio. É uma das situações associadas a **loops de terra**, mas nem todo hum vem daí. Alimentação, indução e outros problemas podem produzir sintomas semelhantes.
+Outro caso: o sistema estava silencioso e começou a zumbir quando dois aparelhos foram interligados. Cada aparelho usa pontos de referência para medir suas tensões. A ligação de áudio pode unir referências dos dois aparelhos; outras conexões podem criar mais um caminho entre eles. Uma corrente que circule por esses caminhos pode introduzir uma variação indesejada no áudio. É um dos problemas associados aos **loops de terra**. [R3](#r3)
 
-Se o problema começou ao acrescentar um pedal, observe o que mudou junto: a fonte, os cabos, o ganho e as ligações entre os aparelhos. Faça uma alteração por vez, com a escuta em nível reduzido e usando as conexões normais do equipamento. Não abra aparelhos nem desconecte a carga do amplificador para procurar silêncio.
+Mas a existência de hum não prova que seja isso. Alimentação, indução e outras causas podem produzir sons parecidos. Se o zumbido começou ao acrescentar um pedal, observe também sua fonte, seus cabos e a mudança de ganho. Trocar várias coisas ao mesmo tempo pode até silenciar o sistema, mas deixa difícil saber qual delas fez diferença.
 
-Um comando **ground lift** de um dispositivo apropriado atua na interligação de áudio. Ele não autoriza retirar o terra de proteção da tomada. Essa proteção deve permanecer. [R3](#r3)
+Faça comparações com o nível de escuta reduzido, usando controles e conexões normais. Não abra equipamentos nem retire a carga do amplificador para testar. Um comando **ground lift** apropriado atua na ligação de áudio; não é autorização para eliminar o terra de proteção da tomada. [R3](#r3)
 
-## O apito que se alimenta sozinho
+## O apito que volta para o microfone
 
-O cantor aproxima o microfone da caixa, e uma frequência começa a crescer. O microfone está captando parte do som que o próprio sistema reproduz. Esse som volta a ser amplificado, sai novamente pela caixa e retorna à captação. Dependendo do ganho e da fase em uma frequência, o ciclo pode sustentar a oscilação e fazê-la crescer até os limites do sistema. É a **realimentação acústica**, conhecida como microfonia. [R4](#r4)
+O microfone não capta apenas a voz: também pode receber parte do som da caixa que reproduz aquela voz. Esse som vira sinal elétrico, é amplificado e sai outra vez pela caixa. Se, em alguma frequência, cada volta reforçar suficientemente a anterior, um som pequeno pode crescer até virar o apito que domina a sala. Essa **realimentação acústica** é a microfonia. [R4](#r4)
 
 ```mermaid
 flowchart TD
@@ -42,17 +42,23 @@ flowchart TD
     linkStyle 0,1 stroke:#FF5A00,stroke-width:2px;
 ```
 
-O último bloco mostra uma nova passagem pelo mesmo microfone. A repetição desse percurso, e não a presença de outro aparelho, fecha o ciclo.
+**Esquema conceitual:** o último bloco é a nova captação pelo mesmo microfone. O percurso pode se repetir; não há um segundo microfone no fim da ligação. O desenho mostra uma volta para facilitar a leitura.
 
-A frequência do apito depende do conjunto: microfone, caixa, posição e ambiente. Reduzir o ganho do caminho envolvido e mudar a posição da captação são ações diferentes de investigar uma fonte ruidosa. É por isso que tratar todo som indesejado como um único defeito costuma dar pouco resultado.
+A posição do microfone, a direção da caixa, a sala e o ganho do caminho influenciam quais frequências podem crescer. Reduzir o ganho envolvido e mudar esse encontro acústico são ações ligadas ao mecanismo do apito. Uma fonte de pedal ruidosa exige outra investigação, mesmo que ambos os problemas incomodem no mesmo show.
 
-A guitarra também pode participar de um ciclo acústico: o som da caixa volta a excitar suas cordas ou outras partes do instrumento. Um guitarrista pode usar isso para sustentar uma nota. O mesmo mecanismo pode se tornar difícil de controlar em outro volume ou posição. E um apito pode ainda ter origem numa oscilação eletrônica, sem esse retorno pelo ar.
+Na guitarra, o som da caixa pode fazer as cordas vibrarem novamente. Essa vibração volta ao captador e ao amplificador, fechando outro ciclo acústico. É o feedback que um guitarrista pode usar para sustentar uma nota. A mesma ligação pode ficar difícil de controlar com outra posição ou volume.
+
+Nem todo apito vem do ar voltando à captação: circuitos também podem oscilar eletronicamente. O som oferece pistas, mas ouvir uma frequência contínua não basta para declarar que um microfone está com defeito.
 
 ## Para quem quer ir mais fundo
 
-Suponha 1 V RMS de sinal e 1 mV RMS de ruído, medidos na mesma banda. A relação sinal-ruído é `20 log10(1/0,001) = 60 dB`. Multiplicar ambos por dez mantém os mesmos 60 dB, desde que nenhum novo ruído ou limite entre no cálculo.
+Mesmo sem interferência externa, componentes acrescentam ruído. Resistores têm ruído térmico, relacionado à agitação das cargas; dispositivos ativos acrescentam outras contribuições. A impedância da fonte e a faixa de frequências considerada mudam o ruído observado. [R1](#r1)
 
-É um exemplo calculado, não uma medida de equipamento. Ele ajuda a explicar por que aumentar o ganho depois da captura pode deixar o sopro mais evidente sem melhorar a separação entre música e ruído.
+Na medida de SNR, é preciso informar o sinal de referência, a largura de banda e a ponderação. A largura de banda determina quais frequências entram na medida; a ponderação atribui pesos diferentes a elas. Sem conhecer essas condições, comparar apenas o número em decibels pode levar a uma conclusão errada. [R2](#r2)
+
+Num exemplo calculado, 1 V RMS de sinal e 1 mV RMS de ruído, medidos na mesma banda, dão `20 log10(1/0,001) = 60 dB`. Multiplicar ambos por dez mantém 60 dB, desde que nenhum novo ruído ou limite seja acrescentado. A conta mostra por que elevar tudo depois não melhora essa relação.
+
+Na microfonia, não basta haver retorno acústico: o ganho e a relação de fase ao completar a volta precisam permitir o reforço numa frequência. A fase descreve como as oscilações se encontram. Dependendo desse encontro, elas podem se reforçar ou se reduzir, como no aprofundamento de [BTS-A02](../BTS-A02/article.md). O conjunto favorece algumas frequências mais que outras; não há um único apito obrigatório para todo sistema. [R4](#r4)
 
 ## Próximos conteúdos
 

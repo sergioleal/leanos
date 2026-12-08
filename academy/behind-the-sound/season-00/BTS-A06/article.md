@@ -2,12 +2,12 @@
 
 > O que muda quando um efeito recebe o instrumento limpo ou o resultado de outro efeito?
 
-<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
-estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
+revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-Toque uma frase curta com overdrive e delay. As repetições carregam a distorção da nota original. Agora imagine inverter os dois: o overdrive recebe a nota atual junto com os ecos que ainda estão soando. Se essa soma o levar a outra região de saturação, as repetições passam a participar da própria distorção.
+Toque uma nota com overdrive e delay, deixando espaço para ouvir as repetições. Com o drive antes, o delay recebe o som já distorcido e o repete. Invertendo a ordem, quem recebe as repetições é o drive. Agora os ecos que ainda estão soando entram junto com a próxima nota na distorção.
 
-São os mesmos efeitos, mas cada um recebe outro sinal. Essa é a razão para a ordem poder mudar o timbre, a dinâmica e a sensação ao tocar. [R1](#r1)
+A mudança está no que chega a cada entrada. O pedal não sabe que uma parte veio da execução atual e outra é uma repetição: trabalha com a soma que recebeu. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -21,41 +21,47 @@ flowchart TD
     linkStyle default stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** os desenhos comparam dois percursos alternativos. Não mostram uma ligação simultânea nem estabelecem qual deve soar melhor.
+**Esquema conceitual:** são duas maneiras alternativas de ligar os mesmos efeitos. A comparação não pressupõe que uma delas seja melhor para toda música.
 
-## O som que chega ao próximo pedal
+## Distorcer uma repetição ou repetir uma distorção?
 
-Um equalizador antes de um drive pode diminuir graves antes que eles provoquem saturação. Depois do drive, o filtro recebe também as componentes que a distorção já gerou. Mesmo que os ajustes pareçam semelhantes, ele está trabalhando sobre outro material. [R2](#r2)
+Com o delay depois do drive, as repetições partem do som que já foi transformado. Se o delay não acrescentar sua própria distorção, os ecos podem diminuir de volume conservando bastante daquele caráter inicial.
 
-O mesmo raciocínio ajuda com a dinâmica. Um compressor antes do drive pode mudar os ataques que chegam até ele. Depois, reage ao som já distorcido. Um gate antes do delay e outro depois dele também têm tarefas diferentes: no segundo caso, as caudas das repetições entram naquilo que o gate pode atenuar.
+Com o delay antes, cada repetição volta a entrar no drive. As mais fracas podem distorcer menos; uma repetição somada a uma nota nova pode levar o estágio a distorcer mais. As notas passam a influenciar umas às outras na entrada do efeito. Dependendo do ajuste, você pode gostar dessa mistura ou sentir falta de separação entre os ecos.
 
-Não se trata de prometer um resultado fixo para qualquer regulagem. O nível, o limiar e os tempos de resposta determinam quanto esses comportamentos vão aparecer. Se as etapas estiverem longe da saturação, algumas diferenças podem ser bem menores do que a descrição dos efeitos sugere.
+O resultado não é obrigatório em qualquer regulagem. Se o drive quase não estiver distorcendo, ou se as repetições estiverem muito baixas, a diferença pode ser pequena. O exemplo explica por que a ordem pode importar, sem prometer um som fixo para cada posição.
 
-Também há diferenças dentro de uma mesma família. Tremolo modifica o nível; chorus e flanger podem combinar caminhos com atrasos variáveis; phaser trabalha com relações de fase. O delay cria repetições, enquanto o reverb constrói uma resposta de reflexões ou de espaço. Chamar tudo de “modulação” ou “ambiência” ajuda a conversar sobre pedais, mas não torna seus mecanismos iguais. [R1](#r1) [R3](#r3)
+## A ordem também muda a dinâmica
 
-## Quando os caminhos se separam
+Um equalizador antes do drive pode reduzir os graves que entram na distorção. Depois dele, o equalizador encontra um sinal já transformado, incluindo as novas frequências produzidas pelo recorte. Reduzir agudos nesse ponto muda o resultado da distorção, sem mudar o sinal que entrou no drive. [R2](#r2)
 
-Em série, uma saída alimenta a próxima entrada. Em paralelo, o sinal segue por ramos que serão combinados. Nesse encontro, nível, polaridade e atraso relativo passam a importar.
+O **compressor** ajusta o ganho em resposta ao nível que recebe. Antes de um drive, pode reduzir a diferença entre palhetadas fortes e fracas, mudando como elas provocam a distorção. Depois, reage ao som que já saiu do drive. Seus ajustes de nível e de tempo determinam quanto ele atua.
 
-Se dois ramos mantêm a mesma parte direta, sua soma pode elevar o nível. Se chegam com diferenças de tempo e fase, podem reduzir certas frequências. É uma razão para o ajuste de mistura — e, em alguns roteamentos, a opção “100% efeito” — fazer diferença.
+Um **gate** atenua o sinal quando ele fica abaixo de um limiar. Depois do delay, as repetições que vão enfraquecendo podem cruzar esse limiar e ser cortadas. Antes dele, o gate pode fechar a entrada enquanto o delay ainda reproduz o que recebeu antes. A diferença aparece justamente na duração das caudas.
 
-O [loop do amplificador](../BTS-A01/article.md#figura-2--exemplo-de-loop-em-série) oferece outro ponto de entrada na cadeia. Num arranjo comum, ele fica entre pré e potência. Um delay ali recebe o resultado do pré; na entrada do amplificador, suas repetições ainda passarão por esse pré. [R4](#r4)
+Efeitos como chorus, flanger e phaser também mudam o sinal entregue à próxima entrada. Ouvir essa entrada como um som já modificado costuma ser mais útil que tentar decorar uma ordem obrigatória para todos os pedais. [R1](#r1) [R3](#r3)
 
-O loop pode operar em série ou paralelo, e seus níveis dependem do equipamento. A função dos conectores send e return deve ser conferida no manual, em vez de presumida pelo formato do plugue.
+## Nem todo caminho é uma fila de pedais
 
-## Nem toda mudança vem do efeito ligado
+Numa ligação **em série**, a saída de um efeito alimenta a entrada do seguinte, como nos desenhos. Num caminho **em paralelo**, o sinal se divide e os resultados voltam a ser somados. Por exemplo, um ramo pode manter a guitarra direta enquanto outro acrescenta apenas as repetições.
 
-Trocar a posição também pode mudar níveis e a carga vista pela guitarra. Se o primeiro pedal mantém um buffer no caminho, a ligação elétrica do captador com os cabos posteriores já é outra. Essa parte da diferença pode existir antes mesmo de ouvir o efeito, como explica [BTS-A03](../BTS-A03/article.md).
+A soma exige cuidado. Se os dois ramos também trouxerem o mesmo sinal direto, essa parte pode ficar mais alta. Se uma cópia chegar um pouco depois da outra, certas frequências podem se reforçar e outras se reduzir. Por isso o controle de mistura, ou a opção de saída somente com efeito, pode fazer parte da configuração de um sistema paralelo.
 
-Por isso, ao comparar ordens, interessa ouvir o que entrou em cada etapa. Uma sequência pode preservar melhor a clareza das repetições; outra pode fazer os ecos se misturarem à distorção. O objetivo musical é que dá sentido à escolha.
+O [loop do amplificador](../BTS-A01/article.md#figura-2--exemplo-de-loop-em-série) oferece outra posição: frequentemente entre pré e potência. Um delay ali recebe o som já transformado pelo pré. Na entrada do amplificador, recebe o instrumento antes do pré, e suas repetições ainda vão passar por ele. Essa é a mesma pergunta sobre ordem, agora incluindo uma parte do amplificador. [R4](#r4)
+
+Loops podem ser em série ou em paralelo. Antes de ligar, confira no manual a função do send e do return e os níveis aceitos. Um pedal que funciona bem na entrada de instrumento não é automaticamente compatível com qualquer loop.
 
 ## Para quem quer ir mais fundo
 
-Podemos mostrar a diferença com dois operadores ideais. `G(x) = 2x` dobra o valor; `C(x)` limita a saída ao intervalo de −1 a +1. Para uma entrada de 0,75, aplicar o ganho antes do limite produz `C(2 × 0,75) = 1`. Na ordem inversa, `2 × C(0,75) = 1,5`.
+Trocar pedais pode mudar mais que a posição dos efeitos. As entradas e saídas têm impedâncias, e um buffer que passa a ser o primeiro circuito pode mudar a interação entre o captador e os cabos. Mesmo com os efeitos desligados, essa diferença elétrica pode permanecer. É o caso discutido em [BTS-A03](../BTS-A03/article.md).
 
-A troca mudou a saída. Essa é uma demonstração de não comutatividade, não uma simulação de pedal específico.
+Uma conta simples permite isolar o efeito da ordem. Suponha uma operação `G(x) = 2x`, que dobra o valor recebido, e outra, `C(x)`, que limita a saída ao intervalo de −1 a +1. Começando com 0,75, dobrar e depois limitar dá `C(2 × 0,75) = 1`. Limitar e depois dobrar dá `2 × C(0,75) = 1,5`.
 
-Há casos em que a ordem não muda a resposta combinada: dois filtros ideais lineares e invariantes no tempo podem ser trocados sob condições apropriadas. Pedais reais também envolvem carregamento, ruído, saturação e parâmetros que variam. É preciso conhecer essas condições antes de transformar uma possibilidade matemática em regra para o pedalboard.
+As mesmas operações deram resultados diferentes porque foram trocadas de lugar. O nome matemático para isso é **não comutatividade**. Os valores são um exemplo ideal, não uma simulação de pedal.
+
+Há operações que permitem a troca sem alterar a resposta combinada. Dois filtros ideais lineares e invariantes no tempo podem ter essa propriedade sob condições apropriadas: escalar ou somar entradas não muda sua regra de resposta, e essa regra permanece a mesma ao longo do tempo. Pedais reais podem acrescentar saturação, ruído e interação entre entradas e saídas; por isso a propriedade matemática não garante que quaisquer dois pedais possam ser invertidos sem diferença.
+
+Os mecanismos dos efeitos também variam. Tremolo modifica o nível ao longo do tempo. Chorus e flanger podem misturar o sinal com versões de atraso variável. Phaser usa mudanças de fase para criar reforços e reduções na mistura. Reverb reúne uma resposta de reflexões ou de espaço, enquanto delay permite ouvir repetições. Esses nomes indicam comportamentos diferentes; não são todos uma única operação com controles diferentes. [R1](#r1) [R3](#r3)
 
 ## Próximos conteúdos
 

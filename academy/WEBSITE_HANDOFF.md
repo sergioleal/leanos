@@ -2,7 +2,7 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/).  
 **Atualização:** 2026-12-08. **Manutenção:** Academy.  
-**Entrega atual:** revisão de escrita dos 12 artigos; BTS-A01 v0.5 e BTS-A02–A12 v0.3. Fontes em branch de revisão; versões publicadas anteriores preservadas no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
+**Entrega atual:** nova revisão de compreensão dos 12 artigos; BTS-A01 v0.6 e BTS-A02–A12 v0.4. Fontes em branch de revisão; versões publicadas anteriores preservadas no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
 
 **Publicação direta autorizada:** Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 
@@ -44,13 +44,17 @@ Os links para catálogo e temporada devem apontar para índices públicos adequa
 
 ## Estado e autorizações
 
-Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.4 e A02–A12 v0.2, conforme os históricos individuais. A revisão de escrita entrega A01 v0.5 e A02–A12 v0.3. Ela está liberada para publicação direta, sem prévia nem nova aprovação. Não declarar deploy destas versões antes de verificá-lo.
+Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.5 e A02–A12 v0.3, conforme os históricos individuais. A nova revisão de compreensão entrega A01 v0.6 e A02–A12 v0.4. Ela está liberada para publicação direta, sem prévia nem nova aprovação. Não declarar deploy destas versões antes de verificá-lo.
 
 Preservar URLs, slugs e datas anteriores. O título, a pergunta central e a navegação continuam estáveis. Os títulos internos foram reduzidos e ajustados ao assunto; manter as âncoras de referências e as três figuras do mapa de A01. Se houver links externos para outras seções antigas, remapeá-los na integração.
 
-Não reintroduzir títulos, tabelas, analogias, conclusões ou listas de mitos das versões anteriores. A nova redação foi revista como prosa autoral: não resumi-la nem reorganizá-la num molde narrativo comum a todos os artigos. O aprofundamento permanece em Markdown comum e deve ser publicado integralmente. Não publicar os documentos operacionais da revisão no corpo dos artigos.
+Não reintroduzir títulos, tabelas, analogias, conclusões ou listas de mitos das versões anteriores. Não usar as fontes v0.5/v0.3 como texto vigente: sua redação foi rejeitada pelo usuário. Não comprimir as novas explicações nem substituí-las por definições, resumos ou conteúdo gerado novamente. A nova redação foi revista como prosa autoral: não resumi-la nem reorganizá-la num molde narrativo comum a todos os artigos. O aprofundamento permanece em Markdown comum e deve ser publicado integralmente. Não publicar os documentos operacionais da revisão no corpo dos artigos.
 
 Usar o gerador e o registro de publicações existentes. Atualizar esse registro somente no fluxo efetivo de publicação, preservando a distinção entre versão entregue e versão disponível em produção. As verificações da Academy são executadas em memória; nenhuma mudança de código do site faz parte desta entrega.
+
+## Integridade das fichas
+
+Na integração anterior, duas linhas de cada ficha perderam seus nomes de campo e começaram com o caractere de controle U+0001. Elas foram reparadas nesta revisão. Ao atualizar metadados e históricos, preservar a estrutura da tabela e conferir que nenhum documento contém caracteres de controle além de tabulação e quebras de linha. Esse cuidado não muda os textos públicos.
 
 ## Publicação e manutenção
 

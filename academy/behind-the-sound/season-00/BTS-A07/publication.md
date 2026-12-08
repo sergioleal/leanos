@@ -13,24 +13,26 @@
 | ID estável | BTS-A07 |
 | Título | Como funciona um amplificador de guitarra ou baixo? |
 | Pergunta central | O que fazem o pré-amplificador, a potência e os controles que você vê no painel? |
-| Versão entregue | 0.3 |
+| Versão entregue | 0.4 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
- 0.3, em 2026-12-08. |
+| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ |
- **v0.3 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ (autorização permanente do usuário; sem prévia). |
+| Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
 ## Resumo da revisão
 
-A regulagem durante o ensaio abre a distinção entre pré e potência. O megafone foi retirado; alimentação, controles, classes e carga são explicados pelo próprio amplificador, com a conta ideal separada.
+O pré é explicado pelo que faz à execução; a potência, pela energia e corrente que precisa entregar ao alto-falante. Carga, controles, classes e conta de potência ganham desenvolvimento, sem usar a ficha técnica como substituto da explicação.
+
+A revisão anterior continuava comprimindo conceitos e foi rejeitada pelo usuário. Esta versão desenvolve as explicações, em vez de usar redução de tamanho ou de títulos como critério de qualidade.
 
 ## Material e conferência
 
-Texto completo, 1 diagrama(s) Mermaid conceitual(is) e 4 entradas de referência. Revisados encadeamento, ritmo, frases e naturalidade; mecanismos e ressalvas técnicos conferidos. Equações e hipóteses continuam identificadas. Sem medições novas ou teste com leitores. Esta ficha é operacional e não integra a página pública.
+Texto completo, 1 diagrama(s) Mermaid e 4 entradas bibliográficas. Conferidos encadeamento, introdução de termos, exemplos, cálculos, condições e links. Sem teste real com leitores ou alegação de aprovação do usuário. Esta ficha é operacional e não integra o artigo.
 
-O histórico preserva versões já publicadas. Registrar a republicação da v0.3 somente depois de integrar e verificar o site; commit e push não equivalem a deploy.
+Registrar a republicação da v0.4 após integração e conferência no site. O histórico preserva as versões já publicadas; commit e push não equivalem a deploy.
 
 ## Histórico
 
@@ -42,3 +44,4 @@ O histórico preserva versões já publicadas. Registrar a republicação da v0.
 | 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A regulagem durante o ensaio abre a distinção entre pré e potência. O megafone foi retirado; alimentação, controles, classes e carga são explicados pelo próprio amplificador, com a conta ideal separada. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
+| 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: O pré é explicado pelo que faz à execução; a potência, pela energia e corrente que precisa entregar ao alto-falante. Carga, controles, classes e conta de potência ganham desenvolvimento, sem usar a ficha técnica como substituto da explicação. Publicação direta autorizada; deploy desta versão não registrado. |

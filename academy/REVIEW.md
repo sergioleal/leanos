@@ -150,3 +150,28 @@ Não houve teste com leitores músicos, parecer científico independente nem nov
 ## Entrega desta etapa
 
 Publicação direta autorizada permanentemente, sem prévia ou nova confirmação. As fontes e o handoff estão atualizados para integração. Deploy destas versões não foi executado nesta etapa: o escopo de escrita permanece em academy/, e o registro de produção pertence ao fluxo do site. Manter arquivos locais e sincronizar a branch com o remoto, conforme a preferência permanente do usuário.
+
+## Nova revisão de compreensão — correção da entrega rejeitada
+
+Em 2026-12-08, o usuário rejeitou a escrita da revisão anterior. O trecho de A02 sobre senoide, componentes, fundamental e harmônicos estava correto como resumo, mas pressupunha justamente o conhecimento que deveria construir. O problema foi tratado no conjunto dos 12 artigos, não só no parágrafo apontado.
+
+Base desta etapa: `c48b75a`, com Git inicialmente limpo. O site já havia publicado A01 v0.5 e A02–A12 v0.3, conforme o commit `a006aa4` e os históricos individuais. A nova entrega é A01 v0.6 e A02–A12 v0.4. Todas as alterações desta etapa permanecem em academy/.
+
+A01 ganhou o percurso da guitarra desligada ao som amplificado. A02 desenvolve a mistura de vibrações antes de nomear harmônicos; A03 liga corrente e capacitância ao efeito do cabo; A04 explica a posição dos controles e RMS; A05/A06 desenvolvem as transformações e a ordem dos efeitos. A07/A08 explicam potência, carga e reprodução. A09/A10 constroem captura, balanceamento e ruído; A11/A12 desenvolvem os tempos, a conversão e o processamento. A auditoria registra o salto e a ponte refeita em cada texto.
+
+AGENTS.md e EDITORIAL.md agora rejeitam expressamente parágrafos que empilham definições. O modelo passou a exigir a conferência das pontes entre ideias, inclusive nos aprofundamentos. O glossário foi revisto e recebeu fundamental e senoide, mas continua sendo consulta: o leitor não precisa sair do artigo para compreender sua explicação principal.
+
+As duas linhas de metadados novamente danificadas na integração anterior foram reparadas nas 12 fichas, preservando os históricos. O handoff registra a necessidade de conferir caracteres de controle e preservar o desenvolvimento das explicações na integração, sem pedir nova aprovação.
+
+## Verificações da nova revisão
+
+- 43 arquivos Markdown; 452 links e âncoras locais válidos na conferência anterior ao registro final. Exemplos em código e campos abertos do modelo não entram nessa contagem.
+- 12 títulos e perguntas preservados; 55 entradas bibliográficas comparadas integralmente à base, todas citadas. As consultas externas dirigidas estão em SCIENTIFIC_REVIEW.md.
+- 14 blocos Mermaid idênticos aos da base, analisados no parser real e verificados como acíclicos. Mantidas as três âncoras de figuras de A01 e a figura técnica de A03.
+- Gerador do site executado em memória até antes da etapa de gravação: 43 páginas, 13 da Academy, verificações internas aprovadas. Sem alterações de website/ ou escrita em out/.
+- 16 valores numéricos, o exemplo de ordem dos operadores e a sequência de 110/220/330/440 Hz conferidos com suas hipóteses. Nenhum exemplo virou uma medição.
+- 76 IDs, títulos e abordagens do catálogo preservados; plano original inalterado. Versões de artigo e ficha consistentes, sem marcadores de substituição ou caracteres de controle.
+
+A revisão do texto e a integridade técnica foram avaliadas separadamente. Não foram atribuídas novas notas de qualidade nem usados número de palavras, quantidade de títulos ou aprovação do build como prova de compreensão. Não houve teste com leitores, parecer independente ou aprovação do usuário desta nova redação.
+
+A publicação direta continua autorizada permanentemente. Fontes e handoff estão atualizados; o deploy destas versões não foi executado nesta etapa, cujo limite permanece em academy/. Os arquivos locais serão mantidos, com commit e push da branch atual.

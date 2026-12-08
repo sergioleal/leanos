@@ -34,6 +34,17 @@
 - Antes de concluir, reler cada frase como uma conversa com um músico. Reescrever o que soar estranho quando pronunciado. Essa leitura editorial não equivale a teste com leitores nem a gravação de leitura em voz alta.
 - Ao revisar, preservar mecanismos, condições, fontes e ressalvas. Naturalidade não autoriza trocar precisão por frases de efeito.
 
+## Compreensão antes de aprovação editorial — correção obrigatória
+
+- A revisão anterior foi rejeitada pelo usuário por continuar empilhando definições. Frases curtas, menos títulos, ausência de metáforas e português correto não demonstram que uma explicação seja compreensível.
+- Não supor que um músico saiba o que significam senoide, fundamental, componente, fase, impedância ou resposta ao impulso. Construir a ideia no texto antes de depender do termo.
+- Não passar de uma definição a outra sem mostrar a relação. Um nome técnico dá nome à explicação; não a substitui.
+- Quando uma relação for abstrata, desenvolvê-la com um exemplo simples do próprio fenômeno. Explicar o que acontece, por que muda o som e o que o exemplo permite concluir. Não impor essa sequência como molde de seções.
+- Conferir cada parágrafo: o leitor consegue dizer com palavras comuns o que aconteceu? Se a resposta só repete o termo técnico, falta explicação. Reescrever o trecho, não apenas buscar sinônimos.
+- Fazer uma segunda leitura do corpo inteiro, sem se apoiar em glossário, referências ou conhecimento de engenharia. Um link pode aprofundar; não deve esconder uma ponte necessária ao raciocínio.
+- Na entrega, mostrar mudanças concretas da explicação. Contagens de palavras, títulos, referências ou testes de links são verificações de integridade, não provas de boa escrita ou compreensão.
+- Não declarar validação com leitores ou aprovação do usuário que não ocorreu. Preservar a publicação direta já autorizada, sem criar nova etapa de confirmação.
+
 ## Escrita e precisão técnica
 
 - Escrever em português, com linguagem direta e exemplos familiares ao músico. Não pressupor informática ou áudio digital na Temporada 0.

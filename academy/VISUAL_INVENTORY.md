@@ -52,3 +52,7 @@ Isso não equivale a teste completo de teclado/leitor de tela ou de todos os art
 ## Revisão de escrita
 
 Os 14 diagramas atuais foram mantidos em Markdown e conferidos no parser e no gerador existentes, em memória. Não foi feita nova inspeção visual em navegador nesta etapa; a conferência de 1280/390 px acima se refere à versão anterior. A figura técnica de A03 conserva sua âncora publicada, mesmo com a retirada da figura da analogia.
+
+## Nova revisão de compreensão
+
+A01 v0.6 e A02–A12 v0.4 preservam integralmente os 14 blocos Mermaid da base `c48b75a`, com as mesmas âncoras de figuras. A prosa e as legendas foram desenvolvidas para não exigir que o leitor deduza o mecanismo do desenho sozinho. Os blocos foram analisados no parser real e o site gerado em memória, sem nova inspeção em navegador nem alteração de componentes. Nenhuma imagem foi acrescentada para disfarçar uma explicação incompleta.

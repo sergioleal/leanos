@@ -1,5 +1,8 @@
 # Auditoria editorial dos episódios existentes
 
+**Correção posterior:** a avaliação positiva da revisão de escrita anterior foi contestada pelo usuário e não deve ser usada como atestado de compreensão. A nova revisão, A01 v0.6 e A02–A12 v0.4, está documentada ao final. Ela corrige explicações ainda comprimidas; não atribui novas notas nem presume aprovação do usuário.
+
+
 **Leitura deste registro:** as notas e os trechos da auditoria didática abaixo descrevem A01 v0.4 e A02–A12 v0.2. A avaliação de escrita posterior, ao final, documenta a revisão de todos os textos para A01 v0.5 e A02–A12 v0.3. Notas anteriores não atestam a qualidade da redação atual.
 
 
@@ -149,3 +152,40 @@ Em A03, o trecho “Imagine uma bomba que faz a pressão subir e descer, ligada 
 Em A11, “Uma viagem pode incluir deslocamento e etapas intermediárias” deu lugar a “Dê alguns passos para longe do amplificador”. A distância já pertence ao fenômeno explicado, e a conta chega junto à experiência de escuta.
 
 Os mecanismos e limites foram conferidos junto às frases novas: ressonância e carga em A03; referências de tensão em A04; ordem condicionada em A06; potência e carga em A07/A08; balanceamento em A09; hipóteses de ruído em A10; pontos de medição em A11; representação, IR e monitoração em A12. A biblioteca de analogias e os briefings foram ajustados para não restaurar os atalhos retirados.
+
+## Correção da compreensão após rejeição do usuário — 2026-12-08
+
+Base: `c48b75a`, com A01 v0.5 e A02–A12 v0.3 já publicadas segundo os históricos. O usuário apontou que a prosa continuava difícil e rejeitou como exemplo o parágrafo sobre senoide, fundamental e harmônicos. A crítica se confirmou: a revisão anterior retirou estruturas artificiais, mas ainda tratou resumos de conceitos como explicações suficientes.
+
+A nova passagem percorreu os 12 artigos e seus aprofundamentos. Não usou redução de tamanho, contagem de títulos ou ausência de analogias como substituto da qualidade. Onde faltava uma ponte, a explicação cresceu. Onde um detalhe interrompia o assunto, foi deslocado e explicado no aprofundamento.
+
+| Artigo | Salto encontrado na versão anterior | Ponte refeita na nova versão |
+| --- | --- | --- |
+| BTS-A01 | O pré recebia e “preparava” o sinal; potência era descrita como função. | Guitarra desligada, sinal elétrico e energia da alimentação explicam a passagem até o alto-falante. As ações do pré e dos efeitos recebem consequências audíveis. |
+| BTS-A02 | Senoide, componentes, fundamental e harmônicos eram apresentados em sequência. | A nota de 110 Hz e as vibrações a 220/330/440 Hz constroem a ideia de mistura. Mudança dessa mistura e evolução do ataque explicam timbre; senoide e fase são desenvolvidas depois. |
+| BTS-A03 | Carregamento e baixa impedância eram usados antes de mostrar sua relação com o captador. | O texto liga variação de tensão, corrente e capacitância. Depois mostra como o buffer recebe e entrega o sinal, por que sua posição importa e qual cabo continua ligado ao captador. |
+| BTS-A04 | Headroom e RMS eram definidos em frases curtas. | A palhetada que chega ao limite explica a folga. A posição do volume explica o recorte. Pico e RMS são distinguidos pelo que medem e pelo efeito numa resistência ideal. |
+| BTS-A05 | Filtros, não linearidade e BBD eram resumidos como funções. | A mudança do ataque e do sinal dá contexto à distorção. Passa-altas e passa-baixas recebem sentido; bypass e BBD são explicados por seu funcionamento. |
+| BTS-A06 | Compressor, gate e tipos de modulação eram enumerados sem desenvolvimento suficiente. | A ação de compressor e gate vem antes da troca de ordem. A evolução das repetições desenvolve drive/delay; os mecanismos especializados ficam explicados no aprofundamento. |
+| BTS-A07 | Carga e classes de amplificação dependiam de conhecimento de eletrônica. | Potência é ligada ao que a saída precisa fornecer ao alto-falante. Controles e resposta à palheta precedem carga e cálculo; classes recebem explicação opcional. |
+| BTS-A08 | Gabinete, ressonância e sensibilidade se sucediam como propriedades. | Movimento do cone, frente/trás, reflexão e posição são ligados à escuta. A diferença entre suportar potência e produzir nível acústico é desenvolvida. |
+| BTS-A09 | Balanceamento começava com impedâncias equivalentes e recepção diferencial. | A interferência nos dois caminhos e a ação da diferença vêm primeiro. A simetria de impedâncias continua explícita; não se define balanceamento só por tensões opostas. |
+| BTS-A10 | Banda e ponderação surgiam como condições de especificação não explicadas. | A nota que desaparece diante do sopro dá contexto à SNR. A investigação de zumbido e o ciclo do apito têm mecanismos desenvolvidos; as condições da medida são explicadas. |
+| BTS-A11 | Resposta de filtros, RC e atraso de grupo ainda eram sínteses para quem já conhecia o tema. | Distância e milissegundos recebem contexto; RC é ligado à evolução da tensão, e fase, variáveis e derivada têm explicação junto da fórmula. |
+| BTS-A12 | Representação, quantização e IR eram definidas sem percurso suficiente. | O sinal é acompanhado da guitarra ao ADC, aos cálculos e ao DAC. 48 kHz e valores disponíveis dão sentido a amostra e quantização; IR e buffer recebem função, aplicação e limites. |
+
+### O trecho que motivou a correção
+
+Antes, o parágrafo começava com “Uma senoide ideal tem uma única frequência” e chegava a fundamental, harmônicos e timbre sem desenvolver a relação entre eles.
+
+Agora, o texto constrói a ideia antes de depender dos nomes:
+
+> Num exemplo simples, um lá de 110 Hz pode vir acompanhado de vibrações a 220 Hz, 330 Hz, 440 Hz e assim por diante. A primeira estabelece a base dessa sequência e é chamada de **fundamental**. As que repetem duas, três, quatro vezes sua frequência são os **harmônicos**. Em vez de ouvir cada uma como uma nota separada, normalmente reconhecemos o conjunto como o som daquela corda.
+
+O parágrafo seguinte liga a proporção dessas vibrações ao caráter da nota, com ponto de palhetada e captador. O ataque e a evolução do som recebem outra explicação. A senoide é apresentada no aprofundamento como um sinal simplificado de oscilação regular, não como algo que o músico já deveria conhecer.
+
+### Critério aplicado na segunda leitura
+
+Foi procurado, em cada corpo, o trecho que exigia uma conclusão que o texto ainda não permitia fazer. Foram revisadas também as passagens técnicas opcionais: não basta mover para o fim uma frase igualmente opaca. RMS recebeu diferença entre pico e efeito da tensão; a fórmula de atraso de grupo ganhou significado e variáveis; o modelo RC ganhou a ligação que está sendo calculada.
+
+Não houve teste real com leitores, gravação de leitura, validação independente nem nova aprovação do usuário. A avaliação acima documenta decisões editoriais observáveis. A aceitação anterior e as contagens do build não são evidência de aprendizagem. As diretrizes permanentes e o modelo foram corrigidos para que futuras revisões procurem esses saltos, em vez de apenas mudar o tom das frases.

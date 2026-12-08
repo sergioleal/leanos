@@ -5,6 +5,9 @@ Começar a explicar onde o assunto despertar curiosidade. Usar palavras comuns,
 experiências com equipamentos e termos técnicos úteis. Evitar anúncios, analogias
 trabalhosas, listas automáticas de mitos e conclusões genéricas.
 Reler o texto inteiro como conversa com um músico; reescrever frases que soem estranhas.
+Fazer outra leitura procurando saltos: cada ideia precisa estar compreendida antes
+de sustentar a seguinte. Não empilhar definições nem usar termos como explicação.
+Uma ponte necessária pode aumentar o texto; cortar palavras não é o objetivo.
 Não usar H4, details/summary ou ciclos Mermaid no parser atual. -->
 
 # [Título do catálogo]
@@ -19,7 +22,8 @@ Ficha e histórico: publication.md. Comentário fora do texto público. -->
 sequência fixa de experiência, modelo e aplicação. Diagramas entram onde ajudarem.]
 
 <!-- Se necessário, acrescentar “Para quem quer ir mais fundo”, com formalização,
-hipóteses, equações e detalhes especializados. Não repetir o corpo do artigo.
+hipóteses, equações e detalhes especializados. Explicar variáveis e relações,
+sem reduzir essa parte a um glossário. Não repetir o corpo do artigo.
 Encerrar quando a pergunta estiver respondida; não exigir uma conclusão separada. -->
 
 ## Próximos conteúdos
