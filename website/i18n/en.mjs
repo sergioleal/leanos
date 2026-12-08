@@ -12,8 +12,8 @@ export default {
     devbar: 'Draft · not published',
     skip: 'Skip to content',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
-    nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'LOPS chain', beyond: 'Beyond Audio', measure: 'Measurements', docs: 'Docs' },
-    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', trails: 'More tracks', privacy: 'No telemetry: data only on the card', license: 'Apache License 2.0',
+    nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'LOPS chain', beyond: 'Beyond Audio', academy: 'Academy', measure: 'Measurements', docs: 'Docs' },
+    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', academy: 'Inscenity Academy', beyond: 'Beyond Audio', trails: 'More tracks', privacy: 'No telemetry: data only on the card', license: 'Apache License 2.0',
     titleHome: 'InscenityOS: data streaming with minimum latency',
     descHome: 'inscenity is the project; InscenityOS is the system: an operating system for processing data streams with the lowest latency and in a deterministic way, with input and output and a chain of LOPS plugins in the middle. Measured today on USB audio on the Raspberry Pi 500.',
     scope: SCOPE,
@@ -38,6 +38,7 @@ export default {
       { ey: 'IO', h: 'Input and output over USB', p: 'xHCI and USB Audio Class: @BEST_MS@ round trip@BEST_IND@ {m}', href: '@/latencia/' },
       { ey: 'Chain', h: 'LOPS plugin chain', p: 'Plugins per stream block; NAM Full ~68 µs per 64-sample block {m}', href: '@/plugins/' },
       { ey: 'Example', h: 'Guitar rig', p: 'A chain of NAM and IR over USB audio, started straight at boot.', href: '@/musico/' } ] },
+    academy: { ey: 'Behind the Sound · Season 0', h: 'Inscenity Academy', p: 'Before digital: the path of sound, from instrument to loudspeaker, explained for players. First article: “O caminho do som: do instrumento ao alto-falante” (the path of sound, from instrument to loudspeaker). The other articles of the season are in preparation. Articles are in Portuguese (pt-BR).', cta: 'See Season 0', cta2: 'Read the first article' },
     beyond: { h: 'Beyond Audio', p: 'Professional audio is the first domain of Inscenity OS, not the limit: the principle is the lowest sustainable latency for each workload.', cta: 'Read Beyond Audio' },
     open: { h: 'Open and free', p: 'Code under the Apache License 2.0, on GitHub. Bring your own NAM models and IRs: the project ships none.', cta: 'Open the repository' },
     next: { h: 'What comes next', items: [

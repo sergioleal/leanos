@@ -24,6 +24,7 @@ const GH = 'https://github.com/sergioleal/leanos';
 const ORIGIN = 'https://inscenity.dev';
 const V = createHash('md5').update(readFileSync(join(SRC, 'style.css'))).digest('hex').slice(0, 8);
 const LANGS = { pt, en };
+const ACADEMY = 'academy/behind-the-sound/temporada-0/';
 const ORDER = ['musico', 'plugins', 'maker', 'integrador', 'estudante', 'privacidade', 'rust'];
 
 // Textos fixos do gerador, por idioma.
@@ -76,7 +77,7 @@ function shell(L, path, { title, desc, body, bar = true, ptOnly = false }) {
   const O = L.code === 'pt' ? en : pt;
   const r = (p) => rel(from, full(L, p));
   const otherHref = rel(from, full(O, ptOnly ? '' : path));
-  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
+  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${rel(from, full(pt, ACADEMY))}">${L.ui.nav.academy}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
   const script = `<script>try{var o='${O.code}',c='${L.code}',h=document.getElementById('langhint');
@@ -94,7 +95,7 @@ ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 ${body}
 </main>
 <footer><div class="wrap foot">
-  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a> · <a href="${r('trilhas/')}">${L.ui.trails}</a> · <a href="${r('privacidade/')}">${L.ui.privacy}</a></span>
+  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${rel(from, full(pt, ACADEMY))}">${L.ui.academy}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a> · <a href="${r('trilhas/')}">${L.ui.trails}</a> · <a href="${r('privacidade/')}">${L.ui.privacy}</a></span>
   <span><a href="${GH}"><code>github.com/sergioleal/leanos</code></a></span>
 </div></footer>
 ${script}
@@ -118,7 +119,9 @@ function homeSections(L, from) {
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
 `;
-  return spot + `<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
+  const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, ACADEMY + 'bts-a01/'));
+  return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a></p></section>
+<section class="hs"><h2 class="verb">${H.numbers.h}</h2>
 <div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
 <p class="note">${H.numbers.not}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p></section>
 <section class="hs"><h2 class="verb">${H.steps.h}</h2>
