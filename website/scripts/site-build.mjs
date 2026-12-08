@@ -1,24 +1,24 @@
-﻿// Gera o site inscenity.dev (v2; marca inscenity, o SO continua InscenityOS): PT na raiz, EN em /en/. Fonte: sitesrc/ + scripts/site-i18n/{pt,en}.mjs.
-// Uso:  SITE_ENV=dev node scripts/site-build.mjs   (padrao: dev; saida em out/site-dev/)
-//       SITE_ENV=prod node scripts/site-build.mjs  (saida em out/site-prod/; publicar so com ok explicito)
-// A pasta site/ e a producao antiga (congelada); este gerador nao a toca. Veja docs/SITE.md.
+﻿// Gera o site inscenity.dev (v2; marca inscenity, o SO continua InscenityOS): PT na raiz, EN em /en/. Fonte: website/src/ + website/i18n/{pt,en}.mjs.
+// Uso:  SITE_ENV=dev node website/scripts/site-build.mjs   (padrao: dev; saida em out/site-dev/)
+//       SITE_ENV=prod node website/scripts/site-build.mjs  (saida em out/site-prod/; publicar so com ok explicito)
+// A pasta website/legado/ e a producao antiga (congelada); este gerador nao a toca. Veja website/docs/SITE.md.
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pt from './site-i18n/pt.mjs';
-import en from './site-i18n/en.mjs';
-import casoPt from './site-i18n/caso-pt.mjs';
-import casoEn from './site-i18n/caso-en.mjs';
+import pt from '../i18n/pt.mjs';
+import en from '../i18n/en.mjs';
+import casoPt from '../i18n/caso-pt.mjs';
+import casoEn from '../i18n/caso-en.mjs';
 import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, rot as rotuloOf, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
 for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en']]) inject(o, c);
 
 const ENV = process.env.SITE_ENV === 'prod' ? 'prod' : 'dev';
-const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = join(ROOT, 'out', `site-${ENV}`);
-const SRC = join(ROOT, 'sitesrc');
+const SRC = join(ROOT, 'website', 'src');
 const GH = 'https://github.com/sergioleal/leanos';
 const ORIGIN = 'https://inscenity.dev';
 const V = createHash('md5').update(readFileSync(join(SRC, 'style.css'))).digest('hex').slice(0, 8);

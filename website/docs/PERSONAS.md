@@ -1,6 +1,6 @@
 # Personas do site leanos.dev
 
-Status: **v2 em dev** (https://dev.leanos-2ce.pages.dev), não publicado em produção. Ambientes e comandos: `docs/SITE.md`
+Status: **v2 em dev** (https://dev.leanos-2ce.pages.dev), não publicado em produção. Ambientes e comandos: `website/docs/SITE.md`
 (regra: sempre em dev; produção só com ok explícito). Regra de conteúdo: só afirmar o **medido**; vídeo e robótica não têm
 medição; o LeanOS não distribui modelos NAM nem IRs (`docs/RIG.md` §9).
 
@@ -42,7 +42,7 @@ outras interfaces; vídeo e robótica.
 - "Reportar um problema" é planejado (opt-in, texto exato à vista); hoje o caminho é uma issue no GitHub.
 
 ## Idiomas
-PT na raiz, EN em `/en/`, mesmo gerador, strings em `scripts/site-i18n/`. Seletor PT|EN com lembrança em `localStorage`; o site
+PT na raiz, EN em `/en/`, mesmo gerador, strings em `website/i18n/`. Seletor PT|EN com lembrança em `localStorage`; o site
 só sugere o idioma. hreflang pt-BR/en/x-default e sitemap com os dois (produção).
 
 ## Como medimos que fisgou

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const FILE = fileURLToPath(new URL('../docs/resultados_quantum.json', import.meta.url));
+const FILE = fileURLToPath(new URL('../../docs/resultados_quantum.json', import.meta.url));
 const J = JSON.parse(readFileSync(FILE, 'utf8'));
 const fail = (m) => { throw new Error(`site-quantum: ${m} (docs/resultados_quantum.json)`); };
 

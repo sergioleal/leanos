@@ -87,4 +87,4 @@ multi-arquitetura com `target remote :1234` e `file target/aarch64-unknown-none-
 | `scripts/` | Build, QEMU, geradores de DTB e de imagem de SD, cartão (`sd-*`), pacotes (`pkg-publish`) |
 | `lops/`, `plugins/`, `rigpkg/`, `nam/` | ABI de plugins, plugins (ganho, IR, NAM), pacote do rig e núcleo NAM (sem modelos no repo) |
 | `store/`, `updcore/`, `cloud/` | Utilitários do `/dados`, núcleo do `update` e Worker/site de pacotes |
-| `site/`, `sitesrc/`, `painel/` | Site, fontes do site e painel de sessões |
+| `website/`, `painel/` | Site (src, i18n, scripts, docs, legado) e painel de sessões |

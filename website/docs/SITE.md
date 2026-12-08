@@ -1,5 +1,20 @@
 # Site inscenity.dev (antes leanos.dev): fontes, ambientes e publicação
 
+## Onde fica tudo (pasta `website/`, desde 2026-12-08)
+```
+website/
+  src/        CSS, favicon, fontes, imagens (fonte do v2)
+  i18n/       pt.mjs, en.mjs, caso-pt.mjs, caso-en.mjs (todos os textos)
+  scripts/    site-build.mjs (gerador), site-quantum.mjs (le docs/resultados_quantum.json)
+  docs/       SITE.md (este), PERSONAS.md
+  legado/     producao antiga congelada (era site/)
+```
+Build: `SITE_ENV=prod node website/scripts/site-build.mjs` (saida em `out/site-prod/`, fora do git). Deploy:
+`npx --yes wrangler@4 pages deploy out/site-prod --project-name inscenity --branch main --commit-dirty=true` (aponta para `out/`, nao mudou).
+Ficam fora, por serem de outros donos: `docs/resultados_quantum.json` e `docs/TAXAS_CONSOLIDADO.md` (Lab/Player; o site so le),
+`lab/docs/QUANTUM_NUMEROS_SITE.md` (Lab), `cloud/` (Cloudflare: Workers, pkgsite, irsite) e o redirecionamento do projeto `leanos`.
+Os caminhos antigos citados nas linhas do historico abaixo (sitesrc/, scripts/site-i18n/) hoje sao website/src/ e website/i18n/.
+
 ## Rebrand para "inscenity" (pedido do usuário, 2026-12-05)
 Marca/site/dominio = **inscenity** (minusculas); **LeanOS continua o nome do kernel/SO** nos textos tecnicos. Mudou: wordmark do topo,
 sufixo do `<title>` (`— inscenity`), `og:site_name`, rodape, `ORIGIN` (sitemap, hreflang, robots) = `https://inscenity.dev`, chave do
@@ -23,10 +38,10 @@ Todo trabalho do site acontece no **ambiente dev**. A produção (`leanos.dev`) 
 num comando separado. Nada de publicar em produção por conta própria.
 
 ## Onde está cada coisa
-- `sitesrc/`: CSS e favicon (fonte do v2).
-- `scripts/site-i18n/pt.mjs` e `en.mjs`: todos os textos (PT na raiz, EN em `/en/`), mesma estrutura.
-- `scripts/site-build.mjs`: gerador. `SITE_ENV=dev|prod`; saída em `out/site-dev/` ou `out/site-prod/`.
-- `site/`: **produção antiga congelada** (visual A, herói "Feito do zero"). Só é substituída quando o usuário aprovar o v2.
+- `website/src/`: CSS e favicon (fonte do v2).
+- `website/i18n/pt.mjs` e `en.mjs`: todos os textos (PT na raiz, EN em `/en/`), mesma estrutura.
+- `website/scripts/site-build.mjs`: gerador. `SITE_ENV=dev|prod`; saída em `out/site-dev/` ou `out/site-prod/`.
+- `website/legado/`: **produção antiga congelada** (visual A, herói "Feito do zero"). Só é substituída quando o usuário aprovar o v2.
 
 ## Ambientes
 | | dev | prod |
@@ -38,14 +53,14 @@ num comando separado. Nada de publicar em produção por conta própria.
 ## Comandos (o `wrangler` só funciona numa aba do Terminal do app, já logada)
 ```powershell
 # gerar e prévia local (porta 8782)
-$env:SITE_ENV='dev'; node scripts/site-build.mjs; cd out/site-dev; python -m http.server 8782
+$env:SITE_ENV='dev'; node website/scripts/site-build.mjs; cd out/site-dev; python -m http.server 8782
 
 # publicar no DEV (seguro)
 # (sem projeto novo: e o preview de branch do proprio projeto inscenity; nao toca a producao)
 npx --yes wrangler@4 pages deploy out/site-dev --project-name inscenity --branch dev --commit-dirty=true
 
 # publicar em PRODUCAO (só com ok explícito do usuário)
-$env:SITE_ENV='prod'; node scripts/site-build.mjs
+$env:SITE_ENV='prod'; node website/scripts/site-build.mjs
 npx --yes wrangler@4 pages deploy out/site-prod --project-name inscenity --branch main --commit-dirty=true
 
 # 301 do dominio antigo (projeto leanos; so o _redirects, nada de regras da conta): out/site-leanos-redirect
@@ -84,7 +99,7 @@ etapas de construção nem "Release 1". As fases ficam só nos docs técnicos (`
 
 ## Estudo de caso
 `/estudo-de-caso/quantum/` (EN `/en/case-study/quantum/`): narrativa de engenharia com a PreSonus Quantum ES 2, gráficos de barras e
-contexto de terceiros. Textos em `scripts/site-i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
+contexto de terceiros. Textos em `website/i18n/caso-pt.mjs` e `caso-en.mjs`. Só números verificados na fonte: RMmedia
 (rmmedia.ru/threads/72423, página 22) e PiPedal (github.com/rerdavies/pipedal/discussions/329) foram conferidos; o macOS (Gearspace) não foi confirmado na fonte (403); DAWbench **conferido** (PDF https://dawbench.com/images/DAWbench%20LLP%20Database-January-2025.pdf, p. 15: 32=4,444; 64=5,147; 128=7,574; 256=12,494; 512=22,313, RTL calculado pelo utilitário; o PDF não informa taxa nem tem 16/48). macOS/Gearspace: só 32=6,583 e 64=7,917 (demais omitidos até haver fonte acessível). Sem medição própria no Windows. O comparativo tem 5 camadas (tabela por buffer, gráfico de linhas, conta 2N/48, o que mudaria, xrun).
 Fica sem ranking de sistemas nem manchete percentual.
 O caso é texto corrido em seções expansíveis (`<details>`, sem JS): só "Visão geral" e "Resultado por taxa" abrem por padrão; o resto (problema, setup, método, caminho, significado, limites/próximos passos, contexto de terceiros, como reproduzir) começa recolhido. Hipótese só rotulada e documentada; nada de "parte fixa" (o build falha). Os números da decomposição (guarda 0) vêm do bloco `decomposicao` do JSON (tokens `@DEC_*@`).
@@ -93,7 +108,7 @@ O caso é texto corrido em seções expansíveis (`<details>`, sem JS): só "Vis
 O numero de destaque da Quantum (home, portas, trilhas, /latencia/, titulo e descricao do caso, graficos) e o **menor `direto.p50` valido**
 de `docs/resultados_quantum.json` (gerado pelo Player a cada analise de pacote; schema 1: `medidas[]` com taxa_hz, n, guarda_us, cliques,
 direto/cadeia/acrescimo {p50,p99}, erros/underruns/perdas, estavel, status confirmado|indicio|invalido, pacote, commit, xhci, porta).
-`scripts/site-quantum.mjs` le o JSON, valida o schema e calcula o melhor valor, o melhor a 48 kHz e a tabela por taxa (guarda 125 e 0);
+`website/scripts/site-quantum.mjs` le o JSON, valida o schema e calcula o melhor valor, o melhor a 48 kHz e a tabela por taxa (guarda 125 e 0);
 os textos usam tokens `@BEST_MS@`, `@BEST_RATE@`, `@BEST_GUARD@`, `@BEST_IND@`, `@BEST_NOTE@`, `@RATES125@`, `@G0_LIST@`... (nunca o numero).
 **Regra do usuario (2026-12-04, "traga sempre como hipoteses"): dado medido e dado; toda leitura vira hipotese.** O site nao usa mais
 "indicio"/"confirmado" para o publico: mostra o campo `rotulo` de cada medida do JSON (f9f5167), com acentos e em EN pelo `rot()` de
@@ -102,7 +117,7 @@ em toda linha, rotulo completo no `title`). O `status` do JSON segue so como fil
 depois marcada "Hipotese:" (ex.: S2 economiza 1 microquadro no host = hipotese; dado = traco 252 -> 127 us, 23/36 pares).
 `site-build.mjs` **falha o build** se: o JSON nao bate com o schema; algum numero de destaque do HTML diverge do JSON; sobra um numero antigo de
 destaque (1,5 a 2 ms, 1,514...); sobra token sem resolver; ou o destaque nao e o menor valido.
-Gatilho: quando `docs/resultados_quantum.json` mudar num commit, rebuilda e publica em prod (`SITE_ENV=prod node scripts/site-build.mjs` + deploy `--branch main`) e avisa a gestora.
+Gatilho: quando `docs/resultados_quantum.json` mudar num commit, rebuilda e publica em prod (`SITE_ENV=prod node website/scripts/site-build.mjs` + deploy `--branch main`) e avisa a gestora.
 
 ## Afirmacao -> evidencia (revisao de 2026-12-04)
 
@@ -120,7 +135,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Tela do rig ~1,67 ms por desenho, degrau 1,1-1,2 ms; varredura acumulando ate 384 quadros (8 ms); 9,6-10,4 ms invalidos (#0166/#0167) | `docs/RIG.md` §13.10 (#0169), `docs/TAXAS_CONSOLIDADO.md` |
 | 96 kHz no kernel-rig 2,8-3,1 ms com picos e erros; 192 kHz em user space | `docs/TAXAS_CONSOLIDADO.md` (#0167), `docs/RIG.md` §13.11 (#0172/#0175) |
 | NAM Full ~68 us por bloco de 64, NAM Lite ~24, IR 4 mil taps ~10 | `docs/RIG.md` l.115 (conferido com `rig sim` no Pi) |
-| +0,9% de sobrecusto, 600 blocos bit a bit; NAM/IR aceitam blocos 16/32/64/128 | `docs/PLUGINS.md` P3, `docs/PERSONAS.md` l.30; `docs/RIG.md` l.173 |
+| +0,9% de sobrecusto, 600 blocos bit a bit; NAM/IR aceitam blocos 16/32/64/128 | `docs/PLUGINS.md` P3, `website/docs/PERSONAS.md` l.30; `docs/RIG.md` l.173 |
 | Laco de leitura 438 us com cache, 183.834 us sem | `PLAN.md` l.61 (commit 667e511, 2026-11-28, Pi real) |
 | 8 GB lidos do DTB; firmware entrega 16 bpp por padrao | `PLAN.md` l.21 e l.34 ("Licao do Pi real"; commit cd5ddd4, 2026-11-28) |
 | Driver de rede validado no Pi 500 | `docs/UPDATE.md` ("Teste na rede real"): pacote #0042, plano `rede` 14/14 |
@@ -129,7 +144,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Sem U-Boot/UEFI, nao derivado de Linux/BSD | `PLAN.md` l.4 |
 | `/autostart`, FAT32 + exFAT `/dados` | `docs/RIG.md` §8, `docs/STORE.md` |
 | Tempo de boot | **nao medido** (o site diz isso) |
-| Sem telemetria; o app `update` so baixa (GET do manifesto e dos arquivos assinados, `update selftest` no #0165) | `docs/UPDATE.md` ("Teste na rede real", #0165); `docs/PERSONAS.md` l.37 |
+| Sem telemetria; o app `update` so baixa (GET do manifesto e dos arquivos assinados, `update selftest` no #0165) | `docs/UPDATE.md` ("Teste na rede real", #0165); `website/docs/PERSONAS.md` l.37 |
 | Nada seu e enviado sem voce ligar: o report de status do update e opt-in, **desligado por padrao** (so com `report=on`) | `docs/UPDATE.md` l.106, l.124 (o app ainda nao envia nada) e l.181; **regra de projeto + estado do codigo documentado, sem teste de envio** |
 | A nuvem atualiza so o sistema, nunca dados | `docs/UPDATE.md` "Regra: a nuvem atualiza SO o sistema" (lista de permissao em `pkg_publish.py` e `updcore::sistema`); o apply real em `/dados/update` e so staging |
 
@@ -152,7 +167,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | #0210 (Lab, f6ee59b): so 48/96 kHz (F07-F11, F15, F16, F17; 44,1 e 88,2 fora do escopo, nao publicados); custo por IR rig sim b6 media 1,3-1,6 us, p50 0,2, p99,9 18,4-19,4, pior ate 21,9 (F17 1000 ms, 18%); round trip no laco 55/56 integros, D0 p50 1750/1749 us, delta S1 0 a +125, S2 -62 a +1; antes 8/104 e 2/60; H-out e troca de cadeia = hipoteses que nao se separam; F02 (44,1 kHz) fora | TAXAS_CONSOLIDADO.md "#0210"; JSON irf_0210 |
 | #0212 (Lab, 68d1c8a): so 48/96/192 kHz; F18 (192 kHz, 7067 ms) so rig sim b6 media 18,6 us, p50 0,2, p99,9 68,3, pior 93,3 (75%), 217 blocos >50%, 0 >100%, 11-14x as IRs curtas, ajuste linear previa 4,2; sem round trip; repeticao IRs 48/96 kHz: custo igual (ate 0,1 us), 55/56 nos dois, D0 p50 1750, 1 passo integro isolado com p50 6000 us (F09 S1 c0); NAO publicado: relogio do Pi (nota interna), H-balao (nao decidido), vigia, excursoes de aquecimento | TAXAS_CONSOLIDADO.md "#0212"; JSON irf_0212 |
 | #0213 (Lab, 764cb74): so 48 kHz; F18 cortada 1000/2000/4000/7067 ms media 2,5/3,4/8,7/18,0 us (H-len e H-cache nao decididas; F17 vs F18-1000 mesmos taps diferem 0,8 us); D3/D8 por bloco 6/12/24/48 (D8 p99,9 553/847/905/1026 us; outlier 46134 us em D8b24 como medido); round trip S1 D0 1750/1812/2125/2562, D3 2062/2250/2312/2938, D8 2565/2621/2749/3190 us, D0b48-D0b6 750 us, D8 com carga integro so em b24/b48; NAO publicado: H6/aquecimento, H7 (teto 512 us), H9 (grep do Pi), relogio do Pi, 44,1/88,2 kHz | TAXAS_CONSOLIDADO.md "#0213"; JSON blocos_0213 |
-| Secao "Caminhos fisicos do audio" (pedido do usuario via gestora, texto dele sem reescrever; EN = traducao fiel): em /latencia/#caminhos e /en/latencia/#paths, antes de "Do inicio ao estado atual"; introducao, figura (arte do usuario), 4 subtitulos e "A abordagem do Inscenity OS"; imagens em sitesrc/img/ (webp, ~270 KB cada), copiadas para /img/; so valores nominais (480 Mb/s, 125 us, 6/12/24 amostras), nenhuma medida | sitesrc/img/*.webp; fx() troca src="@@/..." por caminho relativo |
+| Secao "Caminhos fisicos do audio" (pedido do usuario via gestora, texto dele sem reescrever; EN = traducao fiel): em /latencia/#caminhos e /en/latencia/#paths, antes de "Do inicio ao estado atual"; introducao, figura (arte do usuario), 4 subtitulos e "A abordagem do Inscenity OS"; imagens em website/src/img/ (webp, ~270 KB cada), copiadas para /img/; so valores nominais (480 Mb/s, 125 us, 6/12/24 amostras), nenhuma medida | website/src/img/*.webp; fx() troca src="@@/..." por caminho relativo |
 | Pagina "Inscenity OS - Beyond Audio" (pedido do usuario via gestora, texto dele sem reescrever; EN = traducao fiel; "Latency First" e "Beyond Audio" em ingles nos dois): /beyond-audio/ e /en/beyond-audio/; link no rodape de todas as paginas e chamada na home antes de "Aberto e gratuito"; texto de visao/aplicacoes, nenhuma medida, sem afirmar desempenho | pages["beyond-audio"] em pt.mjs/en.mjs; home.beyond; ui.beyond |
 | Beyond Audio expandida (pedido do usuario via gestora, 09:27): texto dele mantido como nucleo; tabela de visao geral das 13 areas (estado "visao / a validar"); por area bloco (a) exigencia de tempo real, (b) por que o Inscenity OS e relevante (hipotese de aplicacao), (c) o que validar (certificacao em medicina, automotivo, energia); secao com so os numeros ja publicados em /latencia/ (destaque do JSON, 3 a 6 us, ~68 us, 2x30 min) com hipotese de leitura; "O que o Inscenity OS nao promete"; "Como colaborar" (repositorio GitHub). Sem medida nova, sem desempenho/seguranca para areas nao medidas | pages["beyond-audio"] em pt.mjs/en.mjs |
 | #0216 (Lab, f46e0ce): so 48 kHz; F18 cortada 1000/1500/2000/3000/4000/7067 ms media 2,4/3,0/3,7/5,0/8,5/17,4 us, duas faixas 6,4-7,5 e 15,5-18,7 ns/particao (H-len nao decidida, H-cache em parte, localizacao nao sustentada); D8 decomposto (NAM 8x/1x 10,89; IR 7,92; NAM+IR 118,3 vs 101,8 us; IR defasada p99,9 149,2->32,6 us); fronteira 1-8 cadeias no b6 (sim e laco real, carga 0 e 62,5 us/mf); blocos de ~45 ms so no b24 como medidos com hipotese; NAO publicado: aquecimento, histograma do laco, relogio do Pi, 44,1/88,2 kHz, octave | TAXAS_CONSOLIDADO.md "#0216"; JSON fronteira_0216 |
@@ -169,7 +184,7 @@ publicada de terceiros citada). Ao mudar o texto, atualize esta tabela; sem evid
 | Quantum em usb0 porta 2, teclado em usb1 porta 2; so essa topologia | AUDIO.md l.583 e 798; JSON (xhci/porta) |
 
 ## Fontes do site (self-host, 2026-12-04)
-Sem Google Fonts nem outra requisicao a terceiros para fontes. Arquivos em `sitesrc/fonts/` (copiados para `/fonts/`, cache imutavel),
+Sem Google Fonts nem outra requisicao a terceiros para fontes. Arquivos em `website/src/fonts/` (copiados para `/fonts/`, cache imutavel),
 subset `latin`, woff2, `font-display: swap`, obtidos do pacote npm `@fontsource/*` (fonte: Google Fonts, mesmos arquivos de antes).
 
 | Familia | Pesos | Licenca | Autores / origem |
