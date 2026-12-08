@@ -6,58 +6,60 @@
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 64 pautas futuras ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+
 ## Temporada 0 — Antes do digital
 
 ### BTS-A01 — O caminho do som: do instrumento ao alto-falante
 
 - **Pergunta / experiência:** Que etapas existem entre tocar e ouvir? Situação: Ligar instrumento ao combo.
 - **Pré-requisitos e dependências:** nenhuma.
-- **Modelo / analogia:** funções encadeadas. Biblioteca: 33.
+- **Modelo / analogia:** seguir as funções do próprio rig, sem analogia adicional.
 - **Aplicação musical:** localizar onde o timbre muda.
-- **Visual / interação possível:** equipe e fluxo real. Interação: não necessária.
+- **Visual / interação possível:** fluxo real do instrumento à escuta. Interação: não necessária.
 - **Aprofundamento / fontes:** níveis e fronteiras dos blocos. Família [F-ELE](#f-ele); verificar documentação e evidências específicas antes de redigir.
 
 ### BTS-A02 — O que é o som e como ele vira um sinal elétrico?
 
 - **Pergunta / experiência:** Como vibração vira sinal? Situação: Cantar a mesma nota da guitarra.
 - **Pré-requisitos e dependências:** A01.
-- **Modelo / analogia:** movimento, observação e transdução. Biblioteca: 32.
+- **Modelo / analogia:** comparar corda e voz na mesma nota e explicar movimento e transdução.
 - **Aplicação musical:** separar altura, intensidade e timbre.
-- **Visual / interação possível:** balanços e formas de onda. Interação: variar uma grandeza de cada vez.
+- **Visual / interação possível:** corda, voz e formas de onda. Interação: variar uma grandeza de cada vez.
 - **Aprofundamento / fontes:** fase, período e transdutores. Família [F-ACU](#f-acu); verificar documentação e evidências específicas antes de redigir.
 
 ### BTS-A03 — O que realmente viaja pelo cabo do instrumento?
 
 - **Pergunta / experiência:** Por que o cabo altera o brilho? Situação: Trocar cabo mantendo os ajustes.
 - **Pré-requisitos e dependências:** A02.
-- **Modelo / analogia:** fonte, armazenamento e carga. Biblioteca: 04/07.
+- **Modelo / analogia:** interação entre captador, capacitância do cabo e entrada, sem modelo hidráulico.
 - **Aplicação musical:** interpretar cabo e posição do buffer.
-- **Visual / interação possível:** bolsa em derivação e circuito equivalente. Interação: comparar RC ideal, sem simular captador real.
+- **Visual / interação possível:** circuito equivalente, no aprofundamento. Interação: comparar RC ideal, sem simular captador real.
 - **Aprofundamento / fontes:** modelo RLC, RC e entrada. Família [F-ELE](#f-ele); verificar documentação e evidências específicas antes de redigir.
 
 ### BTS-A04 — Ganho, volume e níveis de sinal
 
 - **Pergunta / experiência:** Por que volume baixo pode continuar distorcido? Situação: Baixar master depois do drive.
 - **Pré-requisitos e dependências:** A03.
-- **Modelo / analogia:** limite antes da atenuação. Biblioteca: 22.
+- **Modelo / analogia:** baixar o master não desfaz clipping anterior.
 - **Aplicação musical:** localizar clipping e margem.
-- **Visual / interação possível:** moldura e forma limitada. Interação: variar ganho antes/depois do limite.
+- **Visual / interação possível:** ganho e forma limitada. Interação: variar ganho antes/depois do limite.
 - **Aprofundamento / fontes:** dBu, dBV, RMS e headroom. Família [F-NIV](#f-niv); verificar documentação e evidências específicas antes de redigir.
 
 ### BTS-A05 — O que acontece dentro de um pedal analógico?
 
 - **Pergunta / experiência:** Que trabalhos o circuito do pedal realiza? Situação: Comparar drive e saída em mesmo volume.
 - **Pré-requisitos e dependências:** A03,A04.
-- **Modelo / analogia:** funções de condicionamento e efeito. Biblioteca: 29.
+- **Modelo / analogia:** acompanhar controles e etapas do próprio pedal.
 - **Aplicação musical:** interpretar controles e alimentação.
-- **Visual / interação possível:** bancada e blocos do pedal. Interação: não necessária no primeiro contato.
+- **Visual / interação possível:** blocos do pedal e alimentação. Interação: não necessária no primeiro contato.
 - **Aprofundamento / fontes:** filtros, não linearidade e bypass. Família [F-ELE](#f-ele); verificar documentação e evidências específicas antes de redigir.
 
 ### BTS-A06 — Por que a ordem dos pedais muda o som?
 
 - **Pergunta / experiência:** Por que trocar os pedais muda a resposta? Situação: Delay antes ou depois do drive.
 - **Pré-requisitos e dependências:** A05.
-- **Modelo / analogia:** cada etapa recebe outro material. Biblioteca: 30.
+- **Modelo / analogia:** comparar drive e delay nas duas ordens, ouvindo as repetições.
 - **Aplicação musical:** entender série, paralelo e loop.
 - **Visual / interação possível:** duas ordens com mesma entrada. Interação: trocar ordem de dois operadores ideais.
 - **Aprofundamento / fontes:** não comutatividade e soma. Família [F-FX](#f-fx); verificar documentação e evidências específicas antes de redigir.
@@ -66,7 +68,7 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 - **Pergunta / experiência:** Como o sinal controla a potência? Situação: Mudar gain e master ao tocar.
 - **Pré-requisitos e dependências:** A04,A06.
-- **Modelo / analogia:** comando e energia de reprodução. Biblioteca: 31.
+- **Modelo / analogia:** pré e potência durante a execução, com alimentação separada do sinal.
 - **Aplicação musical:** ler estágios e requisitos de carga.
 - **Visual / interação possível:** sinal separado da alimentação. Interação: não necessária.
 - **Aprofundamento / fontes:** potência, classes e carga. Família [F-AMP](#f-amp); verificar documentação e evidências específicas antes de redigir.
@@ -84,7 +86,7 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 - **Pergunta / experiência:** Microfone e DI capturam a mesma coisa? Situação: Levar baixo e voz à mesa.
 - **Pré-requisitos e dependências:** A03,A04,A08.
-- **Modelo / analogia:** ponto de retirada define percurso. Biblioteca: 27 opcional.
+- **Modelo / analogia:** comparar captura da caixa com sinal elétrico recebido pela DI.
 - **Aplicação musical:** escolher entrada e interpretar captura.
 - **Visual / interação possível:** captação versus adaptação. Interação: modo comum ideal opcional.
 - **Aprofundamento / fontes:** simetria de impedâncias e CMRR. Família [F-BAL](#f-bal); verificar documentação e evidências específicas antes de redigir.
@@ -93,7 +95,7 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 - **Pergunta / experiência:** Por que sopro, zumbido e apito são diferentes? Situação: Parar de tocar e ouvir o sistema.
 - **Pré-requisitos e dependências:** A04,A09.
-- **Modelo / analogia:** hipóteses por mecanismo. Biblioteca: 34.
+- **Modelo / analogia:** ouvir sopro, zumbido e apito; seguir o retorno acústico real.
 - **Aplicação musical:** investigar sem remover proteção.
 - **Visual / interação possível:** uma volta da realimentação. Interação: não necessária.
 - **Aprofundamento / fontes:** ruído, banda e SNR. Família [F-RUI](#f-rui); verificar documentação e evidências específicas antes de redigir.
@@ -102,7 +104,7 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 - **Pergunta / experiência:** O caminho analógico é instantâneo? Situação: Afastar-se da caixa.
 - **Pré-requisitos e dependências:** A02,A08,A10.
-- **Modelo / analogia:** tempo de percurso definido. Biblioteca: 13.
+- **Modelo / analogia:** distância entre caixa e ouvido; pontos de início e fim da medição.
 - **Aplicação musical:** comparar latências equivalentes.
 - **Visual / interação possível:** trechos e distância. Interação: distância para tempo, condição do ar explícita.
 - **Aprofundamento / fontes:** resposta transitória e atraso de grupo. Família [F-TEM](#f-tem); verificar documentação e evidências específicas antes de redigir.
@@ -111,7 +113,7 @@ Cada briefing registra pergunta, situação musical, conhecimentos/dependências
 
 - **Pergunta / experiência:** O que muda quando o rig usa números? Situação: Trocar pedalboard por modelador.
 - **Pré-requisitos e dependências:** A01–A11.
-- **Modelo / analogia:** representação e reprodução. Biblioteca: 24/25.
+- **Modelo / analogia:** seguir o sinal entre entrada, representação numérica e reprodução.
 - **Aplicação musical:** entender entradas, saídas e blocos.
 - **Visual / interação possível:** fronteiras ADC e DAC. Interação: somente após explicar modelo de conversão.
 - **Aprofundamento / fontes:** amostragem, quantização, IR e execução. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.

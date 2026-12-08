@@ -2,22 +2,16 @@
 
 > O som de um rig analógico chega instantaneamente aos seus ouvidos?
 
-<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+Dê alguns passos para longe do amplificador. O equipamento continua igual, mas o som agora leva mais tempo para chegar aos seus ouvidos. A diferença de timbre e de volume costuma chamar atenção primeiro; o tempo de percurso também mudou.
 
-Você toca diante de um amplificador e depois se afasta alguns metros. Mesmo sem acrescentar aparelho algum, muda o tempo que o som leva para chegar. Um delay analógico torna essa diferença ainda mais evidente: ele foi projetado justamente para atrasar parte do sinal.
+A palavra *analógico* não faz o sinal chegar instantaneamente. Ela diz respeito à forma de representação, não à ausência de tempo entre tocar e ouvir.
 
-Vamos acompanhar o tempo nos trechos elétrico, eletromecânico e acústico do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). A palavra “analógico” não elimina o tempo de propagação nem a dinâmica dos circuitos.
+## Os metros entre a caixa e você
 
-## Modelo mental: o tempo de uma viagem
-
-Uma viagem pode incluir deslocamento e etapas intermediárias. Informar só o tempo de um trecho não diz quando você chegará ao destino. No rig, o som também percorre um caminho: circuitos, reprodução e distância até o ouvido.
-
-A viagem representa a soma de trechos definidos; o deslocamento pelo ar corresponde à distância entre caixa e ouvinte. A resposta de um filtro não é necessariamente uma espera seguida de uma cópia perfeita da entrada. Esse é um limite importante da comparação.
-
-Musicalmente, afastar-se da caixa já muda um tempo do percurso sem mudar a eletrônica. Ao comparar equipamentos, pergunte onde começa e termina o número de latência. Uma medida elétrica e o tempo até o ouvido respondem a perguntas diferentes.
+No ar próximo de 20 °C, o som percorre aproximadamente 343 metros por segundo. Isso significa cerca de 2,92 milissegundos por metro. A 3 m da caixa, o percurso direto leva aproximadamente 8,75 ms; a 5 m, cerca de 14,58 ms. São valores calculados para essas condições, sem contar a eletrônica. Temperatura e meio alteram a velocidade, e as reflexões fazem caminhos mais longos. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -28,66 +22,33 @@ flowchart TD
     linkStyle 0,1 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** o tempo observado depende de quais pontos foram escolhidos como início e fim. Não há um único valor de “latência do analógico”.
+Essa distância participa da monitoração mesmo com um amplificador inteiramente analógico. Não é preciso acrescentar um computador para existir tempo entre a execução e a escuta.
 
-## O que é e por que importa
+Também não se pode deduzir desses números um limite universal de percepção. A tarefa musical, o nível, a posição e a resposta dinâmica do equipamento influenciam a experiência. Um tempo isolado não explica tudo o que alguém sente ao tocar.
 
-Chamar uma cadeia de “sem latência” pode significar informalmente que ela não tem o atraso característico de certa monitoração digital. Como descrição física, porém, isso é impreciso. É melhor especificar o percurso e distinguir **propagação**, **resposta temporal**, **atraso de grupo** e **efeito de delay intencional**.
+## A resposta dos circuitos
 
-Não é necessário considerar todo atraso como um problema. Um eco musical é atraso desejado. A importância para a execução depende do caminho de monitoração e da tarefa; não vamos deduzir um limite universal de percepção a partir de um cálculo de distância.
+Um filtro pode alterar tanto a intensidade quanto a relação de fase entre frequências. Por isso, sua resposta no tempo nem sempre equivale a esperar alguns milissegundos e entregar uma cópia intacta do sinal. Alto-falantes também têm uma resposta ao longo do tempo. [R2](#r2)
 
-## Como funciona
+Já num pedal de delay, atrasar é justamente a função desejada. Um delay analógico BBD transfere valores analógicos por estágios comandados por um clock. A presença desse clock não transforma os valores em números digitais. O caminho atrasado pode ser somado ao direto, formando as repetições que você ouve. [R3](#r3)
 
-### O som leva tempo no ar
+O sinal elétrico também se propaga com velocidade finita. Num cabo de instrumento, esse tempo pode ser muito menor que o percurso pelo ar. Isso não elimina as mudanças de timbre causadas pela interação entre cabo e captador, discutidas em [BTS-A03](../BTS-A03/article.md): propagação e resposta em frequência são questões diferentes.
 
-No ar próximo de 20 °C, uma aproximação usual é `c ≈ 343 m/s`. Para um percurso direto de distância `d`, `t = d/c`. Temperatura e meio alteram a velocidade; reflexões percorrem outros caminhos. [R1](#r1)
+## Onde a medição começa e termina?
 
-| Distância do percurso direto | Tempo aproximado |
-| --- | --- |
-| 0,5 m | 1,46 ms |
-| 1 m | 2,92 ms |
-| 3 m | 8,75 ms |
-| 5 m | 14,58 ms |
+Imagine que o trecho eletrônico de um sistema tenha um atraso medido de 2 ms. Com a caixa a 3 m do músico, o percurso acústico direto acrescentaria cerca de 8,75 ms nas condições anteriores. A soma simplificada daria 10,75 ms.
 
-São valores **calculados**, não medições do seu rig. A tabela descreve somente a propagação acústica direta, sem somar os demais estágios.
+É uma estimativa construída para esse exemplo, não uma medição de um rig. Ela só faz sentido se os dois números cobrirem trechos consecutivos, sem sobreposição. Se a primeira medida já tivesse incluído a captura do som no ambiente, acrescentar de novo a distância contaria o mesmo trecho duas vezes.
 
-### Circuitos também têm uma resposta no tempo
-
-Filtros e alto-falantes podem alterar a forma e o tempo de diferentes componentes. Essa resposta não precisa equivaler a uma única espera. A explicação formal de atraso de grupo está no aprofundamento opcional. [R2](#r2)
-
-### Há atraso elétrico e atraso deliberado
-
-O sinal elétrico também se propaga com velocidade finita; a velocidade depende do meio e da construção da conexão. Para ilustrar a escala, **suponha** uma velocidade de propagação de `2 × 10⁸ m/s`: um cabo de 10 m teria 50 ns, ou 0,00005 ms. Esse é um modelo hipotético, não uma especificação de todo cabo. Não confunda propagação com as alterações de frequência estudadas em [BTS-A03](../BTS-A03/article.md).
-
-Um delay BBD usa estágios que transferem valores analógicos com comando de clock. O atraso faz parte do funcionamento. O sinal direto pode seguir outro caminho e ser somado ao atrasado. Assim, “há clock” não prova que o áudio foi convertido em números. [R3](#r3)
-
-## Exemplo prático: comparar percursos equivalentes
-
-Imagine um sistema cujo trecho eletrônico medido por outra pessoa leve 2 ms. Se a caixa estiver a 3 m do músico, a propagação direta acrescentaria aproximadamente 8,75 ms nas condições da tabela: o percurso simplificado totalizaria 10,75 ms.
-
-Essa soma é uma **estimativa construída**, não uma medição desse sistema. Ela só é válida se os 2 ms e os 8,75 ms corresponderem a trechos em sequência sem sobreposição. Se a medição eletrônica já incluísse a captura acústica, somar novamente a distância contaria uma parcela duas vezes.
-
-Para comparar rigs, identifique onde o tempo começa e termina: entrada elétrica e saída elétrica, evento mecânico e saída elétrica ou evento e som no ouvido. Um tempo de conversão não descreve sozinho a experiência completa de monitoração.
+Ao encontrar uma especificação de latência, procure esses pontos de referência. Entrada elétrica até saída elétrica é uma medida; movimento da corda até som no ouvido é outra. Isso vale tanto para comparar equipamentos quanto para entender uma mudança no próprio palco.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+Para calcular a propagação direta pelo ar, usamos `t = d/c`, com distância `d` e velocidade `c`. A mesma relação vale num modelo de propagação elétrica: supondo `2 × 10⁸ m/s`, um cabo de 10 m teria 50 ns, ou 0,00005 ms. A velocidade foi escolhida para ilustrar a escala; não é uma especificação de qualquer cabo.
 
-### Circuitos respondem ao longo do tempo
+Uma rede RC tem uma constante de tempo relacionada a `R × C`. Sua resposta a uma mudança se estabelece ao longo do tempo, mas não fica simplesmente parada para depois começar como uma cópia deslocada da entrada.
 
-Filtros e sistemas eletromecânicos não são necessariamente cópias instantâneas da entrada. Uma rede RC tem uma constante de tempo relacionada a `R × C`; a resposta a uma mudança se estabelece ao longo do tempo. Isso não significa que a saída fica completamente parada e depois começa como uma cópia simplesmente deslocada.
-
-Filtros podem apresentar fase dependente da frequência. O **atraso de grupo** descreve a inclinação dessa fase em relação à frequência angular, sob um modelo linear: `τg = −dφ/dω`. Ele é útil para analisar componentes ou envelopes, mas não é automaticamente um único tempo de chegada de qualquer forma de onda. [R2](#r2)
-
-## Mitos e equívocos comuns
-
-**“Toda mudança de fase é um atraso fixo.”** Um atraso fixo ideal produz uma relação específica de fase com a frequência. Um filtro pode ter outra relação e alterar também a amplitude. [R2](#r2)
-
-**“Um número de latência explica qualquer sensação ao tocar.”** Nível, posição, resposta dinâmica e conteúdo do sinal também mudam a experiência. O número precisa de método e pontos de referência antes de ser interpretado.
-
-## O que aprendemos
-
-O mundo analógico tem tempo de propagação, respostas transitórias e efeitos de atraso. A tecnologia digital acrescenta outros mecanismos, mas não inventa o tempo no caminho do áudio. O primeiro passo de qualquer comparação é definir o percurso.
+O **atraso de grupo** descreve a inclinação da fase em relação à frequência angular, sob um modelo linear: `τg = −dφ/dω`. É útil para estudar componentes do sinal e envelopes. Não equivale automaticamente a um único tempo de chegada de qualquer forma de onda. Um atraso fixo ideal produz uma relação específica entre fase e frequência; um filtro pode apresentar outra relação e também alterar amplitudes. [R2](#r2)
 
 ## Próximos conteúdos
 

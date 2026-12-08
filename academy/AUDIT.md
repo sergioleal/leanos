@@ -1,5 +1,8 @@
 # Auditoria editorial dos episódios existentes
 
+**Leitura deste registro:** as notas e os trechos da auditoria didática abaixo descrevem A01 v0.4 e A02–A12 v0.2. A avaliação de escrita posterior, ao final, documenta a revisão de todos os textos para A01 v0.5 e A02–A12 v0.3. Notas anteriores não atestam a qualidade da redação atual.
+
+
 **Data/base:** 2026-12-08, antes = commit `24d0cda`; depois = fontes revisadas nesta branch. Inventário: 12 artigos avaliáveis; 64 pautas sem artigo avaliadas no planejamento, sem notas de texto inexistente.
 
 ## Critérios e limites
@@ -119,3 +122,30 @@ Acesso = compreensão sem formação prévia; Clareza = linguagem; Motivação =
 - **Simulações:** A03 RC ideal, A11 distância e BTS-022 ônibus têm objetivos definidos no inventário. Implementação requer escopo técnico específico; aqui não se publicam protótipos como medições.
 - **Ciência:** nenhuma classificação antes/depois afirma descoberta experimental. Mudanças de precisão e limites de modelos estão em SCIENTIFIC_REVIEW.md.
 - **Fonte/campo de publicação:** registros contraditórios precisam separar última versão publicada da revisão local, sem reescrever o passado.
+
+## Revisão de escrita e naturalidade — 2026-12-08
+
+Releitura e reescrita integrais dos 12 artigos. A avaliação a seguir é editorial e qualitativa; não houve teste com leitores, e não foram atribuídas novas notas numéricas. A base de comparação é `c94c4ff`.
+
+| Artigo | Problema da redação anterior | Mudança efetiva |
+| --- | --- | --- |
+| BTS-A01 | Equipe e tabela por instrumento. | Percurso da corda à reprodução; outros instrumentos em prosa. |
+| BTS-A02 | Balanços antes das grandezas acústicas. | Mesma nota na guitarra e na voz; termos no contexto do som. |
+| BTS-A03 | Bolsa elástica, correspondências e dois desenhos. | Troca de cabo, interação elétrica e um equivalente opcional. |
+| BTS-A04 | Moldura e categorias de nível em tabela. | Gain, master e conexões; contas mantidas no aprofundamento. |
+| BTS-A05 | Bancada de ferramentas e recapitulações. | Controles do pedal, bypass e alimentação, sem a bancada. |
+| BTS-A06 | Pão e geleia antes dos efeitos. | Drive e delay nas duas ordens explicam o próprio áudio. |
+| BTS-A07 | Megafone e fragmentação em blocos fixos. | Regulagem no ensaio conduz pré, potência, alimentação e carga. |
+| BTS-A08 | Seções padrão separavam etapas da mesma explicação. | Mudança da posição de escuta conduz caixa, ambiente e sensibilidade. |
+| BTS-A09 | Parágrafos anunciavam modelo e explicações futuras. | Microfone diante da caixa e DI contextualizam captura e ligação. |
+| BTS-A10 | Comentário repetido e tabelas de sintomas. | Sopro, zumbido e apito investigados em prosa; ciclo acústico direto. |
+| BTS-A11 | Viagem imaginária e explicação de seus limites. | Distância do músico à caixa e pontos da medição. |
+| BTS-A12 | Metamodelo de representação, tabela e resumo padrão. | Pedaleira ouvida nos fones; conversão, funções e destino da saída. |
+
+Os textos foram relidos frase a frase como conversa com um músico, conferindo palavras, transições e ritmo. Foram retiradas as seções obrigatórias de anúncio, mitos e recapitulação, com títulos internos definidos pelo assunto. A seção de aprofundamento continua reconhecível porque orienta a escolha de leitura, sem repetir o parágrafo que anunciava sua função.
+
+Em A03, o trecho “Imagine uma bomba que faz a pressão subir e descer, ligada a um tubo com uma pequena bolsa elástica em uma derivação.” cedeu lugar à própria ligação: “Dentro do cabo há condutores separados por um isolante. Essa disposição permite armazenar e devolver carga elétrica”. O leitor chega à capacitância sem precisar aprender primeiro uma tubulação.
+
+Em A11, “Uma viagem pode incluir deslocamento e etapas intermediárias” deu lugar a “Dê alguns passos para longe do amplificador”. A distância já pertence ao fenômeno explicado, e a conta chega junto à experiência de escuta.
+
+Os mecanismos e limites foram conferidos junto às frases novas: ressonância e carga em A03; referências de tensão em A04; ordem condicionada em A06; potência e carga em A07/A08; balanceamento em A09; hipóteses de ruído em A10; pontos de medição em A11; representação, IR e monitoração em A12. A biblioteca de analogias e os briefings foram ajustados para não restaurar os atalhos retirados.

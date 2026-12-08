@@ -6,20 +6,20 @@
 
 | Artigo | Ponto sensível | Tratamento na revisão | Evidência / limite |
 | --- | --- | --- | --- |
-| A01 | Função versus aparelho físico; transição elétrica/acústica. | Equipe representa funções, sem espera pela nota inteira. Fronteira do alto-falante preservada. | Fontes R2/R3 do artigo; mapa conceitual, não circuito completo. |
-| A02 | Frequência, amplitude, fase e sensação de volume. | Balanços com correspondência e limites. Tocar forte não equivale a tocar agudo. | Fontes OpenStax e Shure; senoide e tabela continuam no aprofundamento. |
-| A03 | Cabo como filtro universal; energia consumida; capacitância em série. | Bolsa em derivação recebe e devolve; relação fonte/carga e ressonância continuam. Diagrama equivalente mostra ramos ao retorno. | Elliott, circuitos equivalentes e Project 214; Rane para impedâncias. A analogia não calcula a guitarra. |
-| A04 | Ganho, pico/RMS, dBu/dBV e clipping. | Moldura ilustra limite; não cria regra de limitação brusca universal. Referências e conversões preservadas. | Níveis nominais não são máximos; cálculos recalculados. |
+| A01 | Função versus aparelho físico; transição elétrica/acústica. | Funções explicadas pelo percurso real; metáfora da equipe retirada. Fronteira do alto-falante preservada. | Fontes R2/R3 do artigo; mapa conceitual, não circuito completo. |
+| A02 | Frequência, amplitude, fase e sensação de volume. | Corda e voz contextualizam as grandezas, sem balanços. Tocar forte não equivale a tocar agudo. | Fontes OpenStax e Shure; senoide e tabela continuam no aprofundamento. |
+| A03 | Cabo como filtro universal; energia consumida; capacitância em série. | Analogia hidráulica retirada. Capacitância, fonte/carga e ressonância explicadas diretamente; equivalente mantém ramos ao retorno. | Elliott, circuitos equivalentes e Project 214; Rane para impedâncias. O exemplo RC não calcula sozinho a resposta da guitarra. |
+| A04 | Ganho, pico/RMS, dBu/dBV e clipping. | Gain e master mostram clipping anterior à atenuação; moldura retirada. Referências e conversões preservadas. | Níveis nominais não são máximos; cálculos recalculados. |
 | A05 | Buffer analógico versus digital; clock em caminho analógico. | BBD explicado por extenso no aprofundamento; controle digital não implica ADC. | Documentação BOSS e filtros; alimentação não é apresentada como sinal obrigatório de áudio. |
-| A06 | Ordem universal de efeitos e comutatividade. | Comparação cotidiana mostra material recebido; prova com operador ideal permanece opcional. | Não extrapola o exemplo para todos os filtros; carregamento e não linearidade explícitos. |
-| A07 | Potência vem do captador; classe D significa digital; carga real resistiva. | Megafone separa comando e alimentação. Cálculo ideal mantém condições. | Fontes de amplificação e manual do produto concreto; não extrapolar suas cargas. |
+| A06 | Ordem universal de efeitos e comutatividade. | Drive e delay mostram o sinal recebido; prova com operador ideal permanece opcional. | Não extrapola o exemplo para todos os filtros; carregamento e não linearidade explícitos. |
+| A07 | Potência vem do captador; classe D significa digital; carga real resistiva. | O próprio amplificador separa sinal e energia da alimentação. Cálculo ideal mantém condições. | Fontes de amplificação e manual do produto concreto; não extrapolar suas cargas. |
 | A08 | Impedância nominal constante; watts como volume; caixa sempre com mesma resposta. | Experiência de posição vem primeiro; impedância e associação ficam opcionais. | Documentação Celestion e Shure; condições acústicas preservadas. |
 | A09 | Balanceamento significa necessariamente tensões opostas. | Simetria de impedâncias e recepção diferencial continuam explícitas; demonstração ideal não define todo circuito. | IPS e Rane; conexão física não garante função. Phantom continua separado de bias e fonte de pedal. |
 | A10 | Todo zumbido é loop de terra; gate resolve causa. | Mantidas hipóteses distintas; aterramento de proteção preservado. Ciclo visual aberto representa nova passagem no mesmo microfone. | Rane, AN-940 e Shure; adaptação gráfica não altera o mecanismo realimentado. |
-| A11 | Analógico instantâneo; fase como atraso fixo; cabo com velocidade universal. | Viagem delimitada; atraso de grupo opcional; velocidade elétrica segue hipótese identificada. | OpenStax para ar a aproximadamente 20 °C; filtros e derivada com referência. |
+| A11 | Analógico instantâneo; fase como atraso fixo; cabo com velocidade universal. | Distância real entre caixa e ouvido; atraso de grupo opcional; velocidade elétrica segue hipótese identificada. | OpenStax para ar a aproximadamente 20 °C; filtros e derivada com referência. |
 | A12 | Digital elimina etapas físicas; reconstrução em escada; IR modela tudo. | Representação numérica não é partitura; filtros e limites físicos preservados. LTI explicado no aprofundamento. | Fontes de conversão, IR e controle BBD; nenhuma promessa de equivalência universal. |
 
-## Rechecagem externa dirigida
+## Rechecagem externa da revisão didática anterior
 
 Consultas de 2026-12-08:
 
@@ -51,3 +51,9 @@ Não foram importados números do Lab aos artigos analógicos. Não houve experi
 ## Pendências reais
 
 Teste de compreensão com músicos; revisão científica independente; abertura humana de fontes bloqueadas quando indispensáveis; conferência de condições dos futuros artigos digitais. Ausência dessas etapas não deve ser escondida por notas altas, analogias atraentes ou aparência de gráfico medido.
+
+## Conferência na revisão de escrita
+
+As novas versões são A01 v0.5 e A02–A12 v0.3. Foram comparadas à base `c94c4ff`: títulos, perguntas e as 55 entradas bibliográficas permanecem; todas continuam citadas no corpo. Os exemplos matemáticos e suas condições foram conferidos novamente. A linguagem mudou sem transformar hipóteses em medições ou retirar limites de arquitetura.
+
+Não houve nova pesquisa externa nem novo experimento nesta etapa; as consultas documentadas acima pertencem à revisão anterior. Não houve teste com leitores nem parecer independente. A releitura editorial não comprova aprendizagem.

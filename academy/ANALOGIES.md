@@ -1,8 +1,10 @@
 # Biblioteca de analogias e modelos mentais
 
-**Atualização:** 2026-12-08. Comparações editoriais, não resultados experimentais. “Em uso” significa aplicado à fonte revisada; não equivale a teste com leitores. Candidatas devem ser avaliadas no contexto antes de publicação. IDs são estáveis para o planejamento.
+**Atualização:** 2026-12-08. Arquivo de candidatas e histórico editorial, não roteiro de redação. As comparações antes aplicadas à Temporada 0 foram retiradas na revisão de naturalidade: os artigos agora explicam os fenômenos a partir dos próprios equipamentos. IDs preservados para rastreabilidade do planejamento.
 
-Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondência e o limite acompanham o uso; não basta remeter o leitor a esta biblioteca. Prefixos A identificam a Temporada 0; números 001–064 pertencem ao catálogo digital.
+Preferir a explicação direta. Só retomar uma candidata se ela for mais clara e breve que explicar o fenômeno, sem exigir uma aula sobre outro assunto. Registrar correspondência e limites não torna uma analogia automaticamente boa. Uma comparação trabalhosa deve ser abandonada. Não há obrigação de usar analogia nem de justificar sua ausência.
+
+Os estados abaixo indicam decisões editoriais, não testes de aprendizagem. Prefixos A identificam a Temporada 0; números 001–064 pertencem ao catálogo digital.
 
 ## AN-01 — Tensão
 
@@ -12,7 +14,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não confundir tensão com corrente ou potência.
 - **Conteúdos possíveis:** A03, A04.
 - **Representação visual/interativa:** Dois pontos com pressões diferentes; controle conceitual de diferença.
-- **Estado:** Candidata; correspondência usada em A03.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-02 — Corrente
 
@@ -22,7 +24,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não sugerir que o som é água viajando pelo fio.
 - **Conteúdos possíveis:** A03.
 - **Representação visual/interativa:** Mostrar variação de vazão e diferença entre transporte e sinal.
-- **Estado:** Candidata; usada como parte de A03.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-03 — Resistência
 
@@ -32,7 +34,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Resistência não é uma barreira que separa graves e agudos por si só.
 - **Conteúdos possíveis:** A03, A05.
 - **Representação visual/interativa:** Comparar o mesmo impulso com restrições distintas.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-04 — Capacitância
 
@@ -42,7 +44,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não chamar de vazamento, agudo consumido ou nota guardada como eco.
 - **Conteúdos possíveis:** A03.
 - **Representação visual/interativa:** Bolsa ao lado do percurso; comparar variação lenta/rápida com fonte limitada.
-- **Estado:** Em uso em A03; limites explícitos.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-05 — Indutância
 
@@ -52,7 +54,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não afirmar que o componente simplesmente atrasa tudo de modo fixo.
 - **Conteúdos possíveis:** A03, A07.
 - **Representação visual/interativa:** Comparar mudanças rápidas/lentas; modelo mecânico isolado.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-06 — Impedância
 
@@ -62,7 +64,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Alta impedância não significa alto nível ou melhor qualidade.
 - **Conteúdos possíveis:** A03, A08.
 - **Representação visual/interativa:** Fonte e destino com condições distintas; leitura conjunta.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-07 — Buffer analógico
 
@@ -72,7 +74,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não confundir com memória de amostras ou amplificação obrigatória de tensão.
 - **Conteúdos possíveis:** A03, A05.
 - **Representação visual/interativa:** Marcar trecho antes/depois; alternar a presença da estação.
-- **Estado:** Em uso em A03.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-08 — Taxa de amostragem
 
@@ -82,7 +84,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não concluir que a saída é uma escada ou que taxa maior sempre melhora tudo.
 - **Conteúdos possíveis:** A12, 006, 007, 025.
 - **Representação visual/interativa:** Comparar instantes de observação sem chamar isso de medição real.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-09 — Profundidade de bits
 
@@ -92,7 +94,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Mais bits no arquivo não reparam clipping do ADC ou garantem resolução física equivalente.
 - **Conteúdos possíveis:** 008.
 - **Representação visual/interativa:** Mesma grandeza registrada com divisões distintas.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-10 — Amostra
 
@@ -102,7 +104,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não imaginar minúsculos pedaços audíveis colados sem reconstrução.
 - **Conteúdos possíveis:** A12, 006.
 - **Representação visual/interativa:** Valor em régua e posição no tempo.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-11 — Pacotização e USB
 
@@ -122,7 +124,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Capacidade disponível não significa espera obrigatória igual a toda a capacidade.
 - **Conteúdos possíveis:** 021, 023, 029.
 - **Representação visual/interativa:** Chegada e consumo com unidades e condição inicial explícitas.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-13 — Latência
 
@@ -132,7 +134,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não somar trechos sobrepostos nem misturar ida com ida e volta.
 - **Conteúdos possíveis:** A11, 020, 026, 030.
 - **Representação visual/interativa:** Linha temporal por trechos; selecionar começo/fim.
-- **Estado:** Em uso em A11.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-14 — Jitter de entrega
 
@@ -142,7 +144,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não atribuir qualquer oscilação de latência ao clock do conversor.
 - **Conteúdos possíveis:** 009, 028, 062.
 - **Representação visual/interativa:** Comparar média igual com distribuições diferentes.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-15 — Throughput
 
@@ -152,7 +154,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Mais passageiros/minuto não prova menor tempo por passageiro.
 - **Conteúdos possíveis:** 018, 019.
 - **Representação visual/interativa:** Dois transportes de capacidade/intervalo diferentes.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-16 — Largura de banda de transporte
 
@@ -162,7 +164,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não comparar latência só pela velocidade anunciada da porta.
 - **Conteúdos possíveis:** 011–019.
 - **Representação visual/interativa:** Separar capacidade, frequência de serviço e tempo ponta a ponta.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-17 — DMA
 
@@ -172,7 +174,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** DMA não significa custo zero ou latência garantida.
 - **Conteúdos possíveis:** 013, 014, 039.
 - **Representação visual/interativa:** Contrastar transporte manual e controlador; indicar trabalho residual.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-18 — Clock de amostragem
 
@@ -182,7 +184,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não equiparar qualquer clock do computador ao relógio do ADC.
 - **Conteúdos possíveis:** 009.
 - **Representação visual/interativa:** Marcas regulares e desvios, com referência explícita.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-19 — PTP
 
@@ -192,7 +194,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não dizer que todos os pacotes passam a chegar juntos.
 - **Conteúdos possíveis:** 017.
 - **Representação visual/interativa:** Relógios, mensagens, assimetria e margem de erro.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-20 — Multithreading
 
@@ -202,7 +204,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Dobrar núcleos não reduz automaticamente pela metade a latência de uma cadeia serial.
 - **Conteúdos possíveis:** 036–039, 061.
 - **Representação visual/interativa:** Grafo de tarefas com gargalo e tempo total.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-21 — Deadline
 
@@ -212,7 +214,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Tempo médio bom não prova cumprimento de todos os prazos.
 - **Conteúdos possíveis:** 029, 034, 062.
 - **Representação visual/interativa:** Linha temporal por tarefa; destacar violação sem inventar xrun medido.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-22 — Clipping
 
@@ -222,7 +224,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Recipiente transbordando pode sugerir conteúdo perdido por vazamento: preferir a moldura nesta temporada.
 - **Conteúdos possíveis:** A04, A05.
 - **Representação visual/interativa:** Antes/depois com amplitudes e mesma referência.
-- **Estado:** Em uso em A04.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-23 — Aliasing
 
@@ -232,7 +234,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não afirmar que toda taxa baixa produz sempre o mesmo artefato.
 - **Conteúdos possíveis:** 006, 051.
 - **Representação visual/interativa:** Comparar movimento real e instantes observados.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-24 — Conversão A/D
 
@@ -242,7 +244,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não confundir com reconhecimento das notas de uma partitura.
 - **Conteúdos possíveis:** A12, 005, 008.
 - **Representação visual/interativa:** Grandeza contínua, instantes e valores representados.
-- **Estado:** Em uso conceitual em A12.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-25 — Conversão D/A
 
@@ -252,7 +254,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não mostrar degraus como som final inevitável.
 - **Conteúdos possíveis:** A12, 005, 006.
 - **Representação visual/interativa:** Dados e saída reconstruída em painéis distintos.
-- **Estado:** Em uso conceitual em A12.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-26 — Multiplexação
 
@@ -262,7 +264,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Quantidade de canais não determina por si só tempo de resposta.
 - **Conteúdos possíveis:** 012, 016, 017.
 - **Representação visual/interativa:** Separar canais identificados no transporte.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-27 — Roteamento
 
@@ -272,7 +274,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Dois caminhos não podem ser somados ignorando atraso/polaridade.
 - **Conteúdos possíveis:** 001, 053, A06.
 - **Representação visual/interativa:** Grafo com origem/destino e pontos de soma.
-- **Estado:** Candidata.
+- **Estado:** Candidata não aplicada; só considerar se superar a explicação direta.
 
 ## AN-28 — Convolução
 
@@ -292,7 +294,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não transformar alimentação em um fluxo obrigatório de áudio.
 - **Conteúdos possíveis:** A05.
 - **Representação visual/interativa:** Ferramentas e correspondência com blocos reais.
-- **Estado:** Em uso em A05.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-30 — Ordem dos efeitos
 
@@ -302,7 +304,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não impor preferência universal a partir da comparação.
 - **Conteúdos possíveis:** A06.
 - **Representação visual/interativa:** Duas sequências e comparação do que cada etapa recebe.
-- **Estado:** Em uso em A06.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-31 — Potência e alimentação
 
@@ -312,7 +314,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não atribuir toda a potência à energia do captador.
 - **Conteúdos possíveis:** A07.
 - **Representação visual/interativa:** Distinguir caminho de sinal e alimentação.
-- **Estado:** Em uso em A07.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-32 — Frequência, amplitude e fase
 
@@ -322,7 +324,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não dizer que tocar mais forte é tocar mais agudo.
 - **Conteúdos possíveis:** A02.
 - **Representação visual/interativa:** Comparações isolando uma grandeza por vez.
-- **Estado:** Em uso em A02.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-33 — Caminho do sinal
 
@@ -332,7 +334,7 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não confundir função com uma caixa física obrigatória.
 - **Conteúdos possíveis:** A01.
 - **Representação visual/interativa:** Equipe e mapa funcional correspondente.
-- **Estado:** Em uso em A01.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
 
 ## AN-34 — Realimentação acústica
 
@@ -342,4 +344,4 @@ Escolher uma analogia só quando ajudar a explicar o mecanismo. A correspondênc
 - **Equívoco a prevenir:** Não diagnosticar microfone defeituoso apenas porque houve apito.
 - **Conteúdos possíveis:** A10.
 - **Representação visual/interativa:** Uma volta desenhada aberta, indicando retorno ao mesmo microfone.
-- **Estado:** Em uso em A10.
+- **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.

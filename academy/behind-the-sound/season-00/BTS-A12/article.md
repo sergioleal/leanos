@@ -2,22 +2,16 @@
 
 > O que permanece no caminho do som quando pedais e amplificadores passam a ser representados por algoritmos?
 
-<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+Você liga a guitarra a uma pedaleira e escolhe um amplificador no visor. Pelos fones, aparecem distorção, caixa e ambiência, embora não haja um gabinete de guitarra tocando na sala. As funções são familiares. O que mudou foi a maneira de realizá-las.
 
-Uma pedaleira, um modelador e um computador com plugins podem executar funções que você reconhece do rig: ganho, equalização, distorção, delay e representação de amplificação ou caixa. A mudança é a forma de realizar parte dessas funções. O instrumento continua precisando entrar no sistema, e o músico continua ouvindo uma reprodução física.
+O sinal ainda entrou por uma conexão elétrica, e os fones ainda precisam mover ar junto aos seus ouvidos. Entre esses dois pontos, parte do trabalho passou a ser feita com números.
 
-Este artigo encerra o percurso iniciado no [mapa analógico](../BTS-A01/article.md#figura-1--mapa-mestre-analógico). Usaremos os conceitos já construídos para apresentar a conversão digital, sem exigir conhecimento prévio de informática.
+## Da entrada elétrica ao processamento
 
-## Entenda a troca de representação
-
-Imagine descrever um movimento com medições feitas ao longo do tempo e usar essas informações para comandar outra reprodução. O sistema digital faz essa passagem com sinais elétricos: mede e representa, processa os dados e volta a produzir uma saída analógica.
-
-A correspondência é esta: ADC faz a conversão para dados; o processamento transforma a representação; DAC produz novamente um sinal analógico. Não se registram apenas os nomes das notas como em uma partitura. Tampouco o som reconstruído precisa ser uma escada: filtros e condições de representação participam do resultado.
-
-Para quem toca, as perguntas conhecidas permanecem: a entrada aceita meu instrumento? Onde o ganho é ajustado? Que blocos formam o timbre? Qual saída alimenta minha reprodução? A tecnologia muda a realização de parte do caminho, não elimina seus pontos físicos de entrada e escuta.
+O **ADC**, conversor analógico-digital, produz uma representação numérica do sinal de entrada. O processador faz operações sobre esses dados. Na volta, o **DAC**, conversor digital-analógico, produz o sinal analógico que seguirá para a reprodução. Conversores e filtros têm faixas de operação e respostas próprias. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -35,73 +29,41 @@ flowchart TD
     linkStyle 2,3 stroke:#55C8E8,stroke-width:2px;
 ```
 
-**Esquema conceitual:** laranja identifica sinal analógico, ciano identifica o trecho digital e tracejado identifica som. ADC e DAC são fronteiras de conversão. Transporte, memória, clocks e software foram agrupados; a Temporada 1 os separará. O desenho mostra monitoração pelo processamento, não todos os caminhos possíveis.
+No desenho, laranja indica sinal analógico, ciano indica o trecho digital e a seta tracejada indica som. ADC e DAC fazem a passagem entre as representações. O percurso mostrado é o da escuta através do processamento; outros caminhos de monitoração podem existir.
 
-## O que é e por que importa
+A conversão envolve observar o sinal em instantes definidos e representá-lo com precisão finita. A **taxa de amostragem** informa quantas amostras são produzidas por segundo, não qual nota você tocou. A **quantização** diz respeito aos valores disponíveis nessa representação. Os dados descrevem o sinal, não apenas os nomes das notas. [R1](#r1)
 
-Um **ADC**, conversor analógico-digital, transforma a entrada em uma representação numérica. Um **DAC**, conversor digital-analógico, produz uma saída analógica a partir de dados digitais. Entre eles, um processador pode realizar operações sobre esses dados. Os conversores e seus filtros têm respostas, faixas de operação e tempos próprios. [R1](#r1)
+Na saída, o DAC e os filtros de reconstrução participam da formação do sinal analógico. O som não está condenado a sair em forma de escada, como alguns desenhos sugerem. As condições para representar e reconstruir frequências serão assunto da Temporada 1.
 
-Isso não dispensa os conceitos anteriores. Impedância continua importando na entrada; ganho e headroom continuam importando antes do ADC; amplificação e transdução continuam necessárias para ouvir. Um algoritmo não corrige automaticamente uma entrada analógica já recortada.
+Tudo o que veio antes da conversão continua importando. O captador precisa encontrar uma entrada apropriada, e o nível precisa caber nela. Uma entrada analógica que já recortou o sinal não é recuperada automaticamente por escolher um bom algoritmo.
 
-## Como funciona
+## O que você reconhece nos blocos
 
-### O que vira número
+Um drive pode ser construído por operações não lineares sobre os dados. Um equalizador pode usar filtros calculados. Um delay armazena dados e os lê em outros instantes. O músico continua escolhendo essas funções pelo que elas fazem com a execução, embora sua realização tenha mudado. [R1](#r1)
 
-A conversão envolve observar o sinal em instantes definidos e representá-lo com precisão finita. A **taxa de amostragem** informa quantas amostras por segundo são produzidas; ela não é a frequência da nota musical. A **quantização** está ligada aos valores disponíveis na representação. [R1](#r1)
+A representação de uma caixa costuma usar uma **IR**, ou resposta ao impulso. Ela pode descrever a contribuição de alto-falante, gabinete e microfone sob determinadas condições. Isso ajuda a entender por que mudar de IR pode alterar tanto o resultado. Uma IR fixa, porém, não reproduz sozinha todo comportamento que varia com a intensidade da execução. [R2](#r2)
 
-Depois, filtros de reconstrução e o comportamento do DAC participam da saída. A imagem de uma escada não deve ser confundida com a forma final inevitável do som. As condições para representar frequências e reconstruí-las serão aprofundadas na Temporada 1.
+No computador, um **plugin** executa uma dessas funções dentro de um programa compatível. A **interface de áudio** faz a conexão com fontes e reprodução e frequentemente reúne pré-amplificadores, ADC e DAC. Numa pedaleira, essas funções podem estar integradas, sem computador externo.
 
-### O que permanece reconhecível
+O programa também precisa receber, armazenar e entregar dados a tempo. Pode trabalhar em blocos, com prazos para processá-los. Esse armazenamento, frequentemente chamado de *buffer*, tem outra função que o buffer analógico de [BTS-A05](../BTS-A05/article.md). O nome se repete; o funcionamento é diferente. [R1](#r1)
 
-| Função conhecida | Possível realização no rig digital | Etapas físicas que continuam existindo |
-| --- | --- | --- |
-| Drive | Operação não linear sobre os dados. | Entrada, conversão e saída. |
-| Equalização | Filtros implementados por cálculos. | Resposta da reprodução e ambiente. |
-| Delay | Armazenamento e leitura de dados em outros instantes. | Conversores e percurso direto conforme a arquitetura. |
-| Amplificador modelado | Modelo de comportamento, com escopo definido. | Potência de reprodução, alto-falante ou fones. |
-| Caixa representada por IR | Convolução com uma resposta ao impulso. | Sistema que reproduz essa resposta e condições de escuta. |
+## O destino muda o timbre
 
-Essa tabela não promete que toda implementação tenha o mesmo comportamento. Um modelo pode representar somente parte do sistema, e os parâmetros precisam ser identificados.
+Um preset ouvido pelos fones pode soar diferente quando você leva a pedaleira para um ensaio. Além da sala e do volume, vale olhar para a reprodução escolhida.
 
-Uma **IR**, resposta ao impulso, pode representar como um sistema modifica o sinal. Uma IR fixa não reproduz automaticamente toda mudança que depende da intensidade da execução. A condição técnica desse modelo aparece no aprofundamento. [R2](#r2)
+Uma caixa amplificada de reprodução ampla pode receber o sinal com representação de gabinete. Já uma potência apropriada ligada a um gabinete de guitarra real volta a colocar aquele alto-falante no caminho físico. Manter uma representação de caixa antes dele combina duas respostas que talvez não fizessem parte da sua intenção. Não há uma regra de preset que sirva a todas essas ligações: confira a saída utilizada, os blocos ativos e o destino.
 
-### O que é uma interface e o que é um plugin
+Uma saída de sinal não substitui um estágio de potência. Para acionar uma caixa passiva, é preciso a amplificação adequada, como vimos em [BTS-A07](../BTS-A07/article.md).
 
-Uma **interface de áudio** reúne funções de conexão entre fontes, reprodução e processamento, frequentemente incluindo pré-amplificadores, ADC e DAC. Não é somente um conector. Em uma pedaleira, funções semelhantes podem estar integradas ao produto, sem exigir um computador externo.
+A escuta também depende do percurso de monitoração. Conversão, transporte, blocos e algoritmos podem contribuir para a latência. A monitoração direta pode evitar parte do software, mas os efeitos desse trecho deixam de entrar na escuta direta. O tempo de um bloco não é toda a latência de ida e volta. [R1](#r1) [R3](#r3)
 
-Um **plugin** é um componente de software executado dentro de um programa compatível. A função musical de um equalizador pode ser reconhecível, mas o transporte dos dados, a execução e o controle pertencem à arquitetura computacional. Um processador pode trabalhar em blocos; esse agrupamento acrescenta condições de prazo e armazenamento que não são o buffer analógico de [BTS-A05](../BTS-A05/article.md). [R1](#r1)
-
-## Exemplo prático: dois destinos, duas cadeias
-
-Imagine a saída de um modelador alimentando uma caixa amplificada de reprodução ampla, com representação de caixa no processamento. Agora imagine alimentar uma potência apropriada ligada a um gabinete de guitarra real. No segundo caso, o alto-falante de guitarra volta a participar fisicamente do timbre; manter uma representação de caixa antes dele pode produzir uma combinação diferente da pretendida.
-
-Não existe uma regra única de preset para ambos. Identifique a saída utilizada, os blocos ativos e o sistema que reproduz o sinal. Nunca use uma saída de sinal de um modelador como se ela pudesse alimentar diretamente qualquer caixa passiva; é necessário o estágio de potência adequado.
-
-## Latência, qualidade e arquitetura
-
-A latência pode incluir conversão, transporte, blocos de processamento e algoritmos. A monitoração direta pode evitar parte do percurso de software e também deixar de incluir os efeitos que estão nesse percurso. Um tempo calculado para um bloco não é toda a latência de ida e volta. [R1](#r1) [R3](#r3)
-
-Não confunda tempo de resposta com qualidade sonora. Um sistema pode ter um atraso pequeno e um timbre inadequado para o objetivo, ou o contrário. Como vimos em [BTS-A11](../BTS-A11/article.md), é preciso definir começo e fim do caminho antes de comparar números.
+Ao avaliar o resultado, escute o timbre e a resposta ao tocar como questões relacionadas, mas diferentes. Um atraso pequeno não garante que o timbre sirva à música, assim como um timbre de que você gosta não informa o tempo do percurso.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+Uma IR descreve completamente um sistema sob hipóteses de **linearidade** e **invariância no tempo**. No modelo linear, somar ou escalar entradas produz a mesma soma ou escala das saídas. No modelo invariante no tempo, o comportamento não depende do instante em que o sinal é aplicado. Uma IR fixa não inclui automaticamente toda saturação ou mudança com o nível de um amplificador e de uma caixa reais. O tema voltará em BTS-048. [R2](#r2)
 
-### O que uma IR fixa representa
-
-Uma resposta ao impulso, ou **IR**, descreve uma resposta sob hipóteses de linearidade e invariância no tempo. Não captura automaticamente toda saturação ou comportamento dependente do nível de uma caixa e de um amplificador. O tema voltará em BTS-048. [R2](#r2)
-
-Linearidade significa, nesse modelo, que somar ou escalar entradas produz a mesma soma ou escala das saídas. Invariância no tempo significa que o comportamento não muda conforme o instante da aplicação. São condições para usar uma única resposta como descrição completa, não promessas de que todo equipamento real as satisfaz.
-
-## Mitos e equívocos comuns
-
-**“Se há MIDI ou presets, o áudio é digital.”** Pode haver controle digital de um caminho analógico. Há exemplo documentado de delay BBD analógico controlado por CPU. [R4](#r4)
-
-**“Digital elimina a engenharia analógica.”** Os transdutores e as conexões físicas continuam. A entrada precisa receber o sinal correto e a saída precisa acionar uma reprodução apropriada.
-
-## O que aprendemos
-
-O rig digital acrescenta representação numérica e processamento, mas preserva a necessidade de capturar, conectar, estabelecer níveis e reproduzir. Agora podemos seguir o mesmo sinal através de ADC, transporte, software e DAC sem perder de vista as funções conhecidas do músico.
+Também convém separar controle e áudio. Presets, MIDI ou uma CPU não provam que o sinal de áudio seja digital. Há delays BBD com caminho de áudio analógico e controle por CPU. Para identificar a arquitetura, siga o percurso do áudio, não apenas os recursos do painel. [R4](#r4)
 
 ## Próximos conteúdos
 

@@ -2,24 +2,18 @@
 
 > O que acontece entre tocar uma nota e ouvir o amplificador?
 
-<!-- Metadados editoriais: ID BTS-A01; série Behind the Sound; Temporada 0;
-versão 0.4; atualização 2026-12-08; estado Em revisão.
-Ficha de entrega, histórico e situação de aprovação: publication.md.
-Este comentário não faz parte do texto público. -->
+<!-- BTS-A01; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+A guitarra está ligada, o amplificador está no volume certo e basta encostar a palheta na corda para o som preencher a sala. Entre esse gesto e o que você ouve, a informação muda de forma mais de uma vez. Primeiro há uma corda vibrando. Depois, um sinal elétrico. No alto-falante, esse sinal volta a produzir movimento e som.
 
-Você conecta a guitarra, toca uma nota e ouve o amplificador. Parece um único acontecimento. Entre a corda e seus ouvidos, porém, existem etapas com funções diferentes: gerar um sinal elétrico, modificá-lo, fornecer potência ao alto-falante e produzir som no ambiente.
+É esse caminho que une instrumento, pedais, amplificador e caixa. O nome **rig** costuma designar esse conjunto. Conhecer suas etapas ajuda a entender por que trocar uma delas pode mudar tanto o resultado.
 
-Chamaremos esse conjunto de **rig**: o instrumento e os equipamentos usados com ele. Começaremos por um rig analógico de guitarra. Depois veremos como esse mapa muda para baixo, voz e teclados.
+## Da corda à caixa
 
-## Entenda o caminho antes dos nomes
+Na guitarra com captadores magnéticos, o movimento das cordas produz uma variação elétrica por meio da interação com ímãs e bobinas. O captador não precisa ouvir a guitarra pelo ar: ele responde ao movimento da corda no campo magnético. [R1](#r1)
 
-Pense na passagem de uma mensagem por uma equipe: uma pessoa a produz, outras a transformam e alguém a torna audível para o público. No rig, o instrumento dá origem ao sinal; pedais e pré podem moldá-lo; a potência aciona o alto-falante. Uma caixa física pode reunir vários desses trabalhos.
-
-Essa comparação representa funções encadeadas, não pessoas que recebem uma nota inteira e só depois a entregam. Os circuitos trabalham com sinais que mudam ao longo do tempo. O ponto útil é perceber **quem faz o quê** antes de decorar os nomes dos equipamentos.
-
-Na prática, se você quer entender uma mudança de timbre, pergunte em qual função ela aconteceu. Ao ligar um microfone diante da caixa, por exemplo, você inclui na captura uma etapa que uma saída direta anterior pode deixar de fora.
+O cabo leva o sinal aos próximos equipamentos. Um pedal pode alterar seu equilíbrio de graves e agudos, acrescentar distorção ou produzir um efeito. Sem pedal, o sinal pode seguir direto para a entrada do amplificador. [R4](#r4)
 
 ### Figura 1 — Mapa mestre analógico
 
@@ -38,59 +32,19 @@ flowchart TD
     linkStyle 4 stroke:#B8B8B4;
 ```
 
-**Legenda:** setas contínuas em laranja representam sinal elétrico analógico; a seta tracejada identifica som se propagando no ar. O alto-falante é a fronteira de conversão entre esses domínios. Pedais são opcionais: sem eles, o instrumento segue para a entrada do amplificador. O loop de efeitos e a captura aparecem separadamente nas figuras seguintes para manter este primeiro mapa legível.
+**Legenda:** as setas contínuas mostram sinal elétrico analógico; a tracejada, som se propagando no ar. Os blocos indicam funções e podem estar reunidos no mesmo equipamento. Pedais são opcionais. O desenho é conceitual, sem valores medidos.
 
-Este é um **esquema conceitual**, elaborado para a série, sem escalas ou resultados medidos. Os blocos representam funções, não necessariamente equipamentos separados. Essas funções compõem a arquitetura básica do rig. [R2](#r2)
+Dentro do amplificador, o **pré-amplificador**, ou pré, recebe o sinal e o prepara para as etapas seguintes. Em um amplificador de guitarra, ele também costuma participar do timbre: controles de tonalidade, ganho e saturação podem estar nessa seção. [R2](#r2)
 
-## O que é e por que importa
+Já o **estágio de potência** fornece energia elétrica para acionar o alto-falante. Essa energia vem da alimentação do amplificador, sob controle do sinal que entrou. A pequena energia captada das cordas não movimentaria sozinha todo o sistema de reprodução. [R8](#r8)
 
-**Som** é uma perturbação mecânica que se propaga em um meio, como o ar. **Sinal elétrico de áudio** é uma variação elétrica que representa informação sonora. Um microfone faz a passagem do som para esse sinal; o alto-falante realiza a passagem no sentido de reprodução. Chamamos dispositivos que convertem uma forma de energia em outra de **transdutores**. [R3](#r3) [R2](#r2)
+O alto-falante transforma energia elétrica em movimento e som. A caixa, também chamada de gabinete, influencia como ele trabalha e espalha esse som. Por isso uma caixa de guitarra participa do timbre: trocar o alto-falante ou o gabinete pode mudar o resultado mesmo com o amplificador nos mesmos ajustes. [R2](#r2) [R5](#r5)
 
-No trecho do cabo, não é uma onda sonora atravessando um pequeno túnel. A informação segue eletricamente. Essa distinção permite fazer perguntas mais úteis: estamos alterando o sinal antes da amplificação, a potência entregue ao alto-falante ou o som que chega ao ouvinte?
+Quando pré, potência e alto-falante estão reunidos, temos um **combo**. Quando a amplificação fica em um **cabeçote**, a caixa é externa. A divisão em funções continua útil nos dois casos. [R2](#r2)
 
-Você já pode guardar três ideias: o instrumento fornece o sinal, os circuitos podem transformá-lo e o alto-falante produz o som que se propaga até você. As próximas seções detalham essas funções.
+## O efeito antes ou depois do pré
 
-## Como funciona
-
-### 1. O instrumento fornece o sinal
-
-Na guitarra elétrica com captador magnético, a vibração das cordas participa de um sistema de ímãs e bobinas que gera uma variação elétrica. O captador não precisa ouvir pelo ar o som da guitarra para cumprir sua função. Existem outros princípios de captação, mas este será nosso exemplo inicial. [R1](#r1)
-
-É aqui que o mapa começa: na saída do instrumento, já existe um sinal que os próximos equipamentos podem receber.
-
-### 2. Os pedais modificam o que seguirá adiante
-
-Um pedal recebe o sinal e pode alterar suas características. Um overdrive, por exemplo, pode acrescentar saturação e modificar o resultado que chega ao amplificador. O efeito depende também de como ele interage com os estágios seguintes. [R4](#r4)
-
-No mapa básico, os pedais estão **antes da entrada** do amplificador. Não são obrigatórios e não tornam o restante da cadeia dispensável. A pergunta sobre sua ordem ficará para BTS-A06.
-
-### 3. O pré-amplificador prepara e molda o sinal
-
-O **pré-amplificador**, ou pré, recebe e prepara o sinal para os estágios seguintes. Normalmente participa do ganho e do timbre, com controles de tonalidade e, conforme o projeto, saturação. [R2](#r2)
-
-“Pré” indica sua posição antes da potência. Ainda estamos no domínio elétrico.
-
-### 4. O estágio de potência aciona o alto-falante
-
-O **amplificador de potência** fornece potência elétrica ao alto-falante a partir de sua alimentação, sob controle do sinal recebido. A energia obtida das cordas, sozinha, não movimenta todo o sistema de reprodução. [R8](#r8)
-
-Pré e potência são funções distintas. Sua realização concreta depende do equipamento; o diagrama não pretende mostrar todos os circuitos internos.
-
-### 5. O alto-falante e a caixa participam do resultado
-
-O alto-falante transforma energia elétrica em movimento e som. O gabinete, ou caixa, participa de como esse som é produzido e irradiado. Em um rig de guitarra, não convém tratar o conjunto como uma janela perfeitamente neutra: a escolha do alto-falante e a construção da caixa influenciam o timbre e a distribuição sonora. [R2](#r2) [R5](#r5)
-
-O som então se propaga pelo ambiente. O ponto de escuta também faz parte da experiência; BTS-A08 aprofundará caixa, alto-falante e ambiente.
-
-## A engenharia por trás: funções e pontos de conexão
-
-### Um gabinete pode conter vários blocos
-
-Um **combo** reúne pré-amplificador, potência e alto-falante na mesma unidade. Um **cabeçote** reúne a amplificação e se conecta a uma caixa externa. Isso altera a organização física; não elimina a distinção funcional entre os estágios. [R2](#r2)
-
-### O loop acrescenta um ponto no caminho
-
-Quando existe um **loop de efeitos**, seus conectores permitem inserir efeitos em outro ponto do amplificador. Um arranjo comum fica depois do pré e antes da potência. Portanto, colocar um efeito na entrada e colocá-lo nesse loop são posições diferentes no fluxo. [R4](#r4)
+Você pode ligar um delay na entrada do amplificador e ouvir suas repetições passarem pelo mesmo pré que dá drive à guitarra. Se o amplificador tiver um loop entre pré e potência, há outra possibilidade: colocar o delay depois dessa primeira transformação. [R4](#r4)
 
 ### Figura 2 — Exemplo de loop em série
 
@@ -105,13 +59,13 @@ flowchart TD
     linkStyle default stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Legenda:** recorte conceitual do mapa, mostrando somente um loop em série conectado. A ligação direta entre pré e potência da Figura 1 é substituída por este percurso no exemplo. Loop de efeitos não é sinônimo de pedal que grava e repete frases musicais.
+**Legenda:** este recorte mostra um loop em série conectado. O sinal sai pelo send, passa pelo efeito e volta pelo return antes da potência. A posição, os níveis e a operação do loop dependem do amplificador.
 
-Nem todo amplificador tem loop; há variações de posição, nível e operação. Antes de conectar, consulte o manual do equipamento e a compatibilidade do efeito. O desenho não é uma instrução universal de cabeamento.
+Nem todo amplificador tem esse recurso. O manual informa onde ele atua e quais equipamentos aceita. Esse loop também não é o pedal que grava uma frase e a repete: são usos diferentes da palavra.
 
-## Exemplo prático: levar o mesmo rig para a mesa
+## Quando o som precisa chegar ao público
 
-Imagine a guitarra conectada a um pedal analógico e a um combo. Para o público ouvir esse combo pelo sistema de sonorização, uma possibilidade é posicionar um microfone diante dele e levar o sinal do microfone à mesa.
+No ensaio, o combo pode ser suficiente para você se ouvir. No palco, uma opção é colocar um microfone diante da caixa e mandar o sinal à mesa. O microfone capta o som que o alto-falante já produziu e o transforma novamente em sinal elétrico. Dispositivos que fazem esse tipo de conversão de energia são chamados de **transdutores**. [R3](#r3)
 
 ### Figura 3 — Captura por microfone
 
@@ -129,43 +83,19 @@ flowchart TD
     linkStyle 0 stroke:#B8B8B4;
 ```
 
-**Legenda:** esquema conceitual de destinos opcionais, conforme as saídas e o roteamento disponíveis. O microfone transforma o som captado em sinal elétrico. A mesa recebe e encaminha sinais; o PA é o sistema de sonorização do público. Suas etapas internas e as do sistema de gravação foram omitidas. [R3](#r3) [R8](#r8)
+**Legenda:** a mesa pode encaminhar o sinal à gravação e ao PA, o sistema de sonorização do público, conforme suas saídas e seu roteamento. O desenho omite as etapas internas desses destinos. [R8](#r8)
 
-O microfone está depois do alto-falante no percurso de captura. Uma conexão elétrica retirada antes desse ponto segue outro caminho. Saber **de onde o sinal saiu** é essencial para entender quais etapas ele percorreu.
+Uma ligação elétrica retirada antes do alto-falante segue outro caminho. Ela pode ser muito útil, mas não inclui automaticamente o som da caixa no ar e a captação do microfone.
 
-### E se a fonte for outra?
+Com o baixo, é comum encontrar uma **DI**, ou direct box, entre instrumento e mesa. Ela adapta o sinal elétrico para uma conexão apropriada, tipicamente à entrada de microfone. A voz começa no ar e precisa de um microfone; um teclado com saída de áudio pode alimentar uma entrada de linha compatível. O ponto de partida muda, e com ele mudam as etapas necessárias. [R6](#r6)
 
-| Fonte | Exemplo conceitual de percurso | O que muda no mapa |
-| --- | --- | --- |
-| Baixo elétrico | Baixo → DI → entrada de microfone da mesa. | Pode haver um caminho direto sem microfonar uma caixa. |
-| Voz | Voz no ar → microfone → pré da mesa → sistema de sonorização. | A origem acústica é captada pelo microfone. |
-| Teclado com saída de áudio | Saída de áudio → entrada de linha compatível da mesa → sistema de sonorização. | Não exige captador de cordas nem amplificador de guitarra. |
-
-Uma **DI**, ou direct box, adapta o sinal de uma fonte apropriada para uma conexão balanceada, tipicamente destinada à entrada de microfone de uma mesa. Não é um microfone nem, por si só, uma reprodução da caixa de guitarra. A adequação depende do instrumento, da entrada e da DI utilizada. [R6](#r6)
-
-Na reprodução pelo PA, a potência continua existindo: pode ficar em amplificadores separados ou dentro das caixas amplificadas. A função não desaparece porque deixou de haver um combo no palco. [R8](#r8)
-
-Esses percursos não determinam como o teclado gerou seu som ou como a mesa trabalha internamente. Aqui acompanhamos suas conexões de áudio; a tecnologia digital entrará na série depois da base analógica.
+A potência de reprodução continua existindo no PA: pode estar em um amplificador separado ou dentro de uma caixa amplificada. [R8](#r8)
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+O mesmo conector pode aparecer em ligações muito diferentes. A saída de potência destinada ao alto-falante não deve ser conectada diretamente a uma entrada comum de instrumento, microfone ou linha. Existem dispositivos específicos para captar essa saída; alguns ainda exigem que o amplificador permaneça ligado a uma caixa ou carga adequada. É uma condição do projeto, não algo que o formato do plugue resolve. [R7](#r7)
 
-### Ler uma especificação com esse mapa
-
-O fluxograma separa funções, não todos os circuitos. Uma análise de engenharia acrescenta níveis, impedâncias, margens e condições de carga a cada ligação. Esses detalhes serão construídos nos artigos seguintes; não são pré-requisitos para acompanhar o caminho básico aqui apresentado.
-
-## Mitos e equívocos comuns
-
-**“Se tem o mesmo conector, posso ligar em qualquer entrada.”** O formato físico não informa sozinho a função ou o nível elétrico. Uma saída para alto-falante não deve ser ligada diretamente a uma entrada comum de instrumento, microfone ou linha. Conexões nessa saída exigem dispositivos especificamente compatíveis; uma DI para amplificador pode ainda exigir a caixa ou uma carga apropriada. [R7](#r7)
-
-**“Uma ligação direta à mesa captura necessariamente o mesmo resultado do microfone.”** São pontos diferentes do fluxo. No caminho direto, alto-falante, caixa e captação acústica podem ficar de fora; qualquer simulação dessas etapas precisa ser identificada como tal. [R3](#r3) [R6](#r6)
-
-## O que aprendemos
-
-Entre tocar e ouvir, a cadeia transforma vibração em sinal elétrico, pode modificar esse sinal, fornece potência ao alto-falante e produz som no ambiente. Captar esse som com um microfone cria outra passagem para o domínio elétrico.
-
-Para ler qualquer rig, comece por três perguntas: **onde o sinal nasce, por quais funções passa e onde volta a produzir som?** O equipamento concreto pode reunir vários blocos ou oferecer caminhos alternativos. O mapa ajuda a reconhecê-los.
+Na parte elétrica do caminho, o que se transporta é um sinal de áudio, não uma onda sonora dentro do cabo. No ar, o som é uma perturbação mecânica. Separar esses dois momentos permite reconhecer o que foi incluído em uma gravação e por que uma saída direta pode soar diferente do microfone diante do combo. [R2](#r2) [R3](#r3)
 
 ## Próximos conteúdos
 

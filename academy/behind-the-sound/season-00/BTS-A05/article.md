@@ -2,20 +2,16 @@
 
 > Como um pequeno circuito pode filtrar, amplificar ou distorcer o sinal do instrumento?
 
-<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+Você aumenta o drive de um pedal e o som muda sob os dedos: o ataque se comprime, aparecem outros harmônicos, a nota parece sustentar de outra maneira. Depois mexe no volume de saída e consegue deixá-la mais baixa sem perder aquele caráter.
 
-O pedal parece uma caixa com entrada, saída e alguns controles. Por dentro, essas peças participam de um circuito que recebe o sinal da guitarra e altera alguma de suas características. Aqui aprofundamos o bloco de efeitos do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico), usando [impedância](../BTS-A03/article.md) e [ganho](../BTS-A04/article.md).
+Por fora são dois botões. Por dentro, eles podem atuar em lugares diferentes do circuito. Entender essa diferença costuma explicar mais sobre o pedal do que saber o nome de uma peça famosa.
 
-## Primeiro, acompanhe os trabalhos do pedal
+## O sinal muda em mais de um lugar
 
-Imagine uma bancada de trabalho: uma ferramenta pode retirar parte do material, outra mudar sua forma e uma terceira preparar a entrega. Em um pedal, filtros mudam o equilíbrio de frequências, o estágio de efeito transforma o sinal e a saída o encaminha ao próximo equipamento.
-
-A bancada representa uma sequência de funções, não peças que esperam uma nota inteira chegar. Um circuito pode reunir esses trabalhos ou executá-los em outra ordem. A alimentação fornece energia às ferramentas ativas; não é uma camada de som que se mistura obrigatoriamente à música.
-
-Assim, mudar o controle de drive e mudar o controle de saída podem dar resultados distintos mesmo com volume final parecido. Para entender o pedal, interessa saber **qual trabalho o botão altera**. Os nomes dos componentes virão depois dessa pergunta.
+Um pedal recebe uma tensão que varia com a execução. Seu circuito pode aumentar essa variação, reduzir certas frequências, limitar picos ou combinar sinais. Num pedal analógico, essas transformações acontecem por meio das grandezas elétricas, sem exigir que o áudio seja convertido em números.
 
 ```mermaid
 flowchart TD
@@ -27,61 +23,37 @@ flowchart TD
     linkStyle 0,1,2 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** a arquitetura varia. Não é necessário que todo pedal tenha todos esses blocos, nem que eles apareçam nessa ordem. Alimentação é um caminho de energia, distinto da cadeia de áudio.
+**Esquema conceitual:** entrada, efeito e saída representam funções que podem estar reunidas ou dispostas de outra forma. A alimentação fornece energia aos estágios ativos e aparece separada do caminho do áudio.
 
-## O que é e por que importa
+Os filtros ajudam a dar caráter ao efeito. Um **passa-altas** pode reduzir graves; um **passa-baixas**, agudos. Eles podem aparecer antes ou depois do estágio de distorção. A posição importa porque determina o que será distorcido e quais componentes serão reduzidas depois. A resposta de fase e de tempo também faz parte do comportamento do filtro. [R3](#r3)
 
-Em um caminho de áudio analógico, a informação é representada por grandezas elétricas, sem precisar virar uma sequência de números para o efeito acontecer. Resistores, capacitores, transistores, amplificadores operacionais e diodos podem participar do processamento. O componente isolado não explica o timbre: importam as conexões, valores, condições de alimentação e interação com a fonte e a carga.
+Quando o ganho aumenta e um estágio deixa de responder proporcionalmente à entrada, a forma do sinal muda. Diodos, transistores e amplificadores podem participar dessa não linearidade. O resultado depende de como estão ligados, dos valores em volta e do sinal recebido. O nome do componente, isoladamente, não informa todo o timbre. [R4](#r4)
 
-## Como funciona
+Um controle de saída pode reduzir o resultado já processado. Assim, duas regulagens com volume final semelhante ainda podem ter ataques e distorções diferentes. Essa relação entre drive e saída retoma o [ganho e os limites dos estágios](../BTS-A04/article.md).
 
-### Adaptar a entrada e a saída
+## O pedal desligado também faz parte da ligação
 
-Um **buffer analógico** permite que um estágio receba o sinal com pouco carregamento da fonte e forneça uma saída capaz de alimentar a etapa seguinte. Pode ter ganho de tensão próximo de um: mudar a impedância não exige aumentar a amplitude. [R2](#r2)
+Em true bypass, o circuito de efeito é retirado do percurso direto conforme a implementação. Os cabos, porém, continuam conectados. Num bypass com buffer, um estágio eletrônico permanece no caminho.
 
-O buffer discutido aqui é um circuito elétrico. Ele não é o bloco de amostras que estudaremos no áudio digital. Também não garante compatibilidade com qualquer nível de linha ou saída de potência.
+O **buffer analógico** pode receber o sinal com pouco carregamento da fonte e alimentar o trecho seguinte com baixa impedância de saída. Ele pode fazer isso mantendo o ganho de tensão próximo de um. Ou seja: mudar a relação entre fonte e carga não exige aumentar o volume. [R2](#r2)
 
-### Filtrar
+Isso ajuda a explicar por que uma guitarra passiva pode responder de outra maneira quando um pedal entra na cadeia, mesmo sem o efeito ligado. A influência depende do circuito e da posição do buffer, como vimos no [artigo sobre cabos](../BTS-A03/article.md).
 
-Filtros alteram a relação entre componentes de diferentes frequências. Um passa-altas pode reduzir graves; um passa-baixas pode reduzir agudos. Redes de filtragem aparecem em controles de tonalidade, no condicionamento antes de um estágio de ganho e no tratamento depois dele. Seus efeitos de fase e tempo também fazem parte da resposta. [R3](#r3)
+True bypass e bypass com buffer descrevem a ligação nesse estado; não dizem, por si só, como o efeito soa ligado. Também não garantem que o pedal aceite qualquer nível de linha ou saída de potência.
 
-Considere um filtro que remove parte dos graves **antes** da saturação. Ele modifica o sinal que chega ao estágio não linear. Colocar um filtro parecido depois não garante o mesmo resultado, porque a saturação já gerou novas componentes. Retomaremos essa diferença em BTS-A06.
+## A fonte precisa combinar com o pedal
 
-### Amplificar e saturar
+Para trabalhar, os estágios ativos usam energia da bateria ou da fonte. Tensão, polaridade, tipo de alimentação e corrente disponível precisam atender ao que o pedal pede. Uma fonte com capacidade maior de corrente não obriga o pedal a consumir todo esse valor. Tensão ou polaridade incorretas, por outro lado, podem danificá-lo. [R5](#r5)
 
-Na região aproximadamente linear, um estágio multiplica a tensão pela relação de ganho. Quando a relação deixa de ser proporcional, a forma muda. Diodos, transistores e os limites de um amplificador podem produzir comportamentos diferentes de recorte. A quantidade e a distribuição de componentes geradas dependem do circuito e do sinal, não apenas do nome do componente. [R4](#r4)
-
-Um controle de saída pode reduzir a amplitude desse resultado antes de enviá-lo ao amplificador. Como vimos em A04, reduzir o nível depois não remove a distorção já produzida.
-
-### Alimentar
-
-Os estágios ativos precisam de energia. Antes de conectar uma fonte, verifique tensão, corrente disponível, polaridade, tipo de alimentação e o que o manual do pedal admite. Uma fonte com capacidade maior de corrente não obriga o pedal a consumir todo esse valor; tensão ou polaridade incorretas podem danificá-lo. Saídas isoladas podem ajudar em certas interconexões, mas não são uma solução universal para ruído. [R5](#r5)
-
-## Exemplo prático: dois controles com resultados diferentes
-
-Imagine um circuito ilustrativo com filtro, ganho variável, limitador e atenuador de saída. Aumentar o ganho faz mais trechos da forma de onda atingirem o limitador; aumentar apenas o nível final amplia o sinal já processado, até que alguma etapa posterior também encontre seu limite.
-
-Por isso, dois ajustes que produzem volumes finais semelhantes podem ter timbres e respostas diferentes. A comparação faz sentido quando se informa onde cada controle atua, não apenas a posição dos botões.
+Saídas isoladas podem ajudar em algumas interconexões, mas não resolvem toda forma de ruído. Se um pedal muda o som ou começa a zumbir ao entrar no rig, vale distinguir o efeito desejado, a alimentação e a nova ligação entre equipamentos.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+Resistores, capacitores, transistores, diodos e amplificadores operacionais podem realizar diferentes funções no circuito. Eles trabalham juntos: alimentação, carga e valores dos componentes alteram as condições de operação. É por isso que trocar uma peça não permite prever sozinho todo o resultado.
 
-### Áudio analógico e controle
+Há ainda uma distinção que o painel pode esconder. Uma linha de atraso **BBD**, de bucket brigade device, transfere valores analógicos entre estágios comandados por um relógio. Ela pode ter áudio analógico mesmo trabalhando em etapas no tempo. Ter clock não significa, por si só, converter o áudio em números. [R1](#r1)
 
-“Analógico” também não significa “sempre sem clock”. Um delay BBD pode transportar valores analógicos de carga em etapas comandadas por um relógio. Analógico e contínuo no tempo não são categorias equivalentes em toda arquitetura. [R1](#r1)
-
-BBD é a sigla de uma linha de atraso que transfere valores analógicos entre estágios. O relógio coordena essas transferências; não transforma por si só cada valor em um número.
-
-## Mitos e equívocos comuns
-
-**“True bypass descreve o circuito do efeito.”** Descreve a conexão no estado de bypass. O processamento quando ligado é outra questão. Um bypass com buffer mantém um estágio eletrônico no caminho; nenhum dos nomes garante superioridade em todo rig. [R2](#r2)
-
-**“Pedal com controle digital tem obrigatoriamente áudio digital.”** Controles e caminho de áudio podem usar tecnologias diferentes. Há equipamento documentado com áudio BBD analógico e controle por CPU. [R6](#r6)
-
-## O que aprendemos
-
-Um pedal combina funções elétricas. Para explicá-lo, siga o sinal e pergunte onde há adaptação, filtro, ganho, não linearidade e controle de saída. Isso constrói uma compreensão reutilizável em vez de atribuir o resultado a uma peça supostamente mágica.
+Controles e caminho de áudio também podem usar tecnologias diferentes. Há delay documentado com circuito BBD analógico comandado por uma CPU. Presets ou controle digital não bastam para identificar a tecnologia que processa o som. [R6](#r6)
 
 ## Próximos conteúdos
 

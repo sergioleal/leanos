@@ -2,22 +2,34 @@
 
 > Como a vibração de uma corda ou da sua voz chega aos circuitos de áudio?
 
-<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+Toque uma nota na guitarra e tente cantá-la. Mesmo quando a afinação coincide, ninguém confunde a voz com a corda. Há algo além da altura da nota que permite reconhecer cada som.
 
-Toque a mesma nota em uma guitarra e cante essa nota. A altura pode ser semelhante, mas você reconhece imediatamente qual é a voz e qual é o instrumento. Para entender essa diferença e sua captura, precisamos separar **vibração**, **som no ar** e **sinal elétrico**.
+A diferença começa no movimento que cada fonte produz. A corda vibra; a voz põe o ar em vibração. Essas variações têm ritmo, intensidade e uma forma que muda durante o ataque e o fim da nota. Quando capturadas, precisam virar um sinal com o qual os equipamentos possam trabalhar.
 
-No [mapa do rig](../BTS-A01/article.md#figura-1--mapa-mestre-analógico), estamos na origem do sinal, antes dos cabos, pedais e amplificadores.
+## O ritmo da vibração
 
-## Entenda a nota pelo movimento
+Uma corda que completa mais ciclos no mesmo tempo produz uma oscilação de frequência maior. **Frequência** é essa contagem por segundo, medida em hertz, ou Hz. Uma oscilação de 440 Hz completa 440 ciclos em um segundo. Ela ajuda a explicar a altura que percebemos. [R2](#r2)
 
-Imagine dois balanços: um completa mais idas e voltas no mesmo tempo; outro se desloca mais longe a cada movimento. O primeiro ajuda a imaginar frequência, ligada à altura da nota; o segundo, amplitude, ligada à magnitude da vibração. Não são a mesma mudança.
+A força da execução muda outra característica: a **amplitude**, o tamanho da variação. Tocar mais forte e tocar mais agudo são experiências distintas. A sensação de volume também depende da frequência, da duração e da nossa audição; ela não cresce numa proporção simples com a amplitude.
 
-Se os balanços completam ciclos juntos, mas chegam às extremidades em momentos diferentes, temos uma imagem para sua relação de fase. Ela exige uma referência entre os movimentos. A analogia trata de oscilações: o ar não é um conjunto de balanços viajando até o ouvido, e dobrar o deslocamento não significa dobrar o volume percebido.
+No ar, o som se propaga por variações de pressão. As partículas oscilam perto de suas posições; não precisam sair da caixa e atravessar a sala até o ouvido. Quando um gráfico mostra uma onda subindo e descendo, ele pode estar representando a pressão ao longo do tempo em um ponto. A linha não é a trajetória das partículas. [R1](#r1)
 
-Para o músico, a consequência é direta: tocar mais forte não é o mesmo que tocar mais agudo. E tocar a mesma nota em dois instrumentos não garante o mesmo timbre. A forma do movimento e a maneira como ele começa e termina também contam.
+## A mesma nota, outro timbre
+
+Uma senoide ideal tem uma única frequência. A nota de um instrumento costuma reunir várias componentes. Algumas estão em múltiplos inteiros da fundamental: são os **harmônicos**. Sua intensidade e sua evolução ajudam a formar o timbre. Sons reais também podem conter componentes que não seguem esses múltiplos. [R3](#r3)
+
+O começo da nota faz diferença. O ataque de uma palheta e o de uma sílaba não evoluem da mesma maneira, ainda que depois sustentem uma altura parecida. Por isso não basta dizer qual é a nota para descrever o som.
+
+Ao combinar sinais, entra outra relação: a **fase**, a posição de uma oscilação em relação a uma referência. Duas componentes podem se reforçar ou se reduzir na soma. Cancelamento completo exige as condições certas de amplitude e oposição; inverter um sinal qualquer não faz desaparecer outro sinal diferente. [R2](#r2)
+
+## Como esse movimento chega ao cabo
+
+O captador magnético da guitarra usa a interação entre a corda, o campo magnético e uma bobina para produzir tensão elétrica. A construção e a posição do captador influenciam sua resposta. Ele não é um pequeno microfone ouvindo a corda pelo ar. [R4](#r4)
+
+Já o microfone recebe o som. Num modelo dinâmico de bobina móvel, a pressão movimenta um diafragma ligado a uma bobina em um campo magnético. Num condensador, o movimento altera um sistema capacitivo, acompanhado de eletrônica que precisa da alimentação apropriada. São maneiras diferentes de transformar movimento em sinal. [R5](#r5)
 
 ```mermaid
 flowchart TD
@@ -29,45 +41,15 @@ flowchart TD
     linkStyle 1,3 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** as setas tracejadas representam interações mecânicas ou acústicas; as contínuas, saídas elétricas analógicas. O captador magnético não é um microfone colocado debaixo da corda.
+**Esquema conceitual:** as setas tracejadas indicam a interação mecânica ou acústica; as contínuas mostram as saídas elétricas. O [mapa do rig](../BTS-A01/article.md#figura-1--mapa-mestre-analógico) começa por uma dessas formas de captação.
 
-## O que é e por que importa
-
-No ar, uma fonte vibrante produz variações de pressão que se propagam. As partículas oscilam localmente; não precisam viajar da caixa até seu ouvido para transmitir a perturbação. Uma representação gráfica pode mostrar pressão em função do tempo em um ponto do espaço. Isso é uma **forma de onda**, não o desenho da trajetória das partículas. [R1](#r1)
-
-Na saída elétrica de um transdutor, podemos representar tensão em função do tempo. Os eixos mudam de grandeza e unidade: pressão em pascals, tensão em volts. A forma elétrica carrega informação sobre a vibração, dentro da resposta e dos limites do dispositivo.
-
-## Como funciona
-
-### Frequência, amplitude e fase
-
-**Frequência** é o número de ciclos por segundo, medido em hertz, ou Hz. Uma oscilação de 440 Hz repete seu ciclo 440 vezes em um segundo. O tempo de cada ciclo é chamado de período; a conta aparece no aprofundamento opcional. Frequência ajuda a explicar a altura percebida, mas sons complexos exigem considerar várias componentes.
-
-**Amplitude** descreve a magnitude da variação. Maior amplitude de pressão, em condições comparáveis, corresponde a maior nível de pressão sonora. A sensação de volume também depende da frequência, da duração e da audição; amplitude e volume percebido não são sinônimos.
-
-**Fase** descreve a posição no ciclo em relação a uma referência. Ao somar dois sinais, a relação de fase afeta o resultado. Só dizer que um sinal “tem fase” não informa se existe cancelamento: é preciso dizer em relação a quê, em qual frequência e como os sinais se combinam. [R2](#r2)
-
-### Fundamental e harmônicos
-
-Uma senoide ideal tem uma única frequência. Uma nota musical pode reunir uma fundamental e componentes em múltiplos inteiros dela, os **harmônicos**. As intensidades dessas componentes e sua evolução no tempo participam do timbre. Nem toda componente de um som real precisa ser harmônica, e o ataque também ajuda a reconhecer a fonte. [R3](#r3)
-
-Tocar “a mesma nota” não significa produzir a mesma forma de onda. Essa é uma razão para a guitarra e a voz continuarem distintas mesmo afinadas na mesma altura.
-
-### Captador e microfone
-
-Um captador magnético utiliza a interação entre cordas ferromagnéticas, campo magnético e bobinas. O movimento altera o fluxo magnético associado à bobina e produz tensão. Sua posição e construção participam da resposta. Outros instrumentos podem usar captação piezoelétrica ou microfones; são mecanismos diferentes. [R4](#r4)
-
-No microfone dinâmico de bobina móvel, o som movimenta um diafragma ligado a uma bobina em um campo magnético. No condensador, o movimento do diafragma altera um sistema capacitivo; a eletrônica associada necessita de alimentação apropriada. Ambos são transdutores, com respostas e limites próprios. [R5](#r5)
+Na saída do captador ou do microfone, já podemos observar uma tensão que varia com o tempo. Um gráfico dela é uma **forma de onda**. Se o gráfico for acústico, o eixo pode mostrar pressão em pascals; se for elétrico, tensão em volts. A representação carrega informação sobre a fonte, dentro da resposta e dos limites do dispositivo.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+O tempo de um ciclo é o período: `T = 1/f`. Para 440 Hz, ele vale aproximadamente 2,27 ms.
 
-Para uma oscilação periódica, `T = 1/f`. Em 440 Hz, o período é aproximadamente 2,27 ms. A leitura abaixo formaliza as grandezas já apresentadas, sem exigir sua consulta para compreender a nota.
-
-### Exemplo prático: ler uma forma de onda
-
-Considere a tensão **ideal e ilustrativa** `v(t) = 0,1 × sen(2π × 440 × t)`, com `t` em segundos e tensão em volts.
+Considere a tensão ideal `v(t) = 0,1 × sen(2π × 440 × t)`, com tempo em segundos e tensão em volts. Alguns pontos de um ciclo são:
 
 | Instante aproximado | Tensão |
 | --- | --- |
@@ -77,19 +59,9 @@ Considere a tensão **ideal e ilustrativa** `v(t) = 0,1 × sen(2π × 440 × t)`
 | 1,705 ms | −0,1 V |
 | 2,273 ms | 0 V |
 
-O pico é 0,1 V e o valor pico a pico é 0,2 V. A tabela destaca posições de uma função contínua para explicar um ciclo; não representa amostragem digital ou uma medição de guitarra. Se a amplitude dobrar, a frequência continua sendo 440 Hz. Se a frequência dobrar, o período cai pela metade.
+O pico é 0,1 V; o valor pico a pico, 0,2 V. Dobrar a amplitude mantém a frequência em 440 Hz. Dobrar a frequência reduz o período à metade. A tabela destaca posições de uma função contínua: não é uma medição de guitarra nem uma amostragem digital.
 
-Uma nota de guitarra, porém, não terá obrigatoriamente essa forma: haverá ataque, decaimento e componentes adicionais. O exemplo isola as grandezas para que possamos reconhecê-las depois.
-
-## Mitos e equívocos comuns
-
-**“O cabo recebe o som que saiu da corda.”** A entrada elétrica recebe a saída do transdutor. A propagação acústica e a representação elétrica são etapas diferentes.
-
-**“Duas ondas invertidas sempre se cancelam.”** O cancelamento completo exige sinais com amplitudes iguais e oposição apropriada quando somados. Com sinais distintos, o resultado costuma ser parcial e dependente da frequência. [R2](#r2)
-
-## O que aprendemos
-
-O som pode ser descrito como variação de pressão; os circuitos trabalham com sua representação elétrica. Frequência, amplitude, fase e conteúdo harmônico respondem a perguntas diferentes. Captadores e microfones fazem a ligação entre o mundo mecânico e o circuito, cada um com seu princípio e sua resposta.
+Uma nota tocada não precisa parecer essa senoide. O ataque, o decaimento e as outras componentes continuam presentes — justamente parte do que permite reconhecer quem está tocando ou cantando.
 
 ## Próximos conteúdos
 

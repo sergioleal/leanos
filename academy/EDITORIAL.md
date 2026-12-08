@@ -1,6 +1,6 @@
 # Política editorial
 
-**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Estado:** diretrizes atualizadas pela missão de revisão didática de 2026-12-08. Temporada 0 revisada localmente; publicações anteriores preservadas como histórico. A revisão atual não autoriza deploy de produção.
+**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Atualização:** 2026-12-08, incluindo a revisão de escrita e naturalidade. A publicação direta dos conteúdos novos e revisados está autorizada permanentemente pelo usuário; não solicitar prévia nem nova aprovação. Registrar a publicação somente depois de verificá-la.
 
 ## Identidade e público
 
@@ -24,7 +24,7 @@ Explicar primeiro como em uma conversa com um músico; aprofundar depois para qu
 
 | Nível | Função | Critério de autonomia |
 | --- | --- | --- |
-| L1 — Entenda o fenômeno | Experiência musical, pergunta, modelo mental e consequência prática. | O leitor consegue explicar a mensagem principal sem ler equações. |
+| L1 — Entenda o fenômeno | Fenômeno compreensível e relação com a prática musical, sem sequência narrativa obrigatória. | O leitor consegue explicar a mensagem principal sem ler equações. |
 | L2 — Entenda a tecnologia | Mecanismos e nomes técnicos apresentados no contexto do modelo. | Os termos chegam depois do fenômeno que ajudam a explicar. |
 | L3 — Vá mais fundo | Física, matemática, arquitetura, condições e metodologia. | Fica em seção opcional, intitulada “Para quem quer ir mais fundo”. |
 
@@ -34,7 +34,7 @@ Os níveis coexistem no mesmo artigo. Não criar três versões independentes ne
 
 1. Experiência musical antes da teoria.
 2. Intuição antes da formalização.
-3. Analogia antes da equação, quando realmente útil.
+3. Explicação compreensível antes da equação; analogia só quando simplificar de fato.
 4. Explicação visual antes da complexidade abstrata, quando possível.
 5. Aplicação prática antes do aprofundamento especializado.
 6. Rigor científico em todos os níveis.
@@ -47,17 +47,29 @@ Os níveis coexistem no mesmo artigo. Não criar três versões independentes ne
 
 A complexidade fica na investigação; a comunicação oferece uma entrada compreensível. Linguagem simples não dispensa mecanismos, limites ou fontes.
 
-## Da experiência à explicação
+## Escrita autoral e naturalidade
 
-Começar por algo que o músico reconheça e uma pergunta sobre isso. Construir um modelo mental; quando uma analogia ajudar, usar a [biblioteca central](ANALOGIES.md) e explicar a correspondência entre seus elementos e o sistema real. Explicitar os limites perto da analogia, antes que o leitor transforme a comparação em lei física.
+O leitor deve sentir que está descobrindo algo sobre o som que faz e ouve. Escrever como um divulgador científico que conhece ensaios, palcos e gravações: atenção ao fenômeno, curiosidade pelo mecanismo e palavras que cabem numa conversa.
 
-Mostrar uma consequência para timbre, dinâmica, resposta ao toque, monitoração, gravação ou performance. Só então introduzir nomenclatura e relações técnicas. Uma sequência de definições ou um fluxograma de siglas não substitui o modelo mental.
+Começar pelo ponto que melhor abre o assunto. Pode ser uma experiência reconhecível, uma observação intrigante ou uma pergunta direta. Não fabricar histórias nem repetir em todos os episódios uma cena de ensaio. A experiência precisa participar da explicação, em vez de apenas enfeitar o primeiro parágrafo.
 
-Fórmulas, derivadas, circuitos equivalentes e detalhes de implementação ficam no aprofundamento opcional. Números simples com aplicação direta, como tempo aproximado do som por metro, podem permanecer na explicação principal se forem compreensíveis e tiverem condições claras.
+Explicar com palavras comuns. Um termo técnico entra quando permite perceber ou distinguir algo que ainda não estava claro. O leitor não precisa atravessar uma lista de definições para chegar ao motivo de continuar lendo.
 
-Não inserir uma analogia em todo texto por obrigação. Um percurso físico bem explicado pode ser mais preciso. Não usar água para explicar integralmente corrente alternada, fotografias para afirmar que o som reconstruído é uma escada, nem ônibus para equiparar intervalo entre pacotes à latência total.
+Cada artigo escolhe seu ritmo e sua sequência. Os níveis L1, L2 e L3 indicam profundidade, não um roteiro de parágrafos. Não exigir seções de “modelo mental”, “como funciona”, “mitos” e “o que aprendemos” em toda pauta. Títulos devem ajudar a encontrar ideias; listas e tabelas só entram quando a informação fica realmente mais fácil de acompanhar ou consultar.
 
-A imagem deve explicar movimento, fluxo, transformação, interação ou causa e consequência. Sempre que ajudar, oferecer representação cotidiana e correspondência técnica. As limitações do renderizador atual são registradas no [inventário visual](VISUAL_INVENTORY.md); a forma de apresentação continua com Website.
+Cortar frases que apenas anunciam a próxima explicação, repetições que não acrescentam conhecimento, formalidade excessiva e conclusões genéricas. Preferir verbos concretos a expressões burocráticas. Não substituir precisão por um slogan nem encerrar todo texto com uma lição sobre a importância de compreender a tecnologia.
+
+Antes de concluir, reler o artigo inteiro como se estivesse conversando com um músico. Se uma frase soar estranha quando pronunciada, reescrevê-la. Conferir ritmo, encadeamento e variação entre episódios, além de gramática. Registrar isso como revisão editorial, sem alegar teste com leitores que não ocorreu.
+
+## Explicação direta e analogias
+
+Uma troca de cabo, uma repetição de delay ou a mudança de posição diante da caixa muitas vezes oferecem a explicação mais clara. Preferir o contato com o próprio fenômeno. Não usar uma analogia que exija ensinar outro sistema antes de explicar o áudio.
+
+A [biblioteca](ANALOGIES.md) guarda candidatas e decisões anteriores. Não obriga o uso. Se uma comparação for escolhida, ela deve reduzir o esforço do leitor, preservar o mecanismo relevante e ter limites compreensíveis junto à explicação. Não acrescentar tabelas de correspondência só para justificar uma metáfora difícil. Se a comparação exigir muitas ressalvas, tentar primeiro a explicação direta.
+
+Fórmulas, derivadas, circuitos equivalentes e detalhes especializados ficam no aprofundamento opcional quando necessários. Contas simples com aplicação imediata, como o tempo do som por metro, podem aparecer na leitura principal, com hipóteses e unidades claras. Não repetir um parágrafo padrão anunciando que o aprofundamento é opcional: o título já orienta o leitor.
+
+Diagramas devem mostrar fluxo, transformação, interação ou causa e consequência. Não precisam de uma representação cotidiana paralela. As limitações do renderizador ficam no [inventário visual](VISUAL_INVENTORY.md); a apresentação pertence à equipe do site.
 
 ## Produção futura e auditoria
 
@@ -87,10 +99,10 @@ O mapa analógico inicial representa um rig conceitual de guitarra, com alternat
 | Em pesquisa | Escopo autorizado; fontes e dependências em levantamento. |
 | Em redação | Artigo em elaboração, ainda sem validação. |
 | Em revisão | Texto e recursos disponíveis para revisão técnica e editorial. |
-| Aprovado | Aprovação editorial registrada, após validação técnica. |
+| Aprovado | Revisões técnica e editorial concluídas no escopo já autorizado; pronto para publicação direta. |
 | Publicado | Versão aprovada disponível no site, com URL e data registradas. |
 
-Fluxo: delimitar pergunta e dependências → pesquisar → estruturar → redigir → validar → obter aprovação editorial → publicar mediante autorização → adaptar para vídeo em fase posterior.
+Fluxo: delimitar pergunta e dependências → pesquisar → redigir → revisar técnica e escrita → verificar integração → publicar diretamente sob a autorização permanente → registrar versão, URL e data. Expansão de escopo e produção audiovisual continuam sujeitas ao planejamento autorizado.
 
 Cada artigo terá ID estável, versão, estado, pergunta central, pré-requisitos e referências. Registrar metadados no próprio Markdown, sem presumir integração específica com o site. No piloto, iniciar em `0.1`; registrar mudanças técnicas e a versão efetivamente aprovada no histórico do artigo.
 
@@ -104,7 +116,7 @@ O [catálogo](CATALOG.md) é o índice de estados; o [roadmap](ROADMAP.md) regis
 | Core | Revisão pontual de arquitetura, drivers, sistemas operacionais e processamento, quando necessária. |
 | Lab | Revisão de cálculos, metodologia e evidências experimentais, quando necessária. |
 | Website | Apresentação, navegação e publicação dos artigos aprovados. |
-| Direção editorial — usuário | Aprovação do planejamento, do piloto, do conteúdo e da expansão. |
+| Direção editorial — usuário | Diretrizes e autorização de escopo; publicação direta de conteúdos novos e revisados já autorizada permanentemente. |
 
 Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outras equipes. Solicitar participação apenas diante de necessidade concreta.
 
@@ -112,7 +124,7 @@ Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outr
 
 - [ ] A pergunta nasce de uma experiência musical e é respondida por um modelo compreensível sem formação técnica.
 - [ ] A camada L1 comunica a mensagem principal sem exigir o aprofundamento.
-- [ ] Analogias têm correspondências e limites explícitos, ou sua ausência foi uma escolha didática justificada.
+- [ ] A explicação direta foi considerada primeiro; qualquer analogia usada torna o assunto mais fácil sem exigir uma aula sobre a comparação.
 - [ ] Aplicação musical precede equações e detalhes especializados.
 - [ ] A avaliação antes/depois e as pendências reais estão registradas.
 - [ ] O artigo está posicionado no mapa mestre e respeita seus pré-requisitos.
@@ -124,6 +136,8 @@ Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outr
 - [ ] Recursos visuais são legíveis e reutilizáveis quando pertinente.
 - [ ] Imagens e diagramas seguem o VISUAL_GUIDE.md, com cor semântica e rótulos conferidos.
 - [ ] Links, metadados, glossário e catálogo estão consistentes.
-- [ ] Aprovação editorial e autorização de publicação foram registradas.
+- [ ] Texto relido integralmente como conversa com um músico: frases naturais, ritmo e encadeamento revisados.
+- [ ] Não há molde narrativo repetido, títulos em excesso, anúncios de explicação ou conclusão genérica.
+- [ ] A autorização permanente de publicação direta foi aplicada; versão efetivamente publicada será registrada após verificação.
 
 Em latência digital, distinguir tempo nominal de bloco, valor reportado por driver/DAW e round-trip medido. Uma diferença residual não prova a contribuição de um componente específico.

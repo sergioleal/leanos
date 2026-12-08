@@ -1,8 +1,8 @@
 # Revisão editorial e didática — registro incremental
 
-**Missão recebida:** 2026-12-08. **Branch:** `codex/academy-revisao-didatica`.  
+**Revisão didática inicial:** 2026-12-08. **Branch:** `codex/academy-revisao-didatica`.  
 **Base inicial:** `24d0cdaedfebc650f2b8dcc4b7d07e3e0a055125`; Git inicialmente limpo.  
-**Limites:** alterações apenas em `academy/`, documentos em Markdown. Fontes e arquitetura do site inspecionadas em leitura. Sem deploy de produção, conforme a missão atual, que exige autorização explícita para essa etapa.
+**Limites:** alterações apenas em `academy/`, documentos em Markdown. Fontes e arquitetura do site inspecionadas em leitura. As restrições de publicação da missão inicial foram substituídas pela autorização permanente de publicação direta. As seções iniciais preservam o histórico; a revisão de escrita atual está registrada ao final.
 
 ## Inventário inicial
 
@@ -106,3 +106,47 @@ Commit e push entregam a revisão na branch, conforme a preferência permanente 
 Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 
 Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.
+
+## Revisão de escrita e naturalidade — 2026-12-08
+
+Base desta etapa: `c94c4ff`, com Git inicialmente limpo. Escopo: todos os 12 artigos existentes, suas fichas e os documentos que orientam escrita, consulta e entrega. A01 v0.5 e A02–A12 v0.3. Nenhum artigo digital, tradução, roteiro ou outro conteúdo público foi encontrado além desses 12 textos. As 64 pautas futuras permanecem como planejamento.
+
+A reescrita percorreu os artigos inteiros. Foram retiradas comparações que exigiam uma explicação própria: equipe, balanços, bolsa hidráulica, moldura, bancada, pão e geleia, megafone e viagem. Os mecanismos passaram a ser explicados com o instrumento e o equipamento. Foram cortados anúncios, recapitulações e conclusões genéricas; os títulos agora acompanham o assunto. Os casos de A03 e A11 estão comparados em AUDIT.md.
+
+AGENTS.md e EDITORIAL.md incorporam permanentemente a escrita autoral, palavras comuns, interesse musical e a releitura como conversa com um músico. O modelo deixou de impor uma sequência narrativa. Biblioteca e briefings não exigem analogias. Glossário, inventário visual, revisão científica, catálogo e handoff foram ajustados ao texto atual. Corrigidas também duas linhas de metadados danificadas por caracteres de controle em cada ficha, preservando os históricos de publicação.
+
+## Fragmentação antes e depois
+
+Contagem no corpo até “Próximos conteúdos”, sem bibliografia, navegação, comentários ou blocos de código. Subtítulos incluem o aprofundamento e as figuras. A redução não é uma nota de qualidade: documenta a retirada da estrutura repetitiva, que precisa ser avaliada junto ao texto.
+
+| Artigo | Subtítulos antes → depois | Tabelas antes → depois |
+| --- | --- | --- |
+| BTS-A01 | 21 → 7 | 1 → 0 |
+| BTS-A02 | 11 → 4 | 1 → 1 |
+| BTS-A03 | 15 → 5 | 2 → 0 |
+| BTS-A04 | 12 → 4 | 1 → 0 |
+| BTS-A05 | 13 → 4 | 0 → 0 |
+| BTS-A06 | 12 → 4 | 1 → 0 |
+| BTS-A07 | 12 → 4 | 0 → 0 |
+| BTS-A08 | 12 → 4 | 1 → 0 |
+| BTS-A09 | 12 → 4 | 0 → 0 |
+| BTS-A10 | 12 → 4 | 2 → 0 |
+| BTS-A11 | 12 → 4 | 1 → 0 |
+| BTS-A12 | 13 → 4 | 1 → 0 |
+
+A tabela numérica de A02 permanece porque permite consultar pontos da senoide. Os demais quadros do corpo foram substituídos por explicações em prosa. Tabelas operacionais e de consulta continuam nos documentos em que cumprem essa função.
+
+## Verificações desta etapa
+
+- 43 documentos Markdown inspecionados para caracteres de controle e links locais; 431 links/âncoras válidos, sem contar exemplos em código e o modelo com campos abertos.
+- 12 títulos e perguntas centrais preservados; 55 entradas bibliográficas comparadas integralmente à base e todas citadas nos artigos. Nenhuma nova consulta externa foi alegada nesta etapa.
+- 76 IDs, títulos e abordagens do catálogo preservados; plano v0.2 inalterado byte a byte. Versões dos artigos e fichas consistentes.
+- 14 diagramas analisados no parser Mermaid-lite real e verificados como acíclicos. A figura da bolsa hidráulica foi removida; preservado o equivalente elétrico e sua âncora histórica.
+- Gerador completo executado em memória, interrompido antes da escrita: 43 páginas, incluindo 13 da Academy; verificações internas aprovadas. Nenhuma gravação em out/ ou alteração de website/.
+- Exemplos de RC, ganho, níveis, potência, associação de resistências, SNR e propagação conferidos com suas hipóteses. Modelos não foram convertidos em medições.
+
+Não houve teste com leitores músicos, parecer científico independente nem nova inspeção no navegador. A releitura frase a frase é revisão editorial, não prova de aprendizagem. A conferência de renderização em memória verifica compatibilidade; a integração deve verificar o resultado publicado.
+
+## Entrega desta etapa
+
+Publicação direta autorizada permanentemente, sem prévia ou nova confirmação. As fontes e o handoff estão atualizados para integração. Deploy destas versões não foi executado nesta etapa: o escopo de escrita permanece em academy/, e o registro de produção pertence ao fluxo do site. Manter arquivos locais e sincronizar a branch com o remoto, conforme a preferência permanente do usuário.

@@ -13,35 +13,24 @@
 | ID estável | BTS-A02 |
 | Título | O que é o som e como ele vira um sinal elétrico? |
 | Pergunta central | Como a vibração de uma corda ou da sua voz chega aos circuitos de áudio? |
-| Versão entregue | 0.2 |
+| Versão entregue | 0.3 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Em revisão: reformulação didática local. |
- 0.2, em 2026-12-08. |
+| Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
+| Última versão publicada registrada | 0.2, em 2026-12-08. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
-| Autorização de produção/revisão | Missão de revisão editorial integral recebida em 2026-12-08. |
- **v0.2 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (publicação direta autorizada permanentemente pelo usuário). |
+| Publicação da revisão atual | Autorização permanente: publicar diretamente, sem prévia ou nova confirmação. Deploy desta versão ainda não registrado. |
 
 ## Resumo da revisão
 
-O conteúdo agora apresenta um modelo compreensível ao músico antes da formalização. As equações e os detalhes especializados foram preservados em “Para quem quer ir mais fundo”. Analogias, quando usadas, incluem correspondências e limites. Referências, ID, título e navegação foram preservados.
+A mesma nota cantada e tocada abre a diferença entre altura e timbre. O modelo dos balanços foi retirado; frequência, amplitude, fase e transdução são explicadas diretamente, com a senoide no aprofundamento.
 
-## Material entregue
+## Material e conferência
 
-Texto completo com 1 bloco(s) Mermaid conceitual(is) e 5 entradas de referência. Não há medição nova, animação ou simulação executável. Esta ficha, comentários internos e auditoria não integram a página pública. A representação e a integração continuam sob responsabilidade da equipe do site.
+Texto completo, 1 diagrama(s) Mermaid conceitual(is) e 5 entradas de referência. Revisados encadeamento, ritmo, frases e naturalidade; mecanismos e ressalvas técnicos conferidos. Equações e hipóteses continuam identificadas. Sem medições novas ou teste com leitores. Esta ficha é operacional e não integra a página pública.
 
-## Conferência e estado
-
-- [x] Redação efetivamente revista, com camada inicial compreensível sem matemática avançada.
-- [x] Aprofundamento técnico preservado e indicado como opcional.
-- [x] Comparações delimitadas e modelos distinguidos de medições.
-- [x] Publicação anterior separada da versão local revisada.
-- [ ] Revisão validada com leitores músicos; notas editoriais não substituem esse teste.
-- [x] Revisão atual liberada para publicação direta, sem prévia ou nova confirmação, pela autorização permanente do usuário.
-- [x] Nova versão publicada e conferida no endereço preservado (2026-12-08).
-
-O histórico abaixo documenta entregas anteriores; registros antigos de pendência não representam o estado atual acima. A renderização é verificada com os componentes existentes, sem alterar a identidade do site.
+O histórico preserva versões já publicadas. Registrar a republicação da v0.3 somente depois de integrar e verificar o site; commit e push não equivalem a deploy.
 
 ## Histórico
 
@@ -51,3 +40,4 @@ O histórico abaixo documenta entregas anteriores; registros antigos de pendênc
 | 0.1 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado")); diagramas como SVG estático; links entre artigos e anterior/próximo com destino. |
 | 0.2 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |
 | 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
+| 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A mesma nota cantada e tocada abre a diferença entre altura e timbre. O modelo dos balanços foi retirado; frequência, amplitude, fase e transdução são explicadas diretamente, com a senoide no aprofundamento. Publicação direta já autorizada; deploy desta versão não registrado. |

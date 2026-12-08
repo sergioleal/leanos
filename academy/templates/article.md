@@ -1,53 +1,39 @@
-<!-- Guia flexível, não um formulário rígido. Manter ID/título do catálogo.
-Registrar versão, data e estado num comentário editorial e na ficha publication.md.
-Consultar EDITORIAL.md, ANALOGIES.md e DIDACTIC_PLAN.md. Remover instruções ao redigir.
+<!-- Referência de entrega, não roteiro narrativo.
+Preservar título/ID do catálogo. Escolher a forma de contar conforme o assunto.
+Consultar EDITORIAL.md e o briefing em DIDACTIC_PLAN.md; ANALOGIES.md é opcional.
+Começar a explicar onde o assunto despertar curiosidade. Usar palavras comuns,
+experiências com equipamentos e termos técnicos úteis. Evitar anúncios, analogias
+trabalhosas, listas automáticas de mitos e conclusões genéricas.
+Reler o texto inteiro como conversa com um músico; reescrever frases que soem estranhas.
 Não usar H4, details/summary ou ciclos Mermaid no parser atual. -->
 
 # [Título do catálogo]
 
-> [Pergunta que nasce de uma situação reconhecível pelo músico]
+> [Pergunta central]
 
 <!-- ID: [ID estável]; versão: [versão]; atualização: [data]; estado: Em redação.
 Ficha e histórico: publication.md. Comentário fora do texto público. -->
 
-## [Situação musical e posição no caminho do áudio]
+[Texto autoral. Criar títulos apenas quando orientarem a leitura. Citar fontes junto
+às afirmações. Mostrar o mecanismo e suas condições sem obrigar analogia ou uma
+sequência fixa de experiência, modelo e aplicação. Diagramas entram onde ajudarem.]
 
-[Começar pela experiência e pela pergunta; conectar um pré-requisito já explicado.]
-
-## [Modelo mental que responde à pergunta]
-
-[Uma explicação que o leitor consiga recontar sem equações. Usar analogia somente se melhorar o entendimento.]
-
-### [Correspondência e limites, se houver analogia]
-
-[Relacionar elementos ao sistema real. Dizer o que a comparação não representa e o equívoco que precisa evitar. Uma imagem deve mostrar o mecanismo, com legenda textual.]
-
-## [O que isso muda ao tocar, gravar ou ouvir]
-
-[Aplicar a explicação ao rig e às decisões do músico, antes de exigir aprofundamento.]
-
-## [Como a tecnologia realiza essa função]
-
-[Introduzir os termos e os mecanismos depois da intuição. Citar as fontes junto às afirmações.]
-
-## Para quem quer ir mais fundo
-
-[Seção opcional: equações, circuito equivalente, arquitetura, condições e método. Identificar modelos, hipóteses e cálculos; não apresentar como medição.]
-
-## [Conclusão prática]
-
-[Responder à pergunta e indicar o que o músico pode agora interpretar melhor.]
+<!-- Se necessário, acrescentar “Para quem quer ir mais fundo”, com formalização,
+hipóteses, equações e detalhes especializados. Não repetir o corpo do artigo.
+Encerrar quando a pergunta estiver respondida; não exigir uma conclusão separada. -->
 
 ## Próximos conteúdos
 
-[Links a artigos existentes, preservando rotas e identificadores. Planejados sem arquivo não ganham link vazio.]
+[Links a artigos existentes. Não criar links para artigos ainda sem arquivo.]
 
 ## Referências
 
 ### R1
 
-[Autor/organização, título, versão/data quando verificada, URL, seção e data de consulta. Citar no corpo como R1 com link para a âncora r1.]
+[Autor/organização, título, versão/data quando verificada, URL, seção e consulta.
+Citar no corpo com link para a âncora r1.]
 
-<!-- Antes da entrega: verificar L1 autossuficiente, limites de analogias, fontes,
-links/âncoras, parser, metadados e atualização da auditoria. Decisões visuais do site
-pertencem à equipe do site. Publicação de produção só com autorização explícita. -->
+<!-- Conferir escrita, mecanismos, cálculos, hipóteses, fontes, links/âncoras,
+parser e metadados. Atualizar ficha, auditoria, catálogo e entrega.
+Publicar diretamente sob a autorização permanente, sem prévia ou nova confirmação.
+Registrar a versão publicada após verificar. Apresentação pertence à equipe do site. -->

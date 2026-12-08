@@ -13,14 +13,26 @@
 ## Revisão didática e publicação — missão de 2026-12-08
 
 - Aplicar os 12 princípios permanentes de EDITORIAL.md: experiência e intuição primeiro; rigor em todos os níveis; aprofundamento opcional, independência editorial e acessibilidade sem infantilização.
-- O nível inicial deve comunicar a mensagem ao músico sem exigir eletrônica, matemática avançada, programação ou formação em engenharia. Definir termos quando o modelo mental já lhes dá contexto.
-- Consultar ANALOGIES.md; explicitar correspondências, limites e interpretações erradas de qualquer analogia usada. Não forçar uma comparação que não explique o mecanismo.
+- O nível inicial deve comunicar a mensagem ao músico sem exigir eletrônica, matemática avançada, programação ou formação em engenharia. Definir termos quando o fenômeno já lhes dá contexto.
+- ANALOGIES.md é um arquivo de candidatas e histórico, não uma lista de comparações obrigatórias. Preferir o fenômeno e a experiência com o equipamento. Só usar analogia se ela for mais fácil e breve que a explicação direta; não ensinar a analogia antes do assunto. Quando usada, integrar seus limites à prosa, sem exigir uma tabela de correspondência.
 - Usar o planejamento das 76 pautas em DIDACTIC_PLAN.md. Auditar os 12 textos existentes em AUDIT.md e reavaliar após alterar. Não dar notas a textos ainda inexistentes.
 - Separar analogia, simulação, hipótese, teoria, medição e conclusão. Não generalizar o Lab nem criar experimentos desnecessários.
 - Preservar IDs, títulos, URLs, referências e histórico publicado. Versão local revisada não é versão já republicada.
 - Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 - Manter alterações em academy/. Não mudar componentes, identidade ou outros produtos do site; verificar a compatibilidade das fontes com os componentes existentes e registrar limites concretos.
 - O parser atual aceita H1–H3 e fluxogramas TD acíclicos; não inserir details/summary, links para documentos operacionais no texto público ou recursos interativos não implementados. Preservar as âncoras já usadas.
+
+## Qualidade autoral e naturalidade — regra permanente
+
+- Escrever como um excelente divulgador científico que conhece o universo musical: despertar descoberta, interesse e compreensão, preservando o rigor científico.
+- Revisar efetivamente o texto inteiro. Trocar palavras isoladas ou acrescentar uma abertura musical a um corpo mecânico não cumpre a revisão.
+- Preferir situações vividas com instrumentos: palco, ensaio, gravação, resposta ao toque, escuta e comparação de equipamentos. Não inventar relatos pessoais, falas, testes ou depoimentos.
+- Usar palavras comuns. Introduzir um termo técnico quando ele ajudar a entender o fenômeno, explicando-o no contexto.
+- Eliminar frases burocráticas, construções artificiais, metáforas forçadas, repetições, parágrafos de anúncio e conclusões genéricas ou moralizantes.
+- Cada assunto pede seu próprio percurso. Não impor abertura, sequência de seções, analogia, lista de mitos ou resumo final iguais a todos os episódios.
+- Usar títulos para orientar a leitura; listas para itens de fato paralelos; tabelas para consultas e comparações. Não fragmentar uma explicação que funciona melhor em prosa.
+- Antes de concluir, reler cada frase como uma conversa com um músico. Reescrever o que soar estranho quando pronunciado. Essa leitura editorial não equivale a teste com leitores nem a gravação de leitura em voz alta.
+- Ao revisar, preservar mecanismos, condições, fontes e ressalvas. Naturalidade não autoriza trocar precisão por frases de efeito.
 
 ## Escrita e precisão técnica
 
@@ -39,7 +51,7 @@
 - Manter títulos, IDs e estados editoriais no CATALOG.md; decisões e aprovações no ROADMAP.md; regras no EDITORIAL.md.
 - Manter [WEBSITE_HANDOFF.md](WEBSITE_HANDOFF.md) com arquivos-fonte, metadados, referências, navegação e aprovações. Não incluir dicas de apresentação visual: essas decisões pertencem à equipe do site, conforme orientação do usuário.
 - Reutilizar conceitos com links e resumos breves. Atualizar o GLOSSARY.md quando um artigo consolidar um termo; citar o artigo de origem.
-- Usar [templates/article.md](templates/article.md), removendo instruções e seções sem função no artigo concreto.
+- Consultar [templates/article.md](templates/article.md) como lembrete dos elementos de entrega. O modelo não define a narrativa nem obriga uma sequência de títulos.
 - No piloto, manter pesquisa e referências no artigo quando suficiente. Não criar arquivos vazios ou duplicar bibliografias.
 - Aplicar o [VISUAL_GUIDE.md](VISUAL_GUIDE.md) a todas as imagens e diagramas da série. Usar sua paleta semântica e seu prompt-base quando houver geração de imagens. A direção visual foi fornecida pelo usuário; detalhes de implementação serão alinhados com Website sem impedir sua aplicação.
 - Usar diagramas Mermaid em Markdown quando suficientes; identificar representações conceituais e destacar a etapa estudada. Conferir a precisão técnica de imagens geradas, inclusive rótulos e conexões.

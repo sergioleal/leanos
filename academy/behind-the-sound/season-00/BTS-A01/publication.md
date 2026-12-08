@@ -13,35 +13,24 @@
 | ID estável | BTS-A01 |
 | Título | O caminho do som: do instrumento ao alto-falante |
 | Pergunta central | O que acontece entre tocar uma nota e ouvir o amplificador? |
-| Versão entregue | 0.4 |
+| Versão entregue | 0.5 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Em revisão: reformulação didática local. |
- 0.4, em 2026-12-08. |
+| Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
+| Última versão publicada registrada | 0.4, em 2026-12-08. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
-| Autorização de produção/revisão | Missão de revisão editorial integral recebida em 2026-12-08. |
- **v0.4 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (publicação direta autorizada permanentemente pelo usuário). |
+| Publicação da revisão atual | Autorização permanente: publicar diretamente, sem prévia ou nova confirmação. Deploy desta versão ainda não registrado. |
 
 ## Resumo da revisão
 
-O conteúdo agora apresenta um modelo compreensível ao músico antes da formalização. As equações e os detalhes especializados foram preservados em “Para quem quer ir mais fundo”. Analogias, quando usadas, incluem correspondências e limites. Referências, ID, título e navegação foram preservados.
+O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas.
 
-## Material entregue
+## Material e conferência
 
-Texto completo com 3 bloco(s) Mermaid conceitual(is) e 8 entradas de referência. Não há medição nova, animação ou simulação executável. Esta ficha, comentários internos e auditoria não integram a página pública. A representação e a integração continuam sob responsabilidade da equipe do site.
+Texto completo, 3 diagrama(s) Mermaid conceitual(is) e 8 entradas de referência. Revisados encadeamento, ritmo, frases e naturalidade; mecanismos e ressalvas técnicos conferidos. Equações e hipóteses continuam identificadas. Sem medições novas ou teste com leitores. Esta ficha é operacional e não integra a página pública.
 
-## Conferência e estado
-
-- [x] Redação efetivamente revista, com camada inicial compreensível sem matemática avançada.
-- [x] Aprofundamento técnico preservado e indicado como opcional.
-- [x] Comparações delimitadas e modelos distinguidos de medições.
-- [x] Publicação anterior separada da versão local revisada.
-- [ ] Revisão validada com leitores músicos; notas editoriais não substituem esse teste.
-- [x] Revisão atual liberada para publicação direta, sem prévia ou nova confirmação, pela autorização permanente do usuário.
-- [x] Nova versão publicada e conferida no endereço preservado (2026-12-08).
-
-O histórico abaixo documenta entregas anteriores; registros antigos de pendência não representam o estado atual acima. A renderização é verificada com os componentes existentes, sem alterar a identidade do site.
+O histórico preserva versões já publicadas. Registrar a republicação da v0.5 somente depois de integrar e verificar o site; commit e push não equivalem a deploy.
 
 ## Histórico de alterações
 
@@ -53,3 +42,4 @@ O histórico abaixo documenta entregas anteriores; registros antigos de pendênc
 | 0.3 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/; diagramas renderizados como SVG estático, links para A02 e A03 mantidos só como texto até a publicação desses artigos. |
 | 0.4 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |
 | 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
+| 0.5 | 2026-12-08 | Revisão integral de escrita e naturalidade: O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas. Publicação direta já autorizada; deploy desta versão não registrado. |

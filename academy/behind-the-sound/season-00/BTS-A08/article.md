@@ -2,22 +2,16 @@
 
 > Por que o mesmo amplificador pode soar diferente quando muda a caixa ou a posição de escuta?
 
-<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+O amplificador está no chão, apontado para suas pernas. De onde você toca, a guitarra parece fechada. Ao se abaixar diante da caixa, aparecem agudos que pareciam ter sumido.
 
-Você mantém o amplificador e os ajustes, mas escuta o sistema de frente e depois se desloca para o lado. O resultado pode mudar. Trocar a caixa também pode alterar o equilíbrio de graves, médios e agudos. O sinal elétrico não determina sozinho uma reprodução idêntica em qualquer posição.
+Nenhum botão mudou. Mudou o ponto de escuta. Esse pequeno deslocamento já revela que a caixa não envia exatamente o mesmo equilíbrio sonoro para toda a sala.
 
-Chegamos ao trecho final do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico): depois da [potência](../BTS-A07/article.md), o alto-falante e o gabinete transformam e irradiam energia; o ambiente e a posição do ouvinte participam da escuta.
+## O último trecho também faz o timbre
 
-## Comece pela experiência de escuta
-
-Você conhece a diferença entre conversar de frente com alguém e ouvi-lo de outro ponto de uma sala. A pessoa continua falando, mas direção, distância e reflexões mudam o que chega. Com uma caixa, também importa **onde você está ouvindo**.
-
-O modelo aqui é o próprio percurso físico, sem uma metáfora adicional: a potência movimenta o alto-falante; alto-falante e gabinete irradiam; o ambiente combina som direto e reflexões. Uma especificação da caixa não descreve sozinha toda posição da sala.
-
-Se o timbre parece mais fechado ao sair da frente do amplificador, não conclua imediatamente que o pedal perdeu agudos. A posição de escuta e o sistema de reprodução são parte da comparação. Essa leitura prática vem antes de impedância, sensibilidade e watts.
+O [amplificador de potência](../BTS-A07/article.md) fornece energia elétrica ao alto-falante. Num modelo dinâmico, a corrente na bobina e o campo magnético produzem movimento do conjunto móvel. Esse movimento interage com o ar e gera som. Massa, suspensão, geometria e montagem ajudam a definir sua resposta. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -28,64 +22,37 @@ flowchart TD
     linkStyle 0 stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** o gabinete não é uma etapa eletrônica posterior ao cone. O desenho separa funções para explicar a transição entre eletricidade, movimento e som.
+**Esquema conceitual:** a ligação elétrica aciona o movimento; as setas tracejadas mostram a reprodução acústica e a chegada ao ouvinte. O gabinete atua junto ao alto-falante, não como um circuito colocado depois do cone.
 
-## O que é e por que importa
+Uma caixa de guitarra participa da construção do timbre. O gabinete influencia a interação entre a radiação frontal e a traseira do alto-falante e altera suas condições de funcionamento. Tamanho, montagem e projetos abertos, fechados ou com dutos podem produzir respostas diferentes. [R2](#r2)
 
-Um alto-falante dinâmico utiliza a corrente em uma bobina e um campo magnético para gerar movimento do conjunto móvel. Esse movimento interage com o ar. Massa, suspensão, geometria e montagem participam da resposta. Um sistema de guitarra pode ter uma resposta deliberadamente distante da reprodução plana de um monitor. [R1](#r1)
+É tentador resumir tudo em frases como “caixa aberta tem menos graves”. Só que a comparação depende do alto-falante, do volume interno, da posição e da frequência observada. O nome do projeto não substitui essas condições.
 
-**Resposta em frequência** informa como o sistema responde em diferentes frequências sob condições especificadas. Não descreve, sozinha, todos os efeitos de nível, distorção, tempo e direção. A mesma curva não representa necessariamente o som em qualquer ponto da sala.
+## O que a sala acrescenta
 
-## Como funciona
+Do lugar em que você ouve, chega som direto e também som refletido. As reflexões percorrem outras distâncias e se combinam de maneiras diferentes conforme a frequência. Mudar a posição da caixa ou do ouvinte pode alterar essa combinação. [R3](#r3)
 
-### Alto-falante e gabinete trabalham juntos
+As **ressonâncias** também participam da resposta: certas regiões são reforçadas ou demoram mais a decair por causa da dinâmica do sistema. Instrumentos musicais usam ressonâncias o tempo todo. Na reprodução, interessa reconhecer como elas contribuem para o resultado, em vez de tratá-las automaticamente como defeito.
 
-O gabinete controla a interação entre a radiação frontal e traseira e modifica as condições mecânicas e acústicas do sistema. Projetos abertos, fechados e com dutos têm comportamentos distintos. Volume interno e construção também contam. Não existe uma única “curva de caixa fechada” que explique todos os produtos. [R2](#r2)
+Uma curva de **resposta em frequência** mostra a relação entre frequências numa condição definida. Ela é útil, mas não descreve sozinha toda direção, nível ou posição de uma sala. Uma gravação da caixa acrescenta ainda o microfone e o local em que ele foi colocado.
 
-É inadequado reduzir a diferença a uma lista fixa como “aberta sempre tem menos graves”. A comparação depende de dimensões, alto-falante, posição, frequência e ambiente. O nome da arquitetura ajuda a formular a pergunta; não substitui suas condições.
+## Por que os watts não contam tudo
 
-### Ressonâncias e direção
+A potência admissível do alto-falante informa uma capacidade sob um método de teste. Sua **sensibilidade** relaciona o nível acústico produzido a um sinal de entrada e uma distância de referência. Uma especificação diz quanto ele suporta em certas condições; a outra ajuda a entender quanto som ele produz com uma entrada definida. [R1](#r1)
 
-Uma **ressonância** é uma região de resposta associada à dinâmica do sistema. Pode afetar magnitude, fase e decaimento. Não é simplesmente um defeito a eliminar em todo instrumento: sistemas musicais usam ressonâncias, mas elas precisam ser compreendidas.
+Assim, uma caixa marcada como 100 W não precisa soar mais alta que outra de 50 W. É necessário saber o que esses números significam e como os conjuntos estão sendo usados.
 
-A radiação não permanece necessariamente igual em todas as direções. A posição de escuta e a orientação da caixa importam. Reflexões somam-se ao som direto com outros tempos de chegada, alterando o resultado no ambiente. [R3](#r3)
+Se você compara duas caixas, tente não mudar junto o ponto de escuta e o nível. Confira também a carga conectada ao amplificador, porque ela pode alterar a operação da potência. Caso uma gravação já existente seja a comparação, procure essas informações: sem elas, parte da diferença pode vir da captura ou do ambiente.
 
-### Sensibilidade e potência são diferentes
-
-**Sensibilidade** relaciona nível acústico a uma excitação e distância de referência, por exemplo uma condição de tensão ou potência especificada. **Potência admissível** descreve capacidade sob um método de teste; não é o nível acústico produzido nem promessa de operação sem distorção em qualquer frequência. Consulte a definição usada na ficha técnica. [R1](#r1)
-
-## Exemplo prático: comparar sem misturar variáveis
-
-Imagine duas caixas avaliadas com o mesmo amplificador. Para interpretar a diferença, registre:
-
-| Condição | O que muda se ela não for controlada |
-| --- | --- |
-| Carga ligada ao amplificador | Pode mudar a operação da potência. |
-| Posição, distância e direção de escuta | Muda a combinação de radiação e reflexões. |
-| Nível de comparação | A percepção e a operação do conjunto podem mudar. |
-| Alto-falante, gabinete e montagem | Define quais elementos foram realmente comparados. |
-
-Essa lista explica as limitações de uma comparação já disponível; não exige um novo laboratório. Uma gravação de caixa também inclui o microfone e seu posicionamento, assunto de BTS-A09.
+Para quem toca, isso evita uma busca frustrante pelo ajuste de agudos que compense tudo. Às vezes a diferença mais evidente está diante da caixa, e não no pedal que acabou de ser ligado.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+Um alto-falante de impedância nominal 8 Ω não é um resistor de 8 Ω em todas as frequências. A impedância varia com os efeitos elétricos e mecânicos do conjunto. O valor nominal ajuda a indicar compatibilidade, mas deve ser lido junto às instruções do amplificador. [R4](#r4)
 
-### A engenharia por trás: impedância da carga
+Duas resistências ideais de 8 Ω em série somam 16 Ω. Em paralelo, `1/Req = 1/8 + 1/8`, resultando em 4 Ω. Uma caixa real exige considerar também potência distribuída, polaridade, impedância variável e limites da amplificação. Essa conta não é uma instrução para refazer a ligação dos alto-falantes.
 
-Um alto-falante de impedância nominal 8 Ω não se comporta como resistor de 8 Ω em toda a faixa. A impedância varia com frequência e com os efeitos elétricos e mecânicos. O valor nominal ajuda a especificar compatibilidade, mas não substitui a curva ou as instruções do amplificador. [R4](#r4)
-
-Para **duas cargas resistivas ideais iguais** de 8 Ω, a associação em série produz 16 Ω; em paralelo, 4 Ω. O cálculo do paralelo é `1/Req = 1/8 + 1/8`. Isso não é uma instrução para refazer a ligação de uma caixa: potência distribuída, polaridade, impedância real e limites do amplificador também precisam ser verificados.
-
-## Mitos e equívocos comuns
-
-**“Uma caixa de 100 W sempre soa mais alta que uma de 50 W.”** Os números podem informar capacidade, não eficiência de conversão ou nível na posição de escuta.
-
-**“Basta respeitar os watts.”** A carga admitida, as conexões e as condições de uso também importam. Siga o manual do amplificador e da caixa; não trate uma regra resumida de impedância como universal. [R4](#r4)
-
-## O que aprendemos
-
-O timbre ouvido resulta do conjunto potência, alto-falante, gabinete e ambiente. Impedância, sensibilidade e potência admissível respondem a perguntas diferentes. A posição de escuta faz parte das condições de qualquer comparação.
+Respeitar apenas os watts não basta. As condições de carga e as conexões admitidas pelo fabricante continuam valendo, mesmo quando a mudança procurada é somente de timbre. [R4](#r4)
 
 ## Próximos conteúdos
 

@@ -2,22 +2,18 @@
 
 > Por que baixar o volume depois de um estágio distorcido não devolve o sinal limpo?
 
-<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.2; 2026-12-08;
-estado Em revisão. Metadados e histórico em publication.md. -->
+<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.3; 2026-12-08;
+estado Revisão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
 
-## Onde estamos no fluxo de áudio
+Você aumenta o gain do amplificador até a guitarra ganhar corpo e distorção. Depois baixa o master para tocar em casa. O som fica mais baixo, mas o drive continua lá.
 
-Você aumenta o ganho de um pedal, percebe distorção e reduz o volume do amplificador. O som fica mais baixo, mas continua distorcido. Isso acontece porque **quanto o sinal é amplificado**, **onde ele encontra um limite** e **qual nível chega ao ouvinte** são questões relacionadas, porém distintas.
+Esse comportamento diz algo sobre o lugar de cada controle. Um estágio já transformou o sinal; outro, mais adiante, reduziu seu nível. Baixar o segundo não desfaz o que o primeiro fez. [R1](#r1)
 
-Estamos nos estágios elétricos entre a [saída do instrumento](../BTS-A03/article.md) e o alto-falante do [mapa mestre](../BTS-A01/article.md#figura-1--mapa-mestre-analógico).
+## Onde a distorção começou
 
-## Entenda o limite antes dos decibels
+Enquanto um estágio trabalha de forma aproximadamente linear, aumentar a entrada produz um aumento proporcional da saída. Se ele recebe mais sinal do que consegue reproduzir, essa proporção se perde e a forma da onda muda. Quando os picos são recortados por esse limite, ocorre **clipping**.
 
-Pense em ampliar uma imagem até ela ultrapassar as bordas de uma moldura. Reduzir depois a imagem já cortada não faz reaparecer o que ficou de fora. No áudio, aumentar o ganho pode pedir mais variação do que um estágio consegue fornecer; baixar um volume posterior deixa menor o resultado já alterado.
-
-Na comparação, ampliar corresponde ao ganho; a borda corresponde ao limite do estágio; a folga até ela corresponde ao headroom, ou margem disponível. O recorte é uma imagem para o clipping. O circuito real pode limitar de modo gradual ou assimétrico: não é literalmente uma imagem retangular perdendo pedaços.
-
-Musicalmente, isso explica por que um pedal pode distorcer mesmo com o volume final baixo. Se o recorte é indesejado, investigue o nível que chega **antes** da etapa que limita. Se é o efeito que você procura, controle também o nível enviado ao equipamento seguinte.
+Um pedal de drive pode fazer isso de propósito. A sobrecarga da entrada seguinte, porém, pode acrescentar uma distorção que você não estava procurando. Ambas podem existir com o volume final baixo. [R3](#r3)
 
 ```mermaid
 flowchart TD
@@ -29,64 +25,39 @@ flowchart TD
     linkStyle default stroke:#FF5A00,stroke-width:2px;
 ```
 
-**Esquema conceitual:** clipping é uma possibilidade, não uma etapa obrigatória. O controle posterior reduz o nível que recebe; não reconstrói a forma anterior.
+**Esquema conceitual:** um controle depois do limite reduz o sinal que recebe, incluindo a distorção já produzida. O clipping é uma possibilidade de operação, não uma etapa obrigatória de todo circuito.
 
-## O que é e por que importa
+**Ganho** compara entrada e saída. Se 0,1 V vira 1 V, o ganho de tensão é dez vezes, desde que o estágio consiga operar nessas condições. **Headroom** é a margem entre um nível de referência ou de uso e o limite escolhido. Quanto mais os picos se aproximam desse limite, menor a folga para passar sem alteração. [R3](#r3)
 
-**Ganho de tensão** compara a variação na saída à variação na entrada, sob condições definidas. Ganho 10 transforma 0,1 V em 1 V enquanto o estágio permanecer na região de operação considerada. Um controle chamado “volume” pode ajustar ganho ou atenuação em determinado ponto. O nome do botão não descreve sozinho o circuito. [R1](#r1)
+“Volume” é um nome de painel, não um endereço fixo no circuito. O botão pode controlar ganho ou atenuação em diferentes posições. É por isso que dois aparelhos com os mesmos nomes de controle nem sempre respondem da mesma maneira.
 
-**Nível de sinal** descreve uma magnitude com referência e método: tensão de pico, tensão eficaz ou um valor em decibels referido a uma tensão. **Volume percebido** envolve também amplificação, alto-falante, distância, ambiente e audição.
+## Cada entrada espera uma coisa
 
-## Como funciona
+O sinal de um microfone pode precisar de bastante ganho antes de seguir adiante. O de um instrumento depende do captador, da eletrônica e da execução. Uma saída de linha foi feita para outra ligação entre equipamentos. A saída destinada ao alto-falante já fornece potência à carga. Essas categorias ajudam a escolher a conexão, mas não estabelecem uma tensão universal para toda fonte. [R2](#r2)
 
-### Os níveis não são todos intercambiáveis
+Além da amplitude, importa a relação entre as impedâncias, discutida no [artigo sobre cabos](../BTS-A03/article.md). Um conector que encaixa não garante que a entrada aceite o nível ou a função daquela saída.
 
-| Categoria | Uso típico | Limite da classificação |
-| --- | --- | --- |
-| Microfone | Entrada de pré-amplificador de microfone. | Varia com sensibilidade e pressão sonora. |
-| Instrumento | Captadores e entradas próprias para instrumento. | Não tem uma amplitude universal; depende da fonte e da execução. |
-| Linha | Ligações entre equipamentos com níveis e impedâncias especificados. | Referência nominal não é o máximo permitido. |
-| Alto-falante | Saída de potência para uma carga apropriada. | Não equivale a uma saída comum de linha. |
+Se a guitarra começa limpa e distorce depois que um pedal é ligado, vale perguntar o que mudou na entrada seguinte. O drive pode estar no próprio pedal, na entrada do amplificador ou em ambos. A posição dos botões, sozinha, não revela isso.
 
-Além do nível, é necessário verificar impedância e capacidade elétrica da conexão. Um plugue que encaixa não torna as funções equivalentes. [R2](#r2)
+## Distribuir o ganho pela cadeia
 
-### Headroom e clipping
+Em áudio, **gain staging** é o cuidado com os níveis ao longo do percurso. Onde se deseja um som limpo, é preciso preservar margem. Onde se deseja saturação, interessa controlar como ela acontece e quanto sinal sai dali.
 
-**Headroom** é a margem entre um nível de referência ou de operação e o limite escolhido, usando a mesma grandeza e condições. **Clipping** ocorre quando o circuito deixa de reproduzir a excursão solicitada e limita partes do sinal. Alimentação, projeto, carga e configuração participam desse limite. [R3](#r3)
+Um nível muito alto pode sobrecarregar a próxima etapa. Um sinal muito baixo pode exigir ganho posterior que também torna mais audível o ruído que já o acompanha. Não existe uma posição universal de botão que resolva os dois casos. [R3](#r3)
 
-Distorção de um pedal pode ser intencional. Ainda assim, convém distinguir o efeito desejado da sobrecarga involuntária da entrada seguinte. Baixar o nível depois de um recorte reduz tanto o sinal quanto os componentes já produzidos pelo recorte; não desfaz a transformação.
-
-### Gain staging
-
-Distribuir níveis ao longo da cadeia é **gain staging**. O objetivo depende do uso: manter margem onde se deseja linearidade e controlar onde ocorrerá saturação intencional. Ganho excessivo no início pode sobrecarregar o estágio seguinte; sinal muito baixo pode precisar de amplificação posterior que também eleva ruídos existentes. Não há posição universal de botão que resolva todos os equipamentos. [R3](#r3)
+Na prática, separar o timbre do nível ajuda: você pode gostar da distorção de um pedal e ainda precisar reduzir sua saída para alimentar bem o amplificador. Ou pode querer que ele empurre o pré e participe da distorção ali. São escolhas diferentes, embora o volume ouvido ao final possa ser parecido.
 
 ## Para quem quer ir mais fundo
 
-A explicação prática acima pode ser lida por si só. Esta seção acrescenta a formalização e pode ser consultada depois.
+Uma relação de tensões pode ser expressa em decibels: `GdB = 20 log10(Vsaída/Ventrada)`. Dobrar a tensão equivale a aproximadamente +6,02 dB. Isso não significa, por si só, dobrar a potência em qualquer carga ou dobrar o volume percebido.
 
-### A engenharia por trás: dB precisa de referência
+Quando o número descreve um nível, precisamos da referência. Em dBu ela é aproximadamente 0,775 V RMS; em dBV, 1 V RMS. Assim, `dBu = 20 log10(VRMS/0,775 V)` e `dBV = 20 log10(VRMS/1 V)`. +4 dBu corresponde a cerca de 1,23 V RMS; −10 dBV, a 0,316 V RMS. São referências comuns de linha, não o máximo obrigatório de qualquer entrada. [R4](#r4)
 
-Para uma relação de tensões, `GdB = 20 log10(Vsaída/Ventrada)`. Dobrar a tensão equivale a aproximadamente +6,02 dB. Isso não significa automaticamente dobrar o volume percebido nem a potência em qualquer carga.
+RMS é o valor eficaz. Para uma senoide ideal, `VRMS = Vpico/√2`; outras formas de onda podem ter outra relação. Uma margem calculada em valores de pico não deve ser comparada diretamente a um limite RMS sem essa atenção.
 
-`dBu = 20 log10(VRMS / 0,775 V)` e `dBV = 20 log10(VRMS / 1 V)`. Assim, +4 dBu corresponde a aproximadamente 1,23 V RMS; −10 dBV, a 0,316 V RMS. São referências comuns de linha, não regras para todo produto. Não compare números em dBu e dBV sem converter a referência. [R4](#r4)
+Suponha um estágio ideal com entrada de 0,1 V de pico e limite simétrico de ±2 V. Com ganho dez, a saída solicitada é 1 V de pico: há cerca de 6,02 dB de margem. Com ganho trinta, seriam solicitados 3 V e o modelo atingiria o limite.
 
-Em uma senoide ideal, `VRMS = Vpico / √2`. Essa relação não vale para qualquer forma de onda. Quando a especificação usa RMS e o exemplo usa pico, precisamos converter antes de calcular uma margem.
-
-### Exemplo prático: localizar a sobrecarga
-
-Suponha um estágio ideal com entrada de 0,1 V de pico e limite simétrico de ±2 V. Com ganho 10, a saída solicitada é 1 V de pico. A margem até o limite é `20 log10(2/1) ≈ 6,02 dB`. Com ganho 30, a saída solicitada seria 3 V: o modelo atinge o limite.
-
-Adicionar depois uma atenuação de dez vezes produz um sinal menor, mas ainda com a forma limitada. Para evitar o recorte nesse exemplo, seria necessário reduzir o sinal antes do limite ou o ganho desse estágio. Esses valores são **um modelo calculado**, não a medição de um pedal ou a regra de ajuste de um amplificador real.
-
-## Mitos e equívocos comuns
-
-**“+4 dBu é o máximo da entrada.”** É uma referência nominal em muitos sistemas. O máximo precisa estar na especificação do equipamento.
-
-**“Se o volume final está baixo, nada está saturando.”** Um estágio interno pode atingir seu limite mesmo quando controles posteriores deixam o resultado baixo.
-
-## O que aprendemos
-
-Ganho é uma relação; nível precisa de referência; headroom descreve margem. Entender o ponto em que cada controle atua permite separar timbre intencional de incompatibilidade entre estágios.
+Atenuar dez vezes depois desse recorte deixa menor uma forma já limitada. Para evitar o recorte, seria necessário reduzir o sinal antes do limite ou o ganho desse estágio. O exemplo é calculado; não representa um pedal específico.
 
 ## Próximos conteúdos
 

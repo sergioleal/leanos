@@ -4,7 +4,7 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** revisão didática dos 12 artigos da Temporada 0, com aprofundamento opcional, biblioteca de analogias e planejamento das 76 pautas. Versões locais: BTS-A01 v0.4 e demais v0.2. O histórico de publicação anterior foi preservado; esta revisão não foi publicada em produção.
+**Entrega atual:** os 12 artigos da Temporada 0 foram reescritos com foco em naturalidade, fluidez e precisão. BTS-A01 v0.5; demais v0.3. Diretrizes, modelo, fichas e handoff atualizados. Publicação direta autorizada permanentemente; esta entrega não registra deploy das novas versões.
 
 ## Começar por aqui
 
@@ -12,7 +12,7 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 - [Entregar a temporada ao site: manifesto e caminhos](behind-the-sound/season-00/PUBLICATION.md).
 - [Instruções de transferência do conteúdo](WEBSITE_HANDOFF.md).
 
-## Revisão didática
+## Revisão editorial
 
 - [Relatório, inventário e verificações](REVIEW.md).
 - [Auditoria dos 12 artigos, antes e depois](AUDIT.md).

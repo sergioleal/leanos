@@ -1,10 +1,10 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** Temporada 0 completamente redigida, com 12 artigos, referências, diagramas e fichas. Versões locais em revisão. A publicação anterior do piloto foi informada como bem-sucedida pelo usuário.
+**Atualização:** 2026-12-08. **Entrega atual:** revisão de escrita concluída nos 12 artigos, A01 v0.5 e A02–A12 v0.3. Diretrizes permanentes e entrega ao site atualizadas. Publicação direta autorizada; deploy destas versões ainda não registrado.
 
 ## Escopo autorizado
 
-A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A solicitação atual abrange a produção de toda a Temporada 0.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual abrange revisar integralmente a escrita dos conteúdos existentes.
 
 Temporada 1, outras temporadas, experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
@@ -52,9 +52,9 @@ Etapa histórica concluída: responder o que acontece entre tocar uma nota e ouv
 
 | 2026-12-08 | Missão de revisão recebida do usuário | Revisar integralmente fontes, diretrizes, analogias, visuais e planejamento; iniciar por A03; não publicar em produção sem autorização explícita. |
 
-## Revisão didática — missão atual
+## Revisão didática — registro anterior
 
-Os registros anteriores de publicação estão preservados no manifesto e nas fichas: A01 v0.3 e A02–A12 v0.1, em 2026-12-08. A missão atual identifica o excesso de formalização e autoriza revisar as fontes, diretrizes e planejamento. Ela exige autorização explícita antes de produção, substituindo para esta tarefa o automatismo anterior.
+Os registros anteriores de publicação estão preservados no manifesto e nas fichas: A01 v0.3 e A02–A12 v0.1, em 2026-12-08. A missão didática anterior identificou o excesso de formalização e autoriza revisar as fontes, diretrizes e planejamento. A restrição de autorização daquela missão foi substituída pela decisão permanente de publicação direta registrada abaixo.
 
 | Decisão / entrega | Estado |
 | --- | --- |
@@ -66,7 +66,7 @@ Os registros anteriores de publicação estão preservados no manifesto e nas fi
 | Biblioteca e planejamento | 34 registros de analogias/modelos e briefings das 76 pautas. |
 | Auditoria / ciência / recursos | Matrizes e evidências em AUDIT.md, SCIENTIFIC_REVIEW.md e VISUAL_INVENTORY.md. |
 | Verificações | Parser/renderizador e geração do site em memória; links, metadados e contas na conferência final. |
-| Produção | Não acionada; aguarda autorização explícita para as novas versões. |
+| Produção daquela revisão | Posteriormente autorizada de forma permanente; versões publicadas registradas nas fichas. |
 
 O [relatório incremental](REVIEW.md) registra resultados e limites. Não houve mudança de escopo do Inscenity OS, novo experimento ou reestruturação de temporadas. A proposta sobre processamento distribuído é uma lacuna de planejamento, sem criação automática de episódio.
 
@@ -75,3 +75,11 @@ O [relatório incremental](REVIEW.md) registra resultados e limites. Não houve 
 Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 
 Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.
+
+## Revisão de escrita e naturalidade — 2026-12-08
+
+Solicitação do usuário: revisar efetivamente todos os conteúdos e incorporar permanentemente os critérios de escrita autoral, naturalidade e interesse musical. Escopo executado nos 12 artigos existentes, com atualização dos documentos de governança, planejamento e entrega. O plano de origem e as 64 pautas futuras foram preservados.
+
+A01 v0.5 e A02–A12 v0.3: reescrita integral, explicações diretas, retirada de analogias trabalhosas, menos fragmentação e ausência de molde narrativo obrigatório. AGENTS.md, EDITORIAL.md e o modelo registram a releitura como conversa com um músico. Auditoria e relatório documentam as mudanças e os limites das verificações.
+
+A publicação direta destas versões já está autorizada permanentemente; não cabe pedir prévia ou confirmação. A entrega editorial fica em academy/, com commit e push na branch existente e preservação dos arquivos locais. A integração e o deploy não foram executados nesta etapa; registrar a publicação real depois de verificá-la no fluxo do site.
