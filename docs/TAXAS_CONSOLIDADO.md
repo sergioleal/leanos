@@ -3200,3 +3200,9 @@ RT = round trip p50 (mediana dos 4 passos); TI = T10 − T1 (mediana dos traços
 Limites: 1 boot por lado, 1 abertura por taxa, passos de 10 s; resolução 125 µs; os boots usaram cartões diferentes (dmesg: 122070 MiB × 30250 MiB) e, segundo a Gestora, o cartão do boot 2 foi zerado e regravado com o #0219 (FAT recriada), então a diferença **não** é atribuível a nenhum fator isolado.
 
 Dados: `docs/resultados_quantum.json`, chave `boot2_0219` (aditiva).
+
+## #0224 — nucleo46 (4 boots A–D, cartão de 122070 MiB)
+
+Só o medido pelo rig a 48 kHz (cadeia vazia), 28 execuções de 600 s (24 de matriz = 4 boots × 3 condições × 2 boards; variante sem observadores e volta nos boots A e C), tempos pelo uptime. Blocos ≥ 40 ms: 12, em 4 execuções, só na condição `nao_rt_sem_fluxo` e só nos boots A e C, com durações de 67,5–69,1 ms (1 bloco de 41,9 ms); nos boots B e D, 0. Série de ~10 ms a ~50 Hz (n > 10 ms ≈ 29 936–29 995 por execução) em 7 das 24 execuções de matriz. 0 boots completos pela regra pré-registrada (`rt_com_fluxo` migra de núcleo em todos os boots): nenhuma hipótese decidida; causas são hipóteses (ver `lab/data/derived/colheitas/20261207-230811/report.md`).
+
+Dados: `docs/resultados_quantum.json`, chave `nucleo46_0224` (aditiva).

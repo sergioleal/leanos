@@ -881,6 +881,30 @@ def pacote_0218(base, pacote, commit, data):
             "nota": "rig sim em 1 processo, 1 thread, cadeias em serie; so custo; round trip e latencia do reamostrador NAO medidos (latencia = declarada); 1 execucao por celula"}
 
 
+def nucleo46_0224(base, pacote, commit, data):
+    """#0224 (nucleo46, 4 boots A-D, cartao 128 GB): uma linha por execucao de 600 s (nucleo46_execucoes.csv) e os blocos >= 40 ms datados (nucleo46_eventos.csv).
+    So o medido pelo rig; classes, hipoteses e criterios ficam em lab/docs/NUCLEO46_CRITERIOS.md. O CSV de eventos guarda no maximo 4096 blocos por execucao."""
+    import csv
+    pasta = base + "/nucleo46_hist/"
+    ex = []
+    with io.open(pasta + "nucleo46_execucoes.csv", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            ex.append({"boot": r["boot"], "plano": r["plano"], "board": r["board"], "condicao": r["condicao"], "observadores": r["observadores"],
+                       "nucleo_real_ini": r["nucleo_real_ini"], "nucleo_real_fim": r["nucleo_real_fim"], "duracao_s": float(r["duracao_s"]),
+                       "desde_boot_s_inicio": float(r["desde_boot_s_inicio"]), "n_gt125us": int(r["n_gt125us"]), "n_gt1ms": int(r["n_gt1ms"]),
+                       "n_gt5ms": int(r["n_gt5ms"]), "n_gt10ms": int(r["n_gt10ms"]), "n_ge40ms": int(r["n_ge40ms"]), "pior_us": float(r["pior_us"]),
+                       "cartao_id": r["cartao_id"]})
+    ev = []
+    with io.open(pasta + "nucleo46_eventos.csv", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            if float(r["duracao_us"]) >= 40000:
+                ev.append({"boot": r["boot"], "plano": r["plano"], "board": r["board"], "condicao": r["condicao"], "observadores": r["observadores"],
+                           "nucleo_real": r["nucleo_real"], "duracao_us": float(r["duracao_us"]), "desde_boot_s": float(r["desde_boot_s"]),
+                           "desde_plano_s": float(r["desde_plano_s"])})
+    return {"pacote": pacote, "commit": commit, "data": data, "unidades": {"duracao_s": "s", "duracao_us": "us", "pior_us": "us", "desde_boot_s": "s (uptime)"},
+            "execucoes": ex, "blocos_ge40ms": ev}
+
+
 def pacote_0219(base, pacote, commit, data):
     """#0219: sessao `longos` (ir8def e namir8, bloco 6, 48 kHz: N 20000 + 60 s datando cada bloco >= 40 ms em cntpct) e sessao `decomp_rt`
     (round trip da cadeia vazia com traco T1..T10; 48/96/192 kHz x guarda 0/250 us x bloco de 1 e 2 microquadros; 4 passos de 10 s por modo S1/S2).
@@ -1045,6 +1069,9 @@ out = {
     # #0219, 2o BOOT (colheita 20261207-115201 em os/out/testes, mesmo pacote #0219 gravado em cartao zerado; commit herdado do boot 1, nao reverificado): mesmas sessoes, 1 boot por chave.
     # Higiene: sessoes semente, longos e decomp_rt com pacote #0219 em quando.txt; 1 boot nao decide nada (unidade = boot).
     "boot2_0219": pacote_0219("../os/out/testes/20261207-115201", 219, "bc118a3", "2026-12-07"),
+    # #0224 (colheita 20261207-230811 em os/out/testes, pacote #0224, commit 1688da7): nucleo46, 4 boots A-D x 3 condicoes x 2 boards (600 s), variante sem observadores e volta; cartao de 122070 MiB nos 4 boots.
+    # Higiene: sessoes semente e nucleo46 com pacote #0224 em quando.txt/resumo.txt; o relogio do Pi difere do PC, usa-se o uptime.
+    "nucleo46_0224": nucleo46_0224("../os/out/testes/20261207-230811", 224, "1688da7", "2026-12-07"),
 }
 s = json.dumps(out, ensure_ascii=False, indent=2)
 io.open("docs/resultados_quantum.json", "w", encoding="utf-8", newline="\n").write(s + "\n")
