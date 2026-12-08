@@ -83,3 +83,7 @@ Solicitação do usuário: revisar efetivamente todos os conteúdos e incorporar
 A01 v0.5 e A02–A12 v0.3: reescrita integral, explicações diretas, retirada de analogias trabalhosas, menos fragmentação e ausência de molde narrativo obrigatório. AGENTS.md, EDITORIAL.md e o modelo registram a releitura como conversa com um músico. Auditoria e relatório documentam as mudanças e os limites das verificações.
 
 A publicação direta destas versões já está autorizada permanentemente; não cabe pedir prévia ou confirmação. A entrega editorial fica em academy/, com commit e push na branch existente e preservação dos arquivos locais. A integração e o deploy não foram executados nesta etapa; registrar a publicação real depois de verificá-la no fluxo do site.
+
+## Publicação da revisão de escrita (2026-12-08)
+
+Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 2026-12-08, por publicação direta permanentemente autorizada pelo usuário: **BTS-A01 v0.5** e **BTS-A02 a BTS-A12 v0.3** (mesmas URLs). Verificados no site: texto integral, 14 diagramas, âncoras das referências e das três figuras de A01; A03 sem o desenho hidráulico. Versões e datas: `PUBLICATION.md` e `website/academy-publicacoes.json`.

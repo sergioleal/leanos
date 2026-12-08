@@ -18,9 +18,9 @@
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
 | Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
-| Última versão publicada registrada | 0.4, em 2026-12-08. |
+ 0.5, em 2026-12-08. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
-| Publicação da revisão atual | Autorização permanente: publicar diretamente, sem prévia ou nova confirmação. Deploy desta versão ainda não registrado. |
+ **v0.5 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (autorização permanente do usuário; sem prévia). |
 
 ## Resumo da revisão
 
@@ -43,3 +43,4 @@ O histórico preserva versões já publicadas. Registrar a republicação da v0.
 | 0.4 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |
 | 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
 | 0.5 | 2026-12-08 | Revisão integral de escrita e naturalidade: O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas. Publicação direta já autorizada; deploy desta versão não registrado. |
+| 0.5 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |

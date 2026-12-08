@@ -18,9 +18,9 @@
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
 | Estado editorial | Aprovado para publicação direta no escopo autorizado; revisão de escrita concluída. |
-| Última versão publicada registrada | 0.2, em 2026-12-08. |
+ 0.3, em 2026-12-08. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
-| Publicação da revisão atual | Autorização permanente: publicar diretamente, sem prévia ou nova confirmação. Deploy desta versão ainda não registrado. |
+ **v0.3 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (autorização permanente do usuário; sem prévia). |
 
 ## Resumo da revisão
 
@@ -41,3 +41,4 @@ O histórico preserva versões já publicadas. Registrar a republicação da v0.
 | 0.2 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |
 | 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A mesma nota cantada e tocada abre a diferença entre altura e timbre. O modelo dos balanços foi retirado; frequência, amplitude, fase e transdução são explicadas diretamente, com a senoide no aprofundamento. Publicação direta já autorizada; deploy desta versão não registrado. |
+| 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |

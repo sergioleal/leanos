@@ -42,23 +42,23 @@ Publicar diretamente após as verificações existentes, registrar versão, URL 
 
 ## Publicação no site (2026-12-08)
 
-Liberação: liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado"). Todos publicados em 2026-12-08.
+Publicação direta, autorizada permanentemente pelo usuário. Versões em produção e datas efetivas (registro do site: `website/academy-publicacoes.json`).
 
-| ID | Versão | URL |
-| --- | --- | --- |
-| BTS-A01 | 0.3 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
-| BTS-A02 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
-| BTS-A03 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ |
-| BTS-A04 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ |
-| BTS-A05 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a05/ |
-| BTS-A06 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ |
-| BTS-A07 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ |
-| BTS-A08 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ |
-| BTS-A09 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ |
-| BTS-A10 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a10/ |
-| BTS-A11 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
-| BTS-A12 | 0.1 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
-| Índice da temporada | n/a | https://inscenity.dev/academy/behind-the-sound/temporada-0/ |
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-A01 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
+| BTS-A02 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
+| BTS-A03 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ |
+| BTS-A04 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ |
+| BTS-A05 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a05/ |
+| BTS-A06 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ |
+| BTS-A07 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ |
+| BTS-A08 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ |
+| BTS-A09 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ |
+| BTS-A10 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a10/ |
+| BTS-A11 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
+| BTS-A12 | 0.3 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
+| Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/ |
 
 ## Decisão posterior — publicação direta permanente
 
