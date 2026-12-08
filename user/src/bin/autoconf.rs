@@ -1417,6 +1417,248 @@ fn varredura_aberturas(dir: &str, args: &str, simula: bool, rapido: bool) {
     ulib::passo(&format!("aberturas: fim, {} passos, {} s", regs.len(), (ulib::uptime_ms() - t0) / 1000));
 }
 
+// ---- RAMPA DE CARGA (gestora 08:55/09:02, criterio do Lab em lab/docs/CRITERIO_FOLGA.md) ----------------------------------------
+// `autoconf <pasta> rampa=1 [guardas=0,125] [grosso=10] [fino=2] [max=124] [seg=30] [repet=5] [simula=1] [rapido=1] [historico=<pasta>]`
+// Na taxa ativa, S2 (bloco variavel), bloco de 1 microquadro, cadeia vazia, a carga SINTETICA do rig (espera ocupada de X us por
+// microquadro no laco, contador de 54 MHz; ferramenta de medida, nada novo no kernel) sobe em degraus a partir de X = 0. Cada degrau =
+// UMA chamada do rig com `repet` passos de `seg` s no mesmo X (5 x 30 s = 150 s, ~1,2 M blocos a 8000 blocos/s). Passo grosso ate o
+// 1o estouro, depois passo fino entre o ultimo X sem estouro e o 1o com estouro. Cada guarda recomeca em X = 0.
+// ESTOURO no degrau (Lab §1) = qualquer um de: bloco tardio (violacoes do microquadro do rig: custo > prazo), pulo do tardio
+// (LATE_JUMPS do kernel lido por uma thread vigia a cada 200 ms, so leitura), underrun, erro, perda, clique sem retorno, passo nao
+// integro, ou bloco >= 40 ms (custo max). LATE_DONE (atraso em pacote ja concluido, o unico possivel com guarda 0) vai no CSV, sem
+// entrar no criterio. Saidas: rampa.csv (uma linha por degrau), resumo.txt (X_ok e X_falha por guarda), progresso.txt.
+static RJ_FIM: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static RJ_ACC: [core::sync::atomic::AtomicU64; 2] = [core::sync::atomic::AtomicU64::new(0), core::sync::atomic::AtomicU64::new(0)];
+static RJ_STK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
+static RJ_VIVA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// Vigia dos contadores do tardio (syscall 50 [14] LATE_JUMPS e [15] LATE_DONE, zerados pelo kernel quando o modo tardio e religado):
+/// soma os segmentos entre zeragens. O que entrar entre a ultima leitura e uma zeragem (< 200 ms) se perde: limite declarado.
+fn rj_vigia(_: usize) {
+    let le16 = || ulib::core_counters16().map(|v| [v[14], v[15]]).filter(|v| v[0] != u64::MAX);
+    let Some(mut ult) = le16() else {
+        RJ_ACC[0].store(u64::MAX, Ordering::Relaxed);
+        RJ_ACC[1].store(u64::MAX, Ordering::Relaxed);
+        RJ_VIVA.store(false, Ordering::Relaxed);
+        return;
+    };
+    let mut base = ult;
+    let mut acc = [0u64; 2];
+    loop {
+        let fim = RJ_FIM.load(Ordering::Relaxed);
+        ulib::sleep(200);
+        if let Some(v) = le16() {
+            for i in 0..2 {
+                if v[i] < ult[i] {
+                    acc[i] += ult[i].saturating_sub(base[i]);
+                    base[i] = 0;
+                }
+                ult[i] = v[i];
+            }
+        }
+        if fim {
+            break;
+        }
+    }
+    for i in 0..2 {
+        RJ_ACC[i].store(acc[i] + ult[i].saturating_sub(base[i]), Ordering::Relaxed);
+    }
+    RJ_VIVA.store(false, Ordering::Relaxed);
+}
+
+/// Um degrau da rampa.
+struct DegRampa {
+    x: f64,
+    fino: bool,
+    passos: usize,
+    dur_ms: i64,
+    viol: i64,
+    pulos: i64,
+    concl: i64,
+    underruns: i64,
+    erros: i64,
+    perdas: i64,
+    sem_ret: i64,
+    integros: usize,
+    rt_p50: Option<i64>,
+    rt_p99_9: Option<i64>,
+    custo_p999: f64,
+    custo_max: f64,
+}
+
+impl DegRampa {
+    fn estouro(&self) -> bool {
+        self.passos == 0 || self.viol != 0 || self.pulos > 0 || self.underruns != 0 || self.erros != 0 || self.perdas != 0 || self.sem_ret != 0
+            || self.integros < self.passos || self.custo_max >= 40_000.0
+    }
+}
+
+fn rampa_carga(dir: &str, args: &str, simula: bool, rapido: bool) {
+    let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
+    let guardas: Vec<i64> = get("guardas=").unwrap_or_else(|| String::from("0,125")).split(',').filter_map(|x| x.trim().parse().ok()).filter(|&g| (0..=2000).contains(&g)).collect();
+    let grosso: f64 = get("grosso=").and_then(|v| v.parse().ok()).unwrap_or(10.0f64).clamp(1.0, 60.0);
+    let fino: f64 = get("fino=").and_then(|v| v.parse().ok()).unwrap_or(2.0f64).clamp(0.5, grosso);
+    let xmax: f64 = get("max=").and_then(|v| v.parse().ok()).unwrap_or(124.0f64).clamp(0.0, 124.0);
+    let seg: u64 = get("seg=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 30 }).clamp(3, 30);
+    let repet: usize = get("repet=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 1 } else { 5 }).clamp(1, 10);
+    let historico = get("historico=");
+    let mut ib = vec![0u8; 4096];
+    let info0 = ulib::audio_info(&mut ib).to_string();
+    let hz0 = info0.find("saida ativa a ").and_then(|i| info0[i + 14..].split_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0);
+    let hz = if hz0 >= 8000 { hz0 } else { 48000 };
+    let fpm = (hz as u64 / 8000).max(1);
+    let t0 = ulib::uptime_ms();
+    let pac = le("/pacote.txt");
+    let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
+    let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
+    let up = || {
+        let t = ulib::uptime_ms() / 1000;
+        format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+    };
+    let mut nota = format!(
+        "# rampa de carga (lab/docs/CRITERIO_FOLGA.md): taxa ativa {hz0} Hz, S2, bloco {fpm} quadros (1 microquadro, prazo 125 us), cadeia vazia, guardas {:?} us, grade grossa {grosso} us/mf ate o 1o estouro e fina {fino} us/mf, X max {xmax}, {repet} passos de {seg} s por degrau; N nominal = duracao x 8000 blocos/s{}\n",
+        guardas, if simula { "; SIMULA (modelo: nao decide nada real)" } else { "" }
+    );
+    let mut csv = String::from("boot,taxa_hz,estrategia,bloco_quadros,prazo_us,guarda_us,x_us_mf,fase,passos,duracao_s,n_blocos_nominal,blocos_tardios,pulos_tardio,concluidos_tardio,underruns,erros,perdas,sem_retorno,passos_integros,rt_p50_us,rt_p99_9_us,custo_bloco_p99_9_us,custo_bloco_max_us,estouro\n");
+    let mut prog = String::new();
+    let mut res = String::new();
+    let mut n = 0usize;
+    for &g in &guardas {
+        let mut degs: Vec<DegRampa> = Vec::new();
+        let (mut x_ok, mut x_falha): (Option<f64>, Option<f64>) = (None, None);
+        // fila de X: grossa a partir de 0; o fino entra depois do 1o estouro
+        let mut x = 0.0f64;
+        let mut fase_fina = false;
+        let mut fino_ate = 0.0f64;
+        loop {
+            if (!fase_fina && x > xmax + 1e-9) || (fase_fina && x >= fino_ate - 1e-9) {
+                break;
+            }
+            n += 1;
+            ulib::passo(&format!("rampa {n}: guarda {g} us, carga {x:.1} us/mf{}", if fase_fina { " (fino)" } else { "" }));
+            let sub = format!("{dir}/g{g}_x{:05}", (x * 10.0 + 0.5) as i64);
+            let _ = ulib::fs::mkdir(&sub);
+            prog.push_str(&format!("{} rampa {n}: guarda {g} us, carga {x:.1} us/mf, {} x {seg} s, pasta {sub}\n", up(), repet));
+            let _ = grava(&format!("{dir}/progresso.txt"), &prog);
+            let d = if simula {
+                // modelo SO para exercitar o codigo: estouro a partir de 120 - g/25 us/mf
+                let est = x >= 120.0 - g as f64 / 25.0;
+                DegRampa { x, fino: fase_fina, passos: repet, dur_ms: (repet as u64 * seg * 1000) as i64, viol: est as i64 * 3, pulos: 0, concl: 0, underruns: 0, erros: 0,
+                    perdas: 0, sem_ret: 0, integros: repet, rt_p50: Some(1250), rt_p99_9: Some(1375), custo_p999: x + 3.0, custo_max: x + 9.0 }
+            } else {
+                let lista: Vec<String> = (0..repet).map(|_| format!("{x:.2}")).collect();
+                let a = format!(
+                    "vivo {sub} passa malha varre block={fpm} seg={seg} ini={g} min={g} cadeia=vazia prime=0 fila=1 continua bloco=var crit=mf refino=0 ac=1 aquece=1 seg_aq=5 atraso_por=quadro atrasos={}",
+                    lista.join(",")
+                );
+                let _ = grava(&format!("{sub}/comando.txt"), &format!("rig {a}\n"));
+                RJ_FIM.store(false, Ordering::Relaxed);
+                RJ_VIVA.store(true, Ordering::Relaxed);
+                let vigia = ulib::thread::spawn(&RJ_STK, rj_vigia, 0).is_some();
+                if !vigia {
+                    RJ_VIVA.store(false, Ordering::Relaxed);
+                }
+                match ulib::spawn("/bin/rig", &a) {
+                    Some(pid) => {
+                        let _ = ulib::wait(pid);
+                    }
+                    None => nota.push_str("ERRO: nao consegui iniciar /bin/rig\n"),
+                }
+                RJ_FIM.store(true, Ordering::Relaxed);
+                let te = ulib::uptime_ms();
+                while RJ_VIVA.load(Ordering::Relaxed) && ulib::uptime_ms() - te < 3000 {
+                    ulib::sleep(50);
+                }
+                let lj = |i: usize| if !vigia { -1 } else { match RJ_ACC[i].load(Ordering::Relaxed) { u64::MAX => -1, v => v as i64 } };
+                let txt = le(&format!("{sub}/resultado.txt"));
+                let linhas: Vec<&str> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).collect();
+                let ps = le_passos(&sub, fpm, false);
+                let mut d = DegRampa { x, fino: fase_fina, passos: 0, dur_ms: 0, viol: 0, pulos: lj(0), concl: lj(1), underruns: 0, erros: 0, perdas: 0, sem_ret: 0,
+                    integros: 0, rt_p50: None, rt_p99_9: None, custo_p999: -1.0, custo_max: -1.0 };
+                let mut todos: Vec<i64> = Vec::new();
+                for (i, p) in ps.iter().enumerate() {
+                    if p.aquec {
+                        continue;
+                    }
+                    let l = linhas.get(i).copied().unwrap_or("");
+                    d.passos += 1;
+                    d.dur_ms += num_apos(l, "duracao do passo ").unwrap_or(0);
+                    // violacoes do microquadro (custo > max(n, N) / taxa): bloco tardio
+                    // sem a contagem na linha = -1 (conta como estouro: nunca "sem estouro" sem dado)
+                    d.viol += num_apos(l, "/ taxa) ").unwrap_or(-1);
+                    d.underruns += p.underruns;
+                    d.erros += p.erros;
+                    d.perdas += p.perdas;
+                    d.sem_ret += p.sem_ret.max(0);
+                    if p.integro() {
+                        d.integros += 1;
+                    }
+                    todos.extend(p.cadeia.iter().copied());
+                    let f = |k: &str| l.find(k).and_then(|j| l[j + k.len()..].split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(-1.0);
+                    d.custo_p999 = d.custo_p999.max(f("custo por bloco P99,9 "));
+                    let cm = l.find("custo por bloco P99,9 ").map_or(-1.0, |j| { let r = &l[j..]; r.find(" max ").and_then(|k| r[k + 5..].split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(-1.0) });
+                    d.custo_max = d.custo_max.max(cm);
+                }
+                d.rt_p50 = pct(&todos, 0.5);
+                d.rt_p99_9 = pct(&todos, 0.999);
+                if d.passos != repet {
+                    nota.push_str(&format!("AVISO: {sub}: {} passos de dados, previstos {repet}\n", d.passos));
+                }
+                for l in txt.lines().filter(|l| l.starts_with("FALHA")) {
+                    nota.push_str(&format!("{sub}: {l}\n"));
+                }
+                d
+            };
+            let est = d.estouro();
+            let na = |v: Option<i64>| v.map_or(String::from("N/A"), |x| x.to_string());
+            let nd = |v: i64| if v < 0 { String::from("N/D") } else { v.to_string() };
+            csv.push_str(&format!(
+                "{boot},{hz},S2,{fpm},125,{g},{:.1},{},{},{:.1},{},{},{},{},{},{},{},{},{},{},{},{:.1},{:.1},{}\n",
+                d.x, if d.fino { "fino" } else { "grosso" }, d.passos, d.dur_ms as f64 / 1000.0, d.dur_ms * 8, d.viol, nd(d.pulos), nd(d.concl), d.underruns, d.erros, d.perdas,
+                d.sem_ret, d.integros, na(d.rt_p50), na(d.rt_p99_9), d.custo_p999, d.custo_max, if est { "sim" } else { "nao" }
+            ));
+            let _ = grava(&format!("{dir}/rampa.csv"), &csv);
+            prog.push_str(&format!("{} rampa {n}: guarda {g} us, carga {x:.1} us/mf: estouro {}\n", up(), if est { "SIM" } else { "nao" }));
+            let _ = grava(&format!("{dir}/progresso.txt"), &prog);
+            degs.push(d);
+            if est {
+                if x_falha.is_none_or(|f| x < f) {
+                    x_falha = Some(x);
+                }
+                if fase_fina {
+                    break;
+                }
+                // 1o estouro na grade grossa: refina entre o ultimo X sem estouro e este
+                fase_fina = true;
+                fino_ate = x;
+                x = x_ok.map_or(fino, |o| o + fino);
+                continue;
+            }
+            // so conta como X_ok se TODOS os degraus abaixo foram sem estouro (cada guarda recomeca em 0)
+            if degs.iter().all(|e| e.x > x || !e.estouro()) {
+                x_ok = Some(x_ok.map_or(x, |o: f64| o.max(x)));
+            }
+            x += if fase_fina { fino } else { grosso };
+        }
+        let nmin = degs.iter().filter(|e| x_ok.is_some_and(|o| e.x <= o)).map(|e| e.dur_ms * 8).min();
+        res.push_str(&format!(
+            "guarda {g} us: X_ok {} us/mf, X_falha {} us/mf (resolucao {fino} us/mf); {} degraus; menor N nominal ate X_ok {}{}\n",
+            x_ok.map_or(String::from("N/D"), |v| format!("{v:.1}")), x_falha.map_or(String::from("N/D (nenhum estouro ate o max)"), |v| format!("{v:.1}")), degs.len(),
+            nmin.map_or(String::from("N/A"), |v| v.to_string()), if nmin.is_some_and(|v| v < 1_000_000) { " (< 1 000 000: SEM PROVA pelo criterio do Lab)" } else { "" }
+        ));
+    }
+    let cab = format!("rampa de carga: {} degraus; {} s; boot {boot}{}\n", n, (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" });
+    let _ = grava(&format!("{dir}/resumo.txt"), &format!("{cab}{res}"));
+    let _ = grava(&format!("{dir}/relatorio.txt"), &format!("{nota}\n{cab}{res}"));
+    if let Some(h) = historico {
+        let alvo = copia_historico(dir, &h, "rampa_", &["rampa.csv", "resumo.txt", "relatorio.txt"]);
+        ulib::passo(&format!("rampa: historico em {alvo}"));
+    }
+    prog.push_str(&format!("{} rampa: fim, {n} degraus\n", up()));
+    let _ = grava(&format!("{dir}/progresso.txt"), &prog);
+    ulib::passo(&format!("rampa: fim, {n} degraus, {} s", (ulib::uptime_ms() - t0) / 1000));
+}
+
 fn main() {
     let args = ulib::args();
     let mut it = args.split(' ').filter(|t| !t.is_empty());
@@ -1464,6 +1706,10 @@ fn main() {
     let _ = ulib::fs::mkdir(&dir);
     if args.split(' ').any(|t| t.starts_with("aberturas=")) {
         varredura_aberturas(&dir, &args, simula_, rapido);
+        return;
+    }
+    if args.split(' ').any(|t| t.starts_with("rampa=")) {
+        rampa_carga(&dir, &args, simula_, rapido);
         return;
     }
     if args.split(' ').any(|t| t.starts_with("degraus=")) {

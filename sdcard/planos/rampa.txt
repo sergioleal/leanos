@@ -1,0 +1,5 @@
+# Plano rampa (gestora 09:02, aprovado): FOLGA do microquadro na QUANTUM, 48 kHz b6 S2, guardas 0 e 125, carga sintetica em degraus.
+# Quantum na pos3 (usb0 p2), pos1 vazia, cabo Main 1 -> entrada 1; o MESMO cartao nos 3 boots, sem gravar entre eles. 3 boots de
+# ~95 min (o Pi reinicia sozinho depois de A e B; ~5 h). O plano so termina no boot C. Limites >= 4x.
+semente limite=60
+rampa limite=24000
