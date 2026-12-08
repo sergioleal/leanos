@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.4, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
@@ -45,3 +45,4 @@ Registrar a republicação da v0.4 após integração e conferência no site. O 
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: Drive e delay nas duas ordens explicam a mudança sem a comparação com comida. Série, paralelo e loop seguem o sinal real; o exemplo matemático mantém as condições em que a ordem muda ou não a resposta. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: As duas ordens de drive e delay são desenvolvidas pelo que acontece às repetições. Compressor e gate têm suas ações explicadas antes da troca de lugar; série, paralelo e loop recebem consequências de escuta. A enumeração de mecanismos especializados fica no aprofundamento. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ (mesma URL; versão anterior 0.3 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

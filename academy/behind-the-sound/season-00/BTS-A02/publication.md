@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.4, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
@@ -45,3 +45,4 @@ Registrar a republicação da v0.4 após integração e conferência no site. O 
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A mesma nota cantada e tocada abre a diferença entre altura e timbre. O modelo dos balanços foi retirado; frequência, amplitude, fase e transdução são explicadas diretamente, com a senoide no aprofundamento. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: Timbre parte da mesma nota cantada e tocada. A sequência 110/220/330 Hz dá sentido à fundamental e aos harmônicos; sua mistura e evolução são explicadas. Senoide e fase ficam no aprofundamento, com exemplos. Tensão e captação ganham uma ponte entre movimento e sinal. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ (mesma URL; versão anterior 0.3 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

@@ -1,6 +1,6 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicação direta já autorizada; deploy destas novas versões ainda não registrado.
+**Atualização:** 2026-12-08. **Entrega atual:** Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicadas em produção em 2026-12-08.
 
 ## Escopo autorizado
 
@@ -92,4 +92,8 @@ Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 202
 
 O usuário rejeitou a clareza da revisão anterior, apontando o parágrafo de A02 que acumulava senoide, componentes, fundamental e harmônicos. Solicitou resolver a compreensão no conteúdo inteiro, sem repetir o pedido. Esta etapa reexplica os 12 artigos e endurece o critério permanente contra definições comprimidas. A01 v0.6; A02–A12 v0.4. O registro por artigo está em AUDIT.md.
 
-As publicações anteriores de A01 v0.5 e A02–A12 v0.3 constam das fichas. As novas fontes substituem essas versões para a integração direta; não se declara deploy nesta etapa. Mantidos o escopo em academy/, as rotas, o histórico e a sincronização Git autorizada.
+As publicações anteriores de A01 v0.5 e A02–A12 v0.3 constam das fichas. As novas fontes substituem essas versões para a integração direta; a publicação foi concluída e verificada em 2026-12-08 (seção acima). Mantidos o escopo em academy/, as rotas, o histórico e a sincronização Git autorizada.
+
+## Publicação da revisão de compreensão (2026-12-08)
+
+Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 2026-12-08, por publicação direta permanentemente autorizada: **BTS-A01 v0.6** e **BTS-A02 a BTS-A12 v0.4** (mesmas URLs; versões v0.5/v0.3 preservadas nos históricos). Verificados no site: texto idêntico ao gerado a partir das fontes, 14 diagramas, âncoras das referências e das figuras de A01. Versões e datas: `PUBLICATION.md` e `website/academy-publicacoes.json`.

@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.4, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
@@ -45,3 +45,4 @@ Registrar a republicação da v0.4 após integração e conferência no site. O 
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A distância entre músico e amplificador substitui a viagem imaginária. As contas de propagação entram no contexto da escuta; os pontos da medição, as hipóteses e o atraso de grupo continuam delimitados. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: Distância e milissegundos são ligados à escuta antes da comparação de medidas. Atraso deliberado e resposta de filtro são distinguidos em prosa. RC, hipótese de propagação elétrica e atraso de grupo têm as relações e variáveis explicadas. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ (mesma URL; versão anterior 0.3 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

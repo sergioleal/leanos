@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.4, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
@@ -45,3 +45,4 @@ Registrar a republicação da v0.4 após integração e conferência no site. O 
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A guitarra ligada à pedaleira e ouvida pelos fones abre a conversão. A tabela de funções foi substituída por prosa; destino da saída, monitoração, IR e controle digital preservam suas distinções técnicas. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: ADC, amostra, taxa, quantização e DAC entram ao acompanhar uma guitarra pelos cálculos até os fones. Buffer e IR recebem função e contexto. Destino, monitoração e limites da IR são desenvolvidos com consequências concretas para o músico. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (mesma URL; versão anterior 0.3 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.3, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.4, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.4 ainda não registrado. |
 
@@ -45,3 +45,4 @@ Registrar a republicação da v0.4 após integração e conferência no site. O 
 | 0.3 | 2026-12-08 | Revisão integral de escrita e naturalidade: A mudança de escuta diante da caixa conduz a explicação do alto-falante, do gabinete e da sala. Foram reduzidos os títulos e as recapitulações, mantendo sensibilidade, potência e condições de carga. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.3 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.4 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: O movimento do cone liga eletricidade à escuta. Gabinete, reflexões e ressonância explicam diferenças de posição. Sensibilidade é distinguida da capacidade em watts com a mesma entrada como referência; nominal e associações são explicados no aprofundamento. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.4 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ (mesma URL; versão anterior 0.3 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |

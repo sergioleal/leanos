@@ -44,7 +44,7 @@ Os links para catálogo e temporada devem apontar para índices públicos adequa
 
 ## Estado e autorizações
 
-Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.5 e A02–A12 v0.3, conforme os históricos individuais. A nova revisão de compreensão entrega A01 v0.6 e A02–A12 v0.4. Ela está liberada para publicação direta, sem prévia nem nova aprovação. Não declarar deploy destas versões antes de verificá-lo.
+Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.5 e A02–A12 v0.3, conforme os históricos individuais. A nova revisão de compreensão entrega A01 v0.6 e A02–A12 v0.4. Ela está liberada para publicação direta, sem prévia nem nova aprovação. Publicadas e verificadas em produção em 2026-12-08.
 
 Preservar URLs, slugs e datas anteriores. O título, a pergunta central e a navegação continuam estáveis. Os títulos internos foram reduzidos e ajustados ao assunto; manter as âncoras de referências e as três figuras do mapa de A01. Se houver links externos para outras seções antigas, remapeá-los na integração.
 

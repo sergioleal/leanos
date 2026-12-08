@@ -3,7 +3,7 @@
 **Série:** Behind the Sound / Inscenity Academy.  
 **Atualização:** 2026-12-08.  
 **Escopo:** nova revisão integral de compreensão e escrita dos 12 artigos existentes.  
-**Estado:** fontes revisadas, verificadas e liberadas para publicação direta sob autorização permanente. Sem prévia nem nova confirmação. Deploy destas versões ainda não registrado.
+**Estado:** fontes revisadas, verificadas e liberadas para publicação direta sob autorização permanente. Sem prévia nem nova confirmação. Publicadas em produção em 2026-12-08 (A01 v0.6; A02–A12 v0.4); ver "Publicação da revisão de compreensão".
 
 ## Arquivos para a equipe do site
 
@@ -38,7 +38,7 @@ Integrar o texto integral, sem reintroduzir os antigos blocos de “modelo menta
 
 As contas são exemplos com condições, não medições próprias. As 64 pautas digitais permanecem planejadas. [REVIEW.md](../../REVIEW.md) registra as verificações e [AUDIT.md](../../AUDIT.md), as mudanças por artigo.
 
-Publicar diretamente após as verificações existentes, registrar versão, URL e data efetiva nas fichas e atualizar o catálogo. O histórico abaixo registra publicações anteriores, não o deploy desta revisão de escrita.
+Publicar diretamente após as verificações existentes, registrar versão, URL e data efetiva nas fichas e atualizar o catálogo. O histórico abaixo preserva as publicações anteriores; a revisão de compreensão consta na última seção.
 
 ## Publicação no site (2026-12-08)
 
@@ -65,3 +65,23 @@ Publicação direta, autorizada permanentemente pelo usuário. Últimas versões
 Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
 
 Esta decisão substitui as pendências de autorização descritas no registro anterior. O histórico de verificações e publicações efetivamente realizadas permanece preservado.
+
+## Publicação da revisão de compreensão (2026-12-08)
+
+Publicação direta, autorizada permanentemente pelo usuário. Substitui as versões anteriores (A01 v0.5; A02–A12 v0.3), preservadas nos históricos. Conferido no endereço público: texto idêntico ao gerado, 14 diagramas, âncoras de referências e das figuras de A01, índice sem tabela.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-A01 | 0.6 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
+| BTS-A02 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
+| BTS-A03 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ |
+| BTS-A04 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ |
+| BTS-A05 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a05/ |
+| BTS-A06 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ |
+| BTS-A07 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ |
+| BTS-A08 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ |
+| BTS-A09 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ |
+| BTS-A10 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a10/ |
+| BTS-A11 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
+| BTS-A12 | 0.4 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
+| Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/ |

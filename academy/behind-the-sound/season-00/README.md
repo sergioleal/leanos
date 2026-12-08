@@ -1,6 +1,6 @@
 # Temporada 0 — Antes do digital: o mundo do músico analógico
 
-**Atualização:** 2026-12-08. Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicação direta já autorizada; deploy destas novas versões ainda não registrado.
+**Atualização:** 2026-12-08. Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicação direta já autorizada; publicadas em produção em 2026-12-08.
 
 ## Percurso de leitura e arquivos de entrega
 

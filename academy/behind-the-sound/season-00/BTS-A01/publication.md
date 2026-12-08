@@ -17,8 +17,8 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão de compreensão concluída; publicação direta autorizada permanentemente. |
-| Última versão publicada registrada | 0.5, em 2026-12-08, conforme histórico. |
+| Estado editorial | Revisão de compreensão publicada em produção; publicação direta autorizada permanentemente. |
+| Última versão publicada registrada | 0.6, em 2026-12-08, conforme histórico. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
 | Publicação da revisão atual | Publicar diretamente, sem prévia ou nova confirmação; deploy da v0.6 ainda não registrado. |
 
@@ -47,3 +47,4 @@ Registrar a republicação da v0.6 após integração e conferência no site. O 
 | 0.5 | 2026-12-08 | Revisão integral de escrita e naturalidade: O percurso parte da corda e acompanha as funções do próprio rig. A metáfora da equipe foi retirada; os caminhos de guitarra, baixo, voz e teclado aparecem em prosa, com as três figuras e suas âncoras preservadas. Publicação direta já autorizada; deploy desta versão não registrado. |
 | 0.5 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site. |
 | 0.6 | 2026-12-08 | Revisão de compreensão após rejeição da escrita anterior: O percurso começa na guitarra desligada e explica como o sinal controla energia da alimentação. Pré, potência, efeito e captura são desenvolvidos pelas mudanças que produzem, sem depender do diagrama para completar a explicação. Publicação direta autorizada; deploy desta versão não registrado. |
+| 0.6 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (mesma URL; versão anterior 0.5 preservada no histórico); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
