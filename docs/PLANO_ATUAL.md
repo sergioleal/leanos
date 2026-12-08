@@ -28,6 +28,8 @@ Só voltam se o passo 3 mostrar bloco ≥40 ms na thread de áudio real.
 **Abrir mão de objetivos (OK do usuário, 2026-12-08):** não atingir um objetivo pode ser aceitável (ex.: 8 cadeias em um microquadro).
 Um objetivo que não compense perseguir (custo/complexidade > benefício medido) é **abandonado com o limite medido declarado**
 (o que cabe, o que não cabe, e por quê) e o plano é **realinhado**; a proposta de realinhamento vai ao usuário, que decide.
+**Sem concessão para caber em 125 µs (OK do usuário, 2026-12-08):** nenhuma bufferização nem artifício parecido para fazer algo caber
+no microquadro; isso é debate futuro. Só valem modificações que **melhorem a latência**.
 
 **Regras do plano:** um passo só avança com o critério cumprido; pacote só é montado com a liberação da gestora; a gestora
 grava e ejeta o cartão (128 GB fixo); o usuário roda no Pi e colhe com `testes-colher.ps1`; hipótese ≠ conclusão.
