@@ -56,3 +56,9 @@ Os 14 diagramas atuais foram mantidos em Markdown e conferidos no parser e no ge
 ## Nova revisão de compreensão
 
 A01 v0.6 e A02–A12 v0.4 preservam integralmente os 14 blocos Mermaid da base `c48b75a`, com as mesmas âncoras de figuras. A prosa e as legendas foram desenvolvidas para não exigir que o leitor deduza o mecanismo do desenho sozinho. Os blocos foram analisados no parser real e o site gerado em memória, sem nova inspeção em navegador nem alteração de componentes. Nenhuma imagem foi acrescentada para disfarçar uma explicação incompleta.
+
+## Recursos da Temporada 1
+
+Onze diagramas Mermaid novos: o mapa mestre digital e as alternativas de monitoração local em BTS-001; um diagrama em cada artigo de BTS-002 a BTS-010. Total da Academy: 25 diagramas em 22 artigos. O mapa mestre e suas legendas distinguem gravação, escuta via software e caminhos locais; setas de sincronização não representam áudio. As relações de taxa e dados em BTS-007 são uma tabela calculada, não medição de desempenho.
+
+As representações foram conferidas com o parser e o conversor existentes em memória. Não houve imagem raster, animação, simulação executável ou nova inspeção de tela. A fonte e as limitações da integração estão no [registro da temporada](behind-the-sound/season-01/REVIEW.md).

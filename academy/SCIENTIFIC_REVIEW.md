@@ -69,3 +69,7 @@ O exemplo harmônico 110/220/330/440 Hz é didático, não medição de corda: a
 Os 16 valores dos exemplos de período, RC, ganho, dBu/dBV, potência, corrente, associação, SNR, distância e propagação foram recalculados. Verificada também a troca dos operadores de ganho/limite. Valores e hipóteses foram preservados. O exemplo RC agora explicita fonte, resistência em série, capacitância ao retorno e observação da tensão na capacitância.
 
 A definição de balanceamento continua incluindo a simetria de impedâncias; o exemplo de sinais opostos permanece apenas uma implementação possível. Classes de potência não recebem nota de qualidade. As orientações de carga e proteção elétrica continuam presentes. Não houve novo experimento, medição ou parecer independente.
+
+## Temporada 1
+
+As fontes e os limites dos dez artigos novos estão nas bibliografias e no [registro de revisão da Temporada 1](behind-the-sound/season-01/REVIEW.md). A conferência distingue teoria de amostragem, condições reais de conversão, representação inteira e float, clock e chegada dos dados, métricas de áudio e desempenho temporal. Todos os números próprios são exemplos calculados; não houve novo experimento do Lab.

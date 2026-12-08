@@ -48,3 +48,22 @@ Para medições externas, registrar também origem dos dados, método, condiçõ
 ## Revisão e pesquisa futura
 
 A [revisão científica](SCIENTIFIC_REVIEW.md) registra a rechecagem dirigida de afirmações sensíveis e os limites de consulta. Preservar referências válidas não equivale a declarar todas as fontes novamente abertas. No [planejamento didático](DIDACTIC_PLAN.md), famílias de pesquisa para pautas futuras são indicações a verificar, não bibliografias concluídas ou suporte a resultados inexistentes.
+
+## Bibliografias da Temporada 1
+
+Consulta das fontes em 2026-12-08. Os artigos guardam a referência, a afirmação sustentada e os limites. São 41 entradas bibliográficas, com documentos reutilizados quando pertinentes; não são 41 pesquisas independentes ou medições próprias.
+
+| Artigo | Temas documentados |
+| --- | --- |
+| [BTS-001](behind-the-sound/season-01/BTS-001/article.md#referências) | O fluxo completo de uma gravação |
+| [BTS-002](behind-the-sound/season-01/BTS-002/article.md#referências) | O que é um driver de áudio? |
+| [BTS-003](behind-the-sound/season-01/BTS-003/article.md#referências) | Como funciona uma interface de áudio? |
+| [BTS-004](behind-the-sound/season-01/BTS-004/article.md#referências) | Como funciona um pré-amplificador? |
+| [BTS-005](behind-the-sound/season-01/BTS-005/article.md#referências) | Como funcionam os conversores ADC e DAC? |
+| [BTS-006](behind-the-sound/season-01/BTS-006/article.md#referências) | Entendendo a amostragem digital |
+| [BTS-007](behind-the-sound/season-01/BTS-007/article.md#referências) | 44,1, 48, 96 ou 192 kHz? |
+| [BTS-008](behind-the-sound/season-01/BTS-008/article.md#referências) | 16, 24 ou 32 bits? |
+| [BTS-009](behind-the-sound/season-01/BTS-009/article.md#referências) | O relógio do áudio digital |
+| [BTS-010](behind-the-sound/season-01/BTS-010/article.md#referências) | Como medir a qualidade de uma interface? |
+
+O [registro da temporada](behind-the-sound/season-01/REVIEW.md) separa fontes abertas, exemplos calculados e limites de consulta. Documentação de um produto ou componente é exemplo de arquitetura, não comparação comercial ou resultado do Inscenity Lab.

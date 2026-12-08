@@ -1,12 +1,12 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. Inventário confirmado: 12 artigos existentes da Temporada 0 e 64 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção de novas temporadas nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. A Temporada 1 foi autorizada pelo usuário e produzida; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 22 artigos produzidos nas Temporadas 0 e 1 e 54 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 64 pautas futuras ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 54 pautas das Temporadas 2–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -129,7 +129,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** percurso com ramificações. Biblioteca: 27/13.
 - **Aplicação musical:** separar gravação de monitoração direta.
 - **Visual / interação possível:** fluxo com caminho direto e software. Interação: selecionar ponto inicial/final.
-- **Aprofundamento / fontes:** roteamento, conversores e arquivo. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** roteamento, conversores e arquivo. Família [F-CON](#f-con); fontes efetivamente usadas e seus limites em [BTS-001](behind-the-sound/season-01/BTS-001/article.md#referências), v0.1.
 
 ### BTS-002 — O que é um driver de áudio?
 
@@ -138,7 +138,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** camadas de comunicação. Biblioteca: 27 opcional.
 - **Aplicação musical:** entender configuração sem culpar só o hardware.
 - **Visual / interação possível:** programa, API, driver e dispositivo. Interação: não necessária.
-- **Aprofundamento / fontes:** APIs distintas de drivers e implementação. Família [F-DRV](#f-drv); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** APIs distintas de drivers e implementação. Família [F-DRV](#f-drv); fontes efetivamente usadas e seus limites em [BTS-002](behind-the-sound/season-01/BTS-002/article.md#referências), v0.1.
 
 ### BTS-003 — Como funciona uma interface de áudio?
 
@@ -147,7 +147,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** funções integradas. Biblioteca: 33.
 - **Aplicação musical:** ler entradas e saídas.
 - **Visual / interação possível:** arquitetura com fronteiras. Interação: não necessária.
-- **Aprofundamento / fontes:** pré, conversores, relógios e transporte. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** pré, conversores, relógios e transporte. Família [F-CON](#f-con); fontes efetivamente usadas e seus limites em [BTS-003](behind-the-sound/season-01/BTS-003/article.md#referências), v0.1.
 
 ### BTS-004 — Como funciona um pré-amplificador?
 
@@ -156,7 +156,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** preparação com margem. Biblioteca: 07/22.
 - **Aplicação musical:** interpretar ruído e sobrecarga.
 - **Visual / interação possível:** entrada, ganho e limite. Interação: ganho com limite ideal.
-- **Aprofundamento / fontes:** EIN, impedância e alimentação. Família [F-NIV](#f-niv); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** EIN, impedância e alimentação. Família [F-NIV](#f-niv); fontes efetivamente usadas e seus limites em [BTS-004](behind-the-sound/season-01/BTS-004/article.md#referências), v0.1.
 
 ### BTS-005 — Como funcionam os conversores ADC e DAC?
 
@@ -165,7 +165,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** medir, representar e reconstruir. Biblioteca: 24/25.
 - **Aplicação musical:** localizar limites da conversão.
 - **Visual / interação possível:** dois lados da fronteira. Interação: medição conceitual com faixa finita.
-- **Aprofundamento / fontes:** filtros, arquitetura e atraso. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** filtros, arquitetura e atraso. Família [F-CON](#f-con); fontes efetivamente usadas e seus limites em [BTS-005](behind-the-sound/season-01/BTS-005/article.md#referências), v0.1.
 
 ### BTS-006 — Entendendo a amostragem digital
 
@@ -174,7 +174,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** observações regulares e banda limitada. Biblioteca: 08/23.
 - **Aplicação musical:** entender aliasing e reconstrução.
 - **Visual / interação possível:** instantes, senoides e saída. Interação: variar frequência do sinal e observação.
-- **Aprofundamento / fontes:** Nyquist, banda e anti-alias. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** Nyquist, banda e anti-alias. Família [F-DSP](#f-dsp); fontes efetivamente usadas e seus limites em [BTS-006](behind-the-sound/season-01/BTS-006/article.md#referências), v0.1.
 
 ### BTS-007 — 44,1, 48, 96 ou 192 kHz?
 
@@ -183,7 +183,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** mais observações por tempo, mais trabalho. Biblioteca: 08.
 - **Aplicação musical:** avaliar carga e implementação sem regra universal.
 - **Visual / interação possível:** comparar dados, banda e tempo. Interação: taxa com capacidade e condições fixas.
-- **Aprofundamento / fontes:** filtros, transporte e custo. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** filtros, transporte e custo. Família [F-CON](#f-con); fontes efetivamente usadas e seus limites em [BTS-007](behind-the-sound/season-01/BTS-007/article.md#referências), v0.1.
 
 ### BTS-008 — 16, 24 ou 32 bits?
 
@@ -192,7 +192,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** régua de representação. Biblioteca: 09.
 - **Aplicação musical:** distinguir arquivo, conversor e clipping.
 - **Visual / interação possível:** régua e faixa de entrada. Interação: quantização ideal com aviso de dither.
-- **Aprofundamento / fontes:** inteiro, flutuante, dither e ruído. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** inteiro, flutuante, dither e ruído. Família [F-DSP](#f-dsp); fontes efetivamente usadas e seus limites em [BTS-008](behind-the-sound/season-01/BTS-008/article.md#referências), v0.1.
 
 ### BTS-009 — O relógio do áudio digital
 
@@ -201,7 +201,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** referência temporal e sincronização. Biblioteca: 18.
 - **Aplicação musical:** distinguir sincronismo e qualidade.
 - **Visual / interação possível:** clocks e instantes definidos. Interação: duas referências com deriva.
-- **Aprofundamento / fontes:** jitter de amostragem, word clock e PLL. Família [F-CLK](#f-clk); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** jitter de amostragem, word clock e PLL. Família [F-CLK](#f-clk); fontes efetivamente usadas e seus limites em [BTS-009](behind-the-sound/season-01/BTS-009/article.md#referências), v0.1.
 
 ### BTS-010 — Como medir a qualidade de uma interface?
 
@@ -210,7 +210,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** pergunta de teste e condições. Biblioteca: sem analogia obrigatória.
 - **Aplicação musical:** comparar métricas equivalentes.
 - **Visual / interação possível:** mesma referência e banda. Interação: explorar condições de uma tabela real.
-- **Aprofundamento / fontes:** THD+N, EIN, SNR e limitações. Família [F-NIV](#f-niv); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** THD+N, EIN, SNR e limitações. Família [F-NIV](#f-niv); fontes efetivamente usadas e seus limites em [BTS-010](behind-the-sound/season-01/BTS-010/article.md#referências), v0.1.
 
 ## Temporada 2 — Como o áudio viaja
 

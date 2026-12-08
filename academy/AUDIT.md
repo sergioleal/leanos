@@ -189,3 +189,7 @@ O parágrafo seguinte liga a proporção dessas vibrações ao caráter da nota,
 Foi procurado, em cada corpo, o trecho que exigia uma conclusão que o texto ainda não permitia fazer. Foram revisadas também as passagens técnicas opcionais: não basta mover para o fim uma frase igualmente opaca. RMS recebeu diferença entre pico e efeito da tensão; a fórmula de atraso de grupo ganhou significado e variáveis; o modelo RC ganhou a ligação que está sendo calculada.
 
 Não houve teste real com leitores, gravação de leitura, validação independente nem nova aprovação do usuário. A avaliação acima documenta decisões editoriais observáveis. A aceitação anterior e as contagens do build não são evidência de aprendizagem. As diretrizes permanentes e o modelo foram corrigidos para que futuras revisões procurem esses saltos, em vez de apenas mudar o tom das frases.
+
+## Primeira entrega da Temporada 1
+
+Os dez artigos BTS-001 a BTS-010 foram produzidos em v0.1 sob a autorização do usuário. A revisão por artigo e seus critérios estão em [season-01/REVIEW.md](behind-the-sound/season-01/REVIEW.md). Não há uma versão anterior desses textos para atribuir notas de evolução; as matrizes acima continuam sendo registros históricos da Temporada 0, não uma avaliação automática dos novos artigos.

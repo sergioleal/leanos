@@ -1,6 +1,6 @@
 # Glossário compartilhado
 
-Vocabulário cumulativo de Behind the Sound, com o artigo de origem de cada explicação. **Atualização:** 2026-12-08. As definições acompanham A01 v0.6 e A02–A12 v0.4; as ressalvas, demonstrações e referências completas ficam nos artigos.
+Vocabulário cumulativo de Behind the Sound, com o artigo de origem de cada explicação. **Atualização:** 2026-12-08. A base analógica acompanha A01 v0.6 e A02–A12 v0.4; a base digital acompanha BTS-001–BTS-010 v0.1. As ressalvas, demonstrações e referências completas ficam nos artigos.
 
 ## Convenções editoriais
 
@@ -86,3 +86,38 @@ As definições abaixo são consulta, não pré-requisito de leitura. Os artigos
 | Plugin | Componente de software executado em um programa compatível para realizar uma função, como processamento de áudio. | [BTS-A12](behind-the-sound/season-00/BTS-A12/article.md) |
 
 Atualizar uma definição quando a revisão do artigo de origem exigir correção. Evitar explicações concorrentes: o glossário resume; o artigo desenvolve e documenta.
+
+## Conceitos desenvolvidos na Temporada 1
+
+Consulta rápida depois da leitura. As explicações completas e as condições estão nos artigos; esta tabela não é pré-requisito para entendê-los.
+
+| Termo | Uso e significado | Artigo de origem |
+| --- | --- | --- |
+| DAW | Programa de gravação, edição, processamento e reprodução de áudio. | [BTS-001](behind-the-sound/season-01/BTS-001/article.md) |
+| Monitoração por software | Escuta da entrada depois do percurso pelo programa e seus efeitos. | [BTS-001](behind-the-sound/season-01/BTS-001/article.md) |
+| Monitoração direta | Escuta por um caminho local que evita a volta pelo computador. Pode ser analógico ou digital e tem tempos próprios. | [BTS-001](behind-the-sound/season-01/BTS-001/article.md) |
+| API de áudio | Conjunto de operações que permite ao programa solicitar dispositivos, canais, formatos e troca de amostras. | [BTS-002](behind-the-sound/season-01/BTS-002/article.md) |
+| Driver | Software que participa do controle e da transferência de dados do dispositivo para o sistema. Não é o mesmo que uma API ou o cabo de transporte. | [BTS-002](behind-the-sound/season-01/BTS-002/article.md) |
+| ASIO / Core Audio / ALSA | Nomes de padrão ou infraestrutura em arquiteturas diferentes; não são três placas físicas nem garantias universais de desempenho. | [BTS-002](behind-the-sound/season-01/BTS-002/article.md) |
+| WASAPI | API de áudio do Windows; os modos e a implementação mudam o caminho usado pelo aplicativo. | [BTS-002](behind-the-sound/season-01/BTS-002/article.md) |
+| Buffer digital | Memória para amostras enquanto as etapas de áudio recebem, processam e entregam grupos de dados. N/fs informa o tempo nominal de um grupo, não todo o percurso. | [BTS-002](behind-the-sound/season-01/BTS-002/article.md) |
+| Firmware | Software que roda no próprio equipamento para controlar suas operações; tem outro lugar que o driver do computador. | [BTS-003](behind-the-sound/season-01/BTS-003/article.md) |
+| Hi-Z | Entrada de impedância alta, útil para receber fontes como guitarra passiva exigindo pouca corrente do captador. | [BTS-004](behind-the-sound/season-01/BTS-004/article.md) |
+| EIN | Ruído equivalente de entrada: refere o ruído à entrada considerando o ganho. Exige condições de fonte, ganho, banda e ponderação. | [BTS-004](behind-the-sound/season-01/BTS-004/article.md) |
+| Pad | Atenuação prevista no circuito para reduzir o sinal antes de certas etapas; não corrige sobrecarga que ocorreu antes dele. | [BTS-004](behind-the-sound/season-01/BTS-004/article.md) |
+| Amostragem | Escolha dos instantes em que o sinal é representado; a precisão dos valores é outra questão, a quantização. | [BTS-005](behind-the-sound/season-01/BTS-005/article.md) |
+| Decimação / interpolação | Redução ou aumento de taxa, com a filtragem adequada, em conversão ou processamento multitaxa. | [BTS-005](behind-the-sound/season-01/BTS-005/article.md) |
+| Frequência de Nyquist | Metade da taxa de amostragem. Na faixa de áudio considerada, o sinal precisa estar limitado abaixo dela, com condições de filtragem. | [BTS-006](behind-the-sound/season-01/BTS-006/article.md) |
+| Aliasing | Ambiguidade em que frequências diferentes produzem amostras equivalentes; pode fazer conteúdo fora da faixa aparecer dentro dela. | [BTS-006](behind-the-sound/season-01/BTS-006/article.md) |
+| Oversampling | Trabalho temporário numa taxa maior, com filtros e retorno à taxa necessária. Pode ocorrer no conversor ou num plugin, sem alterar toda a taxa do projeto. | [BTS-007](behind-the-sound/season-01/BTS-007/article.md) |
+| PCM | Representação de áudio por valores de amplitude das amostras; a organização do arquivo e o transporte precisam ser especificados separadamente. | [BTS-007](behind-the-sound/season-01/BTS-007/article.md) |
+| Dither | Ruído controlado usado antes de uma quantização para tratar o erro dependente do sinal. Não remove ruído analógico ou clipping anterior. | [BTS-008](behind-the-sound/season-01/BTS-008/article.md) |
+| Ponto flutuante | Representação por valor significativo e escala. Faixa de magnitude maior não equivale a precisão infinita nem a entrada analógica sem limites. | [BTS-008](behind-the-sound/season-01/BTS-008/article.md) |
+| dBFS | Nível referido à escala digital convencional; 0 dBFS não é silêncio. Valores float podem exceder essa referência sem tornar o hardware ilimitado. | [BTS-008](behind-the-sound/season-01/BTS-008/article.md) |
+| Clock de amostragem | Referência que organiza os instantes de conversão; não é o andamento musical em BPM. | [BTS-009](behind-the-sound/season-01/BTS-009/article.md) |
+| Word clock | Referência de sincronização por uma conexão dedicada; não transporta as amostras de áudio. | [BTS-009](behind-the-sound/season-01/BTS-009/article.md) |
+| Deriva / jitter | Deriva é o afastamento acumulado de contagens; jitter é a variação dos instantes em relação ao ritmo esperado. Distinguir clock de conversão de chegada de dados. | [BTS-009](behind-the-sound/season-01/BTS-009/article.md) |
+| Conversão assíncrona de taxa | Recalcula amostras para passar entre domínios de tempo independentes; exige essa função na arquitetura. | [BTS-009](behind-the-sound/season-01/BTS-009/article.md) |
+| THD / THD+N | THD reúne distorção harmônica segundo uma referência; THD+N inclui também ruído na banda medida. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |
+| SINAD | Relação entre sinal e ruído mais distorção, conforme a definição usada. Conferir banda, referência e convenção antes de comparar. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |
+| Loopback | Caminho de saída que retorna à entrada para um teste ou roteamento. Uma medida por esse caminho combina as limitações dos trechos envolvidos. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |

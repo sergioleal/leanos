@@ -175,3 +175,11 @@ As duas linhas de metadados novamente danificadas na integração anterior foram
 A revisão do texto e a integridade técnica foram avaliadas separadamente. Não foram atribuídas novas notas de qualidade nem usados número de palavras, quantidade de títulos ou aprovação do build como prova de compreensão. Não houve teste com leitores, parecer independente ou aprovação do usuário desta nova redação.
 
 A publicação direta continua autorizada permanentemente. Fontes e handoff estão atualizados; o deploy destas versões não foi executado nesta etapa, cujo limite permanece em academy/. Os arquivos locais serão mantidos, com commit e push da branch atual.
+
+## Produção da Temporada 1 — 2026-12-08
+
+Solicitação do usuário: preparar a Temporada 1. Base `4ec0172`, Git inicialmente limpo. Entregues dez artigos BTS-001 a BTS-010 v0.1, dez fichas, índice, manifesto e [registro específico de revisão](behind-the-sound/season-01/REVIEW.md), com onze diagramas e 41 entradas bibliográficas. Atualizados catálogo, roadmap, instruções, glossário, índice de referências e handoff.
+
+O conversor e o parser existentes processaram em memória os 22 artigos, sem alteração do site. O gerador completo ainda só descobre a Temporada 0; a extensão necessária foi descrita no handoff, incluindo os links entre temporadas e a atualização da continuidade de A12 junto com a publicação. Não se declara deploy de uma pasta nova.
+
+A fonte da Temporada 0, o plano de origem e o código do site foram preservados. Os resultados de links, diagramas, cálculos e metadados estão no registro da temporada. Publicação direta autorizada permanentemente; manter arquivos locais e sincronizar os commits da branch existente, sem merge ou limpeza destrutiva.

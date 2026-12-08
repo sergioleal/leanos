@@ -2,69 +2,79 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/).  
 **Atualização:** 2026-12-08. **Manutenção:** Academy.  
-**Entrega atual:** nova revisão de compreensão dos 12 artigos; BTS-A01 v0.6 e BTS-A02–A12 v0.4. Fontes em branch de revisão; versões publicadas anteriores preservadas no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
+**Entrega atual:** Temporada 1 completa, BTS-001 a BTS-010 em v0.1, com fontes, fichas e manifesto. A Temporada 0 já tem publicação registrada em BTS-A01 v0.6 e BTS-A02–A12 v0.4. A nova temporada ainda não teve integração ou deploy registrados.
 
-**Publicação direta autorizada:** Regra permanente do usuário, atualizada em 2026-12-08: publicar diretamente em produção todo conteúdo novo ou revisado da Academy, após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A regra inclui a revisão atual dos 12 artigos e substitui restrições anteriores de aprovação prévia. Registrar URL, versão e data depois de publicar; nunca declarar deploy concluído antes de verificá-lo.
+**Publicação direta autorizada:** publicar os conteúdos novos e revisados da Academy após as verificações técnicas, sem prévia, sem etapa de aprovação e sem nova confirmação. A autorização é permanente e abrange a Temporada 1 solicitada pelo usuário. Registrar URL, versão e data somente depois de publicar e verificar.
 
-Este documento orienta a transferência e a manutenção do conteúdo. A equipe do site define a apresentação e a implementação usando sua identidade existente. As fontes editoriais permanecem em Markdown nesta pasta.
+A apresentação e a implementação pertencem à equipe do site. Este documento especifica conteúdo, navegação e requisitos de integração; não oferece orientação de identidade visual. As fontes editoriais permanecem em Markdown na Academy.
 
-## Arquivos e metadados
+## Fontes da entrega atual
 
-| Material | Fonte e função |
+| Material | Arquivo |
 | --- | --- |
-| Índice da temporada | [season-00/README.md](behind-the-sound/season-00/README.md): sequência e links dos 12 artigos e fichas. |
-| Manifesto da entrega | [season-00/PUBLICATION.md](behind-the-sound/season-00/PUBLICATION.md): caminhos completos, versões e alcance. |
-| Texto público | `behind-the-sound/season-00/BTS-Axx/article.md`: artigo, diagramas, legendas e referências. |
-| Ficha individual | `behind-the-sound/season-00/BTS-Axx/publication.md`: metadados, resumo e histórico, fora da página pública. |
-| Catálogo | [CATALOG.md](CATALOG.md): IDs estáveis, títulos e estados. |
-| Autorizações | [ROADMAP.md](ROADMAP.md): decisões e alcance das aprovações. |
-| Vocabulário | [GLOSSARY.md](GLOSSARY.md): definições cumulativas e textos de origem. |
+| Sequência dos dez artigos | [season-01/README.md](behind-the-sound/season-01/README.md) |
+| Manifesto com caminhos completos | [season-01/PUBLICATION.md](behind-the-sound/season-01/PUBLICATION.md) |
+| Pesquisa, revisão e verificações | [season-01/REVIEW.md](behind-the-sound/season-01/REVIEW.md) |
+| Texto público | `behind-the-sound/season-01/BTS-001/article.md` até `BTS-010/article.md` |
+| Fichas operacionais | `publication.md` na pasta de cada artigo |
+| Catálogo e autorizações | [CATALOG.md](CATALOG.md) e [ROADMAP.md](ROADMAP.md) |
+| Vocabulário cumulativo | [GLOSSARY.md](GLOSSARY.md) |
 
-A iniciativa é **Inscenity Academy**, a série é **Behind the Sound** e a temporada é **0 — Antes do digital: o mundo do músico analógico**. O idioma é português brasileiro. A equipe do site pode adaptar os metadados ao formato já utilizado; não atribuir autoria pessoal ou data de publicação sem registro.
+Sede local: `C:\tmp\apps\Raspberry Pi 500\os\academy`.
 
-Cada ficha contém a versão entregue e o resumo da página. Comentários internos do Markdown e fichas operacionais não integram o texto público. A data de atualização não substitui a data efetiva de publicação.
+Manifesto atual: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-01\PUBLICATION.md`.
 
-## Integridade do conteúdo
+Os nomes permanecem Inscenity Academy / Behind the Sound. Idioma: português brasileiro. Não atribuir autoria pessoal, aprovação individual ou data de publicação sem registro. Datas de atualização das fontes não substituem datas de publicação.
 
-Preservar pergunta central, explicações, ressalvas técnicas, fórmulas, exemplos, legendas e fontes. Os diagramas são conceituais e os números calculados são identificados como exemplos; não há medições próprias nesta temporada.
+## Extensão necessária do gerador
 
-Os diagramas estão em Mermaid no próprio artigo. O piloto contém três e os demais artigos contêm um cada, totalizando 14. A analogia hidráulica e seu desenho foram retirados de A03; permanece o equivalente elétrico. A forma de renderizá-los pertence à equipe do site. Alterações de topologia, direção do sinal, equações ou rótulos técnicos precisam de conferência editorial.
+A inspeção de `website/scripts/site-build.mjs` encontrou a descoberta limitada a `season-00`, ao padrão de IDs `BTS-Axx` e à rota `temporada-0`. Apenas criar a pasta da Temporada 1 não a publica. A Academy não alterou esse código por seu limite de trabalho em academy/.
 
-Na passagem de A11 para A12, preservar a distinção entre som, sinal elétrico analógico e representação digital. ADC e DAC são fronteiras de conversão. Não apresentar o tempo nominal de um bloco como toda a latência do sistema.
+Na integração, incluir as duas temporadas e resolver links relativos por seus arquivos de destino. A nova temporada usa IDs `BTS-001` a `BTS-010` e contém links para a base analógica, inclusive âncoras de figuras. Preservar as URLs e o histórico da Temporada 0.
 
-Não há imagens raster ou vídeos no pacote. Não acrescentar benchmarks, resultados ou promessas de produto ausentes dos textos aprovados.
+Rotas propostas para a nova entrega:
 
-## Links e navegação
+- `/academy/behind-the-sound/temporada-1/`
+- `/academy/behind-the-sound/temporada-1/bts-001/` até `/academy/behind-the-sound/temporada-1/bts-010/`
 
-Converter links relativos de arquivos Markdown para as rotas reais. As rotas são definidas pela equipe do site; os IDs BTS-A01 a BTS-A12 são estáveis. Preservar ou remapear todas as âncoras de referências, como `r1`, `r2` e seguintes, mantendo as citações funcionais.
+Mapear `../BTS-xxx/article.md`, `../../season-00/BTS-Axx/article.md` e os índices Markdown para suas páginas públicas. Preservar fragmentos de âncora, como `#referências`, `#r1` e `#figura-1--mapa-mestre-digital`. Não deixar URLs terminadas em `.md` nem caminhos locais no conteúdo publicado.
 
-Os artigos têm navegação anterior/próximo. A revisão preserva os links entre artigos e as âncoras de referências e do mapa mestre. BTS-001, da Temporada 1, continua planejado e não possui artigo nesta entrega; não criar uma página vazia ou anunciar sua disponibilidade.
+A geração da Temporada 1 precisa aparecer nos índices e na navegação pública. Incluir seus artigos no registro de publicação e nos mecanismos de descoberta já usados pelo site, mantendo português, canonical e a ausência de traduções que não foram produzidas. Não criar páginas vazias para Temporadas 2–6.
 
-Os links para catálogo e temporada devem apontar para índices públicos adequados, e não para documentos operacionais brutos. Não expor caminhos absolutos locais na página publicada. Referências externas devem permanecer acessíveis ao leitor.
+## Continuidade entre temporadas
 
-## Estado e autorizações
+BTS-001 já aponta para BTS-A12 como leitura anterior. Na entrada efetiva da Temporada 1, atualizar também a fonte de continuidade de BTS-A12: retirar a afirmação de que BTS-001 ainda não está disponível e ligar **O fluxo completo de uma gravação** à nova página. Registrar a mudança de navegação e sua versão na ficha de A12, sem reescrever seu corpo.
 
-Os 12 artigos possuem publicação anterior registrada em 2026-12-08: A01 v0.5 e A02–A12 v0.3, conforme os históricos individuais. A nova revisão de compreensão entrega A01 v0.6 e A02–A12 v0.4. Ela está liberada para publicação direta, sem prévia nem nova aprovação. Publicadas e verificadas em produção em 2026-12-08.
+A Academy preservou o artigo publicado de A12 nesta entrega para que o gerador atual continue processando a Temporada 0 até a extensão dos links. Fazer essa atualização junto com as novas rotas evita publicar um destino ainda ausente. Atualizar os índices da Temporada 0 quando necessário, mantendo os registros históricos.
 
-Preservar URLs, slugs e datas anteriores. O título, a pergunta central e a navegação continuam estáveis. Os títulos internos foram reduzidos e ajustados ao assunto; manter as âncoras de referências e as três figuras do mapa de A01. Se houver links externos para outras seções antigas, remapeá-los na integração.
+## Integridade dos textos
 
-Não reintroduzir títulos, tabelas, analogias, conclusões ou listas de mitos das versões anteriores. Não usar as fontes v0.5/v0.3 como texto vigente: sua redação foi rejeitada pelo usuário. Não comprimir as novas explicações nem substituí-las por definições, resumos ou conteúdo gerado novamente. A nova redação foi revista como prosa autoral: não resumi-la nem reorganizá-la num molde narrativo comum a todos os artigos. O aprofundamento permanece em Markdown comum e deve ser publicado integralmente. Não publicar os documentos operacionais da revisão no corpo dos artigos.
+Publicar os dez artigos integralmente. A redação segue a correção solicitada pelo usuário: desenvolver as relações e os exemplos antes de depender de termos técnicos. Não resumir, regenerar com IA ou comprimir as explicações. Não reorganizá-las num molde narrativo comum. Não reinserir a redação anterior rejeitada da Temporada 0.
 
-Usar o gerador e o registro de publicações existentes. Atualizar esse registro somente no fluxo efetivo de publicação, preservando a distinção entre versão entregue e versão disponível em produção. As verificações da Academy são executadas em memória; nenhuma mudança de código do site faz parte desta entrega.
+Preservar perguntas, títulos, ressalvas, fórmulas, unidades, exemplos, legendas e referências. O corpo não deve conter fichas operacionais, comentários internos, auditorias ou este handoff. O índice da temporada é fonte de sequência e descrição; não publicar seus avisos operacionais como parte da introdução pública.
 
-## Integridade das fichas
+Há onze diagramas na Temporada 1: dois em BTS-001 e um em cada outro artigo. Junto dos catorze da Temporada 0, são 25 diagramas. A primeira figura de BTS-001 é o mapa mestre digital. A segunda compara alternativas de monitoração local; não é uma ligação simultânea obrigatória. Em BTS-003, setas tracejadas representam referência de clock. Cada legenda determina o significado do desenho.
 
-Na integração anterior, duas linhas de cada ficha perderam seus nomes de campo e começaram com o caractere de controle U+0001. Elas foram reparadas nesta revisão. Ao atualizar metadados e históricos, preservar a estrutura da tabela e conferir que nenhum documento contém caracteres de controle além de tabulação e quebras de linha. Esse cuidado não muda os textos públicos.
+Todos os diagramas são Mermaid editável. O conversor existente aceita H1–H3, parágrafos, tabelas, listas simples e fluxogramas TD acíclicos; as fontes foram mantidas nesse subconjunto. Não omitir o aprofundamento por falta de seções expansíveis.
 
-## Publicação e manutenção
+As 41 entradas bibliográficas da nova temporada incluem fontes reutilizadas. Não são 41 medições ou descobertas independentes. As contas de bloco, dados, aliasing, quantização, ganho e deriva são exemplos calculados. Não acrescentar benchmarks, recomendações de produtos ou promessas sobre latência e qualidade.
 
-1. Aplicar a autorização permanente de publicação direta: executar as verificações e publicar em produção, sem prévia ou confirmação adicional.
-2. Integrar os arquivos ao fluxo de trabalho existente do site.
-3. Conferir a correspondência da página com a fonte: texto, equações, diagramas, legendas, referências, navegação e metadados.
-4. Publicar os conteúdos liberados e registrar URL, data efetiva e versão nas fichas, catálogo e roadmap.
-5. Para correções, atualizar primeiro a fonte Markdown e seu histórico; sincronizar depois a versão publicada com a revisão necessária.
+## Conferência e publicação
 
-A integração não exige mudanças de texto para acomodar a implementação. Quando uma limitação técnica impedir preservar o significado, registrar o ponto concreto para resolução editorial.
+1. Sincronizar a branch com a entrega editorial preservando alterações locais existentes.
+2. Integrar a nova temporada, resolver links e atualizar a continuidade de A12 junto com as rotas.
+3. Executar as verificações do site e conferir texto integral, fórmulas, diagramas, referências, índices, navegação e âncoras dos 22 artigos.
+4. Publicar diretamente em produção, sem prévia ou confirmação adicional.
+5. Verificar as novas páginas no endereço público e registrar versão, URL e data efetiva no registro do site, nas fichas, catálogo e roadmap.
+6. Fazer commit e push das alterações pertinentes, mantendo os arquivos locais e a branch sincronizada.
+
+Na atualização das fichas, manter a estrutura das tabelas. Integrações anteriores introduziram U+0001 ao substituir campos; conferir que nenhum documento contém caracteres de controle além de tabulação e quebras de linha. Não substituir um histórico de publicação por uma promessa de deploy.
+
+## Fontes e histórico da Temporada 0
+
+[Índice](behind-the-sound/season-00/README.md) · [Manifesto e publicações](behind-the-sound/season-00/PUBLICATION.md) · [Revisões anteriores](REVIEW.md).
+
+As versões publicadas e suas datas permanecem nas fichas e no registro do site. A publicação da Temporada 1 não deve rebaixar ou republicar redações antigas da base analógica.
 
 ## Histórico
 
@@ -72,7 +82,4 @@ A integração não exige mudanças de texto para acomodar a implementação. Qu
 | --- | --- |
 | 2026-12-08 | Entrega inicial do piloto, com escopo limitado à transferência de conteúdo. |
 | 2026-12-08 | Generalização para os 12 artigos da Temporada 0, com manifesto e fichas individuais. |
-
-## Material de revisão
-
-[Relatório e verificações](REVIEW.md) · [Auditoria antes/depois](AUDIT.md) · [Inventário visual](VISUAL_INVENTORY.md) · [Revisão científica](SCIENTIFIC_REVIEW.md). Esses documentos são operacionais e não entram no corpo público dos artigos.
+| 2026-12-08 | Generalização do handoff para as Temporadas 0 e 1, com dez novos artigos, links entre temporadas e requisitos concretos do gerador. |

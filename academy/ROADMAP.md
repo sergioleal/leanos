@@ -1,12 +1,12 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicadas em produção em 2026-12-08.
+**Atualização:** 2026-12-08. **Entrega atual:** dez artigos da Temporada 1 em v0.1, com mapa mestre, fichas e pacote de entrega. Publicação direta autorizada; deploy ainda não registrado. Temporada 0 publicada em A01 v0.6 e demais v0.4.
 
 ## Escopo autorizado
 
-A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual abrange revisar integralmente a escrita dos conteúdos existentes.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 1 completa.
 
-Temporada 1, outras temporadas, experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
+Temporadas 2–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
 ## Entregas e situação
 
@@ -19,7 +19,7 @@ Temporada 1, outras temporadas, experimentos e adaptação audiovisual permanece
 | BTS-A02 a BTS-A12 v0.1 | Onze artigos completos, com referências, um diagrama cada e fichas individuais. | **Publicados em 2026-12-08** (liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado")); texto, equações, diagramas, âncoras e links conferidos. |
 | Base cumulativa | Índice, navegação, glossário e referências por artigo. | Atualizados para a temporada completa. |
 | Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
-| Temporada 1 | BTS-001 e seguintes. | Planejada; não iniciada. |
+| Temporada 1 | BTS-001 a BTS-010, fontes e fichas v0.1, índice e manifesto. | Revisão concluída; publicação direta autorizada. Integração e deploy não registrados. |
 | Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
 
 ## Conferência realizada
@@ -97,3 +97,15 @@ As publicações anteriores de A01 v0.5 e A02–A12 v0.3 constam das fichas. As 
 ## Publicação da revisão de compreensão (2026-12-08)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-0/ em 2026-12-08, por publicação direta permanentemente autorizada: **BTS-A01 v0.6** e **BTS-A02 a BTS-A12 v0.4** (mesmas URLs; versões v0.5/v0.3 preservadas nos históricos). Verificados no site: texto idêntico ao gerado a partir das fontes, 14 diagramas, âncoras das referências e das figuras de A01. Versões e datas: `PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Autorização da Temporada 1 — 2026-12-08
+
+Solicitação direta do usuário: “prepare a temporada 1”. Autoriza produzir os dez artigos BTS-001 a BTS-010 previstos no catálogo, o mapa mestre digital, referências, diagramas e fichas de entrega. A Temporada 0 já tem suas versões atuais publicadas, conforme os registros existentes. A autorização permanente de publicação direta continua válida, sem prévia nem nova confirmação.
+
+O trabalho começa na base `4ec0172`, na branch `codex/academy-revisao-didatica`, com Git inicialmente limpo. Todos os arquivos produzidos ou alterados ficam em academy/ e são Markdown. Produção audiovisual e Temporadas 2–6 continuam fora deste escopo. A pesquisa técnica e a revisão de compreensão precedem a entrega; o plano de origem, IDs e títulos permanecem preservados.
+
+## Entrega da Temporada 1
+
+Dez artigos v0.1, dez fichas, índice, manifesto e [registro de revisão](behind-the-sound/season-01/REVIEW.md). O mapa de BTS-001 distingue gravação e monitoração; a continuidade chega a drivers, interface, pré, conversores, amostragem, taxas, bits, clock e medições. Não foram iniciadas pautas posteriores, testes de laboratório ou materiais audiovisuais.
+
+O gerador do site foi inspecionado em leitura e ainda enumera apenas a Temporada 0. A extensão para a nova temporada e a resolução de links entre temporadas estão especificadas no handoff. As verificações usam o conversor e o parser existentes em memória, sem alterar componentes ou escrever fora de academy/. Não se presume publicação automática de uma pasta nova.
