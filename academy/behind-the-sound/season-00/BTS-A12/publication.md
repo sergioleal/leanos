@@ -18,10 +18,10 @@
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
 | Estado editorial | Em revisão: reformulação didática local. |
-| Última versão publicada registrada | 0.1, em 2026-12-08, conforme registro anterior do projeto. |
+ 0.2, em 2026-12-08. |
 | URL pública preservada | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |
 | Autorização de produção/revisão | Missão de revisão editorial integral recebida em 2026-12-08. |
-| Publicação da revisão atual | Publicação direta autorizada permanentemente pelo usuário em 2026-12-08; deploy desta revisão ainda não registrado. |
+ **v0.2 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (publicação direta autorizada permanentemente pelo usuário). |
 
 ## Resumo da revisão
 
@@ -39,7 +39,7 @@ Texto completo com 1 bloco(s) Mermaid conceitual(is) e 4 entradas de referência
 - [x] Publicação anterior separada da versão local revisada.
 - [ ] Revisão validada com leitores músicos; notas editoriais não substituem esse teste.
 - [x] Revisão atual liberada para publicação direta, sem prévia ou nova confirmação, pela autorização permanente do usuário.
-- [ ] Nova versão publicada e conferida no endereço preservado.
+- [x] Nova versão publicada e conferida no endereço preservado (2026-12-08).
 
 O histórico abaixo documenta entregas anteriores; registros antigos de pendência não representam o estado atual acima. A renderização é verificada com os componentes existentes, sem alterar a identidade do site.
 
@@ -50,3 +50,4 @@ O histórico abaixo documenta entregas anteriores; registros antigos de pendênc
 | 0.1 | 2026-12-08 | Redação completa para revisão e entrega da Temporada 0. |
 | 0.1 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado")); diagramas como SVG estático; links entre artigos e anterior/próximo com destino. |
 | 0.2 | 2026-12-08 | Revisão didática da missão atual: experiência, modelo mental, aplicação e aprofundamento opcional; publicação anterior preservada. |
+| 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (mesma URL, sem duplicar); texto 100% presente, diagramas SVG, âncoras e links conferidos. |

@@ -296,19 +296,29 @@ ${fin}
 // A data e a de 1a publicacao no site; novos artigos entram sozinhos, com a data de hoje no registro (ajuste aqui ao publicar).
 // Links para artigo nao liberado ficam so como texto. Para liberar um artigo: acrescente o ID aqui e registre nas fichas.
 {
-  const RELEASED = Object.fromEntries(readdirSync(join(ROOT, 'academy', 'behind-the-sound', 'season-00')).filter((n) => /^BTS-A\d\d$/.test(n)).map((n) => [n, '2026-12-08'])); // liberacao do usuario 2026-12-08: "tudo que for produzido deve ser publicado"; ID -> data efetiva
+  // Registro real de publicacao (website/academy-publicacoes.json): primeira data e data de cada versao. No build de PROD, uma versao
+  // ainda nao registrada recebe a data de hoje e o arquivo e atualizado (commitar junto). Nada de data fixa no codigo.
+  const REG_FILE = join(ROOT, 'website', 'academy-publicacoes.json');
+  const REG = JSON.parse(readFileSync(REG_FILE, 'utf8'));
+  const hoje = new Date().toISOString().slice(0, 10);
+  const RELEASED = Object.fromEntries(readdirSync(join(ROOT, 'academy', 'behind-the-sound', 'season-00')).filter((n) => /^BTS-A\d\d$/.test(n)).map((n) => [n, true]));
   const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/';
   const base = join(ROOT, 'academy', 'behind-the-sound', 'season-00');
   const ids = Object.keys(RELEASED).sort();
   const route = (id) => ACAD + id.toLowerCase() + '/';
   const live = (id) => ENV === 'dev' || id in RELEASED;
   const hubHref = (from) => rel(from, full(L, ACAD));
+  let REG_DIRTY = false;
   const arts = ids.map((id) => {
     const ficha = readFileSync(join(base, id, 'publication.md'), 'utf8');
     const versao = (ficha.match(/\| Versão entregue \| ([\d.]+) \|/) || [])[1];
     if (!versao) throw new Error(`academy: ${id} sem versao na ficha`);
-    return { id, versao, dir: join(base, id) };
+    const r = (REG[id] ??= { primeira: hoje, versoes: {} });
+    if (!r.versoes[versao]) { if (ENV === 'prod') { r.versoes[versao] = hoje; REG_DIRTY = true; } }
+    const dataV = r.versoes[versao] || hoje;
+    return { id, versao, dataV, primeira: r.primeira, dir: join(base, id) };
   });
+  if (REG_DIRTY) writeFileSync(REG_FILE, JSON.stringify(REG, null, 2) + '\n');
   for (const A of arts) {
     const from = full(L, route(A.id));
     const resolve = (u) => {
@@ -320,7 +330,7 @@ ${fin}
     const a = articleToHtml(join(A.dir, 'article.md'), resolve);
     Object.assign(A, a);
     if (!live(A.id)) continue;
-    const pub = RELEASED[A.id] ? ` · publicado em ${RELEASED[A.id]}` : ' · previa (nao publicado)';
+    const pub = A.dataV === A.primeira ? ` · publicado em ${A.primeira}` : ` · publicado em ${A.primeira} · versão atual de ${A.dataV}`;
     const meta = `<p class="meta"><a href="${hubHref(from)}">Inscenity Academy · Behind the Sound · Temporada 0</a> · ${A.id} · versão ${A.versao}${pub} · português (pt-BR)</p>`;
     emit(L, route(A.id), { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
     // checagem: diagramas, referencias e citacoes
@@ -341,7 +351,7 @@ ${fin}
     }
   }
   // indice da temporada
-  const linhas = arts.map((A) => `<tr><td>${A.id}</td><td>${live(A.id) ? `<a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a>` : esc(A.title)}</td><td>${A.id in RELEASED ? `Publicado (v${A.versao}, ${RELEASED[A.id]})` : live(A.id) ? 'Prévia' : 'Em breve'}</td></tr>`).join('\n');
+  const linhas = arts.map((A) => `<tr><td>${A.id}</td><td>${live(A.id) ? `<a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a>` : esc(A.title)}</td><td>Publicado (v${A.versao}, ${A.dataV})</td></tr>`).join('\n');
   emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.</p></section>
 <section><h2 class="verb">Artigos</h2><div class="tbl"><table><thead><tr><th>ID</th><th>Conteúdo</th><th>Estado</th></tr></thead><tbody>
 ${linhas}
