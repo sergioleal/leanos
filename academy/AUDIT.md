@@ -193,3 +193,9 @@ Não houve teste real com leitores, gravação de leitura, validação independe
 ## Primeira entrega da Temporada 1
 
 Os dez artigos BTS-001 a BTS-010 foram produzidos em v0.1 sob a autorização do usuário. A revisão por artigo e seus critérios estão em [season-01/REVIEW.md](behind-the-sound/season-01/REVIEW.md). Não há uma versão anterior desses textos para atribuir notas de evolução; as matrizes acima continuam sendo registros históricos da Temporada 0, não uma avaliação automática dos novos artigos.
+
+## Temporada 2 — registro de 2026-12-08
+
+Os nove artigos BTS-011 a BTS-019 foram produzidos e revistos sob o pedido “trabalhe na temporada 2”. A [revisão integral da temporada](behind-the-sound/season-02/REVIEW.md) registra as pontes de compreensão e os limites de cada explicação. Não há texto anterior para atribuir notas de melhoria, nem teste com leitores. A auditoria histórica da Temporada 0 permanece preservada.
+
+A revisão desenvolve endpoints pelo sentido da captura e reprodução; DMA pelo uso coordenado da memória; lanes pelo transporte de dados de vários canais; I²S pela reunião dos bits; sincronização de rede pela diferença entre chegada e reprodução. BTS-019 calcula separadamente transmissão e esperas, sem atribuir o resultado a um protocolo real. A entrega direta está autorizada; publicação ainda deve ser registrada após integração.

@@ -62,3 +62,21 @@ A01 v0.6 e A02–A12 v0.4 preservam integralmente os 14 blocos Mermaid da base `
 Onze diagramas Mermaid novos: o mapa mestre digital e as alternativas de monitoração local em BTS-001; um diagrama em cada artigo de BTS-002 a BTS-010. Total da Academy: 25 diagramas em 22 artigos. O mapa mestre e suas legendas distinguem gravação, escuta via software e caminhos locais; setas de sincronização não representam áudio. As relações de taxa e dados em BTS-007 são uma tabela calculada, não medição de desempenho.
 
 As representações foram conferidas com o parser e o conversor existentes em memória. Não houve imagem raster, animação, simulação executável ou nova inspeção de tela. A fonte e as limitações da integração estão no [registro da temporada](behind-the-sound/season-01/REVIEW.md).
+
+## Diagramas da Temporada 2 — 2026-12-08
+
+Nove diagramas Mermaid editáveis, um por artigo; 34 nas três temporadas. São esquemas conceituais, sem imagem raster, animação ou simulação executável. Aplicam rótulos curtos e ciano com função de transporte digital, conforme o conceito já registrado em VISUAL_GUIDE.md. A implementação no site pertence à sua equipe.
+
+| Artigo | Função do diagrama | Recorte da representação |
+| --- | --- | --- |
+| [BTS-011](behind-the-sound/season-02/BTS-011/article.md) | Separar IN e OUT pelo host. | Mesmo computador e ligação, desenhados nos dois sentidos. |
+| [BTS-012](behind-the-sound/season-02/BTS-012/article.md) | Ligar capacidades declaradas à preparação do fluxo. | Suporte precisa existir no dispositivo e no driver. |
+| [BTS-013](behind-the-sound/season-02/BTS-013/article.md) | Acompanhar PCIe através de Thunderbolt até os buffers. | Não representa periférico USB num dock. |
+| [BTS-014](behind-the-sound/season-02/BTS-014/article.md) | Distinguir dados, configuração e notificação. | Mostra uma passagem de trabalho, sem desenhar a repetição do fluxo como ciclo. |
+| [BTS-015](behind-the-sound/season-02/BTS-015/article.md) | Separar dados e referências I²S. | O gerador das referências pode estar num participante. |
+| [BTS-016](behind-the-sound/season-02/BTS-016/article.md) | Relacionar formato, receptor e clock. | Referência lógica, não terceiro aparelho obrigatório. |
+| [BTS-017](behind-the-sound/season-02/BTS-017/article.md) | Separar trânsito de pacotes e reprodução sincronizada. | Buffer dá margem limitada à chegada. |
+| [BTS-018](behind-the-sound/season-02/BTS-018/article.md) | Comparar posições de quatro tecnologias. | Ramos alternativos, com destinos diferentes. |
+| [BTS-019](behind-the-sound/season-02/BTS-019/article.md) | Distinguir espera e transmissão. | Grupo pronto no início; não representa toda a ida e volta. |
+
+O parser real aceitou os nove diagramas; a conferência conjunta gerou 34 SVG em memória. Não houve inspeção visual em navegador ou publicação nesta etapa editorial. O [relatório](behind-the-sound/season-02/REVIEW.md) registra a verificação e seus limites.

@@ -121,3 +121,24 @@ Consulta rápida depois da leitura. As explicações completas e as condições 
 | THD / THD+N | THD reúne distorção harmônica segundo uma referência; THD+N inclui também ruído na banda medida. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |
 | SINAD | Relação entre sinal e ruído mais distorção, conforme a definição usada. Conferir banda, referência e convenção antes de comparar. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |
 | Loopback | Caminho de saída que retorna à entrada para um teste ou roteamento. Uma medida por esse caminho combina as limitações dos trechos envolvidos. | [BTS-010](behind-the-sound/season-01/BTS-010/article.md) |
+
+## Transportes e conexões — Temporada 2
+
+Consulta cumulativa; as explicações completas estão nos artigos.
+
+| Termo | Significado no contexto | Origem |
+| --- | --- | --- |
+| Host / endpoint / IN e OUT | O host organiza as transferências USB. Endpoints são pontos lógicos de comunicação do dispositivo; IN entra no host e OUT sai dele. | [BTS-011](behind-the-sound/season-02/BTS-011/article.md) |
+| Serviço isócrono USB | Transferência periódica destinada a dados com exigência temporal. Reserva recursos, mas não garante recuperar um erro antes do prazo de reprodução. | [BTS-011](behind-the-sound/season-02/BTS-011/article.md) |
+| Quadro USB / microquadro / quadro de áudio | Full-Speed usa quadros de 1 ms; High-Speed, microquadros de 125 µs. Um quadro de áudio reúne uma amostra de cada canal; não é a mesma unidade. | [BTS-011](behind-the-sound/season-02/BTS-011/article.md) |
+| UAC / descritores | USB Audio Class define regras comuns de funções de áudio. Descritores informam as capacidades do dispositivo ao driver; classe, barramento e conector são informações distintas. | [BTS-012](behind-the-sound/season-02/BTS-012/article.md) |
+| Tunelamento | Transporte de um protocolo dentro de outra ligação. Thunderbolt pode levar PCIe entre controladores; um periférico USB num dock é outro caminho. | [BTS-013](behind-the-sound/season-02/BTS-013/article.md) |
+| DMA | Movimentação de dados entre dispositivo e memória sem exigir cópia de cada valor pela CPU. O driver prepara os recursos e coordena o acesso; DMA também existe em outras arquiteturas. | [BTS-014](behind-the-sound/season-02/BTS-014/article.md) |
+| Lane / MSI | Lane é uma via da ligação PCIe, não um canal musical. MSI sinaliza uma interrupção por mensagem; a organização não exige um aviso por amostra. | [BTS-014](behind-the-sound/season-02/BTS-014/article.md) |
+| I²S / SD / SCK ou BCLK / WS | Ligação serial entre circuitos. SD leva bits; SCK organiza seu ritmo; WS distingue posições dos canais no fluxo estéreo básico. MCLK, quando exigido pelo componente, não é um quarto sinal obrigatório do I²S básico. | [BTS-015](behind-the-sound/season-02/BTS-015/article.md) |
+| ADAT óptico / S/MUX | Uma ligação ADAT pode levar oito canais a 44,1/48 kHz. S/MUX usa posições para taxas maiores, reduzindo canais por ligação; os modos precisam ser suportados nas duas pontas. | [BTS-016](behind-the-sound/season-02/BTS-016/article.md) |
+| S/PDIF / AES3 / MADI | Formatos de transporte digital entre equipamentos. S/PDIF e AES3 levam dois canais no uso PCM convencional; MADI reúne muitos canais. Meio físico, taxa, modos e clock precisam combinar. | [BTS-016](behind-the-sound/season-02/BTS-016/article.md) |
+| Dante / AES67 / AVB | Dante é tecnologia da Audinate; AES67 define condições de interoperabilidade de áudio sobre IP; AVB reúne padrões de sincronização e tráfego. Os três nomes têm papéis diferentes. | [BTS-017](behind-the-sound/season-02/BTS-017/article.md) |
+| PTP / buffer de recepção | PTP sincroniza referências de tempo, com versões e parâmetros compatíveis. O buffer dá margem à variação de chegada dos dados; não substitui sincronização nem recupera áudio que perdeu seu prazo. | [BTS-017](behind-the-sound/season-02/BTS-017/article.md) |
+| Serialização / capacidade / vazão / latência | Serialização é o envio dos bits em sequência. Capacidade limita quanto pode passar; vazão descreve quanto passa num intervalo; latência acompanha o tempo entre pontos definidos. Uma taxa maior pode ajudar quando havia congestionamento. | [BTS-019](behind-the-sound/season-02/BTS-019/article.md) |
+| Capacidade e ocupação do buffer | Espaço reservado não é necessariamente espaço ocupado. A espera depende dos dados mantidos e da forma de serviço, não apenas do máximo que cabe. | [BTS-019](behind-the-sound/season-02/BTS-019/article.md) |

@@ -3,7 +3,7 @@
 > O que permite ao sistema reconhecer uma interface de áudio sem um driver exclusivo do fabricante?
 
 <!-- BTS-012; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Em redação. Ficha e histórico em publication.md. -->
+estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
 
 Você conecta uma interface a outro computador e ela aparece como entrada e saída de áudio, mesmo sem instalar o programa do fabricante. Isso pode funcionar porque equipamento e sistema conhecem um conjunto comum de regras para descrever e operar funções de áudio USB.
 
@@ -33,11 +33,11 @@ flowchart TD
 
 A versão 1.0 já descreve funções de áudio por conexões lógicas e blocos de controle. O sistema pode reconhecer uma entrada, uma saída e capacidades declaradas segundo essa organização. Não é uma marca de qualidade sonora: descreve uma forma de comunicação. [R3](#r3)
 
-Na versão 2.0, a representação das fontes e dos domínios de clock fica explícita em entidades próprias. Isso permite descrever e controlar relações de tempo da função de áudio de uma maneira que não deve ser confundida com apenas mudar a velocidade do cabo. A documentação também define os descritores e mecanismos usados pelos fluxos. [R1](#r1)
+Na versão 2.0, as fontes de clock ganham descrições próprias. Pense numa interface que pode seguir seu relógio interno ou o de uma entrada digital: além de pedir 48 kHz, o sistema pode precisar conhecer e selecionar a referência usada. A especificação permite descrever essas fontes e suas relações. Essa organização é uma mudança na função de áudio, diferente de aumentar a velocidade do cabo. [R1](#r1)
 
 A família 3.0 inclui definições e perfis para funções básicas, com regras de organização e gerenciamento de energia. Esses perfis procuram tornar determinados tipos de função mais previsíveis para uma implementação compatível. Não representam uma promessa de que qualquer equipamento 3.0 tenha mais canais, melhor conversão ou menor atraso que qualquer 2.0. [R4](#r4)
 
-Este artigo acompanha as versões 1.0, 2.0 e 3.0 previstas no plano da série. É um recorte para compreender as funções da classe, não um inventário de todas as revisões existentes ou uma lista de compatibilidade atual de cada sistema.
+As versões 1.0, 2.0 e 3.0 ajudam a acompanhar essa evolução, mas não esgotam as revisões da classe. Para saber o que funciona no seu computador, ainda é preciso conferir o suporte do sistema e do equipamento.
 
 ## A classe e a velocidade USB são informações diferentes
 
@@ -57,7 +57,7 @@ Um driver do fabricante pode oferecer uma API ou funções adicionais. Um driver
 
 ## Próximos conteúdos
 
-[Anterior: BTS-011](../BTS-011/article.md) · [Próximo: BTS-013](../BTS-013/article.md) · [Temporada 2](../README.md)
+[Anterior: Como funciona o áudio USB?](../BTS-011/article.md) · [Próximo: Como funciona o Thunderbolt?](../BTS-013/article.md) · [Temporada 2](../README.md)
 
 ## Referências
 

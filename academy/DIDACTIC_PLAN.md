@@ -1,12 +1,12 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. A Temporada 1 foi autorizada pelo usuário e produzida; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 22 artigos produzidos nas Temporadas 0 e 1 e 54 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. As Temporadas 1 e 2 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 31 artigos produzidos nas Temporadas 0–2 e 45 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 54 pautas das Temporadas 2–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 45 pautas das Temporadas 3–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -221,7 +221,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** serviço periódico de fluxos. Biblioteca: 11.
 - **Aplicação musical:** separar pacote, intervalo e latência.
 - **Visual / interação possível:** chegadas e oportunidades de serviço. Interação: intervalo e capacidade independentes.
-- **Aprofundamento / fontes:** endpoints, transferências e microquadros. Família [F-USB](#f-usb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** endpoints, transferências e microquadros. Família [F-USB](#f-usb); fontes efetivamente consultadas e limites em [BTS-011 v0.1](behind-the-sound/season-02/BTS-011/article.md#referências).
 
 ### BTS-012 — USB Audio Class
 
@@ -230,7 +230,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** regras comuns, implementações distintas. Biblioteca: 26.
 - **Aplicação musical:** entender compatibilidade e limites.
 - **Visual / interação possível:** classe, descritores e fluxo. Interação: não necessária.
-- **Aprofundamento / fontes:** versões UAC e operação do dispositivo. Família [F-USB](#f-usb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** versões UAC e operação do dispositivo. Família [F-USB](#f-usb); fontes efetivamente consultadas e limites em [BTS-012 v0.1](behind-the-sound/season-02/BTS-012/article.md#referências).
 
 ### BTS-013 — Como funciona o Thunderbolt?
 
@@ -239,7 +239,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** transporte e integração de memória. Biblioteca: 17.
 - **Aplicação musical:** avaliar implementação e caminho real.
 - **Visual / interação possível:** controladores e dados em memória. Interação: não simular desempenho sem implementação.
-- **Aprofundamento / fontes:** PCIe transportado, DMA e restrições. Família [F-TB](#f-tb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** PCIe transportado, DMA e restrições. Família [F-TB](#f-tb); fontes efetivamente consultadas e limites em [BTS-013 v0.1](behind-the-sound/season-02/BTS-013/article.md#referências).
 
 ### BTS-014 — Como funciona o PCI Express?
 
@@ -248,7 +248,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** controlador, transações e movimentação. Biblioteca: 17.
 - **Aplicação musical:** entender por que a ligação não decide tudo.
 - **Visual / interação possível:** dispositivo, memória e interrupção. Interação: fila conceitual opcional.
-- **Aprofundamento / fontes:** lanes, transações, interrupções e DMA. Família [F-PCI](#f-pci); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** lanes, transações, interrupções e DMA. Família [F-PCI](#f-pci); fontes efetivamente consultadas e limites em [BTS-014 v0.1](behind-the-sound/season-02/BTS-014/article.md#referências).
 
 ### BTS-015 — O que é I²S?
 
@@ -257,7 +257,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** linha local com dados e referências. Biblioteca: 18.
 - **Aplicação musical:** distinguir barramento de placa e interface externa.
 - **Visual / interação possível:** dados, relógio de bits e seleção de canal. Interação: não necessária.
-- **Aprofundamento / fontes:** temporização e limites elétricos. Família [F-I2S](#f-i2s); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** temporização e limites elétricos. Família [F-I2S](#f-i2s); fontes efetivamente consultadas e limites em [BTS-015 v0.1](behind-the-sound/season-02/BTS-015/article.md#referências).
 
 ### BTS-016 — ADAT, S/PDIF, AES3 e MADI
 
@@ -266,7 +266,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** canais e sincronismo em formatos definidos. Biblioteca: 26.
 - **Aplicação musical:** interpretar canais, taxa e conexão.
 - **Visual / interação possível:** matriz de papéis e limites. Interação: não comparar apenas velocidade nominal.
-- **Aprofundamento / fontes:** codificação, canais, sincronismo e versões. Família [F-DED](#f-ded); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** codificação, canais, sincronismo e versões. Família [F-DED](#f-ded); fontes efetivamente consultadas e limites em [BTS-016 v0.1](behind-the-sound/season-02/BTS-016/article.md#referências).
 
 ### BTS-017 — Áudio sobre Ethernet
 
@@ -275,7 +275,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** transporte compartilhado com sincronização. Biblioteca: 19/26.
 - **Aplicação musical:** entender rede, clock e playout.
 - **Visual / interação possível:** pacotes, relógios e destino. Interação: fila conceitual sem prometer latência real.
-- **Aprofundamento / fontes:** Dante, AVB, AES67 e requisitos. Família [F-NET](#f-net); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** Dante, AVB, AES67 e requisitos. Família [F-NET](#f-net); fontes efetivamente consultadas e limites em [BTS-017 v0.1](behind-the-sound/season-02/BTS-017/article.md#referências).
 
 ### BTS-018 — USB × Thunderbolt × PCIe × I²S
 
@@ -284,7 +284,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** comparar o mesmo caminho e objetivo. Biblioteca: 15/16.
 - **Aplicação musical:** separar topologia, driver, banda e prazo.
 - **Visual / interação possível:** mapas equivalentes por tecnologia. Interação: não produzir benchmark com sliders arbitrários.
-- **Aprofundamento / fontes:** escopo, overhead, controle e implementação. Família [F-COMP](#f-comp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** escopo, overhead, controle e implementação. Família [F-COMP](#f-comp); fontes efetivamente consultadas e limites em [BTS-018 v0.1](behind-the-sound/season-02/BTS-018/article.md#referências).
 
 ### BTS-019 — Largura de banda não é latência
 
@@ -293,7 +293,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** capacidade versus tempo de serviço. Biblioteca: 11/15/16.
 - **Aplicação musical:** entender especificações sem confundir grandezas.
 - **Visual / interação possível:** dois transportes com partidas diferentes. Interação: alterar capacidade sem mudar intervalo.
-- **Aprofundamento / fontes:** vazão, fila e tempo ponta a ponta. Família [F-USB](#f-usb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** vazão, fila e tempo ponta a ponta. Família [F-USB](#f-usb); fontes efetivamente consultadas e limites em [BTS-019 v0.1](behind-the-sound/season-02/BTS-019/article.md#referências).
 
 ## Temporada 3 — A ciência da latência
 

@@ -183,3 +183,9 @@ Solicitação do usuário: preparar a Temporada 1. Base `4ec0172`, Git inicialme
 O conversor e o parser existentes processaram em memória os 22 artigos, sem alteração do site. O gerador completo ainda só descobre a Temporada 0; a extensão necessária foi descrita no handoff, incluindo os links entre temporadas e a atualização da continuidade de A12 junto com a publicação. Não se declara deploy de uma pasta nova.
 
 A fonte da Temporada 0, o plano de origem e o código do site foram preservados. Os resultados de links, diagramas, cálculos e metadados estão no registro da temporada. Publicação direta autorizada permanentemente; manter arquivos locais e sincronizar os commits da branch existente, sem merge ou limpeza destrutiva.
+
+## Entrega da Temporada 2 — 2026-12-08
+
+Nove artigos novos v0.1, nove fichas, índice e manifesto em [season-02](behind-the-sound/season-02/README.md). O [relatório da temporada](behind-the-sound/season-02/REVIEW.md) reúne revisão de compreensão, fontes, cálculos e resultados das verificações. A biblioteca passa a 31 artigos, 34 diagramas e 129 entradas bibliográficas, com documentos reutilizados. As 45 pautas das Temporadas 3–6 permanecem futuras.
+
+A publicação da Temporada 1 foi registrada durante esta produção e foi preservada. O gerador já aceita duas temporadas; a integração da terceira está no [handoff atualizado](WEBSITE_HANDOFF.md). Os 22 corpos anteriores e o plano de origem permanecem preservados em relação a e33b67d. Esta entrega editorial não declara deploy da Temporada 2.

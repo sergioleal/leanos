@@ -1,12 +1,12 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** dez artigos da Temporada 1 em v0.1, com mapa mestre, fichas e pacote de entrega. Publicadas em produção em 2026-12-08. Temporada 0 publicada em A01 v0.6 e demais v0.4.
+**Atualização:** 2026-12-08. **Entrega atual:** nove artigos da Temporada 2 em v0.1, com fichas e pacote de entrega. Publicação direta autorizada; deploy da nova temporada ainda sem registro. Temporadas 0 e 1 já publicadas, conforme histórico.
 
 ## Escopo autorizado
 
-A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 1 completa.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 2 completa.
 
-Temporadas 2–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
+Temporadas 3–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
 ## Entregas e situação
 
@@ -20,6 +20,7 @@ Temporadas 2–6, novos experimentos e adaptação audiovisual permanecem fora d
 | Base cumulativa | Índice, navegação, glossário e referências por artigo. | Atualizados para a temporada completa. |
 | Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
 | Temporada 1 | BTS-001 a BTS-010, fontes e fichas v0.1, índice e manifesto. | **Publicada em 2026-12-08** (v0.1, dez artigos). |
+| Temporada 2 | BTS-011 a BTS-019, nove artigos e fichas v0.1, índice, manifesto e revisão. | Pronta para publicação direta; integração e deploy ainda sem registro. |
 | Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
 
 ## Conferência realizada
@@ -116,6 +117,14 @@ Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-1/ em 202
 
 ## Autorização da Temporada 2 — 2026-12-08
 
-Solicitação direta do usuário: “trabalhe na temporada 2”. Autoriza os nove artigos BTS-011 a BTS-019, pesquisa, diagramas, fichas e entrega ao site. A autorização permanente de publicação direta continua válida, sem prévia nem nova confirmação. O registro local da Temporada 1 ainda não confirma seu deploy; não se presume publicação a partir do prompt fornecido ao gerador.
+Solicitação direta do usuário: “trabalhe na temporada 2”. Autoriza os nove artigos BTS-011 a BTS-019, pesquisa, diagramas, fichas e entrega ao site. A autorização permanente de publicação direta continua válida, sem prévia nem nova confirmação. No início desta etapa, a base ainda não registrava o deploy da Temporada 1. Durante a redação, a integração foi registrada no commit e33b67d, preservado nesta entrega.
 
 Base desta etapa: `7030e84`, branch `codex/academy-revisao-didatica`, Git inicialmente limpo. Alterar somente academy/, com documentos Markdown. Preservar os 76 IDs, títulos e abordagens do plano, as fontes anteriores e o escopo das Temporadas 3–6 e da produção audiovisual, que continuam futuros.
+
+## Entrega da Temporada 2 — 2026-12-08
+
+Nove artigos completos BTS-011 a BTS-019, v0.1, com nove diagramas, 33 entradas bibliográficas, fichas, índice e manifesto. A [revisão](behind-the-sound/season-02/REVIEW.md) registra pesquisa, compreensão, cálculos e verificações. A temporada acompanha transporte USB, classe de áudio, Thunderbolt, PCIe, I²S, formatos dedicados, rede e comparação entre capacidade e latência.
+
+Durante a produção, a gestora sincronizou os quatro primeiros rascunhos e o registro de autorização em c3249d9, após a publicação da Temporada 1 em e33b67d. Esses commits foram preservados. As fontes anteriores são comparadas com e33b67d, que já contém a atualização de continuidade de A12. A base inicial do trabalho continua 7030e84; não se atribui o deploy da Temporada 1 a esta etapa editorial.
+
+A inspeção atual do gerador confirma suporte às Temporadas 0 e 1, ainda sem season-02. O handoff pede acrescentar a terceira temporada e atualizar a continuidade de BTS-010 junto com as novas rotas. A Academy não altera código do site nem registra deploy sem verificação. Publicação direta autorizada, sem prévia; manter os arquivos locais e concluir com commit e push.

@@ -2,9 +2,9 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** 22 artigos produzidos: 12 da Temporada 0 já publicados e dez da Temporada 1 em v0.1, também publicados em 2026-12-08. As outras 54 pautas continuam planejadas. Entrega da nova temporada em [season-01](behind-the-sound/season-01/README.md).
+**Estado atual:** 31 artigos produzidos: 22 das Temporadas 0 e 1 com publicação registrada e nove da Temporada 2 prontos em v0.1. As outras 45 pautas continuam planejadas. [Entrega da Temporada 2](behind-the-sound/season-02/README.md).
 
-**Prioridade:** integrar e publicar a Temporada 1 sob a autorização permanente. As Temporadas 2–6 continuam futuras; títulos experimentais não antecipam resultados.
+**Prioridade:** integrar e publicar a Temporada 2 sob autorização permanente, sem prévia ou nova confirmação. Temporadas 3–6 continuam futuras; títulos experimentais não antecipam resultados.
 
 ## Temporada 0 — Antes do digital: o mundo do músico analógico
 
@@ -42,15 +42,15 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-011 | Como funciona o áudio USB? | Endpoints, pacotes, frames e microframes. | Planejado |
-| BTS-012 | USB Audio Class | UAC 1.0, 2.0 e 3.0. | Planejado |
-| BTS-013 | Como funciona o Thunderbolt? | Transporte PCIe, DMA e arquitetura. | Planejado |
-| BTS-014 | Como funciona o PCI Express? | Lanes, memória, interrupções e transferências. | Planejado |
-| BTS-015 | O que é I²S? | Comunicação digital entre componentes de áudio. | Planejado |
-| BTS-016 | ADAT, S/PDIF, AES3 e MADI | Transportes digitais dedicados ao áudio. | Planejado |
-| BTS-017 | Áudio sobre Ethernet | Dante, AVB, AES67 e sincronização. | Planejado |
-| BTS-018 | USB × Thunderbolt × PCIe × I²S | Diferenças arquiteturais, usos e limitações. | Planejado |
-| BTS-019 | Largura de banda não é latência | Vazão, intervalos de transferência e tempo de resposta. | Planejado |
+| BTS-011 | [Como funciona o áudio USB?](behind-the-sound/season-02/BTS-011/article.md) | Endpoints, pacotes, frames e microframes. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-012 | [USB Audio Class](behind-the-sound/season-02/BTS-012/article.md) | UAC 1.0, 2.0 e 3.0. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-013 | [Como funciona o Thunderbolt?](behind-the-sound/season-02/BTS-013/article.md) | Transporte PCIe, DMA e arquitetura. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-014 | [Como funciona o PCI Express?](behind-the-sound/season-02/BTS-014/article.md) | Lanes, memória, interrupções e transferências. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-015 | [O que é I²S?](behind-the-sound/season-02/BTS-015/article.md) | Comunicação digital entre componentes de áudio. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-016 | [ADAT, S/PDIF, AES3 e MADI](behind-the-sound/season-02/BTS-016/article.md) | Transportes digitais dedicados ao áudio. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-017 | [Áudio sobre Ethernet](behind-the-sound/season-02/BTS-017/article.md) | Dante, AVB, AES67 e sincronização. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-018 | [USB × Thunderbolt × PCIe × I²S](behind-the-sound/season-02/BTS-018/article.md) | Diferenças arquiteturais, usos e limitações. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-019 | [Largura de banda não é latência](behind-the-sound/season-02/BTS-019/article.md) | Vazão, intervalos de transferência e tempo de resposta. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
 
 ## Temporada 3 — A ciência da latência
 

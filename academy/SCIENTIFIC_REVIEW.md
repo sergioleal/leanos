@@ -73,3 +73,11 @@ A definição de balanceamento continua incluindo a simetria de impedâncias; o 
 ## Temporada 1
 
 As fontes e os limites dos dez artigos novos estão nas bibliografias e no [registro de revisão da Temporada 1](behind-the-sound/season-01/REVIEW.md). A conferência distingue teoria de amostragem, condições reais de conversão, representação inteira e float, clock e chegada dos dados, métricas de áudio e desempenho temporal. Todos os números próprios são exemplos calculados; não houve novo experimento do Lab.
+
+## Transportes e conexões — Temporada 2, 2026-12-08
+
+A [revisão da Temporada 2](behind-the-sound/season-02/REVIEW.md) documenta fontes e cálculos dos nove novos artigos. Pontos sensíveis conferidos: quadro USB versus quadro de áudio; microquadro versus período de serviço e latência; classe versus velocidade; DMA versus ausência de CPU; lanes versus canais; bits úteis versus posições I²S; suporte a S/MUX; modos de formatos dedicados; sincronização versus chegada de pacotes; interoperabilidade versus controle comum.
+
+As especificações antigas de Thunderbolt e PCIe sustentam arquitetura, sem converter taxas históricas em especificações atuais. UAC 1.0/2.0/3.0 é o recorte da pauta, não uma lista completa ou indicação de versão mais recente. A prévia pública IEC das funções básicas UAC 3.0 e a apresentação pública AES de AES67 não foram declaradas normas lidas integralmente. Os manuais exemplificam implementações; não fundamentam garantias universais de canais, compatibilidade ou desempenho.
+
+O modelo numérico de BTS-019 começa com o grupo pronto e soma apenas etapas consecutivas declaradas. A conta não representa um barramento real, não inclui formação do grupo e não mede ida e volta. As demais contas distinguem bytes, bits, quadros, posições de transmissão e dados úteis. Não houve novo experimento, benchmark, medição de hardware ou resultado atribuído ao Inscenity Lab.

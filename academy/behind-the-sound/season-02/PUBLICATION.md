@@ -1,0 +1,78 @@
+# Manifesto de publicação — Temporada 2
+
+**Atualização:** 2026-12-08. **Série:** Inscenity Academy / Behind the Sound. **Versão:** 0.1 em todos os nove artigos. Publicar diretamente, sem prévia ou confirmação adicional, sob autorização permanente. Esta é a entrega editorial; o deploy ainda não está registrado.
+
+## Arquivos de entrada
+
+- Handoff principal: `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
+- Índice e sequência: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\README.md`.
+- Revisão técnica e editorial: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\REVIEW.md`.
+- Este manifesto: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\PUBLICATION.md`.
+
+## Artigos e fichas
+
+### BTS-011 — Como funciona o áudio USB?
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-011\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-011\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-011/`.
+
+### BTS-012 — USB Audio Class
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-012\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-012\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-012/`.
+
+### BTS-013 — Como funciona o Thunderbolt?
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-013\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-013\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-013/`.
+
+### BTS-014 — Como funciona o PCI Express?
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-014\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-014\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-014/`.
+
+### BTS-015 — O que é I²S?
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-015\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-015\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-015/`.
+
+### BTS-016 — ADAT, S/PDIF, AES3 e MADI
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-016\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-016\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-016/`.
+
+### BTS-017 — Áudio sobre Ethernet
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-017\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-017\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-017/`.
+
+### BTS-018 — USB × Thunderbolt × PCIe × I²S
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-018\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-018\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-018/`.
+
+### BTS-019 — Largura de banda não é latência
+
+- Texto integral: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-019\article.md`.
+- Ficha: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-02\BTS-019\publication.md`.
+- Rota proposta: `/academy/behind-the-sound/temporada-2/bts-019/`.
+
+## Integração e verificação
+
+Adicionar season-02 às temporadas existentes do gerador e preservar as páginas já publicadas. Resolver navegação interna e entre temporadas, âncoras, referências e os nove diagramas. Os 33 registros bibliográficos incluem documentos reutilizados; os cálculos não são medições de interfaces.
+
+Publicar os artigos integralmente. Não publicar comentários internos, fichas, manifesto ou relatórios como corpo de artigo. Atualizar a continuidade de BTS-010 e do índice da Temporada 1 junto com a entrada das novas páginas, preservando histórico e registrando a mudança nas fontes.
+
+Após o deploy, verificar as nove URLs, o índice, texto, SVG, referências e navegação. Registrar versão, URL e data nas fichas, neste manifesto, no catálogo, no roadmap e no registro do site. Manter arquivos locais e sincronizar a branch com o remoto. Os detalhes estão em WEBSITE_HANDOFF.md.
+
+## Registro de publicação
+
+Ainda sem registro de deploy da Temporada 2. Temporadas 0 e 1 já têm publicação registrada nos próprios manifestos. Não rebaixar versões anteriores nem deduzir publicação a partir da presença de uma pasta ou de um commit.

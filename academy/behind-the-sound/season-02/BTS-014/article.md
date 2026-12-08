@@ -3,7 +3,7 @@
 > Como uma interface PCIe troca áudio com a memória do computador?
 
 <!-- BTS-014; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Em redação. Ficha e histórico em publication.md. -->
+estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
 
 Uma placa de áudio interna pode continuar gravando várias entradas enquanto você move janelas e edita uma pista. A CPU não precisa buscar cada amostra isoladamente na placa para que a captura avance. O dispositivo e o sistema organizam transferências para buffers de memória, que depois ficam disponíveis ao programa.
 
@@ -13,7 +13,7 @@ PCI Express é parte dessa ligação. Ele transporta transações entre componen
 
 **PCI Express**, ou PCIe, usa ligações seriais ponto a ponto. Serial significa que os dados são enviados em sequência no tempo. Uma ligação pode reunir uma ou mais **lanes**, vias com sinais para transmitir e receber. Os nomes x1, x4 ou x8 indicam quantas dessas vias participam da ligação, não uma contagem de canais de áudio. [R1](#r1)
 
-A geração da tecnologia e a largura da ligação influenciam a capacidade de transporte. Uma placa não passa a precisar de quatro canais de áudio só porque usa uma conexão x4; canais musicais e vias do barramento pertencem a organizações diferentes.
+A geração da tecnologia e o número de lanes influenciam a capacidade de transporte. Uma conexão x4 pode levar dados de muitas entradas e saídas: cada canal de áudio é uma sequência de amostras, e essas sequências são reunidas para atravessar a ligação. Não se reserva uma lane física para cada microfone.
 
 O computador conecta dispositivos por uma estrutura que pode incluir controladores e switches. O caminho físico pode compartilhar recursos em outros pontos, mesmo quando a ligação imediata é ponto a ponto. Saber onde a placa foi conectada pode ser relevante para uma análise do sistema, sem permitir prever seu comportamento apenas pela posição do slot.
 
@@ -59,7 +59,7 @@ A placa interna também não dispensa ADC, DAC ou os estágios analógicos quand
 
 ## Próximos conteúdos
 
-[Anterior: BTS-013](../BTS-013/article.md) · [Próximo: BTS-015](../BTS-015/article.md) · [Temporada 2](../README.md)
+[Anterior: Como funciona o Thunderbolt?](../BTS-013/article.md) · [Próximo: O que é I²S?](../BTS-015/article.md) · [Temporada 2](../README.md)
 
 ## Referências
 

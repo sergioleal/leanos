@@ -67,3 +67,19 @@ Consulta das fontes em 2026-12-08. Os artigos guardam a referência, a afirmaç�
 | [BTS-010](behind-the-sound/season-01/BTS-010/article.md#referências) | Como medir a qualidade de uma interface? |
 
 O [registro da temporada](behind-the-sound/season-01/REVIEW.md) separa fontes abertas, exemplos calculados e limites de consulta. Documentação de um produto ou componente é exemplo de arquitetura, não comparação comercial ou resultado do Inscenity Lab.
+
+## Bibliografias da Temporada 2
+
+Consulta em 2026-12-08. São 33 entradas bibliográficas citadas nos nove artigos, com documentos reutilizados; não são pesquisas ou medições independentes. A [revisão da temporada](behind-the-sound/season-02/REVIEW.md) registra os limites de acesso, as fontes históricas e as hipóteses dos exemplos. As três temporadas somam 129 entradas.
+
+| Artigo | Temas documentados |
+| --- | --- |
+| [BTS-011](behind-the-sound/season-02/BTS-011/article.md#referências) | Como funciona o áudio USB? |
+| [BTS-012](behind-the-sound/season-02/BTS-012/article.md#referências) | USB Audio Class |
+| [BTS-013](behind-the-sound/season-02/BTS-013/article.md#referências) | Como funciona o Thunderbolt? |
+| [BTS-014](behind-the-sound/season-02/BTS-014/article.md#referências) | Como funciona o PCI Express? |
+| [BTS-015](behind-the-sound/season-02/BTS-015/article.md#referências) | O que é I²S? |
+| [BTS-016](behind-the-sound/season-02/BTS-016/article.md#referências) | ADAT, S/PDIF, AES3 e MADI |
+| [BTS-017](behind-the-sound/season-02/BTS-017/article.md#referências) | Áudio sobre Ethernet |
+| [BTS-018](behind-the-sound/season-02/BTS-018/article.md#referências) | USB × Thunderbolt × PCIe × I²S |
+| [BTS-019](behind-the-sound/season-02/BTS-019/article.md#referências) | Largura de banda não é latência |

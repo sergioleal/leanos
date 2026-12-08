@@ -3,7 +3,7 @@
 > Como uma interface entrega áudio contínuo por uma conexão que troca dados em pacotes?
 
 <!-- BTS-011; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Em redação. Ficha e histórico em publication.md. -->
+estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
 
 Você toca uma nota e o som precisa continuar nos fones enquanto o computador recebe a guitarra, processa os efeitos e devolve o resultado. No trecho USB, essa continuidade não exige que cada amostra faça uma viagem separada. A interface e o computador trocam grupos de dados e mantêm amostras disponíveis para a reprodução.
 
@@ -59,7 +59,7 @@ Esses números não substituem uma medição de latência. Antes e depois do pac
 
 ## Próximos conteúdos
 
-[Anterior: medir a qualidade de uma interface](../../season-01/BTS-010/article.md) · [Próximo: BTS-012](../BTS-012/article.md) · [Temporada 2](../README.md)
+[Anterior: medir a qualidade de uma interface](../../season-01/BTS-010/article.md) · [Próximo: USB Audio Class](../BTS-012/article.md) · [Temporada 2](../README.md)
 
 ## Referências
 

@@ -4,10 +4,13 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** Temporada 1 completa, BTS-001 a BTS-010 em v0.1, com mapa mestre digital, referências, onze diagramas e fichas. Publicação direta autorizada; integração e deploy desta temporada ainda não registrados. A Temporada 0 permanece publicada em A01 v0.6 e demais v0.4.
+**Entrega atual:** Temporada 2 completa, BTS-011 a BTS-019 em v0.1, com nove diagramas, referências e fichas. Publicação direta autorizada; deploy desta temporada ainda sem registro. Temporadas 0 e 1 já têm publicação registrada. São 31 artigos produzidos, de 76 pautas.
 
 ## Começar por aqui
 
+- [Ler a Temporada 2](behind-the-sound/season-02/README.md).
+- [Entregar a Temporada 2 ao site](behind-the-sound/season-02/PUBLICATION.md).
+- [Revisão da Temporada 2](behind-the-sound/season-02/REVIEW.md).
 - [Ler a Temporada 1](behind-the-sound/season-01/README.md).
 - [Entregar a Temporada 1 ao site](behind-the-sound/season-01/PUBLICATION.md).
 - [Revisão da Temporada 1](behind-the-sound/season-01/REVIEW.md).
@@ -40,6 +43,6 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 
 ## Organização dos conteúdos
 
-Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e `behind-the-sound/season-01/BTS-xxx/article.md`. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
+Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
 
-Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A Temporada 1 foi produzida nesta entrega. As Temporadas 2–6 e a produção audiovisual permanecem futuras.
+Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 2. As Temporadas 3–6 e a produção audiovisual permanecem futuras.

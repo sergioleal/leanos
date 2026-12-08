@@ -3,11 +3,9 @@
 > O que muda no caminho do áudio quando uma interface usa Thunderbolt?
 
 <!-- BTS-013; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Em redação. Ficha e histórico em publication.md. -->
+estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
 
 Duas interfaces podem ter conectores com o mesmo formato USB-C, mas conversar com o computador por caminhos diferentes. Uma usa áudio USB. Outra pode expor um dispositivo PCI Express através de uma conexão Thunderbolt. O encaixe parecido não descreve o que acontece depois dele.
-
-Para entender a diferença, acompanhe como os dados do equipamento chegam aos espaços de memória usados pelo programa.
 
 ## Um transporte pode levar outro protocolo
 
@@ -54,13 +52,13 @@ Por isso, a taxa nominal da ligação e o nome Thunderbolt não informam sozinho
 
 Na arquitetura com tunelamento PCIe, as transações atravessam controladores e uma ligação externa antes de alcançar o dispositivo. Isso preserva uma forma de acesso a recursos PCIe, não torna o cabo eletricamente igual a uma placa encaixada diretamente na placa-mãe. Há organização de tráfego e limites compartilhados com outras funções do caminho. [R1](#r1)
 
-O sistema também pode usar uma **IOMMU**, que participa da tradução e do controle dos acessos de dispositivos à memória. Essa é uma das razões para não descrever DMA como um desvio irrestrito do sistema operacional. Aqui o recurso é explicado como parte da arquitetura; não há recomendação de desativar proteções para tentar reduzir latência. [R4](#r4)
+O sistema também pode usar uma **IOMMU**, que participa da tradução e do controle dos acessos de dispositivos à memória. Essa é uma das razões para não descrever DMA como um desvio irrestrito do sistema operacional. [R4](#r4)
 
 As gerações mudam capacidades, mas uma comparação de áudio ainda precisa localizar captura, transferência e reprodução. [BTS-014](../BTS-014/article.md) abre a parte PCIe desse percurso; [BTS-018](../BTS-018/article.md) coloca os transportes lado a lado sem transformar banda máxima em tempo medido.
 
 ## Próximos conteúdos
 
-[Anterior: BTS-012](../BTS-012/article.md) · [Próximo: BTS-014](../BTS-014/article.md) · [Temporada 2](../README.md)
+[Anterior: USB Audio Class](../BTS-012/article.md) · [Próximo: Como funciona o PCI Express?](../BTS-014/article.md) · [Temporada 2](../README.md)
 
 ## Referências
 
