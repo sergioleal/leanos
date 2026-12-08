@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, readdirSy
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { articleToHtml } from './academy.mjs';
 import pt from '../i18n/pt.mjs';
 import en from '../i18n/en.mjs';
 import casoPt from '../i18n/caso-pt.mjs';
@@ -50,7 +51,7 @@ const fx = (s, L, from) => s
   .replace(/href="@\/([^"]*)"/g, (_, p) => `href="${rel(from, full(L, p))}"`)
   .replace(/(href|src)="@@\/([^"]*)"/g, (_, a, p) => `${a}="${rel(from, p)}"`);
 
-function head(L, from, { title, desc, path }) {
+function head(L, from, { title, desc, path, ptOnly }) {
   const r = (u) => rel(from, u);
   const alt = (l) => `${ORIGIN}/${full(LANGS[l], path)}`;
   return `<!doctype html>
@@ -61,20 +62,20 @@ function head(L, from, { title, desc, path }) {
 <title>${esc(title)} — inscenity</title>
 <meta property="og:site_name" content="inscenity">
 <meta name="description" content="${esc(desc)}">
-${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
+${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}${ptOnly ? `<link rel="canonical" href="${alt('pt')}">` : `<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
 <link rel="alternate" hreflang="en" href="${alt('en')}">
-<link rel="alternate" hreflang="x-default" href="${alt('pt')}">
+<link rel="alternate" hreflang="x-default" href="${alt('pt')}">`}
 <link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
 <link rel="preload" href="${r('/fonts/barlow-latin-500-normal.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${r('/style.css')}?v=${V}">
 </head>`;
 }
 
-function shell(L, path, { title, desc, body, bar = true }) {
+function shell(L, path, { title, desc, body, bar = true, ptOnly = false }) {
   const from = full(L, path);
   const O = L.code === 'pt' ? en : pt;
   const r = (p) => rel(from, full(L, p));
-  const otherHref = rel(from, full(O, path));
+  const otherHref = rel(from, full(O, ptOnly ? '' : path));
   const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
@@ -82,7 +83,7 @@ function shell(L, path, { title, desc, body, bar = true }) {
 document.querySelectorAll('[data-lang]').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('inscenity-lang',a.getAttribute('data-lang'))}catch(e){}})});
 var p=null;try{p=localStorage.getItem('inscenity-lang')||localStorage.getItem('leanos-lang')}catch(e){}
 if(!p&&((navigator.language||'').toLowerCase().indexOf(o)===0)){h.style.display='block'}}catch(e){}</script>`;
-  return `${head(L, from, { title, desc, path })}
+  return `${head(L, from, { title, desc, path, ptOnly })}
 <body>
 ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 <a class="skip" href="#conteudo">${L.ui.skip}</a><header class="nav"><div class="wrap nav-in">
@@ -228,7 +229,8 @@ ${secs}
 }
 
 const pages = []; // [idioma, caminho, html]
-const emit = (L, path, o) => pages.push([L, path, shell(L, path, o)]);
+const PT_ONLY = new Set(); // paginas so em portugues (Academy): sem hreflang/EN no sitemap
+const emit = (L, path, o) => { if (o.ptOnly) PT_ONLY.add(path); pages.push([L, path, shell(L, path, o)]); };
 
 for (const L of [pt, en]) {
   const t = T[L.code];
@@ -285,6 +287,32 @@ ${fin}
   }
 }
 
+
+// ---- Inscenity Academy (so PT): artigo vem de academy/.../article.md; diagramas = SVG estatico ----------------------------
+{
+  const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/', ART = ACAD + 'bts-a01/';
+  const dir = join(ROOT, 'academy', 'behind-the-sound', 'season-00', 'BTS-A01');
+  const ficha = readFileSync(join(dir, 'publication.md'), 'utf8');
+  const VERSAO = '0.2', PUBLICADO = '2026-12-08';
+  if (!ficha.includes(`| Versão entregue | ${VERSAO} |`)) throw new Error('academy: a ficha publication.md nao e da versao ' + VERSAO);
+  const fromA = full(L, ART), fromH = full(L, ACAD);
+  const hubHref = rel(fromA, full(L, ACAD));
+  const a = articleToHtml(join(dir, 'article.md'), { '../README.md': hubHref, '../../../CATALOG.md': hubHref });
+  const meta = `<p class="meta"><a href="${hubHref}">Inscenity Academy · Behind the Sound · Temporada 0</a> · BTS-A01 · versão ${VERSAO} · publicado em ${PUBLICADO} · português (pt-BR)</p>`;
+  emit(L, ART, { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
+  emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais.</p></section>
+<section><h2 class="verb">Artigos</h2><div class="tbl"><table><thead><tr><th>ID</th><th>Conteúdo</th><th>Estado</th></tr></thead><tbody>
+<tr><td>BTS-A01</td><td><a href="${rel(fromH, full(L, ART))}">${esc(a.title)}</a></td><td>Publicado (v${VERSAO}, ${PUBLICADO})</td></tr>
+<tr><td>BTS-A02</td><td>O que é o som e como ele vira um sinal elétrico?</td><td>Planejado</td></tr>
+<tr><td>BTS-A03</td><td>O que realmente viaja pelo cabo do instrumento?</td><td>Planejado</td></tr>
+</tbody></table></div></section>` });
+  // checagem: 3 diagramas SVG, referencias r1..r8 e toda citacao (#rN) tem destino, sem metadado interno
+  const html = pages.find(([, p]) => p === ART)[2];
+  if ((html.match(/<svg class="diagram"/g) || []).length !== 3) throw new Error('academy: faltam diagramas');
+  for (let i = 1; i <= 8; i++) if (!html.includes(`id="r${i}"`)) throw new Error(`academy: referencia r${i} ausente`);
+  for (const [, r] of html.matchAll(/href="#(r\d+)"/g)) if (!html.includes(`id="${r}"`)) throw new Error(`academy: citacao #${r} sem destino`);
+  if (/<!--|mermaid|publication\.md|Metadados/.test(html)) throw new Error('academy: metadado interno vazou para a pagina');
+}
 
 // ---- checagem: os numeros de destaque do HTML tem de bater com docs/resultados_quantum.json (falha o build) -----------
 {
@@ -352,7 +380,7 @@ if (ENV === 'dev') {
   writeFileSync(join(OUT, '_headers'), cache);
   const urls = pages.map(([L, p]) => `${ORIGIN}/${full(L, p)}`);
   const alt = (p) => ['pt', 'en'].map((c) => `<xhtml:link rel="alternate" hreflang="${c === 'pt' ? 'pt-BR' : 'en'}" href="${ORIGIN}/${full(LANGS[c], p)}"/>`).join('');
-  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pages.map(([L, p]) => `<url><loc>${ORIGIN}/${full(L, p)}</loc>${alt(p)}</url>`).join('\n')}\n</urlset>\n`);
+  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pages.map(([L, p]) => `<url><loc>${ORIGIN}/${full(L, p)}</loc>${PT_ONLY.has(p) ? '' : alt(p)}</url>`).join('\n')}\n</urlset>\n`);
   writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
   void urls;
 }

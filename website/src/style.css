@@ -414,3 +414,10 @@ details.exp h3{margin:22px 0 8px}
 .fig{margin:20px 0}
 .fig img{display:block;width:100%;height:auto;border:var(--bw) solid var(--text);background:#05070d}
 .fig figcaption{margin-top:8px;color:var(--text);font-size:16px;line-height:1.4}
+/* Inscenity Academy: artigo e diagramas (SVG estatico) */
+.meta{font-size:16px;color:var(--mute);margin:0 0 14px}.meta a{color:var(--accent)}
+.acad{max-width:860px}.acad p,.acad .list{font-size:19px;line-height:1.6}
+.acad .fig.dg{margin:14px 0 6px}.acad .fig.dg svg{display:block;max-width:100%;height:auto;margin:0 auto;background:#0b0b0c;border:1px solid var(--hair);border-radius:var(--r)}
+.acad .legenda{font-size:16px;color:var(--mute)}
+.acad h3.ref{font-size:20px;margin:22px 0 4px}
+.acad blockquote{margin:0}

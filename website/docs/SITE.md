@@ -201,3 +201,8 @@ configuracao (regra), mas ela destoa de "sem telemetria" e precisa de decisao do
 Web Analytics da Cloudflare desligado pelo usuario (beacon sumiu do HTML, conferido em leanos.dev e www). O cabecalho NEL/Report-To da Cloudflare
 (`success_fraction` 0.0: o navegador so reporta falha de conexao, nunca acesso bem-sucedido) segue ativo; /privacidade/ diz, em "Este site", que o
 provedor ve os acessos e pode receber relatorios de erro de conexao. Alternativa: desligar o NEL no painel (decisao do usuario, nao da sessao do site).
+
+## Inscenity Academy no site (2026-12-08)
+| Data | Alteração |
+| --- | --- |
+| 2026-12-08 | Publicado **BTS-A01 v0.2** ("O caminho do som: do instrumento ao alto-falante", Behind the Sound, Temporada 0) em `/academy/behind-the-sound/temporada-0/bts-a01/` (so PT, sem hreflang EN) e indice `/academy/behind-the-sound/temporada-0/`. Autorizacao do usuario via gestora (substitui as pendencias de aprovacao do handoff). Texto lido direto de `academy/behind-the-sound/season-00/BTS-A01/article.md` (palavras 100% presentes; comentario de metadados, ficha e instrucoes ficam de fora). Diagramas Mermaid renderizados no build como SVG estatico por `website/scripts/mermaid-lite.mjs` (renderizador proprio do subconjunto usado; o Mermaid da CDN foi bloqueado no navegador, nao usado). Sem numero do LeanOS no artigo (nenhuma medicao). Build falha se faltar diagrama, ref r1..r8 ou citacao sem destino. Conversao: `website/scripts/academy.mjs`. Versao anterior do deploy: ver relatorio. | academy.mjs, mermaid-lite.mjs, site-build.mjs, style.css |
