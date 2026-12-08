@@ -2,20 +2,20 @@
 
 > O que as medições revelam sobre uma interface e quais condições tornam a comparação válida?
 
-<!-- BTS-010; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-010; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
-Uma ficha anuncia uma faixa dinâmica; outra destaca um valor de ruído; uma terceira coloca “24 bits” em letras grandes. Esses números não respondem necessariamente à mesma pergunta. Uma entrada pode ter bastante margem para sinais fortes e ainda exigir atenção ao ruído quando o microfone entrega pouco sinal.
+Gravar uma voz muito baixa e alimentar os fones de quem toca bateria cobram coisas diferentes da interface. No primeiro caso, você quer ouvir a voz sem levantar demais o sopro. No segundo, precisa que a saída entregue o necessário àquele fone sem distorcer. Uma ficha cheia de números só ajuda quando conseguimos ligar cada medida a uma pergunta dessas.
 
-Medir começa por escolher o caminho e a pergunta. A entrada de microfone, a entrada de linha e a saída de fones têm funções e condições diferentes. Não existe um único teste que transforme tudo isso numa nota completa de qualidade.
+É por isso que a entrada de microfone, a de linha e a saída de fones não cabem num único teste. Antes de procurar o melhor número, escolha o que você quer descobrir e em que parte do caminho.
 
 ## O que acontece com um sinal conhecido?
 
-Imagine enviar uma senoide conhecida a uma entrada adequada e observar a saída do caminho escolhido. Se o sistema fosse perfeitamente linear, ela continuaria com a mesma frequência, apenas com o ganho e o atraso correspondentes. No sistema real, também podemos encontrar ruído e novas frequências.
+Imagine enviar uma senoide conhecida a uma entrada adequada e observar a saída. Num caminho linear que mantém o mesmo comportamento, depois da resposta inicial o tom conservaria sua frequência, com a mudança de nível e fase correspondente. No sistema real, procuramos também o que apareceu junto: ruído e novas frequências.
 
-Uma análise de frequência permite separar a oscilação original de outras parcelas. Os harmônicos ficam em duas, três ou mais vezes a frequência de base, como vimos em [BTS-A02](../../season-00/BTS-A02/article.md). A **THD**, distorção harmônica total, compara uma combinação dessas parcelas harmônicas com a referência escolhida. Ela não conta automaticamente todo o ruído. [R1](#r1)
+Ao analisar as frequências, procuramos o tom enviado e aquilo que apareceu junto. Parte do acréscimo pode estar em duas, três ou mais vezes a frequência de base: os harmônicos de [BTS-A02](../../season-00/BTS-A02/article.md). A medida chamada **THD**, distorção harmônica total, compara uma combinação dessas parcelas com a referência escolhida. É uma pergunta sobre os harmônicos; o sopro pode exigir outra conta. [R1](#r1)
 
-A **THD+N** inclui também o ruído na banda medida. Em uma medição por remoção do tom, retiramos a frequência de teste e analisamos o que resta. Esse restante depende tanto do aparelho quanto dos limites e das condições do teste. Uma banda mais larga pode incluir mais ruído; mudar o nível pode mudar a distorção. [R1](#r1)
+Para examinar também o ruído, entra a **THD+N**. Num método comum, retiramos o tom de teste e observamos o restante dentro da faixa medida. É parecido com tirar a fonte principal de uma mistura para ouvir o que ficou, mas aqui a separação é feita por análise e filtragem. O resultado ainda depende da faixa escolhida e do nível: ampliar a banda pode incluir mais ruído, e aumentar a entrada pode mudar a distorção. [R1](#r1)
 
 ```mermaid
 flowchart TD
@@ -34,11 +34,11 @@ flowchart TD
 
 **Esquema conceitual:** este recorte mostra uma entrada analógica e a análise após a conversão. Testar uma saída ou uma conexão digital exige outro recorte e instrumentação adequada. As condições fazem parte do resultado. O desenho não é uma instrução de conectar uma saída de potência à entrada da interface, nem representa um ensaio realizado pela Academy.
 
-A **SINAD** expressa a relação entre o sinal e o conjunto de ruído e distorção, conforme a definição adotada. Em especificações usuais, uma SINAD maior indica menos residual em relação ao sinal. Já THD+N pode aparecer em porcentagem ou em decibels com uma relação inversa. É preciso ler a definição, não comparar números de sinais diferentes como se fossem a mesma escala. A documentação técnica alerta para variações de convenção. [R2](#r2)
+A **SINAD** também relaciona sinal, ruído e distorção, mas costuma apresentar a razão no outro sentido: quanto sinal há em relação ao residual. Nessa convenção, maior é melhor. Já uma THD+N pode dizer quanto residual há em relação ao sinal, em porcentagem ou decibels. A sensação de números “ao contrário” vem da pergunta matemática, não de dois aparelhos mudando de comportamento. A definição usada precisa acompanhar a comparação. [R2](#r2)
 
 ## O ruído precisa de uma referência
 
-A **SNR**, relação sinal-ruído, compara um sinal de referência ao ruído medido. A **faixa dinâmica** procura caracterizar a distância entre uma condição de nível alto e o limite inferior determinado pelo teste. Dependendo do método, pode envolver um sinal pequeno, ponderação e procedimentos específicos; não se deve substituir automaticamente um número pelo outro. [R1](#r1)
+Para a voz baixa, outra pergunta importa: quanto ela se destaca do sopro? A **SNR**, relação sinal-ruído, compara um sinal de referência com o ruído medido. Já a **faixa dinâmica** procura caracterizar o espaço entre uma condição de nível alto e o limite inferior definido pelo teste. Para chegar a esse número, o método pode usar sinal pequeno, ponderação e procedimentos próprios. São perguntas próximas, mas é preciso conhecer como cada uma foi respondida. [R1](#r1)
 
 Na entrada de microfone, há ainda a pergunta: quanto do ruído observado vem do pré, depois de considerar seu ganho? O **EIN**, ruído equivalente de entrada, ajuda nessa comparação. Mas ganho, resistência da fonte, banda e ponderação precisam ser conhecidos. Dois números de EIN sem essas condições podem parecer comparáveis e não ser. O mecanismo foi explicado em [BTS-004](../BTS-004/article.md).
 
@@ -56,7 +56,7 @@ Se um teste envia a saída da interface de volta à sua entrada, o resultado re�
 
 Num exemplo hipotético, um sinal de 1 V RMS e um residual combinado de 10 µV RMS dão uma relação residual/sinal de `0,00001`. Em porcentagem, são 0,001%; em decibels, `20 log10(0,00001) = −100 dB`. A relação sinal/residual é o inverso e dá +100 dB. Os sinais opostos vêm da escolha da razão, não de dois desempenhos físicos diferentes.
 
-Para relacionar uma medição de THD+N a SINAD, é necessário conhecer a referência, a banda, os filtros e a definição de residual. Não converter qualquer número impresso apenas trocando seu sinal. THD sem ruído, THD+N e SINAD também não são nomes intercambiáveis. [R2](#r2)
+No exemplo, trocar o sentido da razão trocou o sinal em decibels porque mantivemos o mesmo sinal e o mesmo residual. Para fazer isso com duas especificações reais, confira se referência, banda e filtros também coincidem. Se uma medida incluiu ruído e a outra apenas harmônicos, você não está mais virando a mesma fração de cabeça para baixo. [R2](#r2)
 
 Uma comparação reproduzível registra caminho, conexões, taxa, ganho, nível e frequência do teste, carga, banda, ponderação e instrumento usado. Se for um ensaio de estabilidade ou latência, precisa também do percurso e das condições computacionais pertinentes. Isso não foi medido neste artigo.
 

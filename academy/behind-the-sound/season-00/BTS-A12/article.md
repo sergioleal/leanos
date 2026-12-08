@@ -2,8 +2,8 @@
 
 > O que permanece no caminho do som quando pedais e amplificadores passam a ser representados por algoritmos?
 
-<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A12; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você liga a guitarra a uma pedaleira, escolhe um amplificador no visor e toca pelos fones. O som tem drive, caráter de caixa e reverberação, embora nenhum gabinete de guitarra esteja tocando na sala.
 
@@ -15,7 +15,7 @@ A saída da guitarra não é uma lista de números. É uma tensão que varia com
 
 Cada observação produz uma **amostra**. Uma taxa de 48 kHz significa 48 mil amostras por segundo. Não quer dizer que a nota tocada tenha 48 mil vibrações por segundo: a taxa informa quantas vezes o sinal é observado, não qual nota você fez.
 
-A representação tem valores disponíveis com precisão limitada. Uma amplitude que fique entre dois desses valores precisa ser expressa por um dos que estão disponíveis. Ela não pode guardar qualquer valor imaginável com detalhe infinito. Essa escolha de valores é parte da **quantização**. Os números representam a variação do sinal, não apenas nomes de notas ou comandos para tocar uma partitura. [R1](#r1)
+Esses valores têm uma precisão disponível, como uma régua tem marcas de medida. Se o que você quer anotar fica entre duas marcas, precisa escolher como representá-lo com o detalhe que a régua oferece. No conversor, essa escolha faz parte da **quantização**: a amplitude é expressa pelos valores disponíveis. A sequência acompanha o sinal que você tocou; ela não é uma partitura com o nome da nota. [R1](#r1)
 
 O processador usa esses dados para realizar as funções escolhidas. Na saída, outro circuito, o **DAC**, conversor digital-analógico, usa os valores para produzir novamente um sinal analógico. A eletrônica de saída, incluindo os filtros de reconstrução, participa dessa formação. O sinal final não precisa ter os degraus que aparecem em alguns desenhos simplificados. [R1](#r1)
 
@@ -45,9 +45,9 @@ Num drive analógico, o circuito muda a forma da tensão. Num drive digital, os 
 
 Um equalizador pode calcular a mudança de intensidade de cada faixa. Um delay guarda dados para reproduzi-los mais tarde. O modo de realizar o efeito mudou, mas a diferença entre colocar o delay antes ou depois do drive continua fazendo sentido. Os blocos ainda recebem o resultado uns dos outros. [R1](#r1)
 
-No computador, um **plugin** é um componente de software que executa uma função dentro de um programa compatível: pode ser um drive, um equalizador ou outro efeito. A **interface de áudio** conecta instrumento, computador e reprodução. Frequentemente inclui pré-amplificadores e os conversores ADC e DAC. Numa pedaleira, funções equivalentes podem estar reunidas sem um computador externo.
+No computador, você pode acrescentar um drive ou um equalizador ao programa carregando um **plugin**. Ele é o componente de software que realiza aquela função dentro de um host compatível. A **interface de áudio** cuida da ligação com o instrumento e a escuta, frequentemente reunindo pré, ADC e DAC. Numa pedaleira, funções semelhantes podem estar na mesma caixa, sem exigir um computador externo.
 
-O computador pode trabalhar com grupos de amostras. Precisa guardá-los, processá-los e entregar os resultados dentro dos prazos. A memória usada nesse percurso é chamada de **buffer**. É outra função que a do buffer analógico: aquele circuito recebe e entrega tensão sob condições elétricas diferentes, sem ser um depósito de amostras digitais. [R1](#r1)
+Para manter o som contínuo, o computador pode preparar grupos de amostras e guardar resultados prontos enquanto a saída usa o grupo anterior. A memória desse percurso é o **buffer**. Pense num pequeno estoque de áudio que precisa ser reposto a tempo. Aqui, a palavra ganhou outra função: o buffer analógico ajudava a alimentar a ligação elétrica; o digital armazena dados. [R1](#r1)
 
 ## Por que o preset dos fones muda quando vai para uma caixa?
 
@@ -69,9 +69,9 @@ Esse tempo e o timbre são questões diferentes. Um sistema pode responder rapid
 
 ## Para quem quer ir mais fundo
 
-Uma IR descreve a resposta a um impulso e pode ser aplicada a outros sinais por uma operação chamada **convolução**. Essa operação combina o sinal recebido com a resposta ao longo do tempo. Para uma única IR descrever completamente um sistema, usamos duas hipóteses: linearidade e invariância no tempo. [R2](#r2)
+A IR pode ser entendida como a resposta que um toque muito breve deixa no sistema. Para aplicá-la à guitarra, o processamento faz cada amostra contribuir com uma resposta desse tipo, ajustada ao valor que chegou; depois soma essas contribuições ao longo do tempo. Essa operação é a **convolução**. Para uma única resposta descrever completamente o sistema, ele precisa obedecer a duas condições: linearidade e invariância no tempo. [R2](#r2)
 
-Na hipótese linear, dobrar a entrada dobra a saída, e somar duas entradas produz a soma das respostas separadas. Se aumentar a entrada provoca uma nova saturação, essa condição deixou de valer. Na hipótese de invariância no tempo, aplicar o mesmo sinal mais tarde produz a mesma resposta, apenas mais tarde; o comportamento do sistema não mudou nesse intervalo.
+A primeira condição pede um comportamento proporcional: dobrar a entrada dobra a saída, e duas entradas juntas dão a soma do que produziriam separadas. Se a palhetada mais forte provoca uma nova saturação, a resposta já mudou de outra maneira e essa condição deixa de valer. A segunda pede que o equipamento continue se comportando igual: tocar o mesmo sinal mais tarde deve produzir a mesma resposta, apenas mais tarde.
 
 Uma IR fixa não inclui, portanto, toda mudança de saturação ou de resposta com a intensidade num amplificador e num alto-falante reais. Ela pode representar uma parte muito útil do timbre sem ser um modelo completo de tudo o que acontece naquele equipamento. O assunto voltará em BTS-048. [R2](#r2)
 

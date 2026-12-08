@@ -2,12 +2,12 @@
 
 > Por que uma conexão com mais capacidade pode continuar demorando quase o mesmo para devolver uma nota?
 
-<!-- BTS-019; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-019; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 O anúncio de uma conexão destaca quantos gigabits ela transporta por segundo. Você liga a mesma interface, mantém o mesmo projeto e espera que a guitarra responda várias vezes mais depressa. Mas a capacidade de levar dados e o tempo entre tocar e ouvir respondem a perguntas diferentes.
 
-Uma ligação pode ter espaço para muitas entradas simultâneas e, ainda assim, esperar para reunir ou entregar cada grupo. A folga para mais canais não desaparece, mas não deve ser interpretada automaticamente como um atalho para a nota.
+Um ônibus maior pode levar mais gente sem passar mais cedo no ponto. A ligação de áudio também pode ganhar espaço para mais canais e manter certas esperas para reunir ou entregar cada grupo. Se havia uma fila por falta de capacidade, aumentá-la pode ajudar; se a espera vinha de outro lugar, ela pode continuar.
 
 ## Quanto passa e quando chega
 
@@ -42,7 +42,7 @@ Agora suponha que o grupo já pronto aguarde 0,5 ms pela transferência e que ou
 | 100 Mbit/s | 0,092160 ms | 2,5 ms | 2,592160 ms |
 | 1 Gbit/s | 0,009216 ms | 2,5 ms | 2,509216 ms |
 
-A transmissão ficou muito mais curta; o recorte completo mudou menos porque era dominado por outras parcelas. Os valores foram escolhidos para mostrar a relação. Não incluem cabeçalhos, codificação ou disputa de uma rede real e não são uma medição de ida e volta. O tempo para formar o grupo ficou fora do ponto inicial.
+O que ficou dez vezes mais rápido foi uma parte pequena da viagem. Os 2,5 ms de espera e outras etapas continuaram ali, por isso o total mudou pouco. Os valores foram construídos para mostrar essa relação: começamos com o grupo pronto, sem cabeçalhos, codificação ou disputa de uma rede real. A tabela não mede a ida e volta de uma interface.
 
 ## Mais capacidade pode ajudar de outras maneiras
 
@@ -50,7 +50,7 @@ Se a ligação estava sobrecarregada, os dados podiam estar se acumulando. Aumen
 
 A pergunta é qual limite estava ativo. Se faltava capacidade, ela importa diretamente. Se os dados já cabiam e a espera vinha de outro ponto, a mudança de taxa pode deixar esse outro ponto praticamente intacto. Em PCIe, por exemplo, a documentação de desempenho distingue taxa nominal e movimento útil dos dados, com custos de transação e outras condições. [R2](#r2)
 
-Os buffers também precisam ser interpretados por sua função. Uma capacidade grande de armazenamento não prova que todo esse espaço esteja ocupado ou que o sistema espere encher tudo. É necessário conhecer o nível de dados mantido e a forma de serviço, em vez de transformar o tamanho reservado em latência medida.
+Um espaço de armazenamento maior também não quer dizer uma espera obrigatória para encher tudo. Pense no estoque de áudio pronto: a capacidade diz quanto cabe; a ocupação diz quanto já está guardado. Para conhecer a espera, precisamos saber como os dados são mantidos e liberados, não apenas o tamanho máximo da memória.
 
 ## O que observar ao tocar
 
@@ -62,7 +62,7 @@ Estabilidade é outra observação necessária. Um caminho nominalmente curto qu
 
 ## Para quem quer ir mais fundo
 
-O tempo mínimo de serialização de L bits úteis a uma taxa efetiva R é `L/R`, sob a hipótese de que a transmissão pode começar e prosseguir nessa taxa. É uma parcela de um modelo, não uma fórmula universal de latência.
+Na conta da transmissão, a pergunta é simples: se há L bits para enviar e a ligação entrega R bits úteis por segundo, quanto tempo leva? A divisão é `L/R`. Ela supõe que a transferência pode começar e continuar nessa taxa. Tudo o que acontece antes de começar ou depois de terminar precisa ser observado à parte.
 
 Um pacote também pode aguardar sua vez; o receptor pode reservar margem antes de reproduzir; o algoritmo pode precisar de dados futuros. Em redes com requisitos temporais, sincronização e regras de tráfego procuram manter as entregas dentro de limites conhecidos. Elas tratam o problema de tempo, além da capacidade disponível. [R4](#r4)
 

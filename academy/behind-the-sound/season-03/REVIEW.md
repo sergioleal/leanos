@@ -1,5 +1,7 @@
 # Revisão da Temporada 3
 
+**Etapa posterior concluída:** a revisão desde o começo foi executada nos 43 artigos, conforme [WRITING_REVIEW.md](../../WRITING_REVIEW.md). O relatório abaixo registra a entrega inicial da temporada; o [pacote consolidado](../../PUBLICATION.md) contém as versões finais para integração.
+
 **Data:** 2026-12-08. **Base:** 8e39eea, branch codex/academy-revisao-didatica, inicialmente limpa. **Escopo:** BTS-020 a BTS-031, com pesquisa, redação, revisão e entrega. Durante o trabalho, o usuário rejeitou novamente o tom impessoal e pediu também uma revisão desde o começo, após esta temporada.
 
 ## Entrega e correção de escrita
@@ -22,7 +24,7 @@ No método de medição, a comparação de sinais não isola ADC e DAC, nem perm
 
 A coleção de cem tempos é hipotética. Percentil 99 pelo método de posição de ordem pode deixar o máximo de fora. O maior observado não é pior caso garantido. Jitter de software, chegada e conversão são observações diferentes. Underrun ou overrun não identificam sozinhos a causa do artefato.
 
-O estudo de Jack, Stockman e McPherson tem onze participantes, instrumento percussivo e condições específicas; sua referência chamada zero possui base de 0,8 ms. Avaliação subjetiva, erro médio de sincronização e outras medidas rítmicas não são equivalentes. A síntese não omite essa distinção nem transforma 10 ms em limiar universal. A ficha e o resumo públicos de Lester e Boley sustentam dependência de instrumento e monitoração; não se alegou leitura integral do trabalho.
+O artigo perceptivo identifica amostra, referência de base, instrumento e tarefas, distinguindo avaliações e medidas rítmicas. A síntese e os limites do estudo estão no próprio BTS-031; a ausência de diferença significativa não foi tratada como equivalência ou imperceptibilidade universal. O resumo público AES de 2007 não foi apresentado como leitura integral do trabalho.
 
 ## Pesquisa e limites de acesso
 

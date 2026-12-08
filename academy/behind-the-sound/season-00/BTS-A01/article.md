@@ -2,12 +2,12 @@
 
 > O que acontece entre tocar uma nota e ouvir o amplificador?
 
-<!-- BTS-A01; Behind the Sound; Temporada 0; versão 0.6; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A01; Behind the Sound; Temporada 0; versão 0.7; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Toque a guitarra desligada do amplificador. Você ouve as cordas, mas o som é discreto. Ligue o equipamento e a mesma palhetada pode preencher a sala. O que aconteceu entre a corda e aquele alto-falante?
 
-A guitarra produziu um sinal elétrico que varia com a vibração das cordas. O amplificador recebeu esse sinal e usou energia de sua alimentação para acionar o alto-falante. É ele que move o ar e faz você ouvir a guitarra amplificada. No cabo, o que segue de um aparelho ao outro é eletricidade variando com a execução; o som no ar aparece em outro trecho do caminho.
+A corda não passou a vibrar com a força necessária para encher a sala. O captador transformou seu movimento numa variação elétrica, e o amplificador usou essa variação para controlar a energia que recebe da tomada ou de outra alimentação. Na outra ponta, o alto-falante moveu o ar. A palhetada deu o comando; a energia para aquele som forte veio da alimentação do amplificador.
 
 Instrumento, pedais, amplificador e caixa formam o conjunto que muitos músicos chamam de **rig**. Mesmo quando parecem um único sistema, cada parte faz algo com o sinal.
 
@@ -38,11 +38,11 @@ flowchart TD
 
 Dentro do amplificador há duas funções que vale distinguir. O **pré-amplificador**, ou pré, recebe o sinal do instrumento. Ele pode aumentá-lo e mudar seu timbre por meio dos controles de graves, médios e agudos. Num canal de drive, pode também produzir distorção. Por isso, mudar o ajuste do pré pode transformar a guitarra antes mesmo de o sinal chegar à potência. [R2](#r2)
 
-O **estágio de potência** precisa fazer algo que a saída da guitarra não conseguiria sozinha: fornecer energia suficiente para mover o alto-falante. Essa energia vem da alimentação do amplificador. O sinal da guitarra controla como ela é entregue, acompanhando a execução. Pré e potência trabalham juntos, mas uma saída de sinal não substitui uma saída capaz de acionar um alto-falante. [R8](#r8)
+O **estágio de potência** assume o trabalho de mover o alto-falante. Pense no esforço que ele faz numa nota grave forte: o conjunto móvel precisa ir e voltar acompanhando a execução. A pequena saída da guitarra não foi feita para entregar essa energia. Ela informa como o movimento deve variar; a potência fornece o necessário para produzi-lo. É por isso que uma saída que serve para levar sinal a outro aparelho pode não servir para ligar uma caixa passiva. [R8](#r8)
 
 No alto-falante, a corrente elétrica faz um conjunto móvel vibrar. Esse movimento põe o ar em vibração: você volta a ter som no ambiente. O alto-falante e a caixa que o abriga, também chamada de gabinete, não reproduzem todas as frequências da mesma maneira. Sua resposta ajuda a dar o caráter conhecido de uma caixa de guitarra. Trocar esse conjunto pode mudar bastante o timbre sem mexer no pré. [R2](#r2) [R5](#r5)
 
-Quando pré, potência e alto-falante estão reunidos, temos um **combo**. Quando a amplificação fica em um **cabeçote**, a caixa é externa. A divisão em funções continua útil nos dois casos. [R2](#r2)
+Você encontra essas funções reunidas num **combo**, pronto para receber o instrumento e produzir som. Num **cabeçote**, a amplificação fica separada da caixa. Muda a organização do equipamento, mas continua sendo preciso receber o sinal, fornecer potência e mover o ar. [R2](#r2)
 
 ## O efeito antes ou depois do pré
 
@@ -87,7 +87,7 @@ flowchart TD
 
 **Legenda:** a mesa pode encaminhar o sinal à gravação e ao PA, o sistema de sonorização do público, conforme suas saídas e seu roteamento. O desenho omite as etapas internas desses destinos. [R8](#r8)
 
-Agora compare isso com retirar o sinal elétrico antes do alto-falante. Esse sinal ainda não passou pelo gabinete, pelo ar nem pelo microfone. Pode ser útil para gravar ou sonorizar, mas não se deve esperar que uma saída direta comum já contenha o mesmo som que você ouve diante da caixa.
+Se você retirar o sinal antes do alto-falante, a gravação pula uma parte importante desse encontro. É como ouvir a mesma execução por outro ponto do caminho: o gabinete ainda não marcou o timbre e o microfone ainda não escolheu o que captar diante dele. Essa saída pode ser útil, mas não carrega automaticamente o som completo que você está ouvindo na sala.
 
 No baixo, você pode encontrar uma **DI**, também chamada de direct box, entre o instrumento e a mesa. Ela recebe o sinal elétrico e o adapta para uma entrada apropriada, frequentemente a de microfone. Apesar do nome dessa entrada, a DI não está ouvindo o baixo no ar. Está recebendo a saída do instrumento. [R6](#r6)
 
@@ -99,7 +99,7 @@ A potência de reprodução continua existindo no PA: pode estar em um amplifica
 
 O mesmo conector pode aparecer em ligações muito diferentes. A saída de potência destinada ao alto-falante não deve ser conectada diretamente a uma entrada comum de instrumento, microfone ou linha. Existem dispositivos específicos para captar essa saída; alguns ainda exigem que o amplificador permaneça ligado a uma caixa ou carga adequada. É uma condição do projeto, não algo que o formato do plugue resolve. [R7](#r7)
 
-Na parte elétrica do caminho, o que se transporta é um sinal de áudio, não uma onda sonora dentro do cabo. No ar, o som é uma perturbação mecânica. Separar esses dois momentos permite reconhecer o que foi incluído em uma gravação e por que uma saída direta pode soar diferente do microfone diante do combo. [R2](#r2) [R3](#r3)
+Ao seguir o caminho, pergunte o que existe naquele ponto: eletricidade variando num circuito ou ar em movimento? A saída da guitarra pertence ao primeiro caso; o espaço entre caixa e microfone, ao segundo. Essa pequena pergunta ajuda a descobrir o que uma gravação incluiu — e que parte do timbre ficou para trás. [R2](#r2) [R3](#r3)
 
 ## Próximos conteúdos
 

@@ -13,11 +13,11 @@
 | ID estável | BTS-015 |
 | Título | O que é I²S? |
 | Pergunta central | Como conversor e processador trocam amostras dentro de um equipamento? |
-| Versão entregue | 0.1 |
+| Versão entregue | 0.2 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão concluída; publicada em produção. |
+| Estado editorial | v0.2 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: trabalhar na Temporada 2, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Mostra como ADC e processador trocam valores por dados, relógio de bits e seleção de canal. Relaciona 24 bits úteis, posições de 32 bits e taxa de amostragem, sem confundir I²S com cabo externo universal.
+I²S começa na necessidade de reunir bits; posições de transmissão usam a comparação do campo com mais casas que o número. Temporização ganha a pergunta sobre onde começa cada valor.
+
 
 ## Dependências e recursos
 
@@ -38,7 +39,7 @@ O [mapa mestre digital](../../season-01/BTS-001/article.md#figura-1--mapa-mestre
 
 Revisados o corpo inteiro, a introdução dos termos, os exemplos e a passagem ao aprofundamento. O [registro da temporada](../REVIEW.md) descreve as relações explicadas, as fontes e as verificações. Não houve teste com leitores, parecer independente ou aprovação individual do usuário. A autorização permanente dispensa nova prévia.
 
-A conversão das fontes usa o renderizador existente, com destinos da Temporada 2 fornecidos ao verificador em memória. Incluir a temporada na geração e verificar o deploy pertence à integração descrita no handoff. Nenhum arquivo do site foi alterado nesta entrega editorial.
+A Temporada 2 já está integrada ao gerador. A v0.2 desta ficha destina-se à republicação na URL existente, sob o pacote consolidado atual. O conversor foi verificado em memória; nenhum arquivo do site foi alterado pela Academy. Registrar a nova publicação somente após verificar o deploy.
 
 ## Histórico
 
@@ -46,3 +47,13 @@ A conversão das fontes usa o renderizador existente, com destinos da Temporada 
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa, diagrama e revisão técnica e de compreensão. Publicação direta autorizada; deploy desta temporada ainda sem registro. |
 | 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-015/ (primeira publicação; integração da Temporada 2 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+I²S começa na necessidade de reunir bits; posições de transmissão usam a comparação do campo com mais casas que o número. Temporização ganha a pergunta sobre onde começa cada valor.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |

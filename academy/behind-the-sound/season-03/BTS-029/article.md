@@ -2,7 +2,8 @@
 
 > Como uma sessão que parece leve pode perder o áudio no meio de uma nota?
 
-<!-- BTS-029; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-029; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 O acorde está soando, a indicação de CPU parece tranquila e um estalo corta a sustentação. Você repete a frase e tudo funciona. A tentação é procurar uma peça que esteja sempre lenta, mas o áudio pode ter falhado por uma demora breve, justamente na hora em que faltou margem.
 
@@ -49,8 +50,6 @@ Procure uma relação repetível: o problema começa ao ativar um efeito, mudar 
 Cruze registros de falha, carga, configuração e tempos de execução ou entrega. Verifique se as marcas de tempo realmente representam o evento investigado e considere o custo da própria instrumentação. Um contador zerado numa camada não prova que nenhuma outra camada perdeu dados.
 
 Na captura, aumentar espaço adia o esgotamento, mas não resolve uma situação em que o consumidor permanece mais lento que o produtor. Na saída, material previamente guardado cobre pausas limitadas; não cria as amostras futuras da sua guitarra.
-
-O ajuste útil recupera continuidade sob a carga que será usada. Se ele apenas faz o medidor parecer mais baixo ou desloca a falha para depois, o trecho seguinte da música continua sem garantia de chegar.
 
 ## Próximos conteúdos
 

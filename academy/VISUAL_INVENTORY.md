@@ -101,3 +101,7 @@ Doze esquemas Mermaid, um por artigo; 46 nas quatro temporadas. A reescrita de B
 | [BTS-031](behind-the-sound/season-03/BTS-031/article.md) | Que pistas participam da avaliação musical? |
 
 Ciano identifica transporte e processamento digital; vermelho marca o ramo de falha em BTS-029; os trechos analógicos de BTS-030 recebem âmbar. A propagação acústica está nomeada como som no ar. Os diagramas são conceituais, sem dados experimentais apresentados como desenho. O parser existente aceitou os 46 diagramas, que geraram SVG em memória; os grafos foram conferidos como acíclicos. Não houve inspeção visual em navegador.
+
+## Revisão autoral dos 43 artigos — 2026-12-08
+
+A humanização preservou os 46 diagramas e suas funções. As novas versões usam os mesmos IDs, títulos e âncoras das figuras; a reescrita de BTS-012 mantém o diagrama já preparado na entrega inicial da Temporada 3. O texto e os diagramas passam pela conferência final conjunta, sem geração de raster ou mudança de identidade do site.

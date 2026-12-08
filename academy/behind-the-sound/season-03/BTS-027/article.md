@@ -2,7 +2,8 @@
 
 > Como acompanhar a ida e volta de um sinal sem confundir o tempo de viagem com a posição corrigida da gravação?
 
-<!-- BTS-027; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-027; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Uma palhetada tem um começo reconhecível, mas repetir a mesma palhetada não produz dois instantes de referência idênticos. Para medir um caminho de áudio, é mais útil enviar um sinal conhecido e observar quando ele volta.
 
@@ -51,8 +52,6 @@ Se uma ferramenta encontra um deslocamento inteiro de 384 quadros num fluxo a 48
 Uma amostra nessa taxa corresponde a aproximadamente 20,83 µs. Isso descreve a grade de uma busca em deslocamentos inteiros, não a exatidão garantida de qualquer instrumento. Algumas técnicas estimam deslocamentos fracionários; sua incerteza continua dependendo do sinal, do modelo e do equipamento.
 
 A soma medida não permite dividir a ida e volta por dois para descobrir separadamente entrada e saída. Elas podem ser assimétricas. Também não permite identificar um atraso de sistema operacional por subtração de N/fs. Para isolar uma etapa, são necessárias outras fronteiras ou evidências.
-
-Um resultado útil diz exatamente o que atravessou o cabo, como o retorno foi localizado e quais condições permaneceram iguais. Assim outra pessoa consegue avaliar o número sem precisar adivinhar o teste.
 
 ## Próximos conteúdos
 

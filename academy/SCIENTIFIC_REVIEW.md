@@ -88,6 +88,10 @@ A [revisão da temporada](behind-the-sound/season-03/REVIEW.md) registra fontes,
 
 Modelos numéricos são hipotéticos. O teste de correlação não isola conversores, e uma grade de uma amostra não garante exatidão do instrumento. Percentil, média e máximo observado não estabelecem pior caso futuro. XRUN confirma uma condição de fluxo numa camada, sem diagnosticar toda a causa.
 
-O estudo perceptivo de 2016 é apresentado com onze participantes, referência de base de 0,8 ms, instrumento e tarefas. A ausência de diferença significativa na maioria das escalas para 10 ms não é prova de imperceptibilidade universal. O resumo público AES de 2007 sustenta dependência de contexto, sem alegação de leitura integral ou uso de limites numéricos universais.
+As condições do estudo perceptivo e a distinção entre avaliação subjetiva e desempenho estão no artigo BTS-031. A revisão mantém essa delimitação e não transforma a síntese em limiar universal. A consulta do trabalho AES de 2007 é limitada ao resumo público.
 
 A humanização de BTS-012 v0.2 preserva o mecanismo de descritores e driver de classe. A comparação da ficha organiza a ideia, sem confundir função UAC, barramento, conector e recursos efetivamente suportados.
+
+## Rigor na revisão autoral integral — 2026-12-08
+
+A revisão dos 43 artigos preservou números, unidades, modelos e fontes; as comparações novas acompanham as explicações, sem assumir o lugar do mecanismo. Na medição com tom de BTS-010, foram explicitadas linearidade, comportamento constante e término da resposta inicial. A [revisão autoral](WRITING_REVIEW.md) e o [pacote](PUBLICATION.md) registram os textos e versões correntes.

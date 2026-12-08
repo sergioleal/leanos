@@ -2,12 +2,12 @@
 
 > Como um pequeno circuito pode filtrar, amplificar ou distorcer o sinal do instrumento?
 
-<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A05; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você encontra uma regulagem de drive que deixa a guitarra mais áspera, com as notas parecendo durar mais. Só que o volume ficou alto. Ao baixar a saída do pedal, o som diminui sem perder aquele caráter.
 
-O pedal já mudou a forma do sinal antes de você reduzir o resultado. O controle de saída recebe o resultado dessa transformação.
+É a mesma guitarra, tocada com a mesma força, mas o circuito mudou a maneira como os picos e a sustentação chegam à saída. Baixar o último controle deixa você ouvir essa transformação mais baixo; não desfaz o que aconteceu dentro do drive.
 
 ## Por dentro de um drive
 
@@ -31,7 +31,7 @@ flowchart TD
 
 **Esquema conceitual:** o sinal entra, é recebido pelo circuito, passa pelas funções do efeito e segue para a saída. A fonte fornece energia; não é mais um trecho pelo qual a nota precisa passar. Um pedal real pode combinar ou distribuir essas funções de outra maneira.
 
-O timbre de um drive também depende dos **filtros**, circuitos que alteram a intensidade de certas frequências em relação às outras. Um passa-altas reduz a parte mais grave; um passa-baixas reduz a parte mais aguda. Os nomes indicam o lado que passa melhor, não o que é retirado. [R3](#r3)
+O botão de tonalidade permite perceber outro trabalho do circuito: algumas partes do som ganham destaque enquanto outras recuam. Os **filtros** fazem mudanças desse tipo. Num passa-altas, os graves são reduzidos em relação às frequências mais altas; num passa-baixas, acontece o contrário. O nome conta qual lado passa melhor. [R3](#r3)
 
 Se o filtro reduz graves antes da distorção, o estágio que distorce já recebe menos graves. Se vem depois, recebe o resultado inteiro, incluindo as frequências criadas pela distorção. Essa diferença explica por que não basta dizer que dois pedais têm um controle de tonalidade: importa onde e como ele atua.
 
@@ -47,7 +47,7 @@ Também é preciso separar bypass de compatibilidade. Um pedal aceitar a guitarr
 
 ## A bateria não fornece o sinal da guitarra
 
-A energia da fonte ou da bateria permite que os circuitos ativos trabalhem. O sinal que eles recebem é outra coisa: é a variação elétrica que veio do instrumento. Essa distinção ajuda a ler o desenho e também a escolher a alimentação correta.
+Desconectar a bateria pode fazer o drive parar, embora a guitarra continue produzindo sinal. A bateria fornece energia para o circuito trabalhar; a guitarra fornece a variação que será transformada. No desenho, a alimentação chega ao efeito por esse motivo: não é uma estação por onde a nota passa.
 
 Na fonte, a tensão, a polaridade e o tipo de alimentação precisam corresponder ao que o pedal pede. A polaridade indica como os terminais positivo e negativo se ligam ao conector. Uma fonte que encaixa fisicamente ainda pode estar errada e danificar o aparelho. [R5](#r5)
 
@@ -57,9 +57,9 @@ Saídas isoladas podem ajudar quando certas ligações entre aparelhos introduze
 
 ## Para quem quer ir mais fundo
 
-Os componentes não têm um único papel fixo. Resistores e capacitores podem formar filtros; transistores e amplificadores operacionais podem participar da amplificação; diodos e outros dispositivos podem participar da limitação do sinal. O comportamento depende das ligações, dos valores, da alimentação e da entrada recebida. Saber o nome de uma peça não basta para prever todo o timbre. [R3](#r3) [R4](#r4)
+Abrir uma lista de componentes ainda não é ouvir o pedal. Um capacitor pode participar de um filtro; transistores ou amplificadores operacionais podem ajudar a aumentar o sinal; diodos podem participar de seu recorte. Mas o resultado nasce de como essas peças trabalham juntas, com determinados valores e alimentação. Dizer apenas “tem este diodo” é como identificar um ingrediente sem conhecer a receita: há informação ali, mas ela não descreve o prato inteiro. [R3](#r3) [R4](#r4)
 
-Um delay analógico oferece outra distinção útil. Numa linha **BBD**, de *bucket brigade device*, pequenas quantidades de carga elétrica passam de um estágio ao seguinte. Cada estágio retém uma informação de amplitude até a transferência seguinte. O circuito faz essas transferências num ritmo comandado por um relógio, ou *clock*, criando atraso. A informação ainda está em grandezas elétricas analógicas, não em valores numéricos digitais. [R1](#r1)
+O nome de uma tecnologia de delay analógico guarda uma comparação bastante concreta: **BBD**, de *bucket brigade device*, lembra uma fila de pessoas passando baldes de mão em mão. No circuito, estágios passam adiante pequenas quantidades de carga elétrica, guardando a informação de amplitude até a transferência seguinte. O ritmo dessas passagens é comandado por um relógio, ou *clock*, e a travessia cria atraso. A comparação ajuda a visualizar as etapas; o que circula no circuito é carga elétrica, não uma série de números digitais. [R1](#r1)
 
 Logo, ter clock não é suficiente para classificar o áudio como digital. Nem ter presets: há delay com caminho BBD analógico e controle por CPU, um processador que comanda o funcionamento. O controle pode usar números sem que o sinal musical atravesse uma conversão analógico-digital. [R6](#r6)
 

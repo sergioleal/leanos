@@ -361,3 +361,9 @@ As candidatas anteriores não obrigam narrativas. A nova exigência do usuário 
 | [BTS-027](behind-the-sound/season-03/BTS-027/article.md) | Alinhar duas gravações na tela. | Aproxima a busca de deslocamento; a correlação compara valores, não entende a frase musical. |
 | [BTS-028](behind-the-sound/season-03/BTS-028/article.md) | Base com ataques regulares ou atrasados. | Faz perceber a diferença entre média e regularidade; não equipara jitter de software a jitter de conversão. |
 | [BTS-029](behind-the-sound/season-03/BTS-029/article.md) | Próximo compasso precisa estar escrito antes de tocar. | Mostra prazo, sem modelar tamanho dos buffers ou garantir a forma audível da falha. |
+
+## Revisão autoral do acervo — 2026-12-08
+
+O [registro por artigo](WRITING_REVIEW.md) documenta a leitura dos 43 textos. Comparações novas ou desenvolvidas incluem marcas de régua para precisão, balanço para ressonância, controle remoto para mixer local, ficha estruturada para UAC, envelope para tunelamento e campo de formulário para espaço de transmissão. Situações do próprio áudio continuam preferíveis quando já explicam o mecanismo.
+
+Esses usos não transformam todas as 34 candidatas históricas em obrigatórias ou aprovadas. As comparações foram integradas à prosa, preservando condições relevantes sem acrescentar avisos sobre limites óbvios a cada parágrafo. A revisão não mede aprendizagem nem substitui teste com leitores.

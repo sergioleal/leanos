@@ -2,7 +2,8 @@
 
 > Aumentar a taxa de amostragem faz o som chegar antes ou apenas dá mais trabalho ao computador?
 
-<!-- BTS-025; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-025; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Um grupo de 128 quadros a 48 kHz cobre aproximadamente 2,67 ms de áudio. A 96 kHz, os mesmos 128 quadros cobrem 1,33 ms. Essa redução é real na conta: a saída consome o mesmo número de quadros em metade do tempo.
 

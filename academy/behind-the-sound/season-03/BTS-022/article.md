@@ -2,7 +2,8 @@
 
 > O que uma espera pelo próximo ônibus ajuda a entender sobre os microquadros USB?
 
-<!-- BTS-022; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-022; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você chega a um ponto logo depois da partida e precisa esperar o próximo ônibus. Chegar alguns segundos antes teria mudado bastante a espera, mesmo que o veículo andasse na mesma velocidade. Essa é a parte da comparação que interessa ao áudio: a rapidez da transferência e o momento em que ela pode acontecer são perguntas diferentes.
 
@@ -38,7 +39,7 @@ Se um grupo não entra numa oportunidade, esperar outra não significa necessari
 
 ## Para quem quer ir mais fundo
 
-No modelo do horário, seja T o intervalo entre oportunidades e t o instante em que o grupo fica pronto após a oportunidade anterior. Se a próxima estiver disponível e nenhuma regra exigir preparação adicional, a espera é `T - t`, para t entre zero e T. É uma relação de fase de chegada, não uma fórmula para a latência completa.
+A conta é a mesma de olhar o horário: quanto falta para a próxima oportunidade? Se T é o intervalo entre serviços e t é o tempo que passou desde o anterior até o grupo ficar pronto, falta `T - t`, para t entre zero e T. Isso supõe que ele poderá usar a próxima oportunidade e não precisa de preparação adicional. A conta cobre a espera desse modelo, não toda a nota até os fones.
 
 Um endpoint High-Speed com bInterval igual a um tem período de serviço de um microquadro; os valores seguintes seguem potências de dois, segundo as regras desse tipo de endpoint. Isso já impede transformar 125 µs numa constante universal para toda a comunicação USB. [R1](#r1)
 

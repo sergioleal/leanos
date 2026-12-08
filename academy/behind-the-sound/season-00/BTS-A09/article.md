@@ -2,8 +2,8 @@
 
 > Como levar voz, instrumento ou amplificador à mesa sem confundir captura com adaptação elétrica?
 
-<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A09; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Na passagem de som, o técnico coloca um microfone diante da caixa de guitarra e liga o baixo a uma DI. Os dois sinais podem chegar à mesa por conectores XLR. Mas o que aconteceu antes desses conectores é bem diferente: o microfone ouviu um alto-falante no ambiente; a DI recebeu diretamente um sinal elétrico.
 
@@ -13,7 +13,7 @@ Diante da caixa, o microfone capta um som que já passou pelo amplificador, pelo
 
 Isso também vale para voz. O microfone recebe o som que chega ao seu diafragma, a membrana que responde às variações de pressão. Junto da voz, podem chegar bateria, reflexões da sala e caixas de retorno. Apontar o microfone ajuda a mudar a proporção entre essas fontes; não permite selecionar perfeitamente uma delas e apagar todas as outras.
 
-Um padrão **cardioide**, por exemplo, recebe mais som de certas direções e menos de outras. A resposta muda com a frequência. É uma característica útil para posicionar a captação, sem transformar a região traseira num lugar onde som algum entra. [R1](#r1)
+Um microfone **cardioide**, por exemplo, favorece algumas direções e reduz outras. Pense na posição como uma escolha sobre o que fica mais presente na mistura, não como um recorte que apaga o resto da sala. A região traseira costuma receber menos, mas não é surda; a resposta também muda com a frequência. [R1](#r1)
 
 ## A DI recebe eletricidade
 
@@ -40,9 +40,9 @@ Também é possível captar o baixo pela DI e microfonar a caixa ao mesmo tempo.
 
 ## Por que uma ligação balanceada pode ser mais silenciosa?
 
-Num palco, cabos passam perto de outros cabos e equipamentos. Interferências podem se somar ao sinal durante a ligação. Uma conexão balanceada usa dois condutores de sinal e uma entrada que responde à diferença entre eles. Se uma interferência aparecer de maneira igual nos dois, ela pode ser rejeitada nessa diferença. [R3](#r3)
+Num palco, o cabo divide espaço com alimentação, luzes e outros equipamentos. Uma ligação balanceada tenta aproveitar uma coisa: se uma perturbação aparecer igual nos dois condutores, comparar a diferença entre eles pode deixar essa parte comum de fora. Pense em dois valores que sobem pela mesma quantidade: a diferença entre eles continua igual. A entrada usa uma comparação elétrica desse tipo para recuperar o sinal e rejeitar parte da interferência. [R3](#r3)
 
-Isso não acontece apenas por ter dois fios. As impedâncias dos dois caminhos em relação à referência precisam ser equivalentes: essa simetria elétrica faz parte do balanceamento. A entrada também precisa receber adequadamente a diferença. A rejeição é uma propriedade do conjunto, não uma promessa do formato do plugue.
+Para essa estratégia funcionar bem, os dois caminhos precisam oferecer condições elétricas equivalentes em relação à referência. Essa simetria é parte do balanceamento. Se a interferência entrar de maneira diferente em cada lado, sobra mais dela na comparação. Por isso, o resultado depende da saída, do cabo e da entrada trabalhando juntos — o formato do plugue não faz esse trabalho sozinho.
 
 Algumas saídas enviam o áudio com polaridades opostas pelos dois condutores. Outras equilibram as impedâncias, mas só enviam áudio por um deles. Ambas podem fazer parte de ligações balanceadas. Portanto, a explicação “um sinal normal e outro invertido” é um exemplo de funcionamento, não a definição completa. [R3](#r3)
 
@@ -56,9 +56,9 @@ Uma DI passiva pode usar transformador; uma ativa usa eletrônica alimentada. Pa
 
 Muitos condensadores e algumas DIs ativas usam **phantom power**: alimentação enviada pela conexão de áudio apropriada, pelos condutores de sinal em relação à referência. Ela precisa ser compatível com o dispositivo. Não é intercambiável com a alimentação de um pedal nem com o *bias*, outro tipo de alimentação usado por certos microfones, como alguns de lapela. [R5](#r5)
 
-Para ver a rejeição de interferência numa conta ideal, suponha uma entrada com `s + n` e outra com `−s + n`. A letra `s` representa o sinal e `n`, a mesma interferência nas duas. Ao subtrair, obtemos `2s`: o sinal permanece, mas as duas parcelas iguais de interferência se anulam.
+A conta ideal permite acompanhar o que desaparece. Suponha uma saída que envie o sinal com polaridades opostas: numa entrada chega `s + n`; na outra, `−s + n`. A letra `s` é o sinal desejado, e `n` é a mesma interferência. Ao calcular a diferença, o primeiro n encontra um n igual sendo subtraído e se anula. As duas contribuições de sinal, por sua vez, se reforçam: o resultado é `2s`.
 
-Na prática, elas podem chegar diferentes, e o circuito não subtrai de modo perfeito. A capacidade de rejeitar o que é comum às duas entradas é a **CMRR**, ou rejeição de modo comum. Uma especificação só pode ser comparada conhecendo frequência, impedâncias e condições de teste. A conta explica o princípio; não prevê a rejeição de um cabo qualquer. [R4](#r4)
+Na prática, a igualdade não é perfeita. A interferência pode chegar diferente, e o circuito tem seus próprios limites. A **CMRR**, ou rejeição de modo comum, descreve a capacidade de reduzir essa parte compartilhada. Para comparar seus valores, precisamos das condições de teste — frequência e impedâncias incluídas. O princípio ajuda a entender por que a ligação funciona; o número de um teste não se transfere automaticamente a qualquer cabo no palco. [R4](#r4)
 
 ## Próximos conteúdos
 

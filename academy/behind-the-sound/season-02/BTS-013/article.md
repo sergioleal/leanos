@@ -2,14 +2,14 @@
 
 > O que muda no caminho do áudio quando uma interface usa Thunderbolt?
 
-<!-- BTS-013; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-013; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
-Duas interfaces podem ter conectores com o mesmo formato USB-C, mas conversar com o computador por caminhos diferentes. Uma usa áudio USB. Outra pode expor um dispositivo PCI Express através de uma conexão Thunderbolt. O encaixe parecido não descreve o que acontece depois dele.
+Você olha o painel de duas interfaces e encontra o mesmo formato de plugue USB-C. Parece que o computador vai conversar com as duas da mesma maneira. Mas uma pode usar áudio USB e outra levar uma comunicação PCI Express por Thunderbolt. O encaixe é só o começo do caminho; o que viaja por ele pode ser diferente.
 
 ## Um transporte pode levar outro protocolo
 
-Thunderbolt permite transportar diferentes tipos de comunicação pela ligação externa. Entre eles está o **PCI Express**, ou PCIe, uma interconexão usada dentro do computador e em dispositivos externos compatíveis. Os controladores encapsulam essa comunicação para atravessar a ligação e a apresentam ao destino. Esse transporte de um protocolo dentro de outro é chamado de **tunelamento**. [R1](#r1)
+Thunderbolt pode levar diferentes tipos de comunicação pela ligação externa. Um deles é o **PCI Express**, ou PCIe, também usado para conectar componentes dentro do computador. Pense numa mensagem que ganha um envelope para atravessar outro sistema de entrega: os controladores preparam a comunicação PCIe para a travessia e a apresentam do outro lado. Levar um protocolo dentro de outro dessa forma é o **tunelamento**. [R1](#r1)
 
 Num caminho de áudio baseado em PCIe através de Thunderbolt, o controlador da interface pode participar de transferências entre dispositivo e memória por **DMA**, acesso direto à memória. O driver prepara e administra os recursos da operação; a CPU não precisa copiar individualmente cada amostra para que o dispositivo transfira dados. Isso não elimina o trabalho da CPU, do driver ou dos controladores. [R2](#r2)
 
@@ -28,7 +28,7 @@ flowchart TD
 
 ## DMA não significa ausência de organização
 
-Antes de uma transferência, os dados precisam ter um lugar definido e acessível aos participantes. O driver estabelece os buffers e as informações necessárias à movimentação. Depois, o programa precisa saber quais dados estão disponíveis e quando pode utilizá-los.
+“Direto à memória” ainda exige preparar o encontro. O driver reserva e organiza os buffers e informa o necessário ao dispositivo. Depois de os dados chegarem, o programa precisa saber qual trecho está pronto para usar. Evitar que a CPU copie cada valor não elimina esse trabalho de combinar quem escreve, quem lê e em que momento.
 
 Esse trabalho também exige coordenação com a memória e com o sistema. A documentação de DMA distingue os endereços e as regras usados pelo dispositivo dos que a CPU utiliza. A palavra “direto” não quer dizer que um aplicativo abre qualquer posição da memória sem controle. [R2](#r2)
 
@@ -52,7 +52,7 @@ Por isso, a taxa nominal da ligação e o nome Thunderbolt não informam sozinho
 
 Na arquitetura com tunelamento PCIe, as transações atravessam controladores e uma ligação externa antes de alcançar o dispositivo. Isso preserva uma forma de acesso a recursos PCIe, não torna o cabo eletricamente igual a uma placa encaixada diretamente na placa-mãe. Há organização de tráfego e limites compartilhados com outras funções do caminho. [R1](#r1)
 
-O sistema também pode usar uma **IOMMU**, que participa da tradução e do controle dos acessos de dispositivos à memória. Essa é uma das razões para não descrever DMA como um desvio irrestrito do sistema operacional. [R4](#r4)
+Os endereços também precisam ser interpretados pelo sistema. Uma **IOMMU** pode traduzir e controlar os acessos que o dispositivo faz à memória. Assim, chegar “direto” aos dados não significa escolher qualquer lugar sem organização: há caminhos e permissões definidos para a operação. [R4](#r4)
 
 As gerações mudam capacidades, mas uma comparação de áudio ainda precisa localizar captura, transferência e reprodução. [BTS-014](../BTS-014/article.md) abre a parte PCIe desse percurso; [BTS-018](../BTS-018/article.md) coloca os transportes lado a lado sem transformar banda máxima em tempo medido.
 

@@ -2,16 +2,16 @@
 
 > Como valores tomados em instantes separados podem representar um som contínuo?
 
-<!-- BTS-006; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-006; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Quando você aproxima muito a forma de onda na DAW, aparecem pontos separados. Entre dois pontos, o desenho pode mostrar uma linha reta, uma curva ou degraus, conforme o programa. É tentador imaginar que o som real perdeu tudo o que havia ali no meio.
 
-Mas um desenho dos valores não conta, sozinho, como um sinal pode ser reconstruído. A questão decisiva é quais sinais aqueles valores conseguem distinguir.
+O desenho convida a pensar num jogo de ligar pontos. Só que a reconstrução tem uma informação que esse jogo costuma deixar de fora: quais tipos de curva podem existir naquele sinal. Ao limitar as frequências antes de guardar as amostras, tornamos possível distinguir uma curva que, sem essa condição, seria ambígua.
 
 ## Mais de uma curva pode passar pelos mesmos pontos
 
-Se você souber apenas alguns valores isolados, pode desenhar muitas curvas que passam por eles. Algumas sobem devagar; outras fazem várias oscilações entre uma observação e outra. Sem outra condição, não há como saber qual era a original.
+Marque alguns pontos num papel. Dá para passar uma curva suave por eles e também desenhar outra que faça várias voltas entre os mesmos pontos. Os valores marcados continuam iguais. Se alguém lhe entregar só essas marcas, falta uma regra para descobrir qual curva estava lá antes.
 
 Na amostragem de áudio, acrescentamos uma condição importante: limitamos a faixa de frequências do sinal que será representado. Excluídas as oscilações rápidas demais, e com amostras ideais tomadas suficientemente depressa, a sequência permite determinar o sinal contínuo dessa faixa. É essa relação que sustenta o teorema da amostragem. [R1](#r1)
 
@@ -21,7 +21,7 @@ Uma senoide de 1 kHz é um exemplo simples de oscilação regular. Em 48 kHz, h�
 
 ## Quando uma frequência se faz passar por outra
 
-Suponha que uma oscilação de 30 kHz chegue sem filtragem adequada a um amostrador ideal de 48 kHz. Ela ultrapassa os 24 kHz desse limite. Os valores obtidos podem coincidir com os de uma oscilação de 18 kHz, com a fase apropriada. O sistema já não distingue as duas a partir daquelas amostras. É o **aliasing**. [R2](#r2)
+Em certas filmagens, uma roda parece girar devagar ou para trás porque os quadros capturam posições que também combinam com outro movimento. No áudio, uma confusão de amostragem pode fazer uma frequência se passar por outra. Num exemplo ideal, 30 kHz chegando sem filtragem adequada a um amostrador de 48 kHz podem produzir os mesmos valores que 18 kHz, com a fase apropriada. Só olhando essas amostras, já não sabemos qual das duas estava na entrada. Esse é o **aliasing**. [R2](#r2)
 
 O problema não é apenas perder um agudo que estava além da faixa desejada. Ele pode reaparecer dentro da faixa como outra frequência. Depois da amostragem, retirar 18 kHz também retiraria um eventual conteúdo legítimo naquela região: os dados não trazem uma etiqueta dizendo qual origem era a correta.
 
@@ -44,7 +44,7 @@ flowchart TD
 
 **Esquema conceitual:** os caminhos comparam uma representação preparada e uma hipótese de falha. Os números ilustram a ambiguidade de um amostrador ideal; não são uma medição de interface nem afirmam que um ADC real deixe passar esse sinal.
 
-O **filtro antialias** reduz as frequências que causariam essa confusão antes da amostragem relevante. Seu papel não é decorar uma ficha técnica: é ajudar a cumprir a condição necessária para distinguir o sinal que queremos guardar. Em conversores reais, essa tarefa pode envolver taxas internas e vários filtros, como explicado em [BTS-005](../BTS-005/article.md).
+O **filtro antialias** entra antes que a confusão seja registrada: reduz as frequências que não cabem naquela representação. Depois que origens diferentes viraram os mesmos valores, fica tarde para separá-las só pela sequência. Em conversores reais, esse trabalho pode ser dividido entre taxas internas e vários filtros, como explicado em [BTS-005](../BTS-005/article.md).
 
 ## O ataque não precisa esperar o próximo ponto do desenho
 
@@ -58,7 +58,7 @@ A imagem aproximada da DAW pode ajudar a editar, mas é preciso saber como ela f
 
 O exemplo do alias pode ser calculado por `48 − 30 = 18 kHz`, a frequência equivalente na primeira faixa de Nyquist. Para essa comparação, a fase também deve ser considerada. Usando cossenos ideais, as sequências `cos(2π × 30000 × n/48000)` e `cos(2π × 18000 × n/48000)` coincidem para n inteiro, que conta as amostras. A identidade mostra a ambiguidade sem precisar fazer um experimento.
 
-No caso limite de exatamente duas amostras por ciclo, uma senoide pode ser observada sempre nas passagens por zero, dependendo da fase. É uma razão para não tratar a igualdade `fs = 2B` como margem prática suficiente para qualquer sinal. Nessa expressão, fs é a taxa de amostragem e B é a frequência máxima da faixa considerada. Aqui usamos a condição estrita para a faixa de áudio considerada.
+Há uma armadilha no limite de exatamente duas amostras por ciclo. Dependendo do alinhamento, você pode observar uma senoide sempre onde ela cruza o zero: as marcas não revelam sua amplitude. Por isso usamos uma taxa maior que o dobro do limite da faixa, em vez de tratar `fs = 2B` como margem prática para qualquer sinal. fs é a taxa de amostragem; B, a maior frequência da faixa considerada.
 
 O teorema ideal supõe valores exatos e um sinal limitado em banda. Um sistema real acrescenta quantização, ruído, filtros não ideais e erros de tempo. Essas limitações não tornam o teorema falso; mostram quais condições a engenharia precisa aproximar. A precisão dos valores será o assunto de [BTS-008](../BTS-008/article.md).
 

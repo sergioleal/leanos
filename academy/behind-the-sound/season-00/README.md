@@ -1,6 +1,6 @@
 # Temporada 0 — Antes do digital: o mundo do músico analógico
 
-**Atualização:** 2026-12-08. Nova revisão de compreensão nos 12 artigos: BTS-A01 v0.6 e demais v0.4. As explicações foram desenvolvidas após a rejeição da redação anterior; reduzir palavras e títulos não foi usado como critério de clareza. Publicação direta já autorizada; publicadas em produção em 2026-12-08.
+**Atualização:** 2026-12-08. Revisão autoral dos 12 artigos: A01 v0.7 e A02–A12 v0.5. Publicação direta autorizada; republicação ainda sem registro. As versões publicadas anteriores são preservadas nas fichas.
 
 ## Percurso de leitura e arquivos de entrega
 
@@ -8,18 +8,18 @@ A temporada parte do instrumento, dos pedais e do amplificador, desenvolve a bas
 
 | ID | Texto público | Versão local | Documento operacional |
 | --- | --- | --- | --- |
-| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](BTS-A01/article.md) | 0.6 | [Ficha](BTS-A01/publication.md) |
-| BTS-A02 | [O que é o som e como ele vira um sinal elétrico?](BTS-A02/article.md) | 0.4 | [Ficha](BTS-A02/publication.md) |
-| BTS-A03 | [O que realmente viaja pelo cabo do instrumento?](BTS-A03/article.md) | 0.4 | [Ficha](BTS-A03/publication.md) |
-| BTS-A04 | [Ganho, volume e níveis de sinal](BTS-A04/article.md) | 0.4 | [Ficha](BTS-A04/publication.md) |
-| BTS-A05 | [O que acontece dentro de um pedal analógico?](BTS-A05/article.md) | 0.4 | [Ficha](BTS-A05/publication.md) |
-| BTS-A06 | [Por que a ordem dos pedais muda o som?](BTS-A06/article.md) | 0.4 | [Ficha](BTS-A06/publication.md) |
-| BTS-A07 | [Como funciona um amplificador de guitarra ou baixo?](BTS-A07/article.md) | 0.4 | [Ficha](BTS-A07/publication.md) |
-| BTS-A08 | [O que a caixa e o alto-falante fazem com o timbre?](BTS-A08/article.md) | 0.4 | [Ficha](BTS-A08/publication.md) |
-| BTS-A09 | [Microfones, DI e conexões balanceadas](BTS-A09/article.md) | 0.4 | [Ficha](BTS-A09/publication.md) |
-| BTS-A10 | [De onde vêm o ruído, o hum e a microfonia?](BTS-A10/article.md) | 0.4 | [Ficha](BTS-A10/publication.md) |
-| BTS-A11 | [O áudio analógico tem latência?](BTS-A11/article.md) | 0.4 | [Ficha](BTS-A11/publication.md) |
-| BTS-A12 | [Do pedalboard analógico ao rig digital](BTS-A12/article.md) | 0.4 | [Ficha](BTS-A12/publication.md) |
+| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](BTS-A01/article.md) | 0.7 | [Ficha](BTS-A01/publication.md) |
+| BTS-A02 | [O que é o som e como ele vira um sinal elétrico?](BTS-A02/article.md) | 0.5 | [Ficha](BTS-A02/publication.md) |
+| BTS-A03 | [O que realmente viaja pelo cabo do instrumento?](BTS-A03/article.md) | 0.5 | [Ficha](BTS-A03/publication.md) |
+| BTS-A04 | [Ganho, volume e níveis de sinal](BTS-A04/article.md) | 0.5 | [Ficha](BTS-A04/publication.md) |
+| BTS-A05 | [O que acontece dentro de um pedal analógico?](BTS-A05/article.md) | 0.5 | [Ficha](BTS-A05/publication.md) |
+| BTS-A06 | [Por que a ordem dos pedais muda o som?](BTS-A06/article.md) | 0.5 | [Ficha](BTS-A06/publication.md) |
+| BTS-A07 | [Como funciona um amplificador de guitarra ou baixo?](BTS-A07/article.md) | 0.5 | [Ficha](BTS-A07/publication.md) |
+| BTS-A08 | [O que a caixa e o alto-falante fazem com o timbre?](BTS-A08/article.md) | 0.5 | [Ficha](BTS-A08/publication.md) |
+| BTS-A09 | [Microfones, DI e conexões balanceadas](BTS-A09/article.md) | 0.5 | [Ficha](BTS-A09/publication.md) |
+| BTS-A10 | [De onde vêm o ruído, o hum e a microfonia?](BTS-A10/article.md) | 0.5 | [Ficha](BTS-A10/publication.md) |
+| BTS-A11 | [O áudio analógico tem latência?](BTS-A11/article.md) | 0.5 | [Ficha](BTS-A11/publication.md) |
+| BTS-A12 | [Do pedalboard analógico ao rig digital](BTS-A12/article.md) | 0.5 | [Ficha](BTS-A12/publication.md) |
 
 ## Como usar a entrega
 

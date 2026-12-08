@@ -2,10 +2,10 @@
 
 > Como comparar transportes que ocupam lugares diferentes no caminho do áudio?
 
-<!-- BTS-018; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-018; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
-Uma interface pode ter USB no painel, I²S entre o ADC e o controlador e outro barramento no computador. Esses nomes podem descrever trechos do mesmo percurso. Colocá-los numa lista do “mais rápido” ao “mais lento” antes de definir o caminho mistura perguntas diferentes.
+Você encontra USB, Thunderbolt, PCIe e I²S numa discussão sobre a interface “mais rápida”. Só que esses nomes podem ocupar lugares diferentes da mesma gravação. Uma interface pode usar I²S entre seus chips e USB para chegar ao computador. É como pré e potência num amplificador: entender a função de cada um vem antes de tratá-los como alternativas que se substituem.
 
 A comparação útil começa com uma execução concreta: quantos canais precisam ser capturados, onde serão processados e por qual saída você vai se ouvir?
 
@@ -53,7 +53,7 @@ Da mesma forma, uma arquitetura com caminho de transporte diferente pode reduzir
 
 ## O que uma comparação pode concluir
 
-Uma observação útil tem condições: neste equipamento, com este computador, taxa, percurso, driver e carga, a ida e volta teve determinado comportamento. Essa frase permite interpretar um resultado sem prometer que toda interface da mesma família responderá igual.
+Uma comparação começa a ficar útil quando você consegue recontá-la: usamos estas entradas e saídas, com o mesmo projeto, taxa, driver e carga; nesse caminho, um conjunto respondeu assim e o outro, de outra maneira. A conclusão acompanha o que foi observado. Para estendê-la a toda uma família de interfaces, seria preciso evidência além daqueles dois casos.
 
 Também é necessário distinguir desempenho médio e estabilidade. Uma sessão pode ter um tempo nominal pequeno e interrupções sob a carga real. Outra pode precisar de mais margem e permanecer contínua. O prazo e sua regularidade importam para tocar, além do menor número que aparece num painel.
 
@@ -70,7 +70,7 @@ Uma comparação pode ser organizada por função, sem atribuir uma pontuação 
 
 Os capítulos [BTS-013](../BTS-013/article.md), [BTS-014](../BTS-014/article.md) e [BTS-015](../BTS-015/article.md) detalham esses percursos. A tabela não torna os quatro níveis substitutos diretos.
 
-O driver pode apresentar um valor estimado de latência, enquanto uma medição física observa um caminho definido. A diferença entre os dois não prova, sozinha, uma parcela de transporte escondida ou um custo do sistema operacional. Sem isolar condições, um residual continua sendo um residual a investigar.
+Se o painel mostra um tempo e o teste físico encontra outro, a diferença merece investigação. Talvez não descrevam as mesmas fronteiras; talvez uma parcela tenha ficado fora da informação reportada. Subtrair os dois números cria uma pergunta sobre esse restante, não uma etiqueta automática dizendo “custo do USB” ou “do sistema operacional”.
 
 ## Próximos conteúdos
 

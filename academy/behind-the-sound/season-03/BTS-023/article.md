@@ -2,7 +2,8 @@
 
 > Por que diminuir o buffer da DAW nem sempre diminui a resposta na mesma proporção?
 
-<!-- BTS-023; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-023; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você reduz o buffer pela metade. O número fica bonito no painel, mas o som não parece chegar duas vezes mais cedo. Pode não haver defeito algum: aquela opção controla uma parte de um caminho que começa antes do programa e termina depois dele.
 
@@ -45,7 +46,7 @@ Isso não acontece com todo efeito. Um ganho simples pode usar o valor atual; ou
 
 ## Para quem quer ir mais fundo
 
-Separar parcelas exige uma definição operacional: onde o dado é observado, o que já está incluído e se há sobreposição no tempo. Dois grupos podem estar sendo processados em etapas diferentes ao mesmo tempo. O tempo de executar uma conta não deve ser acrescentado automaticamente a um período que já reservava essa execução.
+Enquanto um grupo está saindo, outro pode estar sendo preparado. As etapas cooperam no tempo; elas não precisam esperar a música inteira passar por uma para começar a seguinte. Para calcular a demora de um grupo, observe os pontos por onde ele passa e o que já está incluído em cada tempo. Se uma execução cabe num intervalo que você já contou, somá-la de novo inventa uma espera.
 
 Uma cadeia de software também pode informar ao host o atraso adicional introduzido pelo efeito. A API AudioProcessor do JUCE prevê essa declaração em amostras. [R4](#r4) Informar o atraso permite organizar alinhamento; não faz a nota ao vivo atravessar o efeito antes da hora.
 

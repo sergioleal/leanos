@@ -17,7 +17,7 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão editorial e técnica concluída; pronto para publicação direta. |
+| Estado editorial | v0.1 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: gerar a próxima temporada, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | Ainda sem registro para este artigo. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Usa regularidade musical para explicar variação temporal. Desenvolve média, percentis, máximos e falhas com uma coleção hipotética de cem tempos.
+A base regular e os cem tempos sustentam média e exceção; retirado o fecho que repetia a lição. Método de percentil e distinção de clock foram mantidos.
+
 
 ## Dependências e recursos
 
@@ -45,3 +46,13 @@ O conversor existente é verificado em memória com destinos das quatro temporad
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa, diagrama e revisão de compreensão e naturalidade. Publicação direta autorizada; deploy ainda sem registro. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+A base regular e os cem tempos sustentam média e exceção; retirado o fecho que repetia a lição. Método de percentil e distinção de clock foram mantidos.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.1 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Versão ainda anterior à primeira publicação; sem novo deploy registrado. |

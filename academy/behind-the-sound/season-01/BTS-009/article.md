@@ -2,12 +2,12 @@
 
 > Por que dois aparelhos ajustados para 48 kHz ainda podem precisar de sincronização?
 
-<!-- BTS-009; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-009; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você acrescenta um expansor digital à interface, seleciona 48 kHz nos dois e, mesmo assim, aparecem estalos. Os dois painéis mostram o mesmo número, mas isso não garante que os aparelhos estejam contando o tempo pela mesma referência.
 
-A taxa escolhida é uma intenção de funcionamento. O relógio físico é que faz os instantes acontecerem.
+Dois relógios de parede podem ser acertados para a mesma hora e começar a se afastar depois. O painel diz o que você escolheu; os osciladores físicos precisam manter esse ritmo de verdade. No áudio, mesmo uma diferença pequena acaba acumulando amostras a mais de um lado.
 
 ## Duas contagens quase iguais acabam se afastando
 
@@ -33,7 +33,7 @@ flowchart TD
 
 Conexões como ADAT e S/PDIF podem transportar áudio digital com informação que permite recuperar a referência de tempo. O receptor pode seguir essa referência, desde que a configuração e o formato sejam compatíveis.
 
-Uma conexão dedicada de **word clock** transmite referência de sincronização, não as amostras de áudio. Ligar apenas esse caminho não faz o som chegar à DAW. Também não basta usar um conector parecido: cabos, distribuição e terminação devem seguir os requisitos do equipamento. [R1](#r1)
+O **word clock** leva uma referência de sincronização por uma conexão dedicada. É como combinar o ritmo de trabalho sem carregar o material: as amostras ainda precisam de seu próprio caminho até a DAW. Para essa referência funcionar, cabo, distribuição e terminação devem seguir o projeto do equipamento. [R1](#r1)
 
 O indicador de sincronização ajuda a verificar se o receptor acompanha a referência esperada. Um estalo, porém, não prova sozinho erro de clock. Falhas de cabo, perda de dados ou prazos de processamento também podem interromper o áudio. A configuração oferece uma hipótese que deve ser conferida, não um diagnóstico automático.
 
@@ -59,7 +59,7 @@ A diferença hipotética de uma amostra por segundo em 48.000 corresponde a apro
 
 Algumas arquiteturas aceitam fontes independentes usando conversão assíncrona de taxa. Elas recalculam uma sequência para acompanhar outro domínio de tempo, em vez de exigir que as duas fontes tenham osciladores fisicamente sincronizados. Essa função precisa existir no percurso; não é consequência automática de escolher o mesmo número no menu. [R4](#r4)
 
-Uma **PLL** é um circuito de controle que compara um oscilador com uma referência e o ajusta para acompanhá-la. Na recuperação de clock, sua resposta ajuda a determinar quais mudanças serão seguidas e quais variações serão atenuadas. O projeto inteiro, e não apenas a presença da sigla, define o resultado. [R3](#r3)
+Acompanhar uma referência pode envolver correções contínuas. Uma **PLL** compara o oscilador local com essa referência e o ajusta para segui-la. A maneira de corrigir importa: o circuito pode acompanhar certas mudanças e atenuar outras variações. Saber que há uma PLL é um começo; seu comportamento depende de como o controle foi projetado. [R3](#r3)
 
 ## Próximos conteúdos
 

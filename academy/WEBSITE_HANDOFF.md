@@ -2,7 +2,7 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/). **Atualização:** 2026-12-08. **Manutenção:** Academy.
 
-**Pacote atual:** Temporada 3 completa, BTS-020 a BTS-031 v0.1, e republicação de BTS-012 em v0.2 após reescrita integral. As Temporadas 0–2 já têm publicação registrada; o deploy deste pacote ainda não está registrado. Há também uma revisão autoral desde o começo solicitada pelo usuário, em continuidade ao trabalho; não a declarar concluída com base apenas neste pacote.
+**Pacote atual:** revisão autoral concluída nos 43 artigos e Temporada 3 completa. Republicar A01 v0.7, A02–A12 v0.5 e BTS-001–BTS-019 v0.2; integrar BTS-020–BTS-031 v0.1. As publicações anteriores permanecem registradas; o deploy destas redações ainda não foi registrado.
 
 **Publicar diretamente em produção após verificações técnicas, sem prévia, etapa de aprovação ou nova confirmação.** A autorização permanente abrange conteúdos novos e revisados. Registrar versão, URL e data somente depois de verificar a publicação real.
 
@@ -13,7 +13,9 @@ A apresentação e a implementação pertencem à equipe do site. Este documento
 | Material | Fonte |
 | --- | --- |
 | Ordem e introdução | [season-03/README.md](behind-the-sound/season-03/README.md) |
-| Todos os caminhos completos | [season-03/PUBLICATION.md](behind-the-sound/season-03/PUBLICATION.md) |
+| Todos os caminhos completos e versões | [PUBLICATION.md](PUBLICATION.md) |
+| Revisão autoral dos 43 artigos | [WRITING_REVIEW.md](WRITING_REVIEW.md) |
+| Manifesto da temporada nova | [season-03/PUBLICATION.md](behind-the-sound/season-03/PUBLICATION.md) |
 | Revisão e verificações | [season-03/REVIEW.md](behind-the-sound/season-03/REVIEW.md) |
 | Textos novos | article.md nas pastas BTS-020 a BTS-031 de season-03 |
 | Metadados e histórico | publication.md em cada pasta |
@@ -22,7 +24,9 @@ A apresentação e a implementação pertencem à equipe do site. Este documento
 
 Sede: `C:\tmp\apps\Raspberry Pi 500\os\academy`.
 
-Manifesto: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-03\PUBLICATION.md`.
+Manifesto consolidado: `C:\tmp\apps\Raspberry Pi 500\os\academy\PUBLICATION.md`.
+
+Registro autoral: `C:\tmp\apps\Raspberry Pi 500\os\academy\WRITING_REVIEW.md`.
 
 Nomes: Inscenity Academy / Behind the Sound. Idioma: português brasileiro. Não atribuir autoria pessoal, aprovação individual ou resultados de testes não registrados.
 
@@ -47,6 +51,8 @@ BTS-031 termina com anúncio da Temporada 4 ainda futura, sem link para artigo i
 
 ## Publicar a redação integral
 
+Os 43 textos passaram pela leitura de corpo e aprofundamento. Substituir as 31 redações anteriores pelas versões do manifesto consolidado, preservando suas URLs e históricos, e publicar os doze novos. Não limitar a atualização a BTS-012 ou à Temporada 3.
+
 O usuário voltou a rejeitar textos com tom de manual. As situações, comparações e pontes entre ideias são parte essencial da explicação: não resumir, regenerar ou substituir por definições curtas. Não impor um molde comum. Publicar os aprofundamentos, perguntas, equações, unidades, condições, legendas e referências integralmente.
 
 São doze diagramas novos, um por artigo, e 38 entradas bibliográficas, com reutilização de documentos. Nas quatro temporadas, 46 diagramas e 167 entradas. A versão nova de BTS-012 mantém um diagrama e quatro referências. Os diagramas são Mermaid TD acíclicos, no subconjunto aceito pelo conversor existente; não representam medições.
@@ -59,9 +65,9 @@ Comentários internos, fichas, manifestos e relatórios não entram no corpo pú
 
 1. Sincronizar a branch preservando alterações existentes.
 2. Integrar season-03, resolver rotas e atualizar a continuidade de BTS-019 junto com as páginas novas.
-3. Conferir os 43 textos, SVG, referências, âncoras e navegação; incluir a substituição integral de BTS-012 v0.2.
+3. Conferir os 43 textos, SVG, referências, âncoras e navegação; substituir integralmente os 31 textos das temporadas anteriores pelas novas versões.
 4. Publicar diretamente em produção, sem prévia ou confirmação adicional.
-5. Verificar o índice, as doze páginas novas e BTS-012 na URL pública; só então registrar versões, URLs e datas nas fichas, manifestos pertinentes, catálogo, roadmap e registro do site.
+5. Verificar os índices e as 43 páginas nas URLs públicas; só então registrar as versões do manifesto, URLs e datas nas fichas, manifestos pertinentes, catálogo, roadmap e registro do site.
 6. Fazer commit e push, mantendo os arquivos locais e a branch sincronizada.
 
 O verificador editorial usa o conversor existente em memória com destinos da quarta temporada. Isso não altera site-build nem equivale a deploy. Preservar tabelas e conferir controles indevidos ao atualizar registros; uma integração anterior introduziu U+0001. Build concluído, commit enviado e página verificada são eventos diferentes.
@@ -70,4 +76,4 @@ O verificador editorial usa o conversor existente em memória com destinos da qu
 
 [Temporada 0](behind-the-sound/season-00/PUBLICATION.md) · [Temporada 1](behind-the-sound/season-01/PUBLICATION.md) · [Temporada 2](behind-the-sound/season-02/PUBLICATION.md).
 
-As versões publicadas estão nesses manifestos e nas fichas. A entrega da Temporada 3 e de BTS-012 v0.2 substitui o pacote anterior para integração, preservando seus registros. A revisão autoral posterior deve atualizar este handoff conforme as versões efetivamente concluídas.
+As versões publicadas estão nesses manifestos e nas fichas. O pacote consolidado dos 43 artigos substitui o pacote parcial da Temporada 3 e de BTS-012, preservando os registros anteriores. A revisão autoral desde o começo foi executada e está documentada por artigo em WRITING_REVIEW.md.

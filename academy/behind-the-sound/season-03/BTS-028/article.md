@@ -2,7 +2,8 @@
 
 > Por que duas configurações com a mesma média podem se comportar de formas tão diferentes?
 
-<!-- BTS-028; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-028; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Imagine receber uma base com o pulso bem firme. Agora imagine outra em que quase tudo está no lugar, mas alguns ataques chegam atrasados. A média dos intervalos pode ser parecida; tocar junto não será a mesma experiência.
 
@@ -49,8 +50,6 @@ Meça repetidamente o mesmo tipo de evento, com as mesmas fronteiras. Uma série
 Anote duração do ensaio, número de observações, carga e condições. Se algumas tentativas falharam e não produziram valor válido, elas precisam aparecer no relato. Excluí-las silenciosamente deixa a configuração parecer mais previsível do que foi.
 
 Mesmo uma sessão longa sem falhas não demonstra um pior caso absoluto. Ela acrescenta evidência sob aquelas condições. Para estabelecer um limite garantido, seria necessário conhecer as regras e os limites do sistema, além do máximo que apareceu num conjunto finito.
-
-Ao avaliar um rig, olhe para o tempo habitual e para aquilo que acontece nas exceções. A música continua enquanto o computador atravessa sua entrega mais lenta; a média não pode tocar as amostras que faltaram.
 
 ## Próximos conteúdos
 

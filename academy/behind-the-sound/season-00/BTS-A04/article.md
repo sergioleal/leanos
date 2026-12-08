@@ -2,18 +2,18 @@
 
 > Por que baixar o volume depois de um estágio distorcido não devolve o sinal limpo?
 
-<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A04; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 O som ganhou a distorção que você queria, mas ficou alto demais para tocar em casa. Você baixa o master do amplificador. O volume diminui; o drive continua.
 
-Não há contradição. O circuito já modificou o sinal antes de ele chegar àquele controle. O master pode diminuir o resultado, mas não voltar no tempo e reconstruir o sinal limpo. A posição de cada controle no caminho explica por que *gain* e *volume* podem fazer coisas tão diferentes. [R1](#r1)
+Se uma gravação veio estourada, baixar o volume da reprodução não a torna limpa. Aqui acontece algo parecido: quando chega ao master, o sinal pode já ter sido transformado pelo drive. O controle diminui o que recebeu. Para entender por que *gain* e *volume* podem fazer coisas tão diferentes, precisamos encontrar cada um no caminho. [R1](#r1)
 
 ## Aumentar até onde?
 
 Um estágio de amplificação pode receber um sinal pequeno e entregar uma versão maior dele. A relação entre o que saiu e o que entrou é o **ganho**. Se a tensão passou de 0,1 V para 1 V, houve ganho de tensão de dez vezes.
 
-Esse aumento tem limites. A eletrônica usa uma alimentação e não consegue produzir uma saída arbitrariamente grande. Se você pede mais do que o estágio consegue entregar, a saída deixa de acompanhar a entrada de maneira proporcional. Os picos podem ser recortados: é o **clipping**, uma forma de distorção. [R3](#r3)
+Só que esse aumento encontra um teto. Enquanto há folga, uma entrada maior pode produzir uma saída maior na mesma proporção. Perto do limite do circuito, a entrada continua crescendo e a saída já não consegue acompanhá-la: o topo da variação se achata ou é alterado de outra forma. Chamamos esse recorte dos picos de **clipping**. Ele muda o sinal, em vez de apenas fazê-lo soar mais alto. [R3](#r3)
 
 Num pedal de drive, esse comportamento pode fazer parte do timbre desejado. Na entrada de um equipamento que você queria manter limpo, pode ser uma surpresa desagradável. O ouvido recebe o resultado das duas situações, mesmo que alguém diminua o volume mais adiante.
 
@@ -57,7 +57,7 @@ Os decibels permitem expressar uma relação de tensões: `GdB = 20 log10(Vsaíd
 
 Quando o número indica um nível, precisamos de uma referência. Em **dBu**, ela é aproximadamente 0,775 V RMS; em **dBV**, 1 V RMS. As relações são `dBu = 20 log10(VRMS/0,775 V)` e `dBV = 20 log10(VRMS/1 V)`. Assim, +4 dBu equivale a cerca de 1,23 V RMS, e −10 dBV a 0,316 V RMS. São referências comuns de linha, não limites máximos universais. [R4](#r4)
 
-O pico mostra o maior valor que o sinal atingiu; não conta quanto tempo ele ficou perto desse valor. Para comparar o efeito de sinais variáveis, usamos também o **RMS**, ou valor eficaz. Numa resistência ideal, essa tensão produziria a mesma potência média que uma tensão contínua de igual valor. Para uma senoide, `VRMS = Vpico/√2`. Outras formas de onda podem ter outra relação entre pico e RMS; por isso, os dois números não devem ser comparados como se fossem a mesma medida.
+Uma palhetada pode ter um pico alto e breve; uma nota mais sustentada pode manter energia por mais tempo sem atingir o mesmo pico. Olhar só o máximo deixa essa diferença de fora. O **RMS**, ou valor eficaz, oferece outra medida: numa resistência ideal, indica a tensão contínua que produziria a mesma potência média. Para uma senoide, `VRMS = Vpico/√2`. Se a forma do sinal mudar, a relação entre pico e RMS também pode mudar. Por isso, é preciso saber qual dos dois valores está na especificação.
 
 Num exemplo ideal, uma entrada de 0,1 V de pico com ganho dez pede 1 V de pico na saída. Se o limite é ±2 V, ainda há aproximadamente 6,02 dB de margem. Com ganho trinta, a saída pedida seria 3 V, além do limite.
 

@@ -13,11 +13,11 @@
 | ID estável | BTS-004 |
 | Título | Como funciona um pré-amplificador? |
 | Pergunta central | Por que o ganho antes da conversão faz diferença, mesmo quando o volume pode ser aumentado depois? |
-| Versão entregue | 0.1 |
+| Versão entregue | 0.2 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão editorial e técnica concluída; publicada em produção. |
+| Estado editorial | v0.2 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: preparar a Temporada 1, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Desenvolve a regulagem anterior à digitalização, a influência da entrada Hi-Z e o compromisso entre margem e ruído. Explica EIN com condições e exemplos calculados.
+Ganho anterior é ligado à vantagem sobre ruído posterior, com o ruído de origem acompanhando a voz. EIN nasce do problema de comparar saídas com ganhos diferentes e só depois recebe o nome.
+
 
 ## Dependências e recursos
 
@@ -38,7 +39,7 @@ O mapa mestre digital está em [BTS-001](../BTS-001/article.md#figura-1--mapa-me
 
 Revisados encadeamento, significado dos termos, exemplos e passagem para o aprofundamento. A pergunta e o título preservam a pauta original. Hipóteses, teoria e resultados publicados por terceiros são distinguidos. Não houve teste com leitores, parecer independente ou aprovação individual do usuário. A autorização permanente de publicação não depende de nova prévia.
 
-O renderizador Markdown foi verificado com as fontes. A integração da Temporada 1 e dos links entre temporadas exige extensão do gerador existente, conforme WEBSITE_HANDOFF.md; nenhum arquivo do site foi alterado pela Academy.
+A Temporada 1 já está integrada ao gerador. A v0.2 desta ficha destina-se à republicação na URL existente, sob o pacote consolidado atual. O conversor foi verificado em memória; nenhum arquivo do site foi alterado pela Academy. Registrar a nova publicação somente após verificar o deploy.
 
 ## Histórico
 
@@ -46,3 +47,13 @@ O renderizador Markdown foi verificado com as fontes. A integração da Temporad
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa de fontes, diagramas e revisão de compreensão. Publicação direta autorizada; deploy ainda não registrado. |
 | 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-004/ (primeira publicação; integração da Temporada 1 no site); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+Ganho anterior é ligado à vantagem sobre ruído posterior, com o ruído de origem acompanhando a voz. EIN nasce do problema de comparar saídas com ganhos diferentes e só depois recebe o nome.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |

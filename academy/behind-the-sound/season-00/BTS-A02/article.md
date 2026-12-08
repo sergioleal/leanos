@@ -2,10 +2,10 @@
 
 > Como a vibração de uma corda ou da sua voz chega aos circuitos de áudio?
 
-<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A02; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
-Você reconhece uma guitarra e uma voz mesmo quando as duas fazem a mesma nota. A afinação pode coincidir, mas o som de uma não se confunde com o da outra. O que o ouvido reconhece aí é o **timbre**: o conjunto de características que dá identidade ao som.
+Peça a alguém para cantar a nota que você acabou de tocar na guitarra. Mesmo se a afinação coincidir, dificilmente você confundirá as duas fontes de olhos fechados. A voz pode começar macia; a palheta, com um ataque seco. Uma nota pode soar aveludada, a outra brilhante. Chamamos de **timbre** essa identidade que continua diferente quando a nota é a mesma.
 
 ## A corda vibra; o ar também
 
@@ -15,15 +15,15 @@ Tocar com mais força é outra mudança. Em geral, a corda se afasta mais da pos
 
 Para o som chegar ao ouvido, o movimento precisa se propagar pelo ar. O ar sofre pequenas compressões e expansões, que passam de uma região para a seguinte. As partículas se movem perto de onde já estavam; não são lançadas da caixa até o ouvinte. O que chega é a variação de pressão. [R1](#r1)
 
-Por isso, o desenho de uma onda exige um cuidado: a linha que sobe e desce pode mostrar como a pressão muda num ponto ao longo do tempo. Ela não desenha uma estrada que o ar percorre.
+Quando você vê uma onda desenhada na tela, imagine um observador parado num ponto, anotando as mudanças que chegam ali. A linha sobe e desce conforme a pressão aumenta e diminui. Ela conta uma história no tempo; não mostra o ar fazendo curvas até o ouvido.
 
 ## Por que a mesma nota pode soar tão diferente?
 
-Ao tocar uma corda, você não produz apenas a vibração que dá nome à nota. Junto dela aparecem outras vibrações, mais rápidas, que se combinam no som que chega ao ouvido.
+A corda não precisa escolher entre um único movimento simples e outro. Ela pode vibrar de forma mais complexa, reunindo movimentos que se somam. É por isso que a mesma nota pode carregar um som cheio de brilho sem deixar de ser reconhecida como aquela nota.
 
 Num exemplo simples, um lá de 110 Hz pode vir acompanhado de vibrações a 220 Hz, 330 Hz, 440 Hz e assim por diante. A primeira estabelece a base dessa sequência e é chamada de **fundamental**. As que repetem duas, três, quatro vezes sua frequência são os **harmônicos**. Em vez de ouvir cada uma como uma nota separada, normalmente reconhecemos o conjunto como o som daquela corda. [R3](#r3)
 
-A proporção entre essas vibrações faz diferença. Alguns harmônicos podem aparecer mais, outros menos. Trocar o ponto da palhetada ou o captador pode mudar essa proporção e dar outro caráter à mesma nota. É parte da diferença entre um som que descrevemos como brilhante e outro que parece mais fechado.
+Essas vibrações não aparecem todas com a mesma força. É parecido com ouvir a mesma combinação de vozes, mas dar mais destaque a algumas: o conjunto muda de cor. Na guitarra, trocar o ponto da palhetada ou o captador muda a presença dessas partes do som. O lá continua sendo um lá, agora mais brilhante ou mais fechado.
 
 O som também muda enquanto a nota acontece. A palhetada tem um começo marcado; depois, a corda vai perdendo energia. Uma voz começa e sustenta a nota de outra maneira. O timbre inclui essa evolução, não apenas a combinação de frequências num instante.
 
@@ -53,7 +53,7 @@ Se desenharmos a tensão de saída ao longo do tempo, teremos uma **forma de ond
 
 ## Para quem quer ir mais fundo
 
-É possível começar a análise com um sinal muito mais simples que uma guitarra: uma **senoide**. Seu desenho tem uma oscilação regular e suave, com uma única frequência. Ela serve para estudar separadamente frequência e amplitude, sem todos os harmônicos e ruídos de uma nota real.
+Para estudar uma mudança de cada vez, podemos deixar a guitarra de lado e usar um sinal de teste muito simples. Seu desenho sobe, desce e repete a mesma curva suave: é uma **senoide**. Ela tem uma única frequência. Como não traz toda a riqueza de uma corda, permite enxergar com facilidade o que muda quando aumentamos a intensidade ou aceleramos a repetição.
 
 O tempo necessário para completar uma volta dessa oscilação é o **período**. A relação é `T = 1/f`. Com 440 ciclos por segundo, cada ciclo dura aproximadamente 2,27 ms.
 

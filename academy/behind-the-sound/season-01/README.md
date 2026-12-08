@@ -28,7 +28,7 @@ A leitura parte da [ponte entre o rig analógico e o digital](../season-00/BTS-A
 
 ## Entrega editorial
 
-Os dez artigos estão em v0.1, com referências, diagramas e aprofundamentos. A publicação direta está autorizada permanentemente; publicados em produção em 2026-12-08 (ver o manifesto). A integração da nova temporada e de suas rotas pertence ao fluxo do site.
+Artigos revistos em v0.2, destinados à republicação direta sem prévia. A v0.1 permanece como última publicação registrada até a verificação. O [pacote consolidado](../../PUBLICATION.md) contém todas as versões e caminhos.
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 

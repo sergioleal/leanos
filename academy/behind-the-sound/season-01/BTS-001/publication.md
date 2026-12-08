@@ -13,11 +13,11 @@
 | ID estável | BTS-001 |
 | Título | O fluxo completo de uma gravação |
 | Pergunta central | O que acontece entre tocar uma nota, gravá-la e ouvi-la? |
-| Versão entregue | 0.1 |
+| Versão entregue | 0.2 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão editorial e técnica concluída; publicada em produção. |
+| Estado editorial | v0.2 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: preparar a Temporada 1, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Acompanha a entrada até o arquivo e separa gravação, efeitos de escuta e monitoração direta. Traz o mapa mestre digital e duas alternativas de monitoração local.
+O desenho da pista leva à posição de gravação; trocar o amplificador virtual usa o original guardado como comparação com fotografia. Projeto e exportação são diferenciados pela entrega concreta ao destinatário.
+
 
 ## Dependências e recursos
 
@@ -38,7 +39,7 @@ O mapa mestre digital está em [BTS-001](../BTS-001/article.md#figura-1--mapa-me
 
 Revisados encadeamento, significado dos termos, exemplos e passagem para o aprofundamento. A pergunta e o título preservam a pauta original. Hipóteses, teoria e resultados publicados por terceiros são distinguidos. Não houve teste com leitores, parecer independente ou aprovação individual do usuário. A autorização permanente de publicação não depende de nova prévia.
 
-O renderizador Markdown foi verificado com as fontes. A integração da Temporada 1 e dos links entre temporadas exige extensão do gerador existente, conforme WEBSITE_HANDOFF.md; nenhum arquivo do site foi alterado pela Academy.
+A Temporada 1 já está integrada ao gerador. A v0.2 desta ficha destina-se à republicação na URL existente, sob o pacote consolidado atual. O conversor foi verificado em memória; nenhum arquivo do site foi alterado pela Academy. Registrar a nova publicação somente após verificar o deploy.
 
 ## Histórico
 
@@ -46,3 +47,13 @@ O renderizador Markdown foi verificado com as fontes. A integração da Temporad
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa de fontes, diagramas e revisão de compreensão. Publicação direta autorizada; deploy ainda não registrado. |
 | 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-001/ (primeira publicação; integração da Temporada 1 no site); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+O desenho da pista leva à posição de gravação; trocar o amplificador virtual usa o original guardado como comparação com fotografia. Projeto e exportação são diferenciados pela entrega concreta ao destinatário.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |

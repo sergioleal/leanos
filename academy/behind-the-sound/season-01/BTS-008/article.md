@@ -2,8 +2,8 @@
 
 > O que o formato das amostras muda e por que ele não elimina todos os limites da gravação?
 
-<!-- BTS-008; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-008; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Uma nota vai desaparecendo, mas a gravação ainda precisa representar seu final. Ao mesmo tempo, o próximo ataque pode ser muito mais forte. A quantidade de bits participa da maneira de guardar esses valores; o circuito analógico determina o que conseguiu chegar inteiro à conversão.
 
@@ -11,7 +11,7 @@ As duas coisas se encontram na gravação, mas não são a mesma capacidade. Um 
 
 ## Mais valores para a mesma faixa
 
-Um bit tem dois estados. Com mais bits, podemos formar mais combinações: oito bits dão 256; dezesseis dão 65.536; vinte e quatro dão 16.777.216. Num formato inteiro de faixa fixa, essas combinações permitem representar mais valores dentro da mesma faixa de amplitude. Cada bit adicional dobra a quantidade de códigos.
+Volte à ideia de uma régua com marcas: mantendo o mesmo comprimento, mais marcas permitem anotar medidas com intervalos menores. Num formato inteiro de faixa fixa, mais bits permitem mais valores dentro da mesma faixa de amplitude. Cada bit tem dois estados e dobra as combinações disponíveis: oito bits dão 256; dezesseis, 65.536; vinte e quatro, 16.777.216.
 
 Uma amplitude real pode ficar entre dois valores disponíveis. Representá-la por um deles introduz uma diferença, o erro de quantização. Mais valores tornam esses intervalos menores no modelo ideal. Isso não quer dizer que as notas tenham sido divididas em quadrados audíveis, nem que um detalhe menor que um intervalo seja sempre impossível de representar ao longo da sequência. [R1](#r1)
 
@@ -19,7 +19,7 @@ O que você ouve depende também do comportamento desse erro. Num sinal que vai 
 
 ## Por que acrescentar um pouco de ruído pode ajudar?
 
-O **dither** é um ruído controlado acrescentado antes de uma quantização. Ele pode evitar que o erro siga padrões do sinal, trocando distorções dependentes da entrada por um comportamento de ruído mais previsível. Não restaura o que já foi perdido e não remove o ruído do microfone. Resolve uma questão da representação. [R2](#r2)
+A solução parece estranha à primeira vista: acrescentar um pouco de ruído. Esse ruído controlado é o **dither**, aplicado antes da quantização. Ele pode quebrar a ligação entre a forma do sinal e o padrão dos erros, trocando distorções ligadas à nota por um ruído mais previsível. O ganho está nessa mudança de comportamento, não em recuperar uma gravação já perdida ou limpar o microfone. [R2](#r2)
 
 Essa é uma razão para não pensar no menor passo numérico como uma porta que fecha e apaga qualquer som mais fraco. Com dither adequado, sinais pequenos podem continuar representados na sequência, acompanhados de ruído. O compromisso passa a envolver esse ruído, não um recorte simples de todo valor abaixo de um degrau.
 
@@ -27,7 +27,7 @@ Essa é uma razão para não pensar no menor passo numérico como uma porta que 
 
 Um inteiro de faixa fixa precisa caber nos códigos daquela faixa. No uso digital normalizado, 0 dBFS indica a referência de escala máxima; sinais menores aparecem em valores negativos de nível. Esse zero não é silêncio. É uma referência de amplitude digital, diferente de 0 dBu.
 
-No formato **float**, de ponto flutuante, parte da representação guarda um valor e outra parte guarda sua escala. Isso permite representar valores muito grandes e muito pequenos sem manter o mesmo espaçamento absoluto em toda a faixa. O formato binário comum de 32 bits tem aproximadamente 24 bits de precisão significativa para valores normais, mas uma faixa de magnitude muito maior que a de um inteiro de 24 bits. [R3](#r3) Um rótulo que diga apenas “32 bits” é incompleto: pode indicar um formato inteiro, um float ou a largura usada para transportar dados. É preciso identificar qual deles está em questão.
+O **float**, ou ponto flutuante, muda a maneira de escrever o valor: guarda uma parte significativa e uma indicação de escala. É a ideia de poder escrever uma quantidade como um número multiplicado por uma escala, em vez de usar sempre a mesma graduação absoluta. Assim, cabem valores muito grandes e muito pequenos. No formato binário comum de 32 bits, há aproximadamente 24 bits de precisão significativa para valores normais, com uma faixa de magnitude muito maior que a de um inteiro de 24 bits. [R3](#r3) Por isso, “32 bits” sozinho deixa uma pergunta aberta: é inteiro, float ou apenas o espaço reservado à transmissão?
 
 Assim, um arquivo float pode guardar valores acima da referência convencional de 0 dBFS. Reduzi-los depois pode ser possível se as informações continuaram preservadas. Isso não significa que um pré-amplificador aceite tensão ilimitada ou que um conversor convencional passe a capturar além de seus limites por causa da escolha do arquivo. A documentação da Sound Devices distingue o formato de gravação da arquitetura necessária para explorá-lo. [R4](#r4) [R5](#r5)
 
@@ -58,7 +58,7 @@ Na direção oposta, um processamento interno pode usar float mesmo que a captur
 
 ## Para quem quer ir mais fundo
 
-Um modelo conhecido estima a relação entre uma senoide em escala máxima e o ruído de quantização ideal por `SNR ≈ 6,02N + 1,76 dB`, com N bits. Para 16 bits, são cerca de 98,08 dB; para 24, 146,24 dB. A aproximação considera um modelo de erro e uma banda definida. Não é a faixa dinâmica garantida de uma interface nem a SNR de qualquer sinal real. [R1](#r1)
+Podemos perguntar quanta separação o modelo ideal oferece entre um sinal forte e o erro de quantização. Para uma senoide em escala máxima, sob as hipóteses do modelo, a estimativa é `SNR ≈ 6,02N + 1,76 dB`, com N bits. Ela dá cerca de 98,08 dB para 16 bits e 146,24 dB para 24. O cálculo ajuda a entender o efeito da precisão; o circuito real ainda tem ruído e limitações que essa conta não mediu. [R1](#r1)
 
 Em gravações float de ampla faixa, alguns projetos combinam conversores ou caminhos com ganhos diferentes. Precisam também de entrada analógica, processamento e transporte que preservem o resultado. O equipamento descrito pela Sound Devices é um exemplo; apenas selecionar “32-bit float” numa DAW ligada a outra interface não cria essa arquitetura. [R5](#r5)
 

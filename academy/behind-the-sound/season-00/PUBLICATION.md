@@ -1,9 +1,11 @@
 # Manifesto de entrega — Temporada 0
 
+**Entrega autoral atual:** A01 v0.7 e A02–A12 v0.5. Publicação direta autorizada; deploy destas redações ainda sem registro. O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
+
 **Série:** Behind the Sound / Inscenity Academy.  
 **Atualização:** 2026-12-08.  
 **Escopo:** nova revisão integral de compreensão e escrita dos 12 artigos existentes.  
-**Estado:** fontes revisadas, verificadas e liberadas para publicação direta sob autorização permanente. Sem prévia nem nova confirmação. Publicadas em produção em 2026-12-08 (A01 v0.6; A02–A12 v0.4); ver "Publicação da revisão de compreensão".
+**Estado:** A01 v0.7 e A02–A12 v0.5 revistos para republicação direta; deploy ainda sem registro. As versões v0.6/v0.4 já publicadas permanecem no histórico abaixo.
 
 ## Arquivos para a equipe do site
 
@@ -13,18 +15,18 @@
 
 | ID | Versão local | Texto público | Ficha operacional |
 | --- | --- | --- | --- |
-| BTS-A01 | 0.6 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\publication.md` |
-| BTS-A02 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\publication.md` |
-| BTS-A03 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\publication.md` |
-| BTS-A04 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\publication.md` |
-| BTS-A05 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\publication.md` |
-| BTS-A06 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\publication.md` |
-| BTS-A07 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\publication.md` |
-| BTS-A08 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\publication.md` |
-| BTS-A09 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\publication.md` |
-| BTS-A10 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\publication.md` |
-| BTS-A11 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\publication.md` |
-| BTS-A12 | 0.4 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\publication.md` |
+| BTS-A01 | 0.7 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A01\publication.md` |
+| BTS-A02 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A02\publication.md` |
+| BTS-A03 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A03\publication.md` |
+| BTS-A04 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A04\publication.md` |
+| BTS-A05 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A05\publication.md` |
+| BTS-A06 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A06\publication.md` |
+| BTS-A07 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A07\publication.md` |
+| BTS-A08 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A08\publication.md` |
+| BTS-A09 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A09\publication.md` |
+| BTS-A10 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A10\publication.md` |
+| BTS-A11 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A11\publication.md` |
+| BTS-A12 | 0.5 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-00\BTS-A12\publication.md` |
 
 Os caminhos identificam a sede local; em outro ambiente, preservar pastas e links relativos. As fontes não foram duplicadas neste manifesto.
 

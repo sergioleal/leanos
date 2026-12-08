@@ -205,3 +205,7 @@ A revisão desenvolve endpoints pelo sentido da captura e reprodução; DMA pelo
 A [revisão da Temporada 3](behind-the-sound/season-03/REVIEW.md) registra doze artigos e os mecanismos desenvolvidos com situações e comparações. A nova crítica do usuário atingiu a qualidade da explicação de UAC e USB: BTS-012 foi reescrito integralmente em v0.2. A ficha estruturada, a interface levada a outro estúdio e o contraste com um controlador dão contexto às distinções que antes apareciam como definições comprimidas.
 
 O usuário pediu depois a revisão desde o começo. O escopo abrange todos os 43 conteúdos, corpo e aprofundamentos, e permanece em andamento até essa leitura e reescrita. Não usar o build desta temporada como prova de que a crítica foi resolvida em todos os textos. Preservar históricos, indicar as novas versões e registrar exemplos concretos de mudança autoral.
+
+## Revisão desde o começo executada — 2026-12-08
+
+Concluída a leitura autoral dos 43 textos. O [registro](WRITING_REVIEW.md) descreve mudanças efetivas e passagens preservadas, incluindo corpo e aprofundamento. As versões anteriores e os registros de publicação permanecem intactos. A execução da revisão não é apresentada como prova de aprendizagem ou aprovação do usuário.

@@ -2,8 +2,8 @@
 
 > Por que o mesmo amplificador pode soar diferente quando muda a caixa ou a posição de escuta?
 
-<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A08; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 O amplificador está no chão, apontado para suas pernas. De onde você toca, a guitarra parece fechada. Ao se abaixar diante da caixa, aparecem agudos que pareciam ter sumido.
 
@@ -26,7 +26,7 @@ flowchart TD
 
 **Esquema conceitual:** a saída de potência aciona a bobina e o conjunto móvel. As setas tracejadas mostram o trecho acústico, incluindo o ambiente. O gabinete atua junto ao alto-falante; não é um circuito pelo qual o sinal passa depois do cone.
 
-A caixa que abriga o alto-falante também muda seu funcionamento. Quando o cone se move, há som tanto à frente quanto atrás dele. A maneira como esses sons encontram o ambiente faz diferença, especialmente nos graves. Um gabinete aberto, um fechado e um com dutos organizam essa relação de formas diferentes. [R2](#r2)
+O cone também movimenta o ar atrás dele. A caixa decide o que acontece com essa parte do movimento: pode deixá-la sair por uma abertura, contê-la num volume fechado ou trabalhar com dutos. É por isso que o gabinete não serve apenas para carregar o alto-falante até o ensaio. Ele participa de como o conjunto responde, especialmente nos graves. [R2](#r2)
 
 Isso não permite dar um único timbre a cada nome. Tamanho interno, alto-falante, montagem e posição continuam influenciando a resposta. Dizer apenas que uma caixa é aberta não basta para saber quanto grave ela terá comparada a outra.
 
@@ -36,7 +36,7 @@ O som chega diretamente da caixa, mas também se reflete no chão, nas paredes e
 
 É uma razão para um grave parecer exagerado em um ponto da sala e fraco em outro. O músico pode tentar corrigir no equalizador algo que está ligado à posição de escuta. A correção feita para aquele ponto não será necessariamente a mesma para os demais.
 
-Algumas vibrações também são reforçadas pela própria resposta do conjunto. Isso se chama **ressonância**. Ela pode dar destaque a uma região ou fazer certas frequências demorarem mais para desaparecer. O alto-falante, o gabinete e a sala têm comportamentos próprios; não é preciso tratar toda ressonância como defeito para reconhecer sua participação no timbre.
+Algumas vibrações encontram mais facilidade para crescer e permanecer. É a ideia de **ressonância**: num balanço, empurrões no ritmo certo ampliam o movimento; num sistema de áudio, determinadas frequências podem ser reforçadas ou demorar mais para desaparecer. Cada parte tem suas frequências favorecidas, que podem contribuir para o caráter do som ou incomodar em certas notas.
 
 Uma curva de **resposta em frequência** ajuda a observar essas diferenças: mostra o quanto cada faixa aparece na saída para uma entrada e uma condição de teste definidas. Uma curva medida numa direção não descreve automaticamente todas as outras, nem prevê o resultado em qualquer sala.
 
@@ -46,7 +46,7 @@ Na gravação entra mais uma escolha: o ponto do microfone. Mover a captação m
 
 Não necessariamente. A potência admissível informa o que o alto-falante pode suportar segundo um teste. Isso é diferente de informar quanto som ele produz com uma determinada entrada.
 
-Essa segunda relação aparece na **sensibilidade**: o nível acústico obtido com um sinal de referência, numa distância e em condições definidas. Dois alto-falantes podem receber a mesma potência e produzir níveis diferentes. Um número de watts maior na etiqueta, por si só, não garante mais volume. [R1](#r1)
+Para perguntar quanto som ele entrega, procure a **sensibilidade**. O teste fornece uma entrada de referência e mede o nível acústico numa distância definida. É como comparar o resultado usando o mesmo ponto de partida: dois alto-falantes podem receber a mesma potência e entregar níveis diferentes. A etiqueta que diz quanto um deles aguenta não diz, sozinha, qual será mais alto. [R1](#r1)
 
 Ao comparar caixas, a posição e o nível precisam ser considerados junto com o timbre. Se uma estiver mais alta, mais perto ou apontada diretamente para você, a impressão já mudou antes de atribuir a diferença ao gabinete. Se a comparação vier de gravações, microfone e posição de captura também precisam entrar na conta.
 
@@ -54,7 +54,7 @@ A ligação elétrica é outra parte da escolha. A caixa precisa ser compatível
 
 ## Para quem quer ir mais fundo
 
-Um alto-falante marcado como 8 Ω não mantém essa impedância em todas as frequências. A bobina e o conjunto mecânico influenciam a relação entre tensão e corrente. O valor **nominal** resume uma característica útil à compatibilidade, mas não transforma o alto-falante num resistor constante de 8 Ω. [R4](#r4)
+O “8 Ω” da etiqueta é uma referência **nominal**, útil para escolher uma ligação compatível. Se observarmos a relação entre tensão e corrente em frequências diferentes, ela não fica parada em oito: bobina e partes móveis participam da resposta. Por isso, o alto-falante real não se comporta como um resistor fixo, mesmo quando usamos esse modelo para começar uma conta. [R4](#r4)
 
 Podemos calcular associações usando resistências ideais para entender a diferença entre série e paralelo. Duas de 8 Ω em série somam 16 Ω. Em paralelo, cada uma forma um caminho entre os mesmos pontos: `1/Req = 1/8 + 1/8`, o que dá 4 Ω.
 

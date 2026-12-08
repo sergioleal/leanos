@@ -2,8 +2,8 @@
 
 > O som de um rig analógico chega instantaneamente aos seus ouvidos?
 
-<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A11; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Dê alguns passos para longe do amplificador. Além de ouvir outra mistura de graves e agudos, você passou a receber o som um pouco mais tarde. A caixa está mais distante; o som precisa percorrer mais ar até chegar aos seus ouvidos.
 
@@ -28,7 +28,7 @@ flowchart TD
 
 É por isso que uma especificação elétrica não conta toda a experiência de escuta. Se alguém mediu da entrada à saída de um aparelho, a distância entre a caixa e você ficou fora dessa medida.
 
-Essas contas também não estabelecem um ponto universal a partir do qual qualquer músico percebe atraso. A execução, o caminho de monitoração, o nível e a resposta do equipamento influenciam a sensação. Ao se afastar da caixa, por exemplo, você muda tempo, timbre e volume juntos.
+Você pode estar acostumado a tocar a alguns metros da caixa e estranhar a mesma espera em outro tipo de escuta. Ao caminhar para trás, o tempo mudou junto do timbre, do nível e da mistura com a sala. A conta de metros e milissegundos explica o percurso; o incômodo ao tocar depende desse conjunto de pistas.
 
 ## Quando o atraso é o efeito
 
@@ -36,7 +36,7 @@ Num pedal de delay, esperar é parte da música: a repetição aparece depois da
 
 A presença de um relógio não basta para tornar o áudio digital. Nesse caso, a informação passa por valores elétricos analógicos, não por uma sequência de números que representa o som.
 
-Já um filtro tem outro tipo de resposta no tempo. Ele pode modificar a forma do ataque, não apenas esperar e depois entregar uma cópia idêntica da nota. Dizer que todo efeito do circuito equivale a alguns milissegundos de atraso fixo esconderia essa diferença. [R2](#r2)
+Compare uma repetição de delay com um ataque que ficou mais arredondado ao passar por um filtro. No primeiro caso, você reconhece uma volta depois; no segundo, a própria maneira de o som começar mudou. Um filtro pode alterar essa evolução, e não apenas guardar a nota para soltá-la inteira alguns milissegundos depois. [R2](#r2)
 
 O cabo também leva um tempo finito para propagar o sinal elétrico, mas, no exemplo do aprofundamento, ele é muito menor que o percurso do som pelo ar. Isso não significa que o cabo seja incapaz de mudar o timbre. Em [BTS-A03](../BTS-A03/article.md), a questão era sua interação elétrica com o captador, não uma longa espera para a nota atravessar o fio.
 
@@ -54,9 +54,9 @@ A propagação direta pode ser calculada por `t = d/c`: tempo é distância divi
 
 Aplicando a mesma relação a uma hipótese de propagação elétrica de `2 × 10⁸ m/s`, um cabo de 10 m daria 50 ns, ou 0,00005 ms. Essa velocidade foi suposta para mostrar a escala; não é uma especificação universal de cabos.
 
-A resposta de um circuito exige outro cuidado. Numa rede RC, o capacitor acumula ou devolve carga enquanto a corrente passa pela resistência. Depois de uma mudança na entrada, a tensão não precisa assumir imediatamente o novo valor: pode se aproximar dele gradualmente. A constante de tempo `R × C` caracteriza essa evolução. Isso é diferente de uma saída parada que, depois de uma espera, reproduz tudo sem alteração.
+Numa rede RC simples, a resistência participa da corrente com que o capacitor ganha ou perde carga. Imagine mudar a entrada de um valor para outro e observar a saída: em vez de dar um salto igual, ela pode caminhar gradualmente até o novo valor. A constante de tempo `R × C` caracteriza essa evolução. A saída já está mudando durante o percurso; não fica congelada para depois reproduzir uma cópia intacta.
 
-Um filtro também pode deslocar de maneira diferente as oscilações de cada frequência. Essa relação é descrita pela fase. O **atraso de grupo** analisa quanto esse deslocamento muda de uma frequência para as vizinhas. No modelo linear, escrevemos `τg = −dφ/dω`: φ é a fase em radianos e ω é a frequência angular, `2πf`, em radianos por segundo. A derivada indica a variação da fase com essa frequência; o resultado tem unidade de tempo. Ele ajuda a estudar como grupos de frequências atravessam o sistema, mas não é automaticamente um único tempo de chegada para qualquer nota ou ataque. [R2](#r2)
+As frequências de uma nota também podem atravessar o filtro com relações de fase diferentes. Para estudar o que acontece com um grupo de frequências próximas, usamos o **atraso de grupo**. Ele observa como a fase muda entre uma frequência e suas vizinhas. No modelo linear, a escrita é `τg = −dφ/dω`: φ é a fase em radianos; ω é a frequência angular, `2πf`, em radianos por segundo. A derivada mede essa variação e produz uma unidade de tempo. Ela ajuda a analisar a resposta, mas um ataque real reúne várias frequências: não se deve tomar esse único número como a chegada de qualquer nota inteira. [R2](#r2)
 
 ## Próximos conteúdos
 

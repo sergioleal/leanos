@@ -2,12 +2,12 @@
 
 > O que muda ao escolher uma taxa de amostragem maior para a mesma gravação?
 
-<!-- BTS-007; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-007; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você muda o projeto de 48 para 96 kHz e o computador passa a trabalhar mais. A guitarra continua fazendo as mesmas notas. O que dobrou foi a quantidade de amostras que o sistema precisa tratar por segundo, não a frequência da música.
 
-Uma taxa maior muda possibilidades e exigências. Para entender seu efeito, é preciso separar a faixa que pode ser representada, o trabalho do processamento e o tempo do caminho de escuta.
+Na tela, a mudança cabe num menu. No sistema, ela abre várias perguntas: que frequências podem ser representadas, quantos valores precisam ser calculados e com que frequência o próximo grupo deve ficar pronto? O mesmo ajuste mexe em mais de uma parte da gravação.
 
 ## A faixa que a taxa permite representar
 
@@ -15,7 +15,7 @@ Em [BTS-006](../BTS-006/article.md), vimos que a taxa precisa ser suficiente par
 
 Uma nota que já estava adequadamente representada não ganha uma nova execução ao duplicar a taxa. A reconstrução não depende de ter um desenho visualmente mais cheio de pontos. Por outro lado, a implementação dos filtros e do processamento pode mudar com a taxa. São questões de projeto que precisam ser avaliadas separadamente. [R1](#r1)
 
-Converter corretamente um arquivo de uma taxa para outra também é diferente de apenas mandar reproduzir os mesmos números mais depressa. Se uma sequência feita para 48 kHz for interpretada a 96 kHz sem conversão, sua duração cai à metade e a altura sobe. Uma conversão de taxa calcula uma nova sequência para preservar o tempo e a faixa desejados. [R2](#r2)
+Imagine uma execução guardada em 48 kHz. Se você mandar consumir os mesmos números a 96 kHz, ela termina na metade do tempo e fica mais aguda: é uma mudança de velocidade, não uma conversão que preserva a música. Para manter duração e altura ao mudar a taxa, o sistema calcula outra sequência, com a filtragem apropriada. [R2](#r2)
 
 ## O processamento recebe mais trabalho e outros limites
 
@@ -39,7 +39,7 @@ flowchart TD
 
 Um drive digital pode criar frequências que não existiam na entrada. Algumas podem ultrapassar o limite da taxa em uso e sofrer aliasing. Trabalhar temporariamente numa taxa maior, filtrar e voltar é uma estratégia de **oversampling**, ou sobreamostragem. O plugin pode fazer isso internamente sem exigir que todo o projeto use a mesma taxa maior. A documentação de uma implementação de oversampling descreve esse percurso de aumentar a taxa, processar e voltar. [R4](#r4)
 
-Não se conclui daí que todo plugin melhora ao trocar 48 por 192 kHz. Ele pode já usar sobreamostragem, ter outra estratégia de controle de aliasing ou produzir diferenças pequenas no contexto. A comparação precisa identificar o processamento que realmente mudou.
+Esse trabalho pode já estar acontecendo dentro do drive. Aumentar a taxa do projeto inteiro talvez repita parte da solução, talvez mude outra condição, ou faça pouca diferença naquela mistura. Para ouvir o efeito da escolha, precisamos saber qual processamento mudou junto, em vez de esperar uma melhora obrigatória do número maior.
 
 ## Um bloco menor em tempo não é o sistema inteiro
 
@@ -60,7 +60,7 @@ A tabela mantém 128 amostras por bloco e supõe áudio PCM estéreo de 24 bits:
 | 96 kHz | 48 kHz | 1,33 ms | 34,560 MB |
 | 192 kHz | 96 kHz | 0,67 ms | 69,120 MB |
 
-Os dados são calculados por `fs × canais × (bits/8) × segundos`; MB significa um milhão de bytes. Um formato que armazena cada amostra de 24 bits num espaço de 32 bits tem outro tamanho. O tamanho de arquivo não informa, sozinho, o tráfego real de um protocolo.
+A conta acompanha o que estamos guardando: amostras por segundo, vezes canais, vezes bytes de cada amostra, vezes duração. Isso dá `fs × canais × (bits/8) × segundos`; MB é um milhão de bytes. Se o formato reserva quatro bytes para cada valor de 24 bits, o espaço ocupado aumenta. O protocolo usado para levar esses dados ainda pode acrescentar suas próprias informações.
 
 Conversores também podem usar sobreamostragem interna, mesmo com a taxa do arquivo em 44,1 ou 48 kHz. Taxa de projeto, taxa interna do conversor e taxa interna de um plugin não são necessariamente iguais. A arquitetura sigma-delta oferece um exemplo de filtragem e taxas internas; seus parâmetros não devem ser transferidos automaticamente para qualquer interface. [R3](#r3)
 

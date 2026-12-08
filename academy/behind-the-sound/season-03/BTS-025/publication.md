@@ -17,7 +17,7 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão editorial e técnica concluída; pronto para publicação direta. |
+| Estado editorial | v0.1 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: gerar a próxima temporada, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | Ainda sem registro para este artigo. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Relaciona taxa, duração e ritmo das entregas. Explica por que uma parcela pode encurtar enquanto outra permanece e o trabalho por segundo aumenta.
+Releitura integral: duração de 128 quadros, manutenção de tempo, lookahead e ritmo de trabalho já sustentam a explicação por relações concretas. Mantida a v0.1 sem acrescentar uma analogia desnecessária.
+
 
 ## Dependências e recursos
 
@@ -45,3 +46,13 @@ O conversor existente é verificado em memória com destinos das quatro temporad
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa, diagrama e revisão de compreensão e naturalidade. Publicação direta autorizada; deploy ainda sem registro. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+Releitura integral: duração de 128 quadros, manutenção de tempo, lookahead e ritmo de trabalho já sustentam a explicação por relações concretas. Mantida a v0.1 sem acrescentar uma analogia desnecessária.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.1 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Versão ainda anterior à primeira publicação; sem novo deploy registrado. |

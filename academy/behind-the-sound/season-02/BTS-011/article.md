@@ -2,8 +2,8 @@
 
 > Como uma interface entrega áudio contínuo por uma conexão que troca dados em pacotes?
 
-<!-- BTS-011; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-011; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você toca uma nota e o som precisa continuar nos fones enquanto o computador recebe a guitarra, processa os efeitos e devolve o resultado. No trecho USB, essa continuidade não exige que cada amostra faça uma viagem separada. A interface e o computador trocam grupos de dados e mantêm amostras disponíveis para a reprodução.
 
@@ -11,9 +11,9 @@ O trabalho é coordenar a chegada desses grupos com o ritmo do áudio. Ter capac
 
 ## Quem organiza a conversa?
 
-Na ligação USB considerada aqui, o computador é o **host**: organiza as transferências por meio de seu controlador USB. A interface é o dispositivo que fornece entradas e saídas. Ela não transmite simplesmente quando quer, disputando o cabo como se fosse outro host independente. [R1](#r1)
+Para gravar a guitarra e devolver o efeito aos fones, o computador precisa coordenar trocas nos dois sentidos. Nessa ligação, ele é o **host**: seu controlador USB organiza quando os dados são enviados e recebidos. A interface atende como dispositivo, oferecendo os caminhos de captura e reprodução. [R1](#r1)
 
-O dispositivo apresenta pontos lógicos de comunicação chamados **endpoints**. Eles não são os buracos onde você conecta microfone e fones. Um endpoint pode ser usado para enviar dados de captura; outro, para receber reprodução. As direções IN e OUT são vistas pelo host: IN entra no computador; OUT sai dele. [R2](#r2)
+Dentro dessa conversa, a captura e a reprodução têm destinos lógicos próprios, chamados **endpoints**. Um deles pode fornecer o áudio que está sendo gravado; outro, receber o que vai tocar. São caminhos da comunicação, diferentes dos conectores de microfone e fones. As siglas ajudam a seguir o sentido a partir do computador: **IN** entra nele; **OUT** sai dele. [R2](#r2)
 
 ```mermaid
 flowchart TD
@@ -33,7 +33,7 @@ Além do áudio, existem solicitações de controle: consultar formatos, escolhe
 
 ## O tempo reservado ao fluxo
 
-Áudio USB costuma usar transferências **isócronas**, destinadas a dados com exigência temporal. O host organiza oportunidades periódicas e reserva recursos de barramento para elas. Isso ajuda a manter o fluxo, sem transformar o transporte numa reprodução instantânea. [R1](#r1)
+A próxima nota não pode esperar indefinidamente por um espaço na conexão. Por isso, áudio USB costuma usar transferências **isócronas**: o host organiza oportunidades periódicas e reserva recursos para aquele fluxo. É uma organização para entregar dados a tempo, ainda com esperas e limites no percurso. [R1](#r1)
 
 Em USB Full-Speed, a referência de quadro é 1 ms. Em High-Speed, cada microquadro dura 125 µs, ou um oitavo de milissegundo. Esses nomes descrevem a organização do barramento. Não são a duração de uma nota nem o tempo total entre a entrada e a saída da interface. O período de serviço do endpoint depende também de sua configuração; não basta ler “High-Speed” e concluir que todo endpoint recebe um pacote a cada 125 µs. [R2](#r2)
 
@@ -43,7 +43,7 @@ O pacote transporta amostras reunidas. Um **quadro de áudio** é outra coisa: u
 
 A interface guarda dados recebidos para alimentar o DAC no ritmo de conversão. O computador também pode ter filas e buffers. É possível variar o momento em que um grupo chega sem fazer o DAC variar seus instantes da mesma maneira, desde que os dados continuem disponíveis e o controle funcione corretamente.
 
-O ritmo do dispositivo e a quantidade transportada precisam permanecer compatíveis. Em uma implementação assíncrona de áudio USB, o clock do dispositivo não é simplesmente derivado do ritmo de quadros USB. Mecanismos de sincronização e, quando aplicável, feedback permitem ajustar a troca de dados à taxa efetiva. “Assíncrono” não significa áudio fora de qualquer prazo. [R3](#r3)
+A reprodução precisa conciliar dois ritmos: o da troca de pacotes e o do conversor. Num modo assíncrono de áudio USB, a interface pode usar uma referência de áudio que não é simplesmente tirada dos quadros USB. A quantidade trocada precisa acompanhar essa taxa real; mecanismos de sincronização e, quando aplicável, informações de feedback ajudam nesse ajuste. O DAC pode seguir seu ritmo sem precisar seguir cada irregularidade de chegada, desde que continue recebendo os dados a tempo. [R3](#r3)
 
 Transferência isócrona também faz uma escolha importante: não usa a repetição de uma transação com erro da mesma forma que uma transferência destinada a entregar todos os dados sem prazo de reprodução. Detectar um problema não garante recuperar aquele áudio a tempo. O resultado de uma perda depende do equipamento e do tratamento da falha; estalos e interrupções não identificam sozinhos sua origem. [R1](#r1)
 
@@ -51,7 +51,7 @@ Transferência isócrona também faz uma escolha importante: não usa a repetiç
 
 Num exemplo ideal com serviço a cada 125 µs e taxa de 48 kHz, chegam em média `48000 × 0,000125 = 6` quadros de áudio por oportunidade. Em estéreo com três bytes por amostra de 24 bits, isso representa 36 bytes de amostras. Se cada amostra ocupar quatro bytes, serão 48 bytes. São dados de áudio, sem contar o restante do protocolo.
 
-A 44,1 kHz, a média nesse intervalo é 5,5125 quadros de áudio. Não se envia meia amostra: a distribuição de quantidades inteiras ao longo do tempo precisa acompanhar a taxa. Relógios reais e mecanismos de sincronização também influenciam o fluxo.
+A 44,1 kHz, a conta dá uma média de 5,5125 quadros de áudio por intervalo. Como os pacotes levam quantidades inteiras, a distribuição precisa variar ao longo do tempo para sustentar essa média — como repartir uma quantidade que não cabe igualmente em todas as entregas. Os relógios reais e a sincronização também participam do ajuste.
 
 Nos endpoints isócronos High-Speed, o campo `bInterval` participa da definição do período de serviço: a relação usa potências de dois em unidades de microquadros. O valor um corresponde a um microquadro; outros valores não devem ser interpretados como a mesma condição. As regras dependem do tipo de transferência e da velocidade. [R2](#r2)
 

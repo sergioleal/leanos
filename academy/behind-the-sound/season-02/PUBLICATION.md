@@ -1,6 +1,8 @@
 # Manifesto de publicação — Temporada 2
 
-**Atualização:** 2026-12-08. **Série:** Inscenity Academy / Behind the Sound. **Versão:** 0.1 em todos os nove artigos. Publicar diretamente, sem prévia ou confirmação adicional, sob autorização permanente. Esta é a entrega editorial; o deploy ainda não está registrado.
+**Entrega autoral atual:** todos os artigos desta temporada em v0.2. Publicação direta autorizada; deploy destas redações ainda sem registro. O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
+
+**Atualização:** 2026-12-08. **Série:** Inscenity Academy / Behind the Sound. **Entrega atual:** nove artigos em v0.2, revistos para republicação direta. A publicação v0.1 está registrada abaixo; o deploy da v0.2 ainda não foi registrado.
 
 ## Arquivos de entrada
 

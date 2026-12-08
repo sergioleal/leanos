@@ -2,12 +2,12 @@
 
 > Como uma interface PCIe troca áudio com a memória do computador?
 
-<!-- BTS-014; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-014; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Uma placa de áudio interna pode continuar gravando várias entradas enquanto você move janelas e edita uma pista. A CPU não precisa buscar cada amostra isoladamente na placa para que a captura avance. O dispositivo e o sistema organizam transferências para buffers de memória, que depois ficam disponíveis ao programa.
 
-PCI Express é parte dessa ligação. Ele transporta transações entre componentes; o caminho de gravação usa esse transporte junto com controlador, driver e processamento.
+Para entender esse trabalho, precisamos sair por um momento do desenho da pista e acompanhar onde os valores são colocados. PCI Express é parte da ligação que permite à placa trocar esses dados com o computador.
 
 ## A placa participa de uma rede de ligações
 
@@ -35,15 +35,15 @@ flowchart TD
 
 O driver prepara regiões de memória e descreve o trabalho ao dispositivo. Um controlador com DMA pode transferir dados para essas regiões, ou buscá-los na reprodução, sem exigir uma cópia individual de cada valor feita pela CPU. O sistema ainda precisa administrar o acesso e coordenar o uso dos buffers. [R2](#r2)
 
-Imagine um trecho de memória reservado a um grupo de amostras. O dispositivo precisa saber onde colocar os dados, e o programa precisa evitar ler uma região que ainda está sendo preenchida. Na reprodução, o cuidado correspondente é não substituir dados que o dispositivo ainda vai consumir. “Estar na memória” não significa que qualquer etapa pode fazer qualquer coisa a qualquer momento.
+Imagine uma área preparada para receber o próximo trecho da gravação. A placa começa a preenchê-la, mas o programa precisa saber quando o material está pronto: ler no meio da entrega pode misturar dados que ainda não formam o grupo esperado. Na reprodução, o cuidado se inverte. O programa não pode substituir um trecho enquanto a saída ainda vai usá-lo. Esse acordo sobre os buffers faz parte do funcionamento do DMA.
 
 A organização pode usar uma sequência de regiões ou um buffer circular, em que posições voltam a ser utilizadas. O tamanho e a forma de entrega influenciam o tempo disponível para o restante do trabalho. A existência de DMA não elimina essas escolhas.
 
 ## Como o sistema percebe que há trabalho pronto?
 
-Uma possibilidade é o dispositivo gerar uma **interrupção**, uma notificação ao sistema de que um evento precisa de atenção. Em PCIe, existem mecanismos como MSI, que usam mensagens de escrita para sinalizar interrupções. Não é necessário imaginar um aviso separado para cada amostra. A organização das notificações depende do dispositivo e do driver. [R3](#r3)
+Depois de colocar dados no lugar, o dispositivo pode avisar ao sistema que há trabalho a tratar. Esse aviso é uma **interrupção**. Em PCIe, mecanismos como MSI usam uma mensagem de escrita para sinalizá-la. O aviso pode acompanhar o progresso de grupos de dados; não é preciso chamar o programa separadamente para cada amostra. A organização depende do dispositivo e do driver. [R3](#r3)
 
-Ser notificado também não é o mesmo que o plugin já ter processado o grupo. O sistema precisa executar o trabalho correspondente e disponibilizar a saída a tempo. Um conjunto pode ter transferência rápida e ainda perder um prazo em outro ponto.
+Receber o aviso de que um material chegou não é terminar o trabalho com ele. O sistema ainda precisa executar as tarefas correspondentes, o plugin precisa processar e a saída precisa ficar disponível a tempo. A transferência pode ser rápida e a espera surgir depois dela.
 
 Essa distinção ajuda a entender por que duas placas ligadas pelo mesmo barramento podem apresentar comportamentos diferentes de latência e estabilidade. Elas podem ter controladores, buffers, drivers e mecanismos de processamento diferentes.
 
@@ -51,7 +51,7 @@ Essa distinção ajuda a entender por que duas placas ligadas pelo mesmo barrame
 
 PCIe organiza informações em pacotes e transações, incluindo solicitações de leitura e escrita. Eles têm campos de controle e custos de protocolo além dos dados úteis. A capacidade anunciada da ligação não corresponde simplesmente à quantidade de áudio que um programa consegue processar. A documentação de desempenho mostra que o resultado depende do tipo de transação e da implementação. [R4](#r4)
 
-DMA também envolve endereçamento e coerência: CPU e dispositivo precisam observar os dados corretos, na ordem necessária. O guia do kernel distingue memória coerente e outros tipos de mapeamento. Esses detalhes pertencem ao driver e à plataforma; não são ganhos automáticos que a DAW obtém ao marcar uma opção. [R2](#r2)
+Esse acordo inclui onde estão os dados e quando cada participante pode confiar neles. Se o dispositivo acabou de escrever um trecho, a CPU precisa observar os valores corretos, e não uma visão desatualizada. O guia de DMA trata dessas regras de endereçamento e **coerência**, com diferentes formas de mapear a memória. É trabalho do driver e da plataforma para que o aplicativo receba o grupo certo. [R2](#r2)
 
 O áudio ainda tem um ritmo próprio. Se 128 amostras são consumidas a 48 kHz, aquele grupo cobre cerca de 2,67 ms, independentemente de a placa usar uma ou mais lanes. A relação `N/fs` descreve a duração do áudio guardado; não mede o tempo de cada transação nem toda a ida e volta.
 

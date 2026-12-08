@@ -2,7 +2,8 @@
 
 > O número mostrado pela DAW foi medido no seu cabo ou calculado a partir das informações do sistema?
 
-<!-- BTS-026; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-026; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 A DAW mostra um tempo de entrada e outro de saída assim que a interface começa a funcionar. Você não conectou um cabo de teste, não enviou um sinal conhecido e não pediu uma medição. Aqueles números vieram das informações disponíveis ao programa.
 
@@ -48,7 +49,7 @@ A latência reportada pode fazer parte de uma cadeia de informações. Um plugin
 
 Por isso, anote se o número veio do painel do fabricante, de uma API, da soma mostrada na DAW ou de uma ferramenta física. “Reportada” não significa necessariamente incorreta, e “medida” não significa automaticamente bem medida.
 
-Ao publicar uma comparação, informe as fronteiras, a configuração e a origem dos dois valores. Se houver diferença, mantenha-a como diferença observada até que outro teste ou documentação permita atribuí-la. Isso torna possível corrigir a compensação sem inventar uma explicação para o que ainda não foi isolado.
+Se a gravação voltou deslocada, esses dados ajudam a decidir como corrigir a compensação. Para explicar a causa do deslocamento, porém, ainda pode ser preciso outro teste. A correção prática e a explicação de engenharia podem avançar em momentos diferentes; uma diferença sem causa isolada continua sendo uma pergunta em aberto.
 
 ## Próximos conteúdos
 

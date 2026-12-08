@@ -2,8 +2,8 @@
 
 > O que muda quando um efeito recebe o instrumento limpo ou o resultado de outro efeito?
 
-<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.4; 2026-12-08;
-revisão de compreensão concluída; publicação direta autorizada. Metadados e histórico em publication.md. -->
+<!-- BTS-A06; Behind the Sound; Temporada 0; versão 0.5; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Toque uma nota com overdrive e delay, deixando espaço para ouvir as repetições. Com o drive antes, o delay recebe o som já distorcido e o repete. Invertendo a ordem, quem recebe as repetições é o drive. Agora os ecos que ainda estão soando entram junto com a próxima nota na distorção.
 
@@ -29,13 +29,13 @@ Com o delay depois do drive, as repetições partem do som que já foi transform
 
 Com o delay antes, cada repetição volta a entrar no drive. As mais fracas podem distorcer menos; uma repetição somada a uma nota nova pode levar o estágio a distorcer mais. As notas passam a influenciar umas às outras na entrada do efeito. Dependendo do ajuste, você pode gostar dessa mistura ou sentir falta de separação entre os ecos.
 
-O resultado não é obrigatório em qualquer regulagem. Se o drive quase não estiver distorcendo, ou se as repetições estiverem muito baixas, a diferença pode ser pequena. O exemplo explica por que a ordem pode importar, sem prometer um som fixo para cada posição.
+É mais fácil perceber essa mistura quando o drive trabalha bastante e os ecos estão presentes. Com pouca distorção ou repetições discretas, a diferença pode ser pequena. A ordem abre possibilidades; a regulagem decide quanto delas você vai ouvir.
 
 ## A ordem também muda a dinâmica
 
 Um equalizador antes do drive pode reduzir os graves que entram na distorção. Depois dele, o equalizador encontra um sinal já transformado, incluindo as novas frequências produzidas pelo recorte. Reduzir agudos nesse ponto muda o resultado da distorção, sem mudar o sinal que entrou no drive. [R2](#r2)
 
-O **compressor** ajusta o ganho em resposta ao nível que recebe. Antes de um drive, pode reduzir a diferença entre palhetadas fortes e fracas, mudando como elas provocam a distorção. Depois, reage ao som que já saiu do drive. Seus ajustes de nível e de tempo determinam quanto ele atua.
+O **compressor** pode segurar as partes mais fortes em relação às mais fracas. Antes de um drive, isso muda a distância entre uma palhetada leve e uma forte que chegam à distorção. Depois, o compressor recebe o som já transformado. Seu tempo de reação também importa: deixar passar o ataque ou contê-lo muda a sensação da nota.
 
 Um **gate** atenua o sinal quando ele fica abaixo de um limiar. Depois do delay, as repetições que vão enfraquecendo podem cruzar esse limiar e ser cortadas. Antes dele, o gate pode fechar a entrada enquanto o delay ainda reproduz o que recebeu antes. A diferença aparece justamente na duração das caudas.
 
@@ -57,11 +57,11 @@ Trocar pedais pode mudar mais que a posição dos efeitos. As entradas e saídas
 
 Uma conta simples permite isolar o efeito da ordem. Suponha uma operação `G(x) = 2x`, que dobra o valor recebido, e outra, `C(x)`, que limita a saída ao intervalo de −1 a +1. Começando com 0,75, dobrar e depois limitar dá `C(2 × 0,75) = 1`. Limitar e depois dobrar dá `2 × C(0,75) = 1,5`.
 
-As mesmas operações deram resultados diferentes porque foram trocadas de lugar. O nome matemático para isso é **não comutatividade**. Os valores são um exemplo ideal, não uma simulação de pedal.
+A entrada foi a mesma e as duas operações também. Só a ordem mudou — e foi suficiente para mudar o resultado. A matemática chama isso de **não comutatividade**. A conta é um exemplo ideal, não uma simulação de pedal, mas torna visível o motivo de “colocar mais ganho” antes do recorte ser diferente de aumentar o resultado depois.
 
 Há operações que permitem a troca sem alterar a resposta combinada. Dois filtros ideais lineares e invariantes no tempo podem ter essa propriedade sob condições apropriadas: escalar ou somar entradas não muda sua regra de resposta, e essa regra permanece a mesma ao longo do tempo. Pedais reais podem acrescentar saturação, ruído e interação entre entradas e saídas; por isso a propriedade matemática não garante que quaisquer dois pedais possam ser invertidos sem diferença.
 
-Os mecanismos dos efeitos também variam. Tremolo modifica o nível ao longo do tempo. Chorus e flanger podem misturar o sinal com versões de atraso variável. Phaser usa mudanças de fase para criar reforços e reduções na mistura. Reverb reúne uma resposta de reflexões ou de espaço, enquanto delay permite ouvir repetições. Esses nomes indicam comportamentos diferentes; não são todos uma única operação com controles diferentes. [R1](#r1) [R3](#r3)
+Ouça também o tipo de movimento que o efeito cria. No tremolo, o nível cresce e diminui. Em chorus e flanger, a mistura pode incluir cópias com atraso que muda; no phaser, a relação de fase é trabalhada para criar reforços e reduções. Um reverb pode sugerir um espaço de reflexões, enquanto o delay deixa as repetições mais reconhecíveis. Cada um oferece ao pedal seguinte um som com outra história, por isso a troca de posição não tem uma única consequência para toda a família. [R1](#r1) [R3](#r3)
 
 ## Próximos conteúdos
 

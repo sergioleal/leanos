@@ -2,8 +2,8 @@
 
 > Como conversor e processador trocam amostras dentro de um equipamento?
 
-<!-- BTS-015; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-015; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Dentro de uma interface, o ADC já transformou a guitarra em valores digitais. Esses valores ainda precisam chegar a outro circuito, que os recebe, organiza ou processa. Esse pequeno trecho pode usar I²S, mesmo que a conexão da interface com o computador seja USB.
 
@@ -11,11 +11,11 @@ O áudio atravessa os dois trechos: primeiro, entre os circuitos; depois, até o
 
 ## Dados e sinais que dizem como lê-los
 
-**I²S**, também escrito I2S, é uma interface serial para áudio digital entre circuitos. Na forma básica, há uma linha de dados e duas referências que permitem ao receptor interpretar a sequência: o relógio de bits e a seleção da palavra. A especificação da NXP, originada no formato da Philips, descreve esses três sinais. [R1](#r1)
+Para o próximo circuito, a guitarra agora chega como uma sequência de bits. Ele precisa saber quando ler cada bit e como reunir os pedaços no valor certo. **I²S**, também escrito I2S, organiza essa conversa entre circuitos com três sinais básicos: dados e duas referências para interpretá-los. A especificação da NXP, originada no formato da Philips, descreve essa organização. [R1](#r1)
 
 A linha de dados envia os bits em sequência. Um valor de amostra ocupa vários bits; o receptor precisa reuni-los na ordem certa para recuperar aquele número. O **relógio de bits**, chamado SCK ou frequentemente BCLK, indica o ritmo dessa transmissão.
 
-O outro sinal, **word select**, ou WS, distingue as posições dos canais no fluxo estéreo básico. Um estado corresponde ao canal esquerdo; o outro, ao direito. A frequência do ciclo completo dessa seleção acompanha a taxa dos quadros de áudio. A partir dessas referências, o receptor sabe quais bits pertencem a qual valor.
+Ainda falta separar esquerda e direita. No fluxo estéreo básico, o sinal **word select**, ou WS, muda de estado para distinguir a posição de cada canal. Junto do relógio de bits, ele ajuda o receptor a reunir os valores sem trocar as partes de lugar. Um ciclo completo dessa seleção acompanha um quadro de áudio, com a amostra da esquerda e a da direita.
 
 ```mermaid
 flowchart TD
@@ -34,7 +34,7 @@ flowchart TD
 
 Suponha uma ligação estéreo a 48 kHz com 32 posições de bit reservadas a cada canal. Cada quadro usa 64 posições: 32 para a esquerda e 32 para a direita. O relógio de bits precisa acompanhar `48000 × 2 × 32 = 3.072.000` posições por segundo, ou 3,072 MHz.
 
-Isso não significa áudio de 3,072 milhões de amostras por segundo, nem 32 bits úteis em cada amostra. Uma informação de 24 bits pode ocupar uma posição de canal de 32 bits, conforme a configuração. Taxa de amostragem, precisão do valor e espaço de transmissão são três medidas diferentes.
+O espaço reservado pode ser maior que o valor que precisa caber nele, como um campo de formulário com mais casas do que o número escrito. Assim, uma amostra de 24 bits pode ocupar uma posição de canal de 32 bits. Os 3,072 MHz contam o ritmo dos bits transmitidos; a música continua com 48 mil quadros por segundo. São contagens de coisas diferentes.
 
 O receptor precisa estar configurado de acordo com o transmissor. Se ele agrupar os bits na posição errada, pode interpretar outros números. Não basta que os fios tenham os mesmos nomes ou que os dois chips anunciem suporte a áudio digital.
 
@@ -44,11 +44,9 @@ A função que gera SCK e WS coordena a transferência. Ela não precisa ser a m
 
 Vários conversores também exigem um relógio principal, frequentemente chamado de MCLK, relacionado à sua operação interna. Isso depende do componente e da arquitetura. Não torna MCLK um quarto sinal obrigatório de toda ligação I²S básica. O datasheet do PCM1808 mostra um exemplo de referências e formatos que precisam combinar com o conversor escolhido. [R2](#r2)
 
-
-
 ## Para quem quer ir mais fundo
 
-No formato I²S básico, o bit mais significativo, que tem maior peso no valor, começa um período de relógio depois da mudança de WS. Essa relação é parte da interpretação dos dados. Outros formatos seriais, como alinhamento à esquerda, usam relações diferentes; nomes parecidos não garantem a mesma temporização. [R1](#r1)
+Saber onde começa um valor é tão importante quanto receber seus bits. No I²S básico, o bit mais significativo — o que tem maior peso no número — começa um período do relógio depois da mudança de WS. Num formato alinhado à esquerda, essa relação é outra. Se o receptor interpretar o começo no lugar errado, pode montar números diferentes a partir da mesma sequência. [R1](#r1)
 
 No exemplo de 48 kHz, trocar posições de 32 por posições de 24 bits muda a contagem do relógio para 2,304 MHz, se transmissor e receptor suportarem esse arranjo. A conta descreve a hipótese de transmissão, não um requisito universal de todo chip.
 

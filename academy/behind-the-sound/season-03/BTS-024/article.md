@@ -2,7 +2,8 @@
 
 > Se duas interfaces estão em 128 amostras, por que uma pode responder antes da outra?
 
-<!-- BTS-024; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-024; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você leva o mesmo computador a um ensaio e liga outra interface. Abre o projeto de guitarra, mantém 48 kHz e escolhe as mesmas 128 amostras de antes. Parece que tudo o que importa ficou igual. Mas a resposta ao tocar pode mudar: o número copiado do painel não copiou o resto do equipamento.
 
@@ -30,7 +31,7 @@ flowchart TD
 
 ## Uma diferença que a conta do bloco não alcança
 
-Considere dois modelos construídos para a explicação. Em ambos, identificamos dois trechos consecutivos de espera, cada um com duração de 128 quadros a 48 kHz. Juntos, eles somam aproximadamente 5,33 ms. Suponha ainda que as demais etapas, sem sobreposição com essas esperas, totalizem 1 ms no modelo A e 3 ms no modelo B.
+Para enxergar a diferença, vamos montar dois caminhos de exemplo. Ambos têm duas esperas consecutivas, cada uma cobrindo 128 quadros a 48 kHz: cerca de 5,33 ms ao todo. Depois de separar essas esperas, imagine que o restante do caminho leve mais 1 ms em A e mais 3 ms em B, sem sobreposição com os trechos já contados.
 
 O resultado seria cerca de 6,33 ms em A e 8,33 ms em B. Não há contradição com o mesmo tamanho de grupo. As parcelas que não eram descritas por aquele tamanho eram diferentes.
 

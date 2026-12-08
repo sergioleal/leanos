@@ -1,6 +1,8 @@
 # Manifesto de publicação — Temporada 3
 
-**Atualização:** 2026-12-08. **Entrega:** doze artigos BTS-020 a BTS-031 em v0.1. **Entrega adicional:** republicar BTS-012 em v0.2, após reescrita integral solicitada pelo usuário. Publicação direta autorizada, sem prévia ou nova confirmação. Deploy deste pacote ainda sem registro.
+**Entrega autoral atual:** doze artigos novos em v0.1, relidos na revisão integral. Publicação direta autorizada; deploy destas redações ainda sem registro. O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
+
+**Atualização:** 2026-12-08. **Entrega:** doze artigos BTS-020 a BTS-031 em v0.1, relidos na revisão autoral integral. O pacote atual inclui a republicação dos 31 textos anteriores conforme [PUBLICATION.md](../../PUBLICATION.md). Publicar diretamente, sem prévia ou nova confirmação; deploy ainda sem registro.
 
 ## Arquivos de entrada
 

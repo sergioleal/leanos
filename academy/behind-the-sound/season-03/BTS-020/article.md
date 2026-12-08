@@ -2,7 +2,8 @@
 
 > Quando você toca e o som demora a responder, onde começa e onde termina essa espera?
 
-<!-- BTS-020; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-020; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você toca uma nota com um amplificador virtual e sente o som um pouco atrás da mão. Depois grava a mesma frase e encontra a região de áudio bem alinhada à base. As duas observações podem estar corretas: a posição de uma gravação na sessão e a resposta que chegou aos fones durante a execução são coisas diferentes.
 
@@ -44,7 +45,7 @@ Já o tempo nominal de 128 amostras diz quanto áudio cabe naquele grupo, numa d
 
 ## Para quem quer ir mais fundo
 
-Somar parcelas exige que elas representem trechos consecutivos e distintos. Se a latência informada de saída já inclui um buffer do dispositivo, acrescentá-lo novamente aumenta a conta sem acrescentar percurso físico. O mesmo cuidado vale para o tempo de processamento que acontece dentro de um ciclo já reservado.
+Pense em marcar o tempo de uma viagem inteira e depois somar de novo um trecho que já estava dentro dela. A conta cresce, mas o caminho não. Em áudio, acontece o mesmo se a latência informada de saída já inclui um buffer e você o acrescenta outra vez. O tempo de uma tarefa que cabe dentro de um ciclo já contado também não deve ser somado automaticamente como uma espera extra.
 
 A API de latência do JACK mantém informações separadas para captura e reprodução e considera os caminhos conectados. [R4](#r4) Um número só tem utilidade junto da definição que o produziu. Ao comparar duas configurações, preserve o começo, o fim e o roteamento; então a diferença poderá ser investigada no mesmo caminho.
 

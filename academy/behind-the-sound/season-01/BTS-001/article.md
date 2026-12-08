@@ -2,8 +2,8 @@
 
 > O que acontece entre tocar uma nota, gravá-la e ouvi-la?
 
-<!-- BTS-001; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-001; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você grava uma guitarra ouvindo um amplificador virtual. O som nos fones tem drive e reverberação. Depois, desliga o plugin e a gravação continua lá, agora limpa. O computador registrou o que você tocou, mas o efeito que estava ouvindo não foi necessariamente gravado junto.
 
@@ -15,7 +15,7 @@ A guitarra entrega um sinal elétrico à entrada apropriada da interface. Com um
 
 O conversor analógico-digital, ou **ADC**, produz valores numéricos que representam a variação do sinal ao longo do tempo. Esses valores são as amostras. Elas seguem para o computador, que precisa recebê-las na ordem e no ritmo corretos. A comunicação envolve o transporte, como USB, e os serviços de áudio do sistema. O driver participa dessa ligação entre programa e dispositivo. [R1](#r1) [R2](#r2)
 
-O programa de gravação costuma ser chamado de **DAW**, de digital audio workstation. É nele que você escolhe a entrada de uma pista, inicia a gravação, edita e reproduz. Quando a pista grava a entrada sem efeitos, o arquivo guarda aquela sequência de amostras. A forma de onda na tela é uma representação dos valores; o desenho não é um segundo áudio guardado dentro do arquivo.
+Na tela, você escolhe a entrada da pista, aperta gravar e vê a forma de onda aparecer. Esse programa costuma ser chamado de **DAW**, de digital audio workstation. Quando a pista registra a entrada sem efeitos, o arquivo guarda as amostras daquele ponto. A onda desenhada mostra esses valores; o plugin que você ouve pode estar em outro ramo, só na escuta.
 
 ### Figura 1 — Mapa mestre digital
 
@@ -49,7 +49,7 @@ Para ouvir o plugin enquanto toca, a DAW precisa receber as amostras, aplicar o 
 
 Cada parte leva tempo. A conversão, as transferências, as esperas por grupos de amostras e certos efeitos contribuem para o intervalo entre tocar e ouvir. Não basta olhar um único número de buffer para conhecer o tempo inteiro. A documentação dos sistemas distingue tempos de entrada, de saída e de ida e volta. [R2](#r2)
 
-Na reprodução de uma pista já gravada, o começo muda: os dados vêm do arquivo. Eles podem passar pelos mesmos plugins e pela mesma saída. Por isso é possível trocar um amplificador virtual depois da execução: o programa volta a processar os dados que foram preservados antes dele.
+Depois de gravar, você pode voltar à mesma palhetada e experimentar outro amplificador virtual. A execução ficou preservada antes do efeito; a DAW a lê do arquivo e a faz atravessar a nova regulagem. É como mudar o tratamento de uma fotografia guardando o original: a comparação ajuda a separar a matéria registrada do resultado que você está ouvindo agora.
 
 ## Ouvir sem atravessar o computador
 
@@ -86,7 +86,7 @@ Se você habilitar a escuta direta e a escuta da DAW juntas, pode receber duas v
 
 O ponto onde a DAW grava depende do roteamento. É possível registrar a entrada, uma saída processada, um barramento que reúne pistas ou um retorno interno. Portanto, ouvir reverberação não prova que ela entrou no arquivo, e ver um plugin numa pista não basta para determinar o que foi registrado. As opções de gravação do programa são parte da arquitetura, não uma propriedade universal de plugins. [R4](#r4)
 
-O arquivo também não inclui automaticamente os números do preset ou o estado do projeto. Uma sessão pode guardar referências aos arquivos, roteamento, automações e configurações dos efeitos. Exportar uma mistura processada produz outro resultado: o processamento passa a fazer parte das amostras exportadas.
+Por isso, o arquivo da guitarra limpa e o projeto não são a mesma entrega. O projeto pode lembrar qual efeito estava aberto, seus ajustes, rotas e automações, além de apontar para os arquivos. Ao exportar uma mistura processada, você produz outro arquivo: agora o resultado daqueles efeitos está nas próprias amostras, mesmo se o destinatário não tiver o plugin.
 
 Em comparações de latência, use pontos definidos. Entrada analógica até saída analógica mede um percurso diferente de entrada da DAW até saída da DAW. O som ainda leva tempo da caixa ao ouvido. Somar parcelas só é válido quando elas não contam o mesmo trecho duas vezes, como discutido em [BTS-A11](../../season-00/BTS-A11/article.md).
 

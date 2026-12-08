@@ -2,18 +2,18 @@
 
 > Como uma tensão vira amostras e depois volta a produzir um sinal analógico?
 
-<!-- BTS-005; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-005; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 A guitarra entra num cabo; o arquivo gravado contém números. Na reprodução, esses números voltam a comandar uma tensão elétrica que chega aos fones ou ao amplificador. Há duas conversões diferentes nesse percurso, e cada uma precisa respeitar limites físicos.
 
-O ADC faz a passagem do analógico para o digital. O DAC faz a volta. Nenhum deles elimina a necessidade de uma boa entrada e de uma saída capaz de alimentar o destino escolhido.
+Para seguir essa passagem, imagine dois trabalhos: primeiro, transformar a variação elétrica em uma sequência que o programa possa guardar; depois, usar a sequência para produzir uma nova variação elétrica. O **ADC** faz o primeiro. O **DAC**, o segundo. Entre eles, você pode guardar a execução, trocar efeitos e reproduzi-la novamente.
 
 ## O que o ADC representa
 
 O sinal de áudio é uma tensão que muda com o tempo. Para representá-la digitalmente, precisamos saber dois tipos de informação: quando observamos o sinal e qual amplitude representamos naquele instante.
 
-Os instantes formam a **amostragem**. Na saída de um sistema ajustado para 48 kHz, há 48 mil amostras por segundo para cada canal. Os valores dessas amostras têm precisão limitada: uma amplitude que fica entre dois valores disponíveis precisa ser representada por um deles. Essa escolha é a **quantização**. Separar as duas ideias ajuda: taxa diz respeito aos instantes; precisão numérica diz respeito aos valores. [R1](#r1)
+Uma anotação pode dizer “neste instante, o sinal tinha este valor”. Repetir as anotações ao longo do tempo é a ideia da **amostragem**. A 48 kHz, a sequência de saída reúne 48 mil valores por segundo em cada canal. Mas ainda precisamos escolher o detalhe de cada anotação: como numa régua com marcas disponíveis, uma amplitude entre marcas precisa ser representada por um valor permitido. Essa escolha é a **quantização**. A taxa organiza quando observamos; a precisão organiza o que conseguimos escrever. [R1](#r1)
 
 Isso é um modelo da função do conversor, não uma descrição de todo circuito interno. Um ADC moderno de áudio pode trabalhar internamente em uma taxa maior e usar filtragem digital antes de entregar as amostras na taxa escolhida. O PCM1808, documentado pela Texas Instruments, oferece um exemplo concreto desse tipo de organização. Não é necessário que cada amostra do arquivo corresponda a uma única operação interna simples. [R2](#r2)
 
@@ -46,7 +46,7 @@ O nível também precisa caber na entrada. Um ADC tem uma faixa de operação. S
 
 ## Como o DAC produz a saída
 
-Na reprodução, as amostras chegam numa sequência com uma taxa definida. O conjunto formado pelo DAC e pelos filtros produz um sinal contínuo na saída. A reconstrução não consiste apenas em escolher uma linha qualquer para ligar os pontos do desenho. Ela segue uma resposta de filtragem, relacionada à faixa de frequências representada. [R3](#r3)
+Na reprodução, os valores voltam numa ordem e numa taxa definidas. O DAC e os filtros trabalham com essa sequência para formar a tensão de saída. Não é como pegar um lápis e escolher qualquer linha entre pontos: a resposta do conjunto determina como as contribuições das amostras se combinam, dentro da faixa representada. O sinal final é contínuo, mesmo que a tela mostre pontos separados. [R3](#r3)
 
 Alguns desenhos mostram cada valor mantido até o seguinte, formando degraus. Isso pode representar uma etapa de um modelo de conversor. Não descreve obrigatoriamente a saída analógica pronta para ouvir. Em arquiteturas reais, pode haver aumento de taxa, filtros digitais e circuitos analógicos antes dessa saída. O PCM5102A é um exemplo documentado de DAC de áudio com funções integradas. [R4](#r4)
 
@@ -56,7 +56,7 @@ Também é preciso uma ligação de saída apropriada. Produzir uma tensão anal
 
 No modelo de amostras ideais, os instantes de saída são separados por `T = 1/fs`. A 48.000 amostras por segundo, o intervalo é aproximadamente 20,83 microssegundos (µs). Um microssegundo é a milionésima parte de um segundo. Esse é o intervalo entre amostras dessa representação, não a latência total do ADC, do DAC ou da interface.
 
-Conversores que trabalham com taxas internas maiores podem filtrar e reduzir a quantidade de amostras antes de entregá-las. Essa redução com filtragem é chamada **decimação**. Na saída, uma etapa pode aumentar a taxa e calcular amostras intermediárias: é **interpolação**. Esses recursos permitem distribuir a filtragem entre circuitos e cálculos. [R5](#r5)
+O conversor pode produzir internamente mais valores do que a sequência final precisa. Para passar a uma taxa menor preservando a faixa desejada, filtra o sinal e reduz a quantidade de amostras: essa operação é a **decimação**. No sentido contrário, pode calcular valores intermediários e trabalhar com uma sequência mais densa: é a **interpolação**. Essas passagens ajudam a distribuir a filtragem entre cálculos e circuitos, em vez de exigir todo o trabalho de uma única etapa. [R5](#r5)
 
 Os filtros têm uma resposta que se estende ao longo do tempo. Por isso, conversão não deve ser tratada como uma passagem sem duração. Atraso, resposta em frequência, ruído e distorção precisam ser especificados nas condições do projeto. O intervalo de 20,83 µs, sozinho, não revela nenhum desses resultados completos.
 

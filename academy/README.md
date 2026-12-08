@@ -4,10 +4,12 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** Temporada 3 completa, BTS-020 a BTS-031 em v0.1, e reescrita de BTS-012 em v0.2. Publicação direta autorizada; deploy deste pacote ainda sem registro. Temporadas 0–2 já têm publicação registrada. São 43 artigos produzidos, de 76 pautas. O usuário determinou também a revisão autoral da sequência desde o começo.
+**Entrega atual:** Temporada 3 completa e revisão autoral dos 43 artigos desde o BTS-A01, incluindo aprofundamentos. A01 v0.7; A02–A12 v0.5; BTS-001–BTS-019 v0.2; BTS-020–BTS-031 v0.1. Publicação direta autorizada; deploy destas redações ainda sem registro. Históricos das publicações anteriores preservados.
 
 ## Começar por aqui
 
+- [Pacote consolidado para publicar os 43 artigos](PUBLICATION.md).
+- [Revisão autoral, com mudanças por artigo](WRITING_REVIEW.md).
 - [Ler a Temporada 3](behind-the-sound/season-03/README.md).
 - [Pacote da Temporada 3 e republicação de BTS-012](behind-the-sound/season-03/PUBLICATION.md).
 - [Revisão da Temporada 3](behind-the-sound/season-03/REVIEW.md).

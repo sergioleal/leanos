@@ -2,8 +2,8 @@
 
 > O que acontece entre os conectores da interface e os dados que chegam ao computador?
 
-<!-- BTS-003; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-003; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 A mesma interface recebe um microfone num conector XLR e uma guitarra num plugue de instrumento. Nos fones, você escuta os dois junto de uma base que vem do computador. A caixa parece pequena para tantos caminhos porque reúne funções que poderiam existir em equipamentos separados.
 
@@ -11,7 +11,7 @@ A interface não é apenas um adaptador de tomadas. Ela precisa receber sinais e
 
 ## Um conector pode dar acesso a entradas diferentes
 
-Num conector combinado, o encaixe XLR e o encaixe de plugue podem levar a circuitos ou ajustes diferentes. O formato compartilhado economiza espaço; não transforma microfone, guitarra passiva e saída de teclado na mesma fonte.
+Você retira o XLR do microfone e coloca o plugue da guitarra no mesmo conjunto de encaixes. Por fora, parece uma única entrada. Por dentro, o contato usado e a seleção do painel podem levar o sinal a condições diferentes. É uma maneira de reunir funções na frente da interface, não de fazer toda fonte elétrica se comportar igual.
 
 O microfone pode entregar um sinal pequeno que precisa de bastante ganho. Uma guitarra passiva pede uma entrada que não altere demais a resposta do captador. Uma saída de linha já foi preparada para alimentar outro equipamento. É por isso que o painel pode oferecer seleções de microfone, linha e instrumento. A documentação de uma interface concreta mostra como essas escolhas mudam a entrada; não se deve presumir o mesmo funcionamento em todas. [R2](#r2)
 
@@ -49,15 +49,15 @@ Uma saída de linha comum também não substitui a potência necessária a uma c
 
 Algumas interfaces têm um mixer local. Ele combina entradas e reprodução do computador para formar uma ou mais misturas de escuta. O cantor pode receber mais voz nos fones sem que isso obrigue a mudar a mistura gravada ou a saída dos monitores. É preciso identificar o destino de cada controle.
 
-Um programa no computador pode comandar esse mixer sem executar ali a mistura de áudio. Mover um controle por software não prova que o sinal fez uma ida e volta pela DAW. A documentação de monitoração direta mostra a possibilidade de ouvir a entrada localmente enquanto ela continua disponível para gravação. [R3](#r3)
+O programa de controle pode funcionar como um controle remoto desse mixer. Você move o fader na tela, mas quem muda a mistura é o circuito da interface. A imagem do botão está no computador; o áudio não precisou viajar até a DAW para obedecer. É um dos motivos pelos quais a entrada pode ser ouvida localmente e continuar disponível para gravação. [R3](#r3)
 
-Também existe **firmware**, o software que roda dentro do equipamento para controlar suas funções. Ele tem outro lugar na arquitetura que o driver instalado no computador. Um cuida de operações locais; o outro participa da comunicação com o sistema, conforme vimos em [BTS-002](../BTS-002/article.md).
+Parte dessas operações é comandada por software que roda dentro da própria caixa: o **firmware**. Já o driver está do lado que conversa com o sistema do computador. Os dois podem cooperar, mas fazem trabalhos em lugares diferentes, como vimos em [BTS-002](../BTS-002/article.md).
 
 A interface pode ainda oferecer entradas digitais. Nelas, o áudio já chega como dados; não precisa passar novamente pelo ADC só para entrar no computador. Essa expansão exige formatos e sincronização compatíveis, assunto de [BTS-009](../BTS-009/article.md).
 
 ## Para quem quer ir mais fundo
 
-Os blocos do desenho não correspondem necessariamente a chips separados. Um **codec de áudio** pode reunir ADC e DAC; outros projetos distribuem conversão e controle entre vários componentes. Uma conexão de dados interna também não deve ser confundida com o conector externo do computador. [R4](#r4)
+Se abríssemos o diagrama em componentes, não encontraríamos obrigatoriamente uma peça para cada caixa desenhada. ADC e DAC podem estar reunidos num **codec de áudio**, por exemplo. Outros projetos dividem conversão e controle entre mais componentes. E os chips ainda precisam trocar dados entre si, por ligações internas que cumprem outra função além do conector até o computador. [R4](#r4)
 
 Quantidade de canais precisa vir acompanhada da condição de uso. Entradas analógicas, retornos de software e entradas digitais são contagens de funções diferentes. Certas combinações de taxa e transporte podem limitar os canais disponíveis. Um número na embalagem não descreve todas as rotas simultâneas.
 

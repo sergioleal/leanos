@@ -32,7 +32,7 @@ Os doze artigos acompanham essas descobertas: de onde vem a espera, como ela é 
 
 ## Entrega editorial
 
-Doze artigos v0.1, doze fichas, doze diagramas e 38 entradas bibliográficas, com documentos reutilizados. Publicação direta autorizada, sem prévia ou nova confirmação; deploy ainda sem registro.
+Doze artigos v0.1, relidos na revisão autoral desde o começo, doze fichas, doze diagramas e 38 entradas bibliográficas, com documentos reutilizados. Publicação direta autorizada, sem prévia ou nova confirmação; deploy ainda sem registro.
 
 [Manifesto e caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 

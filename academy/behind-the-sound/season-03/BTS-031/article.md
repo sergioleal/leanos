@@ -2,7 +2,8 @@
 
 > Por que um atraso pode incomodar numa situação e passar despercebido em outra?
 
-<!-- BTS-031; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-031; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Uma coisa é ouvir uma gravação. Outra é cantar e receber nos fones a própria voz, junto da voz que você já escuta pelo corpo e pelo ambiente. Outra ainda é bater numa superfície e esperar que um som eletrônico responda ao contato do dedo.
 
@@ -33,7 +34,7 @@ Jack, Stockman e McPherson estudaram onze músicos tocando um instrumento percus
 
 Com 20 ms ou com o atraso mudando a cada golpe, o instrumento recebeu avaliações de qualidade piores que a referência. Com 10 ms estáveis, não apareceu diferença estatisticamente significativa na maioria das escalas. Na tarefa com metrônomo, o erro médio de sincronização também não mudou significativamente entre as condições; outras medidas rítmicas podiam mudar. [R2](#r2)
 
-É um resultado sobre esse instrumento, esses participantes e essas tarefas. Não demonstra que 10 ms sejam imperceptíveis para qualquer músico. Tampouco transforma uma ausência de diferença significativa em prova de equivalência. O contraste entre atraso estável e variável chama atenção para algo que uma média sozinha não descreve.
+São resultados desse instrumento, dessa amostra e dessas tarefas. Eles não demonstram que 10 ms sejam imperceptíveis para todos, nem que a ausência de diferença significativa prove equivalência. Regularidade e média continuam sendo perguntas diferentes.
 
 ## O palco muda a pergunta
 
@@ -48,8 +49,6 @@ No modelo ideal de duas cópias idênticas, de mesmo nível e polaridade, um atr
 Para interpretar um estudo, procure o atraso efetivamente acrescentado, a referência, o instrumento, a tarefa, a forma de escuta, o número de participantes e a pergunta feita. “Você distinguiu?”, “qual prefere?” e “o ritmo mudou?” não medem a mesma coisa.
 
 Ao avaliar sua execução, compare o mesmo caminho e observe também continuidade e regularidade. Uma frase pode continuar correta na gravação e ainda exigir mais esforço para tocar. Esse esforço merece ser levado a sério, sem transformar a experiência de uma pessoa num limite universal.
-
-A próxima temporada entra no computador: como ele recebe essas tarefas, divide recursos e tenta entregar o próximo trecho antes que a música precise dele.
 
 ## Próximos conteúdos
 
@@ -67,7 +66,7 @@ Julius O. Smith III. [Feedforward Comb Filters](https://ccrma.stanford.edu/~jos/
 
 ### R2
 
-Robert H. Jack, Tony Stockman e Andrew McPherson. [Effect of latency on performer interaction and subjective quality assessment of a digital musical instrument, 2016](https://andrewmcpherson.org/instrumentslab-data/data/andrew/jack_am2016.pdf). Desenho experimental, latência de base, avaliações e tarefa rítmica; onze participantes, sem limiar universal inferido.
+Robert H. Jack, Tony Stockman e Andrew McPherson. [Effect of latency on performer interaction and subjective quality assessment of a digital musical instrument, 2016](https://andrewmcpherson.org/instrumentslab-data/data/andrew/jack_am2016.pdf). Estudo primário; condições no corpo.
 
 ### R3
 

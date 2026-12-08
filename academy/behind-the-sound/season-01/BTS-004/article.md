@@ -2,12 +2,12 @@
 
 > Por que o ganho antes da conversão faz diferença, mesmo quando o volume pode ser aumentado depois?
 
-<!-- BTS-004; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-004; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você grava uma voz muito baixa e depois aumenta a pista na DAW. A voz cresce, mas o sopro que a acompanhava também. Em outra tentativa, aumenta bastante o ganho da interface; a interpretação vem mais forte e algumas sílabas distorcem. O ajuste precisa considerar dois extremos: o ruído e o limite do caminho analógico.
 
-O pré-amplificador trabalha nesse trecho, antes de o sinal virar dados. Sua função não é colocar qualquer fonte no volume máximo, mas entregar um sinal adequado à próxima etapa.
+O pré-amplificador trabalha antes de o sinal virar dados. Ele dá ao sinal a amplitude necessária para seguir adiante, deixando espaço para os momentos fortes da execução. A melhor regulagem não é obrigatoriamente aquela que faz o medidor chegar mais perto do topo.
 
 ## O que muda antes de virar número
 
@@ -47,7 +47,7 @@ O conector sozinho não escolhe essas condições por você. Em interfaces com e
 
 Ajustar ouvindo apenas a parte mais fraca pode deixar pouca margem para uma sílaba forte ou uma palhetada acentuada. A folga até o limite é o **headroom**. O ajuste precisa considerar a execução que será capturada, não só o nível de um som de teste.
 
-Por outro lado, registrar uma entrada muito pequena e recuperar todo o volume depois pode deixar mais evidente o ruído das etapas seguintes. O ganho analógico pode melhorar a relação do sinal com contribuições posteriores de ruído, mas não remove o sopro que já veio junto do microfone. Cada etapa acrescenta ou amplifica parcelas diferentes. A documentação de ruído distingue fontes externas, resistência da fonte e contribuições do próprio amplificador. [R3](#r3)
+O ganho antes da conversão também pode dar ao sinal uma vantagem sobre ruídos que serão acrescentados depois. Se a voz atravessa esse trecho muito pequena, o ruído das etapas seguintes pesa mais na comparação. Aumentá-la antes pode melhorar essa relação. Já o sopro que veio junto do microfone sobe com ela: o pré não sabe separar automaticamente a voz daquele acompanhante. A documentação de ruído distingue essas origens. [R3](#r3)
 
 Um **pad** atenua o sinal, frequentemente antes de uma etapa que poderia sobrecarregar. Pode ajudar com fontes fortes se o equipamento oferecer esse recurso. Não recupera uma cápsula de microfone que já distorceu, nem garante resolver um limite situado antes dele.
 
@@ -55,13 +55,13 @@ A alimentação phantom é outra função: fornece energia a dispositivos compat
 
 ## Para quem quer ir mais fundo
 
-O **EIN**, ou ruído equivalente de entrada, tenta expressar o ruído do pré como se ele estivesse referido à entrada. Em termos de comparação, isso retira o efeito óbvio de um ganho maior produzir mais ruído na saída. Mas não retira as condições de teste: ganho, resistência da fonte, banda de medição e ponderação precisam ser informados. [R4](#r4)
+Imagine comparar dois prés só pelo sopro na saída, enquanto um está amplificando muito mais que o outro. O ganho diferente embaralha a comparação. Podemos fazer a conta voltar à entrada, dividindo o ruído pelo ganho usado. Essa forma de referir o resultado ajuda a interpretar o **EIN**, ou ruído equivalente de entrada. Para a comparação continuar justa, ganho, resistência da fonte, banda e ponderação ainda precisam acompanhar o número. [R4](#r4)
 
 Considere uma hipótese de ganho de tensão cem vezes, equivalente a 40 dB. Uma parcela de ruído de 100 µV RMS na saída, ao ser referida à entrada por esse ganho, corresponde a 1 µV RMS. É uma ilustração do cálculo, não uma medição de EIN completa: o teste real precisa separar e definir as contribuições observadas.
 
 A margem também pode ser calculada num modelo. Se uma etapa aceita uma saída de até 1 V de pico, uma entrada de 5 mV com ganho cem pede 0,5 V. Uma entrada de 20 mV pede 2 V e ultrapassa aquele limite ideal. Reduzir o ganho digital depois não muda os 2 V que foram pedidos antes da conversão.
 
-Não há um valor universal de ganho para toda voz ou instrumento. Sensibilidade do microfone, distância, intensidade da fonte e limites do circuito mudam a condição inicial. O número no botão precisa ser interpretado junto dessa ligação.
+A voz sussurrada bem perto do microfone e um canto forte mais distante não começam com o mesmo sinal. Sensibilidade do microfone e limites do circuito também mudam o ponto de partida. É por isso que copiar a posição do ganho de outra sessão não copia a condição daquela gravação.
 
 ## Próximos conteúdos
 

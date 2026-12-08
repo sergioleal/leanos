@@ -17,7 +17,7 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | v0.2 pronta para republicação direta; v0.1 é a última publicação registrada. |
+| Estado editorial | v0.2 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
 | Autorização de produção | Pedido do usuário: trabalhar na Temporada 2, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
@@ -26,7 +26,8 @@
 
 ## Resumo
 
-Parte da chegada a outro estúdio com uma interface que o sistema reconhece. A apresentação do equipamento é desenvolvida como uma ficha estruturada; a interface e o teclado controlador tornam concreta a diferença entre função de áudio e ligação USB. Mantém o recorte de UAC 1.0/2.0/3.0 e suas condições.
+Releitura da v0.2 reescrita integralmente: chegada a outro estúdio, ficha estruturada e interface/controlador dão contexto à função UAC. Mantidas condições, referências e distinção de barramento; não foi necessário subir outra versão nesta etapa.
+
 
 ## Dependências e recursos
 
@@ -52,3 +53,13 @@ A revisão v0.2 usa o conversor existente e preserva a URL já publicada. A Temp
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.2 | 2026-12-08 | Reescrita integral após rejeição do tom impessoal pelo usuário. Nova explicação de descritores, driver de classe e distinção entre UAC e barramento, com situações reconhecíveis e comparação da ficha técnica. Publicação direta autorizada; republicação da v0.2 ainda sem registro. |
+
+## Revisão autoral desde o começo — 2026-12-08
+
+Releitura da v0.2 reescrita integralmente: chegada a outro estúdio, ficha estruturada e interface/controlador dão contexto à função UAC. Mantidas condições, referências e distinção de barramento; não foi necessário subir outra versão nesta etapa.
+
+Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservados título, ID, navegação, diagramas, referências e cálculos. A publicação direta permanece autorizada, sem prévia ou nova confirmação. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |

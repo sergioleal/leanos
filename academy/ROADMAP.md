@@ -1,6 +1,6 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** doze artigos da Temporada 3 em v0.1 e revisão de BTS-012 em v0.2, para publicação direta. Temporadas 0–2 têm publicação registrada. Revisão de humanização desde o começo também autorizada.
+**Atualização:** 2026-12-08. **Entrega atual:** Temporada 3 completa e revisão autoral executada nos 43 artigos. Pacote consolidado em PUBLICATION.md; publicação direta autorizada, deploy destas redações ainda sem registro. Os históricos publicados permanecem preservados.
 
 ## Escopo autorizado
 
@@ -149,3 +149,11 @@ Em seguida, o usuário determinou: “depois reveja desde o comeco ta passando m
 ## Entrega editorial da Temporada 3
 
 Doze artigos BTS-020 a BTS-031, doze fichas, doze diagramas e 38 entradas bibliográficas. O [manifesto](behind-the-sound/season-03/PUBLICATION.md) inclui a republicação de BTS-012. A [revisão](behind-the-sound/season-03/REVIEW.md) registra fontes, contas, analogias e limites do método e dos estudos perceptivos. O gerador atual inclui três temporadas; a quarta precisa ser integrada pelo site. A Academy mantém alterações apenas nesta pasta.
+
+## Revisão desde o começo executada — 2026-12-08
+
+Após a entrega inicial da Temporada 3 e de BTS-012 v0.2 em b5c191a, foi feita a leitura do corpo e do aprofundamento dos 43 artigos. O [registro autoral](WRITING_REVIEW.md) descreve o trabalho por texto. As mudanças incluem explicações por escolhas de estúdio e palco, comparações simples, pontes antes de nomes técnicos e retirada de conclusões e ressalvas repetitivas.
+
+A01 passa a v0.7; A02–A12, v0.5; BTS-001–BTS-019, v0.2. BTS-012 mantém sua reescrita integral v0.2 já produzida. Os doze artigos novos da Temporada 3 permanecem em v0.1 antes da primeira publicação. BTS-025 foi relido e conservado; não se criou alteração artificial para cumprir uma cota de analogias.
+
+O [pacote consolidado](PUBLICATION.md) substitui o pacote parcial para a próxima integração: republicar os 31 artigos anteriores nas URLs existentes e integrar os doze novos, sem prévia ou nova confirmação. Não se registra deploy sem verificação. Novos testes perceptivos, experimentos, audiovisual e Temporadas 4–6 não foram iniciados.

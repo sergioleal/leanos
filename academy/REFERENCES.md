@@ -102,3 +102,7 @@ Consulta em 2026-12-08. São 38 entradas citadas nos doze artigos; 167 nas quatr
 | [BTS-029](behind-the-sound/season-03/BTS-029/article.md#referências) | O que causa estalos e dropouts? |
 | [BTS-030](behind-the-sound/season-03/BTS-030/article.md#referências) | O limite físico da latência |
 | [BTS-031](behind-the-sound/season-03/BTS-031/article.md#referências) | Quanto de latência um músico consegue perceber? |
+
+## Revisão autoral integral — 2026-12-08
+
+As bibliografias permanecem nos 43 artigos. A revisão de linguagem não cria novas medições ou fontes independentes: são as mesmas 167 entradas e seus limites. Comparações e mudanças de explicação estão em [WRITING_REVIEW.md](WRITING_REVIEW.md); versões correntes, no [pacote consolidado](PUBLICATION.md).

@@ -2,7 +2,8 @@
 
 > Como o computador sabe o que fazer com uma interface que você acabou de conectar?
 
-<!-- BTS-012; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08; revisão de compreensão e naturalidade. Ficha em publication.md. -->
+<!-- BTS-012; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você chega a outro estúdio, conecta sua interface ao computador e ela aparece no programa de gravação. As entradas estão lá. A saída para os fones também. Ninguém precisou instalar nada naquele momento.
 

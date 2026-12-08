@@ -2,20 +2,20 @@
 
 > O que precisa combinar para levar canais digitais de um aparelho a outro?
 
-<!-- BTS-016; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-016; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Um pré-amplificador externo oferece oito entradas e uma saída óptica. A interface também tem uma porta óptica. Você liga as duas, mas os oito canais não aparecem. O conector encaixa, mas isso ainda não diz ao receptor qual formato de áudio vai receber.
 
-Entre aparelhos de áudio existem ligações com organizações diferentes de canais e sincronização. Antes de procurar a entrada na DAW, é preciso confirmar formato, direção, taxa e clock nas duas pontas.
+O problema pode estar antes da DAW. Para a conversa funcionar, as duas pontas precisam combinar o formato e a taxa e trabalhar com uma referência de tempo adequada. A porta que encaixa foi só a primeira condição.
 
 ## A mesma porta óptica pode ter outra função
 
 Uma porta óptica do tipo TOSLINK pode ser usada para ADAT ou S/PDIF, conforme o equipamento. Esses nomes indicam formatos distintos, mesmo quando o conector parece igual. Há interfaces que permitem selecionar qual deles a porta vai receber ou transmitir. O manual da Digiface USB oferece um exemplo dessa escolha. [R1](#r1)
 
-Em ADAT óptico básico, uma ligação pode levar oito canais a taxas como 44,1 ou 48 kHz. Aumentar a taxa pode exigir usar posições antes destinadas a canais separados para transportar mais amostras de cada canal. Com S/MUX, o mesmo enlace pode oferecer quatro canais a 88,2 ou 96 kHz; com suporte a S/MUX4, dois a 176,4 ou 192 kHz. O suporte e os modos precisam existir nas duas pontas. [R1](#r1)
+Em ADAT óptico básico, uma ligação pode levar oito canais a 44,1 ou 48 kHz. Agora você muda para 96 kHz e cada canal passa a gerar o dobro de amostras por segundo. Nos modos S/MUX, posições antes usadas por canais separados são reunidas para carregar esses dados adicionais: ficam quatro canais a 88,2/96 kHz. Com suporte a S/MUX4, ficam dois a 176,4/192 kHz. Transmissor e receptor precisam oferecer o modo escolhido. [R1](#r1)
 
-Assim, perder parte dos canais ao aumentar a taxa pode ser uma mudança prevista pelo formato. Não é necessário que o cabo tenha piorado. Para manter oito canais em outra taxa, o equipamento pode exigir mais ligações ou ter limites que não permitem aquela combinação.
+Se a bateria usava as oito entradas, essa mudança aparece de forma bem concreta: alguns microfones deixam de caber no mesmo enlace. O cabo não precisa ter piorado; o espaço passou a atender mais dados por canal. Manter os oito pode exigir mais ligações ou uma combinação que aquele equipamento não oferece.
 
 ```mermaid
 flowchart TD
@@ -51,7 +51,7 @@ Em um palco, MADI pode reunir muitas entradas de um conversor remoto antes de ch
 
 Dois aparelhos ajustados para a mesma taxa nominal ainda podem ter relógios independentes. Nas ligações síncronas consideradas, o receptor precisa acompanhar a referência correta ou receber um sinal já adaptado por uma função apropriada. Os dados carregarem uma referência recuperável não significa que o aparelho a esteja usando na configuração atual. [R3](#r3)
 
-Esse é um bom motivo para distinguir reconhecimento do formato e sincronização. Um indicador pode mostrar presença de sinal, enquanto outra condição informa se ele está alinhado à referência em uso. O significado exato pertence à documentação do equipamento.
+É possível, então, o aparelho reconhecer que algo chegou e ainda não estar seguindo a referência certa. Procure o significado dos indicadores de presença e sincronização no manual: encontrar o fluxo e acompanhar seu tempo são partes diferentes do encontro.
 
 ## Para quem quer ir mais fundo
 
@@ -66,7 +66,7 @@ A comparação abaixo resume funções comuns, não todos os modos existentes:
 
 A tabela não inclui todos os usos não PCM, extensões ou variantes de conexão. Um conversor de formato pode resolver diferenças específicas; ele precisa declarar o que recebe e o que entrega. Não é a mesma coisa que apenas mudar a ponta do cabo.
 
-Ao ligar esses equipamentos ao computador, a interface pode apresentar os canais digitais ao programa sem uma nova conversão analógica. O percurso passa a incluir o ADC do equipamento externo e a recepção digital local. A posição da conversão mudou, o que importa também para interpretar uma medição de ruído ou latência.
+Nesse arranjo, quem transformou os microfones em números foi o conversor do equipamento externo. A interface pode receber os canais já digitais e apresentá-los ao computador. A gravação ganhou entradas sem necessariamente usar seus ADCs locais; ao interpretar ruído ou latência, é esse caminho completo que precisa ser seguido.
 
 ## Próximos conteúdos
 

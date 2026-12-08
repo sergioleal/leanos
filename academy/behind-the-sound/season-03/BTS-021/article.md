@@ -2,7 +2,8 @@
 
 > Por que guardar amostras ajuda o som a continuar, mas também pode fazê-lo esperar?
 
-<!-- BTS-021; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-021; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Enquanto uma nota sai pelos fones, o computador prepara o que vem depois. Ele não precisa terminar todo esse trabalho exatamente no instante em que o DAC usa cada amostra. Há dados guardados entre uma etapa e outra. Esse espaço de memória é um **buffer**.
 
@@ -48,7 +49,7 @@ A ideia de “buffer menor é sempre melhor” também deixa de fora a execuçã
 
 Num modelo de saída com q quadros à frente e consumo constante fs, `q/fs` expressa o tempo para consumir essa quantidade. O modelo supõe que a posição é conhecida e que não há outra etapa incluída implicitamente na contagem. Na prática, ponteiros, notificações e filas de outras camadas também precisam ser interpretados.
 
-O período entre chamadas do programa e o tempo disponível para terminar uma chamada não são necessariamente idênticos em todas as arquiteturas. Tampouco se deve calcular a ida e volta multiplicando automaticamente N/fs por dois ou por um número fixo de buffers. Primeiro é preciso identificar onde cada grupo aguarda e quais tempos já estão incluídos no valor informado.
+Essa organização também define quando o programa é chamado e até quando deve terminar. São perguntas próximas, mas a resposta pode mudar entre arquiteturas. Para chegar à ida e volta, siga o grupo: onde ele aguarda, quando pode ser usado e que tempos já entraram na conta? Multiplicar N/fs por um número fixo de buffers sem conhecer esse percurso pode contar demais ou deixar uma parte de fora.
 
 ## Próximos conteúdos
 

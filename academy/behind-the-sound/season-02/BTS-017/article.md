@@ -2,12 +2,12 @@
 
 > Como vários canais podem atravessar uma rede e continuar chegando a tempo de tocar?
 
-<!-- BTS-017; Behind the Sound; Temporada 2; versão 0.1; 2026-12-08;
-estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha e histórico em publication.md. -->
+<!-- BTS-017; Behind the Sound; Temporada 2; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 No palco, os microfones entram numa unidade próxima dos músicos. A mesa fica longe, mas recebe os canais por uma conexão de rede. A redução de cabos analógicos não elimina o trabalho de organizar cada sinal: o áudio precisa ser convertido, identificado, transportado e reproduzido no tempo certo.
 
-Uma rede pode levar muitos fluxos ao mesmo tempo. Para áudio, importa tanto a capacidade quanto a coordenação entre origem e destino.
+Levar os dados até a outra ponta é parte do trabalho. É como entregar as partes de uma música aos músicos: o material precisa chegar, mas isso ainda não combina quando cada um vai começar. No áudio em rede, as amostras dizem o que reproduzir; a organização temporal ajuda a determinar quando.
 
 ## Amostras que precisam encontrar seu destino
 
@@ -33,17 +33,17 @@ Em sistemas sincronizados, origem e destino usam uma referência temporal compat
 
 ## Dante organiza uma solução de áudio em rede
 
-**Dante** é uma tecnologia da Audinate com transporte e recursos de configuração para fluxos de áudio. Você pode selecionar quais canais de um transmissor chegarão a um receptor, em vez de determinar cada conexão apenas mudando cabos físicos.
+Com **Dante**, tecnologia da Audinate, parte da passagem de som muda da troca de cabos para a escolha de rotas. Você seleciona quais canais de um transmissor devem chegar a um receptor: a voz pode seguir para a mesa e para outro destino compatível sem que cada rota exija um cabo analógico separado. O sistema reúne transporte e recursos para configurar esses fluxos.
 
-Alguns dispositivos Dante também oferecem modos de interoperabilidade com AES67. Isso exige suporte dos equipamentos e uma configuração compatível; não significa que todo Dante seja automaticamente qualquer outro sistema de áudio em rede. A documentação do controlador distingue fluxos nativos Dante e fluxos RTP usados na interoperabilidade, com ajustes próprios de formato e recepção. [R2](#r2)
+Alguns equipamentos Dante também permitem trocar áudio com implementações de outros sistemas por um modo compatível com AES67. Para esse encontro, ambas as pontas precisam oferecer as funções e os ajustes necessários. A documentação do controlador separa esses fluxos de interoperabilidade dos fluxos nativos Dante; o nome no painel não faz toda a configuração por você. [R2](#r2)
 
-O relógio também precisa ser tratado no domínio correto. PTP é um protocolo de sincronização de tempo usado em sistemas desse tipo. Versão, parâmetros e compatibilidade dos participantes importam; ter “PTP” em duas fichas não prova que os aparelhos estejam sincronizados na mesma condição. A documentação de integração da Audinate explicita diferenças desse tipo. [R3](#r3)
+Os participantes também precisam combinar suas referências de tempo. **PTP** é um protocolo usado para distribuir informações de sincronização e ajudar nesse ajuste. Para se entenderem, os aparelhos precisam de versões e parâmetros compatíveis; o nome sozinho ainda não diz qual referência estão seguindo. A documentação da Audinate explica essas escolhas no encontro com outros sistemas. [R3](#r3)
 
 ## AES67 e AVB têm papéis diferentes
 
-**AES67** é um padrão de interoperabilidade de áudio sobre IP. Ele estabelece condições comuns para que implementações compatíveis consigam trocar fluxos. Isso não transforma todas as ferramentas de descoberta, configuração e controle de um sistema em funções idênticas às de outro. A apresentação da AES situa esse objetivo de interoperabilidade, e os modos de recepção precisam ser conferidos no equipamento. [R4](#r4)
+**AES67** define condições comuns para trocar áudio sobre IP entre implementações compatíveis. É um acordo sobre esse intercâmbio, não a promessa de que todos os programas de controle virarão o mesmo programa. Dois sistemas podem conseguir trocar um fluxo e continuar diferentes na descoberta de dispositivos e no modo de escolher canais. Esse é o objetivo de interoperabilidade apresentado pela AES. [R4](#r4)
 
-**AVB**, Audio Video Bridging, reúne padrões que acrescentam recursos de tempo e tráfego à rede, como sincronização, reserva de recursos e regras de encaminhamento. Para aproveitar essas condições ao longo do percurso, os participantes e os elementos da rede precisam ter o suporte necessário. Não basta trocar a mesa e conservar qualquer switch supondo que o caminho inteiro ganhou essas funções. [R1](#r1)
+**AVB**, Audio Video Bridging, procura organizar também as condições da viagem: sincronização, reserva de recursos e regras para encaminhar o tráfego. A intenção é que fluxos com exigência temporal encontrem recursos previstos para atendê-los. Como os dados atravessam equipamentos intermediários, esses participantes também precisam oferecer as funções necessárias; uma mesa compatível não acrescenta esse trabalho a um switch que não o suporta. [R1](#r1)
 
 Perfis de aplicação e certificação, como os de Milan-AVB, procuram definir combinações interoperáveis desses recursos. A documentação da Avnu mostra que a capacidade dos equipamentos de rede faz parte dessa verificação. Os nomes Dante, AES67 e AVB não descrevem simplesmente três modelos equivalentes de cabo ou de placa de som. [R5](#r5)
 
@@ -51,7 +51,7 @@ Perfis de aplicação e certificação, como os de Milan-AVB, procuram definir c
 
 Num exemplo sem compressão, 64 canais a 48 kHz com 24 bits por amostra representam `64 × 48000 × 24 = 73.728.000 bit/s`, ou 73,728 Mbit/s, numa direção. Se cada valor ocupar 32 bits no transporte, a parcela passa a 98,304 Mbit/s. Cabeçalhos, organização dos pacotes e outros custos ainda precisam ser considerados.
 
-Essa conta não garante o funcionamento de um sistema numa rede com determinado número impresso na porta. Também importam o tráfego compartilhado, a topologia, a configuração, os recursos dos equipamentos e o orçamento de recepção. Não se publica aqui uma medição ou uma configuração universal para uma rede real.
+A conta responde quanto ocupam as amostras nesse modelo. Para saber se a rede sustenta a apresentação, ainda precisamos incluir os pacotes, o tráfego que divide as saídas e as esperas do caminho. Uma porta com capacidade nominal suficiente não garante, sozinha, que todo pacote útil chegue antes de tocar. Estes números são cálculos, sem medição de uma rede real.
 
 O tempo configurado no receptor é uma parcela do percurso. Antes dele existem captura e preparação dos pacotes; depois podem existir processamento e conversão de saída. A opção de latência RTP documentada em um dispositivo não substitui uma medição completa entre entrada e escuta. [R2](#r2)
 

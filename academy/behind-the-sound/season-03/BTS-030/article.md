@@ -2,7 +2,8 @@
 
 > Se o computador fosse infinitamente rápido, ainda haveria espera entre tocar e ouvir?
 
-<!-- BTS-030; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08; estado Pronto para publicação direta; revisão editorial e técnica concluída. Ficha em publication.md. -->
+<!-- BTS-030; Behind the Sound; Temporada 3; versão 0.1; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Dê um passo para trás em relação à caixa. Você não mudou buffer, driver ou processador, mas o som passou a viajar um pouco mais até o ouvido. Com velocidade aproximada de 343 m/s no ar a 20 °C, cada metro acrescenta cerca de 2,9 ms ao caminho direto.
 
@@ -50,7 +51,7 @@ Uma previsão física começa pelas exigências que foram mantidas. Se o caminho
 
 Outras esperas são escolhas da implementação: reunir grupos maiores, manter margem para pausas ou adaptar formatos. Há espaço para reduzi-las, mas isso deve ser demonstrado na arquitetura e depois na medição. Um resultado não pode ser chamado de limite físico de todo áudio apenas por ter sido o menor que um equipamento atingiu.
 
-“Latência zero” também precisa de contexto. Pode nomear um caminho de monitoração que evita o computador, sem afirmar tempo fisicamente nulo. A pergunta que permite avançar é mais concreta: depois de reduzir uma espera, qual função ainda precisa acontecer antes que o som chegue?
+“Latência zero” também precisa de contexto. Pode nomear um caminho de monitoração que evita o computador, sem afirmar tempo fisicamente nulo. Mesmo nesse atalho, o circuito e o som continuam levando um tempo físico para responder.
 
 ## Próximos conteúdos
 

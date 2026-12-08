@@ -2,18 +2,18 @@
 
 > Por que a interface aparece no computador, mas nem sempre funciona do mesmo jeito em cada programa?
 
-<!-- BTS-002; Behind the Sound; Temporada 1; versão 0.1; 2026-12-08;
-estado Revisão editorial e técnica concluída; publicação direta autorizada. Ficha e histórico em publication.md. -->
+<!-- BTS-002; Behind the Sound; Temporada 1; versão 0.2; 2026-12-08;
+revisão autoral do corpo e aprofundamento concluída; publicação direta autorizada. Ficha em publication.md. -->
 
 Você conecta a interface, o computador reconhece seu nome e um vídeo toca normalmente. Abre a DAW, porém, e a entrada da guitarra não aparece. Ou aparece, mas a resposta ao tocar fica muito diferente. O cabo USB não mudou. O programa pode estar usando outro caminho de áudio.
 
-Reconhecer um dispositivo e disponibilizar suas entradas a um programa são etapas relacionadas, mas não equivalentes. Entre a DAW e a interface existe software que organiza essa comunicação.
+É parecido com chegar à passagem de som: o técnico reconhecer seu equipamento ainda não significa que sua voz já foi enviada ao fone certo. Há pedidos e conexões a organizar. No computador, esse trabalho é feito por software entre o programa e o dispositivo.
 
 ## O programa precisa pedir áudio de um jeito conhecido
 
-A interface entrega e recebe dados, mas cada programa não pode adivinhar sozinho como controlar todo equipamento existente. O sistema oferece maneiras de consultar dispositivos, abrir canais, escolher formatos e trocar amostras. Uma dessas maneiras é uma **API**, uma interface de programação: o conjunto de operações que o programa pode solicitar.
+Na passagem de som, “mais voz no meu fone” é um pedido que o técnico sabe interpretar. A DAW também precisa fazer pedidos conhecidos: quais entradas existem? Posso abrir estes canais? Como entrego o próximo grupo de áudio? O conjunto de operações oferecido ao programa é uma **API**, uma interface de programação.
 
-O **driver** é o software que participa do controle e da transferência de dados do dispositivo para o sistema. Ele precisa lidar com os recursos que a interface oferece. A API dá ao programa uma forma de pedir; o driver e as demais camadas realizam a ligação com o equipamento. Os nomes das camadas variam entre sistemas, por isso chamar tudo de “o driver” pode esconder diferenças importantes. [R1](#r1) [R2](#r2)
+O **driver** participa do lado que faz esses pedidos encontrarem o equipamento: controla funções e ajuda a organizar a transferência dos dados. Ele precisa conhecer os recursos oferecidos pelo dispositivo. Na comparação, a API é o modo conhecido de pedir; executar o trabalho exige o driver e outros serviços do sistema. Essas funções podem ser agrupadas de maneiras diferentes em cada plataforma. [R1](#r1) [R2](#r2)
 
 ```mermaid
 flowchart TD
@@ -29,15 +29,13 @@ flowchart TD
 
 ## Os nomes que aparecem nas configurações
 
-Em muitos programas de áudio no Windows, você encontra **ASIO**, um padrão de comunicação desenvolvido pela Steinberg. O programa usa essa interface de software para trocar áudio com uma implementação compatível. Pode haver um driver do fabricante ou uma solução que se apoia em outras camadas do sistema. Ter ASIO no nome não informa sozinho quais caminhos foram eliminados nem qual latência será obtida. [R3](#r3)
+No Windows, você pode encontrar **ASIO** nas opções da DAW. Esse padrão, desenvolvido pela Steinberg, dá ao programa uma forma de trocar áudio com uma implementação compatível. Ela pode ser fornecida pelo fabricante ou trabalhar sobre outros serviços do sistema. [R3](#r3)
 
-O Windows também oferece APIs como **WASAPI**. Conforme o modo e a implementação, o áudio pode passar por serviços compartilhados com outros programas ou usar um acesso exclusivo. Esses caminhos têm condições próprias de formato e processamento; nenhum nome garante sozinho o resultado de uma sessão. [R5](#r5)
+Outra opção do Windows é **WASAPI**. Aqui, faz diferença como o acesso foi aberto: em um modo, o caminho pode ser compartilhado com outros programas; em outro, o aplicativo pode pedir acesso exclusivo. O vídeo tocar normalmente e a DAW não encontrar a entrada pode envolver justamente escolhas diferentes de dispositivo e acesso. [R5](#r5)
 
-No macOS, **Core Audio** é um conjunto de serviços de áudio, com APIs e uma camada que apresenta os dispositivos aos programas. Não é o nome de um único driver universal que torna todos os equipamentos iguais. A documentação da Apple separa o acesso ao hardware das funções oferecidas aos aplicativos. [R1](#r1)
+No macOS, o nome **Core Audio** reúne serviços que ajudam os programas a acessar áudio e dispositivos. No Linux, **ALSA** inclui a base de drivers e interfaces, e pode haver outros serviços entre essa base e o aplicativo. [R1](#r1) [R2](#r2)
 
-No Linux, **ALSA** reúne infraestrutura de áudio, incluindo drivers no núcleo e interfaces usadas pelos programas. Pode haver outros serviços entre a aplicação e essa base. Isso não transforma cada nome encontrado nas configurações numa peça de hardware diferente. A documentação do kernel mostra como os serviços que trocam amostras de áudio dependem das funções implementadas pelo driver. [R2](#r2)
-
-Esses nomes pertencem a arquiteturas distintas. Comparar apenas as siglas não permite concluir qual terá melhor som ou menor atraso em qualquer computador.
+As siglas ajudam você a localizar qual caminho está selecionado. Não são um pódio de qualidade: para entender o resultado, ainda precisamos saber quais funções foram abertas e que trabalho o conjunto consegue cumprir.
 
 ## “Funciona sem instalar driver” ainda usa um driver
 
@@ -53,13 +51,13 @@ O áudio precisa chegar continuamente, mas o computador costuma trabalhar com gr
 
 Se ele perde um prazo, podem aparecer interrupções ou estalos. Se você aumenta um buffer e o problema some, isso indica uma relação com o funcionamento temporal; não identifica sozinho qual tarefa, driver ou processamento causou a falha. Os serviços do Windows, por exemplo, documentam a participação de APIs, buffers e drivers nesse percurso. [R5](#r5)
 
-A regulagem procura uma condição em que o conjunto consiga trabalhar. O menor número disponível não garante uma sessão estável, assim como um número maior não significa que as amostras tenham menos detalhe.
+Você está ajustando margem para o trabalho chegar a tempo, não escolhendo a resolução da guitarra. Um número maior pode responder mais devagar e parar de estalar, sem retirar detalhe das amostras. O menor valor que aparece na lista só é útil se o conjunto consegue sustentá-lo durante a execução.
 
 ## Para quem quer ir mais fundo
 
 O tempo nominal de um grupo de N amostras a uma taxa fs é `N/fs`. Para 128 amostras a 48.000 por segundo, são aproximadamente 2,67 ms. Essa conta informa quanto áudio cabe naquele grupo. Não mede, por si só, o tempo de entrada, processamento e saída do sistema inteiro.
 
-Além desse grupo, podem existir outras filas, conversores, processamento do dispositivo e atrasos dos efeitos. A DAW pode exibir uma estimativa baseada nas informações que recebe. Uma medição de ida e volta usa pontos físicos definidos e responde a outra pergunta. Escolher uma API ou trocar um driver pode mudar partes desse caminho, sem permitir atribuir todo o resultado a uma única sigla.
+Depois dessa conta, ainda precisamos seguir a nota: ela pode passar por outras filas, conversores e efeitos antes de chegar aos fones. O número exibido pela DAW pode ser uma estimativa das partes que o sistema conhece. Para observar uma viagem física, uma ferramenta de medição precisa marcar começo e fim. Trocar API ou driver pode mudar a viagem; o nome da opção sozinho não conta quanto ela vai durar.
 
 ## Próximos conteúdos
 
