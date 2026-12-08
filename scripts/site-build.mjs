@@ -93,7 +93,7 @@ ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 ${body}
 </main>
 <footer><div class="wrap foot">
-  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a> · <a href="${r('trilhas/')}">${L.ui.trails}</a></span>
+  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a> · <a href="${r('trilhas/')}">${L.ui.trails}</a> · <a href="${r('privacidade/')}">${L.ui.privacy}</a></span>
   <span><a href="${GH}"><code>github.com/sergioleal/leanos</code></a></span>
 </div></footer>
 ${script}

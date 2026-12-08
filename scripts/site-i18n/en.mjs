@@ -13,13 +13,13 @@ export default {
     skip: 'Skip to content',
     langhint: 'Este site também está em português.', langhintGo: 'Ler em português',
     nav: { caso: 'Case study', rig: 'Build your rig', plugin: 'LOPS chain', beyond: 'Beyond Audio', measure: 'Measurements', docs: 'Docs' },
-    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', trails: 'More tracks', license: 'Apache License 2.0',
+    also: 'See also', docsNote: PTDOC, footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', trails: 'More tracks', privacy: 'No telemetry: data only on the card', license: 'Apache License 2.0',
     titleHome: 'InscenityOS: data streaming with minimum latency',
     descHome: 'inscenity is the project; InscenityOS is the system: an operating system for processing data streams with the lowest latency and in a deterministic way, with input and output and a chain of LOPS plugins in the middle. Measured today on USB audio on the Raspberry Pi 500.',
     scope: SCOPE,
   },
   hero: {
-    l1: 'Data streams.', l2: 'Minimum latency, deterministic.', sub: 'An operating system for processing data streams: input and output (USB, GPIO) and, in the middle, a chain of LOPS plugins. The application does not matter; today InscenityOS has been measured on USB audio on the Pi 500. Own kernel in Rust, written from scratch, that fits on a micro SD.',
+    l1: 'Data streams.', l2: 'Minimum latency, deterministic.', sub: 'An operating system for processing data streams: input and output (USB measured; GPIO not measured yet) and, in the middle, a chain of LOPS plugins. The application does not matter; today InscenityOS has been measured on USB audio on the Pi 500. Own kernel in Rust, written from scratch, that fits on a micro SD.',
   },
   home: {
     spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'USB audio round trip on the Pi 500, measured by InscenityOS, next to the values published by third parties for the same interface.', big: '@BEST_MS@', bigT: 'direct round trip (p50), @BEST_RATE@, guard @BEST_GUARD@, user-space rig, empty chain with no DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'By rate, in the user-space rig (125 µs guard, empty chain): @RATES125@.', src: 'Sources and methodology in the case study.', cta: 'Read the case study' },

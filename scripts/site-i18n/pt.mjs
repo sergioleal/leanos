@@ -13,13 +13,13 @@ export default {
     skip: 'Pular para o conteúdo',
     langhint: 'This site is also in English.', langhintGo: 'Read in English',
     nav: { caso: 'Estudo de caso', rig: 'Monte seu rig', plugin: 'Cadeia LOPS', beyond: 'Beyond Audio', measure: 'Medições', docs: 'Docs' },
-    also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', trails: 'Outras trilhas', license: 'Apache License 2.0',
+    also: 'Veja também', docsNote: '', footer: '© 2026 Sergio Leal · inscenity ·', beyond: 'Beyond Audio', trails: 'Outras trilhas', privacy: 'Sem telemetria: dados só no cartão', license: 'Apache License 2.0',
     titleHome: 'InscenityOS: streaming de dados com mínima latência',
     descHome: 'inscenity é o projeto; o InscenityOS é o sistema: um sistema operacional para processar streams de dados com a menor latência e de forma determinística, com entrada e saída e uma cadeia de plugins LOPS no meio. Medido hoje em áudio USB no Raspberry Pi 500.',
     scope: SCOPE,
   },
   hero: {
-    l1: 'Streams de dados.', l2: 'Mínima latência, determinístico.', sub: 'Um sistema operacional para processar fluxos de dados: entrada e saída (USB, GPIO) e, no meio, uma cadeia de plugins LOPS. A aplicação não importa; hoje o InscenityOS foi medido em áudio USB no Pi 500. Kernel próprio em Rust, escrito do zero, que cabe num micro SD.',
+    l1: 'Streams de dados.', l2: 'Mínima latência, determinístico.', sub: 'Um sistema operacional para processar fluxos de dados: entrada e saída (USB medido; GPIO ainda sem medição) e, no meio, uma cadeia de plugins LOPS. A aplicação não importa; hoje o InscenityOS foi medido em áudio USB no Pi 500. Kernel próprio em Rust, escrito do zero, que cabe num micro SD.',
   },
   home: {
     spot: { h: 'PreSonus Quantum ES 2: @BEST_MS@', lead: 'Ida e volta de áudio USB no Pi 500, medida pelo InscenityOS, ao lado dos valores publicados por terceiros para a mesma interface.', big: '@BEST_MS@', bigT: 'ida e volta direta (p50), @BEST_RATE@, guarda @BEST_GUARD@, rig de usuário, cadeia vazia sem DSP; Quantum ES 2, USB, loopback@BEST_NOTE@ {m}', rates: 'Por taxa, no rig de usuário (guarda de 125 µs, cadeia vazia): @RATES125@.', src: 'Fontes e metodologia no estudo de caso.', cta: 'Leia o estudo de caso' },
