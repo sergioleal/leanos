@@ -1,0 +1,121 @@
+# Catálogo de conteúdos — Behind the Sound
+
+Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
+
+**Estado atual:** BTS-A01 v0.2 em revisão; os outros 75 conteúdos permanecem planejados. As aprovações estão no [ROADMAP.md](ROADMAP.md); os estados seguem o [EDITORIAL.md](EDITORIAL.md#fluxo-e-estados).
+
+**Prioridade:** validar BTS-A01; produzir BTS-A02 e BTS-A03 após aprovação do piloto; demais artigos da Temporada 0 em ordem. As Temporadas 1–6 permanecem futuras. Títulos experimentais são perguntas, sem resultados presumidos.
+
+## Temporada 0 — Antes do digital: o mundo do músico analógico
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](behind-the-sound/season-00/BTS-A01/article.md) | Mapa do rig analógico; guitarra, baixo, voz e teclados; sinal, efeitos, amplificação e reprodução. | Em revisão |
+| BTS-A02 | O que é o som e como ele vira um sinal elétrico? | Vibração, frequência, amplitude, fase, harmônicos, captadores e microfones. | Planejado |
+| BTS-A03 | O que realmente viaja pelo cabo do instrumento? | Tensão, corrente, impedância, capacitância, cabos e perda de agudos. | Planejado |
+| BTS-A04 | Ganho, volume e níveis de sinal | Níveis de instrumento, microfone, linha e alto-falante; gain staging, headroom e clipping. | Planejado |
+| BTS-A05 | O que acontece dentro de um pedal analógico? | Circuitos, buffers analógicos, true bypass, filtros, ganho, saturação e alimentação. | Planejado |
+| BTS-A06 | Por que a ordem dos pedais muda o som? | Distorção, dinâmica, filtros, modulação, delay e reverb; efeitos em série, paralelo e loop. | Planejado |
+| BTS-A07 | Como funciona um amplificador de guitarra ou baixo? | Pré-amplificador, estágio de potência, válvulas, transistores, saturação e controles. | Planejado |
+| BTS-A08 | O que a caixa e o alto-falante fazem com o timbre? | Transdução, resposta em frequência, ressonâncias, gabinete, impedância de carga e ambiente. | Planejado |
+| BTS-A09 | Microfones, DI e conexões balanceadas | Captura de fontes acústicas, direct box, sinais balanceados e não balanceados, conexão com mesa e PA. | Planejado |
+| BTS-A10 | De onde vêm o ruído, o hum e a microfonia? | Relação sinal-ruído, blindagem, aterramento, loops de terra, interferências e realimentação acústica. | Planejado |
+| BTS-A11 | O áudio analógico tem latência? | Propagação do som, distância, resposta de filtros e atraso intencional de efeitos; distinção entre atraso e latência digital. | Planejado |
+| BTS-A12 | Do pedalboard analógico ao rig digital | Quais etapas permanecem, quais viram algoritmos, onde entram ADC, DAC, interfaces e processamento; introdução a pedaleiras, modeladores e plugins. | Planejado |
+
+## Temporada 1 — Do analógico ao digital
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-001 | O fluxo completo de uma gravação | Captura, gravação, processamento e monitoração. | Planejado |
+| BTS-002 | O que é um driver de áudio? | Hardware, software, ASIO, Core Audio, ALSA e APIs de áudio. | Planejado |
+| BTS-003 | Como funciona uma interface de áudio? | Arquitetura interna, entradas, saídas e componentes. | Planejado |
+| BTS-004 | Como funciona um pré-amplificador? | Ganho, impedância, Hi-Z, ruído e headroom. | Planejado |
+| BTS-005 | Como funcionam os conversores ADC e DAC? | Conversão, filtros e latência. | Planejado |
+| BTS-006 | Entendendo a amostragem digital | Nyquist, aliasing e reconstrução. | Planejado |
+| BTS-007 | 44,1, 48, 96 ou 192 kHz? | Benefícios, limitações e custos. | Planejado |
+| BTS-008 | 16, 24 ou 32 bits? | Quantização, faixa dinâmica e ponto flutuante. | Planejado |
+| BTS-009 | O relógio do áudio digital | Clock, sincronização, jitter e word clock. | Planejado |
+| BTS-010 | Como medir a qualidade de uma interface? | SNR, THD+N, SINAD, EIN e resposta de frequência. | Planejado |
+
+## Temporada 2 — Como o áudio viaja
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-011 | Como funciona o áudio USB? | Endpoints, pacotes, frames e microframes. | Planejado |
+| BTS-012 | USB Audio Class | UAC 1.0, 2.0 e 3.0. | Planejado |
+| BTS-013 | Como funciona o Thunderbolt? | Transporte PCIe, DMA e arquitetura. | Planejado |
+| BTS-014 | Como funciona o PCI Express? | Lanes, memória, interrupções e transferências. | Planejado |
+| BTS-015 | O que é I²S? | Comunicação digital entre componentes de áudio. | Planejado |
+| BTS-016 | ADAT, S/PDIF, AES3 e MADI | Transportes digitais dedicados ao áudio. | Planejado |
+| BTS-017 | Áudio sobre Ethernet | Dante, AVB, AES67 e sincronização. | Planejado |
+| BTS-018 | USB × Thunderbolt × PCIe × I²S | Diferenças arquiteturais, usos e limitações. | Planejado |
+| BTS-019 | Largura de banda não é latência | Vazão, intervalos de transferência e tempo de resposta. | Planejado |
+
+## Temporada 3 — A ciência da latência
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-020 | O que realmente é latência? | Entrada, saída e round-trip. | Planejado |
+| BTS-021 | Como funciona um buffer de áudio? | Amostras, blocos e tempo nominal. | Planejado |
+| BTS-022 | Os ônibus do áudio digital | Metáfora didática dos microframes USB High-Speed. | Planejado |
+| BTS-023 | O que existe ao redor do buffer? | Safety buffers, transporte, conversores e drivers. | Planejado |
+| BTS-024 | Por que o mesmo buffer gera latências diferentes? | USB, Thunderbolt e diferenças de implementação. | Planejado |
+| BTS-025 | Frequências maiores reduzem a latência? | Amostragem, transporte e carga computacional. | Planejado |
+| BTS-026 | Latência reportada × latência real | Estimativas da DAW versus medição física. | Planejado |
+| BTS-027 | Como medir latência corretamente? | Loopback, impulsos e correlação. | Planejado |
+| BTS-028 | O que é jitter temporal? | Distribuição, percentis, pior caso; distinção de jitter do clock. | Planejado |
+| BTS-029 | O que causa estalos e dropouts? | Underruns, overruns e prazos perdidos. | Planejado |
+| BTS-030 | O limite físico da latência | Conversão, transporte, processamento e propagação sonora. | Planejado |
+| BTS-031 | Quanto de latência um músico consegue perceber? | Percepção, instrumentos, monitoração e contexto. | Planejado |
+
+## Temporada 4 — O computador como processador de áudio
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-032 | Como um computador processa áudio? | CPU, memória e operações matemáticas. | Planejado |
+| BTS-033 | O papel do sistema operacional | Drivers, tarefas, interrupções e escalonamento. | Planejado |
+| BTS-034 | O que é processamento em tempo real? | Prazos, prioridades e determinismo. | Planejado |
+| BTS-035 | CPU mais rápida significa menor latência? | Desempenho médio versus cumprimento de prazos. | Planejado |
+| BTS-036 | Como utilizar múltiplos núcleos? | Paralelismo e dependências. | Planejado |
+| BTS-037 | DSP dedicado × CPU × GPU × FPGA | Arquiteturas de processamento. | Planejado |
+| BTS-038 | ARM × x86 no áudio profissional | Arquiteturas, SIMD, NEON e AVX. | Planejado |
+| BTS-039 | Por que a memória importa? | Cache, RAM, DMA e recursos compartilhados. | Planejado |
+| BTS-040 | Sistemas operacionais dedicados ao áudio | Especialização versus propósito geral. | Planejado |
+
+## Temporada 5 — O mundo dos plugins
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-041 | Como funciona um plugin de áudio? | Entrada, processamento, estado e saída. | Planejado |
+| BTS-042 | VST3, AU, AAX, LV2 e CLAP | Arquiteturas e padrões de plugins. | Planejado |
+| BTS-043 | Como funciona um Noise Gate? | Limiar, envelope, ataque e release. | Planejado |
+| BTS-044 | Como funciona um equalizador? | Filtros digitais, IIR e FIR. | Planejado |
+| BTS-045 | Como funciona um compressor? | Dinâmica e detecção de sinal. | Planejado |
+| BTS-046 | Como funciona um delay digital? | Memória, realimentação e interpolação. | Planejado |
+| BTS-047 | Como funciona uma reverberação? | Algoritmos, reflexões e espaços acústicos. | Planejado |
+| BTS-048 | O que é uma resposta ao impulso (IR)? | Convolução e captura de sistemas. | Planejado |
+| BTS-049 | Como funciona a modelagem de amplificadores? | Modelagem física e comportamental. | Planejado |
+| BTS-050 | Como funciona o Neural Amp Modeler? | Redes neurais e inferência. | Planejado |
+| BTS-051 | O que é oversampling? | Aliasing, qualidade e custo. | Planejado |
+| BTS-052 | Processamento multitaxa | Frequências diferentes dentro de uma cadeia. | Planejado |
+| BTS-053 | Cadeias seriais e paralelas | Roteamento e dependências. | Planejado |
+| BTS-054 | Por que alguns plugins adicionam latência? | Lookahead, FFT, filtros e compensação. | Planejado |
+
+## Temporada 6 — Laboratório de áudio
+
+| ID | Conteúdo | Abordagem | Estado |
+| --- | --- | --- | --- |
+| BTS-055 | Como testar uma interface de áudio? | Metodologia e condições reproduzíveis. | Planejado |
+| BTS-056 | USB realmente tem mais latência que Thunderbolt? | Comparações controladas, próprias ou publicadas. | Planejado |
+| BTS-057 | 192 kHz é sempre pior para o processamento? | Medições em diferentes frequências. | Planejado |
+| BTS-058 | Quanto custa executar um plugin? | Medições em microssegundos. | Planejado |
+| BTS-059 | Quanto processamento cabe em 125 µs? | Rampa de carga. | Planejado |
+| BTS-060 | Quanto custa uma cadeia completa? | Adição incremental de plugins. | Planejado |
+| BTS-061 | Oito amplificadores virtuais simultâneos | Escalabilidade multicadeia. | Planejado |
+| BTS-062 | Como medir estabilidade em áudio digital? | Testes prolongados e violações de prazo. | Planejado |
+| BTS-063 | Quanto custa o sistema operacional? | DSP versus sobrecusto estrutural. | Planejado |
+| BTS-064 | Construindo um sistema de áudio de latência mínima | Consolidação dos experimentos. | Planejado |
+
+Ao mudar o estado de um artigo, atualizar esta tabela e seus metadados. Usar link local no título somente quando o artigo existir; registrar URL e data de publicação quando disponíveis.
+

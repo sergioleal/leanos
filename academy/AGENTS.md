@@ -1,0 +1,40 @@
+# Instruções para a Inscenity Academy
+
+## Limites e autorização
+
+- Trabalhar exclusivamente dentro de `academy/`. Não alterar arquivos de diretórios pais, projetos vizinhos ou configurações externas.
+- Manter todos os documentos em Markdown. Não instalar ferramentas ou criar infraestrutura para cumprir tarefas editoriais simples.
+- Ler integralmente o [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md) antes de alterar a organização editorial. Consultar também [EDITORIAL.md](EDITORIAL.md), [ROADMAP.md](ROADMAP.md) e o [catálogo](CATALOG.md).
+- O planejamento inicial e a produção do BTS-A01 foram autorizados pelo usuário em 2026-12-08, conforme ROADMAP.md. A aprovação do piloto continua necessária antes dos artigos seguintes; publicação exige autorização própria.
+- Depois de aprovado o planejamento, produzir primeiro BTS-A01. Obter aprovação técnica e editorial de seu formato antes de produzir BTS-A02 e BTS-A03. Completar a Temporada 0 em ordem antes de iniciar a Temporada 1; não iniciar outras temporadas em paralelo.
+- Registrar aprovações efetivamente recebidas no ROADMAP.md, com data e escopo. Não inventar revisores, aprovações, fontes, resultados ou datas de publicação.
+- Preservar o plano de origem. Mudanças de escopo, títulos ou divisão das temporadas precisam de aprovação editorial; não renumerar IDs.
+
+## Escrita e precisão técnica
+
+- Escrever em português, com linguagem direta e exemplos familiares ao músico. Não pressupor informática ou áudio digital na Temporada 0.
+- Explicar engenharia de áudio; não transformar a série em aulas de execução musical, recomendações de compra ou promoção de produtos.
+- Usar L1 conceitual como entrada; aprofundar em L2 técnico e L3 engenharia somente quando ajudar a responder a pergunta. Não criar três versões do mesmo artigo.
+- Separar fatos estabelecidos, hipóteses, estimativas, ilustrações e resultados medidos. Verificar fontes, unidades, cálculos e condições das comparações.
+- Não inventar referências nem inferir resultados a partir de títulos do catálogo. Buscar documentação primária, literatura técnica e evidências já disponíveis ao produzir os artigos.
+- Não propor novos experimentos sem pergunta relevante e benefício demonstrável. Não criar demandas para o Inscenity OS ou interferir em seu plano congelado.
+- Diferenciar qualidade sonora, desempenho computacional, latência e determinismo. Em áudio digital, distinguir tempo nominal de bloco, latência reportada e round-trip medido; não atribuir resíduos a componentes sem evidência.
+- Explicar variações de arquitetura. Um rig de guitarra é exemplo conceitual, não caminho universal para baixo, voz e teclados. Distinguir buffer analógico de buffer digital quando necessário.
+- Em temas de alimentação, aterramento e amplificadores, não orientar a remoção do terra de proteção ou intervenções internas energizadas. Preferir diagramas e documentação à desmontagem.
+
+## Conhecimento cumulativo e arquivos
+
+- Manter títulos, IDs e estados editoriais no CATALOG.md; decisões e aprovações no ROADMAP.md; regras no EDITORIAL.md.
+- Manter [WEBSITE_HANDOFF.md](WEBSITE_HANDOFF.md) com arquivos-fonte, metadados, referências, navegação e aprovações. Não incluir dicas de apresentação visual: essas decisões pertencem à equipe do site, conforme orientação do usuário.
+- Reutilizar conceitos com links e resumos breves. Atualizar o GLOSSARY.md quando um artigo consolidar um termo; citar o artigo de origem.
+- Usar [templates/article.md](templates/article.md), removendo instruções e seções sem função no artigo concreto.
+- No piloto, manter pesquisa e referências no artigo quando suficiente. Não criar arquivos vazios ou duplicar bibliografias.
+- Aplicar o [VISUAL_GUIDE.md](VISUAL_GUIDE.md) a todas as imagens e diagramas da série. Usar sua paleta semântica e seu prompt-base quando houver geração de imagens. A direção visual foi fornecida pelo usuário; detalhes de implementação serão alinhados com Website sem impedir sua aplicação.
+- Usar diagramas Mermaid em Markdown quando suficientes; identificar representações conceituais e destacar a etapa estudada. Conferir a precisão técnica de imagens geradas, inclusive rótulos e conexões.
+- Criar roteiro, storyboard e outros materiais audiovisuais apenas na fase autorizada, a partir da versão aprovada do artigo.
+
+## Verificação e entrega
+
+- Revisar links locais, unicidade dos IDs, ordem das dependências e consistência entre catálogo, artigo e planejamento.
+- Aplicar os critérios de publicação do EDITORIAL.md. Arquivo criado não significa artigo revisado, aprovado ou publicado.
+- Relatar o que mudou, a verificação realizada, o que está pendente e qual aprovação é necessária. Não publicar no site sem autorização de publicação.
