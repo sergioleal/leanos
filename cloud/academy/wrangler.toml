@@ -1,0 +1,9 @@
+﻿# academy.inscenity.com: pagina estatica em website/academy (Workers com assets; o dominio personalizado cria o DNS).
+#   cd cloud\academy; npx wrangler@4 deploy
+name = "academy"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "academy.inscenity.com", custom_domain = true }]
+
+[assets]
+directory = "../../website/academy"
