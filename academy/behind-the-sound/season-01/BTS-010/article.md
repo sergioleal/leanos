@@ -66,7 +66,7 @@ Ruído e distorção, capacidade de saída, latência e estabilidade descrevem a
 
 [Anterior: o relógio do áudio digital](../BTS-009/article.md) · [Rever o fluxo de uma gravação](../BTS-001/article.md) · [Temporada 1](../README.md)
 
-A Temporada 2 começará com o áudio USB. Esse artigo ainda está planejado, sem página nesta entrega.
+A [Temporada 2](../../season-02/README.md) começa com [Como funciona o áudio USB?](../../season-02/BTS-011/article.md).
 
 ## Referências
 

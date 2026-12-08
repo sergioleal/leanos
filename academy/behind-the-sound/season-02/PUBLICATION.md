@@ -76,3 +76,20 @@ Após o deploy, verificar as nove URLs, o índice, texto, SVG, referências e na
 ## Registro de publicação
 
 Ainda sem registro de deploy da Temporada 2. Temporadas 0 e 1 já têm publicação registrada nos próprios manifestos. Não rebaixar versões anteriores nem deduzir publicação a partir da presença de uma pasta ou de um commit.
+
+## Publicação no site (2026-12-08)
+
+Publicação direta, autorizada permanentemente pelo usuário. Conferido no endereço público: HTML idêntico ao gerado, nove diagramas, referências, âncoras e navegação entre as três temporadas; sem fichas, comentários ou links .md nas páginas.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-011 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-011/ |
+| BTS-012 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-012/ |
+| BTS-013 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-013/ |
+| BTS-014 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-014/ |
+| BTS-015 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-015/ |
+| BTS-016 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-016/ |
+| BTS-017 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-017/ |
+| BTS-018 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-018/ |
+| BTS-019 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-019/ |
+| Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/ |

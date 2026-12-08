@@ -17,12 +17,12 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Pronto para publicação direta; revisão editorial e técnica concluída. |
+| Estado editorial | Revisão concluída; publicada em produção. |
 | Autorização de produção | Pedido do usuário: trabalhar na Temporada 2, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
-| Última versão publicada registrada | Ainda sem registro para este artigo. |
+| Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-2/bts-015/ |
-| URL e data de publicação efetiva | Preencher somente após publicação e verificação. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-015/ — 2026-12-08 (v0.1). |
 
 ## Resumo
 
@@ -45,3 +45,4 @@ A conversão das fontes usa o renderizador existente, com destinos da Temporada 
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa, diagrama e revisão técnica e de compreensão. Publicação direta autorizada; deploy desta temporada ainda sem registro. |
+| 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-015/ (primeira publicação; integração da Temporada 2 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |

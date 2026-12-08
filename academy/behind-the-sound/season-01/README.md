@@ -36,6 +36,6 @@ As fichas individuais ficam em `BTS-001/publication.md` até `BTS-010/publicatio
 
 ## Continuidade
 
-A Temporada 2 aprofundará os transportes, começando pelo áudio USB. Seus artigos continuam planejados; esta entrega não cria páginas vazias nem links para textos ainda inexistentes.
+A [Temporada 2](../season-02/README.md) aprofunda os transportes, começando por [Como funciona o áudio USB?](../season-02/BTS-011/article.md).
 
 [Temporada 0](../season-00/README.md) · [Sede editorial](../../README.md) · [Catálogo completo](../../CATALOG.md).

@@ -26,7 +26,7 @@ Os nove artigos acompanham esses caminhos. A leitura continua a [Temporada 1](..
 
 ## Entrega editorial
 
-Nove artigos v0.1, nove fichas, nove diagramas e 33 entradas bibliográficas citadas. Publicação direta autorizada, sem prévia ou nova confirmação. A disponibilidade local não equivale a deploy; registrar URL e data após integração e verificação.
+Nove artigos v0.1, nove fichas, nove diagramas e 33 entradas bibliográficas citadas. Publicação direta autorizada, sem prévia ou nova confirmação. Publicados em produção em 2026-12-08 (ver o manifesto); registrar URL e data após integração e verificação.
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 

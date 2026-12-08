@@ -46,3 +46,4 @@ O renderizador Markdown foi verificado com as fontes. A integração da Temporad
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa de fontes, diagramas e revisão de compreensão. Publicação direta autorizada; deploy ainda não registrado. |
 | 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-1/bts-010/ (primeira publicação; integração da Temporada 1 no site); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+| 0.1 continuidade | 2026-12-08 | Pedido do usuário: a passagem final deixa de dizer que o artigo de USB está planejado e passa a ligar a BTS-011 e ao índice da Temporada 2. Só o último parágrafo mudou; versão inalterada (0.1). |
