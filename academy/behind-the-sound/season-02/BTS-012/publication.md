@@ -12,12 +12,12 @@
 | Temporada | 2 — Como o áudio viaja |
 | ID estável | BTS-012 |
 | Título | USB Audio Class |
-| Pergunta central | O que permite ao sistema reconhecer uma interface de áudio sem um driver exclusivo do fabricante? |
-| Versão entregue | 0.1 |
+| Pergunta central | Como o computador sabe o que fazer com uma interface que você acabou de conectar? |
+| Versão entregue | 0.2 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão concluída; publicada em produção. |
+| Estado editorial | v0.2 pronta para republicação direta; v0.1 é a última publicação registrada. |
 | Autorização de produção | Pedido do usuário: trabalhar na Temporada 2, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.1, em 2026-12-08, conforme histórico. |
@@ -26,7 +26,7 @@
 
 ## Resumo
 
-Parte de uma interface reconhecida sem instalação adicional para explicar descritores e drivers de classe. Compara os papéis de UAC 1.0, 2.0 e 3.0, sem confundir classe, velocidade e conector.
+Parte da chegada a outro estúdio com uma interface que o sistema reconhece. A apresentação do equipamento é desenvolvida como uma ficha estruturada; a interface e o teclado controlador tornam concreta a diferença entre função de áudio e ligação USB. Mantém o recorte de UAC 1.0/2.0/3.0 e suas condições.
 
 ## Dependências e recursos
 
@@ -38,7 +38,7 @@ O [mapa mestre digital](../../season-01/BTS-001/article.md#figura-1--mapa-mestre
 
 Revisados o corpo inteiro, a introdução dos termos, os exemplos e a passagem ao aprofundamento. O [registro da temporada](../REVIEW.md) descreve as relações explicadas, as fontes e as verificações. Não houve teste com leitores, parecer independente ou aprovação individual do usuário. A autorização permanente dispensa nova prévia.
 
-A conversão das fontes usa o renderizador existente, com destinos da Temporada 2 fornecidos ao verificador em memória. Incluir a temporada na geração e verificar o deploy pertence à integração descrita no handoff. Nenhum arquivo do site foi alterado nesta entrega editorial.
+A revisão v0.2 usa o conversor existente e preserva a URL já publicada. A Temporada 2 já foi integrada; republicar este corpo revisado e registrar o novo deploy pertence ao pacote atual do handoff. Nenhum arquivo do site foi alterado pela Academy.
 
 ## Histórico
 
@@ -46,3 +46,9 @@ A conversão das fontes usa o renderizador existente, com destinos da Temporada 
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Primeira redação completa, pesquisa, diagrama e revisão técnica e de compreensão. Publicação direta autorizada; deploy desta temporada ainda sem registro. |
 | 0.1 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-012/ (primeira publicação; integração da Temporada 2 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |
+
+## Revisão para republicação
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.2 | 2026-12-08 | Reescrita integral após rejeição do tom impessoal pelo usuário. Nova explicação de descritores, driver de classe e distinção entre UAC e barramento, com situações reconhecíveis e comparação da ficha técnica. Publicação direta autorizada; republicação da v0.2 ainda sem registro. |

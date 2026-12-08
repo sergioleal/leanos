@@ -1,12 +1,12 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** nove artigos da Temporada 2 em v0.1, com fichas e pacote de entrega. Temporada 2 publicada em produção em 2026-12-08. Temporadas 0 e 1 já publicadas, conforme histórico.
+**Atualização:** 2026-12-08. **Entrega atual:** doze artigos da Temporada 3 em v0.1 e revisão de BTS-012 em v0.2, para publicação direta. Temporadas 0–2 têm publicação registrada. Revisão de humanização desde o começo também autorizada.
 
 ## Escopo autorizado
 
-A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 2 completa.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 3 completa e, depois, revisar a humanização de todos os textos desde o começo.
 
-Temporadas 3–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
+Temporadas 4–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
 ## Entregas e situação
 
@@ -21,6 +21,7 @@ Temporadas 3–6, novos experimentos e adaptação audiovisual permanecem fora d
 | Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
 | Temporada 1 | BTS-001 a BTS-010, fontes e fichas v0.1, índice e manifesto. | **Publicada em 2026-12-08** (v0.1, dez artigos). |
 | Temporada 2 | BTS-011 a BTS-019, nove artigos e fichas v0.1, índice, manifesto e revisão. | **Publicada em 2026-12-08** (v0.1, nove artigos). |
+| Temporada 3 | BTS-020 a BTS-031 v0.1, fichas, índice e manifesto. | Pronta para publicação direta; deploy ainda sem registro. |
 | Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
 
 ## Conferência realizada
@@ -132,3 +133,19 @@ A inspeção atual do gerador confirma suporte às Temporadas 0 e 1, ainda sem s
 ## Publicação da Temporada 2 (2026-12-08)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-2/ em 2026-12-08, por publicação direta permanentemente autorizada: **BTS-011 a BTS-019 v0.1** (rotas /temporada-2/bts-011/ a bts-019/). Verificados no site: texto, nove diagramas, referências, âncoras, índice e navegação entre as três temporadas. A continuidade de BTS-010 (v0.1) e do índice da Temporada 1 passou a ligar à Temporada 2. Versões e datas: `season-02/PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Autorização da Temporada 3 — 2026-12-08
+
+Solicitação direta: “gere a proxima temporada”, após a entrega da Temporada 2. Autoriza os doze artigos BTS-020 a BTS-031, pesquisa, diagramas, revisão, fichas e pacote de publicação, preservando IDs, títulos e abordagens do plano. A autorização permanente de publicação direta permanece válida, sem prévia ou nova confirmação.
+
+Base: 8e39eea, branch codex/academy-revisao-didatica, inicialmente limpa. A Temporada 2 já tem publicação registrada; preservar as fontes das três temporadas anteriores. Alterar apenas academy/, com documentos Markdown. Temporadas 4–6, produção audiovisual e novos experimentos continuam fora do escopo. O artigo de medição explica método sem exigir ensaio novo do Lab; o artigo de percepção exige condições e limites dos estudos, sem inventar um limiar universal.
+
+## Correção de humanização e revisão desde o começo — 2026-12-08
+
+Durante a Temporada 3, o usuário rejeitou o tom impessoal e a explicação comprimida de UAC e USB. BTS-012 foi reescrito integralmente em v0.2, com experiência de estúdio, comparação de descrição estruturada e distinção construída entre função e ligação. A v0.1 publicada permanece no histórico; a nova publicação ainda deve ser verificada.
+
+Em seguida, o usuário determinou: “depois reveja desde o comeco ta passando muita coisa sem humanização”. Autoriza revisar todos os 43 conteúdos completos desde BTS-A01, incluindo aprofundamentos, após concluir a Temporada 3. A revisão não pode se limitar à abertura ou a sinônimos: desenvolver situações, comparações úteis, mecanismos e consequências com voz natural. Registrar mudanças de explicação e versões; não declarar aprovação do usuário ou teste de leitura inexistente. Publicação direta permanece autorizada, sem prévia.
+
+## Entrega editorial da Temporada 3
+
+Doze artigos BTS-020 a BTS-031, doze fichas, doze diagramas e 38 entradas bibliográficas. O [manifesto](behind-the-sound/season-03/PUBLICATION.md) inclui a republicação de BTS-012. A [revisão](behind-the-sound/season-03/REVIEW.md) registra fontes, contas, analogias e limites do método e dos estudos perceptivos. O gerador atual inclui três temporadas; a quarta precisa ser integrada pelo site. A Academy mantém alterações apenas nesta pasta.

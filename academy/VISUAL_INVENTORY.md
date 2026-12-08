@@ -80,3 +80,24 @@ Nove diagramas Mermaid editáveis, um por artigo; 34 nas três temporadas. São 
 | [BTS-019](behind-the-sound/season-02/BTS-019/article.md) | Distinguir espera e transmissão. | Grupo pronto no início; não representa toda a ida e volta. |
 
 O parser real aceitou os nove diagramas; a conferência conjunta gerou 34 SVG em memória. Não houve inspeção visual em navegador ou publicação nesta etapa editorial. O [relatório](behind-the-sound/season-02/REVIEW.md) registra a verificação e seus limites.
+
+## Diagramas da Temporada 3 — 2026-12-08
+
+Doze esquemas Mermaid, um por artigo; 46 nas quatro temporadas. A reescrita de BTS-012 substitui seu diagrama sem aumentar a contagem. Não há imagem raster, animação ou simulação executável.
+
+| Conteúdo | Pergunta visual |
+| --- | --- |
+| [BTS-020](behind-the-sound/season-03/BTS-020/article.md) | Onde ficam as fronteiras dos caminhos de latência? |
+| [BTS-021](behind-the-sound/season-03/BTS-021/article.md) | Como capacidade e ocupação participam do armazenamento? |
+| [BTS-022](behind-the-sound/season-03/BTS-022/article.md) | Onde ficam espera, transferência e reprodução? |
+| [BTS-023](behind-the-sound/season-03/BTS-023/article.md) | Que funções estão antes e depois do grupo do programa? |
+| [BTS-024](behind-the-sound/season-03/BTS-024/article.md) | Por que uma opção igual não iguala caminhos diferentes? |
+| [BTS-025](behind-the-sound/season-03/BTS-025/article.md) | O que muda junto com uma taxa maior sob N fixo? |
+| [BTS-026](behind-the-sound/season-03/BTS-026/article.md) | De onde vêm informação reportada e medida? |
+| [BTS-027](behind-the-sound/season-03/BTS-027/article.md) | Qual caminho o loopback fecha? |
+| [BTS-028](behind-the-sound/season-03/BTS-028/article.md) | Quais partes da distribuição um resumo mostra? |
+| [BTS-029](behind-the-sound/season-03/BTS-029/article.md) | Os dados estavam disponíveis no prazo? |
+| [BTS-030](behind-the-sound/season-03/BTS-030/article.md) | Que funções permanecem no percurso físico? |
+| [BTS-031](behind-the-sound/season-03/BTS-031/article.md) | Que pistas participam da avaliação musical? |
+
+Ciano identifica transporte e processamento digital; vermelho marca o ramo de falha em BTS-029; os trechos analógicos de BTS-030 recebem âmbar. A propagação acústica está nomeada como som no ar. Os diagramas são conceituais, sem dados experimentais apresentados como desenho. O parser existente aceitou os 46 diagramas, que geraram SVG em memória; os grafos foram conferidos como acíclicos. Não houve inspeção visual em navegador.

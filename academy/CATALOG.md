@@ -2,9 +2,9 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** 31 artigos produzidos: 22 das Temporadas 0 e 1 com publicação registrada e nove da Temporada 2 prontos em v0.1. As outras 45 pautas continuam planejadas. [Entrega da Temporada 2](behind-the-sound/season-02/README.md).
+**Estado atual:** 43 artigos produzidos: 31 das Temporadas 0–2 com publicação registrada e doze da Temporada 3 prontos em v0.1. Restam 33 pautas planejadas. BTS-012 foi reescrito em v0.2, ainda sem republicação registrada. [Entrega da Temporada 3](behind-the-sound/season-03/README.md).
 
-**Prioridade:** integrar e publicar a Temporada 2 sob autorização permanente, sem prévia ou nova confirmação. Temporadas 3–6 continuam futuras; títulos experimentais não antecipam resultados.
+**Prioridade:** integrar a Temporada 3 e republicar BTS-012 sob autorização permanente, sem prévia. Em seguida, cumprir a revisão autoral desde o começo determinada pelo usuário. Temporadas 4–6 continuam futuras.
 
 ## Temporada 0 — Antes do digital: o mundo do músico analógico
 
@@ -43,7 +43,7 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
 | BTS-011 | [Como funciona o áudio USB?](behind-the-sound/season-02/BTS-011/article.md) | Endpoints, pacotes, frames e microframes. | **Publicado v0.1** em 2026-12-08. |
-| BTS-012 | [USB Audio Class](behind-the-sound/season-02/BTS-012/article.md) | UAC 1.0, 2.0 e 3.0. | **Publicado v0.1** em 2026-12-08. |
+| BTS-012 | [USB Audio Class](behind-the-sound/season-02/BTS-012/article.md) | UAC 1.0, 2.0 e 3.0. | **Publicado v0.1** em 2026-12-08; revisão integral v0.2 pronta para republicação direta. |
 | BTS-013 | [Como funciona o Thunderbolt?](behind-the-sound/season-02/BTS-013/article.md) | Transporte PCIe, DMA e arquitetura. | **Publicado v0.1** em 2026-12-08. |
 | BTS-014 | [Como funciona o PCI Express?](behind-the-sound/season-02/BTS-014/article.md) | Lanes, memória, interrupções e transferências. | **Publicado v0.1** em 2026-12-08. |
 | BTS-015 | [O que é I²S?](behind-the-sound/season-02/BTS-015/article.md) | Comunicação digital entre componentes de áudio. | **Publicado v0.1** em 2026-12-08. |
@@ -56,18 +56,18 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-020 | O que realmente é latência? | Entrada, saída e round-trip. | Planejado |
-| BTS-021 | Como funciona um buffer de áudio? | Amostras, blocos e tempo nominal. | Planejado |
-| BTS-022 | Os ônibus do áudio digital | Metáfora didática dos microframes USB High-Speed. | Planejado |
-| BTS-023 | O que existe ao redor do buffer? | Safety buffers, transporte, conversores e drivers. | Planejado |
-| BTS-024 | Por que o mesmo buffer gera latências diferentes? | USB, Thunderbolt e diferenças de implementação. | Planejado |
-| BTS-025 | Frequências maiores reduzem a latência? | Amostragem, transporte e carga computacional. | Planejado |
-| BTS-026 | Latência reportada × latência real | Estimativas da DAW versus medição física. | Planejado |
-| BTS-027 | Como medir latência corretamente? | Loopback, impulsos e correlação. | Planejado |
-| BTS-028 | O que é jitter temporal? | Distribuição, percentis, pior caso; distinção de jitter do clock. | Planejado |
-| BTS-029 | O que causa estalos e dropouts? | Underruns, overruns e prazos perdidos. | Planejado |
-| BTS-030 | O limite físico da latência | Conversão, transporte, processamento e propagação sonora. | Planejado |
-| BTS-031 | Quanto de latência um músico consegue perceber? | Percepção, instrumentos, monitoração e contexto. | Planejado |
+| BTS-020 | [O que realmente é latência?](behind-the-sound/season-03/BTS-020/article.md) | Entrada, saída e round-trip. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-021 | [Como funciona um buffer de áudio?](behind-the-sound/season-03/BTS-021/article.md) | Amostras, blocos e tempo nominal. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-022 | [Os ônibus do áudio digital](behind-the-sound/season-03/BTS-022/article.md) | Metáfora didática dos microframes USB High-Speed. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-023 | [O que existe ao redor do buffer?](behind-the-sound/season-03/BTS-023/article.md) | Safety buffers, transporte, conversores e drivers. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-024 | [Por que o mesmo buffer gera latências diferentes?](behind-the-sound/season-03/BTS-024/article.md) | USB, Thunderbolt e diferenças de implementação. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-025 | [Frequências maiores reduzem a latência?](behind-the-sound/season-03/BTS-025/article.md) | Amostragem, transporte e carga computacional. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-026 | [Latência reportada × latência real](behind-the-sound/season-03/BTS-026/article.md) | Estimativas da DAW versus medição física. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-027 | [Como medir latência corretamente?](behind-the-sound/season-03/BTS-027/article.md) | Loopback, impulsos e correlação. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-028 | [O que é jitter temporal?](behind-the-sound/season-03/BTS-028/article.md) | Distribuição, percentis, pior caso; distinção de jitter do clock. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-029 | [O que causa estalos e dropouts?](behind-the-sound/season-03/BTS-029/article.md) | Underruns, overruns e prazos perdidos. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-030 | [O limite físico da latência](behind-the-sound/season-03/BTS-030/article.md) | Conversão, transporte, processamento e propagação sonora. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-031 | [Quanto de latência um músico consegue perceber?](behind-the-sound/season-03/BTS-031/article.md) | Percepção, instrumentos, monitoração e contexto. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
 
 ## Temporada 4 — O computador como processador de áudio
 

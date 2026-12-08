@@ -1,12 +1,12 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. As Temporadas 1 e 2 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 31 artigos produzidos nas Temporadas 0–2 e 45 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. As Temporadas 1, 2 e 3 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 43 artigos produzidos nas Temporadas 0–3 e 33 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 45 pautas das Temporadas 3–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 33 pautas das Temporadas 4–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -230,7 +230,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** regras comuns, implementações distintas. Biblioteca: 26.
 - **Aplicação musical:** entender compatibilidade e limites.
 - **Visual / interação possível:** classe, descritores e fluxo. Interação: não necessária.
-- **Aprofundamento / fontes:** versões UAC e operação do dispositivo. Família [F-USB](#f-usb); fontes efetivamente consultadas e limites em [BTS-012 v0.1](behind-the-sound/season-02/BTS-012/article.md#referências).
+- **Aprofundamento / fontes:** versões UAC e operação do dispositivo. Família [F-USB](#f-usb); fontes efetivamente consultadas e limites em [BTS-012 v0.2](behind-the-sound/season-02/BTS-012/article.md#referências).
 
 ### BTS-013 — Como funciona o Thunderbolt?
 
@@ -304,7 +304,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** começo e fim explícitos. Biblioteca: 13.
 - **Aplicação musical:** distinguir entrada, saída e ida e volta.
 - **Visual / interação possível:** percursos de medição. Interação: selecionar os pontos de referência.
-- **Aprofundamento / fontes:** definição e composição do percurso. Família [F-TEM](#f-tem); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** definição e composição do percurso. Família [F-TEM](#f-tem); fontes efetivas e limites em [BTS-020 v0.1](behind-the-sound/season-03/BTS-020/article.md#referências).
 
 ### BTS-021 — Como funciona um buffer de áudio?
 
@@ -313,7 +313,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** sala de espera e blocos de trabalho. Biblioteca: 12.
 - **Aplicação musical:** entender bloco nominal sem prometer total.
 - **Visual / interação possível:** capacidade, ocupação e consumo. Interação: variar bloco e ocupação separadamente.
-- **Aprofundamento / fontes:** N/fs, filas e política de execução. Família [F-DRV](#f-drv); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** N/fs, filas e política de execução. Família [F-DRV](#f-drv); fontes efetivas e limites em [BTS-021 v0.1](behind-the-sound/season-03/BTS-021/article.md#referências).
 
 ### BTS-022 — Os ônibus do áudio digital
 
@@ -322,7 +322,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** chegada, espera e oportunidade de saída. Biblioteca: 11.
 - **Aplicação musical:** entender que perder partida não prova perder dados.
 - **Visual / interação possível:** analogia seguida de linha temporal real. Interação: intervalo, fase e capacidade independentes.
-- **Aprofundamento / fontes:** High-Speed, bInterval e limites da metáfora. Família [F-USB](#f-usb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** High-Speed, bInterval e limites da metáfora. Família [F-USB](#f-usb); fontes efetivas e limites em [BTS-022 v0.1](behind-the-sound/season-03/BTS-022/article.md#referências).
 
 ### BTS-023 — O que existe ao redor do buffer?
 
@@ -331,7 +331,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** viagem com etapas ocultas. Biblioteca: 12/13.
 - **Aplicação musical:** interpretar safety buffers e conversores.
 - **Visual / interação possível:** camadas sem dupla contagem. Interação: ativar parcelas conceituais sem medir produto.
-- **Aprofundamento / fontes:** implementação, transporte e margens. Família [F-DRV](#f-drv); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** implementação, transporte e margens. Família [F-DRV](#f-drv); fontes efetivas e limites em [BTS-023 v0.1](behind-the-sound/season-03/BTS-023/article.md#referências).
 
 ### BTS-024 — Por que o mesmo buffer gera latências diferentes?
 
@@ -340,7 +340,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** mesmo trecho nominal, caminhos diferentes. Biblioteca: 13.
 - **Aplicação musical:** comparar implementação e condições.
 - **Visual / interação possível:** orçamentos por trecho. Interação: somente com dados rastreáveis.
-- **Aprofundamento / fontes:** valores reais versus nominal. Família [F-COMP](#f-comp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** valores reais versus nominal. Família [F-COMP](#f-comp); fontes efetivas e limites em [BTS-024 v0.1](behind-the-sound/season-03/BTS-024/article.md#referências).
 
 ### BTS-025 — Frequências maiores reduzem a latência?
 
@@ -349,7 +349,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** tempo por bloco e trabalho por segundo. Biblioteca: 08/21.
 - **Aplicação musical:** avaliar custo e parcela variável.
 - **Visual / interação possível:** bloco fixo em amostras e intervalos fixos. Interação: variar fs, N e orçamento separadamente.
-- **Aprofundamento / fontes:** filtros, transporte e deadlines. Família [F-CON](#f-con); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** filtros, transporte e deadlines. Família [F-CON](#f-con); fontes efetivas e limites em [BTS-025 v0.1](behind-the-sound/season-03/BTS-025/article.md#referências).
 
 ### BTS-026 — Latência reportada × latência real
 
@@ -358,7 +358,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** estimativa versus percurso observado. Biblioteca: 13.
 - **Aplicação musical:** interpretar compensação e informação reportada.
 - **Visual / interação possível:** três valores com origem. Interação: não necessária.
-- **Aprofundamento / fontes:** API, estimativa e método físico. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** API, estimativa e método físico. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-026 v0.1](behind-the-sound/season-03/BTS-026/article.md#referências).
 
 ### BTS-027 — Como medir latência corretamente?
 
@@ -367,7 +367,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** eventos conhecidos e correlação. Biblioteca: 13.
 - **Aplicação musical:** entender método e limites.
 - **Visual / interação possível:** loopback e marcação temporal. Interação: correlação de sinais sintéticos identificados.
-- **Aprofundamento / fontes:** resolução, calibração e estatística. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** resolução, calibração e estatística. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-027 v0.1](behind-the-sound/season-03/BTS-027/article.md#referências).
 
 ### BTS-028 — O que é jitter temporal?
 
@@ -376,7 +376,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** distribuição de tempos. Biblioteca: 14.
 - **Aplicação musical:** separar jitter de entrega e de clock.
 - **Visual / interação possível:** histograma com referência. Interação: distribuições sintéticas rotuladas.
-- **Aprofundamento / fontes:** percentis, pior observado e amostragem. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** percentis, pior observado e amostragem. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-028 v0.1](behind-the-sound/season-03/BTS-028/article.md#referências).
 
 ### BTS-029 — O que causa estalos e dropouts?
 
@@ -385,7 +385,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** consumo encontra dados ausentes ou atrasados. Biblioteca: 12/21.
 - **Aplicação musical:** distinguir prazo perdido de causa do artefato.
 - **Visual / interação possível:** fila antes/depois da falha. Interação: produtor e consumidor com prazos.
-- **Aprofundamento / fontes:** underrun, overrun e instrumentação. Família [F-RT](#f-rt); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** underrun, overrun e instrumentação. Família [F-RT](#f-rt); fontes efetivas e limites em [BTS-029 v0.1](behind-the-sound/season-03/BTS-029/article.md#referências).
 
 ### BTS-030 — O limite físico da latência
 
@@ -394,7 +394,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** parcelas físicas e arquitetura. Biblioteca: 13.
 - **Aplicação musical:** evitar promessa universal de mínimo.
 - **Visual / interação possível:** trechos e hipóteses de limite. Interação: modelo calculado explicitamente.
-- **Aprofundamento / fontes:** conversão, propagação e causalidade. Família [F-TEM](#f-tem); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** conversão, propagação e causalidade. Família [F-TEM](#f-tem); fontes efetivas e limites em [BTS-030 v0.1](behind-the-sound/season-03/BTS-030/article.md#referências).
 
 ### BTS-031 — Quanto de latência um músico consegue perceber?
 
@@ -403,7 +403,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** percepção depende da tarefa. Biblioteca: sem limiar universal.
 - **Aplicação musical:** interpretar estudos e contexto.
 - **Visual / interação possível:** protocolos e variação individual. Interação: não transformar slider em diagnóstico.
-- **Aprofundamento / fontes:** psicoacústica, tarefa e desenho experimental. Família [F-PER](#f-per); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** psicoacústica, tarefa e desenho experimental. Família [F-PER](#f-per); fontes efetivas e limites em [BTS-031 v0.1](behind-the-sound/season-03/BTS-031/article.md#referências).
 
 ## Temporada 4 — O computador como processador de áudio
 

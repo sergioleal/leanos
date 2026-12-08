@@ -83,3 +83,22 @@ Consulta em 2026-12-08. São 33 entradas bibliográficas citadas nos nove artigo
 | [BTS-017](behind-the-sound/season-02/BTS-017/article.md#referências) | Áudio sobre Ethernet |
 | [BTS-018](behind-the-sound/season-02/BTS-018/article.md#referências) | USB × Thunderbolt × PCIe × I²S |
 | [BTS-019](behind-the-sound/season-02/BTS-019/article.md#referências) | Largura de banda não é latência |
+
+## Bibliografias da Temporada 3
+
+Consulta em 2026-12-08. São 38 entradas citadas nos doze artigos; 167 nas quatro temporadas, com documentos reutilizados. Não são estudos independentes. A [revisão da temporada](behind-the-sound/season-03/REVIEW.md) registra limites de acesso e distingue hipóteses, métodos e resultados publicados por terceiros.
+
+| Artigo | Tema |
+| --- | --- |
+| [BTS-020](behind-the-sound/season-03/BTS-020/article.md#referências) | O que realmente é latência? |
+| [BTS-021](behind-the-sound/season-03/BTS-021/article.md#referências) | Como funciona um buffer de áudio? |
+| [BTS-022](behind-the-sound/season-03/BTS-022/article.md#referências) | Os ônibus do áudio digital |
+| [BTS-023](behind-the-sound/season-03/BTS-023/article.md#referências) | O que existe ao redor do buffer? |
+| [BTS-024](behind-the-sound/season-03/BTS-024/article.md#referências) | Por que o mesmo buffer gera latências diferentes? |
+| [BTS-025](behind-the-sound/season-03/BTS-025/article.md#referências) | Frequências maiores reduzem a latência? |
+| [BTS-026](behind-the-sound/season-03/BTS-026/article.md#referências) | Latência reportada × latência real |
+| [BTS-027](behind-the-sound/season-03/BTS-027/article.md#referências) | Como medir latência corretamente? |
+| [BTS-028](behind-the-sound/season-03/BTS-028/article.md#referências) | O que é jitter temporal? |
+| [BTS-029](behind-the-sound/season-03/BTS-029/article.md#referências) | O que causa estalos e dropouts? |
+| [BTS-030](behind-the-sound/season-03/BTS-030/article.md#referências) | O limite físico da latência |
+| [BTS-031](behind-the-sound/season-03/BTS-031/article.md#referências) | Quanto de latência um músico consegue perceber? |

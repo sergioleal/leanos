@@ -347,3 +347,17 @@ A rejeição da revisão anterior mostrou também que retirar uma analogia ruim 
 - **Conteúdos possíveis:** A10.
 - **Representação visual/interativa:** Uma volta desenhada aberta, indicando retorno ao mesmo microfone.
 - **Estado:** Uso anterior retirado da Temporada 0; registro histórico. Reavaliar antes de qualquer reutilização.
+
+## Uso e limites na correção de humanização — 2026-12-08
+
+As candidatas anteriores não obrigam narrativas. A nova exigência do usuário pede considerar comparações que simplifiquem a leitura, sem eliminar analogias por precaução genérica.
+
+| Conteúdo | Comparação efetivamente usada | Função e limite |
+| --- | --- | --- |
+| [BTS-012 v0.2](behind-the-sound/season-02/BTS-012/article.md) | Ficha técnica entregue pelo equipamento. | Torna concreta a descrição estruturada; software interpreta campos padronizados, não publicidade livre. |
+| [BTS-021](behind-the-sound/season-03/BTS-021/article.md) | Estoque de áudio pronto. | Explica reserva e reposição; capacidade não determina sozinha ocupação ou espera. |
+| [BTS-022](behind-the-sound/season-03/BTS-022/article.md) | Espera pelo próximo ônibus. | Separa oportunidade e rapidez; não representa cada amostra como passageiro nem todo processamento como linha de ônibus. |
+| [BTS-026](behind-the-sound/season-03/BTS-026/article.md) | Previsão de chegada antes da viagem. | Distingue estimativa e observação, sem supor que informação reportada seja sempre inexata. |
+| [BTS-027](behind-the-sound/season-03/BTS-027/article.md) | Alinhar duas gravações na tela. | Aproxima a busca de deslocamento; a correlação compara valores, não entende a frase musical. |
+| [BTS-028](behind-the-sound/season-03/BTS-028/article.md) | Base com ataques regulares ou atrasados. | Faz perceber a diferença entre média e regularidade; não equipara jitter de software a jitter de conversão. |
+| [BTS-029](behind-the-sound/season-03/BTS-029/article.md) | Próximo compasso precisa estar escrito antes de tocar. | Mostra prazo, sem modelar tamanho dos buffers ou garantir a forma audível da falha. |

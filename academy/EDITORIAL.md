@@ -157,3 +157,13 @@ Esses papéis não atribuem pessoas, criam sessões ou autorizam demandas a outr
 - [ ] A autorização permanente de publicação direta foi aplicada; versão efetivamente publicada será registrada após verificação.
 
 Em latência digital, distinguir tempo nominal de bloco, valor reportado por driver/DAW e round-trip medido. Uma diferença residual não prova a contribuição de um componente específico.
+
+## Humanização e analogias — correção de 2026-12-08
+
+O usuário rejeitou novamente o tom de manual, citando a distinção comprimida entre UAC 2.0 e USB 2.0. A revisão precisa mudar o modo de explicar, não apenas trocar sinônimos ou abrir com uma cena musical. A precisão deve participar de uma conversa que desperte curiosidade.
+
+- Construir ideias a partir de situações e escolhas que o músico reconheça. Para distinguir função e ligação USB, mostrar primeiro por que uma interface e um teclado podem usar a mesma ligação e ainda exigir funções distintas do sistema.
+- Considerar comparações simples e úteis: uma descrição estruturada como ficha lida pelo sistema, a busca de alinhamento entre gravações ou o próximo trecho que precisa estar pronto antes de tocar. Explicar seus limites onde fizerem diferença, sem transformar a analogia em outro assunto.
+- Não impor analogia a cada artigo, mas também não usar a cautela contra metáforas difíceis como motivo para eliminar comparações que ajudam. O critério é o leitor entender e querer continuar.
+- Evitar sequência de negativas, ressalvas e nomes de especificações no lugar do mecanismo. Primeiro desenvolver a relação; manter as condições perto da afirmação que qualificam, sem espalhar avisos por toda a narrativa.
+- Reler o corpo inteiro procurando voz impessoal e parágrafos que parecem uma ficha técnica. Uma cena inicial não torna um corpo burocrático agradável. Registrar a mudança concreta da explicação, sem alegar aprovação ou teste com leitores.

@@ -81,3 +81,13 @@ A [revisão da Temporada 2](behind-the-sound/season-02/REVIEW.md) documenta font
 As especificações antigas de Thunderbolt e PCIe sustentam arquitetura, sem converter taxas históricas em especificações atuais. UAC 1.0/2.0/3.0 é o recorte da pauta, não uma lista completa ou indicação de versão mais recente. A prévia pública IEC das funções básicas UAC 3.0 e a apresentação pública AES de AES67 não foram declaradas normas lidas integralmente. Os manuais exemplificam implementações; não fundamentam garantias universais de canais, compatibilidade ou desempenho.
 
 O modelo numérico de BTS-019 começa com o grupo pronto e soma apenas etapas consecutivas declaradas. A conta não representa um barramento real, não inclui formação do grupo e não mede ida e volta. As demais contas distinguem bytes, bits, quadros, posições de transmissão e dados úteis. Não houve novo experimento, benchmark, medição de hardware ou resultado atribuído ao Inscenity Lab.
+
+## Ciência da latência — Temporada 3, 2026-12-08
+
+A [revisão da temporada](behind-the-sound/season-03/REVIEW.md) registra fontes, cálculos e condições dos doze novos artigos. Fronteiras de entrada, saída e ida e volta; capacidade e ocupação; grupos e microquadros; tempo de execução e espera por dados futuros; compensação e viagem física são mantidos distintos.
+
+Modelos numéricos são hipotéticos. O teste de correlação não isola conversores, e uma grade de uma amostra não garante exatidão do instrumento. Percentil, média e máximo observado não estabelecem pior caso futuro. XRUN confirma uma condição de fluxo numa camada, sem diagnosticar toda a causa.
+
+O estudo perceptivo de 2016 é apresentado com onze participantes, referência de base de 0,8 ms, instrumento e tarefas. A ausência de diferença significativa na maioria das escalas para 10 ms não é prova de imperceptibilidade universal. O resumo público AES de 2007 sustenta dependência de contexto, sem alegação de leitura integral ou uso de limites numéricos universais.
+
+A humanização de BTS-012 v0.2 preserva o mecanismo de descritores e driver de classe. A comparação da ficha organiza a ideia, sem confundir função UAC, barramento, conector e recursos efetivamente suportados.

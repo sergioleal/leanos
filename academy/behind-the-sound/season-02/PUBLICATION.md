@@ -93,3 +93,7 @@ Publicação direta, autorizada permanentemente pelo usuário. Conferido no ende
 | BTS-018 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-018/ |
 | BTS-019 | 0.1 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-019/ |
 | Índice da temporada | n/a | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/ |
+
+## Revisão adicional de BTS-012 — v0.2, 2026-12-08
+
+Após nova rejeição do tom impessoal pelo usuário, o artigo foi reescrito integralmente. A v0.2 está pronta para republicação direta na mesma URL; a v0.1 permanece como última versão efetivamente publicada até a verificação do novo deploy. A entrega está incluída no [manifesto da Temporada 3](../season-03/PUBLICATION.md). Os outros oito artigos continuam nas versões publicadas.

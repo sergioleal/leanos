@@ -189,3 +189,9 @@ A fonte da Temporada 0, o plano de origem e o código do site foram preservados.
 Nove artigos novos v0.1, nove fichas, índice e manifesto em [season-02](behind-the-sound/season-02/README.md). O [relatório da temporada](behind-the-sound/season-02/REVIEW.md) reúne revisão de compreensão, fontes, cálculos e resultados das verificações. A biblioteca passa a 31 artigos, 34 diagramas e 129 entradas bibliográficas, com documentos reutilizados. As 45 pautas das Temporadas 3–6 permanecem futuras.
 
 A publicação da Temporada 1 foi registrada durante esta produção e foi preservada. O gerador já aceita duas temporadas; a integração da terceira está no [handoff atualizado](WEBSITE_HANDOFF.md). Os 22 corpos anteriores e o plano de origem permanecem preservados em relação a e33b67d. Esta entrega editorial não declara deploy da Temporada 2.
+
+## Temporada 3 — 2026-12-08
+
+Doze artigos v0.1 em [season-03](behind-the-sound/season-03/README.md), com doze fichas, diagramas e 38 entradas bibliográficas. O [registro da temporada](behind-the-sound/season-03/REVIEW.md) distingue escrita, fontes, modelos, estudos de terceiros e verificação de integridade. O pacote inclui a reescrita integral de BTS-012 em v0.2, ainda sem republicação registrada.
+
+Durante o trabalho, o usuário rejeitou novamente o tom de manual e pediu a revisão da sequência desde o começo. As diretrizes permanentes foram atualizadas para exigir situações, comparações que ajudam e desenvolvimento da relação, em vez de acumular ressalvas. A revisão integral posterior não está concluída por este registro.

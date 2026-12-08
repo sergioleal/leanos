@@ -142,3 +142,20 @@ Consulta cumulativa; as explicações completas estão nos artigos.
 | PTP / buffer de recepção | PTP sincroniza referências de tempo, com versões e parâmetros compatíveis. O buffer dá margem à variação de chegada dos dados; não substitui sincronização nem recupera áudio que perdeu seu prazo. | [BTS-017](behind-the-sound/season-02/BTS-017/article.md) |
 | Serialização / capacidade / vazão / latência | Serialização é o envio dos bits em sequência. Capacidade limita quanto pode passar; vazão descreve quanto passa num intervalo; latência acompanha o tempo entre pontos definidos. Uma taxa maior pode ajudar quando havia congestionamento. | [BTS-019](behind-the-sound/season-02/BTS-019/article.md) |
 | Capacidade e ocupação do buffer | Espaço reservado não é necessariamente espaço ocupado. A espera depende dos dados mantidos e da forma de serviço, não apenas do máximo que cabe. | [BTS-019](behind-the-sound/season-02/BTS-019/article.md) |
+
+## Latência e regularidade — Temporada 3
+
+| Termo | Significado no contexto | Origem |
+| --- | --- | --- |
+| Latência de entrada / saída / ida e volta | Tempos entre fronteiras definidas de captura, reprodução ou percurso combinado. Informar os pontos e o roteamento; um teclado virtual pode não passar pela captura analógica. | [BTS-020](behind-the-sound/season-03/BTS-020/article.md) |
+| Tempo nominal do grupo | N/fs: duração de N quadros à taxa fs. Não é automaticamente o prazo de cada tarefa ou a latência completa. | [BTS-021](behind-the-sound/season-03/BTS-021/article.md) |
+| Lookahead | Retenção do sinal para que o algoritmo observe um trecho posterior antes de liberar a saída. Em áudio ao vivo, informação futura precisa primeiro existir. | [BTS-023](behind-the-sound/season-03/BTS-023/article.md) |
+| Margem adicional / safety buffer | Reserva organizada pela implementação para acomodar condições de entrega. Não tem tamanho universal nem pode ser deduzida de um residual sem isolar o caminho. | [BTS-023](behind-the-sound/season-03/BTS-023/article.md) |
+| Latência reportada / medida | Informação fornecida ao programa e observação por um método de teste. As fronteiras precisam corresponder; reportada não significa necessariamente errada, medida não significa necessariamente bem medida. | [BTS-026](behind-the-sound/season-03/BTS-026/article.md) |
+| Compensação de latência | Organização temporal de material e rotas com base nos atrasos conhecidos. Alinhar uma gravação não reduz retroativamente a espera ouvida ao tocar. | [BTS-026](behind-the-sound/season-03/BTS-026/article.md) |
+| Correlação cruzada | Comparação de sequências em diferentes deslocamentos para localizar semelhança. Sinal periódico, ruído e transformações podem tornar a interpretação ambígua. | [BTS-027](behind-the-sound/season-03/BTS-027/article.md) |
+| Jitter de entrega / de conversão | Variação de tempos observados na entrega ou execução e variação dos instantes de conversão são medidas distintas. Buffers podem absorver variação de chegada dentro de limites. | [BTS-028](behind-the-sound/season-03/BTS-028/article.md) |
+| Percentil / maior valor observado | Resumo de uma posição na distribuição e extremo da coleção medida. Declarar método, amostra e condições; nenhum deles garante sozinho o pior caso futuro. | [BTS-028](behind-the-sound/season-03/BTS-028/article.md) |
+| Underrun / overrun / XRUN | Falta de dados a tempo na reprodução ou esgotamento do espaço de captura ainda não retirado. XRUN nomeia essas condições no contexto ALSA; o evento não identifica sozinho a causa. | [BTS-029](behind-the-sound/season-03/BTS-029/article.md) |
+| Propagação acústica | Tempo do som entre pontos no ar, aproximadamente distância/velocidade nas condições do modelo. | [BTS-030](behind-the-sound/season-03/BTS-030/article.md) |
+| Detecção / preferência / desempenho | Distinguir configurações, avaliar qualidade e executar uma tarefa são observações diferentes. Um estudo não estabelece automaticamente um limiar universal de latência. | [BTS-031](behind-the-sound/season-03/BTS-031/article.md) |

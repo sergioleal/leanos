@@ -4,10 +4,13 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** Temporada 2 completa, BTS-011 a BTS-019 em v0.1, com nove diagramas, referências e fichas. Publicação direta autorizada; deploy desta temporada ainda sem registro. Temporadas 0 e 1 já têm publicação registrada. São 31 artigos produzidos, de 76 pautas.
+**Entrega atual:** Temporada 3 completa, BTS-020 a BTS-031 em v0.1, e reescrita de BTS-012 em v0.2. Publicação direta autorizada; deploy deste pacote ainda sem registro. Temporadas 0–2 já têm publicação registrada. São 43 artigos produzidos, de 76 pautas. O usuário determinou também a revisão autoral da sequência desde o começo.
 
 ## Começar por aqui
 
+- [Ler a Temporada 3](behind-the-sound/season-03/README.md).
+- [Pacote da Temporada 3 e republicação de BTS-012](behind-the-sound/season-03/PUBLICATION.md).
+- [Revisão da Temporada 3](behind-the-sound/season-03/REVIEW.md).
 - [Ler a Temporada 2](behind-the-sound/season-02/README.md).
 - [Entregar a Temporada 2 ao site](behind-the-sound/season-02/PUBLICATION.md).
 - [Revisão da Temporada 2](behind-the-sound/season-02/REVIEW.md).
@@ -43,6 +46,6 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 
 ## Organização dos conteúdos
 
-Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
+Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` e `season-03/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
 
-Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 2. As Temporadas 3–6 e a produção audiovisual permanecem futuras.
+Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 3. As Temporadas 4–6 e a produção audiovisual permanecem futuras.

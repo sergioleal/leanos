@@ -199,3 +199,9 @@ Os dez artigos BTS-001 a BTS-010 foram produzidos em v0.1 sob a autorização do
 Os nove artigos BTS-011 a BTS-019 foram produzidos e revistos sob o pedido “trabalhe na temporada 2”. A [revisão integral da temporada](behind-the-sound/season-02/REVIEW.md) registra as pontes de compreensão e os limites de cada explicação. Não há texto anterior para atribuir notas de melhoria, nem teste com leitores. A auditoria histórica da Temporada 0 permanece preservada.
 
 A revisão desenvolve endpoints pelo sentido da captura e reprodução; DMA pelo uso coordenado da memória; lanes pelo transporte de dados de vários canais; I²S pela reunião dos bits; sincronização de rede pela diferença entre chegada e reprodução. BTS-019 calcula separadamente transmissão e esperas, sem atribuir o resultado a um protocolo real. A entrega direta está autorizada; publicação ainda deve ser registrada após integração.
+
+## Temporada 3 e nova rejeição de escrita — 2026-12-08
+
+A [revisão da Temporada 3](behind-the-sound/season-03/REVIEW.md) registra doze artigos e os mecanismos desenvolvidos com situações e comparações. A nova crítica do usuário atingiu a qualidade da explicação de UAC e USB: BTS-012 foi reescrito integralmente em v0.2. A ficha estruturada, a interface levada a outro estúdio e o contraste com um controlador dão contexto às distinções que antes apareciam como definições comprimidas.
+
+O usuário pediu depois a revisão desde o começo. O escopo abrange todos os 43 conteúdos, corpo e aprofundamentos, e permanece em andamento até essa leitura e reescrita. Não usar o build desta temporada como prova de que a crítica foi resolvida em todos os textos. Preservar históricos, indicar as novas versões e registrar exemplos concretos de mudança autoral.
