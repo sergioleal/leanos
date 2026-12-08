@@ -18,6 +18,7 @@
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
 | Estado editorial | Em revisão; redação completa e conferência documental inicial realizadas. |
+| Publicação efetiva | **v0.1 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ (liberação do usuário: "tudo que for produzido deve ser publicado"). |
 | Autorização de produção | Temporada 0 completa solicitada pelo usuário em 2026-12-08. |
 | Aprovação editorial e publicação deste artigo | Não registradas. |
 | URL / data de publicação | Ainda não disponíveis. |
@@ -55,3 +56,4 @@ A conferência inicial da Academy não equivale a revisão independente ou publi
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Redação completa para revisão e entrega da Temporada 0. |
+| 0.1 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ (liberação do usuário em 2026-12-08 ("tudo que for produzido deve ser publicado")); diagramas como SVG estático; links entre artigos e anterior/próximo com destino. |

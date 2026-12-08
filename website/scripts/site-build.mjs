@@ -292,13 +292,14 @@ ${fin}
 
 
 // ---- Inscenity Academy (so PT): artigos vem de academy/.../BTS-Axx/article.md; diagramas = SVG estatico ----------------------
-// RELEASED = artigos com liberacao registrada (ROADMAP/gestora). Em prod so eles saem; no dev saem todos (previa noindex).
+// RELEASED = todo BTS-Axx commitado em academy/ (regra do usuario 2026-12-08: tudo que for produzido deve ser publicado).
+// A data e a de 1a publicacao no site; novos artigos entram sozinhos, com a data de hoje no registro (ajuste aqui ao publicar).
 // Links para artigo nao liberado ficam so como texto. Para liberar um artigo: acrescente o ID aqui e registre nas fichas.
 {
-  const RELEASED = { 'BTS-A01': '2026-12-08' }; // ID -> data efetiva de publicacao
+  const RELEASED = Object.fromEntries(readdirSync(join(ROOT, 'academy', 'behind-the-sound', 'season-00')).filter((n) => /^BTS-A\d\d$/.test(n)).map((n) => [n, '2026-12-08'])); // liberacao do usuario 2026-12-08: "tudo que for produzido deve ser publicado"; ID -> data efetiva
   const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/';
   const base = join(ROOT, 'academy', 'behind-the-sound', 'season-00');
-  const ids = Array.from({ length: 12 }, (_, i) => `BTS-A${String(i + 1).padStart(2, '0')}`);
+  const ids = Object.keys(RELEASED).sort();
   const route = (id) => ACAD + id.toLowerCase() + '/';
   const live = (id) => ENV === 'dev' || id in RELEASED;
   const hubHref = (from) => rel(from, full(L, ACAD));
