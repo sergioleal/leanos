@@ -75,7 +75,7 @@ function shell(L, path, { title, desc, body, bar = true }) {
   const O = L.code === 'pt' ? en : pt;
   const r = (p) => rel(from, full(L, p));
   const otherHref = rel(from, full(O, path));
-  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('musico/#monte')}">${L.ui.nav.rig}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
+  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
   const script = `<script>try{var o='${O.code}',c='${L.code}',h=document.getElementById('langhint');
@@ -93,7 +93,7 @@ ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 ${body}
 </main>
 <footer><div class="wrap foot">
-  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a></span>
+  <span>${L.ui.footer} <a href="${r('aberto/')}">${L.ui.license}</a> · <a href="${r('beyond-audio/')}">${L.ui.beyond}</a> · <a href="${r('trilhas/')}">${L.ui.trails}</a></span>
   <span><a href="${GH}"><code>github.com/sergioleal/leanos</code></a></span>
 </div></footer>
 ${script}
@@ -239,7 +239,7 @@ for (const L of [pt, en]) {
   <h1>${L.hero.l1} <em>${L.hero.l2}</em></h1>
   <p class="lead">${L.hero.sub}</p>
 </section>
-<section class="ports">${L.panels.map((p) => port(L, from, p)).join('')}</section>
+<section class="ports">${L.panels.filter((p) => !p.frozen).map((p) => port(L, from, p)).join('')}</section>
 ${homeSections(L, from)}`;
     emit(L, '', { title: L.ui.titleHome, desc: L.ui.descHome, body });
   }
@@ -261,11 +261,11 @@ ${homeSections(L, from)}`;
     const caseSec = ['musico', 'integrador', 'plugins'].includes(slug) ? `<section><h2 class="verb">${cs.ey}</h2><p><a href="${rel(from, full(L, 'caso-quantum/'))}">${cs.title}</a></p></section>` : '';
     const falta = `<section><h2 class="verb">${t.falta}</h2><ul class="list">${tr.falta.map((f) => `<li>${fxx(f)}</li>`).join('')}</ul></section>`;
     const fin = `<section class="final"><h2>${tr.final.h}</h2><p>${tr.final.p}</p><a class="btn" href="${tr.final.href}">${tr.final.label}</a></section>`;
-    const others = L.panels.filter((p) => p.slug !== slug).map((p) => port(L, from, p)).join('');
+    const others = L.panels.filter((p) => p.slug !== slug && !p.frozen).map((p) => port(L, from, p)).join('');
     const me = L.panels.find((p) => p.slug === slug);
     const first = tr.sections.find((x) => x.id) || { id: 'inicio' };
     const main = `<p class="cta"><a class="btn" href="${first ? '#' + first.id : tr.final.href}">${me.cta}</a></p>`;
-    const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}">${p.cta}</a>`).join('')}</nav>`;
+    const strip = `<nav class="strip">${L.panels.filter((p) => p.slug !== slug && !p.frozen).map((p) => `<a href="${rel(from, full(L, p.slug + '/'))}">${p.cta}</a>`).join('')}</nav>`;
     const body = `${strip}
 <section class="trailtop"><p class="ey">${me.ey}</p><h1>${tr.title}</h1><p class="lead">${tr.promise}</p>${main}${proof}</section>
 ${secs}
