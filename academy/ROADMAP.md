@@ -15,8 +15,8 @@ Temporada 1, outras temporadas, experimentos e adaptação audiovisual permanece
 | Sede e política editorial | AGENTS.md, EDITORIAL.md, catálogo e modelo. | Estrutura implantada; planejamento aprovado. |
 | Direção visual das imagens | VISUAL_GUIDE.md. | Conceito fornecido pelo usuário. A apresentação do site pertence à sua equipe. |
 | Piloto BTS-A01 v0.2 | Artigo e ficha, com três diagramas e oito referências. | Publicação direta autorizada; sucesso informado pelo usuário, sem URL/data efetiva fornecidas. |
-| Atualização local BTS-A01 v0.3 | Links para A02 e A03 agora existentes. | Em revisão para republicação; texto técnico e diagramas preservados. |
-| BTS-A02 a BTS-A12 v0.1 | Onze artigos completos, com referências, um diagrama cada e fichas individuais. | Redigidos e conferidos inicialmente; em revisão. Publicação dos novos textos ainda não registrada. |
+| BTS-A01 v0.3 | Links para A02 e A03 agora existentes. | **Publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (atualiza a v0.2 sem duplicar). |
+| BTS-A02 a BTS-A12 v0.1 | Onze artigos completos, com referências, um diagrama cada e fichas individuais. | Redigidos e conferidos inicialmente; em revisão. Integrados ao site (gerador e prévia conferidos: texto, equações, diagramas, âncoras), **ainda não publicados**: aguardam liberação registrada. |
 | Base cumulativa | Índice, navegação, glossário e referências por artigo. | Atualizados para a temporada completa. |
 | Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
 | Temporada 1 | BTS-001 e seguintes. | Planejada; não iniciada. |
@@ -52,4 +52,4 @@ Etapa histórica concluída: responder o que acontece entre tocar uma nota e ouv
 
 ## Pendências de publicação
 
-A liberação dos novos textos, a integração ao site e o registro de URLs/datas efetivas permanecem pendentes. A autorização de produção foi cumprida integralmente; não se exige nova aprovação do piloto para considerar a redação desta temporada concluída. Quando houver liberação direta de publicação, registrar seu alcance sem criar uma confirmação adicional já dispensada pelo usuário.
+Publicado até agora (2026-12-08): BTS-A01 v0.3 e o índice da temporada em https://inscenity.dev/academy/behind-the-sound/temporada-0/. BTS-A02 a BTS-A12 (v0.1) estão integrados ao site e conferidos na prévia, mas **não publicados** por falta de liberação registrada; para publicá-los basta registrar a liberação (e o ID entra na lista de liberados do gerador). Ao publicar, preencher URL/data nas fichas e no catálogo.

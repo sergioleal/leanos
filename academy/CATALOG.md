@@ -10,7 +10,7 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](behind-the-sound/season-00/BTS-A01/article.md) | Mapa do rig analógico; guitarra, baixo, voz e teclados; sinal, efeitos, amplificação e reprodução. | Em revisão |
+| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](behind-the-sound/season-00/BTS-A01/article.md) | Mapa do rig analógico; guitarra, baixo, voz e teclados; sinal, efeitos, amplificação e reprodução. | Publicado (v0.3, 2026-12-08) |
 | BTS-A02 | [O que é o som e como ele vira um sinal elétrico?](behind-the-sound/season-00/BTS-A02/article.md) | Vibração, frequência, amplitude, fase, harmônicos, captadores e microfones. | Em revisão |
 | BTS-A03 | [O que realmente viaja pelo cabo do instrumento?](behind-the-sound/season-00/BTS-A03/article.md) | Tensão, corrente, impedância, capacitância, cabos e perda de agudos. | Em revisão |
 | BTS-A04 | [Ganho, volume e níveis de sinal](behind-the-sound/season-00/BTS-A04/article.md) | Níveis de instrumento, microfone, linha e alto-falante; gain staging, headroom e clipping. | Em revisão |

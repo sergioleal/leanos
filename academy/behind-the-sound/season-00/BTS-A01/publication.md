@@ -20,7 +20,7 @@
 | Pré-requisitos | Nenhum conhecimento técnico formal. |
 | Estado editorial | Em revisão; versão preparada para entrega à publicação. |
 | Aprovação editorial final | v0.2 liberada pelo usuário para publicação direta; v0.3 contém atualização de navegação para a temporada. |
-| Publicação efetiva | Sucesso da publicação anterior informado pelo usuário em 2026-12-08; URL e data efetiva não fornecidas. A v0.3 local não foi publicada nesta entrega. |
+| Publicação efetiva | **v0.3 publicada em 2026-12-08** em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ (atualiza a página da v0.2, sem duplicação). A v0.2 foi publicada antes, com sucesso informado pelo usuário; URL e hora exata da v0.2 não registradas. |
 
 ## Resumo para a página e o catálogo
 
@@ -66,3 +66,4 @@ A Temporada 0 está redigida até BTS-A12. [Índice e entrega da temporada](../R
 | 0.1 | 2026-12-08 | Piloto com mapa analógico, loop em série, captura, caminhos alternativos e referências. |
 | 0.2 | 2026-12-08 | Preparação para entrega: texto público separado dos registros operacionais, ficha de publicação e resumo editorial. |
 | 0.3 | 2026-12-08 | Links de continuidade atualizados para BTS-A02 e BTS-A03; texto técnico e diagramas preservados. |
+| 0.3 publicada | 2026-12-08 | Publicada no site em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/; diagramas renderizados como SVG estático, links para A02 e A03 mantidos só como texto até a publicação desses artigos. |

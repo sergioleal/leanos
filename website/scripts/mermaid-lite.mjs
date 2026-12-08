@@ -16,9 +16,10 @@ export function parse(src) {
     let m;
     if ((m = l.match(/^classDef (\w+) (.+?);?$/))) classes[m[1]] = style(m[2]);
     else if ((m = l.match(/^class ([\w,]+) (\w+);?$/))) m[1].split(',').forEach((i) => cls.set(i, m[2]));
-    else if ((m = l.match(/^linkStyle (default|\d+) (.+?);?$/))) {
-      const alvo = m[1] === 'default' ? links.default : (links.idx[m[1]] ??= {});
-      Object.assign(alvo, style(m[2]));
+    else if ((m = l.match(/^linkStyle (default|[\d,]+) (.+?);?$/))) {
+      const st = style(m[2]);
+      if (m[1] === 'default') Object.assign(links.default, st);
+      else for (const i of m[1].split(',')) Object.assign((links.idx[i] ??= {}), st);
     }
     else if ((m = l.match(/^(.+?)\s+(-->|-\.\s+"([^"]*)"\s+\.->)\s+(.+)$/))) {
       const a = decl(m[1].trim()), b = decl(m[4].trim());
@@ -28,7 +29,9 @@ export function parse(src) {
   return { nodes, edges, classes, cls, links };
 }
 
+let N = 0;
 export function render(src, { title, desc }) {
+  const uid = `dg${++N}`;
   const { nodes, edges, classes, cls, links } = parse(src);
   // camadas = caminho mais longo desde as fontes (a figura e acíclica)
   const layer = new Map([...nodes.keys()].map((k) => [k, 0]));
@@ -41,18 +44,20 @@ export function render(src, { title, desc }) {
   const H = 24 + L.length * NODE_H + (L.length - 1) * GAP_Y + 24;
   const pa = (e) => { const p = pos.get(e.a); return [p.x + p.w / 2, p.y + NODE_H]; };
   const pb = (e) => { const p = pos.get(e.b); return [p.x + p.w / 2, p.y]; };
-  let svg = `<svg class="diagram" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t d" font-family="Barlow, Arial, sans-serif" font-size="${FONT}">` +
-    `<title id="t">${esc(title)}</title><desc id="d">${esc(desc)}</desc>` +
-    `<defs>${['#FF5A00', '#B8B8B4'].map((c, i) => `<marker id="ar${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join('')}</defs>`;
+  const corDe = (i) => ({ ...links.default, ...(links.idx[i] || {}) }).stroke?.toUpperCase() || '#FF5A00';
+  const cores = [...new Set(edges.map((_, i) => corDe(i)))];
+  let svg = `<svg class="diagram" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${uid}t ${uid}d" font-family="Barlow, Arial, sans-serif" font-size="${FONT}">` +
+    `<title id="${uid}t">${esc(title)}</title><desc id="${uid}d">${esc(desc)}</desc>` +
+    `<defs>${cores.map((c, i) => `<marker id="${uid}a${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join('')}</defs>`;
   edges.forEach((e, i) => {
     const st = { ...links.default, ...(links.idx[i] || {}) };
-    const col = (st.stroke || '#FF5A00').toUpperCase(), mk = col === '#B8B8B4' ? 1 : 0;
+    const col = corDe(i), mk = cores.indexOf(col);
     const [x1, y1] = pa(e), [x2, y2] = pb(e);
-    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2 - 2}" stroke="${col}" stroke-width="${(st['stroke-width'] || '2px').replace('px', '')}"${e.dotted ? ' stroke-dasharray="7 6"' : ''} marker-end="url(#ar${mk})"/>`;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2 - 2}" stroke="${col}" stroke-width="${(st['stroke-width'] || '2px').replace('px', '')}"${e.dotted ? ' stroke-dasharray="7 6"' : ''} marker-end="url(#${uid}a${mk})"/>`;
     if (e.label) { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; svg += `<text x="${mx + 12}" y="${my + 5}" text-anchor="start" fill="#B8B8B4" font-size="15">${esc(e.label)}</text>`; }
   });
   for (const [id, n] of nodes) {
-    const p = pos.get(id), c = classes[cls.get(id)] || {};
+    const p = pos.get(id), c = classes[cls.get(id) || 'default'] || {};
     svg += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${NODE_H}" rx="6" fill="${c.fill || '#141416'}" stroke="${c.stroke || '#B8B8B4'}" stroke-width="${(c['stroke-width'] || '1px').replace('px', '')}"/>` +
       `<text x="${p.x + p.w / 2}" y="${p.y + NODE_H / 2 + 6}" text-anchor="middle" fill="${c.color || '#F6F6F2'}">${esc(n.label)}</text>`;
   }

@@ -288,30 +288,60 @@ ${fin}
 }
 
 
-// ---- Inscenity Academy (so PT): artigo vem de academy/.../article.md; diagramas = SVG estatico ----------------------------
+// ---- Inscenity Academy (so PT): artigos vem de academy/.../BTS-Axx/article.md; diagramas = SVG estatico ----------------------
+// RELEASED = artigos com liberacao registrada (ROADMAP/gestora). Em prod so eles saem; no dev saem todos (previa noindex).
+// Links para artigo nao liberado ficam so como texto. Para liberar um artigo: acrescente o ID aqui e registre nas fichas.
 {
-  const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/', ART = ACAD + 'bts-a01/';
-  const dir = join(ROOT, 'academy', 'behind-the-sound', 'season-00', 'BTS-A01');
-  const ficha = readFileSync(join(dir, 'publication.md'), 'utf8');
-  const VERSAO = '0.2', PUBLICADO = '2026-12-08';
-  if (!ficha.includes(`| Versão entregue | ${VERSAO} |`)) throw new Error('academy: a ficha publication.md nao e da versao ' + VERSAO);
-  const fromA = full(L, ART), fromH = full(L, ACAD);
-  const hubHref = rel(fromA, full(L, ACAD));
-  const a = articleToHtml(join(dir, 'article.md'), { '../README.md': hubHref, '../../../CATALOG.md': hubHref });
-  const meta = `<p class="meta"><a href="${hubHref}">Inscenity Academy · Behind the Sound · Temporada 0</a> · BTS-A01 · versão ${VERSAO} · publicado em ${PUBLICADO} · português (pt-BR)</p>`;
-  emit(L, ART, { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
-  emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais.</p></section>
+  const RELEASED = { 'BTS-A01': '2026-12-08' }; // ID -> data efetiva de publicacao
+  const L = pt, ACAD = 'academy/behind-the-sound/temporada-0/';
+  const base = join(ROOT, 'academy', 'behind-the-sound', 'season-00');
+  const ids = Array.from({ length: 12 }, (_, i) => `BTS-A${String(i + 1).padStart(2, '0')}`);
+  const route = (id) => ACAD + id.toLowerCase() + '/';
+  const live = (id) => ENV === 'dev' || id in RELEASED;
+  const hubHref = (from) => rel(from, full(L, ACAD));
+  const arts = ids.map((id) => {
+    const ficha = readFileSync(join(base, id, 'publication.md'), 'utf8');
+    const versao = (ficha.match(/\| Versão entregue \| ([\d.]+) \|/) || [])[1];
+    if (!versao) throw new Error(`academy: ${id} sem versao na ficha`);
+    return { id, versao, dir: join(base, id) };
+  });
+  for (const A of arts) {
+    const from = full(L, route(A.id));
+    const resolve = (u) => {
+      let m;
+      if (u === '../README.md' || /CATALOG\.md$/.test(u)) return hubHref(from);
+      if ((m = u.match(/^\.\.\/(BTS-A\d\d)\/article\.md(?:#(.+))?$/))) return live(m[1]) ? rel(from, full(L, route(m[1]))) + (m[2] ? '#' + m[2] : '') : null;
+      throw new Error(`academy: ${A.id}: link relativo sem destino no site: ${u}`);
+    };
+    const a = articleToHtml(join(A.dir, 'article.md'), resolve);
+    Object.assign(A, a);
+    if (!live(A.id)) continue;
+    const pub = RELEASED[A.id] ? ` · publicado em ${RELEASED[A.id]}` : ' · previa (nao publicado)';
+    const meta = `<p class="meta"><a href="${hubHref(from)}">Inscenity Academy · Behind the Sound · Temporada 0</a> · ${A.id} · versão ${A.versao}${pub} · português (pt-BR)</p>`;
+    emit(L, route(A.id), { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
+    // checagem: diagramas, referencias e citacoes
+    const html = pages.find(([, p]) => p === route(A.id))[2];
+    if ((html.match(/<svg class="diagram"/g) || []).length !== a.nfig) throw new Error(`academy: ${A.id} faltam diagramas`);
+    const refs = (a.html.match(/id="r\d+"/g) || []).length;
+    if (!refs) throw new Error(`academy: ${A.id} sem referencias`);
+    for (const [, r] of html.matchAll(/href="#(r\d+)"/g)) if (!html.includes(`id="${r}"`)) throw new Error(`academy: ${A.id} citacao #${r} sem destino`);
+    for (const [, h] of html.matchAll(/href="(?:\.\.\/)+academy\/[^"#]*#([^"]+)"/g)) { /* ancora em outro artigo: conferida abaixo */ void h; }
+    if (/<!--|mermaid|publication\.md|Metadados|href="[^"]*\.md/.test(html)) throw new Error(`academy: ${A.id} metadado interno ou link .md vazou`);
+  }
+  // ancoras entre artigos: o destino precisa existir no artigo de destino
+  for (const [, p, html] of pages.map((x) => [x[0], x[1], x[2]])) {
+    if (!p.startsWith(ACAD)) continue;
+    for (const [, alvo, anc] of html.matchAll(/href="(?:\.\.\/)+academy\/behind-the-sound\/temporada-0\/(bts-a\d\d)\/#([^"]+)"/g)) {
+      const dest = pages.find(([, q]) => q === ACAD + alvo + '/');
+      if (!dest || !dest[2].includes(`id="${anc}"`)) throw new Error(`academy: ${p} aponta para ${alvo}#${anc}, que nao existe`);
+    }
+  }
+  // indice da temporada
+  const linhas = arts.map((A) => `<tr><td>${A.id}</td><td>${live(A.id) ? `<a href="${rel(full(L, ACAD), full(L, route(A.id)))}">${esc(A.title)}</a>` : esc(A.title)}</td><td>${A.id in RELEASED ? `Publicado (v${A.versao}, ${RELEASED[A.id]})` : live(A.id) ? 'Prévia' : 'Em breve'}</td></tr>`).join('\n');
+  emit(L, ACAD, { title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', ptOnly: true, body: `<section class="trailtop"><p class="ey">Inscenity Academy · Behind the Sound</p><h1>Temporada 0: antes do digital</h1><p class="lead">O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.</p></section>
 <section><h2 class="verb">Artigos</h2><div class="tbl"><table><thead><tr><th>ID</th><th>Conteúdo</th><th>Estado</th></tr></thead><tbody>
-<tr><td>BTS-A01</td><td><a href="${rel(fromH, full(L, ART))}">${esc(a.title)}</a></td><td>Publicado (v${VERSAO}, ${PUBLICADO})</td></tr>
-<tr><td>BTS-A02</td><td>O que é o som e como ele vira um sinal elétrico?</td><td>Planejado</td></tr>
-<tr><td>BTS-A03</td><td>O que realmente viaja pelo cabo do instrumento?</td><td>Planejado</td></tr>
+${linhas}
 </tbody></table></div></section>` });
-  // checagem: 3 diagramas SVG, referencias r1..r8 e toda citacao (#rN) tem destino, sem metadado interno
-  const html = pages.find(([, p]) => p === ART)[2];
-  if ((html.match(/<svg class="diagram"/g) || []).length !== 3) throw new Error('academy: faltam diagramas');
-  for (let i = 1; i <= 8; i++) if (!html.includes(`id="r${i}"`)) throw new Error(`academy: referencia r${i} ausente`);
-  for (const [, r] of html.matchAll(/href="#(r\d+)"/g)) if (!html.includes(`id="${r}"`)) throw new Error(`academy: citacao #${r} sem destino`);
-  if (/<!--|mermaid|publication\.md|Metadados/.test(html)) throw new Error('academy: metadado interno vazou para a pagina');
 }
 
 // ---- checagem: os numeros de destaque do HTML tem de bater com docs/resultados_quantum.json (falha o build) -----------

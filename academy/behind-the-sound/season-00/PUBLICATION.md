@@ -49,3 +49,11 @@ A conferência de links, metadados e cálculos é local. A apresentação e a re
 ## Próximo passo operacional
 
 Usar o [índice](README.md) e o [handoff](../../WEBSITE_HANDOFF.md) para transferir os arquivos. Na liberação de publicação, registrar as versões abrangidas no roadmap. Depois da publicação, preencher URL e data efetiva nas fichas e atualizar os estados no catálogo.
+
+## Publicação no site (2026-12-08)
+
+| ID | Versão | Situação no site | URL |
+| --- | --- | --- | --- |
+| BTS-A01 | 0.3 | Publicado em 2026-12-08 (atualiza a v0.2) | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
+| BTS-A02 a BTS-A12 | 0.1 | Integrados e conferidos em prévia; **não publicados** (sem liberação registrada) | rotas `.../bts-a02/` a `.../bts-a12/` após a liberação |
+| Índice da temporada | n/a | Publicado | https://inscenity.dev/academy/behind-the-sound/temporada-0/
