@@ -1,43 +1,41 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Estado:** planejamento inicial aprovado; BTS-A01 v0.2 em revisão. **Artigos produzidos:** um.
+**Atualização:** 2026-12-08. **Entrega atual:** Temporada 0 completamente redigida, com 12 artigos, referências, diagramas e fichas. Versões locais em revisão. A publicação anterior do piloto foi informada como bem-sucedida pelo usuário.
 
-## Planejamento aprovado
+## Escopo autorizado
 
-1. Adotar `academy/` como sede editorial, com Markdown e a organização do [README](README.md).
-2. Adotar as regras do [EDITORIAL.md](EDITORIAL.md), o [modelo de artigo](templates/article.md) e o [catálogo de 76 conteúdos](CATALOG.md), preservando todos os IDs e títulos do plano v0.2.
-3. Começar pela [Temporada 0](behind-the-sound/season-00/README.md), sem pressupor conhecimentos digitais. Autorizar, após aprovação deste planejamento, somente a primeira entrega: **BTS-A01 — O caminho do som: do instrumento ao alto-falante**, com referências e mapa mestre analógico.
-4. Revisar tecnicamente o BTS-A01 e submeter seu conteúdo e formato à aprovação editorial antes de redigir BTS-A02 e BTS-A03.
-5. Após validar o piloto, seguir a Temporada 0 em ordem. Iniciar a Temporada 1 somente depois de completar a Temporada 0. Vídeo terá fase própria posterior à validação no site.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A solicitação atual abrange a produção de toda a Temporada 0.
 
-O catálogo é um mapa de possibilidades, não uma autorização de produção integral. Não há calendário, orçamento, cadência ou idioma adicional propostos nesta etapa.
+Temporada 1, outras temporadas, experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
-## Etapas e critérios
+## Entregas e situação
 
-| Ordem | Entrega | Critério de conclusão | Situação atual |
-| --- | --- | --- | --- |
-| 1 | Sede, regras, catálogo e modelo | Documentos Markdown disponíveis, com links e IDs conferidos. | Concluído; planejamento aprovado em 2026-12-08. |
-| 2 | Aprovação do planejamento | Usuário aprova explicitamente organização, escopo e início do BTS-A01. | Aprovado pelo usuário em 2026-12-08. |
-| 3 | BTS-A01 | Artigo responde à pergunta central, contém mapa analógico, referências rastreáveis e atende aos critérios editoriais. | BTS-A01 v0.2 produzido; em revisão. |
-| 4 | Validação do piloto | Revisão técnica concluída e conteúdo/formato aprovados pelo usuário. | Pendente: validação técnica e aprovação editorial do piloto. |
-| 5 | BTS-A02 e BTS-A03 | Dois artigos revisados, coerentes com o formato e com links cumulativos. | Depende da etapa 4. |
-| 6 | Publicação da primeira sequência | Três artigos aprovados, acessíveis e interligados no site; publicação autorizada. | Fase posterior; depende de Website. |
-| 7 | BTS-A04 a BTS-A12 | Redação sequencial, revisão, aprovação e publicação; ponte para o digital estabelecida. | Fase posterior. |
-| 8 | Temporada 1 | Mapa digital e BTS-001 a BTS-005, após completar a Temporada 0. | Fase posterior. |
-| 9 | Vídeo piloto do BTS-A01 | Adaptação da versão aprovada, após validação do formato no site e autorização da fase audiovisual. | Fase posterior. |
-| 10 | Avaliação da expansão | Decisão editorial baseada no esforço e no resultado do piloto. | Sem prazo definido. |
+| Entrega | Resultado | Situação |
+| --- | --- | --- |
+| Sede e política editorial | AGENTS.md, EDITORIAL.md, catálogo e modelo. | Estrutura implantada; planejamento aprovado. |
+| Direção visual das imagens | VISUAL_GUIDE.md. | Conceito fornecido pelo usuário. A apresentação do site pertence à sua equipe. |
+| Piloto BTS-A01 v0.2 | Artigo e ficha, com três diagramas e oito referências. | Publicação direta autorizada; sucesso informado pelo usuário, sem URL/data efetiva fornecidas. |
+| Atualização local BTS-A01 v0.3 | Links para A02 e A03 agora existentes. | Em revisão para republicação; texto técnico e diagramas preservados. |
+| BTS-A02 a BTS-A12 v0.1 | Onze artigos completos, com referências, um diagrama cada e fichas individuais. | Redigidos e conferidos inicialmente; em revisão. Publicação dos novos textos ainda não registrada. |
+| Base cumulativa | Índice, navegação, glossário e referências por artigo. | Atualizados para a temporada completa. |
+| Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
+| Temporada 1 | BTS-001 e seguintes. | Planejada; não iniciada. |
+| Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
+
+## Conferência realizada
+
+As verificações locais abrangem integridade de IDs/títulos/abordagens, links e âncoras, versões, completude dos textos, referências citadas, navegação anterior/próximo, distinção entre modelos e medições e exemplos numéricos. As referências técnicas foram consultadas durante a produção. Não foi realizada revisão independente nem renderização no site para os artigos novos.
 
 ## Primeira entrega proposta: BTS-A01
 
-- **Pergunta:** o que acontece entre tocar uma nota e ouvir o amplificador?
-- **Leitor:** músico familiarizado com instrumento e amplificador, sem pré-requisitos técnicos formais.
-- **Resultado esperado:** reconhecer a função dos blocos e distinguir o caminho do sinal elétrico da produção de som no ambiente.
-- **Escopo:** rig conceitual de guitarra; pedais e loop opcionais; pré-amplificador, potência, alto-falante e caixa; alternativas para baixo, voz e teclados; caminhos opcionais de microfone, mesa e captura.
-- **Limites:** apresentar o mapa e as funções; reservar física do som, impedância de cabos, níveis e circuitos aos artigos seguintes. Não introduzir DAW, drivers ou conversão digital como pré-requisitos.
-- **Entrega para revisão:** [BTS-A01/article.md](behind-the-sound/season-00/BTS-A01/article.md), versão 0.2, com referências e três diagramas Mermaid: mapa mestre analógico, loop em série e captura por microfone. [WEBSITE_HANDOFF.md](WEBSITE_HANDOFF.md) acompanha a transferência do conteúdo à equipe do site.
-- **Direção visual:** aplicar o [VISUAL_GUIDE.md](VISUAL_GUIDE.md) ao mapa e às imagens: fundo grafite, estruturas neutras e caminho analógico em âmbar/laranja, com composição limpa e rótulos curtos.
-- **Evidências:** pesquisar documentação primária e literatura técnica existente; sem novos experimentos ou demandas ao desenvolvimento do Inscenity OS.
-- **Revisão solicitada ao final:** clareza para L1, precisão do fluxo, utilidade dos aprofundamentos e adequação do formato para os dois próximos artigos.
+Etapa histórica concluída: responder o que acontece entre tocar uma nota e ouvir o amplificador, com entrada acessível ao músico analógico e mapa funcional. O retorno do usuário validou a continuidade do formato. A versão 0.2 teve publicação direta autorizada; a versão 0.3 local altera apenas a navegação da temporada.
+
+## Entrega da temporada completa
+
+- [Índice de leitura e fichas](behind-the-sound/season-00/README.md).
+- [Manifesto com caminhos completos e versões](behind-the-sound/season-00/PUBLICATION.md).
+- [Handoff de conteúdo para o site](WEBSITE_HANDOFF.md).
+- [Catálogo integral](CATALOG.md).
 
 ## Registro de decisões e aprovações
 
@@ -48,5 +46,10 @@ O catálogo é um mapa de possibilidades, não uma autorização de produção i
 | 2026-12-08 | Aprovação explícita do usuário nesta conversa | Planejamento inicial aprovado e produção de BTS-A01 autorizada. Manter documento para a equipe do site; apresentação visual é responsabilidade dessa equipe. |
 | 2026-12-08 | Entrega da Academy | BTS-A01 v0.1 disponível em revisão, com três diagramas e oito referências; WEBSITE_HANDOFF.md criado. Aprovação do artigo e publicação pendentes. |
 | 2026-12-08 | Solicitação e entrega para publicação | Usuário solicitou preparar o primeiro conteúdo para a equipe de publicação. BTS-A01 v0.2 entregue com texto público e ficha publication.md; sem publicação externa ou aprovação final registrada. |
+| 2026-12-08 | Autorização do usuário | Publicação direta de BTS-A01 v0.2 autorizada: “pode publicar direto”. |
+| 2026-12-08 | Retorno e ampliação de escopo | Usuário informou “deu certo” e solicitou “faça a temporada 0 completa”. Piloto aceito para continuidade; redação de BTS-A02 a BTS-A12 autorizada. URL e data efetiva da publicação anterior não fornecidas. |
+| 2026-12-08 | Entrega da Academy | Onze artigos novos v0.1, suas fichas e manifesto entregues; piloto local v0.3 atualiza apenas links. Temporada 0 redigida; nenhuma nova publicação realizada pela Academy nesta tarefa. |
 
-**Pendente:** validação técnica e aprovação editorial do BTS-A01 v0.2 e de seu formato. Publicação no site ainda não autorizada. BTS-A02 e BTS-A03 dependem dessa aprovação.
+## Pendências de publicação
+
+A liberação dos novos textos, a integração ao site e o registro de URLs/datas efetivas permanecem pendentes. A autorização de produção foi cumprida integralmente; não se exige nova aprovação do piloto para considerar a redação desta temporada concluída. Quando houver liberação direta de publicação, registrar seu alcance sem criar uma confirmação adicional já dispensada pelo usuário.

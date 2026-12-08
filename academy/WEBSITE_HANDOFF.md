@@ -1,69 +1,64 @@
 # Entrega de conteúdo para o site
 
 **Destino:** [inscenity.dev](https://inscenity.dev/).  
-**Atualização:** 2026-12-08.  
-**Manutenção deste documento:** Academy.  
-**Estado da entrega:** BTS-A01 v0.2 em revisão; publicação ainda não autorizada.
+**Atualização:** 2026-12-08. **Manutenção:** Academy.  
+**Entrega atual:** Temporada 0 completa, BTS-A01 a BTS-A12; versões e caminhos no [manifesto](behind-the-sound/season-00/PUBLICATION.md).
 
-Este documento orienta a transferência e a manutenção do conteúdo. A apresentação visual e a implementação pertencem à equipe do site, que utiliza a identidade existente. As fontes editoriais permanecem em Markdown nesta pasta.
+Este documento orienta a transferência e a manutenção do conteúdo. A equipe do site define a apresentação e a implementação usando sua identidade existente. As fontes editoriais permanecem em Markdown nesta pasta.
 
-## Arquivos de referência
+## Arquivos e metadados
 
-| Material | Fonte | Função na entrega |
-| --- | --- | --- |
-| Artigo piloto | [BTS-A01/article.md](behind-the-sound/season-00/BTS-A01/article.md) | Texto público, diagramas, legendas e referências. |
-| Ficha de entrega | [BTS-A01/publication.md](behind-the-sound/season-00/BTS-A01/publication.md) | Metadados, resumo, conferência e histórico; documento operacional. |
-| Catálogo | [CATALOG.md](CATALOG.md) | IDs estáveis, títulos, ordem e estado dos conteúdos. |
-| Planejamento e aprovações | [ROADMAP.md](ROADMAP.md) | Autorizações de produção, validação editorial e publicação. |
-| Regras editoriais | [EDITORIAL.md](EDITORIAL.md) | Escopo e critérios de qualidade. |
-| Percurso da temporada | [Temporada 0](behind-the-sound/season-00/README.md) | Relação entre os conteúdos e sequência de leitura. |
+| Material | Fonte e função |
+| --- | --- |
+| Índice da temporada | [season-00/README.md](behind-the-sound/season-00/README.md): sequência e links dos 12 artigos e fichas. |
+| Manifesto da entrega | [season-00/PUBLICATION.md](behind-the-sound/season-00/PUBLICATION.md): caminhos completos, versões e alcance. |
+| Texto público | `behind-the-sound/season-00/BTS-Axx/article.md`: artigo, diagramas, legendas e referências. |
+| Ficha individual | `behind-the-sound/season-00/BTS-Axx/publication.md`: metadados, resumo e histórico, fora da página pública. |
+| Catálogo | [CATALOG.md](CATALOG.md): IDs estáveis, títulos e estados. |
+| Autorizações | [ROADMAP.md](ROADMAP.md): decisões e alcance das aprovações. |
+| Vocabulário | [GLOSSARY.md](GLOSSARY.md): definições cumulativas e textos de origem. |
 
-## Identificação e metadados
+A iniciativa é **Inscenity Academy**, a série é **Behind the Sound** e a temporada é **0 — Antes do digital: o mundo do músico analógico**. O idioma é português brasileiro. A equipe do site pode adaptar os metadados ao formato já utilizado; não atribuir autoria pessoal ou data de publicação sem registro.
 
-- Iniciativa: **Inscenity Academy**.
-- Série: **Behind the Sound**.
-- Temporada: **0 — Antes do digital: o mundo do músico analógico**.
-- Artigo: **BTS-A01 — O caminho do som: do instrumento ao alto-falante**.
-- Versão entregue: **0.2**.
-- Estado editorial: **Em revisão**.
-- Idioma do conteúdo: **português brasileiro**.
-- Data de atualização: **2026-12-08**.
-- Aprovação editorial, URL pública e data de publicação: **pendentes**.
-
-A [ficha de entrega do BTS-A01](behind-the-sound/season-00/BTS-A01/publication.md) concentra os metadados, o resumo para a página e o histórico. O article.md contém o texto público e um comentário interno com identificação e versão; esse comentário não integra o texto público. A equipe do site pode adaptar os metadados ao formato já utilizado. Não atribuir autoria pessoal sem definição editorial. Aprovação de produção não equivale a aprovação do artigo ou autorização de publicação.
+Cada ficha contém a versão entregue e o resumo da página. Comentários internos do Markdown e fichas operacionais não integram o texto público. A data de atualização não substitui a data efetiva de publicação.
 
 ## Integridade do conteúdo
 
-Preservar a pergunta central, a ordem das explicações, as ressalvas técnicas e as referências. Manter a distinção entre esquema conceitual e resultado medido: este piloto não apresenta medições.
+Preservar pergunta central, explicações, ressalvas técnicas, fórmulas, exemplos, legendas e fontes. Os diagramas são conceituais e os números calculados são identificados como exemplos; não há medições próprias nesta temporada.
 
-Os três diagramas são entregues como blocos Mermaid no próprio Markdown. As legendas e o texto explicam seu significado. A forma de renderizá-los pertence à equipe do site; mudanças de topologia, rótulos ou sentido do sinal precisam de conferência editorial.
+Os diagramas estão em Mermaid no próprio artigo. O piloto contém três; os demais contêm um cada. A forma de renderizá-los pertence à equipe do site. Alterações de topologia, direção do sinal, equações ou rótulos técnicos precisam de conferência editorial.
 
-| Figura | Significado técnico a preservar |
-| --- | --- |
-| 1 — Mapa mestre analógico | Pedais opcionais, pré e potência separados e conversão elétrica/acústica no alto-falante. |
-| 2 — Loop em série | Send → efeito → return entre pré e potência, sem caminho paralelo acrescentado. |
-| 3 — Captura por microfone | Captação acústica, retorno ao domínio elétrico e destinos opcionais de gravação e PA. |
+Na passagem de A11 para A12, preservar a distinção entre som, sinal elétrico analógico e representação digital. ADC e DAC são fronteiras de conversão. Não apresentar o tempo nominal de um bloco como toda a latência do sistema.
 
-Não há imagem raster, vídeo ou resultado de laboratório no pacote. Não acrescentar benchmarks, promessas de produto ou exemplos não revisados ao artigo.
+Não há imagens raster ou vídeos no pacote. Não acrescentar benchmarks, resultados ou promessas de produto ausentes dos textos aprovados.
 
 ## Links e navegação
 
-Converter os links relativos do Markdown para os destinos reais do site. As rotas serão definidas pela equipe do site; o ID BTS-A01 permanece estável. Preservar as âncoras `r1` a `r8` ou atualizar todas as citações correspondentes na conversão.
+Converter links relativos de arquivos Markdown para as rotas reais. As rotas são definidas pela equipe do site; os IDs BTS-A01 a BTS-A12 são estáveis. Preservar ou remapear todas as âncoras de referências, como `r1`, `r2` e seguintes, mantendo as citações funcionais.
 
-BTS-A02 e BTS-A03 são próximos conteúdos planejados, ainda sem artigo. Não apresentá-los como publicados nem criar links para páginas inexistentes. Preservar o acesso à temporada, ao catálogo publicado e às fontes externas citadas.
+Os artigos têm navegação anterior/próximo. Os links do piloto foram atualizados na versão local 0.3. BTS-001, da Temporada 1, continua planejado e não possui artigo nesta entrega; não criar uma página vazia ou anunciar sua disponibilidade.
 
-## Fluxo de publicação e atualização
+Os links para catálogo e temporada devem apontar para índices públicos adequados, e não para documentos operacionais brutos. Não expor caminhos absolutos locais na página publicada. Referências externas devem permanecer acessíveis ao leitor.
 
-1. Conferir no ROADMAP.md a aprovação editorial da versão exata e a autorização de publicação.
-2. Integrar o conteúdo em uma prévia no fluxo de trabalho já utilizado pelo site.
-3. Conferir a correspondência entre a prévia e o Markdown: texto, diagramas, legendas, referências, links e metadados.
-4. Após a liberação, publicar e registrar URL, data e versão em artigo, catálogo e roadmap.
-5. Em correções futuras, atualizar primeiro a fonte Markdown, registrar a mudança e sincronizar a versão publicada após a revisão necessária.
+## Estado e autorizações
 
-Enquanto a aprovação estiver pendente, o material serve para revisão e preparação da integração. A criação deste documento não altera arquivos do site nem autoriza publicação.
+BTS-A01 v0.2 foi liberado para publicação direta e o usuário informou sucesso. A URL e a data efetiva não foram fornecidas; não presumir uma rota. A versão local 0.3 apenas atualiza a navegação e ainda não foi republicada nesta tarefa.
+
+BTS-A02 a BTS-A12 têm redação completa e conferência inicial, em revisão. A produção da temporada foi autorizada. Aprovação final e publicação dos novos artigos ainda não estão registradas; a autorização do piloto não foi automaticamente estendida.
+
+## Publicação e manutenção
+
+1. Conferir no roadmap a liberação e as versões abrangidas. Usar autorização direta quando efetivamente registrada, sem exigir uma aprovação adicional já concedida.
+2. Integrar os arquivos ao fluxo de trabalho existente do site.
+3. Conferir a correspondência da página com a fonte: texto, equações, diagramas, legendas, referências, navegação e metadados.
+4. Publicar os conteúdos liberados e registrar URL, data efetiva e versão nas fichas, catálogo e roadmap.
+5. Para correções, atualizar primeiro a fonte Markdown e seu histórico; sincronizar depois a versão publicada com a revisão necessária.
+
+A integração não exige mudanças de texto para acomodar a implementação. Quando uma limitação técnica impedir preservar o significado, registrar o ponto concreto para resolução editorial.
 
 ## Histórico
 
 | Data | Alteração |
 | --- | --- |
-| 2026-12-08 | Entrega inicial do piloto; escopo limitado ao conteúdo e seu fluxo de integração, conforme orientação do usuário. |
+| 2026-12-08 | Entrega inicial do piloto, com escopo limitado à transferência de conteúdo. |
+| 2026-12-08 | Generalização para os 12 artigos da Temporada 0, com manifesto e fichas individuais. |

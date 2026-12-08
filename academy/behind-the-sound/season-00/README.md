@@ -1,44 +1,46 @@
 # Temporada 0 — Antes do digital: o mundo do músico analógico
 
-**Estado:** planejamento inicial aprovado em 2026-12-08. [BTS-A01 v0.2](BTS-A01/article.md) em revisão; demais artigos não iniciados.
+**Atualização:** 2026-12-08. **Entrega:** os 12 artigos estão redigidos em Markdown, com diagramas, referências e fichas individuais. As versões locais estão em revisão. A publicação bem-sucedida do piloto BTS-A01 v0.2 foi informada pelo usuário; a v0.3 local atualiza apenas a navegação e não foi publicada nesta tarefa.
 
-## Objetivo e percurso
+## Percurso de leitura e arquivos de entrega
 
-Partir do instrumento, dos pedais e do amplificador para compreender o caminho do sinal. Não pressupor informática, protocolos ou conversão digital. A teoria deve explicar situações familiares ao músico, sem ensinar execução musical ou prescrever um pedalboard ideal.
+A temporada parte do instrumento, dos pedais e do amplificador, desenvolve a base elétrica e acústica e termina com a ponte para o áudio digital. Não exige conhecimento prévio de informática ou computação. A ordem foi preservada conforme o plano v0.2.
 
-Os títulos, abordagens e estados individuais estão no [catálogo](../../CATALOG.md#temporada-0--antes-do-digital-o-mundo-do-músico-analógico). A ordem proposta é:
+| ID | Texto público | Versão local | Documento operacional |
+| --- | --- | --- | --- |
+| BTS-A01 | [O caminho do som: do instrumento ao alto-falante](BTS-A01/article.md) | 0.3 | [Ficha](BTS-A01/publication.md) |
+| BTS-A02 | [O que é o som e como ele vira um sinal elétrico?](BTS-A02/article.md) | 0.1 | [Ficha](BTS-A02/publication.md) |
+| BTS-A03 | [O que realmente viaja pelo cabo do instrumento?](BTS-A03/article.md) | 0.1 | [Ficha](BTS-A03/publication.md) |
+| BTS-A04 | [Ganho, volume e níveis de sinal](BTS-A04/article.md) | 0.1 | [Ficha](BTS-A04/publication.md) |
+| BTS-A05 | [O que acontece dentro de um pedal analógico?](BTS-A05/article.md) | 0.1 | [Ficha](BTS-A05/publication.md) |
+| BTS-A06 | [Por que a ordem dos pedais muda o som?](BTS-A06/article.md) | 0.1 | [Ficha](BTS-A06/publication.md) |
+| BTS-A07 | [Como funciona um amplificador de guitarra ou baixo?](BTS-A07/article.md) | 0.1 | [Ficha](BTS-A07/publication.md) |
+| BTS-A08 | [O que a caixa e o alto-falante fazem com o timbre?](BTS-A08/article.md) | 0.1 | [Ficha](BTS-A08/publication.md) |
+| BTS-A09 | [Microfones, DI e conexões balanceadas](BTS-A09/article.md) | 0.1 | [Ficha](BTS-A09/publication.md) |
+| BTS-A10 | [De onde vêm o ruído, o hum e a microfonia?](BTS-A10/article.md) | 0.1 | [Ficha](BTS-A10/publication.md) |
+| BTS-A11 | [O áudio analógico tem latência?](BTS-A11/article.md) | 0.1 | [Ficha](BTS-A11/publication.md) |
+| BTS-A12 | [Do pedalboard analógico ao rig digital](BTS-A12/article.md) | 0.1 | [Ficha](BTS-A12/publication.md) |
 
-| Sequência | Função cumulativa | Retomada dos conceitos anteriores |
-| --- | --- | --- |
-| BTS-A01 | Apresentar o mapa do rig e as funções dos blocos. | Entrada sem pré-requisitos; termos terão aprofundamento posterior. |
-| BTS-A02 | Explicar vibração, sinal elétrico, captadores e microfones. | Aprofunda a origem do sinal apresentada no mapa. |
-| BTS-A03 | Explicar fonte, cabo, carga, impedância e capacitância. | Usa o sinal elétrico de A02 e o percurso de A01. |
-| BTS-A04 | Distinguir ganho, volume, níveis, headroom e clipping. | Usa sinal e relações entre fonte e carga. |
-| BTS-A05 | Explicar os blocos de um pedal analógico. | Reutiliza impedância, filtros, níveis e ganho. |
-| BTS-A06 | Explicar por que ordem e roteamento dos efeitos importam. | Usa os blocos de A05; pode localizar o loop no mapa de A01, antes de A07 aprofundá-lo. |
-| BTS-A07 | Explicar pré-amplificação e potência no amplificador. | Aprofunda os blocos do mapa com ganho e saturação já introduzidos. |
-| BTS-A08 | Explicar alto-falante, gabinete, carga e ambiente. | Liga amplificação, transdução e som no espaço. |
-| BTS-A09 | Explicar captura, DI e conexões balanceadas. | Retoma microfones, impedância e níveis. |
-| BTS-A10 | Explicar ruído, hum e realimentação acústica. | Reúne sinal, conexões, alimentação e ambiente. |
-| BTS-A11 | Explicar atrasos no caminho analógico. | Usa propagação, filtros e efeitos já apresentados; não depende de buffers digitais. |
-| BTS-A12 | Estabelecer a ponte para o rig digital. | Relaciona os blocos conhecidos à conversão e ao processamento; prepara BTS-001. |
+## Como usar a entrega
 
-Essas relações orientam a redação; não autorizam a produção nem alteram a ordem do plano.
+Cada `article.md` contém o texto público, diagramas Mermaid com legendas e referências citadas. Cada `publication.md` contém identificação, resumo, situação editorial e histórico; é material operacional, separado da página pública.
 
-## Piloto e entregas visuais propostas
+A equipe do site recebe este índice, os 12 pares de arquivos e o [WEBSITE_HANDOFF.md](../../WEBSITE_HANDOFF.md). O [manifesto da temporada](PUBLICATION.md) relaciona os caminhos completos e as verificações da entrega. A apresentação e a implementação pertencem à equipe do site.
 
-| Conteúdo | Pergunta central | Recurso visual prioritário |
-| --- | --- | --- |
-| BTS-A01 | O que acontece entre tocar uma nota e ouvir o amplificador? | Mapa mestre do rig analógico com alternativas de captura. |
-| BTS-A02 | Como uma vibração se transforma em um sinal elétrico? | Formas de onda e esquemas de captador e microfone. |
-| BTS-A03 | O que acontece com o sinal dentro de um cabo? | Fonte, cabo, carga e efeito da capacitância. |
+## Dependências e conhecimento cumulativo
 
-BTS-A01 foi produzido após a aprovação do planejamento e aguarda validação editorial. O [briefing do piloto](../../ROADMAP.md#primeira-entrega-proposta-bts-a01) delimita seu escopo. BTS-A02 e BTS-A03 dependem da aprovação do conteúdo e formato de A01.
+- A01 apresenta as funções e o mapa de referência.
+- A02–A04 desenvolvem som, sinal elétrico, conexão, ganho e níveis.
+- A05–A08 aplicam essa base aos pedais, ao amplificador e à caixa.
+- A09–A11 explicam captura, ruído e tempos do caminho analógico.
+- A12 relaciona as funções conhecidas a ADC, DAC e processamento digital.
 
-O mapa analógico será desenvolvido e revisado dentro do piloto, tomando o plano v0.2 como base e aplicando o [guia visual](../../VISUAL_GUIDE.md). Usar fundo grafite, estruturas neutras e âmbar/laranja para o caminho do sinal analógico. Deve distinguir sinal elétrico e propagação acústica, identificar blocos opcionais e explicar as variações para baixo, voz e teclados. A composição será limpa, com poucos elementos e labels curtos. Não inserir buffers digitais ou clocks como decoração. Nesta fase não se exigem novos ensaios ou diagramas complexos.
+Os artigos retomam conceitos com links e aprofundam sua pergunta própria. O [glossário compartilhado](../../GLOSSARY.md) permite consulta rápida, com indicação dos textos de origem.
 
-## Organização durante a redação
+## Situação editorial e continuidade
 
-O piloto está em [BTS-A01/article.md](BTS-A01/article.md), com três diagramas Mermaid e referências no próprio texto. Concentrar texto, pesquisa suficiente e referências no artigo durante o piloto. Criar arquivos auxiliares apenas por necessidade real. Não criar antecipadamente as pastas dos demais artigos nem arquivos de vídeo.
+A solicitação de completar a Temporada 0 sucede o sucesso do piloto informado pelo usuário. O [ROADMAP.md](../../ROADMAP.md) registra essa validação e a autorização de produção dos 11 artigos restantes. Não houve publicação externa dos novos artigos nesta tarefa.
 
-[Voltar à sede editorial](../../README.md) · [Planejamento e aprovações](../../ROADMAP.md)
+A Temporada 1 e a adaptação audiovisual permanecem futuras. BTS-001 é apresentado apenas como próximo tema, sem link para artigo inexistente. Não é necessário criar pastas ou materiais de vídeo antecipadamente.
+
+[Voltar à sede editorial](../../README.md) · [Catálogo completo](../../CATALOG.md)

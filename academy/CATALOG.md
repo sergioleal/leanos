@@ -2,26 +2,26 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** BTS-A01 v0.2 em revisão; os outros 75 conteúdos permanecem planejados. As aprovações estão no [ROADMAP.md](ROADMAP.md); os estados seguem o [EDITORIAL.md](EDITORIAL.md#fluxo-e-estados).
+**Estado atual:** os 12 conteúdos da Temporada 0 estão redigidos; versões locais em revisão. O usuário informou sucesso na publicação anterior de BTS-A01 v0.2; a v0.3 local atualiza somente a navegação. Os 64 conteúdos digitais permanecem planejados. Aprovações e alcance no [ROADMAP.md](ROADMAP.md).
 
-**Prioridade:** validar BTS-A01; produzir BTS-A02 e BTS-A03 após aprovação do piloto; demais artigos da Temporada 0 em ordem. As Temporadas 1–6 permanecem futuras. Títulos experimentais são perguntas, sem resultados presumidos.
+**Prioridade:** concluir a revisão e a entrega editorial da Temporada 0, conforme o [índice da temporada](behind-the-sound/season-00/README.md). As Temporadas 1–6 permanecem futuras; títulos experimentais não antecipam resultados.
 
 ## Temporada 0 — Antes do digital: o mundo do músico analógico
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
 | BTS-A01 | [O caminho do som: do instrumento ao alto-falante](behind-the-sound/season-00/BTS-A01/article.md) | Mapa do rig analógico; guitarra, baixo, voz e teclados; sinal, efeitos, amplificação e reprodução. | Em revisão |
-| BTS-A02 | O que é o som e como ele vira um sinal elétrico? | Vibração, frequência, amplitude, fase, harmônicos, captadores e microfones. | Planejado |
-| BTS-A03 | O que realmente viaja pelo cabo do instrumento? | Tensão, corrente, impedância, capacitância, cabos e perda de agudos. | Planejado |
-| BTS-A04 | Ganho, volume e níveis de sinal | Níveis de instrumento, microfone, linha e alto-falante; gain staging, headroom e clipping. | Planejado |
-| BTS-A05 | O que acontece dentro de um pedal analógico? | Circuitos, buffers analógicos, true bypass, filtros, ganho, saturação e alimentação. | Planejado |
-| BTS-A06 | Por que a ordem dos pedais muda o som? | Distorção, dinâmica, filtros, modulação, delay e reverb; efeitos em série, paralelo e loop. | Planejado |
-| BTS-A07 | Como funciona um amplificador de guitarra ou baixo? | Pré-amplificador, estágio de potência, válvulas, transistores, saturação e controles. | Planejado |
-| BTS-A08 | O que a caixa e o alto-falante fazem com o timbre? | Transdução, resposta em frequência, ressonâncias, gabinete, impedância de carga e ambiente. | Planejado |
-| BTS-A09 | Microfones, DI e conexões balanceadas | Captura de fontes acústicas, direct box, sinais balanceados e não balanceados, conexão com mesa e PA. | Planejado |
-| BTS-A10 | De onde vêm o ruído, o hum e a microfonia? | Relação sinal-ruído, blindagem, aterramento, loops de terra, interferências e realimentação acústica. | Planejado |
-| BTS-A11 | O áudio analógico tem latência? | Propagação do som, distância, resposta de filtros e atraso intencional de efeitos; distinção entre atraso e latência digital. | Planejado |
-| BTS-A12 | Do pedalboard analógico ao rig digital | Quais etapas permanecem, quais viram algoritmos, onde entram ADC, DAC, interfaces e processamento; introdução a pedaleiras, modeladores e plugins. | Planejado |
+| BTS-A02 | [O que é o som e como ele vira um sinal elétrico?](behind-the-sound/season-00/BTS-A02/article.md) | Vibração, frequência, amplitude, fase, harmônicos, captadores e microfones. | Em revisão |
+| BTS-A03 | [O que realmente viaja pelo cabo do instrumento?](behind-the-sound/season-00/BTS-A03/article.md) | Tensão, corrente, impedância, capacitância, cabos e perda de agudos. | Em revisão |
+| BTS-A04 | [Ganho, volume e níveis de sinal](behind-the-sound/season-00/BTS-A04/article.md) | Níveis de instrumento, microfone, linha e alto-falante; gain staging, headroom e clipping. | Em revisão |
+| BTS-A05 | [O que acontece dentro de um pedal analógico?](behind-the-sound/season-00/BTS-A05/article.md) | Circuitos, buffers analógicos, true bypass, filtros, ganho, saturação e alimentação. | Em revisão |
+| BTS-A06 | [Por que a ordem dos pedais muda o som?](behind-the-sound/season-00/BTS-A06/article.md) | Distorção, dinâmica, filtros, modulação, delay e reverb; efeitos em série, paralelo e loop. | Em revisão |
+| BTS-A07 | [Como funciona um amplificador de guitarra ou baixo?](behind-the-sound/season-00/BTS-A07/article.md) | Pré-amplificador, estágio de potência, válvulas, transistores, saturação e controles. | Em revisão |
+| BTS-A08 | [O que a caixa e o alto-falante fazem com o timbre?](behind-the-sound/season-00/BTS-A08/article.md) | Transdução, resposta em frequência, ressonâncias, gabinete, impedância de carga e ambiente. | Em revisão |
+| BTS-A09 | [Microfones, DI e conexões balanceadas](behind-the-sound/season-00/BTS-A09/article.md) | Captura de fontes acústicas, direct box, sinais balanceados e não balanceados, conexão com mesa e PA. | Em revisão |
+| BTS-A10 | [De onde vêm o ruído, o hum e a microfonia?](behind-the-sound/season-00/BTS-A10/article.md) | Relação sinal-ruído, blindagem, aterramento, loops de terra, interferências e realimentação acústica. | Em revisão |
+| BTS-A11 | [O áudio analógico tem latência?](behind-the-sound/season-00/BTS-A11/article.md) | Propagação do som, distância, resposta de filtros e atraso intencional de efeitos; distinção entre atraso e latência digital. | Em revisão |
+| BTS-A12 | [Do pedalboard analógico ao rig digital](behind-the-sound/season-00/BTS-A12/article.md) | Quais etapas permanecem, quais viram algoritmos, onde entram ADC, DAC, interfaces e processamento; introdução a pedaleiras, modeladores e plugins. | Em revisão |
 
 ## Temporada 1 — Do analógico ao digital
 

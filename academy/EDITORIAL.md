@@ -1,6 +1,6 @@
 # Política editorial
 
-**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Estado:** planejamento inicial aprovado em 2026-12-08; piloto BTS-A01 em revisão.
+**Base:** [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md). **Estado:** piloto validado pelo retorno do usuário; Temporada 0 completamente redigida em 2026-12-08. Versões locais em revisão; publicação anterior de BTS-A01 v0.2 informada pelo usuário.
 
 ## Identidade e público
 

@@ -2,50 +2,32 @@
 
 > Behind the Sound — The Science Behind the Sound.
 
-Esta pasta é a sede editorial da Inscenity Academy e de sua primeira série, **Behind the Sound**. O objetivo é explicar a engenharia por trás da captura, transporte, processamento e reprodução do áudio, começando pelo universo do músico analógico.
+Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Estado atual:** planejamento inicial aprovado em 2026-12-08; piloto [BTS-A01 v0.2](behind-the-sound/season-00/BTS-A01/article.md) disponível para revisão. Aprovação editorial e publicação pendentes.
+**Entrega atual:** [Temporada 0 completa](behind-the-sound/season-00/README.md): 12 artigos em Markdown, referências, diagramas e fichas de entrega. Onze artigos novos estão em revisão. O piloto BTS-A01 v0.2 teve publicação bem-sucedida informada pelo usuário; sua atualização local v0.3 altera apenas links de continuidade.
 
-## Navegação
+## Começar por aqui
+
+- [Ler a Temporada 0](behind-the-sound/season-00/README.md).
+- [Entregar a temporada ao site: manifesto e caminhos](behind-the-sound/season-00/PUBLICATION.md).
+- [Instruções de transferência do conteúdo](WEBSITE_HANDOFF.md).
+
+## Documentos editoriais
 
 | Documento | Função |
 | --- | --- |
 | [Plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md) | Proposta de origem, preservada integralmente. |
-| [AGENTS.md](AGENTS.md) | Instruções para agentes que trabalham nesta pasta. |
-| [EDITORIAL.md](EDITORIAL.md) | Escopo, método, revisão e critérios de publicação. |
-| [VISUAL_GUIDE.md](VISUAL_GUIDE.md) | Conceito visual da série e prompt-base para imagens. |
-| [WEBSITE_HANDOFF.md](WEBSITE_HANDOFF.md) | Entrega e manutenção do conteúdo para a equipe do site. |
-| [CATALOG.md](CATALOG.md) | Catálogo único dos 76 conteúdos e seu estado editorial. |
-| [ROADMAP.md](ROADMAP.md) | Planejamento aprovado, acompanhamento e registro de decisões. |
-| [Temporada 0](behind-the-sound/season-00/README.md) | Percurso do músico analógico e escopo do piloto. |
-| [Modelo de artigo](templates/article.md) | Estrutura flexível para a redação após aprovação. |
-| [GLOSSARY.md](GLOSSARY.md) | Vocabulário compartilhado, ampliado com os artigos. |
-| [REFERENCES.md](REFERENCES.md) | Regras de rastreabilidade e fontes compartilhadas. |
+| [AGENTS.md](AGENTS.md) | Instruções e escopo autorizado para agentes. |
+| [EDITORIAL.md](EDITORIAL.md) | Método, revisão e critérios de publicação. |
+| [VISUAL_GUIDE.md](VISUAL_GUIDE.md) | Conceito fornecido para as imagens da série. |
+| [CATALOG.md](CATALOG.md) | Mapa dos 76 conteúdos e seus estados. |
+| [ROADMAP.md](ROADMAP.md) | Entregas, decisões e autorizações. |
+| [GLOSSARY.md](GLOSSARY.md) | Vocabulário cumulativo com textos de origem. |
+| [REFERENCES.md](REFERENCES.md) | Rastreabilidade e índice das bibliografias. |
+| [Modelo de artigo](templates/article.md) | Estrutura flexível de redação. |
 
-## Organização
+## Organização dos conteúdos
 
-```text
-academy/
-├── PLANO_INSCENITY_ACADEMY_v0.2.md
-├── README.md
-├── AGENTS.md
-├── EDITORIAL.md
-├── VISUAL_GUIDE.md
-├── WEBSITE_HANDOFF.md
-├── CATALOG.md
-├── ROADMAP.md
-├── GLOSSARY.md
-├── REFERENCES.md
-├── templates/
-│   └── article.md
-└── behind-the-sound/
-    └── season-00/
-        ├── README.md
-        └── BTS-A01/
-            ├── article.md
-            └── publication.md
-```
+Cada artigo ocupa `behind-the-sound/season-00/BTS-Axx/article.md`. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. O índice da temporada liga os 12 pares; o manifesto organiza a entrega para publicação sem duplicar os textos.
 
-Cada artigo ocupa `behind-the-sound/season-00/BTS-Axx/article.md`. Criar `research.md`, `references.md` e `assets/` somente quando houver necessidade e conteúdo reais. Roteiro e storyboard pertencem à fase posterior de vídeo.
-
-O artigo em Markdown será a referência técnica principal. A estrutura não exige plataforma editorial, automação ou novo repositório.
+Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A Temporada 1 e as demais temporadas permanecem planejadas.

@@ -5,8 +5,8 @@
 - Trabalhar exclusivamente dentro de `academy/`. Não alterar arquivos de diretórios pais, projetos vizinhos ou configurações externas.
 - Manter todos os documentos em Markdown. Não instalar ferramentas ou criar infraestrutura para cumprir tarefas editoriais simples.
 - Ler integralmente o [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md) antes de alterar a organização editorial. Consultar também [EDITORIAL.md](EDITORIAL.md), [ROADMAP.md](ROADMAP.md) e o [catálogo](CATALOG.md).
-- O planejamento inicial e a produção do BTS-A01 foram autorizados pelo usuário em 2026-12-08, conforme ROADMAP.md. A aprovação do piloto continua necessária antes dos artigos seguintes; publicação exige autorização própria.
-- Depois de aprovado o planejamento, produzir primeiro BTS-A01. Obter aprovação técnica e editorial de seu formato antes de produzir BTS-A02 e BTS-A03. Completar a Temporada 0 em ordem antes de iniciar a Temporada 1; não iniciar outras temporadas em paralelo.
+- O planejamento inicial e o piloto foram autorizados em 2026-12-08. O usuário liberou a publicação direta do BTS-A01 v0.2, informou sucesso e solicitou a Temporada 0 completa. A produção de BTS-A02 a BTS-A12 está autorizada, conforme ROADMAP.md; não pedir novamente a validação do piloto para cumprir esse escopo.
+- Completar a Temporada 0 em ordem, mantendo a leitura cumulativa e as fichas de entrega. A aprovação e a autorização de publicação dos artigos novos devem refletir decisões efetivamente recebidas. Não estender automaticamente a liberação de BTS-A01 v0.2 a outras versões ou artigos. Não iniciar a Temporada 1 ou produção audiovisual sem escopo autorizado.
 - Registrar aprovações efetivamente recebidas no ROADMAP.md, com data e escopo. Não inventar revisores, aprovações, fontes, resultados ou datas de publicação.
 - Preservar o plano de origem. Mudanças de escopo, títulos ou divisão das temporadas precisam de aprovação editorial; não renumerar IDs.
 

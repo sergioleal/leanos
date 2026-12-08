@@ -3,7 +3,7 @@
 > O que acontece entre tocar uma nota e ouvir o amplificador?
 
 <!-- Metadados editoriais: ID BTS-A01; série Behind the Sound; Temporada 0;
-versão 0.2; atualização 2026-12-08; estado Em revisão.
+versão 0.3; atualização 2026-12-08; estado Em revisão.
 Ficha de entrega, histórico e situação de aprovação: publication.md.
 Este comentário não faz parte do texto público. -->
 
@@ -153,8 +153,8 @@ Para ler qualquer rig, comece por três perguntas: **onde o sinal nasce, por qua
 
 ## Próximos conteúdos
 
-- **BTS-A02 — O que é o som e como ele vira um sinal elétrico?** Planejado: vibração, captadores e microfones.
-- **BTS-A03 — O que realmente viaja pelo cabo do instrumento?** Planejado: tensão, corrente, impedância e capacitância.
+- [BTS-A02 — O que é o som e como ele vira um sinal elétrico?](../BTS-A02/article.md): vibração, captadores e microfones.
+- [BTS-A03 — O que realmente viaja pelo cabo do instrumento?](../BTS-A03/article.md): tensão, corrente, impedância e capacitância.
 
 Consulte o [percurso da Temporada 0](../README.md) e o [catálogo completo](../../../CATALOG.md).
 

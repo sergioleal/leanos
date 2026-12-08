@@ -13,14 +13,14 @@
 | ID estável | BTS-A01 |
 | Título | O caminho do som: do instrumento ao alto-falante |
 | Pergunta central | O que acontece entre tocar uma nota e ouvir o amplificador? |
-| Versão entregue | 0.2 |
+| Versão entregue | 0.3 |
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
 | Pré-requisitos | Nenhum conhecimento técnico formal. |
 | Estado editorial | Em revisão; versão preparada para entrega à publicação. |
-| Aprovação editorial final | Não registrada. |
-| Publicação efetiva | Não realizada; URL e data ainda não disponíveis. |
+| Aprovação editorial final | v0.2 liberada pelo usuário para publicação direta; v0.3 contém atualização de navegação para a temporada. |
+| Publicação efetiva | Sucesso da publicação anterior informado pelo usuário em 2026-12-08; URL e data efetiva não fornecidas. A v0.3 local não foi publicada nesta entrega. |
 
 ## Resumo para a página e o catálogo
 
@@ -49,15 +49,15 @@ Não há arquivos externos de imagem necessários nesta versão. As decisões de
 - [x] Caminhos alternativos de captura explicados.
 - [x] Oito referências rastreáveis, com consulta registrada no artigo.
 - [x] Links locais e citações internas conferidos.
-- [ ] Aprovação editorial final da versão 0.2 registrada.
-- [ ] Prévia integrada ao site e conferida pela equipe responsável.
-- [ ] Publicação realizada e URL/data registradas.
+- [x] Autorização de publicação direta da versão 0.2 registrada no roadmap.
+- [ ] Atualização de navegação da v0.3 integrada e conferida pela equipe do site.
+- [ ] URL e data efetiva da publicação anterior registradas; atualização v0.3 publicada.
 
-A solicitação de preparar o conteúdo para entrega foi registrada no roadmap. A ficha não atesta revisão independente, aprovação final ou publicação. A renderização dos diagramas será conferida na integração ao site.
+A publicação da v0.2 foi autorizada e seu sucesso foi informado pelo usuário. Não houve verificação independente de URL ou data. Esta revisão local altera apenas a navegação para artigos agora existentes; os três diagramas e o conteúdo técnico do piloto foram preservados.
 
 ## Continuidade
 
-BTS-A02 e BTS-A03 permanecem planejados, sem links para artigos inexistentes. A produção desses conteúdos depende da validação do piloto conforme o [roadmap](../../../ROADMAP.md).
+A Temporada 0 está redigida até BTS-A12. [Índice e entrega da temporada](../README.md); produção autorizada pelo usuário conforme o [roadmap](../../../ROADMAP.md).
 
 ## Histórico de alterações
 
@@ -65,3 +65,4 @@ BTS-A02 e BTS-A03 permanecem planejados, sem links para artigos inexistentes. A 
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Piloto com mapa analógico, loop em série, captura, caminhos alternativos e referências. |
 | 0.2 | 2026-12-08 | Preparação para entrega: texto público separado dos registros operacionais, ficha de publicação e resumo editorial. |
+| 0.3 | 2026-12-08 | Links de continuidade atualizados para BTS-A02 e BTS-A03; texto técnico e diagramas preservados. |
