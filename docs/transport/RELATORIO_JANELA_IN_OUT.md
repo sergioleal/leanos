@@ -5,6 +5,61 @@ Classes de evidência: **[código]** arquivo:linha lido; **[spec]** texto do PDF
 **[inferido]**; **[hipótese]**; **[ausente]** procurado e não encontrado nas seções lidas.
 Frase-guia do usuário: "até agora demonstramos que utilizamos o próximo ônibus; ainda não demonstramos que somos obrigados a utilizá-lo".
 
+## A. Pergunta prioritária (gestora 12:25): existe mecanismo SEGURO para entregar os DADOS do OUT depois do descritor?
+
+### A.1 Resposta direta
+
+**Não encontrei mecanismo documentado e seguro** (nem na xHCI 1.2 nem no datasheet do RP1) para preencher o conteúdo de um buffer OUT **depois** de o TD correspondente ter sido entregue ao xHC (bit de ciclo escrito). A xHCI é **omissa** sobre quando o xHC lê o buffer de dados: nenhuma seção lida (4.10.3.1, 4.11.1, 4.11.2.x, 4.14.2.1, 4.14.2.1.4, 5.3.4) diz que o buffer só é lido "no início da transação", nem que pode ser lido antes, nem proíbe ou permite modificá-lo. O **IST (4.14.2.1.4, 5.3.4) refere-se só a TRBs** ("how the host controller pre-fetches and caches TRB structures").
+O RP1 (datasheet cap. 5) declara FIFO de saída HS de **3 pacotes** e "TRB caches" dimensionados, o que torna **plausível** (não documentado) que o xHC leia dados antes da transação. O instante efetivo da leitura DMA no RP1 é **desconhecido**.
+Consequência (a regra do usuário): **se** o controlador exigir as amostras OUT prontas antes do início do mf em que são transmitidas, o ciclo IN → DSP → OUT no mesmo mf **não é viável pelo mecanismo convencional**, independentemente de o DSP levar 30, 10 ou 1 µs. **Isso não está estabelecido para o RP1: está em aberto.**
+
+### A.2 Mecanismos candidatos na xHCI (examinados no texto)
+
+| Mecanismo | O que a spec diz | Serve para entregar dados depois? |
+|---|---|---|
+| Bit de ciclo / Enqueue (4.9, 4.11.1) | O TRB passa ao xHC quando o ciclo muda; Parâmetro e Status "shall be initialized prior to writing the Control component", senão "undefined xHC behavior" (4.11.1). Fala do **TRB**, não do buffer. | Só entrega o TRB. "Dados prontos antes do ciclo" é a única leitura segura. |
+| Campainha (doorbell) | Coloca o endpoint na agenda; não "libera" dados. | Não. |
+| IST (4.14.2.1.4, 5.3.4) | Antecedência mínima para TRBs; "undefined behavior" se um TD isoch parcial for encontrado porque o IST não foi respeitado. | Não; reforça que o **TD** deve estar pronto cedo. |
+| Immediate Data (IDT) | Dado **dentro do TRB** (poucos bytes); o TRB ainda precisa estar pronto antes do ciclo. 6 quadros × 4 canais × 4 B = 96 B. | Não (limite de bytes e a mesma regra). |
+| TD de vários TRBs / Chain / ENT | ENT só vale se o xHC não faz prefetch; TD parcial = "undefined behavior". | Não. |
+| Frame ID / SIA=0 | Escolhe o **quadro (1 ms)**; não dá hora de leitura do buffer. | Não. |
+| Stop Endpoint / Set TR Dequeue | Permite editar o anel com o endpoint parado. | Não em tempo real (parar o endpoint a cada mf destrói o fluxo). |
+| No Snoop (4.18) | Atributo PCIe da leitura; relevante para coerência, não para o instante. | Não. |
+
+Logo, **nenhum mecanismo documentado**. O que existe é comportamento **não especificado**: escrever no buffer depois de entregue; depende do hardware.
+
+### A.3 Tabela por elemento: precisa estar pronto antecipadamente?
+
+| Elemento | Pronto antes? | Base |
+|---|---|---|
+| Descritor (TRB) do OUT | **Sim** | [spec] 4.14.2.1.4 (IST); Ring Underrun se o anel estiver vazio (4.14.2.1) |
+| Endereço do buffer (Data Buffer Pointer) | **Sim** (faz parte do TRB) | [spec] 4.11.1 |
+| Tamanho (Transfer Length) | **Sim** (parte do TRB) | [spec] 6.4.1.3; [código] `xhci.rs:531-535` (`status = off`) |
+| Conteúdo definitivo do buffer | **Deve estar pronto antes de ir ao DMA, salvo mecanismo seguro documentado** (não existe, §A.2) | [spec] omissa; regra do usuário |
+| Instante efetivo da leitura DMA | **Desconhecido no RP1**: sem documentação e sem medida direta; só indícios (§A.4) | [?] |
+
+### A.4 O que o código faz HOJE (modo tardio) e a correção de um erro meu
+
+**Sim: hoje já preenchemos o buffer depois de entregar o TD, por projeto.** Pontos exatos:
+
+1. **Entrega do TD com silêncio e ciclo válido:** `queue_out` (`xhci.rs:497-538`). No modo tardio `late = usb_audio::late()` pula `pcm_take` e escreve silêncio (`:509-511`); `Ring::push` escreve Parâmetro, Status e **por último** Control com o bit de ciclo (`:174-181`, `dmb oshst`): o TD passa a ser do xHC. Depois `feed` toca a campainha (`:581`). O anel mantém até **32 TDs** (`LATE_DEPTH`, `:283`, `:568`) = 4 ms.
+2. **Escrita do PCM por cima do buffer já entregue:** `fill_late` (`xhci.rs:592-651`), callback `put`: `write_volatile((base + o) as *mut i32, v << 8)` (`:616-624`). O cursor (`LateCursor::fill`, `usb_audio.rs:378-415`) escreve em pacotes `slot ≥ safe = done + lead_max` (`xhci.rs:594`). Com **guarda 0** (`set_latency`, `usb_audio.rs:798-817`) `safe == done`: o PCM entra no **primeiro pacote ainda não concluído**, que o xHC talvez já esteja lendo (comentário do próprio código, `usb_audio.rs:808`).
+3. **Quando:** o laço de `audio_thread` (core 3) chama `service()` → `feed()` → `fill_late()` a cada volta (`usb.rs:228`; `xhci.rs:408-424,541-587`). Fase típica: T8 ≈ T1 + 4,3 µs (`USB_MICROFRAME_ARCHITECTURE.md` §3).
+4. **Ponto de segurança:** a spec só garante a posse do **TRB** (ciclo + campainha). O código **não tem ponto de segurança para o conteúdo do buffer**: usa o contador `done` (conclusão tratada) como proxy. Cursor em pacote já concluído (`slot < done`) → `LATE_DONE`; na janela `done ≤ slot < safe` → `LATE_JUMPS` (`usb_audio.rs:390-396`). Com guarda 0 só `late_done` registra atraso (`ENVELOPE_OPERACIONAL_XHCI.md`, P4). Isso **detecta atraso depois do fato**; um pacote **em transmissão** (ainda não concluído) pode já ter sido lido e sair como silêncio ou parcial sem nenhum contador reagir, a não ser o clique ausente no rig.
+5. **Instante mais tardio testado sem perda (o que realmente existe):**
+   - `AUDIO.md` §12 (linhas 438-445): com fila fixa de 32 TDs a guarda desceu a **0,5 ms (4 pacotes)** sem perder nada; o dado é lido "a ≤ 3 pacotes do envio" (**inferido**, "não provada por medida direta").
+   - Guarda **0** (#0176–#0192): clique íntegro em todos os passos de carga 0–123 µs/mf, 3 aberturas, 3 taxas; 124 µs/mf inválido (`ORCAMENTO_TEMPORAL_DSP.md`).
+   - O instante da escrita **não foi varrido** nesses testes (varia com a carga); `late_done` só existe desde o P4 e não aparece por passo (`TAXAS_CONSOLIDADO.md:1174`).
+   - **Correção de erro meu (etapa 1 e este relatório):** li o "teto de carga 123 µs válido, 124 inválido" como **prazo de busca do xHC**. O `ORCAMENTO_TEMPORAL_DSP.md` o descreve como limite de **vazão** ("125 µs de CPU por 125 µs de áudio", H5). Portanto **o 123 µs não é evidência do instante de leitura DMA**. A evidência real é: guarda 0 com escrita ≈ T1 + 4,3 µs em regime, íntegra. O instante mais tardio **varrido** é **nenhum** (era o que o T2/`fase=` mediria; está suspenso). As linhas do relatório marcadas com ⚠ citam o 123 µs como prazo e devem ser lidas com esta correção.
+6. **Leitura honesta:** a integridade em guarda 0 é fato empírico do RP1 neste regime (o xHC leu o dado escrito ≈ 4 µs depois do evento IN). **Não prova** que a escrita possa ser adiada para ≈ 100 µs depois (isso é o que o R2 variaria) e **não é mecanismo seguro** no sentido da spec: violação de posse tolerada pelo hardware, sem garantia contra condição de corrida nem coerência.
+
+### A.5 O que isto muda no restante do relatório
+
+- O limite de busca do OUT **não está medido**. As contas do §5 e do §12 que usam "123 µs" como prazo (⚠) ficam **condicionais** a **f** (antecedência de leitura do xHC), que é **a** incógnita.
+- Prioridade: **R2a** (TD completo submetido a distâncias variadas, sem escrever em buffer entregue) dá o **piso conforme**; se o piso for ≥ 1–2 mf, o ciclo no mesmo mf é inviável pelo mecanismo convencional. R1b segue útil (dado IN antes do evento). **Não** fazer, sem garantia documentada: varrer o instante de escrita em buffer entregue (o antigo T2).
+- Um mecanismo **seguro** de dados tardios só existiria com garantia do fabricante (dwc_usb3 v3.30b) sobre a janela de leitura do buffer; nenhuma documentação pública a oferece (datasheet do RP1 parcial).
+
+
 **Correção de formulação.** Os documentos anteriores diziam que o retorno no mesmo microquadro era "contra" os dados (Ho1/Ho2). Isso era forte demais. O que existe é:
 o **evento** de conclusão do OUT chega ≈ 1 mf depois do evento do IN. Quando a transação OUT ocorre no barramento, e quando o xHC lê os dados do OUT, **não são observados**.
 Os eventos de conclusão não são instantes físicos (§3). O retorno no mesmo mf **não está demonstrado nem refutado**.
@@ -14,7 +69,7 @@ Os eventos de conclusão não são instantes físicos (§3). O retorno no mesmo 
 1. A **especificação xHCI não obriga** o OUT a sair depois do IN, nem a sair em outro mf; ela é **omissa** quanto à ordem entre endpoints no mf e ao instante da leitura dos dados do OUT ([spec]/[ausente], §4).
 2. O nosso driver **não toma nenhuma decisão explícita** que escolha o mf seguinte: usa SIA=1 (quando "o mais cedo possível"), Frame ID nunca; o "+1 mf" é consequência observada, não escolha de código ([código], §2).
 3. O que **decide** a posição do OUT no mf é o agendador do xHC do RP1 (Synopsys dwc_usb3 v3.30b, xHCI 1.2, FIFO de saída de 3 pacotes HS e "tolerância a alta latência do sistema" [spec datasheet cap. 5]). A ordem e o instante da leitura dos dados são **desconhecidos** (nenhuma documentação pública, nenhuma instrumentação nossa).
-4. Existe um **limite medido**: dado escrito até ≈ 123 µs depois do evento IN sai no mf seguinte; depois disso, +125 µs ([dado] teto de carga). Isso mostra que a leitura dos dados do OUT (ou a sua prefetch) acontece **antes** do próximo evento IN. Não mostra se o OUT poderia sair no mesmo mf do IN.
+4. Existe um **limite medido**: dado escrito até ≈ 123 µs depois do evento IN sai no mf seguinte; depois disso, +125 µs ([dado] teto de carga). Isso mostra que a leitura dos dados do OUT (ou a sua prefetch) acontece **antes** do próximo evento IN. Não mostra se o OUT poderia sair no mesmo mf do IN. ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 5. Os experimentos preparados antes (T2/R2 `fase=`) **escrevem em buffers já entregues ao xHC** (o modo tardio faz isso por projeto): **não devem rodar** sob as regras desta etapa; §6 propõe substitutos conformes (R2a, R2b) e uma medida nova, só de leitura, que pode dar ganho imediato (R1b).
 6. Recomendação (§10): **investigar experimentalmente**, em ordem R4 → R1b → R2a → R2b → R3; **sem** implementar alteração antes de R1b/R2a. Nenhuma execução sem autorização do usuário.
 
@@ -63,7 +118,7 @@ Convenção: **D** = diretamente mensurável com a instrumentação atual; **I**
 | 6 | início do DSP | **D** | T2/leitura pelo app | traço tipo 4 |
 | 7 | término do DSP | **D** | escrita do app na fila PCM | traço tipo 5 (T7) |
 | 8 | dados OUT disponíveis na RAM | **D** | `fill_late` escreve o PCM no TD (modo tardio) | T8 (traço tipo 3) |
-| 9 | leitura DMA dos dados OUT pelo xHC | **N** | **sem instrumento**. Só **inferível** de forma indireta: o limite ≈ 123 µs (clique escrito depois dele sai 1 mf mais tarde) mostra que (9) ocorre antes de ≈ T1 do mf seguinte; o grau de antecedência é desconhecido. | teto de carga |
+| 9 | leitura DMA dos dados OUT pelo xHC | **N** | **sem instrumento**. Só **inferível** de forma indireta: o limite ≈ 123 µs (clique escrito depois dele sai 1 mf mais tarde) mostra que (9) ocorre antes de ≈ T1 do mf seguinte; o grau de antecedência é desconhecido. | teto de carga | ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 | 10 | início físico da transação OUT | **N** | só analisador | — |
 | 11 | conclusão física do OUT | **N** | idem | — |
 | 12 | notificação do OUT ao driver (evento OUT no anel) | **D/I** | idem 5 | T10 |
@@ -122,7 +177,7 @@ Esquema: IN no começo do mf → CPU vê o dado → DSP → dados OUT na RAM ant
 | antecedência de busca do xHC (instante 9 antes do 10) | **desconhecida** | R2 |
 | margem de segurança | a decidir; **≥ 1 desvio-padrão de jitter** (2–6 µs medido) mais p99,9 | — |
 
-**Janela necessária** (soma das parcelas acima, em µs, estimativa): cadeia vazia ≈ 10–15; NAM+IR curta+LOPS ≈ **45–55**; NAM+IR longa+LOPS ≈ **70–80**. O IN ocupa ≤ 11 µs do mf; se o OUT pudesse ser **lido** ≥ ~105 µs depois do fim do IN, as três cargas caberiam **fisicamente** no mesmo mf (125 − 11 − antecedência de busca). Isso **não está demonstrado**; é só a conta do espaço disponível. O limite medido (≈ 123 µs entre evento IN e último dado que sai no mf seguinte) diz que a leitura do OUT do mf seguinte ocorre ≈ 2 µs antes do T1 do mf seguinte, **não** quando o OUT do mf atual é lido.
+**Janela necessária** (soma das parcelas acima, em µs, estimativa): cadeia vazia ≈ 10–15; NAM+IR curta+LOPS ≈ **45–55**; NAM+IR longa+LOPS ≈ **70–80**. O IN ocupa ≤ 11 µs do mf; se o OUT pudesse ser **lido** ≥ ~105 µs depois do fim do IN, as três cargas caberiam **fisicamente** no mesmo mf (125 − 11 − antecedência de busca). Isso **não está demonstrado**; é só a conta do espaço disponível. O limite medido (≈ 123 µs entre evento IN e último dado que sai no mf seguinte) diz que a leitura do OUT do mf seguinte ocorre ≈ 2 µs antes do T1 do mf seguinte, **não** quando o OUT do mf atual é lido. ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 
 ## 6. Experimentos R2 e R3 revisados
 
@@ -201,8 +256,8 @@ Não é sucesso: perdas, mais jitter, bufferização adicional, instabilidade en
 |---|---|---|---|
 | O que determina a ordem IN/OUT no mf? | O agendador do xHC do RP1 (dwc_usb3 v3.30b). A xHCI não define a ordem entre endpoints; o driver só controla ordem de campainhas, SIA/Frame ID e contextos | [spec] 4.14.2.1 (nada sobre ordem), datasheet cap. 5 (nada sobre agenda), [código] `xhci.rs:472-483` | **Baixa**: omissão de documentação, não prova |
 | Podemos alterar essa ordem? | **Desconhecido.** Há 4 variáveis do driver candidatas (R3a–d); nunca foram variadas. Frame ID não escolhe mf (granularidade 1 ms) | [spec] 4.11.2.5.1; [código] nunca variado | Baixa |
-| Podemos postergar o OUT dentro do mf? | Não existe parâmetro de posição; só se pode postergar **a submissão/os dados** até o limite de busca. Esse limite é desconhecido | [spec] ausente; [dado] teto de ≈ 123 µs | Média para "não há parâmetro"; baixa para o resto |
-| Quando o controlador lê os dados OUT? | **Antes** de ≈ T1 do mf seguinte (≈ 2 µs). Antecedência real em relação ao início da transação: desconhecida | [dado] teto de carga 123 µs (124 inválido), 48/96/192 kHz | **Média** (o limite medido); baixa para a causa |
+| Podemos postergar o OUT dentro do mf? | Não existe parâmetro de posição; só se pode postergar **a submissão/os dados** até o limite de busca. Esse limite é desconhecido | [spec] ausente; [dado] teto de ≈ 123 µs | Média para "não há parâmetro"; baixa para o resto | ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
+| Quando o controlador lê os dados OUT? | **Antes** de ≈ T1 do mf seguinte (≈ 2 µs). Antecedência real em relação ao início da transação: desconhecida | [dado] teto de carga 123 µs (124 inválido), 48/96/192 kHz | **Média** (o limite medido); baixa para a causa | ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 | Existe uma janela segura para DSP no mesmo mf? | **Não demonstrada.** O que é medido: janela de ≈ 123 µs para o OUT do mf **seguinte**. A conta de espaço (§5) mostra que 45–80 µs caberiam fisicamente | [dado] + [inferido] §5 | Baixa |
 | Qual seria sua duração? | Necessária: ≈ 10–15 (vazia), ≈ 45–55 (30 µs), ≈ 70–80 µs (56 µs). Máxima física teórica: ≈ 105 µs (125 − IN − antecedência) | §5 (soma de parcelas; estimativa) | Baixa a média |
 | Qual mecanismo limita essa janela? | Hoje o **instante de leitura dos dados do OUT pelo xHC** e a posição do OUT no mf; ambos internos ao RP1 | [dado] teto; [spec] ausente | Baixa |
@@ -243,7 +298,7 @@ Objetivo do usuário: o "ônibus de saída" (OUT) esperar o "passageiro" (bloco 
 | NAM + IR curta + LOPS (5.1/5.5) | 30,5 | 94,5 | não informado | — |
 | NAM + IR longa + LOPS (5.6) | 56,2 | 68,8 | **126,8** (48 kHz) | acima de 125 µs; **a folga por p99,9 não é folga de pior caso** |
 
-Um bloco de 126,8 µs **não cabe sequer na arquitetura atual** (limite medido de ≈ 123 µs, §0): hoje esses blocos custam +125 µs; no desenho "mesmo mf" a janela é **menor**, portanto os blocos extremos falhariam mais cedo. O desenho exige tratar o pior caso (tarefa para a cadeia, fora do transporte) **ou** aceitar o fallback "OUT no mf seguinte" para o bloco atrasado, **sem** escrever em TD entregue.
+Um bloco de 126,8 µs **não cabe sequer na arquitetura atual** (limite medido de ≈ 123 µs, §0): hoje esses blocos custam +125 µs; no desenho "mesmo mf" a janela é **menor**, portanto os blocos extremos falhariam mais cedo. O desenho exige tratar o pior caso (tarefa para a cadeia, fora do transporte) **ou** aceitar o fallback "OUT no mf seguinte" para o bloco atrasado, **sem** escrever em TD entregue. ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 
 ### 12.2 Arquitetura atual (OUT no mf seguinte), 48 kHz, S2 + modo tardio
 
@@ -260,13 +315,13 @@ Legenda: **[M]** medido; **[I]** inferido/estimado; **[?]** desconhecido hoje.
         \__ tratamento do driver  4–7 µs [M] (T1→T8: leitura, cap_push, app, escrita do PCM)
               \__ DSP 30 (p99,9) / 56 (p99,9) µs [M, lb1 provisória]; máx 126,8 [M]
                     \__ dados OUT escritos no TD (T8) [M]
-                          \_ limite de busca do xHC do OUT do mf k+1: ≈ T1(k+1) − 2 µs  [M] (teto 123 µs)
+                          \_ limite de busca do xHC do OUT do mf k+1: ≈ T1(k+1) − 2 µs  [M] (teto 123 µs) ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
                                                 |--- leitura DMA do OUT (≈ aqui, antes do T1 do mf k+1) [?] ---|
                                                 | OUT sai no mf k+1 (transação) [?], evento T10 ≈ T1(k+1) + 2,4 µs [M]
  distância total host IN→OUT = 127 µs = 1 mf + 2,4 µs [M]
 ```
 
-Orçamento atual por etapa (µs, nominal): IN no cabo ≈ 3,4 [I] + latência DMA/evento até o driver [?] + driver 4–7 [M] + DSP 30 / 56 [M] + sobra até o limite de busca (123 − 7 − DSP − ...) = **margem ≈ 123 − 7 − 56 = 60 µs (cadeia longa) / 86 µs (curta)** [I, diferença de medidas]. O OUT sai ≈ 1 mf depois **apesar** dessa margem: a janela "sobra", mas é gasta em esperar o mf seguinte.
+Orçamento atual por etapa (µs, nominal): IN no cabo ≈ 3,4 [I] + latência DMA/evento até o driver [?] + driver 4–7 [M] + DSP 30 / 56 [M] + sobra até o limite de busca (123 − 7 − DSP − ...) = **margem ≈ 123 − 7 − 56 = 60 µs (cadeia longa) / 86 µs (curta)** [I, diferença de medidas]. O OUT sai ≈ 1 mf depois **apesar** dessa margem: a janela "sobra", mas é gasta em esperar o mf seguinte. ⚠ **[ver Seção A.4: o 123 µs/mf é teto de VAZÃO de CPU, não prazo de busca do xHC; esta linha não prova o instante da leitura DMA]**
 
 ### 12.3 Arquitetura desejada (IN → DSP → OUT no mesmo mf)
 
