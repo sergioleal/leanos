@@ -144,3 +144,20 @@ Catorze diagramas Mermaid novos, um por artigo; biblioteca com 69 diagramas. Apl
 | [BTS-052](behind-the-sound/season-05/BTS-052/article.md) | Como uma cadeia pode trabalhar em mais de uma taxa sem mudar a sessão? |
 | [BTS-053](behind-the-sound/season-05/BTS-053/article.md) | Por que misturar uma cópia tratada pode mudar mais do que a quantidade de efeito? |
 | [BTS-054](behind-the-sound/season-05/BTS-054/article.md) | O que um efeito está esperando quando a CPU ainda parece ter folga? |
+
+## Temporada 6 — 2026-12-09
+
+Dez diagramas conceituais Mermaid, um por texto; acervo com 79 diagramas. Usam o subconjunto TD acíclico e a paleta semântica existente. As setas de método e de distribuição de trabalho são identificadas nas legendas: não representam todas o mesmo tipo de fluxo de áudio. Não há gráfico de resultado medido, recurso interativo ou raster novo.
+
+| Artigo | Pergunta do diagrama |
+| --- | --- |
+| [BTS-055](behind-the-sound/season-06/BTS-055/article.md) | Que teste responde à dificuldade que você está sentindo ao tocar? |
+| [BTS-056](behind-the-sound/season-06/BTS-056/article.md) | O que uma comparação de duas interfaces revela sobre o conector? |
+| [BTS-057](behind-the-sound/season-06/BTS-057/article.md) | O que precisa ficar igual quando comparamos taxas de amostragem? |
+| [BTS-058](behind-the-sound/season-06/BTS-058/article.md) | O que um tempo em microssegundos conta sobre o efeito que você quer usar? |
+| [BTS-059](behind-the-sound/season-06/BTS-059/article.md) | Esse intervalo pertence ao cabo USB ou é realmente o prazo do seu efeito? |
+| [BTS-060](behind-the-sound/season-06/BTS-060/article.md) | Por que somar tempos de plugins isolados pode errar o custo do rig? |
+| [BTS-061](behind-the-sound/season-06/BTS-061/article.md) | Por que oito caminhos independentes não viram automaticamente oito vezes a capacidade? |
+| [BTS-062](behind-the-sound/season-06/BTS-062/article.md) | O que uma sessão sem estalos permite afirmar sobre a próxima apresentação? |
+| [BTS-063](behind-the-sound/season-06/BTS-063/article.md) | O que existe entre o tempo do efeito isolado e o tempo do caminho real? |
+| [BTS-064](behind-the-sound/season-06/BTS-064/article.md) | Qual é a menor espera que ainda permite tocar a música inteira? |

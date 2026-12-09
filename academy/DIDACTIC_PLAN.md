@@ -1,6 +1,6 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. As Temporadas 1, 2, 3, 4 e 5 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 66 artigos produzidos nas Temporadas 0–5 e dez pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. As Temporadas 1, 2, 3, 4, 5 e 6 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 76 artigos produzidos nas Temporadas 0–6; catálogo textual completo. Os artigos da Temporada 6 explicam método e interpretação; não constituem uma campanha experimental executada. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
@@ -8,7 +8,7 @@ A revisão autoral dos 43 textos existentes está em [WRITING_REVIEW.md](WRITING
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As dez pautas da Temporada 6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As dez pautas da Temporada 6 agora têm prosa completa, fontes e limites no registro da temporada. As oportunidades de interação e ensaio dos briefings não são implementações ou resultados já existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -627,7 +627,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** pergunta, controle e repetição. Biblioteca: sem analogia substituindo método.
 - **Aplicação musical:** avaliar validade e reprodução.
 - **Visual / interação possível:** setup e condições. Interação: não criar bancada por padrão.
-- **Aprofundamento / fontes:** incerteza, amostra e protocolo. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** incerteza, amostra e protocolo. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-055 v0.1](behind-the-sound/season-06/BTS-055/article.md#referências).
 
 ### BTS-056 — USB realmente tem mais latência que Thunderbolt?
 
@@ -636,7 +636,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** mesmo objetivo com implementações e condições. Biblioteca: 13.
 - **Aplicação musical:** evitar causalidade por conector.
 - **Visual / interação possível:** comparação controlada por percurso. Interação: explorar só dados reais ou hipóteses rotuladas.
-- **Aprofundamento / fontes:** controles, confundidores e amostra. Família [F-COMP](#f-comp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** controles, confundidores e amostra. Família [F-COMP](#f-comp); fontes efetivas e limites em [BTS-056 v0.1](behind-the-sound/season-06/BTS-056/article.md#referências).
 
 ### BTS-057 — 192 kHz é sempre pior para o processamento?
 
@@ -645,7 +645,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** mais dados e custos dependentes da implementação. Biblioteca: 08/21.
 - **Aplicação musical:** distinguir custo por bloco e por segundo.
 - **Visual / interação possível:** mesma tarefa em condições explícitas. Interação: modelo calculado não benchmark.
-- **Aprofundamento / fontes:** carga, conversores, taxa e prazo. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** carga, conversores, taxa e prazo. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-057 v0.1](behind-the-sound/season-06/BTS-057/article.md#referências).
 
 ### BTS-058 — Quanto custa executar um plugin?
 
@@ -654,7 +654,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** tempo de execução com condições. Biblioteca: 21.
 - **Aplicação musical:** avaliar orçamento sem só olhar porcentagem.
 - **Visual / interação possível:** distribuição por bloco. Interação: dados documentados, sem medição fictícia.
-- **Aprofundamento / fontes:** temporização, aquecimento e estatística. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** temporização, aquecimento e estatística. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-058 v0.1](behind-the-sound/season-06/BTS-058/article.md#referências).
 
 ### BTS-059 — Quanto processamento cabe em 125 µs?
 
@@ -663,7 +663,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** prazo depende do caminho, não só da unidade temporal. Biblioteca: 11/21.
 - **Aplicação musical:** entender margem e outras parcelas.
 - **Visual / interação possível:** linha temporal e custo acumulado. Interação: orçamento sintético rotulado.
-- **Aprofundamento / fontes:** janela efetiva, tamanho e escalonamento. Família [F-USB](#f-usb); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** janela efetiva, tamanho e escalonamento. Família [F-USB](#f-usb); fontes efetivas e limites em [BTS-059 v0.1](behind-the-sound/season-06/BTS-059/article.md#referências).
 
 ### BTS-060 — Quanto custa uma cadeia completa?
 
@@ -672,7 +672,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** dependência, soma e sobrecusto. Biblioteca: 20.
 - **Aplicação musical:** avaliar limite medido e interação.
 - **Visual / interação possível:** adição incremental com condições. Interação: somente com dados rastreáveis.
-- **Aprofundamento / fontes:** cache, coordenação e custo marginal. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** cache, coordenação e custo marginal. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-060 v0.1](behind-the-sound/season-06/BTS-060/article.md#referências).
 
 ### BTS-061 — Oito amplificadores virtuais simultâneos
 
@@ -681,7 +681,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** ramos independentes com recursos compartilhados. Biblioteca: 20.
 - **Aplicação musical:** comparar escalabilidade sem multiplicação ingênua.
 - **Visual / interação possível:** grafo multicadeia. Interação: carga sintética claramente distinta de teste real.
-- **Aprofundamento / fontes:** caminho crítico e contenção. Família [F-CPU](#f-cpu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** caminho crítico e contenção. Família [F-CPU](#f-cpu); fontes efetivas e limites em [BTS-061 v0.1](behind-the-sound/season-06/BTS-061/article.md#referências).
 
 ### BTS-062 — Como medir estabilidade em áudio digital?
 
@@ -690,7 +690,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** repetição e prazos observados. Biblioteca: 14/21.
 - **Aplicação musical:** distinguir ausência observada e garantia.
 - **Visual / interação possível:** tempo, falhas e distribuição. Interação: dados sintéticos ou reais identificados.
-- **Aprofundamento / fontes:** duração, boots, amostra e percentis. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** duração, boots, amostra e percentis. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-062 v0.1](behind-the-sound/season-06/BTS-062/article.md#referências).
 
 ### BTS-063 — Quanto custa o sistema operacional?
 
@@ -699,7 +699,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** decomposição com fronteiras mensuráveis. Biblioteca: sem parcela residual causal.
 - **Aplicação musical:** evitar atribuir todo resíduo ao SO.
 - **Visual / interação possível:** trechos instrumentados e resíduo não localizado. Interação: não necessária.
-- **Aprofundamento / fontes:** instrumentação, controles e sobrecusto. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** instrumentação, controles e sobrecusto. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-063 v0.1](behind-the-sound/season-06/BTS-063/article.md#referências).
 
 ### BTS-064 — Construindo um sistema de áudio de latência mínima
 
@@ -708,7 +708,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** otimização de um percurso sob restrições. Biblioteca: 13/21.
 - **Aplicação musical:** avaliar compromisso com qualidade e prazo.
 - **Visual / interação possível:** mapa completo com evidências. Interação: explorar somente hipóteses e dados separados.
-- **Aprofundamento / fontes:** limites, estabilidade e reprodução. Família [F-MED](#f-med); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** limites, estabilidade e reprodução. Família [F-MED](#f-med); fontes efetivas e limites em [BTS-064 v0.1](behind-the-sound/season-06/BTS-064/article.md#referências).
 
 ## Redundâncias, lacunas e sequência
 

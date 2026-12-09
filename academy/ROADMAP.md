@@ -206,3 +206,11 @@ Base inicial: cd73e0f, branch codex/academy-revisao-didatica, limpa no início. 
 ## Publicação da Temporada 5 (2026-12-09)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-5/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-041 a BTS-054 v0.1** (rotas /temporada-5/bts-041/ a bts-054/). Verificados no ar: 200 em cada URL, texto, catorze diagramas, referências, âncoras, índice e navegação entre as seis temporadas. A continuidade de BTS-040 (v0.1) e do índice da Temporada 4 passou a ligar à Temporada 5. Temporada 6 sem página. Versões e datas: `season-05/PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Entrega da Temporada 6 — 2026-12-09
+
+Dez artigos completos v0.1, dez fichas, dez diagramas e 28 entradas bibliográficas. O [manifesto](behind-the-sound/season-06/PUBLICATION.md) contém os caminhos completos; a [revisão](behind-the-sound/season-06/REVIEW.md) registra método, escrita e verificações. O catálogo textual de 76 pautas está completo, com 79 diagramas e 259 entradas bibliográficas, incluindo documentos reutilizados.
+
+A entrega desenvolve métodos e interpretação com números hipotéticos identificados e um relato externo com limites. Não houve campanha de medição, instalação de ferramentas, alteração no OS, teste de oito modelos ou produção audiovisual. Não se declara validação experimental ou sistema de latência mínima construído.
+
+Durante a redação, a2ee7fd integrou a Temporada 5, e 6326e4f atualizou seu registro de catálogo. Em seguida, d6d0fc4 integrou os ajustes de navegação de BTS-A12 e BTS-054 e a resolução de títulos e citações do site. Os 66 artigos e fichas anteriores foram preservados em relação a essa base; o plano original e as 76 pautas também. A Academy não alterou código do site. O handoff pede acrescentar season-06 e ligar BTS-054 ao novo índice junto das páginas novas. Publicação direta já autorizada; manter arquivos e branch locais e concluir com commit e push do escopo conferido de academy/.

@@ -219,3 +219,9 @@ A [revisão da temporada](behind-the-sound/season-04/REVIEW.md) registra as pont
 Catorze textos novos, BTS-041 a BTS-054 v0.1, com revisão do corpo e do aprofundamento. O histórico anterior permanece preservado. As mudanças concretas de explicação estão em [season-05/REVIEW.md](behind-the-sound/season-05/REVIEW.md): média para construir filtragem, soma de pequenas respostas antes de nomear convolução e palhetadas para situar modelos não lineares. São 66 artigos no acervo; as dez pautas da Temporada 6 não foram tratadas como textos prontos ou avaliadas.
 
 A revisão é autoral e técnica, sem teste com leitores, parecer independente ou aprovação individual não recebida. Publicação direta continua autorizada; deploy da Temporada 5 ainda sem registro. O [manifesto](behind-the-sound/season-05/PUBLICATION.md) contém os caminhos de entrega.
+
+## Entrega autoral da Temporada 6 — 2026-12-09
+
+Dez textos novos, BTS-055 a BTS-064 v0.1, fecham os 76 artigos do catálogo. Corpo e aprofundamento foram revistos para construir as relações: a voz atrasada situa o loopback, uma distribuição mostra por que a média não revela todas as falhas, e a diferença entre plugin isolado e cadeia permanece uma pergunta causal aberta. O [registro da temporada](behind-the-sound/season-06/REVIEW.md) detalha as pontes, fontes, contas e verificações.
+
+Métodos e contas não são medições executadas nem comprovação de capacidade de produto. Não houve teste com leitores, revisão independente ou aprovação individual não recebida. Publicação direta permanece autorizada; deploy da Temporada 6 ainda sem registro. Os históricos anteriores permanecem preservados.

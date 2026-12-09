@@ -109,3 +109,11 @@ A revisão dos catorze textos abrange formatos, dinâmica, filtros, memória, co
 Separações preservadas: estado de execução e preset; FIR e fase linear; curva estática de compressão e resposta temporal; repetição do delay e latência do caminho inteiro; IR linear fixa e comportamento não linear com memória; treino e inferência; taxa interna e taxa do host; paralelo de áudio e execução em vários núcleos; tempo de cálculo, espera, relato e medição.
 
 Cálculos ilustrativos incluem média de amostras, razão 4:1, memória do delay, convolução curta, alias de 54 kHz em 6 kHz, taxas aninhadas, soma coerente e cancelamento, atraso de grupo e compensação. Nenhuma captura, treino, medição ou comparação perceptiva foi executada. Não há resultado novo do Lab nem comparação de marcas.
+
+## Temporada 6 — revisão de método e precisão, 2026-12-09
+
+Dez artigos de método e interpretação, com pesquisa e cálculos registrados em [season-06/REVIEW.md](behind-the-sound/season-06/REVIEW.md). Nenhuma campanha experimental própria foi executada. O relato de Liadov em BTS-056 é externo e histórico; lacunas de método impedem tratar a diferença publicada como propriedade universal dos transportes.
+
+Distinguir: loopback físico, valor reportado e compensação; taxa, bloco e prazo; execução e tempo decorrido; microframe e callback; custo incremental e causa isolada; trabalho total e espera do ramo mais lento; percentil, máximo observado e limite garantido; rastreamento de sistema e ida e volta física. Não atribuir diferença residual ao OS.
+
+Contas de blocos, modelo de custo, rampa, cadeia, oito caminhos e percentis foram verificadas sob hipóteses explícitas. Os cenários de 4 e 5 ms no encerramento são inventados para interpretar uma escolha, sem medir ou promover hardware. A conclusão do catálogo textual não significa consolidação de experimentos próprios inexistentes.

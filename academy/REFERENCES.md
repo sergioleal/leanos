@@ -143,3 +143,20 @@ São 39 entradas bibliográficas nos catorze artigos, com documentos reutilizado
 | [BTS-052](behind-the-sound/season-05/BTS-052/article.md#referências) | Processamento multitaxa |
 | [BTS-053](behind-the-sound/season-05/BTS-053/article.md#referências) | Cadeias seriais e paralelas |
 | [BTS-054](behind-the-sound/season-05/BTS-054/article.md#referências) | Por que alguns plugins adicionam latência? |
+
+## Bibliografias da Temporada 6 — 2026-12-09
+
+São 28 entradas bibliográficas nos dez artigos, com documentos reutilizados; 259 no acervo de 76 textos. O [registro da temporada](behind-the-sound/season-06/REVIEW.md) distingue documentação, relato externo com lacunas, cálculos e medições não executadas. Não são 28 experimentos nem uma validação do Inscenity OS.
+
+| Artigo | Tema |
+| --- | --- |
+| [BTS-055](behind-the-sound/season-06/BTS-055/article.md#referências) | Como testar uma interface de áudio? |
+| [BTS-056](behind-the-sound/season-06/BTS-056/article.md#referências) | USB realmente tem mais latência que Thunderbolt? |
+| [BTS-057](behind-the-sound/season-06/BTS-057/article.md#referências) | 192 kHz é sempre pior para o processamento? |
+| [BTS-058](behind-the-sound/season-06/BTS-058/article.md#referências) | Quanto custa executar um plugin? |
+| [BTS-059](behind-the-sound/season-06/BTS-059/article.md#referências) | Quanto processamento cabe em 125 µs? |
+| [BTS-060](behind-the-sound/season-06/BTS-060/article.md#referências) | Quanto custa uma cadeia completa? |
+| [BTS-061](behind-the-sound/season-06/BTS-061/article.md#referências) | Oito amplificadores virtuais simultâneos |
+| [BTS-062](behind-the-sound/season-06/BTS-062/article.md#referências) | Como medir estabilidade em áudio digital? |
+| [BTS-063](behind-the-sound/season-06/BTS-063/article.md#referências) | Quanto custa o sistema operacional? |
+| [BTS-064](behind-the-sound/season-06/BTS-064/article.md#referências) | Construindo um sistema de áudio de latência mínima |

@@ -1,15 +1,15 @@
-# Inventário editorial e pacote atual — Temporada 5
+# Inventário editorial e pacote atual — Temporada 6
 
-**Atualização:** 2026-12-09. **Entrega nova:** catorze artigos BTS-041 a BTS-054 v0.1. **Biblioteca:** 66 artigos, 69 diagramas e 231 entradas bibliográficas, com documentos reutilizados. Publicar diretamente após verificações, sem prévia ou nova confirmação; deploy da Temporada 5 sem registro.
+**Atualização:** 2026-12-09. **Entrega nova:** dez artigos BTS-055 a BTS-064 v0.1. **Biblioteca:** 76 artigos, 79 diagramas e 259 entradas bibliográficas, com documentos reutilizados. Catálogo textual completo; não houve campanha experimental própria nesta entrega. Publicar diretamente após verificações, sem prévia ou nova confirmação; deploy da Temporada 6 sem registro.
 
 ## Entradas do pacote atual
 
 - `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
-- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\PUBLICATION.md`.
-- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\README.md`.
-- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\REVIEW.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\PUBLICATION.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\README.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\REVIEW.md`.
 
-As Temporadas 0–4 têm publicação registrada nas fichas. A integração da Temporada 4 chegou em 7c39914 durante este trabalho. Os 52 corpos anteriores e suas fichas foram conservados em relação a essa integração. A presença no inventário não comprova deploy da nova temporada. A revisão autoral histórica dos 43 textos permanece em [WRITING_REVIEW.md](WRITING_REVIEW.md).
+As Temporadas 0–5 têm publicação registrada nas fichas, incluindo a integração a2ee7fd e o registro 6326e4f recebidos durante esta produção. A presença no inventário não comprova deploy da Temporada 6. Históricos e atualizações anteriores devem permanecer. A revisão autoral histórica dos 43 textos está em [WRITING_REVIEW.md](WRITING_REVIEW.md).
 
 ## Fontes completas e versões
 
@@ -81,13 +81,21 @@ As Temporadas 0–4 têm publicação registrada nas fichas. A integração da T
 | BTS-052 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-052\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-052\publication.md` |
 | BTS-053 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-053\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-053\publication.md` |
 | BTS-054 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-054\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-054\publication.md` |
+| BTS-055 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-055\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-055\publication.md` |
+| BTS-056 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-056\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-056\publication.md` |
+| BTS-057 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-057\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-057\publication.md` |
+| BTS-058 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-058\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-058\publication.md` |
+| BTS-059 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-059\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-059\publication.md` |
+| BTS-060 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-060\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-060\publication.md` |
+| BTS-061 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-061\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-061\publication.md` |
+| BTS-062 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-062\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-062\publication.md` |
+| BTS-063 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-063\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-063\publication.md` |
+| BTS-064 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-064\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-06\BTS-064\publication.md` |
 
 ## Integração e publicação
 
-Acrescentar season-05 ao gerador que já enumera as Temporadas 0–4, resolver links e índices e publicar os catorze textos integralmente. Rotas em /academy/behind-the-sound/temporada-5/ e nas fichas. Atualizar a continuidade de BTS-040 junto com os destinos novos.
+Acrescentar season-06 ao gerador das Temporadas 0–5, resolver links, índices e navegação e publicar integralmente os dez textos. Rotas em /academy/behind-the-sound/temporada-6/ e nas fichas. Atualizar a continuidade de BTS-054 junto dos destinos novos.
 
-Preservar URLs, versões e históricos das cinco temporadas anteriores. A Temporada 4 foi integrada durante esta redação em 7c39914, sem participação desta etapa editorial no deploy. Preservar as 52 páginas anteriores e suas versões.
+As seis temporadas anteriores têm publicação registrada. Preservar versões, URLs, histórias e atualizações de navegação recebidas durante o trabalho. Não resumir ou regenerar os textos; conservar métodos, hipóteses e distinção entre cálculo e medição. Fichas e comentários são operacionais.
 
-Não resumir ou regenerar os textos. Preservar perguntas, comparações, modelos, fórmulas, legendas, referências e aprofundamentos. Documentos operacionais e comentários internos não entram nos artigos públicos.
-
-Depois do deploy, verificar URLs, texto, SVG, referências e navegação e só então registrar versão, URL e data nas fichas, manifestos, catálogo, roadmap e registro do site. Fazer commit e push, mantendo os arquivos locais e a branch sincronizada. O [handoff](WEBSITE_HANDOFF.md) detalha o fluxo. Não criar páginas para as dez pautas da Temporada 6.
+Depois do deploy, conferir URLs, texto, SVG, referências e navegação e só então registrar versão, URL e data nas fichas, manifestos, catálogo, roadmap e registro do site. Fazer commit e push, mantendo arquivos e branch locais. O [handoff](WEBSITE_HANDOFF.md) detalha a integração. Não criar temporadas além do catálogo sem escopo autorizado.

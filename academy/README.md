@@ -4,9 +4,13 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** Temporada 5 completa, catorze artigos BTS-041 a BTS-054 v0.1, com diagramas, referências e fichas. Publicação direta autorizada; deploy da nova temporada sem registro. São 66 artigos produzidos e dez pautas futuras. As 52 fontes anteriores e seus históricos foram preservados; as Temporadas 0–4 têm publicação registrada.
+**Entrega atual:** Temporada 6 completa, dez artigos BTS-055 a BTS-064 v0.1, diagramas, referências e fichas. O catálogo textual chega aos 76 artigos; não há campanha experimental própria nesta entrega. Publicação direta autorizada; deploy da Temporada 6 sem registro. As Temporadas 0–5 têm publicação registrada nas fichas.
 
 ## Começar por aqui
+
+- [Ler a Temporada 6](behind-the-sound/season-06/README.md).
+- [Entregar a Temporada 6 ao site](behind-the-sound/season-06/PUBLICATION.md).
+- [Pesquisa e revisão da Temporada 6](behind-the-sound/season-06/REVIEW.md).
 
 - [Ler a Temporada 5](behind-the-sound/season-05/README.md).
 - [Entregar a Temporada 5 ao site](behind-the-sound/season-05/PUBLICATION.md).
@@ -15,7 +19,7 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 - [Ler a Temporada 4](behind-the-sound/season-04/README.md).
 - [Entregar a Temporada 4 ao site](behind-the-sound/season-04/PUBLICATION.md).
 - [Revisão da Temporada 4](behind-the-sound/season-04/REVIEW.md).
-- [Inventário consolidado das 66 fontes e pacote atual](PUBLICATION.md).
+- [Inventário consolidado das 76 fontes e pacote atual](PUBLICATION.md).
 - [Revisão autoral, com mudanças por artigo](WRITING_REVIEW.md).
 - [Ler a Temporada 3](behind-the-sound/season-03/README.md).
 - [Pacote da Temporada 3 e republicação de BTS-012](behind-the-sound/season-03/PUBLICATION.md).
@@ -55,6 +59,6 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 
 ## Organização dos conteúdos
 
-Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` e `season-03/BTS-xxx/article.md` e `season-04/BTS-xxx/article.md` e `season-05/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
+Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` e `season-03/BTS-xxx/article.md` e `season-04/BTS-xxx/article.md` e `season-05/BTS-xxx/article.md` e `season-06/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
 
-Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 5. A Temporada 6 e a produção audiovisual permanecem futuras.
+Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 6 e fecha o catálogo textual. Métodos e cálculos não equivalem a resultados de bancada. Campanhas experimentais e produção audiovisual não foram executadas.

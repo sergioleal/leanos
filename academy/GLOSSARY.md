@@ -196,3 +196,18 @@ Consulta cumulativa; as explicações completas estão nos artigos.
 | Multitaxa / taxas aninhadas | Partes usam taxas distintas; fatores se multiplicam quando conversões estão aninhadas, não por contar seletores em plugins independentes. | [BTS-052](behind-the-sound/season-05/BTS-052/article.md) |
 | Soma coerente / filtro pente | Cópias idênticas alinhadas se reforçam; atraso relativo pode distribuir reforços e cancelamentos pela frequência. | [BTS-053](behind-the-sound/season-05/BTS-053/article.md) |
 | Lookahead e compensação | Guardar áudio dá antecedência ao detector; atrasar outros caminhos pode alinhar chegadas, mas não antecipar uma nota ao vivo. | [BTS-054](behind-the-sound/season-05/BTS-054/article.md) |
+
+## Conceitos consolidados na Temporada 6 — 2026-12-09
+
+| Termo | Explicação e condição | Origem |
+| --- | --- | --- |
+| Loopback físico e fronteiras | O retorno por saída e entrada físicas inclui as etapas atravessadas. Uma medida composta não atribui cada parcela a um componente. | [BTS-055](behind-the-sound/season-06/BTS-055/article.md) |
+| Comparação de configurações / de transportes | Observar rigs inteiros e investigar uma mudança de transporte respondem a perguntas diferentes; controles e limites acompanham o resultado. | [BTS-056](behind-the-sound/season-06/BTS-056/article.md) |
+| Custo por bloco / por segundo | Tempo de uma chamada e trabalho acumulado em um segundo precisam da taxa e do tamanho do bloco; não são intercambiáveis. | [BTS-057](behind-the-sound/season-06/BTS-057/article.md) |
+| Tempo decorrido / tempo de CPU | Espera pode aparecer no primeiro sem representar execução da tarefa. O relógio escolhido deve corresponder à pergunta. | [BTS-058](behind-the-sound/season-06/BTS-058/article.md) |
+| Janela efetiva / rampa de carga | Intervalo realmente disponível para a tarefa e aumento documentado de trabalho. Microframe USB não determina sozinho o callback. | [BTS-059](behind-the-sound/season-06/BTS-059/article.md) |
+| Custo incremental | Diferença entre configurações sucessivas, incluindo efeitos de contexto; não isola automaticamente o custo puro da etapa inserida. | [BTS-060](behind-the-sound/season-06/BTS-060/article.md) |
+| Caminho pronto para a mistura | O conjunto depende dos ramos necessários terminarem; trabalho total de CPU e duração até o conjunto pronto são distintos. | [BTS-061](behind-the-sound/season-06/BTS-061/article.md) |
+| Percentil / máximo observado | Posição na coleção ordenada e maior valor coletado; nenhum dos dois é garantia de todas as execuções futuras. | [BTS-062](behind-the-sound/season-06/BTS-062/article.md) |
+| Ruído temporal do sistema | Interferência na execução observada por ferramentas como osnoise; não significa chiado no áudio. | [BTS-063](behind-the-sound/season-06/BTS-063/article.md) |
+| Mínimo sob função definida | Menor espera que conserva a função e as condições de entrega exigidas; não é apenas o menor número no painel. | [BTS-064](behind-the-sound/season-06/BTS-064/article.md) |

@@ -379,3 +379,9 @@ As comparações aproximam uma relação específica, sem substituir o mecanismo
 O portão comandado pelo nível aparece em [BTS-043](behind-the-sound/season-05/BTS-043/article.md): abrir e fechar podem ser graduais, e o gate não identifica música e ruído. O acordo de conexões e comandos aproxima os formatos em [BTS-042](behind-the-sound/season-05/BTS-042/article.md); o texto então desenvolve a troca real entre programas.
 
 Os demais textos privilegiam o próprio fenômeno: nota guardada no delay, reflexões de uma palma, respostas que se sobrepõem, diferença entre palhetadas e encontro de duas cópias. A média de amostras, a convolução curta e o cancelamento de 500 Hz são modelos calculados, não analogias nem medições. A rede neural é explicada por ajuste e aplicação de operações, sem metáfora cerebral. Nenhuma comparação se tornou obrigação narrativa.
+
+## Uso efetivo na Temporada 6 — 2026-12-09
+
+A comparação de rigs em [BTS-056](behind-the-sound/season-06/BTS-056/article.md) é aproximada da troca simultânea de microfone e sala: o limite é atribuir uma diferença a apenas uma mudança. Os demais textos acompanham diretamente voz no fone, presets, blocos, caminhos e dados.
+
+Na segunda leitura de BTS-059, a comparação com um técnico preparando canais foi retirada: a explicação ficou mais simples acompanhando a nota que chega em pacotes e é entregue ao efeito num bloco. A coleção de tempos, a rampa, a tabela incremental e os trabalhadores de BTS-061 são modelos calculados, não relatos nem analogias de capacidade comprovada.

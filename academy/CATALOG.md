@@ -2,9 +2,9 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** 66 artigos produzidos e dez pautas planejadas. A Temporada 5 está completa em v0.1, para publicação direta. [Entrega da Temporada 5](behind-the-sound/season-05/PUBLICATION.md) · [Inventário consolidado](PUBLICATION.md). Temporadas 0–4 publicadas conforme fichas e registros; deploy da Temporada 5 sem registro.
+**Estado atual:** 76 artigos produzidos; catálogo textual completo nas sete temporadas. A Temporada 6 entrega dez textos v0.1 de método e interpretação, com cálculos identificados e um relato externo com limites. Não houve campanha experimental própria. [Entrega da Temporada 6](behind-the-sound/season-06/PUBLICATION.md) · [Inventário](PUBLICATION.md). Temporadas 0–5 com publicação registrada; deploy da Temporada 6 sem registro.
 
-**Prioridade:** integrar e publicar a Temporada 5, sem prévia ou nova confirmação, preservando fontes, URLs e registros anteriores. Temporada 6 e audiovisual continuam futuros.
+**Prioridade:** integrar e publicar a Temporada 6 diretamente, sem prévia ou nova confirmação. Preservar fontes e publicações anteriores. A conclusão textual não valida um sistema ou benchmark; não iniciar novos escopos ou audiovisual automaticamente.
 
 ## Temporada 0 — Antes do digital: o mundo do músico analógico
 
@@ -106,16 +106,16 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-055 | Como testar uma interface de áudio? | Metodologia e condições reproduzíveis. | Planejado |
-| BTS-056 | USB realmente tem mais latência que Thunderbolt? | Comparações controladas, próprias ou publicadas. | Planejado |
-| BTS-057 | 192 kHz é sempre pior para o processamento? | Medições em diferentes frequências. | Planejado |
-| BTS-058 | Quanto custa executar um plugin? | Medições em microssegundos. | Planejado |
-| BTS-059 | Quanto processamento cabe em 125 µs? | Rampa de carga. | Planejado |
-| BTS-060 | Quanto custa uma cadeia completa? | Adição incremental de plugins. | Planejado |
-| BTS-061 | Oito amplificadores virtuais simultâneos | Escalabilidade multicadeia. | Planejado |
-| BTS-062 | Como medir estabilidade em áudio digital? | Testes prolongados e violações de prazo. | Planejado |
-| BTS-063 | Quanto custa o sistema operacional? | DSP versus sobrecusto estrutural. | Planejado |
-| BTS-064 | Construindo um sistema de áudio de latência mínima | Consolidação dos experimentos. | Planejado |
+| BTS-055 | [Como testar uma interface de áudio?](behind-the-sound/season-06/BTS-055/article.md) | Metodologia e condições reproduzíveis. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-056 | [USB realmente tem mais latência que Thunderbolt?](behind-the-sound/season-06/BTS-056/article.md) | Comparações controladas, próprias ou publicadas. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-057 | [192 kHz é sempre pior para o processamento?](behind-the-sound/season-06/BTS-057/article.md) | Medições em diferentes frequências. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-058 | [Quanto custa executar um plugin?](behind-the-sound/season-06/BTS-058/article.md) | Medições em microssegundos. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-059 | [Quanto processamento cabe em 125 µs?](behind-the-sound/season-06/BTS-059/article.md) | Rampa de carga. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-060 | [Quanto custa uma cadeia completa?](behind-the-sound/season-06/BTS-060/article.md) | Adição incremental de plugins. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-061 | [Oito amplificadores virtuais simultâneos](behind-the-sound/season-06/BTS-061/article.md) | Escalabilidade multicadeia. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-062 | [Como medir estabilidade em áudio digital?](behind-the-sound/season-06/BTS-062/article.md) | Testes prolongados e violações de prazo. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-063 | [Quanto custa o sistema operacional?](behind-the-sound/season-06/BTS-063/article.md) | DSP versus sobrecusto estrutural. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-064 | [Construindo um sistema de áudio de latência mínima](behind-the-sound/season-06/BTS-064/article.md) | Consolidação dos experimentos. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
 
 Ao mudar o estado de um artigo, atualizar esta tabela e seus metadados. Usar link local no título somente quando o artigo existir; registrar URL e data de publicação quando disponíveis.
 
