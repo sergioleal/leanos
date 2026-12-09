@@ -83,6 +83,11 @@ Regras:
   em 0 dB, o 2º retorno (~-49 dBFS) fica abaixo do limiar do kernel (-42,9 dBFS). Por abertura da porta o rig grava
   `picos_NNN.txt` (pico da saída da cadeia, instante do pico e da 1ª amostra acima de -42,9 dBFS) e a linha `INFO varre_pico`.
   No autoconf: `porta_ms=` vai a todas as células; o degrau `D0G` é a cadeia vazia com `saida_db=` (`d0_db=`, padrão 18).
+- `saida=original` (decisão do usuário 2026-12-09 10:00; pacotes LB lb1/lb2/lb3): a cadeia roda inteira em cada bloco (custo, prazo e
+  temporização iguais), mas sai a CÓPIA DA ENTRADA do bloco, escrita no mesmo instante em que o processado seria escrito; o processado
+  passa por `black_box` e é descartado. Junto com `saida_db=18` (teto de -3,1 dBFS): a cópia em 0 dB voltaria a ~-49 dBFS, abaixo do
+  limiar. Mede o atraso de BLOCO (espera, cálculo, escrita, filas e USB); NÃO mede o atraso algorítmico da cadeia (pré-atraso de IR,
+  atraso de grupo do reamostrador) nem o som (nível, forma, qualidade). Coluna `saida` no degraus.csv. A lb1r ficou obsoleta.
 - `plugin <id> [chave=valor ...]`: a chave é o nome de um **asset** do descritor (o valor é um caminho do pacote;
   o arquivo é lido e entregue a `load_asset`) ou o nome de um **parâmetro** (o valor é um número, limitado ao
   intervalo do descritor). Chave desconhecida é erro. Ex.: NAM: `model`, `size`; IR: `ir`, `mode`, `level`.

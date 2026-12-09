@@ -1,5 +1,0 @@
-# Plano lb1r (linha de base, repeticao das celulas da fase 1 sem round trip valido na #0228; aprovado pelo usuario 2026-12-08, fases 2026-12-09; lab/docs/ROTEIRO_LINHA_DE_BASE.md):
-# 13 celulas de 30 s na QUANTUM (pos3 usb0 p2, pos1 vazia), S1 guarda 0; 1 boot: 48/96/192 kHz (bloco 6/12/24) x 2 passadas
-# (78 x ~35 s = ~45 min + ~10 min fixos). Sem mexer em cabo nem ganho. Limite >= 4x o boot.
-semente limite=60
-lb1r limite=14520

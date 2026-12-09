@@ -950,7 +950,7 @@ static S1_SO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::n
 /// Registro de UMA celula (linha de base, usuario 2026-12-08: "testes registrados"): o que a cadeia do degrau carrega, lido do
 /// rig.txt do pacote (fora da medida): topologia (serie / paralelo com K ramos), quantos NAM/IR/plugins, o 1o modelo NAM e a 1a IR
 /// (caminho, bytes, SHA-256) e o `size` do NAM; `taxa_dsp` do pacote. Campos CSV na ordem de `REG_CAB`.
-const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,saida_db,porta_ms";
+const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,saida_db,porta_ms,saida";
 fn registro_celula(fonte: &str) -> String {
     let Some(dir) = fonte.split(' ').find_map(|t| t.strip_prefix("pacote=")) else {
         // D0/D1: sem pacote (passa-direto / ganho do rig)
@@ -979,10 +979,11 @@ fn registro_celula(fonte: &str) -> String {
         if ramos > 0 { format!("paralelo{}", ramos + 1) } else { String::from("serie") }, plug.len(), medida_cel(fonte))
 }
 
-/// `saida_db,porta_ms` da celula (lb1r): ganho de medida depois da cadeia (0 = sem) e porta do modo MALHA em ms (`96q` = 96 quadros, o de sempre).
+/// `saida_db,porta_ms,saida` da celula (lb1r; saida=original desde 2026-12-09 10:00): ganho de medida depois da cadeia (0 = sem) e porta do modo MALHA em ms (`96q` = 96 quadros, o de sempre).
 fn medida_cel(fonte: &str) -> String {
     let v = |k: &str| fonte.split(' ').find_map(|t| t.strip_prefix(k)).map(String::from);
-    format!("{},{}", v("saida_db=").unwrap_or_else(|| String::from("0")), v("porta_ms=").unwrap_or_else(|| String::from("96q")))
+    format!("{},{},{}", v("saida_db=").unwrap_or_else(|| String::from("0")), v("porta_ms=").unwrap_or_else(|| String::from("96q")),
+        v("saida=").unwrap_or_else(|| String::from("processada")))
 }
 
 /// Bytes e SHA-256 (hex) de um arquivo, lido em faixas (IRs grandes nao cabem no buffer de leitura).
@@ -1081,7 +1082,14 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         sem
     };
     // `porta_ms=N` (lb1r): porta do modo MALHA em tempo, repassada ao rig em todas as celulas
-    let porta = get("porta_ms=").filter(|v| v.parse::<f64>().is_ok()).map_or(String::new(), |v| format!(" porta_ms={v}"));
+    let mut porta = get("porta_ms=").filter(|v| v.parse::<f64>().is_ok()).map_or(String::new(), |v| format!(" porta_ms={v}"));
+    // `saida=original` e `saida_db=N` (decisao do usuario 2026-12-09 10:00): repassados ao rig em TODAS as celulas
+    if get("saida=").is_some_and(|v| v == "original") {
+        porta.push_str(" saida=original");
+    }
+    if let Some(v) = get("saida_db=").filter(|v| v.parse::<i32>().is_ok()) {
+        porta.push_str(&format!(" saida_db={v}"));
+    }
     let d0db: i32 = get("d0_db=").and_then(|v| v.parse().ok()).unwrap_or(18).clamp(0, 40);
     let fonte0 = |d: &str| -> String {
         match d {

@@ -133,6 +133,12 @@ fn db_amp(x: f32) -> f32 {
     ulib::audio::dbfs((x.clamp(0.0, 255.0) * 8_388_607.0) as u32)
 }
 
+/// `saida=original` (decisao do usuario 2026-12-09 10:00): a cadeia roda inteira em cada bloco (custo, prazo e temporizacao iguais),
+/// mas o que vai para a saida e a COPIA DA ENTRADA daquele bloco, escrita no mesmo instante em que o processado seria escrito (depois
+/// do process_block). O processado passa por `black_box` (o compilador nao elimina a cadeia) e e descartado. O round trip passa a nao
+/// depender do som da cadeia (pre-atraso de IR, nivel, forma); o atraso ALGORITMICO da cadeia (pre-atraso, reamostrador) nao entra.
+static SAIDA_ORIG: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 /// Quadros de porta aberta no modo MALHA (`porta_ms`, senao 96).
 fn porta_q() -> usize {
     match PORTA_US.load(Ordering::Relaxed) {
@@ -1071,6 +1077,8 @@ struct Rig {
     o_old: Vec<f32>,
     /// bloco de entrada do laco (pre-alocado, `cap()` quadros): antes era um Vec novo por bloco
     xb: Vec<f32>,
+    /// copia da entrada do bloco (antes do in_gain) para `saida=original`
+    orig: Vec<f32>,
     // estatisticas (janela de ~1 s)
     f: u64,
     work: u64,
@@ -1175,6 +1183,7 @@ impl Rig {
             o_new: vec![0.0; cap()],
             o_old: vec![0.0; cap()],
             xb: vec![0.0; cap()],
+            orig: vec![0.0; cap()],
             f: tick_freq(),
             work: 0,
             worst: 0,
@@ -1694,12 +1703,21 @@ impl Rig {
             }
             WD_WHERE.store(12, Ordering::Relaxed);
             let t4 = ticks();
+            let so = SAIDA_ORIG.load(Ordering::Relaxed);
+            if so {
+                self.orig[..n].copy_from_slice(&x[..n]);
+            }
             self.in_gain.process(&mut x[..n]);
             self.process_block(&x[..n]);
             WD_WHERE.store(13, Ordering::Relaxed);
             self.master.process(&mut self.o_new[..n]);
             // integridade: o bloco que saiu da fila (x, antes do ganho) e o que a cadeia devolveu (antes da porta, do mudo e do clique)
             self.ig.bloco(&x[..n], &self.o_new[..n]);
+            if so {
+                // o processado existiu (custo e prazo reais) e e descartado; sai a entrada do bloco, no instante de sempre
+                core::hint::black_box(&self.o_new[..n]);
+                self.o_new[..n].copy_from_slice(&self.orig[..n]);
+            }
             let g = f32::from_bits(SAIDA_G.load(Ordering::Relaxed));
             if g != 1.0 {
                 for v in self.o_new[..n].iter_mut() {
@@ -6697,6 +6715,8 @@ fn main() {
             FILA.store(v.parse().unwrap_or(0).min(32), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("bloco=") {
             BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("saida=") {
+            SAIDA_ORIG.store(v == "original", Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("porta_ms=") {
             PORTA_US.store((v.parse::<f64>().unwrap_or(0.0).clamp(0.0, 100.0) * 1000.0) as usize, Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("saida_db=") {
