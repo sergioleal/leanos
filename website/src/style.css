@@ -513,3 +513,7 @@ td b{color:var(--text)}
 .acad-list a{font:700 18px/1.4 var(--body);text-decoration:none;color:var(--text)}
 .acad-list a:hover{color:var(--accent)}
 .acad-list span{grid-column:2;color:var(--mute);font-size:15px;line-height:1.55}
+
+/* citacoes no corpo: nome curto da fonte, discreto */
+.acad a.cite{color:var(--mute);text-decoration:none;border-bottom:1px dotted var(--hair);font-size:.94em}
+.acad a.cite:hover{color:var(--text)}

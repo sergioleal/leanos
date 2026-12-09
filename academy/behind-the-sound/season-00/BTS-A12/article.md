@@ -73,7 +73,7 @@ A IR pode ser entendida como a resposta que um toque muito breve deixa no sistem
 
 A primeira condição pede um comportamento proporcional: dobrar a entrada dobra a saída, e duas entradas juntas dão a soma do que produziriam separadas. Se a palhetada mais forte provoca uma nova saturação, a resposta já mudou de outra maneira e essa condição deixa de valer. A segunda pede que o equipamento continue se comportando igual: tocar o mesmo sinal mais tarde deve produzir a mesma resposta, apenas mais tarde.
 
-Uma IR fixa não inclui, portanto, toda mudança de saturação ou de resposta com a intensidade num amplificador e num alto-falante reais. Ela pode representar uma parte muito útil do timbre sem ser um modelo completo de tudo o que acontece naquele equipamento. O assunto voltará em BTS-048. [R2](#r2)
+Uma IR fixa não inclui, portanto, toda mudança de saturação ou de resposta com a intensidade num amplificador e num alto-falante reais. Ela pode representar uma parte muito útil do timbre sem ser um modelo completo de tudo o que acontece naquele equipamento. O assunto voltará em [O que é uma resposta ao impulso (IR)?](../../season-05/BTS-048/article.md). [R2](#r2)
 
 Por fim, controle e caminho de áudio podem usar tecnologias diferentes. MIDI, presets ou uma CPU no painel não provam que o sinal musical seja digital. Há delays BBD com áudio analógico e controle por processador. Para identificar a arquitetura, é preciso saber se o áudio passa por conversão, não apenas se o aparelho guarda regulagens. [R4](#r4)
 
@@ -81,7 +81,7 @@ Por fim, controle e caminho de áudio podem usar tecnologias diferentes. MIDI, p
 
 [Anterior: latência analógica](../BTS-A11/article.md) · [Rever o mapa inicial](../BTS-A01/article.md) · [Temporada 0](../README.md)
 
-**BTS-001 — [O fluxo completo de uma gravação](../../season-01/BTS-001/article.md)**, na Temporada 1, separa captura, gravação e monitoração, incluindo o caminho direto.
+**[O fluxo completo de uma gravação](../../season-01/BTS-001/article.md)**, na Temporada 1, separa captura, gravação e monitoração, incluindo o caminho direto.
 
 ## Referências
 

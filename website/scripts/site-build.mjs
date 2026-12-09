@@ -332,7 +332,11 @@ ${fin}
     return { id, S, versao, dataV, primeira: r.primeira, dir: join(S.base, id) };
   }));
   if (REG_DIRTY) writeFileSync(REG_FILE, JSON.stringify(REG, null, 2) + '\n');
-  const seasonNav = (from) => `<p class="meta">${SEASONS.map((S) => `<a href="${rel(from, full(L, S.ACAD))}">Temporada ${S.n}</a>`).join(' · ')}</p>`;
+  // titulo de cada artigo (1a linha "# ..."): links entre artigos mostram o titulo, nunca o codigo interno
+  const TITLE = {};
+  for (const A of arts) TITLE[A.id] = readFileSync(join(A.dir, 'article.md'), 'utf8').match(/^# (.+)$/m)[1].trim();
+  const titleOf = (u) => TITLE[(u.match(/(BTS-[A\d]+\d)\/article\.md/) || [])[1]] || null;
+  const seasonNav =(from) => `<p class="meta">${SEASONS.map((S) => `<a href="${rel(from, full(L, S.ACAD))}">Temporada ${S.n}</a>`).join(' · ')}</p>`;
   for (const A of arts) {
     const from = full(L, route(A.id));
     const resolve = (u) => {
@@ -342,7 +346,7 @@ ${fin}
       if ((m = u.match(/^\.\.\/(?:\.\.\/season-0\d\/)?(BTS-(?:A\d\d|\d{3}))\/article\.md(?:#(.+))?$/))) return live(m[1]) ? rel(from, full(L, route(m[1]))) + (m[2] ? '#' + m[2] : '') : null;
       throw new Error(`academy: ${A.id}: link relativo sem destino no site: ${u}`);
     };
-    const a = articleToHtml(join(A.dir, 'article.md'), resolve);
+    const a = articleToHtml(join(A.dir, 'article.md'), resolve, titleOf);
     Object.assign(A, a);
     const meta = `<p class="meta"><a href="${rel(from, full(L, A.S.ACAD))}">Inscenity Academy · Behind the Sound · Temporada ${A.S.n}</a></p>`;
     emit(L, route(A.id), { title: a.title, desc: a.lead, ptOnly: true, body: `<section class="trailtop"><h1>${esc(a.title)}</h1>${meta}<p class="lead">${esc(a.lead)}</p></section>\n<article class="acad">\n${a.html}</article>` });
