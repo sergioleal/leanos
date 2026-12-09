@@ -1,4 +1,4 @@
-# transport_r2b_96: R2b a 96 kHz (ver /testes/transport_r2b/teste.sh): 1 abertura x 5 leads conformes em modo continuo x 1 min = 6 passos; ~7 min; limite da linha do plano 1800 s (>=4x).
+# transport_r2b_96: R2b a 96 kHz (pergunta e criterios em /testes/transport_r2b/teste.sh): 1 troca de taxa + 5 leads conformes em modo continuo x 1 min = 6 passos; ~7 min; limite da linha do plano 1800 s (>=4x).
 #passos 6
 tstart
 lsusb > $1/lsusb.txt

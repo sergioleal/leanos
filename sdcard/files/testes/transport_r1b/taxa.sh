@@ -1,3 +1,5 @@
+# transport_r1b: scripts comuns (taxa.sh); as sessoes sao transport_r1b_192, _96 e _48. Pergunta: em que fase do microquadro o xHC escreve o dado IN na RAM e quanto antes do evento (T1)?
+# Variavel: abertura do fluxo (2 por pacote). Constantes: Quantum usb0 p2, sem carga, sem clique. Instrumentacao: transport_exp.rs + rig sentinela (10 janelas de ~2,1 s). Sustenta: evento_menos_dado p50 > 5 us; refuta: p99 <= 1 us. Encerra: 2 linhas RESUMO por pacote.
 # taxa.sh PASTA HZ: duas aberturas do fluxo; em cada uma, a sentinela do IN.
 mkdir $1/t$2
 mkdir $1/t$2/a1

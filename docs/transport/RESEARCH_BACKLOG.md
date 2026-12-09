@@ -146,3 +146,16 @@ Branch `claude/transport-exp` (base: `pacote-nam` b90984e, do Player; nada do Pl
 | contagem de passos (`#passos`) | T1 1; T2 12; T3 18 por taxa; T4 6 por taxa | conferida na escrita dos planos |
 
 Limites: o soak imprime também as próprias verificações (`soak_mediana_menor_2ms`, `soak_jitter_baixo`…) pensadas para o modo tardio de 125 µs; em leads conformes de 1–3 ms o veredito `RESULTADO` do soak pode ficar PARCIAL **sem que isso seja falha do experimento**; o que vale é a linha `RESUMO GLOBAL`. QEMU: build ok e `qemu-testes-test.ps1` ok (1 rodada com a flutuação conhecida "2ª execução do sh", na repetição passou); os planos não executam no QEMU (sem Quantum), só no Pi.
+
+### 7.1 Divisão em PACOTES CURTOS e independentes (usuário, via gestora 12:35): substitui os nomes de sessão da tabela acima
+
+Cada pacote = 1 pergunta, ≤ ~12 min no Pi, plano próprio, limite ≥ 4× o esperado, `resultado.txt` próprio; liberados um a um, sem depender dos outros. Ordem sugerida: R4 → R1b (3) → R2a (6) → R2b (3).
+
+| Pacote (sessão) | Pergunta (1) | Passos | Duração esperada | Limite da linha do plano |
+|---|---|---|---|---|
+| `transport_r4` | IST bruto e CFC | 1 | ~10 s | 60 s |
+| `transport_r1b_192`, `_96`, `_48` | fase do dado IN na RAM e antecedência sobre o evento, nesta taxa (2 aberturas) | 4 | ~2,5 min cada | 600 s |
+| `transport_r2a_192_a`, `_192_b`, `_96_a`, `_96_b`, `_48_a`, `_48_b` | menor lead conforme (8 leads, 1 min cada) nesta taxa e nesta abertura (a/b = aberturas independentes) | 9 | ~11,5 min cada | 2800 s |
+| `transport_r2b_192`, `_96`, `_48` | o dado transmitido é o entregue (PRBS, 5 leads) nesta taxa | 6 | ~7 min cada | 1800 s |
+
+Total ≈ 1 h 40 min em 13 pacotes. Cada pacote tem a checagem de métrica da tabela do §7 (célula a célula, por leitura de código e build; QEMU sem Quantum). Se ainda ficar longo, o R2a divide em mais um corte por leads (3000/2500/2250/2125 e 2000/1750/1500/1000) trocando a lista em `transport_r2a/taxa.sh`.
