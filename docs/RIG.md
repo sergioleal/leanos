@@ -76,6 +76,13 @@ Regras:
   `ramo`, a thread principal roda a 1ª metade dos ramos e uma thread auxiliar do rig roda o resto, no **mesmo bloco**
   (fork-join: a principal espera a auxiliar e soma; sem pipeline, nenhum bloco a mais). Board em série ignora (uma série não se
   divide sem pipeline). Escalonador e afinidade intocados: o núcleo de cada thread por bloco sai na linha `INFO threads`.
+- Modo MALHA (`rig vivo ... malha varre`), lb1r 2026-12-09: `porta_ms=N` deixa a porta da saída aberta N ms (em tempo, igual nas 3
+  taxas; sem a opção, 96 quadros = 2 ms a 48 kHz e 0,5 ms a 192 kHz). Com 96 quadros, IR com pré-atraso (3.3: 2,4 ms) ou subida lenta
+  (3.5) saía toda depois de a porta fechar e o 2º retorno nunca vinha (round trip N/A na lb1 #0228). `saida_db=N` (dB inteiros) é um
+  ganho de MEDIDA depois da cadeia (não é plugin; a integridade compara antes dele): a malha física perde ~23 dB e, com a cadeia vazia
+  em 0 dB, o 2º retorno (~-49 dBFS) fica abaixo do limiar do kernel (-42,9 dBFS). Por abertura da porta o rig grava
+  `picos_NNN.txt` (pico da saída da cadeia, instante do pico e da 1ª amostra acima de -42,9 dBFS) e a linha `INFO varre_pico`.
+  No autoconf: `porta_ms=` vai a todas as células; o degrau `D0G` é a cadeia vazia com `saida_db=` (`d0_db=`, padrão 18).
 - `plugin <id> [chave=valor ...]`: a chave é o nome de um **asset** do descritor (o valor é um caminho do pacote;
   o arquivo é lido e entregue a `load_asset`) ou o nome de um **parâmetro** (o valor é um número, limitado ao
   intervalo do descritor). Chave desconhecida é erro. Ex.: NAM: `model`, `size`; IR: `ir`, `mode`, `level`.

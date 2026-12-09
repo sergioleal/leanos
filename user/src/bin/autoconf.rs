@@ -950,11 +950,11 @@ static S1_SO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::n
 /// Registro de UMA celula (linha de base, usuario 2026-12-08: "testes registrados"): o que a cadeia do degrau carrega, lido do
 /// rig.txt do pacote (fora da medida): topologia (serie / paralelo com K ramos), quantos NAM/IR/plugins, o 1o modelo NAM e a 1a IR
 /// (caminho, bytes, SHA-256) e o `size` do NAM; `taxa_dsp` do pacote. Campos CSV na ordem de `REG_CAB`.
-const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads";
+const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,saida_db,porta_ms";
 fn registro_celula(fonte: &str) -> String {
     let Some(dir) = fonte.split(' ').find_map(|t| t.strip_prefix("pacote=")) else {
         // D0/D1: sem pacote (passa-direto / ganho do rig)
-        return String::from("vazia,0,0,0,0,,,,,,,,,1");
+        return format!("vazia,0,0,0,0,,,,,,,,,1,{}", medida_cel(fonte));
     };
     let txt = le(&format!("{dir}/rig.txt"));
     let linhas: Vec<&str> = txt.lines().map(|l| l.trim()).filter(|l| !l.starts_with('#')).collect();
@@ -975,8 +975,14 @@ fn registro_celula(fonte: &str) -> String {
     let tdsp = linhas.iter().find_map(|l| l.strip_prefix("taxa_dsp ")).unwrap_or("-").replace(' ', "_");
     // `threads 2` (fase 3): ramos em fork-join em 2 threads; sem a linha = 1
     let thr = linhas.iter().find_map(|l| l.strip_prefix("threads ")).map_or(String::from("1"), |v| v.trim().replace(',', ";"));
-    format!("{},{ramos},{n_nam},{n_ir},{},{nbn},{nbn_b},{nbn_h},{size},{nbi},{nbi_b},{nbi_h},{tdsp},{thr}",
-        if ramos > 0 { format!("paralelo{}", ramos + 1) } else { String::from("serie") }, plug.len())
+    format!("{},{ramos},{n_nam},{n_ir},{},{nbn},{nbn_b},{nbn_h},{size},{nbi},{nbi_b},{nbi_h},{tdsp},{thr},{}",
+        if ramos > 0 { format!("paralelo{}", ramos + 1) } else { String::from("serie") }, plug.len(), medida_cel(fonte))
+}
+
+/// `saida_db,porta_ms` da celula (lb1r): ganho de medida depois da cadeia (0 = sem) e porta do modo MALHA em ms (`96q` = 96 quadros, o de sempre).
+fn medida_cel(fonte: &str) -> String {
+    let v = |k: &str| fonte.split(' ').find_map(|t| t.strip_prefix(k)).map(String::from);
+    format!("{},{}", v("saida_db=").unwrap_or_else(|| String::from("0")), v("porta_ms=").unwrap_or_else(|| String::from("96q")))
 }
 
 /// Bytes e SHA-256 (hex) de um arquivo, lido em faixas (IRs grandes nao cabem no buffer de leitura).
@@ -1032,7 +1038,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
     let conhecidos = ["D0", "D1", "D2a", "D2b", "D2c", "D3", "D8"];
     // D2x/D4/D6 (#0214, fronteira): 2, 4 e 6 cadeias NAM Full + IR na mesma chamada (pacotes <nam>/dois, quatro, seis); fora da lista padrao
-    let extras = ["D2x", "D4", "D6"];
+    // D0G (lb1r 2026-12-09): a MESMA cadeia vazia (0 plugins) com ganho de medida `d0_db=` (padrao 18 dB) depois da cadeia, para o
+    // 2o retorno passar do limiar do kernel (a malha fisica perde ~23 dB)
+    let extras = ["D2x", "D4", "D6", "D0G"];
     // degraus GENERICOS `Fxx` (teste de formatos de IR, docs/IR_FORMATOS.md): pacote <nam>/fxx (minusculo); o nome vive o processo todo
     let generico = |x: &str| x.len() >= 2 && x.len() <= 8 && x.starts_with('F') && x[1..].bytes().all(|b| b.is_ascii_alphanumeric());
     let nomes: Vec<&str> = get("degraus=").unwrap_or_default().split(',').filter_map(|x| {
@@ -1072,9 +1080,13 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         sem ^= sem << 17;
         sem
     };
-    let fonte = |d: &str| -> String {
+    // `porta_ms=N` (lb1r): porta do modo MALHA em tempo, repassada ao rig em todas as celulas
+    let porta = get("porta_ms=").filter(|v| v.parse::<f64>().is_ok()).map_or(String::new(), |v| format!(" porta_ms={v}"));
+    let d0db: i32 = get("d0_db=").and_then(|v| v.parse().ok()).unwrap_or(18).clamp(0, 40);
+    let fonte0 = |d: &str| -> String {
         match d {
             "D0" => String::from("passa cadeia=vazia"),
+            "D0G" => format!("passa cadeia=vazia saida_db={d0db}"),
             "D1" => String::from("passa cadeia=ganho"),
             "D2a" => format!("pacote={nam}/lite cadeia=pacote"),
             "D2b" => format!("pacote={nam}/full cadeia=pacote"),
@@ -1083,11 +1095,14 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             "D2x" => format!("pacote={nam}/dois cadeia=pacote"),
             "D4" => format!("pacote={nam}/quatro cadeia=pacote"),
             "D6" => format!("pacote={nam}/seis cadeia=pacote"),
+            // `F...G` (lb1r): o pacote F... com o MESMO ganho de medida do D0G (controle: o ganho nao muda o round trip)
+            g if g.len() > 2 && g.starts_with('F') && g.ends_with('G') => format!("pacote={nam}/{} cadeia=pacote saida_db={d0db}", g[..g.len() - 1].to_ascii_lowercase()),
             g if g.starts_with('F') => format!("pacote={nam}/{} cadeia=pacote", g.to_ascii_lowercase()),
             // OITO cadeias completas (NAM Full + IR) na mesma chamada do laco de audio: execucao CONJUNTA medida (P0b do usuario)
             _ => format!("pacote={nam}/oito cadeia=pacote"),
         }
     };
+    let fonte = |d: &str| -> String { fonte0(d) + &porta };
     let t0 = ulib::uptime_ms();
     let total = cham * nomes.len();
     let fpm = (hz as u64 / 8000).max(1);

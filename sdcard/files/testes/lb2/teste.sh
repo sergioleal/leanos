@@ -38,7 +38,7 @@ test -f $D/retorno_ok.txt || exit 0
 ck modelo "test -f /mesa.nbn"
 ck ir_6 "test -f /lb36.nbi"
 for p in fs2x1 fs2x2 fs2x3 fs2x4 fs2x5 fs2x6 fs4x1 fs4x2 fs4x3 fs4x4 fs4x5 fs4x6 fp2x1 fp2x2 fp2x3 fp2x4 fp2x5 fp2x6 fp4x1 fp4x2 fp4x3 fp4x4 fp4x5 fp4x6 fs8x1 fs8x2 fs8x3 fs8x4 fs8x5 fs8x6 fp8x1 fp8x2 fp8x3 fp8x4 fp8x5 fp8x6 do mkdir /testes/lbpk/$p/models ; cp /mesa.nbn /testes/lbpk/$p/models/mesa.nbn
-for p in fs2x1 fs2x2 fs2x3 fs2x4 fs2x5 fs2x6 fs4x1 fs4x2 fs4x3 fs4x4 fs4x5 fs4x6 fp2x1 fp2x2 fp2x3 fp2x4 fp2x5 fp2x6 fp4x1 fp4x2 fp4x3 fp4x4 fp4x5 fp4x6 fs8x1 fs8x2 fs8x3 fs8x4 fs8x5 fs8x6 fp8x1 fp8x2 fp8x3 fp8x4 fp8x5 fp8x6 do mkdir /testes/lbpk/$p/ir
+for p in fp2x1 fp2x2 fp2x3 fp2x4 fp2x5 fp2x6 fp4x1 fp4x2 fp4x3 fp4x4 fp4x5 fp4x6 fp8x1 fp8x2 fp8x3 fp8x4 fp8x5 fp8x6 fs2x1 fs2x2 fs2x3 fs2x4 fs2x5 fs2x6 fs4x1 fs4x2 fs4x3 fs4x4 fs4x5 fs4x6 fs8x1 fs8x2 fs8x3 fs8x4 fs8x5 fs8x6 do mkdir /testes/lbpk/$p/ir
 for i in 1 2 3 4 5 6 do cp /lb3$i.nbi /testes/lbpk/fp2x$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fp4x$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fp8x$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fs2x$i/ir/ir.nbi
 for i in 1 2 3 4 5 6 do cp /lb3$i.nbi /testes/lbpk/fs4x$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fs8x$i/ir/ir.nbi
 ck pacotes "test -f /testes/lbpk/fp8x6/ir/ir.nbi"

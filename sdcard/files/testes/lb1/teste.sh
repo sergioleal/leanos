@@ -38,7 +38,7 @@ test -f $D/retorno_ok.txt || exit 0
 ck modelo "test -f /mesa.nbn"
 ck ir_6 "test -f /lb36.nbi"
 for p in fn fi1 fi2 fi3 fi4 fi5 fi6 fni1 fni2 fni3 fni4 fni5 fni6 fl1 fl2 fl3 fl4 fl5 fl6 do mkdir /testes/lbpk/$p/models ; cp /mesa.nbn /testes/lbpk/$p/models/mesa.nbn
-for p in fi1 fi2 fi3 fi4 fi5 fi6 fni1 fni2 fni3 fni4 fni5 fni6 fl1 fl2 fl3 fl4 fl5 fl6 do mkdir /testes/lbpk/$p/ir
+for p in fi1 fi2 fi3 fi4 fi5 fi6 fl1 fl2 fl3 fl4 fl5 fl6 fni1 fni2 fni3 fni4 fni5 fni6 do mkdir /testes/lbpk/$p/ir
 for i in 1 2 3 4 5 6 do cp /lb3$i.nbi /testes/lbpk/fi$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fl$i/ir/ir.nbi ; cp /lb3$i.nbi /testes/lbpk/fni$i/ir/ir.nbi
 ck pacotes "test -f /testes/lbpk/fl6/ir/ir.nbi"
 S=seg=30

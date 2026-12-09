@@ -4,7 +4,7 @@
 # com o registro por celula. Sem audio no QEMU: so o ENCANAMENTO; os numeros do QEMU NAO representam o Pi 500.
 # Modelo e IRs vem de models\ (fora do git; as IRs lb31..lb36 sao da colecao local do usuario).
 #   .\scripts\qemu-lb-test.ps1 -Fase lb1      (ou -Fase lb2; -Fase lb3 = a lb2 em 2 threads, pacotes testes\lbpk2)
-param([ValidateSet('lb1', 'lb2', 'lb3')][string]$Fase = 'lb1', [int]$Seconds = 9000)
+param([ValidateSet('lb1', 'lb1r', 'lb2', 'lb3')][string]$Fase = 'lb1', [int]$Seconds = 9000)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -70,7 +70,7 @@ cat /dados/testes/@@FASE@@_hist/boot_A/r192p2q/degraus.csv
 @@CATS@@
 echo ==FIM-RESULTADO==
 '@
-$sims = if ($Fase -eq 'lb1') { 'sim48_fl6', 'sim96_fn', 'sim192_fi6', 'sim192_fni6' } else { 'sim48_fp8x6', 'sim48_fs8x6', 'sim48_fs8x4', 'sim96_fp8x6', 'sim192_fs8x6' }
+$sims = if ($Fase -eq 'lb1') { 'sim48_fl6', 'sim96_fn', 'sim192_fi6', 'sim192_fni6' } elseif ($Fase -eq 'lb1r') { 'sim48_fi3', 'sim48_fl5', 'sim96_fn', 'sim192_fi6' } else { 'sim48_fp8x6', 'sim48_fs8x6', 'sim48_fs8x4', 'sim96_fp8x6', 'sim192_fs8x6' }
 $cats = ($sims | ForEach-Object { "cat /dados/testes/$Fase`_hist/boot_A/$_/resultado.txt" }) -join "`n"
 $init = $init.Replace('@@CPS@@', $cps).Replace('@@FASE@@', $Fase).Replace('@@PKD@@', $pkd).Replace('@@CATS@@', $cats)
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
@@ -114,18 +114,27 @@ $bad = 0
 function Chk($pat, $nome) {
     if ($script:res -notmatch $pat) { Write-Host "  FALTA  $nome"; $script:bad++ } else { Write-Host "  OK     $nome" }
 }
-$nq = if ($Fase -eq 'lb1') { 5 } else { 4 }
+$nq = if ($Fase -eq 'lb1') { 5 } elseif ($Fase -eq 'lb1r') { 4 } else { 4 }
 Chk "a $Fase ja rodou" '2a rodada nao faz nada (fim_A.txt)'
 Chk "$Fase feita: 48, 96 e 192 kHz" 'boot unico termina com as 3 taxas x 2 passadas'
 Chk "degraus da cadeia: $nq passos de dados de $nq previstos" "degraus s1=1: 1 passo por celula ($nq de $nq)"
 # o QEMU nao tem audio: o autoconf le a taxa da saida ativa e cai em 48000; a taxa real (taxa_hz) so se ve no Pi. Aqui: os 4 CSVs
 # (48 p1/p2, 96 p1, 192 p2) foram gravados pelas chamadas do taxa.sh
 if ([regex]::Matches($res, 'tardios_chamada,pacote').Count -ge 4) { Write-Host '  OK     degraus.csv de 48/96/192 kHz gravados (4 de 4)' } else { Write-Host '  FALTA  degraus.csv de 48/96/192 kHz (menos de 4)'; $bad++ }
-Chk 'tardios_chamada,pacote,commit,semente,seg,passada,topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,custo_medio_us,blocos_tardios' 'cabecalho do degraus.csv com o registro (+ custo medio e blocos tardios)'
+Chk 'tardios_chamada,pacote,commit,semente,seg,passada,topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,saida_db,porta_ms,custo_medio_us,blocos_tardios' 'cabecalho do degraus.csv com o registro (+ ganho de medida, porta, custo medio e blocos tardios)'
 Chk 's1n1,chamada' 'so S1 no degraus.csv'
 if ($res -match '(?m)^[0-9]+,s2,') { Write-Host '  FALHA  apareceu S2 com s1=1'; $bad++ } else { Write-Host '  OK     sem S2' }
 if ($res -match 'FALHA sim[0-9]+_') { Write-Host '  FALHA  algum rig sim nao carregou'; $bad++ } else { Write-Host '  OK     sem FALHA sim (os pacotes da fase carregaram)' }
-if ($Fase -eq 'lb1') {
+if ($Fase -eq 'lb1r') {
+    Chk ',D0,.*,1,vazia,0,0,0,0,,,,,,,,,1,0,25,' 'D0 passada 1: cadeia vazia sem ganho, porta 25 ms'
+    Chk ',D0G,.*,2,vazia,0,0,0,0,,,,,,,,,1,18,25,' 'D0G passada 2: cadeia vazia com ganho de medida 18 dB, porta 25 ms'
+    Chk ',FI3,.*,serie,0,0,1,1,,,,,ir/ir\.nbi,\d+,[0-9a-f]{64},fluxo,1,0,25,' 'registro FI3 (so IR, porta 25 ms)'
+    Chk ',FNG,.*,serie,0,1,0,1,models/mesa\.nbn,.*,48000_q2,1,18,25,' 'registro FNG (FN com o ganho de medida de 18 dB: controle)'
+    Chk 'OK sim48_fi3' 'rig sim fi3 a 48 kHz carregou'
+    Chk 'OK sim48_fl5' 'rig sim fl5 carregou'
+    Chk 'OK sim192_fi6' 'rig sim fi6 a 192 kHz carregou'
+    if ($res -match '(?m)^OK sim48_f[ps]') { Write-Host '  FALHA  a lb1r rodou pacote da lb2'; $bad++ } else { Write-Host '  OK     lb1r so com celulas da fase 1' }
+} elseif ($Fase -eq 'lb1') {
     Chk ',1,vazia,0,0,0,0,' 'passada 1 no degraus.csv (D0)'
     Chk ',2,vazia,0,0,0,0,' 'passada 2 no degraus.csv (D0)'
     Chk ',FI6,.*,serie,0,0,1,1,,,,,ir/ir\.nbi,768024,[0-9a-f]{64},fluxo' 'registro FI6: so IR (192002 amostras) na taxa do fluxo'
@@ -141,7 +150,7 @@ if ($Fase -eq 'lb1') {
     Chk ',1,paralelo2,' 'passada 1 no degraus.csv (FP2X1)'
     Chk ',2,paralelo8,' 'passada 2 no degraus.csv (FP8X6)'
     $th = if ($Fase -eq 'lb3') { 2 } else { 1 }
-    Chk ",FP8X6,.*,paralelo8,7,8,8,48,models/mesa\.nbn,\d+,[0-9a-f]{64},1,ir/ir\.nbi,768024,[0-9a-f]{64},48000_q2,$th," "registro FP8X6 (paralelo8, 8 NAM, 8 IR, IR de 768024 B, 48000 q2, threads $th)"
+    Chk ",FP8X6,.*,paralelo8,7,8,8,48,models/mesa\.nbn,\d+,[0-9a-f]{64},1,ir/ir\.nbi,768024,[0-9a-f]{64},48000_q2,$th,0,25," "registro FP8X6 (paralelo8, 8 NAM, 8 IR, IR de 768024 B, 48000 q2, threads $th, sem ganho, porta 25 ms)"
     if ($Fase -eq 'lb3') {
         Chk 'INFO threads fp8x6: 2 threads \(fork-join, sem pipeline\): [1-9]\d* blocos' 'rig sim fp8x6: 2 threads em fork-join (blocos com nucleo contado)'
         if ($res -match 'INFO threads fs8x6') { Write-Host '  FALHA  serie com fork-join (nao divide serie)'; $bad++ } else { Write-Host '  OK     serie fs8x6 sem fork-join (controle)' }

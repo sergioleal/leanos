@@ -96,6 +96,50 @@ static TELA: AtomicUsize = AtomicUsize::new(2);
 /// `cadeia=vazia|ganho` (campanha de frequencia/bloco, docs/RIG.md 13.7): 0 = cadeia do pacote; 1 = S1 cadeia vazia (so a copia do bloco, sem ganho nem EQ);
 /// 2 = S2 ganho unitario (um unico estagio de ganho 1.0, sem EQ).
 static CADEIA: AtomicUsize = AtomicUsize::new(0);
+/// `porta_ms=N` (modo MALHA; lb1r 2026-12-09): a porta fica aberta N ms (em TEMPO, igual nas 3 taxas) depois do clique; 0 = 96 quadros
+/// (o de sempre: 2 ms a 48 kHz, 0,5 ms a 192 kHz). IR com pre-atraso (3.3: 2,4 ms) ou subida lenta (3.5) saia toda depois da porta
+/// fechar e o 2o retorno nunca vinha (lb1 #0228). Guardado em us.
+static PORTA_US: AtomicUsize = AtomicUsize::new(0);
+/// `saida_db=N` (modo MALHA; lb1r): ganho de MEDIDA depois da cadeia e do volume (nao e plugin; custo ~0; a integridade compara antes
+/// dele). Para a cadeia vazia: a malha fisica perde ~23 dB e o 2o retorno em 0 dB ficaria abaixo do limiar do kernel (-42,9 dBFS).
+static SAIDA_G: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0x3f80_0000); // 1.0f32
+
+/// Uma abertura da porta do modo MALHA (lb1r): SAIDA da cadeia (pico, quadro do pico, 1o quadro acima de -42,9 dBFS) e ENTRADA depois
+/// de >= 0,5 ms de silencio que se seguiu ao 1o retorno (a MESMA regra do detector do kernel): o 2o retorno visto pelo rig (maior pico
+/// na janela armada, 1o quadro acima de -42,9 dBFS e pico no 1 ms seguinte). Quadros contados da abertura; u32::MAX = nunca.
+/// Com `porta_ms`, a porta FECHA assim que o rig ve o 2o retorno chegar (+1 ms): sem realimentar a malha pelo resto da porta.
+#[derive(Clone, Copy)]
+struct Abert {
+    pk: f32,
+    q_pk: u32,
+    q_lim: u32,
+    q: u32,
+    in_max: f32,
+    in_cruza: u32,
+    in_pk: f32,
+    quieto: u32,
+    armado: bool,
+}
+
+impl Abert {
+    const NOVA: Abert = Abert { pk: 0.0, q_pk: u32::MAX, q_lim: u32::MAX, q: 0, in_max: 0.0, in_cruza: u32::MAX, in_pk: 0.0, quieto: 0, armado: false };
+}
+
+/// Teto do ganho de medida: -3,1 dBFS (0,70), abaixo do proprio clique do kernel (6 000 000 = -2,9 dBFS); satura, sem wrap.
+const SAIDA_TETO: f32 = 0.70;
+
+/// dBFS de uma amplitude (1.0 = 0 dBFS; acima de 1 = clip), sem libm.
+fn db_amp(x: f32) -> f32 {
+    ulib::audio::dbfs((x.clamp(0.0, 255.0) * 8_388_607.0) as u32)
+}
+
+/// Quadros de porta aberta no modo MALHA (`porta_ms`, senao 96).
+fn porta_q() -> usize {
+    match PORTA_US.load(Ordering::Relaxed) {
+        0 => 96,
+        us => ((us as u64 * hz() as u64) / 1_000_000).max(1) as usize,
+    }
+}
 /// `fila=N` (laboratorio, docs/RIG.md 13.7): profundidade da fila do modo tardio em pacotes (0 = padrao do kernel, 32; o kernel impoe lead + 2 como piso).
 static FILA: AtomicUsize = AtomicUsize::new(0);
 /// `dreno=0` (so para reproduzir o #0166): NAO descarta a captura acumulada antes do laco. Padrao 1: o rig comeca do "agora" (docs/RIG.md 13.10).
@@ -1061,6 +1105,10 @@ struct Rig {
     gate: bool,
     gate_open: usize,
     gate_cool: usize,
+    /// por abertura da porta (lb1r): pico da saida da cadeia (depois do ganho de medida), quadro do pico e 1o quadro acima de -42,9 dBFS
+    /// (contados da abertura; u32::MAX = nunca), quadros abertos
+    pk_abert: Vec<Abert>,
+    pk_cur: Option<Abert>,
     /// Clique de medida (48 quadros de 6 000 000) escrito na PROPRIA fila de saida do rig, de 200 em 200 ms: quadros que faltam e
     /// proximo instante (ms); depois da escrita do 1o bloco do clique avisa o motor do kernel (`audio_soak_ctl(14)`).
     click_left: usize,
@@ -1152,6 +1200,8 @@ impl Rig {
             gate: false,
             gate_open: 0,
             gate_cool: 0,
+            pk_abert: Vec::with_capacity(256),
+            pk_cur: None,
             click_left: 0,
             click_skip: 0,
             open_n: 0,
@@ -1627,7 +1677,13 @@ impl Rig {
                         self.gate_cool = 7201;
                     }
                 } else if pk > 0.0072 {
-                    self.gate_open = 96;
+                    self.gate_open = porta_q();
+                    if let Some(r) = self.pk_cur.take() {
+                        if self.pk_abert.len() < self.pk_abert.capacity() {
+                            self.pk_abert.push(r);
+                        }
+                    }
+                    self.pk_cur = Some(Abert::NOVA);
                     self.open_us = ticks() * 1_000_000 / self.f;
                     self.open_k0 = x[..n].iter().position(|v| v.abs() > 0.0072).unwrap_or(0);
                     self.open_n = n;
@@ -1644,6 +1700,12 @@ impl Rig {
             self.master.process(&mut self.o_new[..n]);
             // integridade: o bloco que saiu da fila (x, antes do ganho) e o que a cadeia devolveu (antes da porta, do mudo e do clique)
             self.ig.bloco(&x[..n], &self.o_new[..n]);
+            let g = f32::from_bits(SAIDA_G.load(Ordering::Relaxed));
+            if g != 1.0 {
+                for v in self.o_new[..n].iter_mut() {
+                    *v = (*v * g).clamp(-SAIDA_TETO, SAIDA_TETO);
+                }
+            }
             let t5 = ticks();
             self.xb = x;
             if self.open_us != 0 && self.after_us == 0 {
@@ -1657,6 +1719,41 @@ impl Rig {
             self.out_samples += n as u64;
             if self.mute || !gate_pass {
                 self.o_new[..n].fill(0.0);
+            } else if let Some(r) = self.pk_cur.as_mut() {
+                // saida da cadeia por abertura da porta (o que de fato sai para a malha) e a entrada armada (2o retorno)
+                let q_quieto = (24 * hz() / 48_000) as u32;
+                let q1ms = (hz() / 1000) as u32;
+                for k in 0..n {
+                    let a = self.o_new[k].abs();
+                    let q = r.q + k as u32;
+                    if a > r.pk {
+                        r.pk = a;
+                        r.q_pk = q;
+                    }
+                    if r.q_lim == u32::MAX && a > 0.0072 {
+                        r.q_lim = q;
+                    }
+                    let e = self.xb[k].abs();
+                    if !r.armado {
+                        r.quieto = if e > 0.0072 { 0 } else { r.quieto + 1 };
+                        r.armado = r.quieto >= q_quieto;
+                    } else {
+                        r.in_max = r.in_max.max(e);
+                        if r.in_cruza == u32::MAX && e > 0.0072 {
+                            r.in_cruza = q;
+                        }
+                        if r.in_cruza != u32::MAX && q < r.in_cruza + q1ms {
+                            r.in_pk = r.in_pk.max(e);
+                        }
+                    }
+                }
+                r.q += n as u32;
+                // porta longa: fecha 1 ms depois de o 2o retorno chegar (o kernel ja o detectou nas mesmas amostras); a cadeia nao
+                // realimenta a malha pelo resto dos 25 ms
+                if PORTA_US.load(Ordering::Relaxed) != 0 && r.in_cruza != u32::MAX && r.q >= r.in_cruza + q1ms && self.gate_open > 0 {
+                    self.gate_open = 0;
+                    self.gate_cool = 7201;
+                }
             }
             for k in 0..n {
                 let v = to_i24(self.o_new[k]);
@@ -4175,6 +4272,8 @@ fn varre_lead(rig: &mut Rig, extra: &[String], modo: &str, res: &mut Res, out_di
         rig.after_us = 0;
         rig.gate_open = 0;
         rig.gate_cool = 0;
+        rig.pk_abert.clear();
+        rig.pk_cur = None;
         rig.click_left = 0;
         rig.click_next_ms = 0;
         if ac {
@@ -4354,6 +4453,35 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
 {}
 ", pares.replace(';', "
 ")).as_bytes());
+            if rig.gate {
+                if let Some(r) = rig.pk_cur.take() {
+                    rig.pk_abert.push(r);
+                }
+                let f = hz() as f64;
+                let qus = |q: u32| if q == u32::MAX { String::from("N/A") } else { format!("{:.0}", q as f64 * 1e6 / f) };
+                let mut t = format!("# lead {lat} us{tag} passo {passo_k}: saida da cadeia por abertura da porta (porta {} quadros = {:.2} ms; ganho de medida {:.1} dB)
+# saida_pico_dbfs,saida_pico_us,saida_acima_limiar_us,aberta_us,ret2_max_dbfs,ret2_cruza_us,ret2_pico_dbfs (us contados da abertura;
+# saida = depois do ganho de medida e do teto de -3,1 dBFS; ret2 = ENTRADA depois de 1,2 ms da abertura: maior pico, 1a amostra
+# > -42,9 dBFS e pico no 1 ms seguinte; N/A = nunca)
+", porta_q(), porta_q() as f64 * 1e3 / f, db_amp(f32::from_bits(SAIDA_G.load(Ordering::Relaxed))));
+                for r in &rig.pk_abert {
+                    t.push_str(&format!("{:.1},{},{},{},{:.1},{},{}\n", db_amp(r.pk), qus(r.q_pk), qus(r.q_lim), qus(r.q), db_amp(r.in_max), qus(r.in_cruza),
+                        if r.in_cruza == u32::MAX { String::from("N/A") } else { format!("{:.1}", db_amp(r.in_pk)) }));
+                }
+                let _ = grava(&join(out_dir, &format!("picos_{passo_k:03}.txt")), t.as_bytes());
+                let ord = |mut v: Vec<f32>| {
+                    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
+                    v
+                };
+                let pk = ord(rig.pk_abert.iter().map(|r| db_amp(r.pk)).collect());
+                let r2 = ord(rig.pk_abert.iter().map(|r| db_amp(r.in_max)).collect());
+                let nunca = rig.pk_abert.iter().filter(|r| r.q_lim == u32::MAX).count();
+                let sem2 = rig.pk_abert.iter().filter(|r| r.in_cruza == u32::MAX).count();
+                if !pk.is_empty() {
+                    res.info("varre_pico", &format!("lead {lat} us{tag} passo {passo_k}: por abertura da porta ({} aberturas, porta {:.2} ms, ganho de medida {:.1} dB, teto -3,1 dBFS): saida da cadeia pico min {:.1} p50 {:.1} max {:.1} dBFS (sem amostra acima de -42,9 dBFS: {nunca}); 2o retorno na entrada pico min {:.1} p50 {:.1} max {:.1} dBFS (sem passar de -42,9 dBFS: {sem2})",
+                        pk.len(), porta_q() as f64 * 1e3 / f, db_amp(f32::from_bits(SAIDA_G.load(Ordering::Relaxed))), pk[0], pk[pk.len() / 2], pk[pk.len() - 1], r2[0], r2[r2.len() / 2], r2[r2.len() - 1]));
+                }
+            }
         }
         let mut orc = None;
         if traco {
@@ -6569,6 +6697,16 @@ fn main() {
             FILA.store(v.parse().unwrap_or(0).min(32), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("bloco=") {
             BLOCO.store(match v { "var" => 1, "ab" => 2, _ => 0 }, Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("porta_ms=") {
+            PORTA_US.store((v.parse::<f64>().unwrap_or(0.0).clamp(0.0, 100.0) * 1000.0) as usize, Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("saida_db=") {
+            // dB inteiros, sem libm: 10^(1/20) por dB
+            let d = v.parse::<i32>().unwrap_or(0).clamp(-40, 40);
+            let mut g = 1.0f32;
+            for _ in 0..d.unsigned_abs() {
+                g = if d > 0 { g * 1.122_018_5 } else { g / 1.122_018_5 };
+            }
+            SAIDA_G.store(g.to_bits(), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("cadeia=") {
             CADEIA.store(match v { "vazia" => 1, "ganho" => 2, _ => 0 }, Ordering::Relaxed);
             VAR_PACOTE.store(v == "pacote", Ordering::Relaxed);
