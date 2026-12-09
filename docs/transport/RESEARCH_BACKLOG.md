@@ -103,3 +103,17 @@ Sempre: cadeia vazia no começo; instrumentação específica e simples; nada de
 ## 5. O que fica sem prova mesmo depois de tudo isso
 
 A ordem **física** das transações e o instante **real** de busca dos dados continuam inferidos: sem analisador USB, só se prova por consistência de várias medidas de software (R1+R2). O que está dentro do aparelho (ADC/DAC/FIFO, patamar) só se mede pelo round trip inteiro.
+
+## 5. Roteiro ordenado de testes (etapa 2, preparado em 2026-12-09; NADA roda antes do fim da bateria do Player)
+
+Regras: só 48/96/192 kHz; cadeia vazia → carga artificial → cadeia real; cartão e `sd-stage` só da gestora; cada teste abaixo traz pergunta, hipótese, critério de encerramento, tempo, QEMU e commit. Estado honesto: **só T1 e T2 estão prontos**; R1, R3 e R5 ainda não têm código (dependem do resultado de T1/T2).
+
+| # | Teste | Pergunta | Hipótese (sustenta / refutaria) | Encerra quando | Tempo | QEMU | Mudança de código |
+|---|---|---|---|---|---|---|---|
+| T1 | **R4** log das capacidades do xHC (rodar junto com qualquer boot, não é plano) | O xHC do RP1 tem CFC? IST real? | H-cap: lê-se IST=1 mf e HCCPARAMS1 sem CFC / valores diferentes | valores arquivados na colheita (`usb::log`, linha `xHCI caps:`) | 0 (1 linha no boot) | build ok + teste de testes ok (a linha só aparece com xHC; QEMU não tem) | `src/drivers/xhci.rs`: 1 linha de log, só leitura. **Precisa de OK do usuário (via gestora) antes do cartão** |
+| T2 | **R2** plano `transport_r2` (`sdcard/files/testes/transport_r2/`): varredura de fase de escrita φ ∈ {0,20,40,60,80,100,110,118,122,124,0} µs × 192/96/48 kHz × 2 aberturas, 1 min por ponto, cadeia vazia, guarda 0 | Até que µs depois do MFINDEX o clique ainda sai no OUT seguinte? | H8: φ\* > fase do IN / refutaria: φ\* = janela atual (~123 µs) | tabela φ × p50 por abertura e taxa; φ\* com resolução 2–10 µs e repetível entre aberturas; ponto φ=0 do fim igual ao do início | ≈ 85 min (72 passos; limite do plano 21600 s) | build ok; roteiro não roda no QEMU (sem Quantum); sintaxe usa só helpers já existentes | `audio_soak.rs` + `syscall.rs` (op 23) + `rig.rs`: parâmetro `fase=` desligado por padrão (0 = comportamento antigo). Variante isolada por parâmetro; pedir OK do usuário se for permanecer no pacote final |
+| T3 | **R1** fase absoluta dos eventos IN/OUT/feedback | A que µs do início do mf chega cada evento? | Ho1 vs Ho3 | distribuição da fase por taxa | a definir | **não preparado** | depende de T2 |
+| T4 | R3a–d e R5 (partida, ordem, Average TRB Length, SIA/Frame ID) | ver §2 | ver §2 | ver §2 | a definir | **não preparado** | só após T2/T3 (parada (b): se φ\* = janela atual, R3 cai) |
+| T5 | carga artificial (C2 do LCPC) na janela ampliada, depois cadeia real | quanto de DSP cabe | ver `ORCAMENTO_TEMPORAL_DSP.md` | só se T2 mostrar Δ > 0 | a definir | **não preparado** | — |
+
+O plano `transport_r2` NÃO está em `sdcard/files/testes/lista.txt`; a gestora o inclui ao liberar. O que o usuário observa no Pi: tela só `n/72 descrição` e `RESULTADO` final; detalhes em `<pasta>/t<Hz>/<abertura>_f<φ>/soak.txt` (linha `fase_us= fase_real_min/med/max`, para conferir a fase efetivamente obtida) e a linha `# FASE (R2)` no resumo.

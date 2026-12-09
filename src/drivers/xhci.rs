@@ -924,6 +924,16 @@ impl Xhci {
             r32(base + 0x08) & 7,
             if r32(base + 0x08) & 8 != 0 { "quadros" } else { "microquadros" }
         ));
+        // R4 (docs/transport): capacidades brutas, so leitura (1 linha por init, fora do caminho do audio).
+        super::usb::log(format!(
+            "xHCI caps: HCSPARAMS1={:#x} 2={:#x} 3={:#x} HCCPARAMS1={:#x} 2={:#x} PAGESIZE={:#x}",
+            r32(base + 0x04),
+            r32(base + 0x08),
+            r32(base + 0x0C),
+            r32(base + 0x10),
+            r32(base + 0x1C),
+            r32(op + 0x08)
+        ));
         Ok(x)
     }
 
