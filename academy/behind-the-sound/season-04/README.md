@@ -30,6 +30,6 @@ Nove artigos v0.1, nove fichas, nove diagramas e 25 entradas bibliográficas, co
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 
-Fichas e relatórios são operacionais. A Temporada 5 permanece futura, sem página vazia para BTS-041. Não foram executados experimentos ou modificações no sistema operacional.
+Fichas e relatórios são operacionais. A [Temporada 5](../season-05/README.md) continua com [Como funciona um plugin de áudio?](../season-05/BTS-041/article.md). Não foram executados experimentos ou modificações no sistema operacional.
 
 [Temporada 0](../season-00/README.md) · [Temporada 1](../season-01/README.md) · [Temporada 2](../season-02/README.md) · [Temporada 3](../season-03/README.md) · [Catálogo](../../CATALOG.md).

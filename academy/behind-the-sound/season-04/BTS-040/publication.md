@@ -46,3 +46,4 @@ A compatibilidade usa o conversor existente em memória, com destinos das cinco 
 | --- | --- | --- |
 | 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, diagrama e revisão autoral e técnica. Publicação direta autorizada; deploy ainda sem registro. |
 | 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-040/ (primeira publicação; integração da Temporada 4 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |
+| continuidade | 2026-12-09 | Pedido do usuário (“faça a temp 5”): a passagem final deixa de dizer que BTS-041 está planejado e passa a ligar à BTS-041 e ao índice da Temporada 5. Só o último parágrafo mudou; versão inalterada. |

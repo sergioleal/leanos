@@ -17,12 +17,12 @@
 | Atualização | 2026-12-09 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Texto revisto, pronto para publicação direta. |
+| Estado editorial | v0.1 revista; publicada em produção. |
 | Autorização de produção | Pedido “faca a temp 5”, em 2026-12-09. |
 | Publicação | Direta, sem prévia, aprovação intermediária ou nova confirmação. |
-| Última versão publicada registrada | Nenhuma para este ID. |
+| Última versão publicada registrada | 0.1, em 2026-12-09, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-5/bts-054/ |
-| URL e data de publicação efetiva | Sem registro; preencher após deploy verificado. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-054/ — 2026-12-09 (v0.1). |
 
 ## Resumo
 
@@ -45,3 +45,4 @@ A verificação usa o conversor existente em memória, com mapa de destinos das 
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, diagrama, revisão autoral e técnica e ficha. Publicação direta autorizada; deploy sem registro. |
+| 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-054/ (primeira publicação; integração da Temporada 5 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |

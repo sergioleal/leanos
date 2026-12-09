@@ -54,7 +54,7 @@ Não basta encontrar uma média menor e atribuí-la ao sistema inteiro. O maior 
 
 [Anterior: por que a memória importa?](../BTS-039/article.md) · [Rever processamento em tempo real](../BTS-034/article.md) · [Temporada 4](../README.md)
 
-A Temporada 5 começará com “Como funciona um plugin de áudio?”. BTS-041 ainda está planejado, sem página nesta entrega.
+A [Temporada 5](../../season-05/README.md) começa com [Como funciona um plugin de áudio?](../../season-05/BTS-041/article.md).
 
 ## Referências
 

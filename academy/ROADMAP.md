@@ -196,3 +196,13 @@ Catorze artigos completos v0.1, catorze fichas, catorze diagramas e 39 entradas 
 Durante esta redação, 7c39914 integrou a Temporada 4 ao site e registrou suas publicações nas fichas. Essa integração, inclusive a continuidade de BTS-031, foi preservada. O ponto de comparação dos 52 corpos e fichas anteriores é 7c39914; a base inicial desta etapa continua sendo d40d59d. O estado do catálogo foi sincronizado com os históricos efetivos dessas fichas, sem inventar novas datas.
 
 O handoff pede acrescentar season-05 e atualizar a continuidade de BTS-040 junto com as novas rotas. A Academy não alterou website/ nem executou deploy. Publicação direta permanece autorizada, sem prévia ou confirmação. Manter arquivos e branch locais, com commit e push após as verificações.
+
+## Autorização da Temporada 6 — 2026-12-09
+
+Pedido direto do usuário: “faca a temp 6”. Autoriza os dez artigos BTS-055 a BTS-064, pesquisa documental, revisão de métodos e de escrita, diagramas, fichas e pacote para publicação direta. Os títulos e as abordagens experimentais do plano permanecem preservados. Produzir explicações completas de método e interpretação, usando resultados externos somente com condições rastreáveis; não inventar medições para completar o catálogo.
+
+Base inicial: cd73e0f, branch codex/academy-revisao-didatica, limpa no início. Alterar somente academy/, em Markdown. Preservar os 66 artigos e fichas anteriores, o plano e os 76 IDs, títulos e abordagens. Não instalar ferramentas, alterar o OS, iniciar bancadas, executar cargas ou usar resultados paralelos sem método pertinente e documentação. Produção audiovisual e novos escopos além do catálogo continuam sujeitos a autorização própria. Publicação direta permanece autorizada sem prévia ou nova confirmação.
+
+## Publicação da Temporada 5 (2026-12-09)
+
+Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-5/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-041 a BTS-054 v0.1** (rotas /temporada-5/bts-041/ a bts-054/). Verificados no ar: 200 em cada URL, texto, catorze diagramas, referências, âncoras, índice e navegação entre as seis temporadas. A continuidade de BTS-040 (v0.1) e do índice da Temporada 4 passou a ligar à Temporada 5. Temporada 6 sem página. Versões e datas: `season-05/PUBLICATION.md` e `website/academy-publicacoes.json`.

@@ -103,3 +103,25 @@ Acrescentar season-05 ao gerador, índices e registro de publicação. Atualizar
 Publicar o texto integral, os diagramas, aprofundamentos e referências. Não transformar as explicações em resumos ou listas de definições. Fichas, comentários e documentos operacionais não entram no corpo público.
 
 Após publicar diretamente, verificar as catorze páginas, índice, navegação, referências e âncoras no endereço público. Só então registrar URLs efetivas, versões e data nas fichas, manifesto, catálogo, roadmap e registro do site. Manter arquivos e branch locais; concluir com commit e push, sem merge automático.
+
+## Publicação no site (2026-12-09)
+
+Publicação direta, autorizada permanentemente pelo usuário. Conferido no endereço público (200 em cada URL): HTML idêntico ao gerado, catorze diagramas, referências, âncoras e navegação entre as seis temporadas; sem fichas, comentários ou links .md; sem página da Temporada 6.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-041 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-041/ |
+| BTS-042 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-042/ |
+| BTS-043 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-043/ |
+| BTS-044 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-044/ |
+| BTS-045 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-045/ |
+| BTS-046 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-046/ |
+| BTS-047 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-047/ |
+| BTS-048 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-048/ |
+| BTS-049 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-049/ |
+| BTS-050 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-050/ |
+| BTS-051 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-051/ |
+| BTS-052 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-052/ |
+| BTS-053 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-053/ |
+| BTS-054 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-054/ |
+| Índice da temporada | n/a | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-5/ |
