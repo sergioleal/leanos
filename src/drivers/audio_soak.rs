@@ -50,13 +50,18 @@ pub fn set_warmup(n: u32) {
 pub fn set_continuous(on: bool) {
     CONT.store(on as u32, Relaxed);
 }
-const LAGS: usize = 256;
+/// Atrasos testados pela correlacao do modo continuo: `LAGS` quadros a partir de `off` (1,5 ms; ver `tick_cont`), isto e, de 1,5 ms ate
+/// 1,5 ms + LAGS/taxa (48 kHz: ate 17,5 ms; 96 kHz: ate 9,5 ms; 192 kHz: ate 5,5 ms). Antes: 256 quadros desde 0 (5,3/2,7/1,3 ms), curto demais
+/// para o modo conforme (lead + ~1,6 ms) a 96/192 kHz (colheita #0237 do R2b). Custo: LAGS multiplicacoes por quadro recebido (so no modo continuo).
+const LAGS: usize = 768;
+const SGN: usize = 2048; // anel da saida conhecida (potencia de 2 > off + LAGS)
 const CONT_AMP: i32 = 4_000_000;
 
 /// Estado do modo continuo: so a thread de audio mexe (escritor unico), por isso fica fora do `SoakEngine` (que mora na pilha).
 struct ContState {
     acc: [i64; LAGS],
-    sg: [i8; 512],
+    sg: [i8; SGN],
+    off: usize,
     rng: u32,
     idx: u64,
     win_n: u32,
@@ -65,7 +70,7 @@ struct ContState {
 }
 struct ContCell(core::cell::UnsafeCell<ContState>);
 unsafe impl Sync for ContCell {}
-static CONT_ST: ContCell = ContCell(core::cell::UnsafeCell::new(ContState { acc: [0; LAGS], sg: [0; 512], rng: 0x1234_5678, idx: 0, win_n: 0, peak: 0, active: false }));
+static CONT_ST: ContCell = ContCell(core::cell::UnsafeCell::new(ContState { acc: [0; LAGS], sg: [0; SGN], off: 12, rng: 0x1234_5678, idx: 0, win_n: 0, peak: 0, active: false }));
 /// Niveis (contagens de 24 bits no canal 0): pico do clique que VOLTOU (min/max), pico mais alto visto num clique PERDIDO e pico do
 /// ruido de fundo (captura entre cliques, sem clique). Janela e total; a margem sobre o limiar sai daqui.
 static WIN_PKMIN: AtomicU32 = AtomicU32::new(u32::MAX);
@@ -627,7 +632,8 @@ impl SoakEngine {
         if !c.active {
             while ua::cap_read(&mut rd) > 0 {}
             c.acc = [0; LAGS];
-            c.sg = [0; 512];
+            c.sg = [0; SGN];
+            c.off = (ua::RATE.load(Relaxed).max(8000) as usize * 3 / 2000).max(1);
             c.idx = 0;
             c.win_n = 0;
             c.peak = 0;
@@ -643,9 +649,9 @@ impl SoakEngine {
             let cv = rd[2 * k] as i64;
             c.peak = c.peak.max(rd[2 * k].abs());
             let o = c.idx;
-            for lag in 1..LAGS {
-                let s = c.sg[(o.wrapping_sub(lag as u64) & 511) as usize] as i64;
-                c.acc[lag] += s * cv;
+            for i in 0..LAGS {
+                let s = c.sg[(o.wrapping_sub((c.off + i) as u64) & (SGN as u64 - 1)) as usize] as i64;
+                c.acc[i] += s * cv;
             }
             // proximo quadro de saida: xorshift32, 1 bit
             let mut x = c.rng;
@@ -654,7 +660,7 @@ impl SoakEngine {
             x ^= x << 5;
             c.rng = x;
             let s: i8 = if x & 0x8000_0000 != 0 { 1 } else { -1 };
-            c.sg[(o & 511) as usize] = s;
+            c.sg[(o & (SGN as u64 - 1)) as usize] = s;
             out[2 * k] = s as i32 * CONT_AMP;
             out[2 * k + 1] = s as i32 * CONT_AMP;
             c.idx += 1;
@@ -664,21 +670,21 @@ impl SoakEngine {
         let rate = ua::RATE.load(Relaxed).max(8000);
         if c.win_n >= rate / 10 {
             // pico da correlacao e confianca (pico contra a media do |resto|)
-            let (mut p, mut y0) = (1usize, i64::MIN);
-            for lag in 1..LAGS {
-                if c.acc[lag] > y0 {
-                    y0 = c.acc[lag];
-                    p = lag;
+            let (mut p, mut y0) = (0usize, i64::MIN);
+            for i in 0..LAGS {
+                if c.acc[i] > y0 {
+                    y0 = c.acc[i];
+                    p = i;
                 }
             }
             let mut sum = 0i64;
-            for lag in 1..LAGS {
-                if lag + 8 < p || lag > p + 8 {
-                    sum += c.acc[lag].abs();
+            for i in 0..LAGS {
+                if i + 8 < p || i > p + 8 {
+                    sum += c.acc[i].abs();
                 }
             }
             let mean = sum / (LAGS as i64 - 18).max(1);
-            let ok = y0 > 8 * mean.max(1) && p >= 2 && p + 1 < LAGS;
+            let ok = y0 > 8 * mean.max(1) && p >= 1 && p + 1 < LAGS;
             let seq = SEQ.load(Relaxed);
             self.cur = seq as usize % REC;
             RECS[self.cur].seq.store(seq, Relaxed);
@@ -689,7 +695,7 @@ impl SoakEngine {
                 let (ym, yp) = (c.acc[p - 1], c.acc[p + 1]);
                 let den = ym - 2 * y0 + yp; // < 0 num pico
                 // interpolacao parabolica: deslocamento do pico em milesimos de quadro = 500 * (yp - ym) / (-den)
-                let pos = p as i64 * 1000 + (500 * (yp - ym) / (-den).max(1)).clamp(-500, 500);
+                let pos = (c.off + p) as i64 * 1000 + (500 * (yp - ym) / (-den).max(1)).clamp(-500, 500);
                 let us = (pos * 1000 / rate as i64).max(0) as u32;
                 self.finish(true, us);
             } else {

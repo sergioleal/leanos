@@ -1,4 +1,4 @@
-# Transport lote C2: R2a (menor lead conforme) a 96 kHz, aberturas a e b; ~11,5 min cada, ~23 min; limites >= 4x.
+# Transport lote C2: R2a (menor lead conforme) a 96 kHz, aberturas a e b; ~7 min cada, ~14 min; limites >= 4x.
 semente limite=60
-transport_r2a_96_a limite=2800
-transport_r2a_96_b limite=2800
+transport_r2a_96_a limite=1800
+transport_r2a_96_b limite=1800
