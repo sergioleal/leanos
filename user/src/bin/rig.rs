@@ -2344,6 +2344,137 @@ fn inline_run(out: &str, extra: &[String]) {
     println!("{}", text.trim_end());
 }
 
+// ---- R1b: sentinela do IN (docs/transport/RELATORIO_JANELA_IN_OUT.md) -------------------------------------------------------------
+
+/// `rig sentinela <pasta> [janelas=10]`: liga a sentinela do IN no kernel (so leitura; drivers/transport_exp.rs), deixa ~2,1 s por janela
+/// (16384 registros = ~2 s de pacotes) e mede, por pacote de captura: a FASE (us desde a ultima mudanca de MFINDEX vista) em que o 1o word e o
+/// word do 4o quadro deixam de ser o padrao (= o dado apareceu na RAM), a fase do EVENTO (T1) e a diferenca evento - dado. Nada e escrito no
+/// audio; o fluxo normal segue. Grava `<pasta>/sentinela.txt` (RESUMO + registros em CSV) e `resultado.txt`.
+fn sentinela_run(out: &str, extra: &[String]) {
+    let janelas = extra.iter().find_map(|a| a.strip_prefix("janelas=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(10).clamp(1, 60);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let mut ib = vec![0u8; 4096];
+    let info = ulib::audio_info(&mut ib).to_string();
+    let mut csv = String::from("# mf,dmf_dado,dmf_meio,fase_dado_us,fase_meio_us,fase_evento_us,evento_menos_dado_us,quadros\n");
+    let (mut fd, mut fm, mut fe, mut de, mut dm): (Vec<u32>, Vec<u32>, Vec<u32>, Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut total, mut sem_dado, mut sem_meio, mut dmf_dist) = (0usize, 0usize, 0usize, [0usize; 4]);
+    let mut freq = 0u64;
+    if info.contains("nenhuma interface") {
+        res.info("sentinela", "sem aparelho de audio USB ativo: nada medido");
+    } else {
+        if let Some(l) = info.lines().find(|l| l.contains("saida ativa")) {
+            res.info("fluxo", l.trim());
+        }
+        let mut buf = vec![0u8; 256 * 1024];
+        for _ in 0..janelas {
+            ulib::audio_soak_ctl(23, 1);
+            ulib::sleep(2100);
+            ulib::audio_soak_ctl(23, 0);
+            let mut tb = vec![0u8; 256];
+            let t = ulib::audio_soak_text(25, &mut tb).to_string();
+            let kv = |k: &str| -> u64 { t.split_whitespace().find_map(|w| w.strip_prefix(k)).and_then(|v| v.parse().ok()).unwrap_or(0) };
+            freq = kv("freq=").max(1);
+            let n = kv("n=") as usize;
+            let tick_mf = (freq / 8000).max(1);
+            let to_tenth_us = |ticks: u64| ((ticks * 10_000_000) / freq) as u32; // decimos de us
+            let mut de_i = 0usize;
+            while de_i < n {
+                let got = ulib::audio_sent_bytes(&mut buf, de_i);
+                if got < 32 {
+                    break;
+                }
+                for r in buf[..got].chunks_exact(32) {
+                    let w = |i: usize| u64::from_le_bytes(r[i * 8..i * 8 + 8].try_into().unwrap());
+                    let (e1, e2, e3) = (w(1), w(2), w(3));
+                    let mf = (e1 & 0x3FFF) as u32;
+                    let dmf_d = ((e1 >> 14) & 3) as usize;
+                    let dmf_m = ((e1 >> 16) & 3) as usize;
+                    let (ok_d, ok_m) = ((e1 >> 18) & 1 != 0, (e1 >> 19) & 1 != 0);
+                    let quadros = (e1 >> 20) & 0xFF;
+                    let (ph_d, ph_m, ph_e) = (e2 & 0xFFFF_FFFF, e2 >> 32, e3);
+                    total += 1;
+                    if !ok_d {
+                        sem_dado += 1;
+                    }
+                    if !ok_m {
+                        sem_meio += 1;
+                    }
+                    if ok_d {
+                        dmf_dist[dmf_d.min(3)] += 1;
+                        let ev_dado = (ph_e + dmf_d as u64 * tick_mf).saturating_sub(ph_d);
+                        fd.push(to_tenth_us(ph_d));
+                        de.push(to_tenth_us(ev_dado));
+                        if csv.len() < 300_000 {
+                            csv.push_str(&format!(
+                                "{mf},{dmf_d},{},{:.1},{:.1},{:.1},{:.1},{quadros}\n",
+                                if ok_m { dmf_m as i64 } else { -1 },
+                                to_tenth_us(ph_d) as f64 / 10.0,
+                                if ok_m { to_tenth_us(ph_m) as f64 / 10.0 } else { -1.0 },
+                                to_tenth_us(ph_e) as f64 / 10.0,
+                                to_tenth_us(ev_dado) as f64 / 10.0
+                            ));
+                        }
+                    }
+                    if ok_m {
+                        fm.push(to_tenth_us(ph_m));
+                        dm.push(to_tenth_us((ph_e + dmf_m as u64 * tick_mf).saturating_sub(ph_m)));
+                    }
+                    fe.push(to_tenth_us(ph_e));
+                }
+                de_i += got / 32;
+            }
+        }
+        for v in [&mut fd, &mut fm, &mut fe, &mut de, &mut dm] {
+            v.sort_unstable();
+        }
+        let st = |nome: &str, v: &[u32]| {
+            if v.is_empty() {
+                format!("{nome} N/A")
+            } else {
+                format!(
+                    "{nome} min {:.1} p1 {:.1} p50 {:.1} p99 {:.1} max {:.1} us",
+                    v[0] as f64 / 10.0,
+                    pct_exato(v, 0.01) as f64 / 10.0,
+                    pct_exato(v, 0.5) as f64 / 10.0,
+                    pct_exato(v, 0.99) as f64 / 10.0,
+                    v[v.len() - 1] as f64 / 10.0
+                )
+            }
+        };
+        let linha = format!(
+            "RESUMO sentinela: pacotes {total} (dado visto {}, meio visto {}; sem dado {sem_dado}, sem meio {sem_meio}); dmf do dado 0/1/2/3+: {}/{}/{}/{}; {}; {}; {}; {}; {}",
+            total - sem_dado,
+            total - sem_meio,
+            dmf_dist[0],
+            dmf_dist[1],
+            dmf_dist[2],
+            dmf_dist[3],
+            st("fase_dado", &fd),
+            st("fase_meio", &fm),
+            st("fase_evento", &fe),
+            st("evento_menos_dado", &de),
+            st("evento_menos_meio", &dm)
+        );
+        println!("{linha}");
+        res.info("sentinela", &linha);
+        res.info("sentinela_clock", &format!("contador {freq} Hz; fase = ticks desde a ultima mudanca de MFINDEX vista pelo laco (resolucao ~ periodo do laco)"));
+        res.check("sentinela_n", total >= 5_000, &format!("poucos pacotes medidos ({total})"));
+        res.check("sentinela_dado_visto", total > 0 && sem_dado * 10 <= total, &format!("dado nao visto em {sem_dado} de {total} pacotes (laco lento ou padrao ausente)"));
+        let _ = grava(&join(out, "sentinela.txt"), format!("{linha}\n{csv}").as_bytes());
+    }
+    let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
+    let mut text = format!("RESULTADO sentinela {verdict} {}/{}\n", res.pass, res.total);
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
+}
+
 // ---- troca de taxa no kernel NORMAL (`rig taxa`) e diagnostico do fluxo (`rig diag`), docs/RIG.md 13.11 ----------------
 
 /// Grava um arquivo de resultado de qualquer tamanho: ate 60 KiB numa chamada so (o kernel recusa acima disso, syscall FS op 9);
@@ -5515,7 +5646,13 @@ fn soak(out: &str, extra: &[String]) {
     println!("rig soak: {mins} min, lead 125 us (tardio), 3 processos de carga, medida dentro da thread de audio (core 3)");
     // `tick=on`: mantem o tick ligado no core de audio (experimento: separa o efeito de desligar o tick)
     let keep_tick = extra.iter().any(|a| a == "tick=on");
-    let arg = 125 | ulib::audio::LATE_FLAG | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 };
+    // `conforme=<lead_us>` (docs/transport R2a/R2b): SEM modo tardio: cada TD OUT entra no anel JA COM os dados (posse respeitada; nada e
+    // escrito depois da entrega) e o lead de submissao e o valor pedido (minimo 1000 us = 8 pacotes). Sem o parametro: o soak de sempre.
+    let conforme: Option<u32> = extra.iter().find_map(|a| a.strip_prefix("conforme=")).and_then(|v| v.parse().ok());
+    let arg = match conforme {
+        Some(us) => us.clamp(1000, 58_000) | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 },
+        None => 125 | ulib::audio::LATE_FLAG | if keep_tick { ulib::audio::KEEP_TICK_FLAG } else { 0 },
+    };
     // PADRAO: o clique so e escrito logo depois de o MFINDEX do xHCI mudar (inicio de um microquadro): sem o jitter de fase da escrita
     // (docs/AUDIO.md §22). `alinhar=off` volta a medida SEM alinhamento (referencia).
     let alinhar = !extra.iter().any(|a| a == "alinhar=off");
@@ -6607,6 +6744,7 @@ fn main() {
     let mut selftest_mode = false;
     let mut lead_mode = false;
     let mut inline_mode = false;
+    let mut sentinela_mode = false;
     let mut n46_mode = false;
     let mut taxa_mode = false;
     let mut diag_mode = false;
@@ -6689,6 +6827,8 @@ fn main() {
             diag_mode = true; // `rig diag <pasta> [secs=2]`: linha DIAG do fluxo
         } else if t == "n46" {
             n46_mode = true; // `rig n46 <saida> <pacote> board= cond= obs= secs= ...`: blocos longos x condicao (lab NUCLEO46)
+        } else if t == "sentinela" {
+            sentinela_mode = true; // `rig sentinela <pasta> [janelas=10]`: fase do dado IN na RAM (R1b, docs/transport)
         } else if t == "inline" {
             inline_mode = true; // `rig inline <pasta> [secs=5] [leads=...]`: cadeia vazia na thread de audio (docs/RIG.md 13.9)
         } else if t == "lead" {
@@ -6810,6 +6950,11 @@ fn main() {
     if n46_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/n46"));
         n46_run(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if sentinela_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        sentinela_run(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inline_mode {

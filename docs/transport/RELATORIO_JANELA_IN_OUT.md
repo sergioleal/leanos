@@ -5,6 +5,8 @@ Classes de evidência: **[código]** arquivo:linha lido; **[spec]** texto do PDF
 **[inferido]**; **[hipótese]**; **[ausente]** procurado e não encontrado nas seções lidas.
 Frase-guia do usuário: "até agora demonstramos que utilizamos o próximo ônibus; ainda não demonstramos que somos obrigados a utilizá-lo".
 
+> **Nota de numeração (2026-12-09):** as linhas de `xhci.rs` citadas abaixo são do commit anterior ao rebase sobre `pacote-nam`; na branch `claude/transport-exp` as funções estão ≈ +23 linhas depois (`queue_out` 520, `feed` 564, `fill_late` 615, `on_cap` 732). Os testes autorizados estão em `RESEARCH_BACKLOG.md` §7.
+
 ## A. Pergunta prioritária (gestora 12:25): existe mecanismo SEGURO para entregar os DADOS do OUT depois do descritor?
 
 ### A.1 Resposta direta

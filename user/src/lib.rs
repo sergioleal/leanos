@@ -466,6 +466,12 @@ pub fn audio_traco_bytes(buf: &mut [u8], de: usize) -> usize {
     if r == ERR { 0 } else { r as usize }
 }
 
+/// Sentinela do IN (docs/transport R1b): copia os registros brutos (32 bytes cada) a partir do registro `de`.
+pub fn audio_sent_bytes(buf: &mut [u8], de: usize) -> usize {
+    let r = syscall4(sys::AUDIO_SOAK, 24, buf.as_mut_ptr() as u64, buf.len() as u64, de as u64);
+    if r == ERR { 0 } else { r as usize }
+}
+
 pub fn audio_latency(lead_us: u32) {
     syscall(sys::AUDIO_LAT, lead_us as u64, 0);
 }

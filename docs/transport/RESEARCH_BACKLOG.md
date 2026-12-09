@@ -121,3 +121,28 @@ O plano `transport_r2` NÃO está em `sdcard/files/testes/lista.txt`; a gestora 
 ## 6. Atualização da etapa 3 (2026-12-09): T2 suspenso, novos R1b e R2a
 
 Por `RELATORIO_JANELA_IN_OUT.md`: o T2/R2 (`fase=`) escreve em TD já entregue ao xHC e **fica suspenso** (não rodar). Substituídos por **R1b** (sentinela do IN, só leitura), **R2a** (antecedência mínima efetiva com TDs completos) e **R2b** (identificação de versão). Ordem recomendada: R4 → R1b → R2a → R2b → R3. Nada executa sem autorização do usuário; nenhum código novo foi escrito nesta etapa.
+
+## 7. Testes autorizados (usuário, 2026-12-09 12:20): R4 → R1b → R2a → R2b (R3 só com analisador, fora)
+
+Branch `claude/transport-exp` (base: `pacote-nam` b90984e, do Player; nada do Player foi alterado). Regras cumpridas: escalonador e afinidade intocados; todo código novo é **opt-in** (parâmetro `conforme=`, sentinela ligada só por `rig sentinela`); comportamento padrão intacto; sem bufferização; **nada escrito em TD já entregue** (R2a/R2b usam o modo "atual" conforme: dados no TD antes de `push`); só 48/96/192 kHz; o antigo T2 (`fase=`) **foi removido** desta branch (escrevia em TD entregue). Nada rodou no Pi; sd-stage e cartão são da gestora, depois da bateria do Player.
+
+| # | Sessão(ões) | Pergunta | Variável | Constantes | Instrumentação | Sustenta / refuta | Benefício | Encerra | Duração esperada / limite | Mudança de código |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T1 | `transport_r4` | IST bruto e CFC do xHC do RP1? | nenhuma | boot | linha `xHCI caps:` no klog (`xhci.rs` `Xhci::new`) | sustenta: 2 linhas (xhci0/xhci1); refuta: ausente | decide se SIA=0 + Frame ID (R3b) é possível | valores arquivados | ~10 s / 60 s | 1 `log` de leitura no init |
+| T2 | `transport_r1b` | fase do dado IN na RAM e antecedência sobre o evento? | taxa (192/96/48), abertura (2) | Quantum usb0 p2, sem carga, sem clique, sem escrita | `drivers/transport_exp.rs` + `rig sentinela` (padrão no buffer **antes** da entrega do TD de captura; leitura em laço no core 3) | sustenta: `evento_menos_dado` p50 > 5 µs estável; refuta: p99 ≤ 1 µs | até Δ µs por bloco sem mexer no xHC | 6 linhas RESUMO (3 taxas × 2 aberturas) | ~5 min / 1200 s | `transport_exp.rs` (novo), 3 hooks em `xhci.rs`, ops 23–25 em `syscall.rs`, `rig sentinela`, `ulib::audio_sent_bytes` |
+| T3 | `transport_r2a_192`, `_96`, `_48` | menor antecedência **conforme** do OUT (IST efetivo) | lead 3000/2500/2250/2125/2000/1750/1500/1000 µs (24…8 pacotes), 2 aberturas | TDs entregues já com dados; cadeia vazia; 3 spins; escrita alinhada | soak do kernel (n, perdidos, p50/p99/p99,9/max, erros, underruns, gap, fb) | sustenta: ponto com perdidos 0, erros 0, underruns 0, p50 estável < 2000 µs; refuta: nenhum lead < 3000 µs passa, ou piso troca de lado entre aberturas | define o piso sem violar posse | tabela lead × métricas × abertura × taxa | 19 min por taxa (57 min) / 4600 s por sessão | `rig soak conforme=<µs>` (sem o parâmetro: soak idêntico ao de hoje) |
+| T4 | `transport_r2b_192`, `_96`, `_48` | o dado que sai é o entregue (sem perda/troca) perto do piso? | lead conforme 3000/2250/2000/1500/1000 µs | idem T3, 1 abertura, modo contínuo (PRBS conhecido; correlação por janelas de 100 ms) | soak contínuo | sustenta: perdidos 0 e p99−p50 ≤ 125 µs onde T3 passou; refuta: janelas sem correlação ou saltos de 125 µs onde T3 passou | confirma o piso conforme antes de qualquer proposta | 5 linhas por taxa | 7 min por taxa (21 min) / 1800 s | o mesmo `conforme=` |
+
+### Funil de 4 perguntas (por teste)
+1. **Afeta o caminho IO → cadeia → IO?** T1/T2: o instante em que o DSP pode começar e o que o xHC declara; T3/T4: a menor latência de submissão **conforme**. 2. **É controlável por projeto?** sim (driver; Frame ID/SIA/ordem de campainhas só entram depois de T1). 3. **Benefício medido?** T2: Δ evento−dado; T3: piso (µs); T4: integridade. 4. **Custo?** código opt-in; laço do core 3 mais lento só durante T2; nenhum no padrão.
+
+### Checagem célula a célula (o plano produz cada métrica prevista?) — estado: **por leitura de código e build; QEMU não tem Quantum**
+| Métrica prevista | Onde sai | Conferido |
+|---|---|---|
+| T1: HCSPARAMS1/2/3, HCCPARAMS1/2, PAGESIZE × 2 controladores | `tinfo caps` + `ckeq caps_linhas 2` (grep -c HCSPARAMS1=) | código ok; requer o Pi |
+| T2: pacotes, dado visto, dmf, fase_dado/meio/evento, evento−dado, evento−meio (min/p1/p50/p99/max) × 3 taxas × 2 aberturas | linha `RESUMO sentinela:` (`sentinela.txt`) via `tinfo sent_<hz>_a1/a2`; CSV por pacote (até ~300 KB) | código ok; requer o Pi |
+| T3: n, perdidos, p50, p99, p99,9, max, erros, underruns, gap, fb × 8 leads × 2 aberturas × 3 taxas | `# RESUMO GLOBAL:` de cada `soak.txt` via `tinfo r2a_<hz>_<ab>_<lead>`; `ck` exige a linha | código ok; requer o Pi |
+| T4: janelas (n), sem correlação (perdidos), p50/p99/max do atraso × 5 leads × 3 taxas | idem em modo contínuo, `tinfo r2b_<hz>_<lead>` | código ok; requer o Pi |
+| contagem de passos (`#passos`) | T1 1; T2 12; T3 18 por taxa; T4 6 por taxa | conferida na escrita dos planos |
+
+Limites: o soak imprime também as próprias verificações (`soak_mediana_menor_2ms`, `soak_jitter_baixo`…) pensadas para o modo tardio de 125 µs; em leads conformes de 1–3 ms o veredito `RESULTADO` do soak pode ficar PARCIAL **sem que isso seja falha do experimento**; o que vale é a linha `RESUMO GLOBAL`. QEMU: build ok e `qemu-testes-test.ps1` ok (1 rodada com a flutuação conhecida "2ª execução do sh", na repetição passou); os planos não executam no QEMU (sem Quantum), só no Pi.

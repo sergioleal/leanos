@@ -19,6 +19,7 @@ pub mod usb;
 pub mod audio_soak;
 pub mod usb_audio;
 pub mod traco;
+pub mod transport_exp;
 pub mod usb_hid;
 pub mod usb_midi;
 pub mod xhci;

@@ -340,6 +340,10 @@ struct CapStream {
 impl CapStream {
     fn queue(&mut self) {
         let idx = (self.pushed % (AUDIO_CAP_RING as u64 - 1)) as usize;
+        if super::transport_exp::on() {
+            // R1b (docs/transport): padrao no buffer ANTES de entrega-lo ao xHC (ainda e nosso)
+            super::transport_exp::arm(self.buf + idx * self.slot_len, super::transport_exp::mid_off(self.channels), idx);
+        }
         self.ring.push(Trb {
             param: self.buf_bus + (idx * self.slot_len) as u64,
             status: self.mps as u32 | (AUDIO_IR << 22),
@@ -408,6 +412,9 @@ impl AudioStream {
     fn service(&mut self) -> bool {
         self.lead_max = usb_audio::lead_packets() as u64;
         let mut did = false;
+        if super::transport_exp::on() {
+            self.sent_poll();
+        }
         while let Some(ev) = self.ev.pop() {
             did = true;
             self.on_event(&ev);
@@ -421,6 +428,22 @@ impl AudioStream {
             self.publish();
         }
         did
+    }
+
+    /// R1b (docs/transport): le o 1o word e o word medio do proximo pacote de captura esperado (so leitura).
+    fn sent_poll(&self) {
+        use super::transport_exp as te;
+        let (Some(c), Some(idx)) = (self.cap.as_ref(), te::next_idx()) else {
+            // primeira volta depois de ligar: so acompanha o MFINDEX
+            te::poll(timer::counter(), usb_audio::mfindex(), 0, te::SENT, te::SENT);
+            return;
+        };
+        let now = timer::counter();
+        let mf = usb_audio::mfindex();
+        let base = c.buf + idx * c.slot_len;
+        let w0 = unsafe { read_volatile(base as *const u32) };
+        let wm = unsafe { read_volatile((base + te::mid_off(c.channels)) as *const u32) };
+        te::poll(now, mf, idx, w0, wm);
     }
 
     /// Estado de um endpoint no contexto de saida do xHC (bits 2:0 do 1o dword do contexto do endpoint; 0xF = sem endpoint).
@@ -716,6 +739,9 @@ impl AudioStream {
         usb_audio::st_once(4, usb_audio::ST_MF_CAP_EV1, usb_audio::mfindex());
         if pos < AUDIO_CAP_RING as u64 - 1 && matches!(cc, CC_SUCCESS | CC_SHORT_PACKET) {
             let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
+            if super::transport_exp::on() {
+                super::transport_exp::event(pos as usize, timer::counter(), usb_audio::mfindex(), (got / (4 * c.channels.max(1))) as u32, AUDIO_CAP_RING - 1);
+            }
             usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
             usb_audio::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
             usb_audio::CAP_LAST_LEN.store(got as u32, Relaxed);

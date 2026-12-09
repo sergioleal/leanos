@@ -242,6 +242,21 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let t = crate::drivers::traco::texto();
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }
+            // transporte (docs/transport, R1b): 23 liga (1) ou desliga (0) a sentinela do IN; 24 copia os registros (buf, tamanho, a partir
+            // do registro a[3]); 25 estado (texto)
+            23 => {
+                crate::drivers::transport_exp::set(a[1] != 0);
+                f.x[0] = 0;
+            }
+            24 => {
+                let mut tmp = alloc::vec![0u8; a[2].min(4 << 20) / 32 * 32];
+                let k = crate::drivers::transport_exp::copia(&mut tmp, a[3]);
+                f.x[0] = copy_out(f, &tmp[..k], a[1], a[2]);
+            }
+            25 => {
+                let t = crate::drivers::transport_exp::texto();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             9 => {
                 crate::drivers::usb_audio::RESET_EV.store(a[1] == 2 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 2 = leve + anel de eventos 1 do zero
                 crate::drivers::usb_audio::KICK_EP.store(a[1] == 3 || a[1] == 4, core::sync::atomic::Ordering::Relaxed); // arg 3/4 = endpoints em Running (campainha vazia) antes do start
