@@ -199,3 +199,11 @@ aberto direto em 2000 us trava com eventos OUT = 0.
 
 **Pacote `transport_e`** (`rig soak ... reabrir=1`, opt-in so no rig; sem mudar driver): d3000, d2000, d1500, d1000 (abertos direto), v2125 e v2000 (queda ao vivo).
 Conserto candidato (so hipotese, depois do resultado): IOC no ultimo TD enfileirado quando o target e menor que o IOC antigo, ou IOC por TD.
+
+## 7.7 Decisao do usuario (20:25): a pergunta pratica e QUANTOS pacotes bastam
+
+Os 16 pacotes da queda ao vivo (7.6) ficam no backlog, sem mais teste agora (planos `transport_e` e `transport_f` commitados, NAO a montar). A faixa
+pratica e o `transport_g`: aberto DIRETO no lead (`rig soak ... reabrir=1`, contorna a queda ao vivo) com 18 (controle), 14, 12, 10, 9 e 8 pacotes
+(2250..1000 us), 48 kHz, cadeia vazia. Criterio: menor lead com perdidos=0, erros=0, underruns=0 e as checagens `saida_` OK; repetir em outro boot.
+Leitura de codigo do travamento (so hipotese): `queue_out` IOC 32/2/1 (xhci.rs:546-553), `feed` empurra so com pushed-done < target (591-595), `done` so anda
+em evento OUT (689-700), erros/underruns so contam dentro de `on_event` (678-687). Dados #0240: 3000 us toca, 2250 us toca, 2000 us trava (eventos OUT +0).

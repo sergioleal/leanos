@@ -1,0 +1,3 @@
+# Transport lote G: faixa pratica do lead conforme aberto direto (18 controle, 14, 12, 10, 9, 8 pacotes); ~10 min; limite >= 4x.
+semente limite=60
+transport_g limite=2800
