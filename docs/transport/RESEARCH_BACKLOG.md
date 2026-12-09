@@ -164,3 +164,8 @@ Total ≈ 1 h 40 min em 13 pacotes. Cada pacote tem a checagem de métrica da ta
 - Cada pasta `sdcard/files/testes/transport_*` tem `apps.txt` (`rig`, `klog`); sem ele o sd-stage não compila o `rig` e o R1b/R2 não teriam o app no cartão.
 - Planos: `sdcard/planos/transport_a.txt` (semente + R4 + R1b 192/96/48, ~10 min), `transport_b.txt` (R2b 192/96/48, ~21 min), `transport_c1/c2/c3.txt` (R2a, uma taxa por lote, aberturas a e b, ~23 min cada).
 - Checagem acrescentada: **a pasta do teste declara os apps que ele usa (`apps.txt`) e o sd-stage lista esses apps no cartão.** Conferido com `Get-TestApps` (scripts/programs.ps1): `transport_a|b|c1|c2|c3` → autoconf, klog, rig, testes, update (rig e klog presentes).
+
+### 7.3 Colheita #0235 (lote A, 2026-12-09) e correção do R1b
+- **R4 (dado):** nos dois xHCI HCSPARAMS1=0x3000440, 2=0x140000f1, 3=0x7ff000a, HCCPARAMS1=0x240fe6d, 2=0x2f, PAGESIZE=0x1; log do kernel "IST 1 microquadros".
+- **R1b_192/96/48 (dado):** 163840 pacotes por abertura, dado visto em ~1,2%, dmf 0/1 = ~1970/~49, fase_dado 0,0, evento−dado p50 3,0 µs; `gap_audio` do rig lista gaps de ~10000 µs a cada 10 ms durante a medida.
+- **Causa provável do R1b (H-A, forte):** o `rig sentinela` não ligou o modo de baixa latência; a thread de audio acorda a cada ~10 ms (`ksleep(5)`) e trata ~80 eventos de uma vez, então o laço de leitura quase nunca roda entre dado e evento (intervalo 80 mf entre registros). **Correção:** `rig sentinela` chama `audio_latency(3000)` (conforme, sem modo tardio) antes das janelas e `audio_latency(0)` depois. Rótulos com `$2_a1` do sh liam variável vazia: trocados por `r1b:$2:a1` (e `r2a:`).

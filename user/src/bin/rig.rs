@@ -2369,6 +2369,10 @@ fn sentinela_run(out: &str, extra: &[String]) {
             res.info("fluxo", l.trim());
         }
         let mut buf = vec![0u8; 256 * 1024];
+        // A thread de audio so gira em laco ocupado (core 3) no modo de BAIXA LATENCIA; no normal acorda a cada ~10 ms e trata 80 eventos de uma vez
+        // (a 1a colheita, #0235, mediu isso: 98,8% dos pacotes sem dado visto). Lead 3 ms conforme (sem modo tardio, nada escrito em TD entregue).
+        ulib::audio_latency(3000);
+        ulib::sleep(300);
         for _ in 0..janelas {
             ulib::audio_soak_ctl(23, 1);
             ulib::sleep(2100);
@@ -2427,6 +2431,7 @@ fn sentinela_run(out: &str, extra: &[String]) {
                 de_i += got / 32;
             }
         }
+        ulib::audio_latency(0);
         for v in [&mut fd, &mut fm, &mut fe, &mut de, &mut dm] {
             v.sort_unstable();
         }
