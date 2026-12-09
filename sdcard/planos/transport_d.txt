@@ -1,0 +1,3 @@
+# Transport lote D: H1/H2 do travamento da fila OUT (lead 2000 us reaberto, controles 3000 e 2250), 48 kHz; ~6 min; limite >= 4x.
+semente limite=60
+transport_d limite=1800

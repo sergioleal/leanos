@@ -1,4 +1,4 @@
-# Transport lote B2: R2b (dado conforme, PRBS) a 96 e 192 kHz com o LAGS novo (audio_soak.rs: ate 9,5/5,5 ms); 5 leads x 1 min, ~7 min cada, ~14 min; limites >= 4x.
+# Transport lote B2: R2b (dado conforme, PRBS) a 96 e 192 kHz com o LAGS novo (audio_soak.rs: ate 9,5/5,5 ms); 6 leads x 1 min, ~11 min cada; limites >= 4x.
 semente limite=60
-transport_r2b_96 limite=1800
-transport_r2b_192 limite=1800
+transport_r2b_96 limite=2800
+transport_r2b_192 limite=2800

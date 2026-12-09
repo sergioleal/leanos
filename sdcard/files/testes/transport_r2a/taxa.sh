@@ -1,7 +1,3 @@
-# taxa.sh PASTA HZ ABERTURA: UMA abertura do fluxo (rig taxa reinicia) e os 5 leads conformes (1 min cada). ABERTURA = a ou b (rotulo; a abertura b e outro pacote/boot).
+# taxa.sh PASTA HZ ABERTURA: 6 leads conformes (1 min cada), cada um DEPOIS de reabrir o fluxo (rig taxa): so assim a queda do lead nao e uma transicao ao vivo (transport_d, H1).
 mkdir $1/t$2
-mkdir $1/t$2/$3
-tstep "$2 Hz $3: troca de taxa"
-rig taxa $1/t$2/$3 hz=$2
-ckeq taxa:$2:$3 0 "$(grep -c FALHA $1/t$2/$3/resultado.txt)"
-for L in 3000 2500 2250 2125 2000 do source /testes/transport_r2a/ponto.sh $1 $2 $3 $L
+for L in 3000 2250 2125 2000 1750 1500 do source /testes/transport_r2a/ponto.sh $1 $2 $3 $L

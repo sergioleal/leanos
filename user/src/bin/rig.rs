@@ -5812,6 +5812,17 @@ fn soak(out: &str, extra: &[String]) {
     let mut xb = vec![0u8; 1024];
     let ext = ulib::audio_soak_text(5, &mut xb).to_string(); // extremos globais: P99,9, maior latencia e o minuto, cliques > 3 ms
     let info_fim = ulib::audio_info(&mut ib).to_string();
+    if conforme.is_some() {
+        // transport_d (docs/transport): a saida OUT esta fluindo? Em #0237 os leads <= 2000 us deixaram "quadros tocados" e "de silencio" PARADOS e
+        // nenhum evento de OUT chegou (so IN e feedback). Eventos de OUT = eventos - pacotes de entrada (IOC em todo pacote IN) - leituras de feedback.
+        let g = |t: &str, k: &str| -> f64 { t.lines().find_map(|l| num_apos(l, k)).unwrap_or(0.0) };
+        let d = |k: &str| g(&info_fim, k) - g(&info1, k);
+        let (tocados, silencio) = (d("quadros tocados "), d("de silencio "));
+        let out_ev = d("eventos ") - d("entrada: ") - d("feedback: ");
+        res.info("saida_fluxo", &format!("no soak: quadros tocados +{tocados:.0}, de silencio +{silencio:.0}, eventos de OUT +{out_ev:.0} (eventos - entrada - feedback)"));
+        res.check("saida_tocados_cresceu", tocados + silencio > 0.0, &format!("quadros tocados +{tocados:.0} e de silencio +{silencio:.0}: a fila OUT nao foi alimentada (queue_out parado)"));
+        res.check("saida_eventos_out", out_ev > 0.0, &format!("eventos de OUT +{out_ev:.0}: o xHC nao concluiu nenhum TD de saida"));
+    }
     ulib::audio_soak_ctl(1, 0);
     ulib::audio_latency(0);
     for p in pids {
