@@ -17,13 +17,13 @@
 | Atualização | 2026-12-09 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Texto revisto, pronto para publicação direta. |
+| Estado editorial | v0.1 revista; publicada em produção. |
 | Estado das evidências | Método e interpretação; cálculos ilustrativos e, em BTS-056, relato externo com limites. Nenhuma medição própria executada. |
 | Autorização de produção | Pedido “faca a temp 6”, em 2026-12-09. |
 | Publicação | Direta, sem prévia, aprovação intermediária ou nova confirmação. |
-| Última versão publicada registrada | Nenhuma para este ID. |
+| Última versão publicada registrada | 0.1, em 2026-12-09, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-6/bts-057/ |
-| URL e data de publicação efetiva | Sem registro; preencher após deploy verificado. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-6/bts-057/ — 2026-12-09 (v0.1). |
 
 ## Resumo
 
@@ -46,3 +46,4 @@ A compatibilidade é conferida com conversor e parser reais, em memória, com ma
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, método, diagrama e revisão autoral e técnica. Publicação direta autorizada; deploy sem registro. Nenhuma campanha experimental foi executada. |
+| 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-6/bts-057/ (primeira publicação; integração da Temporada 6 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |

@@ -55,7 +55,7 @@ Da mesma forma, declarar zero amostras de latência adicional não torna instant
 
 [Anterior: cadeias seriais e paralelas](../BTS-053/article.md) · [Rever o funcionamento de um plugin](../BTS-041/article.md) · [Temporada 5](../README.md)
 
-A Temporada 6 começará com “Como testar uma interface de áudio?”.
+A [Temporada 6](../../season-06/README.md) começa com [Como testar uma interface de áudio?](../../season-06/BTS-055/article.md).
 
 ## Referências
 

@@ -106,16 +106,16 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-055 | [Como testar uma interface de áudio?](behind-the-sound/season-06/BTS-055/article.md) | Metodologia e condições reproduzíveis. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-056 | [USB realmente tem mais latência que Thunderbolt?](behind-the-sound/season-06/BTS-056/article.md) | Comparações controladas, próprias ou publicadas. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-057 | [192 kHz é sempre pior para o processamento?](behind-the-sound/season-06/BTS-057/article.md) | Medições em diferentes frequências. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-058 | [Quanto custa executar um plugin?](behind-the-sound/season-06/BTS-058/article.md) | Medições em microssegundos. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-059 | [Quanto processamento cabe em 125 µs?](behind-the-sound/season-06/BTS-059/article.md) | Rampa de carga. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-060 | [Quanto custa uma cadeia completa?](behind-the-sound/season-06/BTS-060/article.md) | Adição incremental de plugins. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-061 | [Oito amplificadores virtuais simultâneos](behind-the-sound/season-06/BTS-061/article.md) | Escalabilidade multicadeia. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-062 | [Como medir estabilidade em áudio digital?](behind-the-sound/season-06/BTS-062/article.md) | Testes prolongados e violações de prazo. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-063 | [Quanto custa o sistema operacional?](behind-the-sound/season-06/BTS-063/article.md) | DSP versus sobrecusto estrutural. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
-| BTS-064 | [Construindo um sistema de áudio de latência mínima](behind-the-sound/season-06/BTS-064/article.md) | Consolidação dos experimentos. | **Revisado v0.1**, pronto para publicação direta; método, sem medição própria. Deploy sem registro. |
+| BTS-055 | [Como testar uma interface de áudio?](behind-the-sound/season-06/BTS-055/article.md) | Metodologia e condições reproduzíveis. | **Publicado v0.1** em 2026-12-09. |
+| BTS-056 | [USB realmente tem mais latência que Thunderbolt?](behind-the-sound/season-06/BTS-056/article.md) | Comparações controladas, próprias ou publicadas. | **Publicado v0.1** em 2026-12-09. |
+| BTS-057 | [192 kHz é sempre pior para o processamento?](behind-the-sound/season-06/BTS-057/article.md) | Medições em diferentes frequências. | **Publicado v0.1** em 2026-12-09. |
+| BTS-058 | [Quanto custa executar um plugin?](behind-the-sound/season-06/BTS-058/article.md) | Medições em microssegundos. | **Publicado v0.1** em 2026-12-09. |
+| BTS-059 | [Quanto processamento cabe em 125 µs?](behind-the-sound/season-06/BTS-059/article.md) | Rampa de carga. | **Publicado v0.1** em 2026-12-09. |
+| BTS-060 | [Quanto custa uma cadeia completa?](behind-the-sound/season-06/BTS-060/article.md) | Adição incremental de plugins. | **Publicado v0.1** em 2026-12-09. |
+| BTS-061 | [Oito amplificadores virtuais simultâneos](behind-the-sound/season-06/BTS-061/article.md) | Escalabilidade multicadeia. | **Publicado v0.1** em 2026-12-09. |
+| BTS-062 | [Como medir estabilidade em áudio digital?](behind-the-sound/season-06/BTS-062/article.md) | Testes prolongados e violações de prazo. | **Publicado v0.1** em 2026-12-09. |
+| BTS-063 | [Quanto custa o sistema operacional?](behind-the-sound/season-06/BTS-063/article.md) | DSP versus sobrecusto estrutural. | **Publicado v0.1** em 2026-12-09. |
+| BTS-064 | [Construindo um sistema de áudio de latência mínima](behind-the-sound/season-06/BTS-064/article.md) | Consolidação dos experimentos. | **Publicado v0.1** em 2026-12-09. |
 
 Ao mudar o estado de um artigo, atualizar esta tabela e seus metadados. Usar link local no título somente quando o artigo existir; registrar URL e data de publicação quando disponíveis.
 

@@ -47,3 +47,4 @@ A verificação usa o conversor existente em memória, com mapa de destinos das 
 | 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, diagrama, revisão autoral e técnica e ficha. Publicação direta autorizada; deploy sem registro. |
 | 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-5/bts-054/ (primeira publicação; integração da Temporada 5 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |
 | continuidade | 2026-12-09 | Pedido do usuário: removida do parágrafo final a menção ao código do próximo artigo e a frase sobre página inexistente. Versão inalterada (0.1). |
+| continuidade | 2026-12-09 | Pedido do usuário (“publique a temporada 6”): o parágrafo final passa a ligar à Temporada 6 e ao primeiro artigo dela, pelo título. Versão inalterada. |

@@ -40,6 +40,6 @@ Catorze artigos v0.1, catorze fichas, catorze diagramas e 39 entradas bibliográ
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 
-Fichas e relatórios são operacionais. A Temporada 6 permanece planejada; não criar páginas vazias. Não houve captura, treino, medição ou teste comparativo de plugins.
+Fichas e relatórios são operacionais. A [Temporada 6](../season-06/README.md) continua com [Como testar uma interface de áudio?](../season-06/BTS-055/article.md). Não houve captura, treino, medição ou teste comparativo de plugins.
 
 [Temporada 0](../season-00/README.md) · [Temporada 1](../season-01/README.md) · [Temporada 2](../season-02/README.md) · [Temporada 3](../season-03/README.md) · [Temporada 4](../season-04/README.md) · [Catálogo](../../CATALOG.md).
