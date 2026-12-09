@@ -61,12 +61,25 @@ function head(L, from, { title, desc, path, ptOnly }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — inscenity</title>
-<meta property="og:site_name" content="inscenity">
+<meta property="og:site_name" content="Inscenity">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${ORIGIN}/${full(L, path)}">
+<meta property="og:image" content="${ORIGIN}/img/og-brasa-${L.code}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${ORIGIN}/img/og-brasa-${L.code}.png">
+<meta name="theme-color" content="#16171a">
 <meta name="description" content="${esc(desc)}">
 ${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}${ptOnly ? `<link rel="canonical" href="${alt('pt')}">` : `<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
 <link rel="alternate" hreflang="en" href="${alt('en')}">
 <link rel="alternate" hreflang="x-default" href="${alt('pt')}">`}
 <link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
+<link rel="icon" href="${r('/favicon.ico')}" sizes="48x48">
+<link rel="apple-touch-icon" href="${r('/img/apple-touch-icon.png')}">
+<link rel="manifest" href="${r('/site.webmanifest')}">
 <link rel="preload" href="${r('/fonts/barlow-latin-500-normal.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${r('/style.css')}?v=${V}">
 </head>`;
@@ -88,7 +101,7 @@ if(!p&&((navigator.language||'').toLowerCase().indexOf(o)===0)){h.style.display=
 <body>
 ${ENV === 'dev' ? `<div class="devbar">${L.ui.devbar}</div>` : ''}${hint}
 <a class="skip" href="#conteudo">${L.ui.skip}</a><header class="nav"><div class="wrap nav-in">
-  <a class="logo" href="${r('')}"><span class="dot"></span>inscenity</a>
+  <a class="logo" href="${r('')}"><img src="${rel(from, '/img/inscenity-horizontal.svg')}" alt="Inscenity" width="136" height="21"></a>
   <nav>${nav}</nav>
 </div></header>
 <main id="conteudo" class="wrap page" tabindex="-1">
@@ -431,6 +444,8 @@ for (const [L, path, html] of pages) {
 }
 copyFileSync(join(SRC, 'style.css'), join(OUT, 'style.css'));
 copyFileSync(join(SRC, 'favicon.svg'), join(OUT, 'favicon.svg'));
+copyFileSync(join(SRC, 'favicon.ico'), join(OUT, 'favicon.ico'));
+copyFileSync(join(SRC, 'site.webmanifest'), join(OUT, 'site.webmanifest'));
 mkdirSync(join(OUT, 'img'), { recursive: true });
 for (const n of readdirSync(join(SRC, 'img'))) copyFileSync(join(SRC, 'img', n), join(OUT, 'img', n));
 mkdirSync(join(OUT, 'fonts'), { recursive: true });

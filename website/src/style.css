@@ -7,7 +7,7 @@
 /* LeanOS: estrutura comum. As cores e as fontes vêm de theme-a.css ou theme-b.css. */
 :root{
   --bg:#0a0a0b;--bg2:#141416;--text:#f4f4f1;--mute:#b4b4ae;--line:#3a3a3e;
-  --accent:#ff5a00;--on-accent:#0a0a0b;--ok:#2bd96b;--warn:#ffc400;--info:#4da3ff;
+  --accent:#f0682a;--on-accent:#0a0a0b;--ok:#2bd96b;--warn:#ffc400;--info:#4da3ff;
   --head:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
   --body:"Barlow",system-ui,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
@@ -36,7 +36,7 @@ p{margin:0 0 16px}
 .nav-in{display:flex;align-items:center;justify-content:space-between;min-height:68px;gap:16px}
 .logo{font:800 34px/1 var(--head);text-transform:uppercase;color:var(--text);display:flex;align-items:center;gap:10px;letter-spacing:.02em}
 .logo:hover{text-decoration:none}
-.dot{width:20px;height:20px;background:var(--accent)}
+.logo img{display:block;height:28px;width:auto}
 .nav nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .nav nav a{font:800 17px/1 var(--head);text-transform:uppercase;letter-spacing:.08em;color:var(--text);padding:10px 12px;border-bottom:4px solid transparent}
 .nav nav a:hover{text-decoration:none;border-bottom-color:var(--accent)}
@@ -140,7 +140,7 @@ footer{margin-top:80px;border-top:var(--bw) solid var(--text);padding:30px 0;col
 /* Direção A: AÇO E LARANJA. Preto, laranja de segurança, fonte condensada pesada. */
 :root{
   --bg:#0a0a0b;--bg2:#161618;--text:#f6f6f2;--mute:#b9b9b2;--line:#3d3d42;
-  --accent:#ff5a00;--on-accent:#0a0a0b;
+  --accent:#f0682a;--on-accent:#0a0a0b;
   --head:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
   --body:"Barlow",system-ui,"Segoe UI",sans-serif;
 }
@@ -423,7 +423,7 @@ details.exp h3{margin:22px 0 8px}
 /* ===== Tema calmo (2026-12-08): menos contraste, tipografia menor, menos peso visual ===== */
 :root{
   --bg:#16171a;--bg2:#1d1e22;--s1:#1d1e22;--s2:#25262b;--hair:#2e3036;--line:#2e3036;
-  --text:#d9d9d3;--mute:#a4a49e;--accent:#ff5a00;--on-accent:#14110e;--bw:1px;
+  --text:#d9d9d3;--mute:#a4a49e;--accent:#f0682a;--on-accent:#14110e;--bw:1px;
 }
 body{font:500 17px/1.65 var(--body);color:var(--text);background:var(--bg)}
 :focus-visible{outline:2px solid var(--warn);outline-offset:2px}
@@ -447,7 +447,7 @@ a{font-weight:500}
 a:hover{text-decoration-thickness:1px}
 /* barra de cima */
 .nav-in{min-height:56px}
-.logo{font-size:25px}.dot{width:14px;height:14px}
+.logo{font-size:25px}.logo img{display:block;height:21px;width:auto}
 .nav nav a{font-size:14px;letter-spacing:.07em;padding:8px 10px}
 .btn{padding:11px 20px;font-size:16px;letter-spacing:.05em;border-radius:10px}
 .btn.small{padding:7px 12px;font-size:14px}
