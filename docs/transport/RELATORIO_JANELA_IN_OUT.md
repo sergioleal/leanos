@@ -230,3 +230,88 @@ Aguardar instrumentação externa é a saída **só** para a ordem física (R3);
 - USB 2.0 (cap. 5 e 11): **não lido**; a ordem de periódicos no mf é política do host controller (não verificada).
 - Mensagens de lista do kernel Linux (discussão da janela de Frame ID) conferem o texto do 4.11.2.5; são fontes secundárias.
 - Código: `src/drivers/xhci.rs`, `usb.rs`, `traco.rs`, `usb_audio.rs`, `audio_soak.rs`, `src/syscall.rs`.
+
+## 12. Complemento (gestora, 2026-12-09 11:50): o ciclo IN → DSP → OUT dentro de um microquadro
+
+Objetivo do usuário: o "ônibus de saída" (OUT) esperar o "passageiro" (bloco processado) **dentro do mesmo mf**, eliminando 125 µs sem bufferização nem perda de capacidade. Ainda **não demonstrado** que o xHC do RP1 permita (§3, §4).
+
+### 12.1 Carga de DSP (lb1 #0228, 48 kHz, passada 1, 1 boot: **provisório**)
+
+| Cadeia (célula lb1) | DSP p99,9 (µs) | Folga nominal 125 − p99,9 (µs) | DSP máximo (µs) | Observação |
+|---|---|---|---|---|
+| NAM Full (2.1) | 29,2 | 95,8 | não informado | — |
+| NAM + IR curta + LOPS (5.1/5.5) | 30,5 | 94,5 | não informado | — |
+| NAM + IR longa + LOPS (5.6) | 56,2 | 68,8 | **126,8** (48 kHz) | acima de 125 µs; **a folga por p99,9 não é folga de pior caso** |
+
+Um bloco de 126,8 µs **não cabe sequer na arquitetura atual** (limite medido de ≈ 123 µs, §0): hoje esses blocos custam +125 µs; no desenho "mesmo mf" a janela é **menor**, portanto os blocos extremos falhariam mais cedo. O desenho exige tratar o pior caso (tarefa para a cadeia, fora do transporte) **ou** aceitar o fallback "OUT no mf seguinte" para o bloco atrasado, **sem** escrever em TD entregue.
+
+### 12.2 Arquitetura atual (OUT no mf seguinte), 48 kHz, S2 + modo tardio
+
+Legenda: **[M]** medido; **[I]** inferido/estimado; **[?]** desconhecido hoje.
+
+```
+ mf k                                              mf k+1
+ |<------------------ 125 µs ------------------->|<------------------ 125 µs ----->
+ t=0                                              t=125                      t=250
+ |  IN k   |                                      | OUT k+? na rede |
+ | ~3,4 µs |                                      |                 |
+ | [I]     |
+      T1 (evento IN visto)  [M]  fase ≈ +x µs do mf
+        \__ tratamento do driver  4–7 µs [M] (T1→T8: leitura, cap_push, app, escrita do PCM)
+              \__ DSP 30 (p99,9) / 56 (p99,9) µs [M, lb1 provisória]; máx 126,8 [M]
+                    \__ dados OUT escritos no TD (T8) [M]
+                          \_ limite de busca do xHC do OUT do mf k+1: ≈ T1(k+1) − 2 µs  [M] (teto 123 µs)
+                                                |--- leitura DMA do OUT (≈ aqui, antes do T1 do mf k+1) [?] ---|
+                                                | OUT sai no mf k+1 (transação) [?], evento T10 ≈ T1(k+1) + 2,4 µs [M]
+ distância total host IN→OUT = 127 µs = 1 mf + 2,4 µs [M]
+```
+
+Orçamento atual por etapa (µs, nominal): IN no cabo ≈ 3,4 [I] + latência DMA/evento até o driver [?] + driver 4–7 [M] + DSP 30 / 56 [M] + sobra até o limite de busca (123 − 7 − DSP − ...) = **margem ≈ 123 − 7 − 56 = 60 µs (cadeia longa) / 86 µs (curta)** [I, diferença de medidas]. O OUT sai ≈ 1 mf depois **apesar** dessa margem: a janela "sobra", mas é gasta em esperar o mf seguinte.
+
+### 12.3 Arquitetura desejada (IN → DSP → OUT no mesmo mf)
+
+```
+ mf k (125 µs)
+ |  IN   |<- DMA ->|<- driver ->|<----- DSP ----->|<- margem ->|<- busca/DMA do OUT ->| OUT |
+ | 3,4   | ≤1–2 [?]|   4–7 [M]  | 30 / 56 [M]      |  ≥ ? [I]   |  antecedência f [?]  | ≤ 3 |
+ 0       3,4       ~6           ~12               42 / 68        ...                     ~125
+        (IN visto)  (T1)        (T8 ≈ dados prontos)              ^ último instante em que
+                                                                    o xHC ainda lê o OUT [?]
+```
+
+Orçamento desejado, p99,9, 48 kHz (µs; **soma das parcelas [I]**):
+
+| Etapa | Cadeia curta (30,5) | Cadeia longa (56,2) | Classe |
+|---|---|---|---|
+| IN no cabo (3,4; 192 kHz: 10,6) | 3,4 | 3,4 | [I] cálculo |
+| DMA do IN → RAM → evento visto | 1–2 | 1–2 | [?] (R1b mede) |
+| Driver (T1→T8) | 4–7 | 4–7 | [M] |
+| DSP | 30,5 | 56,2 | [M] provisório |
+| **Subtotal até os dados OUT prontos** | **≈ 39–43** | **≈ 65–69** | [I] |
+| Escrita visível ao xHC (`dsb`, pool não-cacheado) | ~1 | ~1 | [I] |
+| Antecedência de busca do xHC antes da transação OUT | **desconhecida (f)** | **desconhecida (f)** | [?] (R2a mede) |
+| Transação OUT (3,4; 192 kHz: 7,3) | 2,5–3,4 | 2,5–3,4 | [I] |
+| Margem de segurança (jitter 2–6 µs + folga p99,9→máx) | 6–10 | 6–10 | [I] |
+| **Total necessário** | **≈ 50–58 + f** | **≈ 75–83 + f** | [I] |
+| **Cabe em 125 µs se f ≤** | **≈ 67–75** | **≈ 42–50** | [I] |
+
+Leitura: para a cadeia **longa**, o desenho só funciona se o xHC buscar os dados do OUT **no máximo ≈ 42–50 µs antes** da transação, **e** se o OUT puder ser posicionado nos ≈ 40 µs finais do mf. O limite medido hoje (dado lido ≈ 2 µs antes do T1 do mf seguinte) não diz qual é f. Com DSP no pior caso medido (126,8 µs), **não cabe** em nenhuma hipótese: precisa de política de pior caso.
+
+### 12.4 O que descontar da folga nominal (95,8 / 94,5 / 68,8 µs)
+
+| Desconto | Valor (µs) | Classe |
+|---|---|---|
+| IN no cabo até o dado na RAM (3,4 + DMA 1–2) | 4–6 | [I] |
+| Driver T1→T8 | 4–7 | [M] |
+| Escrita visível ao xHC + busca antecipada f | 1 + f | [I]/[?] |
+| Transação OUT | 3 | [I] |
+| Margem | 6–10 | [I] |
+| **Folga útil** (nominal − descontos) cadeia curta / longa | **≈ 62 − f ... 74 − f** / **≈ 36 − f ... 50 − f** | [I] |
+
+Ou seja: **o espaço existe no papel** (folga útil ≥ 36 µs mesmo na cadeia longa se f ≈ 0). O que decide é **f** e a **posição do OUT dentro do mf** (hoje desconhecidos): é o que R1b/R2a/R3 medem, sem escrita sobre TD entregue.
+
+### 12.5 Implicações para a recomendação (§10)
+
+- A ordem R4 → R1b → R2a → R2b → R3 **se mantém**. A questão do usuário é exatamente "qual é f e onde fica o OUT"; R1b dá o início real do DSP (o ganho "sem mudar o protocolo"); R2a dá o menor f seguro **conforme**.
+- Antes de falar em ganho, registrar **p99,9 e máximo** por cadeia e taxa na mesma tabela (regra da gestora). Os valores 29,2/30,5/56,2 µs (p99,9) e 126,8 µs (máx 5.6, 48 kHz) são **provisórios** (1 boot, passada 1).
+- Sem bufferização: qualquer variante que compense a falta de folga atrasando o OUT por mais um mf **é** o desenho atual; só conta como ganho o que mantém o OUT no mesmo mf **sem perdas**.
