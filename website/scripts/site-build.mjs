@@ -119,8 +119,8 @@ function homeSections(L, from) {
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a></p></section>
 `;
-  const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/')), acT2 = rel(from, full(pt, 'academy/behind-the-sound/temporada-2/'));
-  return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a> <a class="btn" href="${acT2}">${AC.cta3}</a></p></section>
+  const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/')), acT2 = rel(from, full(pt, 'academy/behind-the-sound/temporada-2/')), acT3 = rel(from, full(pt, 'academy/behind-the-sound/temporada-3/'));
+  return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a> <a class="btn" href="${acT2}">${AC.cta3}</a> <a class="btn" href="${acT3}">${AC.cta4}</a></p></section>
 <section class="hs"><h2 class="verb">${H.numbers.h}</h2>
 <div class="stats big">${H.numbers.items.map((x) => `<div><b>${esc(x.n)}</b><span>${f(x.t)}</span></div>`).join('')}</div>
 <p class="note">${H.numbers.not}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p></section>
@@ -307,6 +307,7 @@ ${fin}
     { n: 0, dir: 'season-00', idRe: /^BTS-A\d\d$/, title: 'Temporada 0: antes do digital, o mundo do músico analógico', desc: 'Behind the Sound, Temporada 0: artigos da Inscenity Academy sobre o caminho do sinal no rig analógico, do instrumento ao alto-falante.', h1: 'Temporada 0: antes do digital', lead: 'O mundo do músico analógico: do instrumento ao alto-falante, sem pressupor conhecimentos digitais. Doze artigos, em ordem de leitura.' },
     { n: 1, dir: 'season-01', idRe: /^BTS-(00[1-9]|010)$/, title: 'Temporada 1: do analógico ao digital', desc: 'Behind the Sound, Temporada 1: artigos da Inscenity Academy sobre o caminho do sinal numa gravação digital, da interface ao computador e de volta aos fones.', h1: 'Temporada 1: do analógico ao digital', lead: 'O sinal entra numa gravação: vira amostras, atravessa o computador e volta aos fones. Dez artigos, em ordem de leitura.' },
     { n: 2, dir: 'season-02', idRe: /^BTS-01[1-9]$/, title: 'Temporada 2: como o áudio viaja', desc: 'Behind the Sound, Temporada 2: artigos da Inscenity Academy sobre como as amostras de áudio atravessam cabos e redes até o computador e o palco.', h1: 'Temporada 2: como o áudio viaja', lead: 'As amostras precisam atravessar uma ligação e estar disponíveis quando serão usadas: USB, redes e outros transportes. Nove artigos, em ordem de leitura.' },
+    { n: 3, dir: 'season-03', idRe: /^BTS-0(2\d|3[01])$/, title: 'Temporada 3: a ciência da latência', desc: 'Behind the Sound, Temporada 3: artigos da Inscenity Academy sobre de onde vem a espera no áudio digital, como ela é medida e por que varia.', h1: 'Temporada 3: a ciência da latência', lead: 'De onde vem a espera, como ela é medida, por que varia e o que muda para quem está tocando. Doze artigos, em ordem de leitura.' },
   ];
   const L = pt;
   const OWNER = {}; // id -> temporada

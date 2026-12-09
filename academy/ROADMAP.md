@@ -21,7 +21,7 @@ Temporadas 4–6, novos experimentos e adaptação audiovisual permanecem fora d
 | Entrega ao site | WEBSITE_HANDOFF.md e manifesto da temporada. | Arquivos e metadados organizados; integração fica com a equipe do site. |
 | Temporada 1 | BTS-001 a BTS-010, fontes e fichas v0.1, índice e manifesto. | **Publicada em 2026-12-08** (v0.1, dez artigos). |
 | Temporada 2 | BTS-011 a BTS-019, nove artigos e fichas v0.1, índice, manifesto e revisão. | **Publicada em 2026-12-08** (v0.1, nove artigos). |
-| Temporada 3 | BTS-020 a BTS-031 v0.1, fichas, índice e manifesto. | Pronta para publicação direta; deploy ainda sem registro. |
+| Temporada 3 | BTS-020 a BTS-031 v0.1, fichas, índice e manifesto. | **Publicada em 2026-12-09** (v0.1, doze artigos). |
 | Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
 
 ## Conferência realizada
@@ -161,3 +161,13 @@ O [pacote consolidado](PUBLICATION.md) substitui o pacote parcial para a próxim
 ## Publicação da revisão autoral (2026-12-08)
 
 Publicados: A01 v0.7, A02–A12 v0.5, BTS-001–010 v0.2 e BTS-011–019 v0.2, nas mesmas URLs (versões anteriores preservadas nos históricos). Temporada 3 ainda não publicada. Registro: `website/academy-publicacoes.json`.
+
+## Autorização da Temporada 4 — 2026-12-09
+
+Solicitação direta do usuário: “gere a temp 4”. Autoriza os nove artigos BTS-032 a BTS-040, pesquisa documental, diagramas, revisão de compreensão e naturalidade, fichas e pacote de publicação. Publicação direta permanece autorizada, sem prévia ou nova confirmação. Temporadas 5–6, novos experimentos e produção audiovisual continuam fora do escopo.
+
+Base da etapa: cc3133f, branch codex/academy-revisao-didatica, inicialmente limpa. Alterar somente academy/ e manter todos os documentos em Markdown. Preservar o plano de origem, as 76 pautas e os 43 corpos anteriores. Não usar números de trabalhos paralelos do OS como benchmark da série nem criar demandas ao Lab. Os registros disponíveis e o gerador serão descritos pelo que efetivamente mostram, sem presumir deploy de fonte ou pasta.
+
+## Publicação da Temporada 3 (2026-12-09)
+
+Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-3/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-020 a BTS-031 v0.1** (rotas /temporada-3/bts-020/ a bts-031/). Verificados no ar: 200 em cada URL, texto, doze diagramas, referências, âncoras, índice e navegação entre as quatro temporadas. A continuidade de BTS-019 (v0.2) e do índice da Temporada 2 passou a ligar à Temporada 3. Temporada 4 sem página. Versões e datas: `season-03/PUBLICATION.md` e `website/academy-publicacoes.json`.

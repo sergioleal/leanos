@@ -1,6 +1,6 @@
 # Manifesto de publicação — Temporada 3
 
-**Entrega autoral atual:** doze artigos novos em v0.1, relidos na revisão integral. Publicação direta autorizada; deploy destas redações ainda sem registro. O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
+**Entrega autoral atual:** doze artigos novos em v0.1, relidos na revisão integral. Publicação direta autorizada; publicadas em produção em 2026-12-09 (ver "Publicação no site"). O [pacote consolidado](../../PUBLICATION.md) é a fonte corrente para as quatro temporadas. Os registros publicados abaixo são históricos e não devem ser apagados.
 
 **Atualização:** 2026-12-08. **Entrega:** doze artigos BTS-020 a BTS-031 em v0.1, relidos na revisão autoral integral. O pacote atual inclui a republicação dos 31 textos anteriores conforme [PUBLICATION.md](../../PUBLICATION.md). Publicar diretamente, sem prévia ou nova confirmação; deploy ainda sem registro.
 
@@ -104,3 +104,23 @@ Depois do deploy, verificar texto, diagramas, referências, índices, rotas e â
 ## Registro de publicação
 
 Ainda sem registro de deploy da Temporada 3 ou republicação de BTS-012 v0.2. As três temporadas anteriores já têm publicação registrada nas versões indicadas nos seus históricos.
+
+## Publicação no site (2026-12-09)
+
+Publicação direta, autorizada permanentemente pelo usuário. Conferido no endereço público (200 em cada URL): HTML idêntico ao gerado, doze diagramas, referências, âncoras e navegação entre as quatro temporadas; sem fichas, comentários ou links .md; sem página da Temporada 4.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-020 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-020/ |
+| BTS-021 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-021/ |
+| BTS-022 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-022/ |
+| BTS-023 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-023/ |
+| BTS-024 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-024/ |
+| BTS-025 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-025/ |
+| BTS-026 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-026/ |
+| BTS-027 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-027/ |
+| BTS-028 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-028/ |
+| BTS-029 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-029/ |
+| BTS-030 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-030/ |
+| BTS-031 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-031/ |
+| Índice da temporada | n/a | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-3/ |

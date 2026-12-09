@@ -17,12 +17,12 @@
 | Atualização | 2026-12-08 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | v0.1 revista; pronta para publicação direta. Última publicação conforme campo e histórico próprios. |
+| Estado editorial | v0.1 revista; publicada em produção. |
 | Autorização de produção | Pedido do usuário: gerar a próxima temporada, em 2026-12-08. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
-| Última versão publicada registrada | Ainda sem registro para este artigo. |
+| Última versão publicada registrada | 0.1, em 2026-12-09, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-3/bts-021/ |
-| URL e data de publicação efetiva | Preencher somente após publicação e verificação. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-021/ — 2026-12-09 (v0.1). |
 
 ## Resumo
 
@@ -56,3 +56,4 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Versão ainda anterior à primeira publicação; sem novo deploy registrado. |
+| 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-021/ (primeira publicação; integração da Temporada 3 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |

@@ -30,6 +30,6 @@ Artigos revistos em v0.2, destinados à republicação direta sem prévia. A v0.
 
 [Manifesto com caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 
-As fichas publication.md são operacionais e não integram o texto público. A Temporada 3 começará com “O que realmente é latência?”, ainda planejado; não há página vazia nesta entrega.
+As fichas publication.md são operacionais e não integram o texto público. A [Temporada 3](../season-03/README.md) começa com [O que realmente é latência?](../season-03/BTS-020/article.md).
 
 [Temporada 0](../season-00/README.md) · [Temporada 1](../season-01/README.md) · [Catálogo](../../CATALOG.md).

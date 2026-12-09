@@ -72,7 +72,7 @@ Ao comparar duas portas, portanto, procure saber qual parte da resposta mudou. O
 
 [Anterior: comparação dos transportes](../BTS-018/article.md) · [Rever o áudio USB](../BTS-011/article.md) · [Temporada 2](../README.md)
 
-A Temporada 3 começará com “O que realmente é latência?”. O artigo BTS-020 ainda está planejado, sem página nesta entrega.
+A [Temporada 3](../../season-03/README.md) começa com [O que realmente é latência?](../../season-03/BTS-020/article.md).
 
 ## Referências
 

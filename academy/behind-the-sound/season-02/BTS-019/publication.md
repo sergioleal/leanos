@@ -58,3 +58,4 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | --- | --- | --- |
 | 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |
 | 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+| continuidade | 2026-12-09 | Pedido do usuário (“gere a temp 3 e publique”): a passagem final deixa de dizer que BTS-020 está planejado e passa a ligar à BTS-020 e ao índice da Temporada 3. Só o último parágrafo mudou; versão inalterada. |
