@@ -1,0 +1,3 @@
+# Transport lote H: fase fina (sub-microquadro) do inicio x patamar do round trip tardio; 48/96/192 kHz, 14 inicios por taxa; ~9 min; limite >= 4x.
+semente limite=60
+transport_h limite=2400

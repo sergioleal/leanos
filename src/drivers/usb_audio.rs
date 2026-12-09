@@ -859,6 +859,24 @@ pub const ST_MF_CAP_EV1: usize = 9;
 /// Bits: 1 = campainha da saida registrada, 2 = 1o evento da saida, 4 = 1o evento da captura, 8 = 1o feedback.
 pub const ST_FLAGS: usize = 10;
 pub static START_INFO: [AtomicU32; 11] = [const { AtomicU32::new(0) }; 11];
+/// Carimbos de TEMPO do inicio do fluxo (docs/transport 7.9, fase fina; so leitura, sem efeito no fluxo): contador arquitetural (48 bits) | MFINDEX << 48.
+/// Indices: 0 campainha do feedback, 1 da captura, 2 da saida, 3 1o evento do feedback, 4 da captura, 5 da saida. `ST_TF` = quais ja foram gravados.
+pub static ST_T: [core::sync::atomic::AtomicU64; 6] = [const { core::sync::atomic::AtomicU64::new(0) }; 6];
+pub static ST_TF: AtomicU32 = AtomicU32::new(0);
+fn st_pack() -> u64 {
+    (crate::arch::timer::counter() & 0xFFFF_FFFF_FFFF) | (mfindex() as u64) << 48
+}
+/// Grava o carimbo `i` (sempre).
+pub fn st_t(i: usize) {
+    ST_T[i].store(st_pack(), Relaxed);
+    ST_TF.fetch_or(1 << i, Relaxed);
+}
+/// Grava o carimbo `i` so na primeira vez depois do `start()`.
+pub fn st_t_once(i: usize) {
+    if ST_TF.fetch_or(1 << i, Relaxed) & (1 << i) == 0 {
+        ST_T[i].store(st_pack(), Relaxed);
+    }
+}
 /// Estado do xHC e dos aneis, no INICIO do fluxo (`ini_*`, gravado em `start()`) e ao vivo (`ag_*`, regravado a cada ~1024 voltas da
 /// thread de audio). Estados de endpoint: 0 desabilitado, 1 rodando, 2 parado, 3 erro, 4 parado (com TD). Docs/AUDIO.md §26.2.
 pub const DG_INI_EP: usize = 0; // +0 saida, +1 feedback, +2 captura

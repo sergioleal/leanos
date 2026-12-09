@@ -222,3 +222,19 @@ Fonte: linhas `inicio k: clique p50 ... MFINDEX captura(db)/saida(db) ... 1o eve
 Leitura (hipotese): com a MESMA diferenca de microquadros entre campainhas/primeiros eventos aparecem patamares diferentes (0,0 -> 12, 13 e 14; 0,4 -> 12 e 14; 1,0 -> 13 e 14).
 Isso REFUTA, na resolucao de 1 microquadro, que esse delta decida o patamar (H1 fase OUT x IN); nao refuta uma fase DENTRO do microquadro nem H2 (ocupacao interna da Quantum).
 Teste que decidiria: registrar o MFINDEX com sub-microquadro (contador de tempo) das campainhas e do 1o dado/evento de cada fluxo em cada inicio e correlacionar com o patamar.
+
+## 7.9 transport_h: fase fina (sub-microquadro) do inicio x patamar do round trip tardio
+
+**Funil (4 perguntas).** (1) Afeta IO->cadeia->IO? Sim: o patamar (1513..1888 us, passos de 125 us) e a maior parcela variavel do round trip tardio (0..375 us, 15-23%).
+(2) Controlavel por projeto? So se H1 (a fase fina das campainhas/1os eventos decide o patamar): a alavanca do host seria a fase de INICIO (instante relativo das campainhas OUT/IN),
+sem mexer em IOC/driver de regime. Se for H2 (ocupacao interna da Quantum decide) nao ha alavanca no host e o ganho nao e utilizavel; ainda se poderia controlar so o
+re-inicio ate cair no patamar baixo (settle, ja existente, custo 7 a 14 s por tentativa). (3) Beneficio medido esperado: 0 a 375 us; o dado de 7.8 so refutou o delta em
+microquadros inteiros. (4) Custo: dois carimbos por inicio (contador arquitetural + MFINDEX) em `usb_audio::st_t*` chamados em `start()`/primeiro evento (so leitura, 1x por
+inicio, nenhuma mudanca de fluxo, IOC, agendador ou afinidade); plano ~9 min.
+**Pacote `transport_h`**: por taxa (48/96/192 kHz) `rig taxa` + `rig inicios inicios=14 seg=8 settle=0 cont=off carga=off` (modo tardio, cadeia vazia). Cada inicio grava
+`INFO fase_fina: inicio K: patamar_clique_us=P freq=F fb_db cap_db out_db fb_ev1 cap_ev1 out_ev1` (carimbo = contador | MFINDEX<<48).
+**Analise pronta:** `python scripts/transport_fase_fina.py <pasta datada>\transport_h` (intervalos exatos em us; fase dentro do microquadro por ajuste de grade com deriva; resumo por patamar).
+Testada so com dados sinteticos (recupera a deriva e separa patamares).
+- H1 sustenta: faixas [min..max] de out_db-cap_db (ou da fase de out_db) disjuntas entre patamares. Refuta: sobrepostas em todas as variaveis.
+- H2 sustenta: nenhuma variavel de fase separa os patamares, e a repeticao no mesmo boot mantem o patamar com fases diferentes.
+Mudar a ordem das campainhas (ou qualquer coisa no driver) so com decisao do usuario.

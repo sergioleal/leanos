@@ -269,7 +269,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let si = |i: usize| crate::drivers::usb_audio::START_INFO[i].load(Relaxed);
                 let dg = |i: usize| crate::drivers::usb_audio::DIAG[i].load(Relaxed);
                 let t = alloc::format!(
-                    "reinicios_ok={} reinicios_falha={} ultimo_ms={} pendente={} ativo={} etapa={} espera_us={} fb_agora={} mf_agora={} mf_cap_db={} mf_out_db={} out_q={} cap_pend={} ev_pos={} fb0={} fb_primeiro={} mf_fb_ev1={} mf_out_ev1={} mf_cap_ev1={} dma_usado={} dma_total={} dma_reuso={} ini_ep={},{},{} ini_ev={},{} ini_aneis={},{},{},{},{},{} ag_ep={},{},{} ag_ev={},{} ag_pushed={} ag_done={} ag_slot={}",
+                    "reinicios_ok={} reinicios_falha={} ultimo_ms={} pendente={} ativo={} etapa={} espera_us={} fb_agora={} mf_agora={} mf_cap_db={} mf_out_db={} out_q={} cap_pend={} ev_pos={} fb0={} fb_primeiro={} mf_fb_ev1={} mf_out_ev1={} mf_cap_ev1={} dma_usado={} dma_total={} dma_reuso={} ini_ep={},{},{} ini_ev={},{} ini_aneis={},{},{},{},{},{} ag_ep={},{},{} ag_ev={},{} ag_pushed={} ag_done={} ag_slot={} freq={} t_fb_db={} t_cap_db={} t_out_db={} t_fb_ev1={} t_cap_ev1={} t_out_ev1={}",
                     crate::drivers::usb_audio::RESTART_OK.load(Relaxed),
                     crate::drivers::usb_audio::RESTART_FAIL.load(Relaxed),
                     crate::drivers::usb_audio::RESTART_MS.load(Relaxed),
@@ -283,7 +283,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                     crate::drivers::dma::stats().0,
                     crate::drivers::dma::stats().1,
                     crate::drivers::dma::stats().2,
-                    dg(0), dg(1), dg(2), dg(3), dg(4), dg(5), dg(6), dg(7), dg(8), dg(9), dg(10), dg(11), dg(12), dg(13), dg(14), dg(15), dg(16), dg(17), dg(18)
+                    dg(0), dg(1), dg(2), dg(3), dg(4), dg(5), dg(6), dg(7), dg(8), dg(9), dg(10), dg(11), dg(12), dg(13), dg(14), dg(15), dg(16), dg(17), dg(18),
+                    crate::arch::timer::frequency(),
+                    crate::drivers::usb_audio::ST_T[0].load(Relaxed), crate::drivers::usb_audio::ST_T[1].load(Relaxed), crate::drivers::usb_audio::ST_T[2].load(Relaxed),
+                    crate::drivers::usb_audio::ST_T[3].load(Relaxed), crate::drivers::usb_audio::ST_T[4].load(Relaxed), crate::drivers::usb_audio::ST_T[5].load(Relaxed)
                 );
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }

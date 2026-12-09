@@ -6219,6 +6219,20 @@ fn inicios(out: &str, extra: &[String]) {
         println!("{l}\n{dma_l}\n{est_l}");
         res.info("estado", est_l.trim());
         res.info("inicio", &l.replace('\n', " // "));
+        // fase fina (docs/transport 7.9): carimbos (contador | MFINDEX<<48) das campainhas e dos 1os eventos deste inicio + patamar do clique
+        res.info(
+            "fase_fina",
+            &format!(
+                "inicio {k}: patamar_clique_us={pk} freq={} fb_db={} cap_db={} out_db={} fb_ev1={} cap_ev1={} out_ev1={}",
+                kv(&st, "freq"),
+                kv(&st, "t_fb_db"),
+                kv(&st, "t_cap_db"),
+                kv(&st, "t_out_db"),
+                kv(&st, "t_fb_ev1"),
+                kv(&st, "t_cap_ev1"),
+                kv(&st, "t_out_ev1")
+            ),
+        );
         res.info("dma", dma_l.trim());
         txt.push_str(&l);
         txt.push('\n');
