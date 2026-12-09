@@ -45,6 +45,10 @@ pub struct Package {
     pub midi: Vec<MidiMap>,
     /// Taxa do PROCESSAMENTO (instrucao `taxa_dsp`, multitaxa: docs/MULTITAXA.md §10).
     pub taxa_dsp: TaxaDsp,
+    /// Threads de usuario que processam os RAMOS em paralelo de um board (instrucao `threads 1|2`; fase 3 da linha de base, 2026-12-09).
+    /// 1 (padrao) = tudo na thread do rig. 2 = fork-join no MESMO bloco: a 2a thread roda metade dos ramos e a principal espera
+    /// (nao e pipeline: nada de bloco a mais). Board em serie (sem `ramo`) ignora: uma serie nao se divide sem pipeline.
+    pub threads: u8,
 }
 
 /// `taxa_dsp fluxo` | `taxa_dsp 48000 [q0|q1|q2]`: em que taxa os plugins rodam, independente da taxa do transporte USB.
@@ -96,7 +100,7 @@ pub struct MidiMap {
 
 impl Default for Package {
     fn default() -> Self {
-        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new(), midi: Vec::new(), taxa_dsp: TaxaDsp::Legado }
+        Package { name: String::new(), sample_rate: 48000, block: 64, input: 1, modules: Vec::new(), boards: Vec::new(), midi: Vec::new(), taxa_dsp: TaxaDsp::Legado, threads: 1 }
     }
 }
 
@@ -497,6 +501,13 @@ pub fn parse(text: &str) -> Parsed {
                         _ => return Err(String::from("taxa_dsp espera `fluxo` ou `48000 [q0|q1|q2]`")),
                     };
                 }
+                ("threads", None) => {
+                    pkg.threads = match args.first().map(|a| a.as_str()) {
+                        Some("1") => 1,
+                        Some("2") => 2,
+                        _ => return Err(String::from("threads espera 1 ou 2")),
+                    };
+                }
                 ("block", None) => {
                     pkg.block = args.first().and_then(|a| a.parse().ok()).ok_or("block espera um inteiro (16, 32, 64 ou 128)")?;
                 }
@@ -509,7 +520,7 @@ pub fn parse(text: &str) -> Parsed {
                     }
                     pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
                 }
-                ("name" | "sample_rate" | "block" | "input" | "module" | "midi" | "taxa_dsp", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
+                ("name" | "sample_rate" | "block" | "input" | "module" | "midi" | "taxa_dsp" | "threads", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
                 ("in_gain" | "volume" | "gate" | "eq" | "plugin" | "ramo", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
                 _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
             }
@@ -606,6 +617,9 @@ impl Package {
             TaxaDsp::Legado => {}
             TaxaDsp::Fluxo => s.push_str("taxa_dsp fluxo\n"),
             TaxaDsp::Baixa { qualidade } => s.push_str(&format!("taxa_dsp 48000 q{qualidade}\n")),
+        }
+        if self.threads != 1 {
+            s.push_str(&format!("threads {}\n", self.threads));
         }
         for m in &self.modules {
             s.push_str(&format!("module {} {}\n", q(&m.id), q(&m.path)));

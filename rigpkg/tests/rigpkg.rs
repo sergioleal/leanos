@@ -414,3 +414,21 @@ fn ramos_em_paralelo_leem_validam_e_voltam_ao_texto() {
     v.boards[0].ramos = vec![4];
     assert!(has_errors(&check(&v)));
 }
+
+#[test]
+fn threads_le_valida_e_volta_ao_texto() {
+    // fase 3 da linha de base (usuario 2026-12-09): `threads 2` = ramos em paralelo divididos entre 2 threads (fork-join)
+    let base = "lops-rig 1\nname \"t\"\nsample_rate 48000\n";
+    let p = parse(&format!("{base}threads 2\nboard \"a\"\n  plugin com.leanos.gate\nramo\n  plugin com.leanos.gate\nend\n")).strict().expect("le");
+    assert_eq!(p.threads, 2);
+    let again = parse(&p.to_text()).strict().expect("rele");
+    assert_eq!(again.threads, 2);
+    assert_eq!(p.to_text(), again.to_text());
+    // sem a instrucao = 1 e o texto nao muda
+    let q = parse(&format!("{base}board \"a\"\n  plugin com.leanos.gate\nend\n")).strict().expect("le");
+    assert_eq!(q.threads, 1);
+    assert!(!q.to_text().contains("threads"));
+    // so 1 ou 2, e fora de board
+    assert!(parse(&format!("{base}threads 3\nboard \"a\"\n  plugin com.leanos.gate\nend\n")).strict().is_err());
+    assert!(parse(&format!("{base}board \"a\"\n  threads 2\n  plugin com.leanos.gate\nend\n")).strict().is_err());
+}

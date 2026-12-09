@@ -235,6 +235,9 @@ struct Passo {
     /// latencia declarada da cadeia em amostras (ABI v2; -1 = rig nao informou)
     lat_decl: i64,
     custo_max: f64,
+    /// custo medio por bloco (us) e blocos acima da janela (`violacoes` do rig) no passo; -1 = nao lido (linha de base 2026-12-09)
+    custo_med: f64,
+    viol_blocos: i64,
     /// serie da fila (rig serie=1): (t_ms, fila_pcm_max_us, acumulo_us) por segundo
     serie: Vec<(u64, i64, i64)>,
     /// contadores por pacote do kernel no passo (rig `varre_pacotes`, Core fase 1): IN erro, IN missed, IN overrun, IN faltando
@@ -902,6 +905,11 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     }).collect();
     // latencia declarada da cadeia (rig: `INFO varre_latencia: ... declarada N amostras`), uma por passo na ordem dos `INFO varre: lead`
     let lats: Vec<i64> = txt.lines().filter(|l| l.starts_with("INFO varre_latencia: ")).map(|l| num_apos(l, "declarada ").unwrap_or(-1)).collect();
+    // custo medio por bloco e blocos acima da janela (`... max X us medio Y us; violacoes N;`), um por passo
+    let medios: Vec<(f64, i64)> = txt.lines().filter(|l| l.starts_with("INFO varre: lead ")).map(|l| {
+        let f = |k: &str| l.find(k).and_then(|i| l[i + k.len()..].split(|c: char| c == ' ' || c == ';').next()?.parse::<f64>().ok());
+        (f(" us medio ").unwrap_or(-1.0), f("; violacoes ").map_or(-1, |v| v as i64))
+    }).collect();
     let ps = le_passos(sub, fpm, false);
     let mut vistos: Vec<usize> = vec![0; cargas.len()];
     let mut na_s2 = 0usize;
@@ -918,6 +926,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
         }
         p.direto_p50 = diretos.get(i).copied().unwrap_or(0);
         (p.custo_p999, p.custo_max) = custos.get(i).copied().unwrap_or((-1.0, -1.0));
+        (p.custo_med, p.viol_blocos) = medios.get(i).copied().unwrap_or((-1.0, -1));
         p.lat_decl = lats.get(i).copied().unwrap_or(-1);
         let ci = cargas.iter().position(|c| (p.carga - c).abs() < 0.01).unwrap_or(0);
         let pos = vistos[ci];
@@ -941,11 +950,11 @@ static S1_SO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::n
 /// Registro de UMA celula (linha de base, usuario 2026-12-08: "testes registrados"): o que a cadeia do degrau carrega, lido do
 /// rig.txt do pacote (fora da medida): topologia (serie / paralelo com K ramos), quantos NAM/IR/plugins, o 1o modelo NAM e a 1a IR
 /// (caminho, bytes, SHA-256) e o `size` do NAM; `taxa_dsp` do pacote. Campos CSV na ordem de `REG_CAB`.
-const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp";
+const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads";
 fn registro_celula(fonte: &str) -> String {
     let Some(dir) = fonte.split(' ').find_map(|t| t.strip_prefix("pacote=")) else {
         // D0/D1: sem pacote (passa-direto / ganho do rig)
-        return String::from("vazia,0,0,0,0,,,,,,,,");
+        return String::from("vazia,0,0,0,0,,,,,,,,,1");
     };
     let txt = le(&format!("{dir}/rig.txt"));
     let linhas: Vec<&str> = txt.lines().map(|l| l.trim()).filter(|l| !l.starts_with('#')).collect();
@@ -964,7 +973,9 @@ fn registro_celula(fonte: &str) -> String {
     let (nbi, nbi_b, nbi_h) = arq(arg("com.leanos.ir", "ir="));
     let size = arg("com.leanos.nam", "size=").unwrap_or_default();
     let tdsp = linhas.iter().find_map(|l| l.strip_prefix("taxa_dsp ")).unwrap_or("-").replace(' ', "_");
-    format!("{},{ramos},{n_nam},{n_ir},{},{nbn},{nbn_b},{nbn_h},{size},{nbi},{nbi_b},{nbi_h},{tdsp}",
+    // `threads 2` (fase 3): ramos em fork-join em 2 threads; sem a linha = 1
+    let thr = linhas.iter().find_map(|l| l.strip_prefix("threads ")).map_or(String::from("1"), |v| v.trim().replace(',', ";"));
+    format!("{},{ramos},{n_nam},{n_ir},{},{nbn},{nbn_b},{nbn_h},{size},{nbi},{nbi_b},{nbi_h},{tdsp},{thr}",
         if ramos > 0 { format!("paralelo{}", ramos + 1) } else { String::from("serie") }, plug.len())
 }
 
@@ -1141,7 +1152,7 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pac = le("/pacote.txt");
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
-    let mut csv = format!("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us,rt_p99_9_us,rt_max_us,erros,underruns,perdas,sem_retorno,recusados,tardios_chamada,pacote,commit,semente,seg,passada,{REG_CAB}\n");
+    let mut csv = format!("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us,rt_p99_9_us,rt_max_us,erros,underruns,perdas,sem_retorno,recusados,tardios_chamada,pacote,commit,semente,seg,passada,{REG_CAB},custo_medio_us,blocos_tardios\n");
     // registro (linha de base 2026-12-08): pacote/commit do cartao e a cadeia de cada degrau (lido uma vez por degrau, depois das medidas)
     let campo = |k: &str| pac.lines().find_map(|l| l.strip_prefix(k)).map(|v| v.trim().replace(',', ";")).unwrap_or_else(|| String::from("N/D"));
     let (pac_id, commit) = (pac.lines().next().unwrap_or("N/D").trim().replace(',', ";"), campo("commit:"));
@@ -1154,7 +1165,9 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             pct(v, 0.999).map_or(String::from("N/A"), |x| x.to_string()), v.iter().max().map_or(String::from("N/A"), |x| x.to_string()),
             g.p.erros, g.p.underruns, g.p.perdas, g.p.sem_ret, g.p.recusados, if g.tardios >= 0 { g.tardios.to_string() } else { String::from("N/D") }));
         csv.pop();
-        csv.push_str(&format!(",{pac_id},{commit},{sem0},{seg},{passada},{}\n", regcel[g.d]));
+        let med = if g.p.custo_med >= 0.0 { format!("{:.2}", g.p.custo_med) } else { String::from("N/D") };
+        let vb = if g.p.viol_blocos >= 0 { g.p.viol_blocos.to_string() } else { String::from("N/D") };
+        csv.push_str(&format!(",{pac_id},{commit},{sem0},{seg},{passada},{},{med},{vb}\n", regcel[g.d]));
     }
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());

@@ -275,6 +275,92 @@ struct BoardRt {
     ramos: Vec<(usize, usize)>,
     x0: Vec<f32>,
     acc: Vec<f32>,
+    /// `threads 2` (fase 3 da linha de base, 2026-12-09): a 2a metade dos ramos roda na thread auxiliar (fork-join no MESMO bloco).
+    aux: Option<Aux>,
+}
+
+/// Metade dos ramos que a thread auxiliar processa, com buffers proprios (nada compartilhado com a principal alem de `x0`, so lido).
+struct Aux {
+    ramos: Vec<(usize, usize)>,
+    a: Vec<f32>,
+    b: Vec<f32>,
+    acc: Vec<f32>,
+}
+
+/// Um pedido da principal para a auxiliar: ponteiros validos ate a principal ver DONE (ela espera antes de sair de `cadeia_a`).
+struct JobRamos {
+    stages: *mut Rt,
+    aux: *mut Aux,
+    x0: *const f32,
+    n: usize,
+}
+
+// ---- fork-join de 2 threads (fase 3 da linha de base) -------------------------------------------------------------
+// Sem pipeline: a principal publica o bloco (GEN), roda a sua metade dos ramos, espera a auxiliar (DONE) e soma. O bloco sai na
+// MESMA chamada: nenhum bloco de bufferizacao a mais. Escalonador e afinidade do kernel intocados: as 2 threads ficam livres nos
+// nucleos; o nucleo de cada uma em cada bloco e contado (ulib::cpu) e sai na linha `INFO threads`.
+static FJ_JOB: core::sync::atomic::AtomicPtr<JobRamos> = core::sync::atomic::AtomicPtr::new(core::ptr::null_mut());
+static FJ_GEN: AtomicU64 = AtomicU64::new(0);
+static FJ_DONE: AtomicU64 = AtomicU64::new(0);
+static FJ_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static FJ_CORE_AUX: AtomicU64 = AtomicU64::new(0);
+static FJ_NUC_P: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static FJ_NUC_A: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static FJ_MESMO: AtomicU64 = AtomicU64::new(0);
+static FJ_BLOCOS: AtomicU64 = AtomicU64::new(0);
+static FJ_STK: ulib::thread::Stack<131072> = ulib::thread::Stack::new();
+
+/// Espera ativa curta e cede o nucleo depois (se as 2 threads cairem no mesmo nucleo, a outra roda).
+fn fj_espera(cond: impl Fn() -> bool) {
+    let mut k = 0u32;
+    while !cond() {
+        k = k.wrapping_add(1);
+        if k & 0x3ff == 0 {
+            ulib::yield_now();
+        } else {
+            core::hint::spin_loop();
+        }
+    }
+}
+
+/// Thread auxiliar: um pedido por geracao; roda os ramos dela a partir de `x0` e soma em `aux.acc`.
+fn fj_trabalho(_: usize) {
+    let mut visto = 0u64;
+    loop {
+        fj_espera(|| FJ_GEN.load(Ordering::Acquire) != visto);
+        visto = FJ_GEN.load(Ordering::Acquire);
+        let j = FJ_JOB.load(Ordering::Acquire);
+        if !j.is_null() {
+            // SAFETY: a principal so reusa stages/aux/x0 depois de ver FJ_DONE == visto; os ramos da auxiliar sao faixas disjuntas
+            unsafe {
+                let j = &*j;
+                let aux = &mut *j.aux;
+                let n = j.n;
+                let x0 = core::slice::from_raw_parts(j.x0, n);
+                aux.acc[..n].fill(0.0);
+                for &(i, f) in &aux.ramos {
+                    aux.a[..n].copy_from_slice(x0);
+                    let st = core::slice::from_raw_parts_mut(j.stages.add(i), f - i);
+                    estagios(st, &mut aux.a, &mut aux.b, n);
+                    for (s, v) in aux.acc[..n].iter_mut().zip(aux.a[..n].iter()) {
+                        *s += *v;
+                    }
+                }
+            }
+            FJ_CORE_AUX.store(ulib::cpu(), Ordering::Relaxed);
+        }
+        FJ_DONE.store(visto, Ordering::Release);
+    }
+}
+
+/// Linha `INFO threads` (so com `threads 2` ativo): blocos em fork-join e o nucleo observado de cada thread.
+fn fj_texto() -> Option<String> {
+    if !FJ_ON.load(Ordering::Relaxed) {
+        return None;
+    }
+    let c = |v: &[AtomicU64; 4]| v.iter().map(|x| x.load(Ordering::Relaxed).to_string()).collect::<Vec<_>>().join("/");
+    Some(format!("2 threads (fork-join, sem pipeline): {} blocos; nucleo da principal c0/c1/c2/c3 = {}; da auxiliar = {}; as 2 no mesmo nucleo em {} blocos",
+        FJ_BLOCOS.load(Ordering::Relaxed), c(&FJ_NUC_P), c(&FJ_NUC_A), FJ_MESMO.load(Ordering::Relaxed)))
 }
 
 impl BoardRt {
@@ -332,6 +418,12 @@ impl BoardRt {
             // paralelo: cada ramo parte da mesma entrada; soma das saidas / numero de ramos (buffers pre-alocados, nada aloca)
             self.x0[..n].copy_from_slice(&self.a[..n]);
             self.acc[..n].fill(0.0);
+            let mut job = None;
+            if let Some(aux) = &mut self.aux {
+                let mut j = JobRamos { stages: self.stages.as_mut_ptr(), aux: aux as *mut Aux, x0: self.x0.as_ptr(), n };
+                FJ_JOB.store(&mut j as *mut JobRamos, Ordering::Release);
+                job = Some((FJ_GEN.fetch_add(1, Ordering::AcqRel) + 1, j));
+            }
             for &(i, f) in &self.ramos {
                 self.a[..n].copy_from_slice(&self.x0[..n]);
                 estagios(&mut self.stages[i..f], &mut self.a, &mut self.b, n);
@@ -339,7 +431,24 @@ impl BoardRt {
                     *s += *v;
                 }
             }
-            let k = 1.0 / self.ramos.len() as f32;
+            let mut nr = self.ramos.len();
+            if let (Some((g, _j)), Some(aux)) = (&job, &self.aux) {
+                // join: a principal espera a auxiliar no MESMO bloco e soma a metade dela
+                let cp = ulib::cpu();
+                fj_espera(|| FJ_DONE.load(Ordering::Acquire) == *g);
+                let ca = FJ_CORE_AUX.load(Ordering::Relaxed);
+                FJ_NUC_P[(cp & 3) as usize].fetch_add(1, Ordering::Relaxed);
+                FJ_NUC_A[(ca & 3) as usize].fetch_add(1, Ordering::Relaxed);
+                if cp == ca {
+                    FJ_MESMO.fetch_add(1, Ordering::Relaxed);
+                }
+                FJ_BLOCOS.fetch_add(1, Ordering::Relaxed);
+                for (s, v) in self.acc[..n].iter_mut().zip(aux.acc[..n].iter()) {
+                    *s += *v;
+                }
+                nr += aux.ramos.len();
+            }
+            let k = 1.0 / nr as f32;
             for (o, s) in self.a[..n].iter_mut().zip(self.acc[..n].iter()) {
                 *o = *s * k;
             }
@@ -460,7 +569,18 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
         },
         x0: vec![0.0; pblk.max(1)],
         acc: vec![0.0; pblk.max(1)],
+        aux: None,
     };
+    if pkg.threads == 2 && b.ramos.len() >= 2 {
+        // a principal fica com a 1a metade (arredondada para cima), a auxiliar com o resto
+        let meio = b.ramos.len().div_ceil(2);
+        let resto = b.ramos.split_off(meio);
+        if !FJ_ON.swap(true, Ordering::AcqRel) && ulib::thread::spawn(&FJ_STK, fj_trabalho, 0).is_none() {
+            FJ_ON.store(false, Ordering::Release);
+            return Err(String::from("threads 2: nao consegui criar a thread auxiliar"));
+        }
+        b.aux = Some(Aux { ramos: resto, a: vec![0.0; pblk.max(1)], b: vec![0.0; pblk.max(1)], acc: vec![0.0; pblk.max(1)] });
+    }
     LAT_DECL.fetch_max(latency, core::sync::atomic::Ordering::Relaxed);
     b.reset();
     Ok(b)
@@ -792,12 +912,15 @@ FALHA pacote: {e}
         ));
         corpo.push_str(&format!(
             "INFO extra {}: p95 {p95:.1} us, p99,99 {p9999:.1} us, violacoes consecutivas: maior sequencia {seq_max}, {seqs} sequencias (N {runs})
-INFO nucleo {}: {cpu0} no inicio, {cpu1} no fim da medida (1 processo, 1 thread, cadeias em serie)
+INFO nucleo {}: {cpu0} no inicio, {cpu1} no fim da medida da thread principal ({})
 INFO interrupcoes {}: N/D (o kernel nao expoe contador de interrupcoes ao app)
 INFO log {}: {} gravacoes do rig no /dados durante a medida; ocupacao de filas: N/D (rig sim nao usa filas)
 ",
-            b.name, b.name, b.name, b.name, grav1 - grav0
+            b.name, b.name, if b.aux.is_some() { "1 processo, 2 threads: ramos divididos em fork-join" } else { "1 processo, 1 thread, cadeias em serie" }, b.name, b.name, grav1 - grav0
         ));
+        if let Some(t) = fj_texto() {
+            corpo.push_str(&format!("INFO threads {}: {t}\n", b.name));
+        }
         let ms = |t: u64| t as f64 * 1e3 / f as f64;
         // um bloco longo por linha (as linhas do tinfo cortam perto de 256 caracteres)
         corpo.push_str(&format!(
@@ -4178,7 +4301,7 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
         let viol_crit = if CRIT_MF.load(Ordering::Relaxed) { rig.viol_mf } else { rig.viol };
         let ok = de == 0 && du == 0 && perdas == 0 && viol_crit == 0 && sem_d == 0 && sem_c == 0 && t2.len() >= 5 && ig_seq && ig_igual != Some(false);
         let texto = format!(
-            "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms; violacoes em chamada curta (n < N) {}, do microquadro (custo > max(n, N) / taxa) {}, criterio {} => {}",
+            "lead {lat} us{tag} (efetivo {eff}): cliques {} (sem retorno direto {sem_d}, pela cadeia {sem_c}); direto min {} p50 {} p95 {} p99 {} max {}; pela cadeia min {} p50 {} p95 {} p99 {} p99,9 {} max {}; acrescimo p50 {} p99 {}; jitter_dentro_patamar (pior, cadeia) {jit} us, transicoes_entre_patamares {trans} ({npat} patamares); custo por bloco P99,9 {:.1} us max {:.1} us medio {:.2} us; violacoes {}; erros +{de} underruns +{du} perdas {perdas}; duracao do passo {} ms; violacoes em chamada curta (n < N) {}, do microquadro (custo > max(n, N) / taxa) {}, criterio {} => {}",
             t2.len(),
             pr(&t1, 0.0),
             pr(&t1, 0.5),
@@ -4195,6 +4318,7 @@ t_ms,anel_min,anel_media,anel_max,fila_pcm_min,fila_pcm_media,fila_pcm_max,n,acu
             pr(&acr, 0.99),
             rig.hist.pct(0.999),
             rig.hist.max_us(f),
+            rig.hist.avg_us(f),
             rig.viol,
             ulib::uptime_ms().saturating_sub(passo_t0),
             rig.viol_curta,
@@ -4819,6 +4943,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
+    if let Some(t) = fj_texto() {
+        res.info("vivo_threads", &t);
+    }
     if malha {
         malha_analise(&mut res, &pares, &hist, tick_freq(), viol, (lost_in + lost_out) as u64 + de + du, if dir != "/pb" { "passa" } else if alt_e == 1 { "pb-nam" } else if alt_e == 2 { "pb-nam+caixa" } else { "pb" }, &click_log);
     }

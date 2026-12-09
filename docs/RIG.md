@@ -72,6 +72,10 @@ Regras:
   Sem `ramo` o board é série (como sempre). Com K ramos, cada um recebe a **mesma** entrada (depois de `in_gain` e `gate`),
   roda os seus estágios em série, e as saídas são **somadas e divididas por K** antes do `volume`. Os ramos rodam um depois do
   outro na mesma thread e no mesmo bloco: não acrescentam latência, só custo. `ramo` antes do 1º estágio ou ramo vazio é erro.
+- `threads 1|2` (cabeçalho, fora de board; fase 3 da linha de base, 2026-12-09; padrão 1): com `2`, num board com 2 ou mais
+  `ramo`, a thread principal roda a 1ª metade dos ramos e uma thread auxiliar do rig roda o resto, no **mesmo bloco**
+  (fork-join: a principal espera a auxiliar e soma; sem pipeline, nenhum bloco a mais). Board em série ignora (uma série não se
+  divide sem pipeline). Escalonador e afinidade intocados: o núcleo de cada thread por bloco sai na linha `INFO threads`.
 - `plugin <id> [chave=valor ...]`: a chave é o nome de um **asset** do descritor (o valor é um caminho do pacote;
   o arquivo é lido e entregue a `load_asset`) ou o nome de um **parâmetro** (o valor é um número, limitado ao
   intervalo do descritor). Chave desconhecida é erro. Ex.: NAM: `model`, `size`; IR: `ir`, `mode`, `level`.

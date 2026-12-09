@@ -3,8 +3,8 @@
 # PARALELO somados; x8 com o custo estimado acima da meta so como aviso) e o autoconf degraus s1=1 (so S1) gera o resumo e o degraus.csv
 # com o registro por celula. Sem audio no QEMU: so o ENCANAMENTO; os numeros do QEMU NAO representam o Pi 500.
 # Modelo e IRs vem de models\ (fora do git; as IRs lb31..lb36 sao da colecao local do usuario).
-#   .\scripts\qemu-lb-test.ps1 -Fase lb1      (ou -Fase lb2)
-param([ValidateSet('lb1', 'lb2')][string]$Fase = 'lb1', [int]$Seconds = 9000)
+#   .\scripts\qemu-lb-test.ps1 -Fase lb1      (ou -Fase lb2; -Fase lb3 = a lb2 em 2 threads, pacotes testes\lbpk2)
+param([ValidateSet('lb1', 'lb2', 'lb3')][string]$Fase = 'lb1', [int]$Seconds = 9000)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -28,18 +28,20 @@ Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 foreach ($f in @('models\nam\mesa.nbn') + (1..6 | ForEach-Object { "models\ir\lb3$_.nbi" })) {
     if (-not (Test-Path (Join-Path $root $f))) { throw "falta o arquivo local $f neste worktree (models\, fora do git)" }
 }
-$pks = @(Get-ChildItem (Join-Path $files 'testes\lbpk') -Directory | ForEach-Object { $_.Name })
-if ($pks.Count -ne 55) { throw "esperava 55 pacotes em testes\lbpk, ha $($pks.Count)" }
-foreach ($p in $pks) { Copy-Item (Join-Path $files "testes\lbpk\$p\rig.txt") (Join-Path $extra "x_$p.txt") }
+$pkd = if ($Fase -eq 'lb3') { 'lbpk2' } else { 'lbpk' }
+$npk = if ($Fase -eq 'lb3') { 36 } else { 55 }
+$pks = @(Get-ChildItem (Join-Path $files "testes\$pkd") -Directory | ForEach-Object { $_.Name })
+if ($pks.Count -ne $npk) { throw "esperava $npk pacotes em testes\$pkd, ha $($pks.Count)" }
+foreach ($p in $pks) { Copy-Item (Join-Path $files "testes\$pkd\$p\rig.txt") (Join-Path $extra "x_$p.txt") }
 $t = [IO.File]::ReadAllText((Join-Path $files "testes\$Fase\teste.sh"))
 if ($t -match '(?m)^[^#]*\breboot\b') { throw "teste.sh da $Fase nao deve reiniciar (1 boot so)" }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lb.sh'), ($t -replace "`r", ''))
 Copy-Item (Join-Path $files "testes\$Fase\taxa.sh") (Join-Path $extra 'x_tx.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "$Fase curto limite=9600`n")
-$cps = ($pks | ForEach-Object { "mkdir /testes/lbpk/$_`ncp /x_$_.txt /testes/lbpk/$_/rig.txt" }) -join "`n"
+$cps = ($pks | ForEach-Object { "mkdir /testes/$pkd/$_`ncp /x_$_.txt /testes/$pkd/$_/rig.txt" }) -join "`n"
 $init = @'
 mkdir /testes
-mkdir /testes/lbpk
+mkdir /testes/@@PKD@@
 @@CPS@@
 mkdir /testes/@@FASE@@
 cp /x_lb.sh /testes/@@FASE@@/teste.sh
@@ -70,7 +72,7 @@ echo ==FIM-RESULTADO==
 '@
 $sims = if ($Fase -eq 'lb1') { 'sim48_fl6', 'sim96_fn', 'sim192_fi6', 'sim192_fni6' } else { 'sim48_fp8x6', 'sim48_fs8x6', 'sim48_fs8x4', 'sim96_fp8x6', 'sim192_fs8x6' }
 $cats = ($sims | ForEach-Object { "cat /dados/testes/$Fase`_hist/boot_A/$_/resultado.txt" }) -join "`n"
-$init = $init.Replace('@@CPS@@', $cps).Replace('@@FASE@@', $Fase).Replace('@@CATS@@', $cats)
+$init = $init.Replace('@@CPS@@', $cps).Replace('@@FASE@@', $Fase).Replace('@@PKD@@', $pkd).Replace('@@CATS@@', $cats)
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 'sh' | Set-Content (Join-Path $extra 'autostart') -Encoding ASCII
 $env:LEANOS_SD_EXTRA = $extra
@@ -119,7 +121,7 @@ Chk "degraus da cadeia: $nq passos de dados de $nq previstos" "degraus s1=1: 1 p
 # o QEMU nao tem audio: o autoconf le a taxa da saida ativa e cai em 48000; a taxa real (taxa_hz) so se ve no Pi. Aqui: os 4 CSVs
 # (48 p1/p2, 96 p1, 192 p2) foram gravados pelas chamadas do taxa.sh
 if ([regex]::Matches($res, 'tardios_chamada,pacote').Count -ge 4) { Write-Host '  OK     degraus.csv de 48/96/192 kHz gravados (4 de 4)' } else { Write-Host '  FALTA  degraus.csv de 48/96/192 kHz (menos de 4)'; $bad++ }
-Chk 'tardios_chamada,pacote,commit,semente,seg,passada,topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp' 'cabecalho do degraus.csv com o registro'
+Chk 'tardios_chamada,pacote,commit,semente,seg,passada,topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp,threads,custo_medio_us,blocos_tardios' 'cabecalho do degraus.csv com o registro (+ custo medio e blocos tardios)'
 Chk 's1n1,chamada' 'so S1 no degraus.csv'
 if ($res -match '(?m)^[0-9]+,s2,') { Write-Host '  FALHA  apareceu S2 com s1=1'; $bad++ } else { Write-Host '  OK     sem S2' }
 if ($res -match 'FALHA sim[0-9]+_') { Write-Host '  FALHA  algum rig sim nao carregou'; $bad++ } else { Write-Host '  OK     sem FALHA sim (os pacotes da fase carregaram)' }
@@ -138,7 +140,16 @@ if ($Fase -eq 'lb1') {
 } else {
     Chk ',1,paralelo2,' 'passada 1 no degraus.csv (FP2X1)'
     Chk ',2,paralelo8,' 'passada 2 no degraus.csv (FP8X6)'
-    Chk ',FP8X6,.*,paralelo8,7,8,8,48,models/mesa\.nbn,\d+,[0-9a-f]{64},1,ir/ir\.nbi,768024,[0-9a-f]{64},48000_q2' 'registro FP8X6 (paralelo8, 8 NAM, 8 IR, IR de 768024 B, 48000 q2)'
+    $th = if ($Fase -eq 'lb3') { 2 } else { 1 }
+    Chk ",FP8X6,.*,paralelo8,7,8,8,48,models/mesa\.nbn,\d+,[0-9a-f]{64},1,ir/ir\.nbi,768024,[0-9a-f]{64},48000_q2,$th," "registro FP8X6 (paralelo8, 8 NAM, 8 IR, IR de 768024 B, 48000 q2, threads $th)"
+    if ($Fase -eq 'lb3') {
+        Chk 'INFO threads fp8x6: 2 threads \(fork-join, sem pipeline\): [1-9]\d* blocos' 'rig sim fp8x6: 2 threads em fork-join (blocos com nucleo contado)'
+        if ($res -match 'INFO threads fs8x6') { Write-Host '  FALHA  serie com fork-join (nao divide serie)'; $bad++ } else { Write-Host '  OK     serie fs8x6 sem fork-join (controle)' }
+        $mfp = [regex]::Match($res, 'INFO fp8x6: media ([\d.]+) us')
+        Write-Host "  INFO   fp8x6 no QEMU (TCG, nao vale para o Pi): media $($mfp.Groups[1].Value) us"
+    } else {
+        if ($res -match 'INFO threads ') { Write-Host '  FALHA  fork-join ligado sem threads 2'; $bad++ } else { Write-Host '  OK     1 thread (sem fork-join)' }
+    }
     Chk ',FS8X6,.*,serie,0,8,8,48,' 'registro FS8X6 (serie, 48 plugins)'
     Chk 'OK sim96_fp8x6' 'rig sim fp8x6 a 96 kHz carregou (multitaxa, bloco 12)'
     Chk 'OK sim192_fs8x6' 'rig sim fs8x6 a 192 kHz carregou (multitaxa, bloco 24)'
