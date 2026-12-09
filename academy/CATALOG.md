@@ -87,20 +87,20 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-041 | [Como funciona um plugin de áudio?](behind-the-sound/season-05/BTS-041/article.md) | Entrada, processamento, estado e saída. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-042 | [VST3, AU, AAX, LV2 e CLAP](behind-the-sound/season-05/BTS-042/article.md) | Arquiteturas e padrões de plugins. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-043 | [Como funciona um Noise Gate?](behind-the-sound/season-05/BTS-043/article.md) | Limiar, envelope, ataque e release. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-044 | [Como funciona um equalizador?](behind-the-sound/season-05/BTS-044/article.md) | Filtros digitais, IIR e FIR. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-045 | [Como funciona um compressor?](behind-the-sound/season-05/BTS-045/article.md) | Dinâmica e detecção de sinal. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-046 | [Como funciona um delay digital?](behind-the-sound/season-05/BTS-046/article.md) | Memória, realimentação e interpolação. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-047 | [Como funciona uma reverberação?](behind-the-sound/season-05/BTS-047/article.md) | Algoritmos, reflexões e espaços acústicos. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-048 | [O que é uma resposta ao impulso (IR)?](behind-the-sound/season-05/BTS-048/article.md) | Convolução e captura de sistemas. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-049 | [Como funciona a modelagem de amplificadores?](behind-the-sound/season-05/BTS-049/article.md) | Modelagem física e comportamental. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-050 | [Como funciona o Neural Amp Modeler?](behind-the-sound/season-05/BTS-050/article.md) | Redes neurais e inferência. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-051 | [O que é oversampling?](behind-the-sound/season-05/BTS-051/article.md) | Aliasing, qualidade e custo. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-052 | [Processamento multitaxa](behind-the-sound/season-05/BTS-052/article.md) | Frequências diferentes dentro de uma cadeia. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-053 | [Cadeias seriais e paralelas](behind-the-sound/season-05/BTS-053/article.md) | Roteamento e dependências. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
-| BTS-054 | [Por que alguns plugins adicionam latência?](behind-the-sound/season-05/BTS-054/article.md) | Lookahead, FFT, filtros e compensação. | **Revisado v0.1**, pronto para publicação direta; deploy sem registro. |
+| BTS-041 | [Como funciona um plugin de áudio?](behind-the-sound/season-05/BTS-041/article.md) | Entrada, processamento, estado e saída. | **Publicado v0.1** em 2026-12-09. |
+| BTS-042 | [VST3, AU, AAX, LV2 e CLAP](behind-the-sound/season-05/BTS-042/article.md) | Arquiteturas e padrões de plugins. | **Publicado v0.1** em 2026-12-09. |
+| BTS-043 | [Como funciona um Noise Gate?](behind-the-sound/season-05/BTS-043/article.md) | Limiar, envelope, ataque e release. | **Publicado v0.1** em 2026-12-09. |
+| BTS-044 | [Como funciona um equalizador?](behind-the-sound/season-05/BTS-044/article.md) | Filtros digitais, IIR e FIR. | **Publicado v0.1** em 2026-12-09. |
+| BTS-045 | [Como funciona um compressor?](behind-the-sound/season-05/BTS-045/article.md) | Dinâmica e detecção de sinal. | **Publicado v0.1** em 2026-12-09. |
+| BTS-046 | [Como funciona um delay digital?](behind-the-sound/season-05/BTS-046/article.md) | Memória, realimentação e interpolação. | **Publicado v0.1** em 2026-12-09. |
+| BTS-047 | [Como funciona uma reverberação?](behind-the-sound/season-05/BTS-047/article.md) | Algoritmos, reflexões e espaços acústicos. | **Publicado v0.1** em 2026-12-09. |
+| BTS-048 | [O que é uma resposta ao impulso (IR)?](behind-the-sound/season-05/BTS-048/article.md) | Convolução e captura de sistemas. | **Publicado v0.1** em 2026-12-09. |
+| BTS-049 | [Como funciona a modelagem de amplificadores?](behind-the-sound/season-05/BTS-049/article.md) | Modelagem física e comportamental. | **Publicado v0.1** em 2026-12-09. |
+| BTS-050 | [Como funciona o Neural Amp Modeler?](behind-the-sound/season-05/BTS-050/article.md) | Redes neurais e inferência. | **Publicado v0.1** em 2026-12-09. |
+| BTS-051 | [O que é oversampling?](behind-the-sound/season-05/BTS-051/article.md) | Aliasing, qualidade e custo. | **Publicado v0.1** em 2026-12-09. |
+| BTS-052 | [Processamento multitaxa](behind-the-sound/season-05/BTS-052/article.md) | Frequências diferentes dentro de uma cadeia. | **Publicado v0.1** em 2026-12-09. |
+| BTS-053 | [Cadeias seriais e paralelas](behind-the-sound/season-05/BTS-053/article.md) | Roteamento e dependências. | **Publicado v0.1** em 2026-12-09. |
+| BTS-054 | [Por que alguns plugins adicionam latência?](behind-the-sound/season-05/BTS-054/article.md) | Lookahead, FFT, filtros e compensação. | **Publicado v0.1** em 2026-12-09. |
 
 ## Temporada 6 — Laboratório de áudio
 
