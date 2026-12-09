@@ -1,0 +1,3 @@
+# Transport lote F: queda ao vivo com 3000/2375/2125/1875 us (19/17/15 pacotes), cada uma reaberta; ~8 min; limite >= 4x.
+semente limite=60
+transport_f limite=2400
