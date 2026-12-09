@@ -36,6 +36,6 @@ Doze artigos v0.1, relidos na revisão autoral desde o começo, doze fichas, doz
 
 [Manifesto e caminhos completos](PUBLICATION.md) · [Revisão e verificações](REVIEW.md) · [Handoff para o site](../../WEBSITE_HANDOFF.md).
 
-Fichas e relatórios são operacionais. As medições são explicadas, sem exigir novo ensaio do Lab. A Temporada 3 foi publicada em 2026-12-09 (ver o manifesto). A Temporada 4 permanece futura, sem página vazia para BTS-032.
+Fichas e relatórios são operacionais. As medições são explicadas, sem exigir novo ensaio do Lab. A Temporada 3 foi publicada em 2026-12-09 (ver o manifesto). A [Temporada 4](../season-04/README.md) continua com [Como um computador processa áudio?](../season-04/BTS-032/article.md).
 
 [Temporada 0](../season-00/README.md) · [Temporada 1](../season-01/README.md) · [Temporada 2](../season-02/README.md) · [Catálogo](../../CATALOG.md).

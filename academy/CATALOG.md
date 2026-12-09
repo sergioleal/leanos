@@ -73,15 +73,15 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-032 | [Como um computador processa áudio?](behind-the-sound/season-04/BTS-032/article.md) | CPU, memória e operações matemáticas. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-033 | [O papel do sistema operacional](behind-the-sound/season-04/BTS-033/article.md) | Drivers, tarefas, interrupções e escalonamento. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-034 | [O que é processamento em tempo real?](behind-the-sound/season-04/BTS-034/article.md) | Prazos, prioridades e determinismo. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-035 | [CPU mais rápida significa menor latência?](behind-the-sound/season-04/BTS-035/article.md) | Desempenho médio versus cumprimento de prazos. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-036 | [Como utilizar múltiplos núcleos?](behind-the-sound/season-04/BTS-036/article.md) | Paralelismo e dependências. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-037 | [DSP dedicado × CPU × GPU × FPGA](behind-the-sound/season-04/BTS-037/article.md) | Arquiteturas de processamento. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-038 | [ARM × x86 no áudio profissional](behind-the-sound/season-04/BTS-038/article.md) | Arquiteturas, SIMD, NEON e AVX. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-039 | [Por que a memória importa?](behind-the-sound/season-04/BTS-039/article.md) | Cache, RAM, DMA e recursos compartilhados. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
-| BTS-040 | [Sistemas operacionais dedicados ao áudio](behind-the-sound/season-04/BTS-040/article.md) | Especialização versus propósito geral. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-032 | [Como um computador processa áudio?](behind-the-sound/season-04/BTS-032/article.md) | CPU, memória e operações matemáticas. | **Publicado v0.1** em 2026-12-09. |
+| BTS-033 | [O papel do sistema operacional](behind-the-sound/season-04/BTS-033/article.md) | Drivers, tarefas, interrupções e escalonamento. | **Publicado v0.1** em 2026-12-09. |
+| BTS-034 | [O que é processamento em tempo real?](behind-the-sound/season-04/BTS-034/article.md) | Prazos, prioridades e determinismo. | **Publicado v0.1** em 2026-12-09. |
+| BTS-035 | [CPU mais rápida significa menor latência?](behind-the-sound/season-04/BTS-035/article.md) | Desempenho médio versus cumprimento de prazos. | **Publicado v0.1** em 2026-12-09. |
+| BTS-036 | [Como utilizar múltiplos núcleos?](behind-the-sound/season-04/BTS-036/article.md) | Paralelismo e dependências. | **Publicado v0.1** em 2026-12-09. |
+| BTS-037 | [DSP dedicado × CPU × GPU × FPGA](behind-the-sound/season-04/BTS-037/article.md) | Arquiteturas de processamento. | **Publicado v0.1** em 2026-12-09. |
+| BTS-038 | [ARM × x86 no áudio profissional](behind-the-sound/season-04/BTS-038/article.md) | Arquiteturas, SIMD, NEON e AVX. | **Publicado v0.1** em 2026-12-09. |
+| BTS-039 | [Por que a memória importa?](behind-the-sound/season-04/BTS-039/article.md) | Cache, RAM, DMA e recursos compartilhados. | **Publicado v0.1** em 2026-12-09. |
+| BTS-040 | [Sistemas operacionais dedicados ao áudio](behind-the-sound/season-04/BTS-040/article.md) | Especialização versus propósito geral. | **Publicado v0.1** em 2026-12-09. |
 
 ## Temporada 5 — O mundo dos plugins
 

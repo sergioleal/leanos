@@ -17,12 +17,12 @@
 | Atualização | 2026-12-09 |
 | Idioma | Português brasileiro — pt-BR |
 | Responsabilidade editorial | Inscenity Academy |
-| Estado editorial | Revisão autoral e técnica concluída; pronto para publicação direta. |
+| Estado editorial | v0.1 revista; publicada em produção. |
 | Autorização de produção | Pedido do usuário: gerar a Temporada 4, em 2026-12-09. |
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
-| Última versão publicada registrada | Ainda sem registro para este artigo. |
+| Última versão publicada registrada | 0.1, em 2026-12-09, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-4/bts-040/ |
-| URL e data de publicação efetiva | Preencher somente após publicação e verificação. |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-040/ — 2026-12-09 (v0.1). |
 
 ## Resumo
 
@@ -45,3 +45,4 @@ A compatibilidade usa o conversor existente em memória, com destinos das cinco 
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, diagrama e revisão autoral e técnica. Publicação direta autorizada; deploy ainda sem registro. |
+| 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-040/ (primeira publicação; integração da Temporada 4 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |

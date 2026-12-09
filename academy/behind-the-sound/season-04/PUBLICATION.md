@@ -81,3 +81,20 @@ Publicar diretamente, verificar as nove páginas e o índice no endereço públi
 ## Registro de publicação
 
 Ainda sem registro de deploy da Temporada 4. Não criar páginas para Temporadas 5–6, nem atribuir publicação a um build ou commit sem verificar as URLs.
+
+## Publicação no site (2026-12-09)
+
+Publicação direta, autorizada permanentemente pelo usuário. Conferido no endereço público (200 em cada URL): HTML idêntico ao gerado, nove diagramas, referências, âncoras e navegação entre as cinco temporadas; sem fichas, comentários ou links .md; sem página da Temporada 5.
+
+| ID | Versão publicada | Data efetiva | URL |
+| --- | --- | --- | --- |
+| BTS-032 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-032/ |
+| BTS-033 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-033/ |
+| BTS-034 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-034/ |
+| BTS-035 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-035/ |
+| BTS-036 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-036/ |
+| BTS-037 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-037/ |
+| BTS-038 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-038/ |
+| BTS-039 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-039/ |
+| BTS-040 | 0.1 | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/bts-040/ |
+| Índice da temporada | n/a | 2026-12-09 | https://inscenity.dev/academy/behind-the-sound/temporada-4/ |

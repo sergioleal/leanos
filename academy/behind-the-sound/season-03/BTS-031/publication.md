@@ -57,3 +57,4 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | --- | --- | --- |
 | 0.1 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Versão ainda anterior à primeira publicação; sem novo deploy registrado. |
 | 0.1 publicada | 2026-12-09 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-3/bts-031/ (primeira publicação; integração da Temporada 3 no site); texto integral, diagrama SVG, âncoras e links conferidos no site; deploy verificado. |
+| continuidade | 2026-12-09 | Pedido do usuário (“publique a temp 4”): a passagem final deixa de dizer que BTS-032 está planejado e passa a ligar à BTS-032 e ao índice da Temporada 4. Só o último parágrafo mudou; versão inalterada. |

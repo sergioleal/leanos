@@ -178,3 +178,13 @@ Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-3/ em 202
 Nove artigos completos v0.1, nove fichas, nove diagramas e 25 entradas bibliográficas. O [manifesto](behind-the-sound/season-04/PUBLICATION.md) reúne os caminhos completos; a [revisão](behind-the-sound/season-04/REVIEW.md) registra compreensão, fontes, modelos e verificações. CPU, sistema operacional, prazo, paralelismo, arquiteturas e memória são desenvolvidos por situações musicais e comparações simples.
 
 As quatro temporadas anteriores têm publicação registrada, incluindo a Temporada 3 integrada durante este trabalho em 21660d8 e registrada no manifesto em 26dfdd9. O handoff pede acrescentar season-04 e atualizar a continuidade de BTS-031 junto com as páginas novas, preservando a atualização anterior de BTS-019. A Academy não alterou website/ nem produziu um deploy. Manter arquivos locais e concluir com commit e push.
+
+## Autorização da Temporada 5 — 2026-12-09
+
+Pedido direto do usuário: “faca a temp 5”. Autoriza os catorze artigos BTS-041 a BTS-054, pesquisa documental, revisão autoral e técnica, diagramas, fichas e pacote de publicação. Publicação direta continua autorizada, sem prévia ou nova confirmação. Temporada 6, produção audiovisual e novos experimentos não entram neste escopo.
+
+Base inicial: d40d59d, branch codex/academy-revisao-didatica, inicialmente limpa. Alterar somente academy/, em Markdown. Preservar os 76 IDs, títulos e abordagens, os 52 corpos anteriores e seus históricos. Exemplos de efeitos, convolução, treino e inferência são documentais ou calculados; não capturar amplificador, treinar modelo, propor medições ou usar resultados paralelos do OS para preencher a série.
+
+## Publicação da Temporada 4 (2026-12-09)
+
+Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-4/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-032 a BTS-040 v0.1** (rotas /temporada-4/bts-032/ a bts-040/). Verificados no ar: 200 em cada URL, texto, nove diagramas, referências, âncoras, índice e navegação entre as cinco temporadas. A continuidade de BTS-031 (v0.1) e do índice da Temporada 3 passou a ligar à Temporada 4. Temporada 5 sem página. Versões e datas: `season-04/PUBLICATION.md` e `website/academy-publicacoes.json`.

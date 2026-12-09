@@ -54,7 +54,7 @@ Ao avaliar sua execução, compare o mesmo caminho e observe também continuidad
 
 [Anterior: o limite físico da latência](../BTS-030/article.md) · [Rever os caminhos de latência](../BTS-020/article.md) · [Temporada 3](../README.md)
 
-A Temporada 4 começará com “Como um computador processa áudio?”. BTS-032 ainda está planejado, sem página nesta entrega.
+A [Temporada 4](../../season-04/README.md) começa com [Como um computador processa áudio?](../../season-04/BTS-032/article.md).
 
 ## Referências
 
