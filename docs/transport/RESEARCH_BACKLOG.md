@@ -207,3 +207,18 @@ pratica e o `transport_g`: aberto DIRETO no lead (`rig soak ... reabrir=1`, cont
 (2250..1000 us), 48 kHz, cadeia vazia. Criterio: menor lead com perdidos=0, erros=0, underruns=0 e as checagens `saida_` OK; repetir em outro boot.
 Leitura de codigo do travamento (so hipotese): `queue_out` IOC 32/2/1 (xhci.rs:546-553), `feed` empurra so com pushed-done < target (591-595), `done` so anda
 em evento OUT (689-700), erros/underruns so contam dentro de `on_event` (678-687). Dados #0240: 3000 us toca, 2250 us toca, 2000 us trava (eventos OUT +0).
+
+## 7.8 Patamar do round trip tardio x fase de abertura (analise de dados existentes, 20:35, sem Pi)
+
+Fonte: linhas `inicio k: clique p50 ... MFINDEX captura(db)/saida(db) ... 1o evento ...` de `out\testes\*\rig_inicios*`, `rig_soak_inicios*`, `rig_boot_primeiro`
+(4890 linhas em 504 pastas; **contagem inflada por repeticao entre pacotes, so serve para ver quais combinacoes existem**). Patamar em passos de 125 us
+(12 = ~1500, 13 = ~1640, 14 = ~1760..1890, 15 = ~2000).
+| saida-captura (campainha, mf) | saida-captura (1o evento, mf) | patamares vistos (passos de 125 us: linhas) |
+| 0 | 0 | 12:56, 13:3134, 14:591 |
+| 0 | 4 | 12:113, 14:55 |
+| 1 | 0 | 13:109, 14:54 |
+| 0 | 1/2/5 | 13 (165/55/54) |
+| 1 | 1/2/5 | 13 (167/220/58) |
+Leitura (hipotese): com a MESMA diferenca de microquadros entre campainhas/primeiros eventos aparecem patamares diferentes (0,0 -> 12, 13 e 14; 0,4 -> 12 e 14; 1,0 -> 13 e 14).
+Isso REFUTA, na resolucao de 1 microquadro, que esse delta decida o patamar (H1 fase OUT x IN); nao refuta uma fase DENTRO do microquadro nem H2 (ocupacao interna da Quantum).
+Teste que decidiria: registrar o MFINDEX com sub-microquadro (contador de tempo) das campainhas e do 1o dado/evento de cada fluxo em cada inicio e correlacionar com o patamar.
