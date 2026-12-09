@@ -5666,6 +5666,13 @@ fn soak(out: &str, extra: &[String]) {
     let continuo = extra.iter().any(|a| a == "modo=continuo");
     ulib::audio_latency(arg);
     ulib::sleep(500);
+    // `reabrir=1` (docs/transport 7.6, transport_e): REINICIA o fluxo com o lead JA definido, sem a queda ao vivo 464->lead: o novo
+    // fluxo nasce com a fila e o IOC do modo pedido. (Um `rig taxa` antes nao serve: o processo termina e `owner_gone` volta ao modo normal.)
+    if conforme.is_some() && extra.iter().any(|a| a == "reabrir=1") {
+        let r = reiniciar_fluxo(true, String::new(), false);
+        println!("  reabertura no lead {} us: {}", arg & 0xFFFF, match &r { Ok(()) => "ok".to_string(), Err(e) => format!("FALHOU: {e}") });
+        ulib::sleep(3000);
+    }
     // PRE-VERIFICACAO do loopback (~6 s): 10+ cliques antes de gastar os minutos; distingue "sem retorno por cabo/ganho" de
     // "captura parada" e de "deteccao com sinal presente" (regressao)
     let packets = |t: &str| -> u64 { t.find("entrada: ").map(|i| t[i + 9..].chars().take_while(|c| c.is_ascii_digit()).fold(0u64, |a, c| a * 10 + (c as u64 - '0' as u64))).unwrap_or(0) };

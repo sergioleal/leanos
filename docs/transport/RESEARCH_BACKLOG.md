@@ -184,3 +184,18 @@ Total ≈ 1 h 40 min em 13 pacotes. Cada pacote tem a checagem de métrica da ta
 - **Controles:** se 3000 ou 2250 falharem reabertos, a reabertura muda o que funcionava e o resultado não vale para H1.
 - **Plano de leads novo (pronto, não liberado):** b2 e c1–c3 passam a 3000/2250/2125/2000/1750/1500 µs, cada lead reabrindo o fluxo (12 passos, ~11 min por sessão, limite 2800 s). Só liberar depois do resultado do transport_d.
 - **Candidatas de simplificação do driver (HIPÓTESES, não implementadas):** IOC em todo TD de OUT e `done` derivado do MFINDEX removeriam os ramos `every=32/2/1` (`xhci.rs:544–551`); só propor código depois do transport_d.
+
+## 7.6 transport_e: correcao do transport_d e H1' (deadlock da queda ao vivo)
+
+**Correcao (20:18):** no transport_d o `rig taxa` reabria em modo NORMAL (fila 464, IOC a cada 32) e o `soak conforme=L` fazia depois a
+queda ao vivo 464->L (`owner_gone` volta ao modo normal quando o processo do `taxa` termina). Logo o #0240 so refutou "estado preso herdado";
+H1 (transicao ao vivo) nao foi refutada. Dados #0240 (N=1, 48 kHz): 3000 us/24 pacotes toca (+249242 eventos OUT), 2250/18 toca (+252465),
+2000/16 trava (tocados +0, eventos OUT +0; entrada e feedback seguem).
+
+**H1' (do codigo, `xhci.rs` `queue_out`/`feed`):** em modo normal a fila estavel termina com pushed = 16 (mod 32) e o ultimo IOC no indice
+31 (mod 32): sobram 16 TDs sem IOC. Com target 16, `pushed - done` = 16 nao e < 16: nada e empurrado, nao ha IOC em voo, `done` nunca anda.
+Com target 18 ou 24 recomeca. Sustenta: aberto direto em 2000 us toca, 2125 us (17) toca ao vivo, 2000 ao vivo trava. Refuta (sustenta H2):
+aberto direto em 2000 us trava com eventos OUT = 0.
+
+**Pacote `transport_e`** (`rig soak ... reabrir=1`, opt-in so no rig; sem mudar driver): d3000, d2000, d1500, d1000 (abertos direto), v2125 e v2000 (queda ao vivo).
+Conserto candidato (so hipotese, depois do resultado): IOC no ultimo TD enfileirado quando o target e menor que o IOC antigo, ou IOC por TD.
