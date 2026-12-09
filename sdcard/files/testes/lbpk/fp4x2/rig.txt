@@ -1,0 +1,37 @@
+lops-rig 1
+name "lb 8.2 4x 5.2 paralelo"
+sample_rate 48000
+block 64
+taxa_dsp 48000 q2
+
+# Linha de base (lab/docs/PLANO_LINHA_DE_BASE.md, aprovado 2026-12-08), celula 8.2: 4x 5.2 paralelo; ramos em PARALELO somados (`ramo`), mesma thread.
+# NAM so mesa A2 Full (size=1). IR 3.2 da colecao local (3962 amostras a 48 kHz; nome e hash so no doc local). Modelo e IR vem do cartao local (/mesa.nbn, /lb3N.nbi), fora do git.
+board "fp4x2"
+  plugin com.leanos.gate
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.delay
+  ramo
+  plugin com.leanos.gate
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.delay
+  ramo
+  plugin com.leanos.gate
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.delay
+  ramo
+  plugin com.leanos.gate
+  plugin com.leanos.gain gain=0
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  plugin com.leanos.eq kind=4 freq=800 gain=3 q=1
+  plugin com.leanos.delay
+end

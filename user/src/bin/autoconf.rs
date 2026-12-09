@@ -849,7 +849,7 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
         // modelo SO para exercitar o codigo: patamar sorteado por reabertura e por chamada; S1 1 patamar acima do S2 a 192 kHz
         let base = 1250 + 125 * (rnd() % 3) as i64 + if hz <= 48000 { 375 } else if hz <= 96000 { 125 } else { 0 };
         for (i, &c) in cargas.iter().enumerate() {
-            let ordem = if i % 2 == 1 { [1usize, 0] } else { [0, 1] };
+            let ordem: &[usize] = if S1_SO.load(Ordering::Relaxed) { &[0] } else if i % 2 == 1 { &[1, 0] } else { &[0, 1] };
             for (pos, &m) in ordem.iter().enumerate() {
                 let v = base + if m == 0 && hz > 96000 { 125 } else { 0 } + if c > 0.0 && rnd() % 4 == 0 { 125 } else { 0 };
                 let n = (seg as usize * 49) / 10;
@@ -862,8 +862,11 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
         return out;
     }
     let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
+    // `s1=1` (linha de base 2026-12-08): so S1 (bloco fixo), um passo por carga; senao S1 e S2 pareados (bloco=ab ordem=alt)
+    let s1so = S1_SO.load(Ordering::Relaxed);
     let mut a = format!(
-        "vivo {sub} {fonte} malha varre block={blk} seg={seg} ini=0 min=0 prime=0 fila=1 continua bloco=ab ordem=alt crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
+        "vivo {sub} {fonte} malha varre block={blk} seg={seg} ini=0 min=0 prime=0 fila=1 continua{} crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
+        if s1so { "" } else { " bloco=ab ordem=alt" },
         lista.join(",")
     );
     if !assentar {
@@ -924,11 +927,66 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     if na_s2 > 0 {
         nota.push_str(&format!("{sub}: S2 N/A em {na_s2} passos (a cadeia tem plugin de bloco fixo: o rig rodou fixo e o passo foi descartado)\n"));
     }
-    if out.len() + na_s2 != 2 * cargas.len() {
-        nota.push_str(&format!("AVISO: {sub}: {} passos de dados, previstos {}\n", out.len(), 2 * cargas.len()));
+    let prev = if s1so { 1 } else { 2 } * cargas.len();
+    if out.len() + na_s2 != prev {
+        nota.push_str(&format!("AVISO: {sub}: {} passos de dados, previstos {prev}\n", out.len()));
     }
     let _ = dir;
     out
+}
+
+/// `s1=1` nos degraus: a `chamada_ab` mede so S1 (sem `bloco=ab ordem=alt`), um passo por carga (linha de base 2026-12-08).
+static S1_SO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// Registro de UMA celula (linha de base, usuario 2026-12-08: "testes registrados"): o que a cadeia do degrau carrega, lido do
+/// rig.txt do pacote (fora da medida): topologia (serie / paralelo com K ramos), quantos NAM/IR/plugins, o 1o modelo NAM e a 1a IR
+/// (caminho, bytes, SHA-256) e o `size` do NAM; `taxa_dsp` do pacote. Campos CSV na ordem de `REG_CAB`.
+const REG_CAB: &str = "topologia,ramos,n_nam,n_ir,n_plugins,nbn,nbn_bytes,nbn_sha256,nam_size,nbi,nbi_bytes,nbi_sha256,taxa_dsp";
+fn registro_celula(fonte: &str) -> String {
+    let Some(dir) = fonte.split(' ').find_map(|t| t.strip_prefix("pacote=")) else {
+        // D0/D1: sem pacote (passa-direto / ganho do rig)
+        return String::from("vazia,0,0,0,0,,,,,,,,");
+    };
+    let txt = le(&format!("{dir}/rig.txt"));
+    let linhas: Vec<&str> = txt.lines().map(|l| l.trim()).filter(|l| !l.starts_with('#')).collect();
+    let ramos = linhas.iter().filter(|l| **l == "ramo").count();
+    let plug: Vec<&str> = linhas.iter().copied().filter(|l| l.starts_with("plugin ")).collect();
+    let n_nam = plug.iter().filter(|l| l.contains("com.leanos.nam")).count();
+    let n_ir = plug.iter().filter(|l| l.contains("com.leanos.ir")).count();
+    let arg = |id: &str, k: &str| plug.iter().filter(|l| l.contains(id)).find_map(|l| l.split_whitespace().find_map(|t| t.strip_prefix(k)).map(String::from));
+    let arq = |rel: Option<String>| -> (String, String, String) {
+        let Some(r) = rel else { return (String::new(), String::new(), String::new()) };
+        let path = format!("{dir}/{r}");
+        let (bytes, h) = sha_arquivo(&path).map_or((String::from("N/D"), String::from("N/D")), |(n, h)| (n.to_string(), h));
+        (r, bytes, h)
+    };
+    let (nbn, nbn_b, nbn_h) = arq(arg("com.leanos.nam", "model="));
+    let (nbi, nbi_b, nbi_h) = arq(arg("com.leanos.ir", "ir="));
+    let size = arg("com.leanos.nam", "size=").unwrap_or_default();
+    let tdsp = linhas.iter().find_map(|l| l.strip_prefix("taxa_dsp ")).unwrap_or("-").replace(' ', "_");
+    format!("{},{ramos},{n_nam},{n_ir},{},{nbn},{nbn_b},{nbn_h},{size},{nbi},{nbi_b},{nbi_h},{tdsp}",
+        if ramos > 0 { format!("paralelo{}", ramos + 1) } else { String::from("serie") }, plug.len())
+}
+
+/// Bytes e SHA-256 (hex) de um arquivo, lido em faixas (IRs grandes nao cabem no buffer de leitura).
+fn sha_arquivo(path: &str) -> Option<(u64, String)> {
+    let (tam, pasta) = ulib::fs::stat(path)?;
+    if pasta {
+        return None;
+    }
+    let b = unsafe { &mut *LEITURA.0.get() };
+    let mut h = updcore::Sha256::new();
+    let mut off = 0u64;
+    while off < tam {
+        let n = ulib::fs::read_at(path, off, &mut b[..])?;
+        if n == 0 {
+            break;
+        }
+        h.update(&b[..n]);
+        off += n as u64;
+    }
+    let mut hx = [0u8; 64];
+    Some((off, String::from(updcore::hex_encode(&h.finish(), &mut hx))))
 }
 
 /// Bloco da cadeia (quadros) da proxima `chamada_ab`; 0 = 1 microquadro (o padrao de sempre). So os degraus com `blocos=` mudam.
@@ -983,6 +1041,10 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let carga: f64 = get("carga=").and_then(|v| v.parse().ok()).unwrap_or(62.5f64).clamp(0.0, 124.0);
     let seg: u64 = get("seg=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 15 }).clamp(2, 60);
     let nam = get("nam=").unwrap_or_else(|| String::from("/testes/nam"));
+    let s1so = get("s1=").is_some_and(|v| v == "1");
+    // passada=N (lb: a sequencia inteira roda 2 vezes no mesmo boot): so vai para a coluna `passada` do degraus.csv
+    let passada: String = get("passada=").unwrap_or_default().chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect();
+    S1_SO.store(s1so, Ordering::Relaxed);
     let historico = get("historico=");
     let mut ib = vec![0u8; 4096];
     let info0 = ulib::audio_info(&mut ib).to_string();
@@ -1042,12 +1104,13 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
         for &di in &ordem {
             n += 1;
             ulib::passo(&format!("degraus {n}/{total}: {} rodada {k}", nomes[di]));
-            let mut cargas = vec![0.0, carga];
+            // s1=1 com carga 0: um passo so (carga 0); senao o par de cargas de sempre
+            let mut cargas = if s1so && carga <= 0.0 { vec![0.0] } else { vec![0.0, carga] };
             embaralha(&mut cargas, &mut rnd);
             let sub = format!("{dir}/{}r{k:02}", nomes[di].to_ascii_lowercase());
             BLK_AB.store(itens[di].1 as usize, Ordering::Relaxed);
-            prog.push_str(&format!("{} degraus {n}/{total}: {} rodada {k}/{cham}, cargas {:?} us/mf, S1/S2 alternados, pasta {sub}
-", up(), nomes[di], cargas));
+            prog.push_str(&format!("{} degraus {n}/{total}: {} rodada {k}/{cham}, cargas {:?} us/mf, {}, pasta {sub}
+", up(), nomes[di], cargas, if s1so { "so S1" } else { "S1/S2 alternados" }));
             let _ = grava(&format!("{dir}/progresso.txt"), &prog);
             // TODA chamada assenta (#0206: 47/47 chamadas com assentar=off sairam com OUT submetidos 0 e saida recusada; a unica
             // assentada teve OUT = IN e 72 cliques; H-out: sem o assentar o rig nao religa a saida que o processo anterior desligou)
@@ -1078,7 +1141,11 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let pac = le("/pacote.txt");
     let pnum: String = pac.lines().next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
     let boot = format!("p{}_{}", if pnum.is_empty() { String::from("x") } else { pnum }, t0);
-    let mut csv = String::from("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us,rt_p99_9_us,rt_max_us,erros,underruns,perdas,sem_retorno,recusados,tardios_chamada\n");
+    let mut csv = format!("taxa_hz,config,nivel,carga_us_mf,boot,abertura,chamada,n_cliques,p50_us,p99_us,integro,direto_p50_us,degrau,custo_p99_9_us,custo_max_us,lat_decl_am,bloco_quadros,aquec_p50_us,rt_p99_9_us,rt_max_us,erros,underruns,perdas,sem_retorno,recusados,tardios_chamada,pacote,commit,semente,seg,passada,{REG_CAB}\n");
+    // registro (linha de base 2026-12-08): pacote/commit do cartao e a cadeia de cada degrau (lido uma vez por degrau, depois das medidas)
+    let campo = |k: &str| pac.lines().find_map(|l| l.strip_prefix(k)).map(|v| v.trim().replace(',', ";")).unwrap_or_else(|| String::from("N/D"));
+    let (pac_id, commit) = (pac.lines().next().unwrap_or("N/D").trim().replace(',', ";"), campo("commit:"));
+    let regcel: Vec<String> = (0..nomes.len()).map(|di| registro_celula(&fonte(base[itens[di].0]))).collect();
     for g in &regs {
         let v = &g.p.cadeia;
         csv.push_str(&format!("{hz},{},chamada,{:.2},{boot},,{},{},{},{},{},{},{},{:.1},{:.1},{},{},{},{},{},{},{},{},{},{},{}\n", if g.modo == 1 { "s2" } else { "s1n1" }, g.carga, g.k, v.len(),
@@ -1086,6 +1153,8 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
             if g.p.direto_p50 > 0 { g.p.direto_p50.to_string() } else { String::from("N/A") }, nomes[g.d], g.p.custo_p999, g.p.custo_max, if g.p.lat_decl >= 0 { g.p.lat_decl.to_string() } else { String::from("N/A") }, g.blk, if g.aq >= 0 { g.aq.to_string() } else { String::from("N/A") },
             pct(v, 0.999).map_or(String::from("N/A"), |x| x.to_string()), v.iter().max().map_or(String::from("N/A"), |x| x.to_string()),
             g.p.erros, g.p.underruns, g.p.perdas, g.p.sem_ret, g.p.recusados, if g.tardios >= 0 { g.tardios.to_string() } else { String::from("N/D") }));
+        csv.pop();
+        csv.push_str(&format!(",{pac_id},{commit},{sem0},{seg},{passada},{}\n", regcel[g.d]));
     }
     let _ = grava(&format!("{dir}/degraus.csv"), &csv);
     let na = |x: Option<i64>| x.map_or(String::from("N/A"), |v| v.to_string());
@@ -1094,7 +1163,7 @@ fn degraus_cadeia(dir: &str, args: &str, simula: bool, rapido: bool) {
     let travou = nota.lines().filter(|l| l.contains("FALHA vivo_travou")).count();
     let semret = nota.lines().filter(|l| l.contains("sem retorno no loopback")).count();
     res.push_str(&format!("degraus da cadeia: {} passos de dados de {} previstos; {} nao integros; {} s; semente {sem0}; chamadas travadas (vivo_travou) {travou}; assentar sem retorno no loopback {semret}{}\n",
-        regs.len(), total * 4, regs.iter().filter(|g| !g.p.integro()).count(), (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" }));
+        regs.len(), total * if s1so { if carga > 0.0 { 2 } else { 1 } } else { 4 }, regs.iter().filter(|g| !g.p.integro()).count(), (ulib::uptime_ms() - t0) / 1000, if simula { "; SIMULA" } else { "" }));
     res.push_str("pre-registro: unidade = CHAMADA (S1 e S2 pareados na mesma chamada; degrau - D0 na mesma rodada); nunca o clique\n");
     for (di, dn) in nomes.iter().enumerate() {
         // carga=0 (E-prod): uma carga so, sem linhas repetidas

@@ -1,0 +1,5 @@
+# Plano lb2 (linha de base, fase 2 (2/4/8 x 5.x em paralelo e em serie); aprovado pelo usuario 2026-12-08, fases 2026-12-09; lab/docs/ROTEIRO_LINHA_DE_BASE.md):
+# 36 celulas de 30 s na QUANTUM (pos3 usb0 p2, pos1 vazia), S1 guarda 0; 1 boot: 48/96/192 kHz (bloco 6/12/24) x 2 passadas
+# (216 x ~35 s = ~126 min + ~10 min fixos). Sem mexer em cabo nem ganho. Limite >= 4x o boot.
+semente limite=60
+lb2 limite=33840

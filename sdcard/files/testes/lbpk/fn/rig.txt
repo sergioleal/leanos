@@ -1,0 +1,11 @@
+lops-rig 1
+name "lb 2.1 1 NAM"
+sample_rate 48000
+block 64
+taxa_dsp 48000 q2
+
+# Linha de base (lab/docs/PLANO_LINHA_DE_BASE.md, aprovado 2026-12-08), celula 2.1: 1 NAM; estagios em SERIE.
+# NAM so mesa A2 Full (size=1). Modelo e IR vem do cartao local (/mesa.nbn, /lb3N.nbi), fora do git.
+board "fn"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+end

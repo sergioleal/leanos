@@ -116,11 +116,16 @@ pub struct Board {
     pub gate: Option<Gate>,
     pub stages: Vec<Stage>,
     pub volume: f32,
+    /// Ramos em PARALELO (`ramo` dentro do board; plano da linha de base, usuario 2026-12-08): indices em `stages` onde comeca
+    /// cada ramo depois do primeiro. Vazio = serie (como sempre). Com K ramos, cada um recebe a MESMA entrada (depois do
+    /// in_gain/gate do board), roda os seus estagios em serie e as saidas sao SOMADAS e divididas por K (antes do volume).
+    /// Mesma thread, mesmo bloco: nao acrescenta latencia.
+    pub ramos: Vec<usize>,
 }
 
 impl Board {
     pub fn new(name: &str) -> Board {
-        Board { name: name.to_string(), line: 0, in_gain: 0.0, gate: None, stages: Vec::new(), volume: 0.0 }
+        Board { name: name.to_string(), line: 0, in_gain: 0.0, gate: None, stages: Vec::new(), volume: 0.0, ramos: Vec::new() }
     }
 }
 
@@ -446,6 +451,16 @@ pub fn parse(text: &str) -> Parsed {
                     let v = nums(&args[1..], 3, "eq")?;
                     b.stages.push(Stage::Eq(EqBand { kind, freq: v[0], gain_db: v[1], q: v[2] }));
                 }
+                ("ramo", Some((b, _))) => {
+                    // `ramo`: o que vem a seguir e um novo ramo em paralelo (o primeiro ramo comeca no inicio do board)
+                    if !args.is_empty() {
+                        return Err("ramo nao tem argumentos".to_string());
+                    }
+                    if b.stages.is_empty() {
+                        return Err("ramo antes de qualquer estagio (o primeiro ramo comeca sozinho no inicio do board)".to_string());
+                    }
+                    b.ramos.push(b.stages.len());
+                }
                 ("plugin", Some((b, _))) => {
                     let id = args.first().ok_or("plugin espera o id")?;
                     let mut p = PluginStage { id: id.clone(), line, args: Vec::new() };
@@ -495,7 +510,7 @@ pub fn parse(text: &str) -> Parsed {
                     pkg.modules.push(Module { id: args[0].clone(), path: args[1].clone() });
                 }
                 ("name" | "sample_rate" | "block" | "input" | "module" | "midi" | "taxa_dsp", Some(_)) => return Err(format!("\"{cmd}\" nao vale dentro de um board")),
-                ("in_gain" | "volume" | "gate" | "eq" | "plugin", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
+                ("in_gain" | "volume" | "gate" | "eq" | "plugin" | "ramo", None) => return Err(format!("\"{cmd}\" so vale dentro de um board")),
                 _ => return Err(format!("instrucao desconhecida: \"{cmd}\"")),
             }
             Ok(())
@@ -623,7 +638,10 @@ impl Package {
             if let Some(g) = &b.gate {
                 s.push_str(&format!("  gate {} {} {} {} {} {}\n", g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db));
             }
-            for st in &b.stages {
+            for (i, st) in b.stages.iter().enumerate() {
+                if b.ramos.contains(&i) {
+                    s.push_str("  ramo\n");
+                }
                 match st {
                     Stage::Eq(e) => s.push_str(&format!("  eq {} {} {} {}\n", e.kind.name(), e.freq, e.gain_db, e.q)),
                     Stage::Plugin(p) => {
@@ -744,6 +762,10 @@ pub fn check(pkg: &Package) -> Vec<Issue> {
         }
         if b.stages.len() > MAX_STAGES {
             push(Error, bi, b.line, format!("board \"{}\": {} estagios (maximo {MAX_STAGES})", b.name, b.stages.len()));
+        }
+        // ramos: inicios crescentes, nenhum ramo vazio (o ultimo vai ate o fim do board)
+        if !b.ramos.is_empty() && (b.ramos.windows(2).any(|w| w[1] <= w[0]) || b.ramos[0] == 0 || *b.ramos.last().unwrap() >= b.stages.len()) {
+            push(Error, bi, b.line, format!("board \"{}\": ramo vazio (cada ramo precisa de ao menos um estagio)", b.name));
         }
         for st in &b.stages {
             match st {

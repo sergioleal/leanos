@@ -142,7 +142,12 @@ function Write-File([byte[]]$data) {
 }
 
 # --- Conteúdo -------------------------------------------------------------------
-$root = New-Chain 2048          # cluster 2 (RootClus no BPB): raiz com folga para nomes longos
+# cluster 2 (RootClus no BPB): raiz com folga para nomes longos. Cresce com os arquivos da raiz (modelos, IRs, extras;
+# ate 4 entradas de 32 B por nome longo): com 2 KiB fixos so cabem 64 entradas e o resto invadia o /bin.
+$nRaiz = @(Get-ChildItem (Join-Path (Split-Path -Parent $PSScriptRoot) 'models\nam') -Filter '*.nbn' -ErrorAction SilentlyContinue).Count +
+    @(Get-ChildItem (Join-Path (Split-Path -Parent $PSScriptRoot) 'models\ir') -Filter '*.nbi' -ErrorAction SilentlyContinue).Count
+if ($env:LEANOS_SD_EXTRA -and (Test-Path $env:LEANOS_SD_EXTRA)) { $nRaiz += @(Get-ChildItem $env:LEANOS_SD_EXTRA -File).Count }
+$root = New-Chain ([math]::Max(2048, 512 + 128 * $nRaiz))
 $bin = New-Chain 4096           # /bin
 $plg = New-Chain 1024           # /plugins (plugins LOPS, out\plugins\*.plg)
 

@@ -1,0 +1,5 @@
+# Plano lb1 (linha de base, fase 1 (no maximo 1 NAM); aprovado pelo usuario 2026-12-08, fases 2026-12-09; lab/docs/ROTEIRO_LINHA_DE_BASE.md):
+# 20 celulas de 30 s na QUANTUM (pos3 usb0 p2, pos1 vazia), S1 guarda 0; 1 boot: 48/96/192 kHz (bloco 6/12/24) x 2 passadas
+# (120 x ~35 s = ~70 min + ~10 min fixos). Sem mexer em cabo nem ganho. Limite >= 4x o boot.
+semente limite=60
+lb1 limite=20400

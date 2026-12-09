@@ -237,6 +237,19 @@ enum Rt {
     Eq(Eq),
 }
 
+/// Estagios em serie nas `n` primeiras amostras de `a` (resultado em `a`; `b` e o rascunho).
+fn estagios(stages: &mut [Rt], a: &mut Vec<f32>, b: &mut Vec<f32>, n: usize) {
+    for s in stages {
+        match s {
+            Rt::Plug(p, _) => {
+                p.process(&a[..n], &mut b[..n]).unwrap();
+                core::mem::swap(a, b);
+            }
+            Rt::Eq(e) => e.process(&mut a[..n]),
+        }
+    }
+}
+
 /// A cadeia montada de um board.
 struct BoardRt {
     name: String,
@@ -256,6 +269,12 @@ struct BoardRt {
     nmax: usize,
     /// Como o board roda (linha INFO do `rig sim`): taxa dos plugins, do fluxo e o reamostrador.
     dsp_txt: String,
+    /// Ramos em PARALELO (`ramo` no rig.txt; linha de base 2026-12-08): faixas [inicio, fim) de `stages`, uma por ramo.
+    /// Vazio = serie. Cada ramo recebe a mesma entrada (`x0`), as saidas somam em `acc` e saem divididas pelo numero de
+    /// ramos. Mesma thread e mesmo bloco: nao acrescenta latencia (so custo).
+    ramos: Vec<(usize, usize)>,
+    x0: Vec<f32>,
+    acc: Vec<f32>,
 }
 
 impl BoardRt {
@@ -307,13 +326,22 @@ impl BoardRt {
         if let Some(g) = &mut self.gate {
             g.process(&mut self.a[..n]);
         }
-        for s in &mut self.stages {
-            match s {
-                Rt::Plug(p, _) => {
-                    p.process(&self.a[..n], &mut self.b[..n]).unwrap();
-                    core::mem::swap(&mut self.a, &mut self.b);
+        if self.ramos.is_empty() {
+            estagios(&mut self.stages, &mut self.a, &mut self.b, n);
+        } else {
+            // paralelo: cada ramo parte da mesma entrada; soma das saidas / numero de ramos (buffers pre-alocados, nada aloca)
+            self.x0[..n].copy_from_slice(&self.a[..n]);
+            self.acc[..n].fill(0.0);
+            for &(i, f) in &self.ramos {
+                self.a[..n].copy_from_slice(&self.x0[..n]);
+                estagios(&mut self.stages[i..f], &mut self.a, &mut self.b, n);
+                for (s, v) in self.acc[..n].iter_mut().zip(self.a[..n].iter()) {
+                    *s += *v;
                 }
-                Rt::Eq(e) => e.process(&mut self.a[..n]),
+            }
+            let k = 1.0 / self.ramos.len() as f32;
+            for (o, s) in self.a[..n].iter_mut().zip(self.acc[..n].iter()) {
+                *o = *s * k;
             }
         }
         self.volume.process(&mut self.a[..n]);
@@ -421,6 +449,17 @@ fn build_board(def: &rigpkg::Board, pkg: &Package, dir: &str, mods: &mut Mods, f
         mt,
         nmax: blk(),
         dsp_txt,
+        ramos: if def.ramos.is_empty() {
+            Vec::new()
+        } else {
+            let mut ini = vec![0usize];
+            ini.extend(def.ramos.iter().copied());
+            let mut fim: Vec<usize> = def.ramos.clone();
+            fim.push(def.stages.len());
+            ini.into_iter().zip(fim).collect()
+        },
+        x0: vec![0.0; pblk.max(1)],
+        acc: vec![0.0; pblk.max(1)],
     };
     LAT_DECL.fetch_max(latency, core::sync::atomic::Ordering::Relaxed);
     b.reset();
@@ -459,6 +498,12 @@ fn load_package(dir: &str) -> Result<Loaded, String> {
     let mut bad_board = vec![false; pkg.boards.len()];
     for i in &issues {
         if extra_blk && i.severity == rigpkg::Severity::Error && i.msg.starts_with("block ") {
+            continue;
+        }
+        // medida com `block=` na linha de comando (linha de base 2026-12-08: as cadeias x8 SAO o limite a medir): o custo ESTIMADO
+        // acima da meta vira aviso, a cadeia roda e o custo medido decide
+        if extra_blk && i.severity == rigpkg::Severity::Error && i.msg.contains("custo estimado") {
+            problems.push(format!("aviso (medida, block={ov}): {}", i.msg));
             continue;
         }
         let tag = if i.severity == rigpkg::Severity::Error { "erro" } else { "aviso" };

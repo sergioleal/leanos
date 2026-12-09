@@ -1,0 +1,12 @@
+lops-rig 1
+name "lb 4.4 NAM+IR 4"
+sample_rate 48000
+block 64
+taxa_dsp 48000 q2
+
+# Linha de base (lab/docs/PLANO_LINHA_DE_BASE.md, aprovado 2026-12-08), celula 4.4: NAM+IR 4; estagios em SERIE.
+# NAM so mesa A2 Full (size=1). IR 3.4 da colecao local (20474 amostras a 48 kHz; nome e hash so no doc local). Modelo e IR vem do cartao local (/mesa.nbn, /lb3N.nbi), fora do git.
+board "fni4"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end

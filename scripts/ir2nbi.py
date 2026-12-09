@@ -89,13 +89,14 @@ def resample(x, sr_in, sr_out, half=32):
     return y
 
 
-def convert(h, sr_in, rate, max_ms, peak):
+def convert(h, sr_in, rate, max_ms, peak, inteira=False):
     h = resample(h, sr_in, rate)
     if len(h) == 0 or not np.any(h):
         raise ValueError("IR vazia ou toda zero")
-    # silencio do final: abaixo de -80 dB do pico
-    keep = np.nonzero(np.abs(h) > np.abs(h).max() * 1e-4)[0]
-    h = h[: keep[-1] + 1]
+    # silencio do final: abaixo de -80 dB do pico (`--inteira`: mantem o comprimento do arquivo, para medir custo por comprimento)
+    if not inteira:
+        keep = np.nonzero(np.abs(h) > np.abs(h).max() * 1e-4)[0]
+        h = h[: keep[-1] + 1]
     max_n = int(rate * max_ms / 1000)
     if len(h) > max_n:
         h = h[:max_n].copy()
@@ -171,6 +172,7 @@ def main():
     ap.add_argument("--max-ms", type=float, default=2000.0)
     ap.add_argument("--peak", type=float, default=0.0, help="normaliza o pico para este valor (0 = nao mexe)")
     ap.add_argument("--ref", help="pasta para o sinal de teste e a referencia numpy")
+    ap.add_argument("--inteira", action="store_true", help="nao corta o silencio do final (comprimento do arquivo; linha de base 2026-12-08)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -179,7 +181,7 @@ def main():
         ap.print_help()
         sys.exit(2)
     sr, data = read_wav(a.wav)
-    h = convert(data.mean(axis=1), sr, a.rate, a.max_ms, a.peak or None)
+    h = convert(data.mean(axis=1), sr, a.rate, a.max_ms, a.peak or None, a.inteira)
     write_nbi(a.nbi, h, a.rate)
     print(f"{a.wav} ({sr} Hz, {data.shape[1]} canal(is), {len(data)} amostras) -> {a.nbi}: "
           f"{len(h)} amostras a {a.rate} Hz ({1000 * len(h) / a.rate:.1f} ms), pico {np.abs(h).max():.4f}")

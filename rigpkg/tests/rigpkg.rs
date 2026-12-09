@@ -393,3 +393,24 @@ fn taxa_dsp_multitaxa() {
         assert_eq!((q.taxa_dsp, q.to_text()), (p.taxa_dsp, p.to_text()));
     }
 }
+
+#[test]
+fn ramos_em_paralelo_leem_validam_e_voltam_ao_texto() {
+    // linha de base (usuario 2026-12-08): `ramo` separa ramos em paralelo, somados; sem `ramo` o board e serie como sempre
+    let txt = "lops-rig 1\nname \"par\"\nsample_rate 48000\nboard \"p2\"\n  plugin com.leanos.gain gain=0\n  plugin com.leanos.gate\nramo\n  plugin com.leanos.gain gain=0\n  plugin com.leanos.gate\nend\nboard \"s\"\n  plugin com.leanos.gain gain=0\nend\n";
+    let p = parse(txt).strict().expect("le");
+    assert_eq!(p.boards[0].ramos, vec![2]);
+    assert!(p.boards[1].ramos.is_empty());
+    let issues = check(&p);
+    assert!(!has_errors(&issues), "{issues:?}");
+    let again = parse(&p.to_text()).strict().expect("relê");
+    assert_eq!(again.boards[0].ramos, vec![2]);
+    assert_eq!(p.to_text(), again.to_text());
+    // ramo no inicio do board e erro de leitura; ramo vazio (dois seguidos ou no fim) e erro de validacao
+    assert!(parse("lops-rig 1\nname \"x\"\nsample_rate 48000\nboard \"a\"\nramo\n  plugin com.leanos.gate\nend\n").strict().is_err());
+    let mut v = p.clone();
+    v.boards[0].ramos = vec![2, 2];
+    assert!(has_errors(&check(&v)));
+    v.boards[0].ramos = vec![4];
+    assert!(has_errors(&check(&v)));
+}

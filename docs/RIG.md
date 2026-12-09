@@ -68,6 +68,10 @@ Regras:
 
 - **Ordem do sinal**: `in_gain` → `gate` → as linhas `plugin` e `eq` **na ordem em que aparecem** → `volume`.
   Mono do começo ao fim (a saída vai para os dois lados do par principal).
+- `ramo` (sem argumentos, dentro do board; linha de base 2026-12-08): o que vem a seguir é um **novo ramo em paralelo**.
+  Sem `ramo` o board é série (como sempre). Com K ramos, cada um recebe a **mesma** entrada (depois de `in_gain` e `gate`),
+  roda os seus estágios em série, e as saídas são **somadas e divididas por K** antes do `volume`. Os ramos rodam um depois do
+  outro na mesma thread e no mesmo bloco: não acrescentam latência, só custo. `ramo` antes do 1º estágio ou ramo vazio é erro.
 - `plugin <id> [chave=valor ...]`: a chave é o nome de um **asset** do descritor (o valor é um caminho do pacote;
   o arquivo é lido e entregue a `load_asset`) ou o nome de um **parâmetro** (o valor é um número, limitado ao
   intervalo do descritor). Chave desconhecida é erro. Ex.: NAM: `model`, `size`; IR: `ir`, `mode`, `level`.
