@@ -103,7 +103,7 @@ Depois do deploy, verificar texto, diagramas, referências, índices, rotas e â
 
 ## Registro de publicação
 
-Ainda sem registro de deploy da Temporada 3 ou republicação de BTS-012 v0.2. As três temporadas anteriores já têm publicação registrada nas versões indicadas nos seus históricos.
+Temporada 3 publicada em 2026-12-09; BTS-012 v0.2 já está publicada (registro de 2026-12-08). As três temporadas anteriores já têm publicação registrada nas versões indicadas nos seus históricos.
 
 ## Publicação no site (2026-12-09)
 
