@@ -1,0 +1,105 @@
+# Transport: backlog de pesquisa (só proposta; nada executado, nada aprovado)
+
+**Regra desta etapa:** todo item abaixo é **proposta**. Intervenção (código, experimento, pacote, leitura nova do xHC) depende de **aprovação explícita do
+usuário, pedida pela sessão gestora**. Nenhum item pede nada ao Player agora: a bateria de linha de base (lb1/lb2/lb3) segue sem interrupção. O plano
+atual (`docs/PLANO_ATUAL.md`) e os critérios operacionais ficam como estão; o escalonador não muda; sem modelos NAM/IR em repo.
+Escopo (CLAUDE.md): só o caminho IO → cadeia LOPS → IO. Itens que não servem a esse caminho não entram.
+Hipóteses nos formatos: sustenta / refutaria / teste. Dono sugerido: **Core** = kernel/drivers; **Player** = executa o autorizado; **Lab** = analisa; **Transport** = desenho.
+
+## 1. Ordem proposta (menor custo e maior informação primeiro)
+
+| Prio | Item | Tipo | Dono | Custo | O que decide |
+|---|---|---|---|---|---|
+| P0 | **R0** reanálise dos traços existentes | análise de dados já colhidos | Lab | horas, 0 código | se a fase IN/OUT dos eventos explica os patamares (H1/H2) |
+| P0 | **R8a** leitura primária do xHCI e do USB 2.0 (seções da §3 do `XHCI_CONTROL_MAP.md`) | leitura | Transport | horas, 0 código | semântica de Frame ID em HS; IST; ordem de serviço |
+| P0 | **R4** log único no init: HCSPARAMS1/2/3, HCCPARAMS1/2, IST bruto, PAGESIZE, extended caps | código de **leitura** (≈ 10 linhas) | Core | trivial; sem efeito no fluxo | existência de CFC, IST real, extensões do fabricante |
+| P1 | **R1** fase absoluta dos eventos IN/OUT/feedback no mf (rastreio do MFINDEX no laço da `audio_thread`) | instrumento (só medida) | Core + Player | pequeno | ordem física inferida (Ho1/Ho2/Ho3) e a fase da partida |
+| P1 | **R2** varredura da fase de escrita do OUT (último instante seguro) | experimento pequeno | Core + Player | minutos por ponto | janela de DSP real (H8), margem da guarda 0 (H6) |
+| P2 | **R3** ordem IN/OUT e fase de partida controladas (campainhas em fase; Frame ID; Average TRB) | experimento por variante | Core + Player | médio | H2/H3, H7; o patamar (≤ 250–500 µs) |
+| P3 | **R5** profundidade mínima de descritores no tardio | experimento | Player | pequeno | só se R2/R3 pedirem |
+| P3 | **R6** reordenar `on_cap` e fila PCM sem trava | código de produção | Core | pequeno, benefício ≤ ~7 µs | só se R2 mostrar que µs importam |
+| — | **R9** analisador USB / medida elétrica | — | — | — | **não perseguir** (o usuário não mede eletrônica): substituído por R1+R2 |
+
+## 2. Funil de cada item (as 8 perguntas)
+
+Perguntas: (1) benefício real para IO → cadeia → IO? (2) quantos µs se podem economizar? (3) amplia a janela de DSP? (4) é controlável pelo nosso driver?
+(5) pode mudar uma decisão arquitetural? (6) existe solução mais simples? (7) custo computacional/arquitetural? (8) critério de encerramento?
+
+### R0: reanálise dos traços existentes (`out/testes/…/traco_*.txt`, #0181 a #0192, 22 319 arquivos)
+- Pergunta: a relação de fase IN→OUT (T10−T1 em µs e em mf, T8−T1, `s−done`) muda entre aberturas de patamares diferentes? **Primeira passada feita nesta sessão (21 passos de #0192): não muda** (+2,4 µs; +4,3 µs; 127 µs).
+- (1) sim, barato: **elimina ou sustenta H1/H2/H-fase-1** sem rodar nada. (2) 0 µs diretos; decide se vale gastar em R3. (3) não. (4) n/a. (5) pode dispensar R3. (6) é a mais simples. (7) horas do Lab. 
+- Sustenta H-fase-1: relação de fase idêntica em todas as aberturas/rodadas, inclusive nas de patamar baixo e alto, nas 3 taxas.
+- Refutaria: uma abertura com T10−T1 fora de 127 ± 3 µs *e* patamar diferente.
+- (8) encerra com a tabela "abertura × patamar × (T10−T1, T8−T1, `s−done`, `mf_T10−mf_T1`)" para #0181–#0192 e a conclusão: a fase de eventos explica ou não explica os patamares.
+- Indicadores: razão de abertura com relação ≠ padrão; correlação (Spearman) patamar × fase.
+
+### R4: dump de capacidades no init (leitura)
+- (1) sim: informa se o xHC do RP1 tem CFC e qual o IST real (hoje só há "IST 1 mf" de um log). (2) 0. (3) não diretamente. (4) leitura. (5) pode decidir M2/M4. (6) é a mais simples. (7) ≈ 10 linhas, 1 linha de log, ~µs no boot. (8) uma linha de log por controlador no `usb::log`; encerra quando a gestora arquivar os valores.
+- Condição: mudança em código do Core (`xhci.rs`); pedir autorização.
+
+### R1: fase absoluta dos eventos dentro do mf
+- Pergunta: a que µs depois do início do mf (`MFINDEX` muda) chegam o evento IN, o evento OUT e o de feedback, e o evento do primeiro pacote depois da partida?
+- Método (só medida): o laço da `audio_thread` já é ocupado; ler `MFINDEX` a cada volta e guardar o `cntpct` da última mudança (a leitura do registrador é MMIO por PCIe, ~µs, por isso a resolução é ≈ 1–2 µs, **a medir**). Fase do evento = `cntpct` do tratamento − `cntpct` da última mudança.
+- Por abertura: registrar também a fase da 1ª campainha de cada fluxo e do 1º evento (hoje só o mf inteiro). Usar o mesmo desenho do `P3` (30 aberturas por taxa).
+- (1) sim: separa Ho1/Ho2/Ho3 e testa Hp3 (a partida decide a ordem). (2) 0 µs diretos. (3) indireto. (4) é medida. (5) pode apontar para M2/M3. (6) não há outra forma sem analisador. (7) pequeno; **não** é infraestrutura genérica: 2 contadores no laço e 1 campo no traço. (8) encerra com a distribuição da fase (µs) de IN, OUT, feedback por taxa e por abertura, e a correlação com o patamar.
+- Sustenta Ho1: fase de T10 ≤ fase de T1 + ε e prazo de escrita do OUT independente da taxa; fase do IN crescendo com o tamanho do IN (≈ +7 µs de 48 → 192 kHz) se o evento sai ao fim da transação.
+- Refutaria Ho2: fase do evento que varie com o tamanho do pacote.
+- Indicadores: fase (µs) p1/p50/p99 por evento; dispersão; N por ponto ≥ 10⁴; correlação com patamar.
+
+### R2: varredura da fase de escrita do OUT (último instante seguro) — **experimento mínimo recomendado**
+- Pergunta: até que instante dentro do mf o dado escrito ainda sai no pacote seguinte? Ou seja, qual é o **prazo absoluto φ\*** de busca dos dados do OUT (µs depois do início do mf)?
+- Método: o soak alinhado (kernel, thread de áudio) escreve o clique logo depois da mudança do `MFINDEX`; acrescentar **um parâmetro de atraso φ** (espera ocupada de φ µs depois da mudança) com φ ∈ {0, 20, 40, 60, 80, 100, 110, 118, 122, 124} µs, a 48 / 96 / 192 kHz, guarda 0, cadeia vazia, 3 aberturas, N ≥ 200 cliques por ponto (≈ 40 s por ponto a ~5 cliques/s).
+- Leitura: o round trip p50 por φ é **quantizado em 125 µs**; o degrau (+125 µs) marca φ\*. A distância entre φ\* e a fase do IN (R1) separa Ho1 e Ho3 e dá a janela de DSP real e quanto ela pode **aumentar** (H8).
+- (1) sim: é a medida que falta para o "último instante seguro". (2) 0 µs por si; **define** o que H7/H8 podem render: Δ = φ\* − 123 µs (hoje a janela é 123 µs). (3) **sim: diretamente**. (4) é só leitura e tempo; o parâmetro vive no motor de medida. (5) pode mudar a arquitetura da fila PCM (por ex. publicar o bloco **depois** de φ\* sem custo). (6) não há. (7) pequeno: ≈ 10 linhas no motor de medida (Core/Player); minutos de execução por ponto. (8) encerra com φ\* (µs) por taxa, abertura e boot, com dispersão ≤ 5 µs ou declarado instável.
+- Sustenta H8: φ\* > 123 µs (em relação ao IN) em ≥ 1 taxa; φ\* estável entre aberturas e boots.
+- Refutaria H8: φ\* ≈ fase de T1 − 2 µs, igual à janela atual (o prazo do OUT já é o limite físico).
+- Indicadores (os da missão): round trip p50/p99/p99,9/máx por φ, mf consumidos (T10−T1), janela de DSP (µs), margem antes do OUT (µs), tardios (`late_done`, `jumps`), perdas, underruns, estabilidade entre boots, complexidade (linhas).
+- Mede só por software; não exige analisador.
+
+### R3: ordem IN/OUT e fase de partida controladas (H2, H3, H7)
+- Pergunta: algo que o driver faz muda a ordem física dentro do mf ou a fase de partida? Variantes isoladas, **uma por vez**:
+  - R3a: **fase da campainha** controlada (esperar o `MFINDEX` e tocar OUT e IN em fases definidas, p. ex. OUT em φ=0 e IN em φ=60 µs; e o inverso) e **offset em mf** entre as campainhas (0, 1, 2, 3 mf);
+  - R3b: *Average TRB Length* / *Max ESIT Payload* com o **tamanho real** do pacote (hoje = mps);
+  - R3c: **SIA=0 com Frame ID** no OUT e/ou no IN (só depois de R8a esclarecer o Frame ID em HS);
+  - R3d: ordem de **início** (IN antes do OUT, OUT antes do IN) com atrasos de mf distintos.
+- Indicadores: `T10−T1` (µs e mf), T8−T1, fase R1, round trip e **distribuição de patamar** em ≥ 30 aberturas por variante (como o P3).
+- (1) **sim, o de maior retorno potencial**: o espalhamento entre aberturas é 375–500 µs; se a partida controlada o reduzir, a economia é de 125–375 µs (mediana → menor patamar). (2) 0 a 125 µs (ordem) e 0 a 375 µs (patamar); a parte "ordem" só se Ho1 for refutada. (3) indireto. (4) sim, tudo é código do driver. (5) **pode mudar** o modelo de partida e o uso de SIA/Frame ID. (6) se R0/R1 mostrarem que a fase de eventos é rígida e idêntica entre patamares, **R3 perde prioridade** e o patamar passa a ser tratado como propriedade do aparelho. (7) médio: um parâmetro de partida por variante; reaberturas rápidas (≈ 5 s). (8) encerra quando cada variante tiver distribuição de patamar e `T10−T1`; sem efeito em nenhuma = alavanca descartada com o limite declarado.
+- Sustenta H3: a fase/ordem dos eventos muda com a variante.
+- Refutaria H2/H3: T10−T1 = 127 ± 3 µs e o patamar idêntico em todas as variantes.
+- Cuidado: B e C (anel de eventos e endpoints) **já foram negativos** para o patamar (`AUDIO.md` §26.5); R3 testa alavancas **diferentes** (fase sub-mf, offset em mf, Frame ID, tamanho médio).
+
+### R5: profundidade mínima de descritores no modo tardio (H5)
+- Variar a profundidade-alvo (`LATE_DEPTH_RT`: 32 → 24 → 16 → 8 → 4 → 2) e medir underrun (cc 14), missed (cc 23), `late_done`, round trip.
+- (1) **baixo**: no tardio, profundidade não muda a latência (os dados entram tarde). (2) 0. (3) não. (4) sim, parâmetro já existente (`LATE_DEPTH_RT`). (5) só se a profundidade mínima for pequena (simplifica a fila). (6) manter 32. (7) pequeno. (8) a profundidade mínima sem perda por taxa. **Só se R2/R3 pedirem.**
+
+### R6: reordenar `on_cap` e tornar a fila PCM sem trava
+- (1) pequeno. (2) ≲ 7 µs (T1→T8 hoje ≈ 4,3 µs; E4 ≈ 2,4 µs). (3) sim, em até ≈ 7 µs (≈ 5 % do mf). (4) sim. (5) não. (6) nenhuma mais simples; é código de produção (risco de regressão de `audio_hold`/travas). (7) pequeno, **mas é código operacional**: exige aprovação. (8) encerra quando R2 mostrar se µs de janela importam (por exemplo, quando a carga de DSP chegar a ≈ 120 µs/mf).
+
+### R8: leitura primária e Frame ID/SIA=0
+- R8a (leitura): conferir no xHCI 1.2b o que significa Frame ID para ESIT de 125 µs em HS, o uso de IST e se o agendamento periódico define ordem. Custo: horas; só texto.
+- R8b (implementar): só se R3 indicar que o ID de quadro pode ordenar IN/OUT e se R8a confirmar viabilidade.
+
+## 3. Metodologia futura (sequência proposta)
+
+| Passo | Conteúdo | Itens |
+|---|---|---|
+| 1 | caracterizar o agendamento atual (fase absoluta, ordem, constância entre mf/aberturas/boots) | R0, R4, R1 |
+| 2 | medir a janela (último instante seguro) e a antecedência exigida (descritor × dado) | R2, R5 |
+| 3 | mecanismos, uma alteração isolada por vez | R3a → R3b → R3c → R3d |
+| 4 | round trip com cadeia vazia | os mesmos instrumentos |
+| 5 | carga artificial (a mesma C2 do LCPC: µs por mf) e **quanto de DSP cabe** na janela ampliada | `ORCAMENTO_TEMPORAL_DSP.md` |
+| 6 | entre boots (≥ 3 boots, 3 aberturas, como `CRITERIO_FOLGA`) | todos |
+| 7 | **só depois** a cadeia real LOPS/NAM/IR | `PLANO_ATUAL` passos 3, 5 e 7 |
+
+Sempre: cadeia vazia no começo; instrumentação específica e simples; nada de infraestrutura genérica.
+
+## 4. Critérios de sucesso e de parada
+
+- **Sucesso** de qualquer mudança de transporte: round trip p50/p99/p99,9 **não pior**, 0 perdas, 0 underruns, 0 missed, determinismo entre ≥ 3 boots (dispersão ≤ 125 µs no round trip), integridade bit a bit da cadeia vazia, complexidade de código declarada. Ganho só conta se medido com N e configuração registrados.
+- **Parada:** (a) R0/R1 mostram fase rígida e idêntica → R3 cai; (b) R2 mostra φ\* = janela atual → H8 refutada, o transporte já está no limite físico e a pesquisa encerra com o limite declarado; (c) qualquer variante com perda ou instabilidade é descartada.
+- **Sem concessão:** nada de bufferização para caber em 125 µs (OK do usuário, 2026-12-08); só modificações que **melhorem a latência**.
+- **Abandono com limite declarado** (OK do usuário, 2026-12-08): se o custo superar o benefício medido, o item é abandonado e o limite (µs) é registrado.
+
+## 5. O que fica sem prova mesmo depois de tudo isso
+
+A ordem **física** das transações e o instante **real** de busca dos dados continuam inferidos: sem analisador USB, só se prova por consistência de várias medidas de software (R1+R2). O que está dentro do aparelho (ADC/DAC/FIFO, patamar) só se mede pelo round trip inteiro.
