@@ -1,0 +1,6 @@
+# Transport lote A (gestora 2026-12-09): R4 (IST/CFC) + R1b (sentinela do IN) 192/96/48. Limites >= 4x. ~10 s + 3 x 2,5 min.
+semente limite=60
+transport_r4 limite=60
+transport_r1b_192 limite=600
+transport_r1b_96 limite=600
+transport_r1b_48 limite=600

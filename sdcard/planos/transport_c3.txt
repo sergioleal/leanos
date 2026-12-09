@@ -1,0 +1,4 @@
+# Transport lote C3: R2a (menor lead conforme) a 48 kHz, aberturas a e b; ~11,5 min cada, ~23 min; limites >= 4x.
+semente limite=60
+transport_r2a_48_a limite=2800
+transport_r2a_48_b limite=2800

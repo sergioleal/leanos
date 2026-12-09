@@ -159,3 +159,8 @@ Cada pacote = 1 pergunta, ≤ ~12 min no Pi, plano próprio, limite ≥ 4× o es
 | `transport_r2b_192`, `_96`, `_48` | o dado transmitido é o entregue (PRBS, 5 leads) nesta taxa | 6 | ~7 min cada | 1800 s |
 
 Total ≈ 1 h 40 min em 13 pacotes. Cada pacote tem a checagem de métrica da tabela do §7 (célula a célula, por leitura de código e build; QEMU sem Quantum). Se ainda ficar longo, o R2a divide em mais um corte por leads (3000/2500/2250/2125 e 2000/1750/1500/1000) trocando a lista em `transport_r2a/taxa.sh`.
+
+### 7.2 Lotes no cartão e checagem de empacotamento (gestora 14:40)
+- Cada pasta `sdcard/files/testes/transport_*` tem `apps.txt` (`rig`, `klog`); sem ele o sd-stage não compila o `rig` e o R1b/R2 não teriam o app no cartão.
+- Planos: `sdcard/planos/transport_a.txt` (semente + R4 + R1b 192/96/48, ~10 min), `transport_b.txt` (R2b 192/96/48, ~21 min), `transport_c1/c2/c3.txt` (R2a, uma taxa por lote, aberturas a e b, ~23 min cada).
+- Checagem acrescentada: **a pasta do teste declara os apps que ele usa (`apps.txt`) e o sd-stage lista esses apps no cartão.** Conferido com `Get-TestApps` (scripts/programs.ps1): `transport_a|b|c1|c2|c3` → autoconf, klog, rig, testes, update (rig e klog presentes).

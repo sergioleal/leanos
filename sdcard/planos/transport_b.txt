@@ -1,0 +1,5 @@
+# Transport lote B: R2b (dado conforme, PRBS) 192/96/48; ~7 min cada, ~21 min; limites >= 4x.
+semente limite=60
+transport_r2b_192 limite=1800
+transport_r2b_96 limite=1800
+transport_r2b_48 limite=1800
