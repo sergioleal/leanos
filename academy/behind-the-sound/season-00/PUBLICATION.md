@@ -94,15 +94,15 @@ Publicação direta, autorizada permanentemente. Conferido no endereço público
 
 | ID | Versão publicada | Data efetiva | URL |
 | --- | --- | --- | --- |
-| behind-the-sound | 0.7 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
-| behind-the-sound | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ |
+| BTS-A01 | 0.7 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a01/ |
+| BTS-A02 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a02/ |
+| BTS-A03 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a03/ |
+| BTS-A04 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a04/ |
+| BTS-A05 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a05/ |
+| BTS-A06 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a06/ |
+| BTS-A07 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a07/ |
+| BTS-A08 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a08/ |
+| BTS-A09 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a09/ |
+| BTS-A10 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a10/ |
+| BTS-A11 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a11/ |
+| BTS-A12 | 0.5 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ |

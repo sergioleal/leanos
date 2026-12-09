@@ -106,12 +106,12 @@ Publicação direta, autorizada permanentemente. Conferido no endereço público
 
 | ID | Versão publicada | Data efetiva | URL |
 | --- | --- | --- | --- |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
-| behind-the-sound | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ |
+| BTS-011 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-011/ |
+| BTS-012 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-012/ |
+| BTS-013 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-013/ |
+| BTS-014 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-014/ |
+| BTS-015 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-015/ |
+| BTS-016 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-016/ |
+| BTS-017 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-017/ |
+| BTS-018 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-018/ |
+| BTS-019 | 0.2 | 2026-12-08 | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-019/ |

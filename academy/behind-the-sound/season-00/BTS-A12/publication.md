@@ -56,5 +56,5 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.5 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |
-| 0.5 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/behind-the-sound/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+| 0.5 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-0/bts-a12/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
 | continuidade | 2026-12-09 | Pedido do usuário: referências a outros artigos por título, sem códigos soltos no corpo (BTS-001 e BTS-048 viram links pelo título). Versão inalterada (0.5). |

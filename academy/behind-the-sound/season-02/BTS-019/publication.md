@@ -22,7 +22,7 @@
 | Publicação | Direta, sem prévia ou nova confirmação, sob autorização permanente. |
 | Última versão publicada registrada | 0.2, em 2026-12-08, conforme histórico. |
 | Rota proposta para integração | /academy/behind-the-sound/temporada-2/bts-019/ |
-| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ — 2026-12-08 (v0.2). |
+| URL e data de publicação efetiva | https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-019/ — 2026-12-08 (v0.2). |
 
 ## Resumo
 
@@ -57,5 +57,5 @@ Registro completo em [WRITING_REVIEW.md](../../../WRITING_REVIEW.md). Preservado
 | Versão | Data | Alteração |
 | --- | --- | --- |
 | 0.2 | 2026-12-08 | Revisão do corpo inteiro e aprofundamento após nova crítica de humanização. Nova entrega para republicação; versão publicada anterior preservada no histórico. |
-| 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/behind-the-sound/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
+| 0.2 publicada | 2026-12-08 | Publicada em https://inscenity.dev/academy/behind-the-sound/temporada-2/bts-019/ (mesma URL); texto integral, diagramas SVG, âncoras e links conferidos no site; deploy verificado. |
 | continuidade | 2026-12-09 | Pedido do usuário (“gere a temp 3 e publique”): a passagem final deixa de dizer que BTS-020 está planejado e passa a ligar à BTS-020 e ao índice da Temporada 3. Só o último parágrafo mudou; versão inalterada. |
