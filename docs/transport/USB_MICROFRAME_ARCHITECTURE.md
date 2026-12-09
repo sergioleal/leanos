@@ -1,5 +1,7 @@
 # Transport: organização física das transações isócronas em um microquadro (questão 5.1)
 
+> **Correção (etapa 3, `RELATORIO_JANELA_IN_OUT.md`):** onde este documento disse que os dados são "contra" o retorno IN→OUT no mesmo microquadro, leia: **não demonstrado nem refutado**. Os eventos de conclusão não são instantes físicos; a ordem física e o instante da leitura DMA do OUT são desconhecidos.
+
 Responde: quantas transações IN/OUT por microquadro, endpoints, periodicidade, ordem física, constância, posição, distância IN–OUT,
 interferência do feedback. Base: `CURRENT_IMPLEMENTATION.md` (código), `USB_TIMING_MODEL.md` (instantes e dados).
 Classes: **[código]**, **[dado]**, **[inferido]**, **[hipótese]**, **[especificação]** (a conferir no PDF).
@@ -55,9 +57,9 @@ Três descrições compatíveis com os dados (todas **hipóteses**; o evento é 
 | **Ho2** | O xHC posta os **eventos em rajada** no início do mf, qualquer que seja a posição física das transações; a ordem física não aparece no evento | T1, T8, T10 com fase fixa ±1 µs mesmo variando a carga | fase dos eventos que varie com o tamanho do pacote |
 | **Ho3** | IN **antes** do OUT no mf, com o OUT servido logo após o IN (gap de poucos µs) | — (nenhum dado sustenta; só não está refutada) | prazo de escrita do OUT que acompanhe o fim do IN |
 
-- **Sustentação indireta de Ho1/Ho2 contra Ho3:** o prazo do OUT é independente da taxa (123–124 µs a 48/96/192 kHz) apesar de o IN durar 3,4 vs 10,6 µs.
+- **Indício indireto e fraco (não refuta Ho3):** o prazo do OUT é independente da taxa (123–124 µs a 48/96/192 kHz) apesar de o IN durar 3,4 vs 10,6 µs.
   Em Ho3 o OUT seguiria o IN e o prazo variaria ≈ 7 µs entre taxas. **Não medido diretamente**: o teto usa uma grade de 1 µs/mf em carga sintética.
-- **[implicação, sob Ho1/Ho2]** "IN → DSP → OUT no mesmo mf" exigiria que o xHC servisse o OUT *depois* do IN **e** com margem para o DSP. Hoje o OUT sai ≈ 1 mf depois.
+- **[implicação, sob Ho1/Ho2]** "IN → DSP → OUT no mesmo mf" exigiria que o xHC servisse o OUT *depois* do IN **e** com margem para o DSP. Hoje o **evento** do OUT chega ≈ 1 mf depois do do IN; se a *transação* também sai 1 mf depois, ou só o evento, é desconhecido (não demonstrado nem refutado).
 - **Teste que separa:** R1 (fase absoluta dos eventos IN/OUT/feedback por rastreio do MFINDEX em laço) e R2 (curva da fase de escrita do OUT contra o patamar do round trip). Ver `RESEARCH_BACKLOG.md`.
 
 ## 4. Constância
@@ -111,6 +113,6 @@ Hp3 é a única que o **nosso driver** poderia mudar; Hp1 e Hp2 são do aparelho
 | H4 | existe janela utilizável entre dados IN e consumo OUT | janela ≈ 123 µs observada como teto de carga; o **ponto** de consumo desconhecido | **sustentada em ordem de grandeza** |
 | H5 | antecedência do descritor OUT > a dos dados | já é o projeto do modo tardio (4 ms × ≈ 123 µs) | **já implementada**; a margem não medida |
 | H6 | o controlador permite explorar com segurança | integridade bit a bit; sem margem nem varredura; posse viola o xHCI por projeto | **sustentada operacionalmente; sem margem medida** |
-| H7 | IN → DSP → OUT no mesmo mf | hoje mf_T10 − mf_T1 ≥ 1; Ho1/Ho2 contra; Ho3 aberta | **sem evidência a favor; depende de R1/R3** |
+| H7 | IN → DSP → OUT no mesmo mf | hoje mf_T10 − mf_T1 ≥ 1 (eventos); a ordem física e a leitura DMA do OUT são desconhecidas; Ho1/Ho2/Ho3 abertas | **não demonstrada nem refutada; depende de R1b/R2a/R3** |
 | H8 | ampliar a janela de DSP sem retorno no mesmo mf | depende do instante de busca do OUT | **sem teste (R2)** |
 | H9 | parte da latência vem do nosso driver, não do USB | software do host ≈ 4–7 µs; o resto do host é 1 mf; o patamar é de origem desconhecida | **não sustentada no regime** (software ≈ 7 µs de 127 µs no host); **aberta para a partida do fluxo** |

@@ -46,7 +46,7 @@ Classes de evidência usadas em todos: **[código]** lido; **[dado]** medido (co
 | Origem | Máx. | Condição |
 |---|---|---|
 | Software do host | ≲ 7 µs | cadeia vazia, S2; benefício irrisório |
-| **IN→OUT no mesmo mf** (H7) | **≤ 125 µs** (≈ 9–10 % de 1250–1375 µs) | o xHC servir o OUT **depois** do IN com margem para o DSP; os dados sugerem OUT antes ou junto (Ho1/Ho2) |
+| **IN→OUT no mesmo mf** (H7) | **≤ 125 µs** (≈ 9–10 % de 1250–1375 µs) | o xHC servir o OUT **depois** do IN com margem para o DSP; a ordem física e a leitura DMA do OUT são desconhecidas (Ho1/Ho2/Ho3 abertas; ver `RELATORIO_JANELA_IN_OUT.md`) |
 | Janela de DSP (H8) | de ≈ 123 µs para 123 µs + Δ | o instante de busca do OUT ser adiável; Δ medido por R2 |
 | **Patamar de partida** | até **250–500 µs** | a origem ser do driver e não do aparelho; B e C já foram negativos |
 
@@ -71,7 +71,7 @@ Só software; ≈ 10 linhas no motor de medida; ≈ 8 min por abertura e taxa. Z
 | H2 / H3 (configuração / submissão) | sem teste |
 | H4 janela utilizável | sustentada em ordem de grandeza (≈ 123 µs); ponto de consumo desconhecido |
 | H5 / H6 descritor antes, dados depois | já é o projeto; margem não medida |
-| H7 IN→DSP→OUT no mesmo mf | sem evidência a favor; depende de R1/R3 |
+| H7 IN→DSP→OUT no mesmo mf | não demonstrada nem refutada; depende de R1b/R2a/R3 (ver `RELATORIO_JANELA_IN_OUT.md`) |
 | H8 ampliar a janela de DSP | sem teste (R2) |
 | H9 latência do nosso driver | não sustentada no regime; aberta para a partida |
 

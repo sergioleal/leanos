@@ -117,3 +117,7 @@ Regras: só 48/96/192 kHz; cadeia vazia → carga artificial → cadeia real; ca
 | T5 | carga artificial (C2 do LCPC) na janela ampliada, depois cadeia real | quanto de DSP cabe | ver `ORCAMENTO_TEMPORAL_DSP.md` | só se T2 mostrar Δ > 0 | a definir | **não preparado** | — |
 
 O plano `transport_r2` NÃO está em `sdcard/files/testes/lista.txt`; a gestora o inclui ao liberar. O que o usuário observa no Pi: tela só `n/72 descrição` e `RESULTADO` final; detalhes em `<pasta>/t<Hz>/<abertura>_f<φ>/soak.txt` (linha `fase_us= fase_real_min/med/max`, para conferir a fase efetivamente obtida) e a linha `# FASE (R2)` no resumo.
+
+## 6. Atualização da etapa 3 (2026-12-09): T2 suspenso, novos R1b e R2a
+
+Por `RELATORIO_JANELA_IN_OUT.md`: o T2/R2 (`fase=`) escreve em TD já entregue ao xHC e **fica suspenso** (não rodar). Substituídos por **R1b** (sentinela do IN, só leitura), **R2a** (antecedência mínima efetiva com TDs completos) e **R2b** (identificação de versão). Ordem recomendada: R4 → R1b → R2a → R2b → R3. Nada executa sem autorização do usuário; nenhum código novo foi escrito nesta etapa.
