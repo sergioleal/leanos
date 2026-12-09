@@ -188,3 +188,11 @@ Base inicial: d40d59d, branch codex/academy-revisao-didatica, inicialmente limpa
 ## Publicação da Temporada 4 (2026-12-09)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-4/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-032 a BTS-040 v0.1** (rotas /temporada-4/bts-032/ a bts-040/). Verificados no ar: 200 em cada URL, texto, nove diagramas, referências, âncoras, índice e navegação entre as cinco temporadas. A continuidade de BTS-031 (v0.1) e do índice da Temporada 3 passou a ligar à Temporada 4. Temporada 5 sem página. Versões e datas: `season-04/PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Entrega da Temporada 5 — 2026-12-09
+
+Catorze artigos completos v0.1, catorze fichas, catorze diagramas e 39 entradas bibliográficas. O [manifesto](behind-the-sound/season-05/PUBLICATION.md) reúne os caminhos completos; a [revisão](behind-the-sound/season-05/REVIEW.md) registra fontes, pontes de compreensão, contas e verificações. O acervo passa a 66 artigos, com dez pautas da Temporada 6 ainda planejadas.
+
+Durante esta redação, 7c39914 integrou a Temporada 4 ao site e registrou suas publicações nas fichas. Essa integração, inclusive a continuidade de BTS-031, foi preservada. O ponto de comparação dos 52 corpos e fichas anteriores é 7c39914; a base inicial desta etapa continua sendo d40d59d. O estado do catálogo foi sincronizado com os históricos efetivos dessas fichas, sem inventar novas datas.
+
+O handoff pede acrescentar season-05 e atualizar a continuidade de BTS-040 junto com as novas rotas. A Academy não alterou website/ nem executou deploy. Publicação direta permanece autorizada, sem prévia ou confirmação. Manter arquivos e branch locais, com commit e push após as verificações.

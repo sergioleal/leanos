@@ -70,3 +70,9 @@ A entrega completa passa a A01 v0.7, A02–A12 v0.5, BTS-001–BTS-019 v0.2 e BT
 ## Continuidade na Temporada 4 — 2026-12-09
 
 Este relatório preserva a revisão desde o começo dos 43 textos anteriores. Os nove artigos novos receberam a mesma exigência de leitura do corpo e aprofundamento, com comparações integradas desde a redação. Seu registro está em [season-04/REVIEW.md](behind-the-sound/season-04/REVIEW.md). A biblioteca passa a 52 textos; isso não transforma a contagem histórica de 43 numa nova revisão de todos eles.
+
+## Entrega autoral da Temporada 5 — 2026-12-09
+
+Catorze textos novos, BTS-041 a BTS-054 v0.1, com revisão do corpo e do aprofundamento. O histórico anterior permanece preservado. As mudanças concretas de explicação estão em [season-05/REVIEW.md](behind-the-sound/season-05/REVIEW.md): média para construir filtragem, soma de pequenas respostas antes de nomear convolução e palhetadas para situar modelos não lineares. São 66 artigos no acervo; as dez pautas da Temporada 6 não foram tratadas como textos prontos ou avaliadas.
+
+A revisão é autoral e técnica, sem teste com leitores, parecer independente ou aprovação individual não recebida. Publicação direta continua autorizada; deploy da Temporada 5 ainda sem registro. O [manifesto](behind-the-sound/season-05/PUBLICATION.md) contém os caminhos de entrega.

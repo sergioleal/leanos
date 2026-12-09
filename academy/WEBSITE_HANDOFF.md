@@ -2,73 +2,66 @@
 
 **Destino:** [inscenity.dev](https://inscenity.dev/). **Atualização:** 2026-12-09. **Manutenção:** Academy.
 
-**Pacote atual:** Temporada 4 completa, nove artigos BTS-032 a BTS-040 em v0.1. Os 43 corpos anteriores foram preservados. Deploy da nova temporada ainda sem registro.
+**Pacote atual:** Temporada 5 completa, catorze artigos BTS-041 a BTS-054 v0.1. As 52 fontes anteriores e seus históricos foram preservados. Deploy da nova temporada sem registro.
 
 **Publicar diretamente em produção depois das verificações, sem prévia, etapa de aprovação ou nova confirmação.** Autorização permanente do usuário. Registrar versão, URL e data somente após verificar a publicação real.
 
-A apresentação e a implementação pertencem à equipe do site. Este documento trata de conteúdo, navegação e integração, sem dicas visuais.
+Apresentação e implementação pertencem à equipe do site. Este documento trata de conteúdo, metadados, navegação e integração, sem dicas visuais.
 
-## Fontes de entrada
+## Arquivos de entrada
 
-| Material | Arquivo |
-| --- | --- |
-| Caminhos completos dos nove artigos e fichas | [season-04/PUBLICATION.md](behind-the-sound/season-04/PUBLICATION.md) |
-| Ordem, perguntas e introdução | [season-04/README.md](behind-the-sound/season-04/README.md) |
-| Pesquisa, revisão e verificações | [season-04/REVIEW.md](behind-the-sound/season-04/REVIEW.md) |
-| Inventário das 52 fontes existentes | [PUBLICATION.md](PUBLICATION.md) |
-| Estados e autorizações | [CATALOG.md](CATALOG.md) e [ROADMAP.md](ROADMAP.md) |
-| Revisão autoral anterior | [WRITING_REVIEW.md](WRITING_REVIEW.md) |
+- Instruções de integração: `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
+- Caminhos dos catorze artigos e fichas: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\PUBLICATION.md`.
+- Ordem, perguntas e introdução: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\README.md`.
+- Pesquisa, revisão e verificações: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\REVIEW.md`.
+- Inventário dos 66 textos e fichas: `C:\tmp\apps\Raspberry Pi 500\os\academy\PUBLICATION.md`.
+- Estados editoriais: `C:\tmp\apps\Raspberry Pi 500\os\academy\CATALOG.md`.
+- Autorizações e histórico: `C:\tmp\apps\Raspberry Pi 500\os\academy\ROADMAP.md`.
 
-Sede local: `C:\tmp\apps\Raspberry Pi 500\os\academy`.
+Iniciativa: Inscenity Academy. Série: Behind the Sound. Temporada: 5 — O mundo dos plugins. Idioma: pt-BR. Versão nova: 0.1 para cada ID. As fichas contêm título, pergunta, resumo, dependências e estado de publicação; não atribuir autoria pessoal ou parecer independente inexistentes.
 
-Manifesto da entrega: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\PUBLICATION.md`.
+## Integração de season-05
 
-Handoff: `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
-
-Iniciativa e série: Inscenity Academy / Behind the Sound. Idioma: português brasileiro. Não atribuir autoria pessoal, aprovação individual ou teste com leitores não registrado.
-
-## Integração de season-04
-
-O gerador inspecionado em website/scripts/site-build.mjs enumera season-00 a season-03. Acrescentar season-04 à descoberta, índices, navegação e registro já usados pelo site. Manter as rotas anteriores e resolver links pelo arquivo de destino, incluindo as cinco temporadas e suas âncoras.
+O gerador inspecionado em website/scripts/site-build.mjs já enumera season-00 a season-04. Acrescentar season-05 à descoberta, índices, navegação e registro existentes. Resolver links pelo arquivo de destino nas seis temporadas, incluindo âncoras; manter URLs anteriores.
 
 Rotas propostas:
 
-- `/academy/behind-the-sound/temporada-4/`
-- `/academy/behind-the-sound/temporada-4/bts-032/` até `/academy/behind-the-sound/temporada-4/bts-040/`.
+- `/academy/behind-the-sound/temporada-5/`.
+- `/academy/behind-the-sound/temporada-5/bts-041/` até `/academy/behind-the-sound/temporada-5/bts-054/`.
 
-BTS-032 aponta para BTS-031 e para o mapa mestre digital de BTS-001. Preservar fragmentos como #referências, #r1 e #figura-1--mapa-mestre-digital. Não deixar .md, caminhos locais ou links operacionais nas páginas públicas.
+Atualizar a continuidade de BTS-040 e o índice da Temporada 4 junto das novas páginas, ligando “Como funciona um plugin de áudio?” e retirando o aviso de indisponibilidade. Registrar a mudança em ficha e histórico sem reescrever outros trechos. A Academy conservou essas fontes para a integração coordenada.
 
-Atualizar a fonte de continuidade de BTS-031 e o índice da Temporada 3 junto das novas rotas, ligando “Como um computador processa áudio?” e retirando o aviso de indisponibilidade. Registrar a alteração na ficha e no histórico sem reescrever outros trechos. A Academy preservou essas fontes nesta entrega para manter a integração coordenada.
+BTS-041 volta a BTS-040. BTS-054 fecha a temporada e anuncia BTS-055 como planejado, sem link para página inexistente. Não criar páginas vazias para as dez pautas da Temporada 6.
 
-BTS-040 anuncia a Temporada 5 como futura, sem link para BTS-041 inexistente. Não criar páginas para as 24 pautas ainda planejadas.
+Preservar fragmentos usados, incluindo #referências, #r1 e #figura-1--mapa-mestre-digital. Não deixar links .md, caminhos locais ou documentos operacionais no conteúdo público.
 
-## Estado anterior e preservação
+## Preservação das publicações
 
-Os registros locais confirmam as quatro temporadas anteriores nas versões das fichas. Durante esta produção, 21660d8 registrou a publicação da Temporada 3 em 2026-12-09, e 26dfdd9 atualizou seu manifesto. A continuidade BTS-019 → BTS-020 já foi integrada e deve permanecer. Essa publicação não é atribuída à etapa editorial da Temporada 4.
+As Temporadas 0–4 têm publicação registrada nas fichas. Durante esta redação, 7c39914 integrou a Temporada 4, inclusive a continuidade de BTS-031. Preservar essa atualização e as anteriores; não rebaixar versões nem substituir registros efetivos por promessas de publicação.
 
-Preservar as publicações e os históricos existentes. Não rebaixar redações para versões anteriores ou substituir o registro de uma publicação por uma promessa. As 43 páginas anteriores devem permanecer nas versões publicadas; a entrega atual acrescenta as nove da Temporada 4.
+A base inicial desta produção foi d40d59d. Os 52 corpos e suas fichas anteriores foram conservados em relação a 7c39914. A Academy não alterou código do site nem executou deploy nesta etapa editorial.
 
 ## Texto integral e recursos
 
-Publicar os nove textos integralmente. Situações, comparações e pontes de compreensão fazem parte do conteúdo: não resumir, regenerar ou converter a explicação numa lista de siglas. Preservar perguntas, aprofundamentos, equações, unidades, hipóteses, exemplos, legendas e referências.
+Publicar integralmente os catorze textos. As experiências musicais, comparações, contas e pontes de raciocínio fazem parte da explicação: não resumir, regenerar ou converter os parágrafos em listas de definições. Preservar aprofundamentos, condições, unidades, legendas e referências.
 
-São nove diagramas Mermaid e 25 entradas bibliográficas novas. Nas cinco temporadas, 55 diagramas e 192 entradas, com documentos reutilizados. Os diagramas são conceituais. O modelo de CPU, as duas coleções de mesma média e o grafo de execução usam números hipotéticos; não são resultados de hardware ou do Lab.
+São catorze diagramas Mermaid conceituais e 39 entradas bibliográficas novas, com documentos reutilizados; no acervo, 69 diagramas e 231 entradas em 66 artigos. O exemplo de convolução, o aliasing calculado, as taxas e as somas não são medições. Não houve captura de equipamento, treino NAM, teste perceptivo ou benchmark.
 
-DSP, GPU, FPGA, ARM e x86 são comparados por funções e condições, sem ranking de produtos. O grafo de dependências não garante paralelização automática num host. As distinções entre tempo de execução, latência e estabilidade precisam permanecer na publicação.
+Preservar as distinções técnicas entre IR fixa e resposta não linear, treino e inferência, taxas locais e do host, mistura paralela e execução multicore, tempo de cálculo e espera do algoritmo. FIR não implica sempre fase linear; FFT não determina uma latência única; compensação não antecipa áudio ao vivo.
 
-As fontes usam H1–H3, parágrafos, tabelas e fluxogramas TD acíclicos, no subconjunto do conversor existente. Fichas, manifestos, relatórios e comentários internos não entram no corpo público. Usar o índice como fonte de sequência e introdução, excluindo seus avisos operacionais.
+As fontes usam H1–H3, parágrafos, tabelas e fluxogramas TD acíclicos aceitos pelo conversor. O retorno do delay foi representado numa passagem futura, sem ciclo. Não acrescentar details/summary ou recursos interativos não implementados. Fichas, comentários, manifestos e relatórios são operacionais e não entram no corpo público. Usar o índice para introdução e ordem, excluindo seus avisos operacionais.
 
 ## Verificação e publicação direta
 
 1. Sincronizar a branch preservando alterações existentes.
-2. Incluir season-04 no gerador e nos índices; resolver links e atualizar a continuidade de BTS-031 junto das novas páginas.
-3. Executar as verificações do site e conferir texto, SVG, referências, âncoras e navegação. Preservar idioma e canonical; não criar traduções inexistentes.
-4. Publicar diretamente em produção, sem prévia ou confirmação adicional.
-5. Verificar as nove páginas, o índice e a navegação entre temporadas no endereço público. Registrar versão, URL e data efetiva nas fichas, manifestos, catálogo, roadmap e registro do site.
-6. Fazer commit e push das alterações pertinentes, mantendo arquivos e branch locais sincronizados.
+2. Incluir season-05 no gerador e nos índices; resolver links e atualizar a continuidade de BTS-040 junto das novas páginas.
+3. Executar as verificações do site. Conferir texto integral, SVG, referências, âncoras, navegação, idioma e canonical; não criar traduções inexistentes.
+4. Publicar diretamente em produção, sem prévia, aprovação intermediária ou confirmação adicional.
+5. Conferir as catorze páginas e o índice no endereço público, incluindo navegação entre temporadas. Só então registrar versões, URLs e data efetiva nas fichas, manifestos, catálogo, roadmap e registro do site.
+6. Fazer commit e push das alterações pertinentes, mantendo arquivos e branch locais sincronizados, sem merge automático.
 
-A verificação editorial usa o conversor e o parser existentes em memória com um mapa de destinos para cinco temporadas. Não altera o gerador nem escreve em out/. Isso não equivale a deploy ou inspeção visual em navegador. Preservar tabelas e conferir codificação e controles indevidos ao atualizar registros.
+A conferência editorial executa o conversor e o parser existentes em memória com mapa para seis temporadas. Não altera o gerador nem escreve em out/. Não equivale a deploy ou inspeção visual em navegador.
 
 ## Histórico da entrega
 
-A revisão autoral dos 43 textos anteriores foi entregue em 2cfadee, com seus registros preservados. O pacote de 2026-12-09 acrescenta a Temporada 4 e substitui o handoff anterior como instrução corrente. Históricos detalhados permanecem nos manifestos de [Temporada 0](behind-the-sound/season-00/PUBLICATION.md), [Temporada 1](behind-the-sound/season-01/PUBLICATION.md), [Temporada 2](behind-the-sound/season-02/PUBLICATION.md) e [Temporada 3](behind-the-sound/season-03/PUBLICATION.md).
+A revisão autoral dos 43 artigos anteriores está em [WRITING_REVIEW.md](WRITING_REVIEW.md). As Temporadas 4 e 5 acrescentam nove e catorze textos, respectivamente. Este documento substitui o handoff anterior como instrução corrente; históricos permanecem nos manifestos e fichas das temporadas.

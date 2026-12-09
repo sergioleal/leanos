@@ -1,6 +1,6 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. As Temporadas 1, 2, 3 e 4 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 52 artigos produzidos nas Temporadas 0–4 e 24 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. As Temporadas 1, 2, 3, 4 e 5 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 66 artigos produzidos nas Temporadas 0–5 e dez pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
@@ -8,7 +8,7 @@ A revisão autoral dos 43 textos existentes está em [WRITING_REVIEW.md](WRITING
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 24 pautas das Temporadas 5–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As dez pautas da Temporada 6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -499,7 +499,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** bloco funcional com estado. Biblioteca: 29.
 - **Aplicação musical:** entender execução sem programar.
 - **Visual / interação possível:** entrada, estado, parâmetros e saída. Interação: efeito ideal com estado visível.
-- **Aprofundamento / fontes:** callback, formatos e ciclo de vida. Família [F-PLG](#f-plg); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** callback, formatos e ciclo de vida. Família [F-PLG](#f-plg); fontes efetivas e limites em [BTS-041 v0.1](behind-the-sound/season-05/BTS-041/article.md#referências).
 
 ### BTS-042 — VST3, AU, AAX, LV2 e CLAP
 
@@ -508,7 +508,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** contratos de integração. Biblioteca: sem analogia obrigatória.
 - **Aplicação musical:** avaliar compatibilidade.
 - **Visual / interação possível:** host, formato, sistema e versão. Interação: não necessária.
-- **Aprofundamento / fontes:** VST3, AU, AAX, LV2 e CLAP. Família [F-PLG](#f-plg); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** VST3, AU, AAX, LV2 e CLAP. Família [F-PLG](#f-plg); fontes efetivas e limites em [BTS-042 v0.1](behind-the-sound/season-05/BTS-042/article.md#referências).
 
 ### BTS-043 — Como funciona um Noise Gate?
 
@@ -517,7 +517,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** porta comandada por detecção. Biblioteca: 21 só como limite.
 - **Aplicação musical:** ajustar expectativas sobre caudas.
 - **Visual / interação possível:** envelope, limiar e tempos. Interação: variar limiar com sinal sintético.
-- **Aprofundamento / fontes:** histerese, detector, attack e release. Família [F-FX](#f-fx); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** histerese, detector, attack e release. Família [F-FX](#f-fx); fontes efetivas e limites em [BTS-043 v0.1](behind-the-sound/season-05/BTS-043/article.md#referências).
 
 ### BTS-044 — Como funciona um equalizador?
 
@@ -526,7 +526,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** equilíbrio entre componentes. Biblioteca: sem metáfora obrigatória.
 - **Aplicação musical:** distinguir resposta e operação.
 - **Visual / interação possível:** curvas e exemplos de fase. Interação: filtros ideais identificados.
-- **Aprofundamento / fontes:** IIR, FIR, Q e topologia. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** IIR, FIR, Q e topologia. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-044 v0.1](behind-the-sound/season-05/BTS-044/article.md#referências).
 
 ### BTS-045 — Como funciona um compressor?
 
@@ -535,7 +535,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** ganho comandado pelo nível ao longo do tempo. Biblioteca: sem regra de volume.
 - **Aplicação musical:** interpretar threshold, ratio e tempos.
 - **Visual / interação possível:** envelope e ação de ganho. Interação: variar ataque com sinal sintético.
-- **Aprofundamento / fontes:** detecção, knee e sidechain. Família [F-FX](#f-fx); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** detecção, knee e sidechain. Família [F-FX](#f-fx); fontes efetivas e limites em [BTS-045 v0.1](behind-the-sound/season-05/BTS-045/article.md#referências).
 
 ### BTS-046 — Como funciona um delay digital?
 
@@ -544,7 +544,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** leitura de dados em outro instante. Biblioteca: 12.
 - **Aplicação musical:** entender tempo, feedback e mistura.
 - **Visual / interação possível:** memória circular e retorno. Interação: alterar atraso com condições explícitas.
-- **Aprofundamento / fontes:** interpolação, buffer e realimentação. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** interpolação, buffer e realimentação. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-046 v0.1](behind-the-sound/season-05/BTS-046/article.md#referências).
 
 ### BTS-047 — Como funciona uma reverberação?
 
@@ -553,7 +553,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** reflexões distribuídas no tempo. Biblioteca: 13 opcional.
 - **Aplicação musical:** separar sala real e modelo.
 - **Visual / interação possível:** reflexões, decaimento e difusão. Interação: reflexões sintéticas, não sala medida.
-- **Aprofundamento / fontes:** algoritmos, convolução e parâmetros. Família [F-ACU](#f-acu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** algoritmos, convolução e parâmetros. Família [F-ACU](#f-acu); fontes efetivas e limites em [BTS-047 v0.1](behind-the-sound/season-05/BTS-047/article.md#referências).
 
 ### BTS-048 — O que é uma resposta ao impulso (IR)?
 
@@ -562,7 +562,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** resposta de um sistema sob condições. Biblioteca: 28.
 - **Aplicação musical:** entender o que fica fora de uma IR.
 - **Visual / interação possível:** impulso e soma de respostas. Interação: convolução curta com explicação.
-- **Aprofundamento / fontes:** LTI, convolução, captura e limites. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** LTI, convolução, captura e limites. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-048 v0.1](behind-the-sound/season-05/BTS-048/article.md#referências).
 
 ### BTS-049 — Como funciona a modelagem de amplificadores?
 
@@ -571,7 +571,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** modelo representa um escopo do comportamento. Biblioteca: sem promessa de cópia total.
 - **Aplicação musical:** avaliar condições e regiões do modelo.
 - **Visual / interação possível:** entrada/saída e estados internos. Interação: não treinar modelo sem necessidade.
-- **Aprofundamento / fontes:** modelagem física e comportamental. Família [F-MOD](#f-mod); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** modelagem física e comportamental. Família [F-MOD](#f-mod); fontes efetivas e limites em [BTS-049 v0.1](behind-the-sound/season-05/BTS-049/article.md#referências).
 
 ### BTS-050 — Como funciona o Neural Amp Modeler?
 
@@ -580,7 +580,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** inferência de relação aprendida. Biblioteca: sem cérebro humano.
 - **Aplicação musical:** entender treino, inferência e validade.
 - **Visual / interação possível:** dados, treino e execução. Interação: não apresentar interação como captura real.
-- **Aprofundamento / fontes:** rede, estado, custo e validação. Família [F-NAM](#f-nam); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** rede, estado, custo e validação. Família [F-NAM](#f-nam); fontes efetivas e limites em [BTS-050 v0.1](behind-the-sound/season-05/BTS-050/article.md#referências).
 
 ### BTS-051 — O que é oversampling?
 
@@ -589,7 +589,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** processar temporariamente em outra taxa. Biblioteca: 23.
 - **Aplicação musical:** avaliar qualidade e custo.
 - **Visual / interação possível:** subida de taxa, efeito e filtragem. Interação: comparar sinais sintéticos.
-- **Aprofundamento / fontes:** aliasing, filtros e latência. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** aliasing, filtros e latência. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-051 v0.1](behind-the-sound/season-05/BTS-051/article.md#referências).
 
 ### BTS-052 — Processamento multitaxa
 
@@ -598,7 +598,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** conversões locais com interfaces definidas. Biblioteca: 08 opcional.
 - **Aplicação musical:** entender custo por trecho.
 - **Visual / interação possível:** cadeia com fronteiras de taxa. Interação: modelo de taxas sem benchmarks.
-- **Aprofundamento / fontes:** multitaxa e conversão. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** multitaxa e conversão. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-052 v0.1](behind-the-sound/season-05/BTS-052/article.md#referências).
 
 ### BTS-053 — Cadeias seriais e paralelas
 
@@ -607,7 +607,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** roteamento, dependências e soma. Biblioteca: 27.
 - **Aplicação musical:** entender fase, nível e custo.
 - **Visual / interação possível:** grafo com soma. Interação: alterar roteamento com limites explícitos.
-- **Aprofundamento / fontes:** caminho crítico e sincronização. Família [F-PLG](#f-plg); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** caminho crítico e sincronização. Família [F-PLG](#f-plg); fontes efetivas e limites em [BTS-053 v0.1](behind-the-sound/season-05/BTS-053/article.md#referências).
 
 ### BTS-054 — Por que alguns plugins adicionam latência?
 
@@ -616,7 +616,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** algoritmo pode precisar de informação futura ou blocos. Biblioteca: 13/12.
 - **Aplicação musical:** interpretar compensação e monitoração.
 - **Visual / interação possível:** lookahead e alinhamento. Interação: alinhamento calculado de duas trilhas.
-- **Aprofundamento / fontes:** FFT, FIR, lookahead e compensação. Família [F-PLG](#f-plg); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** FFT, FIR, lookahead e compensação. Família [F-PLG](#f-plg); fontes efetivas e limites em [BTS-054 v0.1](behind-the-sound/season-05/BTS-054/article.md#referências).
 
 ## Temporada 6 — Laboratório de áudio
 

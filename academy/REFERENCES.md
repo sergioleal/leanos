@@ -122,3 +122,24 @@ São 25 entradas bibliográficas nos nove artigos, com documentos reutilizados; 
 | [BTS-038](behind-the-sound/season-04/BTS-038/article.md#referências) | ARM × x86 no áudio profissional |
 | [BTS-039](behind-the-sound/season-04/BTS-039/article.md#referências) | Por que a memória importa? |
 | [BTS-040](behind-the-sound/season-04/BTS-040/article.md#referências) | Sistemas operacionais dedicados ao áudio |
+
+## Bibliografias da Temporada 5 — 2026-12-09
+
+São 39 entradas bibliográficas nos catorze artigos, com documentos reutilizados; 231 nas seis temporadas. Pesquisa e limites em [season-05/REVIEW.md](behind-the-sound/season-05/REVIEW.md). Formatos usam documentação de seus responsáveis; efeitos, métodos e modelagem usam documentação técnica, livros e artigos científicos. Não houve medição, captura ou treino pela Academy.
+
+| Artigo | Tema |
+| --- | --- |
+| [BTS-041](behind-the-sound/season-05/BTS-041/article.md#referências) | Como funciona um plugin de áudio? |
+| [BTS-042](behind-the-sound/season-05/BTS-042/article.md#referências) | VST3, AU, AAX, LV2 e CLAP |
+| [BTS-043](behind-the-sound/season-05/BTS-043/article.md#referências) | Como funciona um Noise Gate? |
+| [BTS-044](behind-the-sound/season-05/BTS-044/article.md#referências) | Como funciona um equalizador? |
+| [BTS-045](behind-the-sound/season-05/BTS-045/article.md#referências) | Como funciona um compressor? |
+| [BTS-046](behind-the-sound/season-05/BTS-046/article.md#referências) | Como funciona um delay digital? |
+| [BTS-047](behind-the-sound/season-05/BTS-047/article.md#referências) | Como funciona uma reverberação? |
+| [BTS-048](behind-the-sound/season-05/BTS-048/article.md#referências) | O que é uma resposta ao impulso (IR)? |
+| [BTS-049](behind-the-sound/season-05/BTS-049/article.md#referências) | Como funciona a modelagem de amplificadores? |
+| [BTS-050](behind-the-sound/season-05/BTS-050/article.md#referências) | Como funciona o Neural Amp Modeler? |
+| [BTS-051](behind-the-sound/season-05/BTS-051/article.md#referências) | O que é oversampling? |
+| [BTS-052](behind-the-sound/season-05/BTS-052/article.md#referências) | Processamento multitaxa |
+| [BTS-053](behind-the-sound/season-05/BTS-053/article.md#referências) | Cadeias seriais e paralelas |
+| [BTS-054](behind-the-sound/season-05/BTS-054/article.md#referências) | Por que alguns plugins adicionam latência? |

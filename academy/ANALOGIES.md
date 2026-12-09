@@ -373,3 +373,9 @@ Esses usos não transformam todas as 34 candidatas históricas em obrigatórias 
 A [revisão da temporada](behind-the-sound/season-04/REVIEW.md) registra os usos concretos: transformação de uma sequência de fotos em BTS-032; pedidos da passagem de som em BTS-033; partitura tardia e chave compartilhada em BTS-034; chegada antes do ônibus em BTS-035; preparação de partes independentes em BTS-036; cozinha flexível e estação especializada em BTS-037; receita em idiomas diferentes em BTS-038; partitura à mão e arquivo no armário em BTS-039; palco preparado em BTS-040.
 
 As comparações aproximam uma relação específica, sem substituir o mecanismo. Preparação não cria informação futura, proximidade de material não fixa tempos de cache e especialização não garante desempenho. Não há nova lista obrigatória de analogias nem instrução para reutilizá-las como molde em todos os episódios.
+
+## Uso efetivo na Temporada 5 — 2026-12-09
+
+O portão comandado pelo nível aparece em [BTS-043](behind-the-sound/season-05/BTS-043/article.md): abrir e fechar podem ser graduais, e o gate não identifica música e ruído. O acordo de conexões e comandos aproxima os formatos em [BTS-042](behind-the-sound/season-05/BTS-042/article.md); o texto então desenvolve a troca real entre programas.
+
+Os demais textos privilegiam o próprio fenômeno: nota guardada no delay, reflexões de uma palma, respostas que se sobrepõem, diferença entre palhetadas e encontro de duas cópias. A média de amostras, a convolução curta e o cancelamento de 500 Hz são modelos calculados, não analogias nem medições. A rede neural é explicada por ajuste e aplicação de operações, sem metáfora cerebral. Nenhuma comparação se tornou obrigação narrativa.

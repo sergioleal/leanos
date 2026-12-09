@@ -203,3 +203,9 @@ A leitura de corpo e aprofundamento dos 43 artigos foi concluída após o pedido
 ## Temporada 4 — 2026-12-09
 
 Nove artigos completos BTS-032 a BTS-040 v0.1, com nove diagramas e 25 entradas bibliográficas. O [relatório da temporada](behind-the-sound/season-04/REVIEW.md) descreve escrita, comparações, fontes, modelos e verificações. Os 43 corpos anteriores foram preservados. A biblioteca tem 52 artigos; 24 pautas permanecem futuras. Integração e publicação direta no [manifesto](behind-the-sound/season-04/PUBLICATION.md).
+
+## Entrega autoral da Temporada 5 — 2026-12-09
+
+Catorze textos novos, BTS-041 a BTS-054 v0.1, com revisão do corpo e do aprofundamento. O histórico anterior permanece preservado. As mudanças concretas de explicação estão em [season-05/REVIEW.md](behind-the-sound/season-05/REVIEW.md): média para construir filtragem, soma de pequenas respostas antes de nomear convolução e palhetadas para situar modelos não lineares. São 66 artigos no acervo; as dez pautas da Temporada 6 não foram tratadas como textos prontos ou avaliadas.
+
+A revisão é autoral e técnica, sem teste com leitores, parecer independente ou aprovação individual não recebida. Publicação direta continua autorizada; deploy da Temporada 5 ainda sem registro. O [manifesto](behind-the-sound/season-05/PUBLICATION.md) contém os caminhos de entrega.

@@ -123,3 +123,24 @@ Nove diagramas Mermaid editáveis, um por artigo; 55 nas cinco temporadas. Ciano
 | [BTS-040](behind-the-sound/season-04/BTS-040/article.md) | Uso definido, preparação e verificação. |
 
 A compatibilidade com o parser existente é registrada na [revisão da temporada](behind-the-sound/season-04/REVIEW.md). Não houve geração de raster ou inspeção visual em navegador.
+
+## Temporada 5 — 2026-12-09
+
+Catorze diagramas Mermaid novos, um por artigo; biblioteca com 69 diagramas. Aplicação da paleta semântica a sinal e processamento digitais. São representações conceituais, sem resultados medidos, imagens raster ou interações implementadas. O retorno do delay é aberto numa passagem futura para preservar o grafo acíclico do parser.
+
+| Artigo | Pergunta do diagrama |
+| --- | --- |
+| [BTS-041](behind-the-sound/season-05/BTS-041/article.md) | O que continua trabalhando quando você fecha a janela do efeito? |
+| [BTS-042](behind-the-sound/season-05/BTS-042/article.md) | Por que o mesmo efeito aparece em formatos diferentes no instalador? |
+| [BTS-043](behind-the-sound/season-05/BTS-043/article.md) | Por que o chiado some entre as frases, mas pode continuar debaixo da guitarra? |
+| [BTS-044](behind-the-sound/season-05/BTS-044/article.md) | Como um cálculo consegue mudar o corpo ou o brilho de uma nota? |
+| [BTS-045](behind-the-sound/season-05/BTS-045/article.md) | Por que a mesma frase pode parecer mais firme depois de comprimida? |
+| [BTS-046](behind-the-sound/season-05/BTS-046/article.md) | Onde fica uma nota enquanto esperamos sua repetição? |
+| [BTS-047](behind-the-sound/season-05/BTS-047/article.md) | Como uma voz gravada de perto passa a sugerir uma sala? |
+| [BTS-048](behind-the-sound/season-05/BTS-048/article.md) | Como um pequeno arquivo muda tanto o som de uma guitarra? |
+| [BTS-049](behind-the-sound/season-05/BTS-049/article.md) | Como um programa pode responder à palhetada de maneiras diferentes? |
+| [BTS-050](behind-the-sound/season-05/BTS-050/article.md) | Como gravações ajudam um modelo a responder a uma frase que ele nunca ouviu? |
+| [BTS-051](behind-the-sound/season-05/BTS-051/article.md) | Por que uma distorção pode calcular o áudio numa taxa maior que a da sessão? |
+| [BTS-052](behind-the-sound/season-05/BTS-052/article.md) | Como uma cadeia pode trabalhar em mais de uma taxa sem mudar a sessão? |
+| [BTS-053](behind-the-sound/season-05/BTS-053/article.md) | Por que misturar uma cópia tratada pode mudar mais do que a quantidade de efeito? |
+| [BTS-054](behind-the-sound/season-05/BTS-054/article.md) | O que um efeito está esperando quando a CPU ainda parece ter folga? |

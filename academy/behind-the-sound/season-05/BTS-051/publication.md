@@ -1,0 +1,47 @@
+# Ficha de entrega — BTS-051
+
+**Texto público:** [article.md](article.md).  
+**Sequência:** [índice](../README.md).  
+**Entrega:** [manifesto](../PUBLICATION.md) · [handoff](../../../WEBSITE_HANDOFF.md).
+
+## Identificação
+
+| Campo | Valor |
+| --- | --- |
+| Iniciativa / série | Inscenity Academy / Behind the Sound |
+| Temporada | 5 — O mundo dos plugins |
+| ID estável | BTS-051 |
+| Título | O que é oversampling? |
+| Pergunta central | Por que uma distorção pode calcular o áudio numa taxa maior que a da sessão? |
+| Versão entregue | 0.1 |
+| Atualização | 2026-12-09 |
+| Idioma | Português brasileiro — pt-BR |
+| Responsabilidade editorial | Inscenity Academy |
+| Estado editorial | Texto revisto, pronto para publicação direta. |
+| Autorização de produção | Pedido “faca a temp 5”, em 2026-12-09. |
+| Publicação | Direta, sem prévia, aprovação intermediária ou nova confirmação. |
+| Última versão publicada registrada | Nenhuma para este ID. |
+| Rota proposta para integração | /academy/behind-the-sound/temporada-5/bts-051/ |
+| URL e data de publicação efetiva | Sem registro; preencher após deploy verificado. |
+
+## Resumo
+
+Um tom de 18 kHz transformado gera uma contribuição que pode reaparecer em 6 kHz. A taxa interna maior dá espaço para filtrá-la antes da descida.
+
+## Dependências e recursos
+
+BTS-006, BTS-041 e BTS-044. As relações necessárias são construídas ou retomadas no texto, sem depender da leitura de uma ficha. O [mapa mestre digital](../../season-01/BTS-001/article.md#figura-1--mapa-mestre-digital) situa o processamento no caminho do áudio.
+
+Um diagrama Mermaid conceitual e 2 entrada(s) bibliográfica(s) citada(s). Exemplos numéricos são contas ilustrativas, sem medição, benchmark, captura, treino de rede ou teste perceptivo executado. Não há nova demanda ao Lab, alteração no OS ou produção audiovisual.
+
+## Revisão e integração
+
+O [registro da temporada](../REVIEW.md) documenta pesquisa, relações explicadas e verificações. Corpo e aprofundamento passaram por leitura autoral e técnica. Não houve teste com leitores, parecer independente ou aprovação individual do usuário.
+
+A verificação usa o conversor existente em memória, com mapa de destinos das seis temporadas. A equipe do site deve integrar season-05 e conferir as rotas no ar; arquivo produzido e HTML convertido não equivalem a deploy.
+
+## Histórico
+
+| Versão | Data | Alteração |
+| --- | --- | --- |
+| 0.1 | 2026-12-09 | Primeira redação completa, pesquisa, diagrama, revisão autoral e técnica e ficha. Publicação direta autorizada; deploy sem registro. |

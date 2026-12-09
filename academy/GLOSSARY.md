@@ -176,3 +176,23 @@ Consulta cumulativa; as explicações completas estão nos artigos.
 | SIMD / Neon / AVX | Uma instrução pode operar sobre vários dados; Neon e AVX são recursos de famílias compatíveis. Algoritmo e software precisam aproveitá-los; não é ganho proporcional garantido. | [BTS-038](behind-the-sound/season-04/BTS-038/article.md) |
 | Cache de CPU / cache de arquivos | Cópias rápidas de instruções ou dados e mecanismo do sistema para acesso a arquivos são estruturas diferentes. Capacidade de RAM não resume o tempo de acesso. | [BTS-039](behind-the-sound/season-04/BTS-039/article.md) |
 | Sistema dedicado ao áudio | Projeto voltado a um uso musical definido, com escolhas de recursos e políticas. Inicialização, continuidade, latência e recuperação precisam de observações próprias. | [BTS-040](behind-the-sound/season-04/BTS-040/article.md) |
+
+## Conceitos consolidados na Temporada 5 — 2026-12-09
+
+| Termo | Explicação e condição | Origem |
+| --- | --- | --- |
+| Host e plugin | Programa que organiza o áudio e módulo que recebe dados e devolve processamento; o formato organiza a integração. | [BTS-041](behind-the-sound/season-05/BTS-041/article.md) |
+| Estado de execução / preset | Histórico usado durante o áudio e dados persistidos para recuperar uma configuração não são necessariamente o mesmo conjunto. | [BTS-041](behind-the-sound/season-05/BTS-041/article.md) |
+| Gate / histerese | Atenuação comandada pelo nível; limiares distintos de abertura e fechamento podem evitar alternância perto do ponto de decisão. | [BTS-043](behind-the-sound/season-05/BTS-043/article.md) |
+| Envoltória de nível / sidechain | Medida que acompanha a força do sinal e caminho usado para orientar o controle; esse caminho não precisa ser somado à saída. | [BTS-043](behind-the-sound/season-05/BTS-043/article.md) |
+| FIR / IIR | Filtros que usam combinação finita da entrada ou também reutilizam saídas anteriores. A sigla não determina sozinha fase linear ou latência do plugin. | [BTS-044](behind-the-sound/season-05/BTS-044/article.md) |
+| Ratio / makeup gain | Relação entre variações de nível na região de compressão e ganho aplicado para compensar redução; não são a mesma ação. | [BTS-045](behind-the-sound/season-05/BTS-045/article.md) |
+| Atraso fracionário | Leitura entre posições de amostras, obtida por interpolação; o método influencia a resposta. | [BTS-046](behind-the-sound/season-05/BTS-046/article.md) |
+| RT60 | Tempo associado a um decaimento de 60 dB, com condições e frequência relevantes; não marca desaparecimento absoluto. | [BTS-047](behind-the-sound/season-05/BTS-047/article.md) |
+| Convolução / IR | Soma de respostas deslocadas e proporcionais às amostras recebidas. Uma IR fixa descreve uma resposta linear invariante no tempo. | [BTS-048](behind-the-sound/season-05/BTS-048/article.md) |
+| Modelagem física / comportamental | Abordagens que partem das relações do circuito ou ajustam a relação entre entradas e saídas, com possibilidades intermediárias. | [BTS-049](behind-the-sound/season-05/BTS-049/article.md) |
+| Treino / inferência | Ajustar parâmetros por dados e aplicar os parâmetros prontos a uma nova entrada são etapas distintas. | [BTS-050](behind-the-sound/season-05/BTS-050/article.md) |
+| Oversampling local | Conversão temporária para uma taxa maior dentro do processamento, com interpolação e filtragem de retorno. | [BTS-051](behind-the-sound/season-05/BTS-051/article.md) |
+| Multitaxa / taxas aninhadas | Partes usam taxas distintas; fatores se multiplicam quando conversões estão aninhadas, não por contar seletores em plugins independentes. | [BTS-052](behind-the-sound/season-05/BTS-052/article.md) |
+| Soma coerente / filtro pente | Cópias idênticas alinhadas se reforçam; atraso relativo pode distribuir reforços e cancelamentos pela frequência. | [BTS-053](behind-the-sound/season-05/BTS-053/article.md) |
+| Lookahead e compensação | Guardar áudio dá antecedência ao detector; atrasar outros caminhos pode alinhar chegadas, mas não antecipar uma nota ao vivo. | [BTS-054](behind-the-sound/season-05/BTS-054/article.md) |

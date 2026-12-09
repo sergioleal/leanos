@@ -1,15 +1,15 @@
-# Inventário editorial e pacote atual — Temporada 4
+# Inventário editorial e pacote atual — Temporada 5
 
-**Atualização:** 2026-12-09. **Entrega nova:** nove artigos BTS-032 a BTS-040 em v0.1. **Biblioteca:** 52 artigos, 55 diagramas e 192 entradas bibliográficas. Publicar diretamente após verificações, sem prévia ou nova confirmação; deploy da Temporada 4 ainda sem registro.
+**Atualização:** 2026-12-09. **Entrega nova:** catorze artigos BTS-041 a BTS-054 v0.1. **Biblioteca:** 66 artigos, 69 diagramas e 231 entradas bibliográficas, com documentos reutilizados. Publicar diretamente após verificações, sem prévia ou nova confirmação; deploy da Temporada 5 sem registro.
 
 ## Entradas do pacote atual
 
-- Handoff: `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
-- Manifesto da Temporada 4: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\PUBLICATION.md`.
-- Índice de leitura: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\README.md`.
-- Pesquisa, revisão e verificações: `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\REVIEW.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\WEBSITE_HANDOFF.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\PUBLICATION.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\README.md`.
+- `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\REVIEW.md`.
 
-A revisão autoral dos 43 textos anteriores permanece documentada em [WRITING_REVIEW.md](WRITING_REVIEW.md). Esta etapa acrescenta nove fontes e preserva os corpos anteriores. Os históricos das fichas determinam as últimas versões publicadas; a presença nesta tabela não comprova deploy.
+As Temporadas 0–4 têm publicação registrada nas fichas. A integração da Temporada 4 chegou em 7c39914 durante este trabalho. Os 52 corpos anteriores e suas fichas foram conservados em relação a essa integração. A presença no inventário não comprova deploy da nova temporada. A revisão autoral histórica dos 43 textos permanece em [WRITING_REVIEW.md](WRITING_REVIEW.md).
 
 ## Fontes completas e versões
 
@@ -67,13 +67,27 @@ A revisão autoral dos 43 textos anteriores permanece documentada em [WRITING_RE
 | BTS-038 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-038\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-038\publication.md` |
 | BTS-039 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-039\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-039\publication.md` |
 | BTS-040 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-040\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-04\BTS-040\publication.md` |
+| BTS-041 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-041\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-041\publication.md` |
+| BTS-042 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-042\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-042\publication.md` |
+| BTS-043 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-043\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-043\publication.md` |
+| BTS-044 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-044\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-044\publication.md` |
+| BTS-045 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-045\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-045\publication.md` |
+| BTS-046 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-046\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-046\publication.md` |
+| BTS-047 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-047\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-047\publication.md` |
+| BTS-048 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-048\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-048\publication.md` |
+| BTS-049 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-049\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-049\publication.md` |
+| BTS-050 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-050\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-050\publication.md` |
+| BTS-051 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-051\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-051\publication.md` |
+| BTS-052 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-052\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-052\publication.md` |
+| BTS-053 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-053\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-053\publication.md` |
+| BTS-054 | 0.1 | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-054\article.md` | `C:\tmp\apps\Raspberry Pi 500\os\academy\behind-the-sound\season-05\BTS-054\publication.md` |
 
 ## Integração e publicação
 
-Acrescentar season-04 ao gerador que já enumera as Temporadas 0–3, resolver links e índices e publicar os nove textos integralmente. Rotas da entrega em /academy/behind-the-sound/temporada-4/ e nas fichas. Atualizar a continuidade de BTS-031 junto com os destinos novos.
+Acrescentar season-05 ao gerador que já enumera as Temporadas 0–4, resolver links e índices e publicar os catorze textos integralmente. Rotas em /academy/behind-the-sound/temporada-5/ e nas fichas. Atualizar a continuidade de BTS-040 junto com os destinos novos.
 
-Preservar URLs, versões e históricos anteriores. Os registros das quatro temporadas anteriores permanecem válidos. A publicação da Temporada 3 em 2026-12-09 foi registrada durante este trabalho em 21660d8 e 26dfdd9, sem participação desta etapa editorial no deploy. Preservar as 43 páginas anteriores e suas versões.
+Preservar URLs, versões e históricos das cinco temporadas anteriores. A Temporada 4 foi integrada durante esta redação em 7c39914, sem participação desta etapa editorial no deploy. Preservar as 52 páginas anteriores e suas versões.
 
 Não resumir ou regenerar os textos. Preservar perguntas, comparações, modelos, fórmulas, legendas, referências e aprofundamentos. Documentos operacionais e comentários internos não entram nos artigos públicos.
 
-Depois do deploy, verificar URLs, texto, SVG, referências e navegação e só então registrar versão, URL e data nas fichas, manifestos, catálogo, roadmap e registro do site. Fazer commit e push, mantendo os arquivos locais e a branch sincronizada. O [handoff](WEBSITE_HANDOFF.md) detalha o fluxo. Não criar páginas para Temporadas 5–6.
+Depois do deploy, verificar URLs, texto, SVG, referências e navegação e só então registrar versão, URL e data nas fichas, manifestos, catálogo, roadmap e registro do site. Fazer commit e push, mantendo os arquivos locais e a branch sincronizada. O [handoff](WEBSITE_HANDOFF.md) detalha o fluxo. Não criar páginas para as dez pautas da Temporada 6.

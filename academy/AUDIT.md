@@ -213,3 +213,9 @@ Concluída a leitura autoral dos 43 textos. O [registro](WRITING_REVIEW.md) desc
 ## Leitura autoral da Temporada 4 — 2026-12-09
 
 A [revisão da temporada](behind-the-sound/season-04/REVIEW.md) registra as pontes dos nove textos novos: operações em ganho e delay, pedidos da passagem de som, chave compartilhada, dependências entre pistas, receita preparada para outro destino e material perto de quem o usa. Corpo e aprofundamentos foram relidos. Não se atribuem notas antes/depois a textos antes inexistentes nem se declara teste com leitores. A revisão histórica dos 43 artigos permanece preservada.
+
+## Entrega autoral da Temporada 5 — 2026-12-09
+
+Catorze textos novos, BTS-041 a BTS-054 v0.1, com revisão do corpo e do aprofundamento. O histórico anterior permanece preservado. As mudanças concretas de explicação estão em [season-05/REVIEW.md](behind-the-sound/season-05/REVIEW.md): média para construir filtragem, soma de pequenas respostas antes de nomear convolução e palhetadas para situar modelos não lineares. São 66 artigos no acervo; as dez pautas da Temporada 6 não foram tratadas como textos prontos ou avaliadas.
+
+A revisão é autoral e técnica, sem teste com leitores, parecer independente ou aprovação individual não recebida. Publicação direta continua autorizada; deploy da Temporada 5 ainda sem registro. O [manifesto](behind-the-sound/season-05/PUBLICATION.md) contém os caminhos de entrega.

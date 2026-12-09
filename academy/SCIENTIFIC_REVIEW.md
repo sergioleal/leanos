@@ -101,3 +101,11 @@ A revisão dos 43 artigos preservou números, unidades, modelos e fontes; as com
 A [revisão da Temporada 4](behind-the-sound/season-04/REVIEW.md) distingue execução, espera, prazo, latência física e continuidade. N/fs não é imposto como prazo universal. O grafo separa dependência de possibilidade de execução paralela; não atribui multicore automático ao JUCE. FPGA e DSP usam exemplos históricos sem transportar taxas para equipamentos atuais. SIMD depende de algoritmo, suporte e implementação; famílias de CPU não definem qualidade sonora por si só.
 
 A pesquisa usa documentação aberta e contas hipotéticas, sem benchmark, configuração de OS ou resultado importado de trabalhos paralelos. DMA não significa acesso irrestrito; capacidade de RAM não resume cache ou disponibilidade de páginas. Sistemas dedicados e mecanismos de prioridade não recebem garantias universais. As bibliografias e os limites de acesso estão nos artigos e no relatório.
+
+## Temporada 5 — revisão técnica de 2026-12-09
+
+A revisão dos catorze textos abrange formatos, dinâmica, filtros, memória, convolução, modelagem, NAM, multitaxa, soma e espera de algoritmos. O [registro da temporada](behind-the-sound/season-05/REVIEW.md) reúne condições e verificações.
+
+Separações preservadas: estado de execução e preset; FIR e fase linear; curva estática de compressão e resposta temporal; repetição do delay e latência do caminho inteiro; IR linear fixa e comportamento não linear com memória; treino e inferência; taxa interna e taxa do host; paralelo de áudio e execução em vários núcleos; tempo de cálculo, espera, relato e medição.
+
+Cálculos ilustrativos incluem média de amostras, razão 4:1, memória do delay, convolução curta, alias de 54 kHz em 6 kHz, taxas aninhadas, soma coerente e cancelamento, atraso de grupo e compensação. Nenhuma captura, treino, medição ou comparação perceptiva foi executada. Não há resultado novo do Lab nem comparação de marcas.
