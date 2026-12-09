@@ -367,3 +367,9 @@ As candidatas anteriores não obrigam narrativas. A nova exigência do usuário 
 O [registro por artigo](WRITING_REVIEW.md) documenta a leitura dos 43 textos. Comparações novas ou desenvolvidas incluem marcas de régua para precisão, balanço para ressonância, controle remoto para mixer local, ficha estruturada para UAC, envelope para tunelamento e campo de formulário para espaço de transmissão. Situações do próprio áudio continuam preferíveis quando já explicam o mecanismo.
 
 Esses usos não transformam todas as 34 candidatas históricas em obrigatórias ou aprovadas. As comparações foram integradas à prosa, preservando condições relevantes sem acrescentar avisos sobre limites óbvios a cada parágrafo. A revisão não mede aprendizagem nem substitui teste com leitores.
+
+## Comparações usadas na Temporada 4 — 2026-12-09
+
+A [revisão da temporada](behind-the-sound/season-04/REVIEW.md) registra os usos concretos: transformação de uma sequência de fotos em BTS-032; pedidos da passagem de som em BTS-033; partitura tardia e chave compartilhada em BTS-034; chegada antes do ônibus em BTS-035; preparação de partes independentes em BTS-036; cozinha flexível e estação especializada em BTS-037; receita em idiomas diferentes em BTS-038; partitura à mão e arquivo no armário em BTS-039; palco preparado em BTS-040.
+
+As comparações aproximam uma relação específica, sem substituir o mecanismo. Preparação não cria informação futura, proximidade de material não fixa tempos de cache e especialização não garante desempenho. Não há nova lista obrigatória de analogias nem instrução para reutilizá-las como molde em todos os episódios.

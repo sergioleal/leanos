@@ -66,3 +66,7 @@ A entrega completa passa a A01 v0.7, A02–A12 v0.5, BTS-001–BTS-019 v0.2 e BT
 - Os 46 diagramas e os trechos de conta e código foram preservados em relação a b5c191a. O plano original é idêntico byte a byte. Todos os históricos anteriores das fichas foram preservados integralmente.
 - A conferência da entrega inicial da Temporada 3 já verificou N/fs, fs/N, ocupação, oportunidade de serviço, modelos e residual, correlação, média, percentil, propagação e cancelamento. Esta revisão preservou essas contas.
 - A revisão não altera website/ ou out/, não executa ensaio de hardware e não declara publicação. O mapa de rotas da quarta temporada foi fornecido somente ao verificador em memória.
+
+## Continuidade na Temporada 4 — 2026-12-09
+
+Este relatório preserva a revisão desde o começo dos 43 textos anteriores. Os nove artigos novos receberam a mesma exigência de leitura do corpo e aprofundamento, com comparações integradas desde a redação. Seu registro está em [season-04/REVIEW.md](behind-the-sound/season-04/REVIEW.md). A biblioteca passa a 52 textos; isso não transforma a contagem histórica de 43 numa nova revisão de todos eles.

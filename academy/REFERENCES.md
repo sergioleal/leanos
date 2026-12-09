@@ -106,3 +106,19 @@ Consulta em 2026-12-08. São 38 entradas citadas nos doze artigos; 167 nas quatr
 ## Revisão autoral integral — 2026-12-08
 
 As bibliografias permanecem nos 43 artigos. A revisão de linguagem não cria novas medições ou fontes independentes: são as mesmas 167 entradas e seus limites. Comparações e mudanças de explicação estão em [WRITING_REVIEW.md](WRITING_REVIEW.md); versões correntes, no [pacote consolidado](PUBLICATION.md).
+
+## Bibliografias da Temporada 4 — 2026-12-09
+
+São 25 entradas bibliográficas nos nove artigos, com documentos reutilizados; 192 nas cinco temporadas. O [registro da temporada](behind-the-sound/season-04/REVIEW.md) distingue fontes abertas, limites de acesso, exemplos históricos e contas hipotéticas. Não houve medição própria, resultado importado do OS ou recomendação de produto.
+
+| Artigo | Tema |
+| --- | --- |
+| [BTS-032](behind-the-sound/season-04/BTS-032/article.md#referências) | Como um computador processa áudio? |
+| [BTS-033](behind-the-sound/season-04/BTS-033/article.md#referências) | O papel do sistema operacional |
+| [BTS-034](behind-the-sound/season-04/BTS-034/article.md#referências) | O que é processamento em tempo real? |
+| [BTS-035](behind-the-sound/season-04/BTS-035/article.md#referências) | CPU mais rápida significa menor latência? |
+| [BTS-036](behind-the-sound/season-04/BTS-036/article.md#referências) | Como utilizar múltiplos núcleos? |
+| [BTS-037](behind-the-sound/season-04/BTS-037/article.md#referências) | DSP dedicado × CPU × GPU × FPGA |
+| [BTS-038](behind-the-sound/season-04/BTS-038/article.md#referências) | ARM × x86 no áudio profissional |
+| [BTS-039](behind-the-sound/season-04/BTS-039/article.md#referências) | Por que a memória importa? |
+| [BTS-040](behind-the-sound/season-04/BTS-040/article.md#referências) | Sistemas operacionais dedicados ao áudio |

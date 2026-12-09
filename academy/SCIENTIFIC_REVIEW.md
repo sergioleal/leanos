@@ -95,3 +95,9 @@ A humanização de BTS-012 v0.2 preserva o mecanismo de descritores e driver de 
 ## Rigor na revisão autoral integral — 2026-12-08
 
 A revisão dos 43 artigos preservou números, unidades, modelos e fontes; as comparações novas acompanham as explicações, sem assumir o lugar do mecanismo. Na medição com tom de BTS-010, foram explicitadas linearidade, comportamento constante e término da resposta inicial. A [revisão autoral](WRITING_REVIEW.md) e o [pacote](PUBLICATION.md) registram os textos e versões correntes.
+
+## Computador como processador de áudio — 2026-12-09
+
+A [revisão da Temporada 4](behind-the-sound/season-04/REVIEW.md) distingue execução, espera, prazo, latência física e continuidade. N/fs não é imposto como prazo universal. O grafo separa dependência de possibilidade de execução paralela; não atribui multicore automático ao JUCE. FPGA e DSP usam exemplos históricos sem transportar taxas para equipamentos atuais. SIMD depende de algoritmo, suporte e implementação; famílias de CPU não definem qualidade sonora por si só.
+
+A pesquisa usa documentação aberta e contas hipotéticas, sem benchmark, configuração de OS ou resultado importado de trabalhos paralelos. DMA não significa acesso irrestrito; capacidade de RAM não resume cache ou disponibilidade de páginas. Sistemas dedicados e mecanismos de prioridade não recebem garantias universais. As bibliografias e os limites de acesso estão nos artigos e no relatório.

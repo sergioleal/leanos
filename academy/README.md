@@ -4,11 +4,14 @@
 
 Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. A série explica a engenharia por trás da captura, do transporte, do processamento e da reprodução do áudio, começando pelo músico analógico.
 
-**Entrega atual:** Temporada 3 completa e revisão autoral dos 43 artigos desde o BTS-A01, incluindo aprofundamentos. A01 v0.7; A02–A12 v0.5; BTS-001–BTS-019 v0.2; BTS-020–BTS-031 v0.1. Publicação direta autorizada; deploy destas redações ainda sem registro. Históricos das publicações anteriores preservados.
+**Entrega atual:** Temporada 4 completa, nove artigos BTS-032 a BTS-040 em v0.1, com diagramas, referências e fichas. Publicação direta autorizada; deploy da nova temporada ainda sem registro. São 52 artigos produzidos e 24 pautas futuras. Os 43 corpos anteriores e os históricos foram preservados.
 
 ## Começar por aqui
 
-- [Pacote consolidado para publicar os 43 artigos](PUBLICATION.md).
+- [Ler a Temporada 4](behind-the-sound/season-04/README.md).
+- [Entregar a Temporada 4 ao site](behind-the-sound/season-04/PUBLICATION.md).
+- [Revisão da Temporada 4](behind-the-sound/season-04/REVIEW.md).
+- [Inventário consolidado das 52 fontes e pacote atual](PUBLICATION.md).
 - [Revisão autoral, com mudanças por artigo](WRITING_REVIEW.md).
 - [Ler a Temporada 3](behind-the-sound/season-03/README.md).
 - [Pacote da Temporada 3 e republicação de BTS-012](behind-the-sound/season-03/PUBLICATION.md).
@@ -48,6 +51,6 @@ Sede editorial da Inscenity Academy e de sua primeira série, Behind the Sound. 
 
 ## Organização dos conteúdos
 
-Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` e `season-03/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
+Os artigos ficam em `behind-the-sound/season-00/BTS-Axx/article.md` e nas pastas `season-01/BTS-xxx/article.md` e `season-02/BTS-xxx/article.md` e `season-03/BTS-xxx/article.md` e `season-04/BTS-xxx/article.md` do mesmo diretório. A ficha `publication.md` da mesma pasta contém resumo, versão e registros operacionais. Os índices ligam os pares de artigo e ficha de cada temporada; os manifestos organizam a entrega sem duplicar os textos.
 
-Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 3. As Temporadas 4–6 e a produção audiovisual permanecem futuras.
+Pesquisa, referências e diagramas permanecem no próprio artigo quando suficientes. Não há pastas vazias, novos experimentos, ferramentas ou materiais de vídeo nesta entrega. A entrega atual acrescenta a Temporada 4. As Temporadas 5–6 e a produção audiovisual permanecem futuras.

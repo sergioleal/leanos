@@ -2,9 +2,9 @@
 
 Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conteúdos**, sendo 12 analógicos e 64 do catálogo digital. IDs, títulos e abordagens preservados. Este mapa não é compromisso de produção imediata.
 
-**Estado atual:** 43 artigos produzidos e revistos desde o começo; 33 pautas ainda planejadas. [Pacote consolidado e versões](PUBLICATION.md) · [Revisão autoral por artigo](WRITING_REVIEW.md). Temporadas 0–2 têm publicações anteriores registradas; as novas redações aguardam republicação. Temporada 3 pronta para primeira publicação.
+**Estado atual:** 52 artigos produzidos e 24 pautas planejadas. A Temporada 4 está completa em v0.1, para publicação direta. [Entrega da Temporada 4](behind-the-sound/season-04/PUBLICATION.md) · [Inventário consolidado](PUBLICATION.md). Registros efetivos de publicação permanecem nas fichas e históricos.
 
-**Prioridade:** publicar diretamente o pacote integral, sem prévia ou nova confirmação. A revisão de humanização determinada pelo usuário foi executada nos 43 textos. Temporadas 4–6 e audiovisual continuam futuras.
+**Prioridade:** integrar e publicar a Temporada 4, sem prévia ou nova confirmação, preservando as fontes e os registros anteriores. Temporadas 5–6 e audiovisual continuam futuros.
 
 ## Temporada 0 — Antes do digital: o mundo do músico analógico
 
@@ -73,15 +73,15 @@ Catálogo integral do [plano v0.2](PLANO_INSCENITY_ACADEMY_v0.2.md): **76 conte�
 
 | ID | Conteúdo | Abordagem | Estado |
 | --- | --- | --- | --- |
-| BTS-032 | Como um computador processa áudio? | CPU, memória e operações matemáticas. | Planejado |
-| BTS-033 | O papel do sistema operacional | Drivers, tarefas, interrupções e escalonamento. | Planejado |
-| BTS-034 | O que é processamento em tempo real? | Prazos, prioridades e determinismo. | Planejado |
-| BTS-035 | CPU mais rápida significa menor latência? | Desempenho médio versus cumprimento de prazos. | Planejado |
-| BTS-036 | Como utilizar múltiplos núcleos? | Paralelismo e dependências. | Planejado |
-| BTS-037 | DSP dedicado × CPU × GPU × FPGA | Arquiteturas de processamento. | Planejado |
-| BTS-038 | ARM × x86 no áudio profissional | Arquiteturas, SIMD, NEON e AVX. | Planejado |
-| BTS-039 | Por que a memória importa? | Cache, RAM, DMA e recursos compartilhados. | Planejado |
-| BTS-040 | Sistemas operacionais dedicados ao áudio | Especialização versus propósito geral. | Planejado |
+| BTS-032 | [Como um computador processa áudio?](behind-the-sound/season-04/BTS-032/article.md) | CPU, memória e operações matemáticas. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-033 | [O papel do sistema operacional](behind-the-sound/season-04/BTS-033/article.md) | Drivers, tarefas, interrupções e escalonamento. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-034 | [O que é processamento em tempo real?](behind-the-sound/season-04/BTS-034/article.md) | Prazos, prioridades e determinismo. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-035 | [CPU mais rápida significa menor latência?](behind-the-sound/season-04/BTS-035/article.md) | Desempenho médio versus cumprimento de prazos. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-036 | [Como utilizar múltiplos núcleos?](behind-the-sound/season-04/BTS-036/article.md) | Paralelismo e dependências. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-037 | [DSP dedicado × CPU × GPU × FPGA](behind-the-sound/season-04/BTS-037/article.md) | Arquiteturas de processamento. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-038 | [ARM × x86 no áudio profissional](behind-the-sound/season-04/BTS-038/article.md) | Arquiteturas, SIMD, NEON e AVX. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-039 | [Por que a memória importa?](behind-the-sound/season-04/BTS-039/article.md) | Cache, RAM, DMA e recursos compartilhados. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
+| BTS-040 | [Sistemas operacionais dedicados ao áudio](behind-the-sound/season-04/BTS-040/article.md) | Especialização versus propósito geral. | Pronto v0.1; publicação direta autorizada, deploy ainda sem registro. |
 
 ## Temporada 5 — O mundo dos plugins
 

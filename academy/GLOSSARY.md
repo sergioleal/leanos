@@ -159,3 +159,20 @@ Consulta cumulativa; as explicações completas estão nos artigos.
 | Underrun / overrun / XRUN | Falta de dados a tempo na reprodução ou esgotamento do espaço de captura ainda não retirado. XRUN nomeia essas condições no contexto ALSA; o evento não identifica sozinho a causa. | [BTS-029](behind-the-sound/season-03/BTS-029/article.md) |
 | Propagação acústica | Tempo do som entre pontos no ar, aproximadamente distância/velocidade nas condições do modelo. | [BTS-030](behind-the-sound/season-03/BTS-030/article.md) |
 | Detecção / preferência / desempenho | Distinguir configurações, avaliar qualidade e executar uma tarefa são observações diferentes. Um estudo não estabelece automaticamente um limiar universal de latência. | [BTS-031](behind-the-sound/season-03/BTS-031/article.md) |
+
+## Computador e processamento — Temporada 4
+
+| Termo | Significado no contexto | Origem |
+| --- | --- | --- |
+| Estado e parâmetros do efeito | Parâmetros são escolhas de controle; estado é informação conservada entre cálculos, como material já guardado num delay. | [BTS-032](behind-the-sound/season-04/BTS-032/article.md) |
+| Tarefa / escalonamento | Trabalho que pode executar ou esperar; escalonamento organiza sua execução nos recursos disponíveis. | [BTS-033](behind-the-sound/season-04/BTS-033/article.md) |
+| Interrupção | Aviso de um evento a tratar. A notificação não substitui transferência, processamento e entrega da aplicação. | [BTS-033](behind-the-sound/season-04/BTS-033/article.md) |
+| Prazo / tempo de resposta | Quando o resultado é necessário e quanto decorre da solicitação até a entrega. Tempo de resposta pode incluir espera e execução. | [BTS-034](behind-the-sound/season-04/BTS-034/article.md) |
+| Bloqueio / herança de prioridade | Uma tarefa pode aguardar um recurso ocupado; herança pode elevar temporariamente a prioridade de quem o retém, sem eliminar a dependência. | [BTS-034](behind-the-sound/season-04/BTS-034/article.md) |
+| Determinismo temporal | Previsibilidade de limites sob condições definidas; não é sinônimo de média pequena ou máximo observado num ensaio. | [BTS-034](behind-the-sound/season-04/BTS-034/article.md) |
+| Grafo e caminho crítico | Conexões expressam dependências. A sequência que limita a entrega não é encurtada apenas pela existência de núcleos livres em outras partes. | [BTS-036](behind-the-sound/season-04/BTS-036/article.md) |
+| DSP dedicado / GPU / FPGA | Processador especializado em sinais, recursos de cálculo paralelo e lógica configurável são formas diferentes de organizar uma implementação. CPU também pode realizar DSP. | [BTS-037](behind-the-sound/season-04/BTS-037/article.md) |
+| ISA / compilação nativa | Instruções entendidas pelo processador e código preparado para esse destino. Sistema, bibliotecas e formato do efeito também condicionam compatibilidade. | [BTS-038](behind-the-sound/season-04/BTS-038/article.md) |
+| SIMD / Neon / AVX | Uma instrução pode operar sobre vários dados; Neon e AVX são recursos de famílias compatíveis. Algoritmo e software precisam aproveitá-los; não é ganho proporcional garantido. | [BTS-038](behind-the-sound/season-04/BTS-038/article.md) |
+| Cache de CPU / cache de arquivos | Cópias rápidas de instruções ou dados e mecanismo do sistema para acesso a arquivos são estruturas diferentes. Capacidade de RAM não resume o tempo de acesso. | [BTS-039](behind-the-sound/season-04/BTS-039/article.md) |
+| Sistema dedicado ao áudio | Projeto voltado a um uso musical definido, com escolhas de recursos e políticas. Inicialização, continuidade, latência e recuperação precisam de observações próprias. | [BTS-040](behind-the-sound/season-04/BTS-040/article.md) |

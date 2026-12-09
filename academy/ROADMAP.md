@@ -1,12 +1,12 @@
 # Planejamento e acompanhamento editorial
 
-**Atualização:** 2026-12-08. **Entrega atual:** Temporada 3 completa e revisão autoral executada nos 43 artigos. Pacote consolidado em PUBLICATION.md; publicação direta autorizada, deploy destas redações ainda sem registro. Os históricos publicados permanecem preservados.
+**Atualização:** 2026-12-09. **Entrega atual:** Temporada 4 completa, BTS-032 a BTS-040 v0.1. Publicação direta autorizada; deploy ainda sem registro. Fontes e registros anteriores preservados.
 
 ## Escopo autorizado
 
-A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a solicitação atual autoriza preparar a Temporada 3 completa e, depois, revisar a humanização de todos os textos desde o começo.
+A sede editorial é `academy/`; todos os documentos são Markdown e nenhuma alteração é feita fora desta pasta. Os 76 IDs, títulos e abordagens do plano v0.2 permanecem preservados. O piloto foi produzido primeiro, liberado para publicação direta e aceito pelo usuário para a expansão. A produção da Temporada 0 foi concluída; a revisão autoral anterior foi executada e a solicitação atual autoriza preparar a Temporada 4 completa.
 
-Temporadas 4–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
+Temporadas 5–6, novos experimentos e adaptação audiovisual permanecem fora desta entrega. Não há calendário, orçamento ou cadência adicional definidos.
 
 ## Entregas e situação
 
@@ -22,6 +22,7 @@ Temporadas 4–6, novos experimentos e adaptação audiovisual permanecem fora d
 | Temporada 1 | BTS-001 a BTS-010, fontes e fichas v0.1, índice e manifesto. | **Publicada em 2026-12-08** (v0.1, dez artigos). |
 | Temporada 2 | BTS-011 a BTS-019, nove artigos e fichas v0.1, índice, manifesto e revisão. | **Publicada em 2026-12-08** (v0.1, nove artigos). |
 | Temporada 3 | BTS-020 a BTS-031 v0.1, fichas, índice e manifesto. | **Publicada em 2026-12-09** (v0.1, doze artigos). |
+| Temporada 4 | BTS-032 a BTS-040 v0.1, nove artigos e fichas, índice e manifesto. | Pronta para publicação direta; deploy ainda sem registro. |
 | Vídeo | Adaptação de versões aprovadas. | Fase posterior; não iniciada. |
 
 ## Conferência realizada
@@ -171,3 +172,9 @@ Base da etapa: cc3133f, branch codex/academy-revisao-didatica, inicialmente limp
 ## Publicação da Temporada 3 (2026-12-09)
 
 Publicados em https://inscenity.dev/academy/behind-the-sound/temporada-3/ em 2026-12-09, por publicação direta permanentemente autorizada: **BTS-020 a BTS-031 v0.1** (rotas /temporada-3/bts-020/ a bts-031/). Verificados no ar: 200 em cada URL, texto, doze diagramas, referências, âncoras, índice e navegação entre as quatro temporadas. A continuidade de BTS-019 (v0.2) e do índice da Temporada 2 passou a ligar à Temporada 3. Temporada 4 sem página. Versões e datas: `season-03/PUBLICATION.md` e `website/academy-publicacoes.json`.
+
+## Entrega da Temporada 4 — 2026-12-09
+
+Nove artigos completos v0.1, nove fichas, nove diagramas e 25 entradas bibliográficas. O [manifesto](behind-the-sound/season-04/PUBLICATION.md) reúne os caminhos completos; a [revisão](behind-the-sound/season-04/REVIEW.md) registra compreensão, fontes, modelos e verificações. CPU, sistema operacional, prazo, paralelismo, arquiteturas e memória são desenvolvidos por situações musicais e comparações simples.
+
+As quatro temporadas anteriores têm publicação registrada, incluindo a Temporada 3 integrada durante este trabalho em 21660d8 e registrada no manifesto em 26dfdd9. O handoff pede acrescentar season-04 e atualizar a continuidade de BTS-031 junto com as páginas novas, preservando a atualização anterior de BTS-019. A Academy não alterou website/ nem produziu um deploy. Manter arquivos locais e concluir com commit e push.

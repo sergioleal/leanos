@@ -105,3 +105,21 @@ Ciano identifica transporte e processamento digital; vermelho marca o ramo de fa
 ## Revisão autoral dos 43 artigos — 2026-12-08
 
 A humanização preservou os 46 diagramas e suas funções. As novas versões usam os mesmos IDs, títulos e âncoras das figuras; a reescrita de BTS-012 mantém o diagrama já preparado na entrega inicial da Temporada 3. O texto e os diagramas passam pela conferência final conjunta, sem geração de raster ou mudança de identidade do site.
+
+## Diagramas da Temporada 4 — 2026-12-09
+
+Nove diagramas Mermaid editáveis, um por artigo; 55 nas cinco temporadas. Ciano identifica processamento digital e coordenação; vermelho marca o ramo de prazo perdido em BTS-034. As legendas distinguem caminhos alternativos, modelos numéricos e funções. Nenhum diagrama é resultado medido.
+
+| Artigo | Função visual |
+| --- | --- |
+| [BTS-032](behind-the-sound/season-04/BTS-032/article.md) | Valores, parâmetros, estado e saída. |
+| [BTS-033](behind-the-sound/season-04/BTS-033/article.md) | Trabalho pronto, eventos e execução. |
+| [BTS-034](behind-the-sound/season-04/BTS-034/article.md) | Espera, processamento e entrega antes ou depois do prazo. |
+| [BTS-035](behind-the-sound/season-04/BTS-035/article.md) | Margem adicional e escolha de configuração. |
+| [BTS-036](behind-the-sound/season-04/BTS-036/article.md) | Ramos independentes e soma dependente. |
+| [BTS-037](behind-the-sound/season-04/BTS-037/article.md) | Alternativas de realização da tarefa. |
+| [BTS-038](behind-the-sound/season-04/BTS-038/article.md) | Código, recursos e compatibilidade no host. |
+| [BTS-039](behind-the-sound/season-04/BTS-039/article.md) | Acesso a dados e coordenação dos buffers. |
+| [BTS-040](behind-the-sound/season-04/BTS-040/article.md) | Uso definido, preparação e verificação. |
+
+A compatibilidade com o parser existente é registrada na [revisão da temporada](behind-the-sound/season-04/REVIEW.md). Não houve geração de raster ou inspeção visual em navegador.

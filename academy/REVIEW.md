@@ -199,3 +199,7 @@ Durante o trabalho, o usuário rejeitou novamente o tom de manual e pediu a revi
 ## Revisão autoral integral executada — 2026-12-08
 
 A leitura de corpo e aprofundamento dos 43 artigos foi concluída após o pedido de revisão desde o começo. O [registro por artigo](WRITING_REVIEW.md) apresenta mecanismos e comparações desenvolvidos, além das versões entregues. O [pacote consolidado](PUBLICATION.md) reúne os caminhos completos para republicar as três temporadas anteriores e integrar a Temporada 3, sob autorização permanente e sem prévia.
+
+## Temporada 4 — 2026-12-09
+
+Nove artigos completos BTS-032 a BTS-040 v0.1, com nove diagramas e 25 entradas bibliográficas. O [relatório da temporada](behind-the-sound/season-04/REVIEW.md) descreve escrita, comparações, fontes, modelos e verificações. Os 43 corpos anteriores foram preservados. A biblioteca tem 52 artigos; 24 pautas permanecem futuras. Integração e publicação direta no [manifesto](behind-the-sound/season-04/PUBLICATION.md).

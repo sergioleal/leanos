@@ -1,6 +1,6 @@
 # Planejamento didático revisado — 76 conteúdos
 
-**Data:** 2026-12-08. As Temporadas 1, 2 e 3 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 43 artigos produzidos nas Temporadas 0–3 e 33 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
+**Data:** 2026-12-08. As Temporadas 1, 2, 3 e 4 foram autorizadas pelo usuário e produzidas; os briefings abaixo preservam o planejamento e apontam para as fontes efetivas. Inventário atualizado: 52 artigos produzidos nas Temporadas 0–4 e 24 pautas ainda sem artigo. Este documento revisa a abordagem de todas as pautas; não autoriza produção além do escopo registrado no ROADMAP.md nem altera IDs, títulos, URLs ou divisão da série.
 
 ## Como usar
 
@@ -8,7 +8,7 @@ A revisão autoral dos 43 textos existentes está em [WRITING_REVIEW.md](WRITING
 
 Cada briefing registra pergunta, situação musical, conhecimentos/dependências, modelo, analogia opcional, consequência prática, recurso visual, oportunidade interativa, aprofundamento e fontes. As dependências são editoriais: introduzir conceitos na leitura, sem exigir formação técnica. Códigos Axx e 001–064 remetem ao catálogo; AN remete à [biblioteca](ANALOGIES.md). As famílias de fontes estão ao final e precisam ser verificadas na pesquisa concreta; não representam bibliografias já validadas para textos inexistentes.
 
-As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 33 pautas das Temporadas 4–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
+As sugestões de modelo, analogia e interação são possibilidades de pesquisa, não uma sequência obrigatória de escrita. A regra de naturalidade de EDITORIAL.md prevalece: explicar diretamente quando isso for mais simples; não ensinar uma metáfora antes do áudio. As 24 pautas das Temporadas 5–6 ainda não têm prosa a revisar. Seus briefings não autorizam repetir a narrativa dos episódios existentes.
 
 Os briefings não são resumos prontos para publicação. Na redação, desenvolver as relações entre os conceitos, sem transformar cada item numa definição curta. A revisão rejeitada mostrou que uma cena musical seguida de siglas e termos ainda exige do leitor conhecimento que ele pode não ter. Conferir os critérios de compreensão de EDITORIAL.md antes de concluir qualquer pauta.
 
@@ -416,7 +416,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** operações sobre dados no tempo disponível. Biblioteca: 29 opcional.
 - **Aplicação musical:** entender custo sem programação.
 - **Visual / interação possível:** entrada, trabalho e saída. Interação: uma operação simples rotulada.
-- **Aprofundamento / fontes:** CPU, memória e representação. Família [F-DSP](#f-dsp); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** CPU, memória e representação. Família [F-DSP](#f-dsp); fontes efetivas e limites em [BTS-032 v0.1](behind-the-sound/season-04/BTS-032/article.md#referências).
 
 ### BTS-033 — O papel do sistema operacional
 
@@ -425,7 +425,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** recursos compartilhados e agendamento. Biblioteca: 20.
 - **Aplicação musical:** distinguir arquitetura de qualidade sonora.
 - **Visual / interação possível:** tarefas, interrupções e prioridades. Interação: agenda conceitual.
-- **Aprofundamento / fontes:** drivers, memória e escalonamento. Família [F-OS](#f-os); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** drivers, memória e escalonamento. Família [F-OS](#f-os); fontes efetivas e limites em [BTS-033 v0.1](behind-the-sound/season-04/BTS-033/article.md#referências).
 
 ### BTS-034 — O que é processamento em tempo real?
 
@@ -434,7 +434,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** trabalho precisa chegar antes do prazo. Biblioteca: 21.
 - **Aplicação musical:** avaliar previsibilidade.
 - **Visual / interação possível:** linha temporal com prazo. Interação: variar custo e prazo.
-- **Aprofundamento / fontes:** prioridades, bloqueios e determinismo. Família [F-RT](#f-rt); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** prioridades, bloqueios e determinismo. Família [F-RT](#f-rt); fontes efetivas e limites em [BTS-034 v0.1](behind-the-sound/season-04/BTS-034/article.md#referências).
 
 ### BTS-035 — CPU mais rápida significa menor latência?
 
@@ -443,7 +443,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** vazão média versus cumprimento de prazo. Biblioteca: 15/21.
 - **Aplicação musical:** ler piores casos e contexto.
 - **Visual / interação possível:** mesma média, caudas diferentes. Interação: distribuições sintéticas com mesmo valor médio.
-- **Aprofundamento / fontes:** latência de execução e contenção. Família [F-RT](#f-rt); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** latência de execução e contenção. Família [F-RT](#f-rt); fontes efetivas e limites em [BTS-035 v0.1](behind-the-sound/season-04/BTS-035/article.md#referências).
 
 ### BTS-036 — Como utilizar múltiplos núcleos?
 
@@ -452,7 +452,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** trabalho independente e dependências. Biblioteca: 20.
 - **Aplicação musical:** entender limite de paralelismo.
 - **Visual / interação possível:** grafo serial e ramos. Interação: distribuir tarefas mantendo dependências.
-- **Aprofundamento / fontes:** sincronização, escalabilidade e caminho crítico. Família [F-CPU](#f-cpu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** sincronização, escalabilidade e caminho crítico. Família [F-CPU](#f-cpu); fontes efetivas e limites em [BTS-036 v0.1](behind-the-sound/season-04/BTS-036/article.md#referências).
 
 ### BTS-037 — DSP dedicado × CPU × GPU × FPGA
 
@@ -461,7 +461,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** realizações distintas da mesma função. Biblioteca: 29 opcional.
 - **Aplicação musical:** comparar escopo e custo.
 - **Visual / interação possível:** CPU, DSP, GPU e FPGA por função. Interação: não gerar ranking por nome.
-- **Aprofundamento / fontes:** paralelismo, transferência e determinismo. Família [F-CPU](#f-cpu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** paralelismo, transferência e determinismo. Família [F-CPU](#f-cpu); fontes efetivas e limites em [BTS-037 v0.1](behind-the-sound/season-04/BTS-037/article.md#referências).
 
 ### BTS-038 — ARM × x86 no áudio profissional
 
@@ -470,7 +470,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** instruções e implementação do trabalho. Biblioteca: sem analogia obrigatória.
 - **Aplicação musical:** evitar ranking por família.
 - **Visual / interação possível:** mesma tarefa, condições explícitas. Interação: não simular benchmark de arquitetura.
-- **Aprofundamento / fontes:** SIMD, NEON, AVX e portabilidade. Família [F-CPU](#f-cpu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** SIMD, NEON, AVX e portabilidade. Família [F-CPU](#f-cpu); fontes efetivas e limites em [BTS-038 v0.1](behind-the-sound/season-04/BTS-038/article.md#referências).
 
 ### BTS-039 — Por que a memória importa?
 
@@ -479,7 +479,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** distância e disputa por dados. Biblioteca: 17.
 - **Aplicação musical:** entender cache e recursos compartilhados.
 - **Visual / interação possível:** CPU, cache, RAM e DMA. Interação: modelo de contenção sem tempos inventados.
-- **Aprofundamento / fontes:** coerência, cache e acesso. Família [F-CPU](#f-cpu); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** coerência, cache e acesso. Família [F-CPU](#f-cpu); fontes efetivas e limites em [BTS-039 v0.1](behind-the-sound/season-04/BTS-039/article.md#referências).
 
 ### BTS-040 — Sistemas operacionais dedicados ao áudio
 
@@ -488,7 +488,7 @@ Os briefings não são resumos prontos para publicação. Na redação, desenvol
 - **Modelo / analogia:** especialização e compromissos. Biblioteca: sem promoção de produto.
 - **Aplicação musical:** avaliar benefícios demonstrados e limitações.
 - **Visual / interação possível:** escopo e recursos controlados. Interação: não necessária.
-- **Aprofundamento / fontes:** arquitetura, políticas e evidências. Família [F-OS](#f-os); verificar documentação e evidências específicas antes de redigir.
+- **Aprofundamento / fontes:** arquitetura, políticas e evidências. Família [F-OS](#f-os); fontes efetivas e limites em [BTS-040 v0.1](behind-the-sound/season-04/BTS-040/article.md#referências).
 
 ## Temporada 5 — O mundo dos plugins
 

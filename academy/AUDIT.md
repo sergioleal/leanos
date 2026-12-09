@@ -209,3 +209,7 @@ O usuário pediu depois a revisão desde o começo. O escopo abrange todos os 43
 ## Revisão desde o começo executada — 2026-12-08
 
 Concluída a leitura autoral dos 43 textos. O [registro](WRITING_REVIEW.md) descreve mudanças efetivas e passagens preservadas, incluindo corpo e aprofundamento. As versões anteriores e os registros de publicação permanecem intactos. A execução da revisão não é apresentada como prova de aprendizagem ou aprovação do usuário.
+
+## Leitura autoral da Temporada 4 — 2026-12-09
+
+A [revisão da temporada](behind-the-sound/season-04/REVIEW.md) registra as pontes dos nove textos novos: operações em ganho e delay, pedidos da passagem de som, chave compartilhada, dependências entre pistas, receita preparada para outro destino e material perto de quem o usa. Corpo e aprofundamentos foram relidos. Não se atribuem notas antes/depois a textos antes inexistentes nem se declara teste com leitores. A revisão histórica dos 43 artigos permanece preservada.
