@@ -1,0 +1,3 @@
+# Transport lote K: H6 (troca de modo ao vivo x degrau), ultimo experimento da etapa de patamares USB; 192 kHz, 1 boot, ~15 min; limite >= 4x.
+semente limite=60
+transport_k limite=3600

@@ -6060,6 +6060,73 @@ fn medir_inicio(secs: u64, arg: u32, continuo: bool) -> (u64, u64, u64, u64, u64
     (kv(&all, "n"), kv(&all, "perdidos"), kv(&all, "p50"), kv(&all, "p99"), kv(&all, "min"), kv(&all, "max"), warm)
 }
 
+/// `rig trocas <pasta> [n=10] [ctrl=5] [seg=30]` (docs/transport, H6): o degrau do round trip tardio muda quando o MODO e trocado ao vivo, SEM reiniciar o fluxo
+/// e SEM o processo terminar? Linha de base + `n` ciclos V1 (tardio -> normal 0,5 s -> tardio, como a entrada de um soak) + `ctrl` ciclos V2 (so rechamar o tardio, sem
+/// passar pelo normal). Em cada ciclo: p50 do clique alinhado (`seg` s) e o estado do kernel antes/depois (op 10: reinicios_ok, out_q, pushed-done, MFINDEX mod 8) para
+/// mostrar que o fluxo NAO reiniciou. So le contadores; nao muda driver, DSP, blocos nem bufferizacao.
+fn trocas(out: &str, extra: &[String]) {
+    let geti = |k: &str, d: u64| extra.iter().find_map(|a| a.strip_prefix(k)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+    let n = geti("n=", 10).clamp(1, 30);
+    let c = geti("ctrl=", 5).min(30);
+    let seg = geti("seg=", 30).clamp(10, 120);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let finish = |res: Res| {
+        let mut text = String::from("RESULTADO usb_trocas OK 0/0\n");
+        for l in &res.lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
+        println!("{}", text.trim_end());
+        println!("fim.");
+    };
+    let mut ib = vec![0u8; 2048];
+    if ulib::audio_info(&mut ib).contains("nenhuma interface") {
+        res.info("trocas", "sem aparelho de audio USB ativo: nada medido");
+        finish(res);
+        return;
+    }
+    let arg = 125 | ulib::audio::LATE_FLAG;
+    let t_ini = ulib::uptime_ms();
+    res.info("trocas_config", &format!("linha de base + {n} ciclos V1 (tardio -> normal 0,5 s -> tardio) + {c} ciclos V2 (so rechamar o tardio); {seg} s de clique alinhado por medida; processo unico, sem reiniciar o fluxo, sem carga"));
+    let mut sb = vec![0u8; 2048];
+    let mut estado = |sb: &mut Vec<u8>| -> String {
+        let s = ulib::audio_soak_text(10, sb).to_string();
+        format!("reinicios_ok={} out_q={} pushed_menos_done={} mf_mod8={}", kv(&s, "reinicios_ok"), kv(&s, "out_q"), kv(&s, "ag_pushed").saturating_sub(kv(&s, "ag_done")), kv(&s, "mf_agora") % 8)
+    };
+    let mut prev: u64 = 0;
+    let mut niveis: Vec<(String, u64)> = Vec::new();
+    let (mut mud1, mut mud2) = (0u64, 0u64);
+    for j in 0..=(n + c) {
+        let v = if j == 0 { "base" } else if j <= n { "V1" } else { "V2" };
+        let antes = estado(&mut sb);
+        if v == "V1" {
+            ulib::audio_latency(0);
+            ulib::sleep(500);
+        }
+        println!("[{}s] [troca {j} {v}] medindo {seg} s", (ulib::uptime_ms() - t_ini) / 1000);
+        let (cn, lost, pk, p99, _mn, mx, _w) = medir_inicio(seg, arg, false);
+        let depois = estado(&mut sb);
+        let mudou = j > 0 && pk != 0 && prev != 0 && (pk as i64 - prev as i64).abs() > 60;
+        if mudou {
+            if v == "V1" { mud1 += 1 } else { mud2 += 1 }
+        }
+        res.info("troca", &format!("troca {j} {v}: p50_us={pk} p99_us={p99} max_us={mx} perdidos={lost} cliques={cn} nivel_anterior_us={prev} mudou={} | antes: {antes} | depois: {depois}", if j == 0 { "-" } else if mudou { "sim" } else { "nao" }));
+        niveis.push((v.to_string(), pk));
+        if pk != 0 {
+            prev = pk;
+        }
+    }
+    ulib::audio_soak_ctl(1, 0);
+    ulib::audio_latency(0);
+    let lista = |v: &str| niveis.iter().filter(|(t, _)| t == v).map(|(_, p)| p.to_string()).collect::<Vec<_>>().join(" ");
+    res.info("trocas_resumo", &format!("base: {} | V1 ({n}): {} -> {mud1} mudancas | V2 ({c}): {} -> {mud2} mudancas (mudanca = |p50 - p50 anterior| > 60 us; criterio no teste.sh)", lista("base"), lista("V1"), lista("V2")));
+    finish(res);
+}
+
 /// Uma linha de `usb_list`-like da op 10: valor de `chave=` (numerico) do texto de estado do fluxo.
 struct Ini {
     k: u64,
@@ -6802,6 +6869,7 @@ fn main() {
     let mut spin_secs: Option<u64> = None;
     let mut sdload_secs: Option<u64> = None;
     let mut inicios_mode = false;
+    let mut trocas_mode = false;
     let mut dsp_mode = false;
     let mut assentar_cli = false; // `rig assentar`: no rig interativo, faz o settle antes de abrir (precisa do loopback)
     let mut prev = "";
@@ -6823,6 +6891,8 @@ fn main() {
             dsp_mode = true; // `rig dsp <pasta> [etapa=ganho] [secs=10] [reps=3] [nucleo=2|1] [block=64]`: A/B puro x etapa (docs/AUDIO.md §26)
         } else if t == "assentar" {
             assentar_cli = true;
+        } else if t == "trocas" {
+            trocas_mode = true; // `rig trocas <pasta> [n=10] [ctrl=5] [seg=30]`: H6, troca de modo ao vivo x degrau
         } else if t == "inicios" {
             inicios_mode = true; // `rig inicios <pasta> [inicios=12] [seg=40] [settle=6]`: patamares entre inicios do fluxo e SETTLE (docs/AUDIO.md §25)
         } else if t == "sdload" {
@@ -6947,6 +7017,11 @@ fn main() {
     if dsp_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_dsp"));
         dsp(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if trocas_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_trocas"));
+        trocas(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inicios_mode {
