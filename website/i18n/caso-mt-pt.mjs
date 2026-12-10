@@ -35,7 +35,7 @@ ${T1}
     { h: 'O que foi comparado e como', html: `<ul class="list">
 <li><b>A, 48 kHz nativo:</b> transporte USB e cadeia a 48 kHz.</li>
 <li><b>B, 96 kHz com a cadeia a 48 kHz:</b> o transporte USB roda a 96 kHz e o reamostrador do host (qualidade 2) faz a cadeia rodar a 48 kHz.</li>
-<li><b>Equipamento:</b> Raspberry Pi 500 com o InscenityOS, PreSonus Quantum ES 2 em USB 2.0 de alta velocidade, loopback da saída principal 1 para a entrada 1, modo tardio.</li>
+<li><b>Equipamento:</b> Raspberry Pi 500 com o InscenityOS, PreSonus Quantum ES 2 em USB de alta velocidade, loopback da saída principal 1 para a entrada 1, modo tardio.</li>
 <li><b>Cadeias:</b> vazia; 1 NAM; NAM + IR (duas IRs, de 1115 e de 20474 quadros); NAM + IR + 4 LOPS; 2 e 4 cadeias em série.</li>
 <li><b>Medida:</b> round trip por limiar, no clique de saída da cadeia, saída <b>processada</b> (a cadeia processa o sinal e a saída leva o resultado); média por clique; 1 boot, 2 passadas, 147 cliques e 240000 blocos por célula e passada. Os cliques a cada cerca de 200 ms varrem a fase do relógio de 125 µs.</li>
 <li><b>Custo por bloco:</b> custo médio e p99,9, em µs por bloco de 125 µs, e blocos tardios (acima de 125 µs) em 240000.</li>

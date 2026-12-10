@@ -35,7 +35,7 @@ ${T1}
     { h: 'What was compared and how', html: `<ul class="list">
 <li><b>A, native 48 kHz:</b> USB transport and chain at 48 kHz.</li>
 <li><b>B, 96 kHz with the chain at 48 kHz:</b> USB transport runs at 96 kHz and the host resampler (quality 2) makes the chain run at 48 kHz.</li>
-<li><b>Equipment:</b> Raspberry Pi 500 running InscenityOS, PreSonus Quantum ES 2 on high-speed USB 2.0, loopback from main output 1 to input 1, late mode.</li>
+<li><b>Equipment:</b> Raspberry Pi 500 running InscenityOS, PreSonus Quantum ES 2 on high-speed USB, loopback from main output 1 to input 1, late mode.</li>
 <li><b>Chains:</b> empty; 1 NAM; NAM + IR (two IRs, 1115 and 20474 frames); NAM + IR + 4 LOPS; 2 and 4 chains in series.</li>
 <li><b>Measurement:</b> threshold round trip, at the chain's output click, <b>processed</b> output (the chain processes the signal and the output carries the result); mean per click; 1 boot, 2 passes, 147 clicks and 240000 blocks per cell and pass. Clicks about every 200 ms sweep the phase of the 125 µs clock.</li>
 <li><b>Cost per block:</b> mean cost and p99.9, in µs per 125 µs block, and late blocks (over 125 µs) out of 240000.</li>

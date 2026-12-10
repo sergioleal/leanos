@@ -14,6 +14,9 @@ import casoEn from '../i18n/caso-en.mjs';
 import casoMtPt from '../i18n/caso-mt-pt.mjs';
 import casoMtEn from '../i18n/caso-mt-en.mjs';
 import { RT, COST, LATE } from '../i18n/caso-mt-data.mjs';
+import casoSerPt from '../i18n/caso-serie-pt.mjs';
+import casoSerEn from '../i18n/caso-serie-en.mjs';
+import { SRT, SCOST, SLATE } from '../i18n/caso-serie-data.mjs';
 import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, rot as rotuloOf, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
@@ -39,9 +42,10 @@ const T = {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const prefix = (L) => (L.code === 'pt' ? '' : 'en/');
 // Caminho da pagina no site, ex.: 'musico/' ou 'en/musico/'. '' = home PT.
-const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/' } };
+const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/', 'caso-serie/': 'estudo-de-caso/quatro-cadeias/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/', 'caso-serie/': 'case-study/four-chains/' } };
 const CASO = { pt: casoPt, en: casoEn };
 const CASOMT = { pt: casoMtPt, en: casoMtEn };
+const CASOSER = { pt: casoSerPt, en: casoSerEn };
 const full = (L, p) => prefix(L) + (ALIAS[L.code][p] ?? p);
 // Link relativo de uma pagina em `from` (caminho sem barra inicial) para `to` (caminho do site).
 const rel = (from, to) => {
@@ -77,10 +81,12 @@ function head(L, from, { title, desc, path, ptOnly }) {
 <meta name="twitter:image" content="${ORIGIN}/img/og-brasa-${L.code}.png">
 <meta name="theme-color" content="#16171a">
 <meta name="description" content="${esc(desc)}">
-${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}${ptOnly ? `<link rel="canonical" href="${alt('pt')}">` : `<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
+${ENV === 'dev' ? '<meta name="robots" content="noindex, nofollow">\n' : ''}${ptOnly ? `<link rel="canonical" href="${alt('pt')}">` : `<link rel="canonical" href="${alt(L.code)}">
+<link rel="alternate" hreflang="pt-BR" href="${alt('pt')}">
 <link rel="alternate" hreflang="en" href="${alt('en')}">
 <link rel="alternate" hreflang="x-default" href="${alt('pt')}">`}
-<link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
+${path === '' && L.code === 'pt' ? `<script>/* so na raiz, idioma do navegador que nao comeca por pt vai para /en/; a escolha manual (PT ou EN) tem prioridade (guardada so neste navegador); robos ficam no PT */try{var s=null;try{s=localStorage.getItem('inscenity-lang')||localStorage.getItem('leanos-lang')}catch(e){}var l=(navigator.language||'').toLowerCase();var w=s||(l&&l.indexOf('pt')!==0?'en':'pt');if(w==='en'&&!/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|embed|lighthouse/i.test(navigator.userAgent||'')){location.replace('en/')}}catch(e){}</script>
+` : ''}<link rel="icon" href="${r('/favicon.svg')}" type="image/svg+xml">
 <link rel="icon" href="${r('/favicon.ico')}" sizes="48x48">
 <link rel="apple-touch-icon" href="${r('/img/apple-touch-icon.png')}">
 <link rel="manifest" href="${r('/site.webmanifest')}">
@@ -134,7 +140,7 @@ function homeSections(L, from) {
   const SP = H.spot; const CS = CASO[L.code];
   const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
-<p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a> <a class="btn" href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a></p></section>
+<p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a> <a class="btn" href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> <a class="btn" href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a></p></section>
 `;
   const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/')), acT2 = rel(from, full(pt, 'academy/behind-the-sound/temporada-2/')), acT3 = rel(from, full(pt, 'academy/behind-the-sound/temporada-3/')), acT4 = rel(from, full(pt, 'academy/behind-the-sound/temporada-4/')), acT5 = rel(from, full(pt, 'academy/behind-the-sound/temporada-5/')), acT6 = rel(from, full(pt, 'academy/behind-the-sound/temporada-6/'));
   return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a> <a class="btn" href="${acT2}">${AC.cta3}</a> <a class="btn" href="${acT3}">${AC.cta4}</a> <a class="btn" href="${acT4}">${AC.cta5}</a> <a class="btn" href="${acT5}">${AC.cta6}</a> <a class="btn" href="${acT6}">${AC.cta7}</a></p></section>
@@ -251,13 +257,18 @@ ${secs}
 }
 // Graficos agrupados do estudo da multitaxa: HTML/CSS (barras desde zero), valores de ../i18n/caso-mt-data.mjs; as tabelas abaixo sao a alternativa em texto.
 const mean = (xs) => { const v = xs.filter((x) => x != null); return v.reduce((a, b) => a + b, 0) / v.length; };
-function mtCharts(L) {
-  const C = CASOMT[L.code].charts; const dc = L.code === 'pt' ? ',' : '.';
+// Construtores comuns dos graficos agrupados (duas barras por grupo: a = cinza-azulado, b = ciano).
+function gc(L, C) {
+  const dc = L.code === 'pt' ? ',' : '.';
   const f = (v, d = 0) => v.toFixed(d).replace('.', dc);
   const sg = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v), d) + '%';
   const leg = `<div class="mtc-leg"><span><i class="a"></i>${C.a}</span><span><i class="b"></i>${C.b}</span></div>`;
   const row = (label, a, b, d, max, av, bv) => `<div class="mtc-g"><div class="mtc-l">${label}</div><div class="mtc-bars"><div class="mtc-r"><span class="bt"><i class="a" style="width:${Math.max(a / max * 100, 0.6).toFixed(2)}%"></i></span><b>${av}</b></div><div class="mtc-r"><span class="bt"><i class="b" style="width:${Math.max(b / max * 100, 0.6).toFixed(2)}%"></i></span><b>${bv}</b></div></div><div class="mtc-d">${d}</div></div>`;
   const fig = (h, alt, inner, foot) => `<figure class="mtc" role="img" aria-label="${esc(alt)}"><h3>${h}</h3>${leg}${inner}<figcaption>${foot}</figcaption></figure>`;
+  return { dc, f, sg, row, fig };
+}
+function mtCharts(L) {
+  const C = CASOMT[L.code].charts; const { dc, f, sg, row, fig } = gc(L, C);
   const r1 = RT.map((r) => { const ok = r.a.map((_, i) => r.a[i] != null && r.b[i] != null); const A = mean(r.a.filter((_, i) => ok[i])), B = mean(r.b.filter((_, i) => ok[i])); return { r, A, B, d: (B - A) / A * 100 }; });
   const alt1 = `${C.h1}. ` + r1.map((x) => `${C.chains[x.r.k]}: ${f(x.A)} ${C.unit} / ${f(x.B)} ${C.unit} (${sg(x.d)})`).join('; ') + '.';
   const ch1 = fig(C.h1, alt1, r1.map((x) => row(C.chains[x.r.k], x.A, x.B, sg(x.d), 2200, `${f(x.A)} ${C.unit}`, `${f(x.B)} ${C.unit}`)).join(''), C.f1);
@@ -267,6 +278,30 @@ function mtCharts(L) {
   const ch3 = fig(C.h3, alt3, LATE.a.map((a, i) => row(`${C.p} ${i + 1}`, a, LATE.b[i], '', 1800, `${f(a)} ${C.late}`, `${f(LATE.b[i])} ${C.late}`)).join(''), C.f3);
   return { CH1: ch1, CH2: ch2, CH3: ch3 };
 }
+function serCharts(L) {
+  const C = CASOSER[L.code].charts; const { dc, f, row, fig } = gc(L, C);
+  const pct = (v, b) => `${f(v / b * 100, 1)}%`;
+  const rows1 = SRT.flatMap((r) => [0, 1].map((i) => row(`${C.chains[r.k]} · ${C.p} ${i + 1}`, r.a[i], r.b[i], '', 2200, `${f(r.a[i])} ${C.unit}`, `${f(r.b[i])} ${C.unit}`))).join('');
+  const alt1 = `${C.h1}. ` + SRT.map((r) => `${C.chains[r.k]}: 48 kHz ${r.a.map((v) => f(v)).join(' / ')} ${C.unit}; 96 kHz ${r.b.map((v) => f(v)).join(' / ')} ${C.unit}`).join('; ') + '.';
+  const ch1 = fig(C.h1, alt1, rows1, C.f1);
+  const rows2 = SCOST.map((x) => row(`${C.chains[x.k]}${x.p ? ` · ${C.p} ${x.p}` : ''}`, x.a, x.b, pct(x.b, 125), 125, `${f(x.a, 2)} ${C.unit}`, `${f(x.b, 2)} ${C.unit}`)).join('');
+  const alt2 = `${C.h2}. ` + SCOST.map((x) => `${C.chains[x.k]}${x.p ? ` ${C.p} ${x.p}` : ''}: ${f(x.a, 2)} / ${f(x.b, 2)} ${C.unit} (${pct(x.b, 125)} ${C.budget})`).join('; ') + '.';
+  const ch2 = fig(C.h2, alt2, rows2, C.f2);
+  const alt3 = `${C.h3}. 48 kHz: ${SLATE.a.join(', ')}; 96 kHz: ${SLATE.b.join(', ')} ${C.late}.`;
+  const ch3 = fig(C.h3, alt3, SLATE.a.map((a, i) => row(`${C.p} ${i + 1}`, a, SLATE.b[i], '', 1800, `${f(a)} ${C.late}`, `${f(SLATE.b[i])} ${C.late}`)).join(''), C.f3);
+  return { CH1: ch1, CH2: ch2, CH3: ch3 };
+}
+function casoSerPage(L) {
+  const C = CASOSER[L.code]; const from = full(L, 'caso-serie/');
+  const CH = serCharts(L);
+  const secs = C.sections.map((x) => exp(x.h, x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k]).replace('@/caso-multitaxa/', rel(from, full(L, 'caso-multitaxa/'))), !!x.open)).join('\n');
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+<section class="expl" id="agora">
+${secs}
+<p class="note"><a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+</section>`;
+  emit(L, 'caso-serie/', { title: C.title, desc: C.desc, body });
+}
 function casoMtPage(L) {
   const C = CASOMT[L.code]; const from = full(L, 'caso-multitaxa/');
   const CH = mtCharts(L);
@@ -274,7 +309,7 @@ function casoMtPage(L) {
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
 <section class="expl" id="agora">
 ${secs}
-<p class="note"><a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+<p class="note"><a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
 </section>`;
   emit(L, 'caso-multitaxa/', { title: C.title, desc: C.desc, body });
 }
@@ -330,6 +365,7 @@ ${fin}
   }
   casoPage(L);
   casoMtPage(L);
+  casoSerPage(L);
   // Paginas de apoio
   for (const k of ['latencia', 'zero', 'aberto', 'docs', 'beyond-audio']) {
     const pg = L.pages[k];
