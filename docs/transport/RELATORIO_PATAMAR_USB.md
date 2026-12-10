@@ -165,3 +165,52 @@ A) 20 inícios sem carga (controle: o mesmo boot repete 1161/1286/1411?); B) 3 s
 | H5: a entrada do soak (sem reinício) escolhe o degrau | os 5 soaks dão 1036 e os inícios nunca | os soaks variam entre si |
 
 Critério de encerramento: se os 5 soaks derem o mesmo nível e ele diferir dos inícios, a causa fica em "como o fluxo chega ao teste" (candidata a variável de host a carimbar, e sem reinício há determinismo por construção); se variarem, H2; se A≠C, H1. Qualquer decisão sobre o driver fica para depois do resultado e da decisão do usuário.
+
+---
+
+# Atualização 2026-12-10 17:45: transport_j (#0243), o 1036 µs do soak longo
+
+Dados: `out\testes\20261210-172715\transport_j` (OK 3/3; 1 boot; 192 kHz; adiantamento 125 µs tardio; Quantum usb0 porta 2; todos os inícios e soaks registrados). A pasta não segue o layout `t<hz>/i` do analisador; os valores abaixo vêm de `transport_fase_fina.le()` sobre `A_off` e `C_on`, e do `soak_total` de cada soak curto.
+
+## Medido
+
+| Bloco | N | Níveis p50 (µs), em ordem | Contagem | Perdas | p99−p50 máx |
+|---|---|---|---|---|---|
+| A: 20 inícios, sem carga (controle) | 20 | 1286 1411 1286 1286 1161 1286 1286 1411 1286 1161 1286 1286 1161 1161 1161 1161 1286 1161 1161 1161 | 1161 ×9, 1286 ×9, 1411 ×2 | 0 | 8 µs |
+| B: soaks de 1 min (entrada do T1), sem reinício entre eles | 3 | 1161, 1161, 1161 | 1161 ×3 | 0 | 5 µs |
+| C: 20 inícios, 3 spins | 20 | 1411 1161 1286 1286 1286 1286 1286 1411 1161 1286 1161 1286 1286 1161 1286 1161 1161 1286 1286 1161 | 1161 ×7, 1286 ×11, 1411 ×2 | 0 | 2 µs |
+| D: soaks de 1 min, sem reinício entre eles | 2 | 1286, 1411 | | 0 | 2 µs |
+
+Intervalos do host nos inícios 2-20 (A e C): OUT−IN doorbell 10,4 [10,4..10,7] µs; 1º evento OUT−IN 20,7 [20,3..21,2] µs, iguais nos dois blocos (e iguais ao T1).
+
+Totais a 192 kHz com adiantamento 125 µs e inícios leves: T1 + A + C = 60 inícios: 1161 ×22, 1286 ×32, 1411 ×6, **nenhum em 1036**. Soaks: 1036 (10 min, T1), 1161 ×3, 1286, 1411.
+
+Soak de 10 min do T1: p50 1036 em **cada um dos 10 minutos** (m01..m10), de modo que o nível já estava fixo no 1º minuto; não há evolução com a duração nem com o minuto.
+
+## Hipóteses após os dados
+
+| Hipótese | Resultado | Por quê |
+|---|---|---|
+| H1: a carga (3 spins) muda o degrau | **sem sustentação** neste boot (N=20 vs 20) | A e C: 9/9/2 vs 7/11/2; mesmos 3 degraus, mesmas faixas de host; teste de proporção não separa. Refutaria com mais boots se aparecesse diferença; não refuta em outros boots |
+| H2: sorteio do dispositivo por início, com degraus raros (1036) | **segue aberta** | Os degraus mudam entre inícios sem variável do host; o 1036 não voltou em 60 inícios + 5 soaks (fica <~2% por observação se existir; não provado) |
+| H5: a entrada do soak decide o degrau | **não sustentada como "o soak sempre cai num degrau próprio"**: B deu 1161 (igual ao último início de A, 1161), mas D1 = 1286 com o último início de C em 1161 e D2 = 1411 depois de D1 = 1286, sem reinício explícito entre eles | Há **mudança de degrau entre soaks consecutivos** (D1→D2) em que o código do soak não reinicia o fluxo. Fato novo; não explicado. Hipótese H6: a mudança normal→tardio ao vivo (a cada soak: `owner_gone` volta ao normal, o soak liga o tardio) re-sorteia ou re-fase o degrau como um novo início. Sustenta: D1/D2 e D1≠último de C; refuta: B1=B2=B3=1161 (3 iguais) e coincidir com o último de A |
+
+## Resposta direta
+
+1. O 1036 µs do soak de 10 min **não é reprodutível** com estes dados: não apareceu em 40 inícios novos nem em 5 soaks novos, e apareceu uma vez em 1 soak.
+2. A duração e o minuto **não explicam**: o 1036 já estava no minuto 1. A entrada do soak (sem reinício) pode mudar o degrau (D1→D2), mas esse mecanismo só gerou 1161/1286/1411.
+3. Candidatos remanescentes: H2 (degrau raro do dispositivo) e H6 (a troca de modo ao vivo re-sorteia). Nenhum fator controlável demonstrado; P2 fica fechado.
+
+## As 9 questões (estado em 17:45)
+
+| Questão | Resposta | Evidência | Certeza |
+|---|---|---|---|
+| 1. O 1036 é comparável ao T1? | Método igual; diferenças: carga, entrada sem reinício, duração. A carga não muda a distribuição; o nível não evolui no tempo | tabela P0 + A×C + 10 minutos idênticos | média-alta |
+| 2. Há 4 patamares a 192 kHz? | 3 patamares robustos (1161/1286/1411: 60 inícios + 5 soaks); 1036 visto 1 vez | 22/32/6 de 60 | 3: alta; 1036: baixa (n=1, não reproduzido) |
+| 3. O que determina cada patamar? | Não determinado | intervalos do host iguais entre degraus (A, C, T1) | alta de que não é doorbell/1º evento; sem causa |
+| 4. Correlação com carimbos de fase? | Nenhuma nas 8 variáveis | P1 + T4 + A/C | média (carimbos só no início) |
+| 5. Host ou Quantum? | Indeterminado; sem atribuição à Quantum | | baixa |
+| 6. Dá para controlar o patamar inferior? | Nenhum fator controlável demonstrado (nem carga nem duração nem entrada) | A=C; D1→D2 | média-baixa |
+| 7. Menor alteração necessária? | Nenhuma justificada | | n/a |
+| 8. Preservar sob carga real? | Soak 10 min a 192 kHz e 5 soaks de 1 min: 0 perdas/underruns, jitter 2-6 µs; 20 inícios com 3 spins: 0 perdas; cadeia ainda não medida | #0242, #0243 | alta (cadeia vazia) |
+| 9. Próximo experimento mínimo? | Só se o usuário quiser o fator "mudança de modo ao vivo" (H6): carimbar o início do soak (um `rig` que registre os carimbos de fase também na entrada do soak, sem tocar no driver) e repetir D (soaks de 1 min) N≥10 com o nível medido antes e depois; ~15 min. Sem pacote agora | | |
