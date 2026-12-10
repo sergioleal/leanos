@@ -10,14 +10,15 @@ export default {
     h: 'Lowest round trip, same interface, on each system',
     unit: 'ms',
     lean: 'InscenityOS, direct transport, no DSP chain',
+    prov: { label: 'InscenityOS, direct transport, no DSP chain (192 kHz), provisional, 1 run', v: 1.036 },
     bars: [
       { label: 'Windows, ASIO', v: 4.00 },
       { label: 'Windows, Universal Control', v: 4.444 },
       { label: 'Linux (Raspberry Pi 5, ALSA)', v: 5.60 },
       { label: 'macOS, generic driver', v: 6.583 },
     ],
-    alt: 'Horizontal bar chart: InscenityOS @BEST_MS@ (@BEST_RATE@) and @BEST48_MS@ (48 kHz), Windows with ASIO 4.00 ms, Windows with Universal Control 4.444 ms, Linux (Raspberry Pi 5, ALSA) 5.60 ms and macOS with the generic driver 6.583 ms.',
-    caption: 'Same interface (PreSonus Quantum ES 2), round trip; different computers, settings and methodologies; sources below. InscenityOS: direct transport, no DSP chain, user-space rig; best measured value @BEST_MS@ (@BEST_RATE@, guard @BEST_GUARD@@BEST_IND@) and, at 48 kHz, @BEST48_MS@. InscenityOS does not yet have a curve by buffer size with the chain on.',
+    alt: 'Horizontal bar chart: InscenityOS @BEST_MS@ (@BEST_RATE@) and @BEST48_MS@ (48 kHz), the provisional 1.036 ms (10-minute soak at 192 kHz, empty chain), Windows with ASIO 4.00 ms, Windows with Universal Control 4.444 ms, Linux (Raspberry Pi 5, ALSA) 5.60 ms and macOS with the generic driver 6.583 ms.',
+    caption: 'Same interface (PreSonus Quantum ES 2), round trip; different computers, settings and methodologies; sources below. InscenityOS: direct transport, no DSP chain, user-space rig; best measured value @BEST_MS@ (@BEST_RATE@, guard @BEST_GUARD@@BEST_IND@) and, at 48 kHz, @BEST48_MS@. InscenityOS does not yet have a curve by buffer size with the chain on. Provisional: 1.036 ms is a single 10-minute soak run at 192 kHz, empty chain, loopback, not yet repeated (the lowest p50 of the 20 starts of the same package was 1.161 ms); it is not the latency of a processed chain and not a guaranteed value. The InscenityOS round trip is measured by us; the others are third-party values, with different methods.',
   },
   traj: {
     h: 'The trajectory',

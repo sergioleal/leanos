@@ -39,6 +39,9 @@ export const RATES = taxas.map((t) => {
 }).filter((x) => x.g125 || x.g0);
 
 export const PACOTE = String(BEST.pacote);
+// Provisorio (pedido do usuario via gestora, 2026-12-10): soak de 10 min do #0242 (transport_i/resultado.txt, INFO soak_global): 192 kHz, cadeia vazia,
+// n=3001, p50 1036 us, p99 1037, p99,9 1038, max 1041, 0 perdidos/underruns/erros. Uma rodada, nao repetida; nao entra em BEST (que sai do JSON).
+export const PROV = { p50: 1036, p99: 1037, n: 3001, pacote: '#0242', taxa_hz: 192000, menor_inicio_us: 1161 };
 export const ALL_P50 = VALIDOS.map((r) => r.direto.p50);
 
 const pnum = (p) => '#' + String(pk({ pacote: p })).padStart(4, '0');
@@ -75,6 +78,7 @@ const CLQ_MAX = Math.max(...VALIDOS.map((r) => r.cliques));
 export function tokens(L) {
   const lst = (key) => { const a = listUs(key, L); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (L === 'pt' ? ' e ' : ' and ') + a[a.length - 1]; };
   return {
+    '@PROV_MS@': `${ms(PROV.p50, L)} ms`,
     '@BEST_MS@': `${ms(BEST.direto.p50, L)} ms`,
     '@BEST_US@': `${BEST.direto.p50} µs`,
     '@BEST_RATE@': khz(BEST.taxa_hz, L),

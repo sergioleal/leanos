@@ -215,7 +215,8 @@ function chartSpec(L, C) {
   const lab = (r) => `${C.chart.lean} (${r.taxa_hz / 1000} kHz)`;
   const lean = [{ label: lab(BEST), v: BEST.direto.p50 / 1000, d: 3, hl: true }];
   if (best48 !== BEST) lean.push({ label: lab(best48), v: best48.direto.p50 / 1000, d: 3, hl: true });
-  return { ...C.chart, bars: [...lean, ...C.chart.bars] };
+  const prov = C.chart.prov ? [{ label: C.chart.prov.label, v: C.chart.prov.v, d: 3, hl: true }] : []; // provisório: uma rodada de soak, sem destaque
+  return { ...C.chart, bars: [...prov, ...lean, ...C.chart.bars] };
 }
 function trajSpec(C) {
   return { ...C.traj, bars: C.traj.bars.map((b) => (b.best ? { label: b.label, v: BEST.direto.p50 / 1000, hl: true } : b)) };
