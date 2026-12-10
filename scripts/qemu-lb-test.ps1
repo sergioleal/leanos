@@ -37,6 +37,7 @@ $t = [IO.File]::ReadAllText((Join-Path $files "testes\$Fase\teste.sh"))
 if ($t -match '(?m)^[^#]*\breboot\b') { throw "teste.sh da $Fase nao deve reiniciar (1 boot so)" }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lb.sh'), ($t -replace "`r", ''))
 Copy-Item (Join-Path $files "testes\$Fase\taxa.sh") (Join-Path $extra 'x_tx.sh')
+if (Test-Path (Join-Path $files "testes\$Fase\arm.sh")) { Copy-Item (Join-Path $files "testes\$Fase\arm.sh") (Join-Path $extra 'x_arm.sh') }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "$Fase curto limite=9600`n")
 $cps = ($pks | ForEach-Object { "mkdir /testes/$pkd/$_`ncp /x_$_.txt /testes/$pkd/$_/rig.txt" }) -join "`n"
 $init = @'
@@ -46,6 +47,7 @@ mkdir /testes/@@PKD@@
 mkdir /testes/@@FASE@@
 cp /x_lb.sh /testes/@@FASE@@/teste.sh
 cp /x_tx.sh /testes/@@FASE@@/taxa.sh
+cp /x_arm.sh /testes/@@FASE@@/arm.sh
 cp /x_testes.sh /testes.sh
 cp /x_um.sh /testes/um.sh
 cp /x_resumo.sh /testes/resumo.sh
