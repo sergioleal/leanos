@@ -34,7 +34,7 @@ $pks = @(Get-ChildItem (Join-Path $files "testes\$pkd") -Directory | ForEach-Obj
 if ($pks.Count -ne $npk) { throw "esperava $npk pacotes em testes\$pkd, ha $($pks.Count)" }
 foreach ($p in $pks) { Copy-Item (Join-Path $files "testes\$pkd\$p\rig.txt") (Join-Path $extra "x_$p.txt") }
 $t = [IO.File]::ReadAllText((Join-Path $files "testes\$Fase\teste.sh"))
-if ($t -match '(?m)^[^#]*\breboot\b') { throw "teste.sh da $Fase nao deve reiniciar (1 boot so)" }
+if ($Fase -ne 'mt48x96' -and $t -match '(?m)^[^#]*\breboot\b') { throw "teste.sh da $Fase nao deve reiniciar (1 boot so)" }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lb.sh'), ($t -replace "`r", ''))
 Copy-Item (Join-Path $files "testes\$Fase\taxa.sh") (Join-Path $extra 'x_tx.sh')
 if (Test-Path (Join-Path $files "testes\$Fase\arm.sh")) { Copy-Item (Join-Path $files "testes\$Fase\arm.sh") (Join-Path $extra 'x_arm.sh') }

@@ -4,7 +4,7 @@
 #passos 14
 #passo_s 900
 tstart
-R=/dados/testes/mth
+R=/dados/testes/mtb
 mkdir $R
 B=A
 test -f $R/fim_A.txt && B=B
@@ -66,6 +66,9 @@ tinfo retorno_depois_nivel "$(grep 'INFO soak_nivel' $D/retorno_fim/resultado.tx
 info > $D/info_fim.txt
 write $R/fim_$B.txt boot $B feito
 unset S
-tinfo fim "mt48x96 feita: 48 e 96 kHz, 2 passadas x 2 bracos das 7 celulas em cada"
+test $B = C && tinfo fim "boot C feito: os 3 boots da mt48x96 rodaram (48 e 96 kHz, 2 passadas x 2 bracos das 7 celulas em cada)"
+test $B = C || tinfo reinicio "boot $B feito: o Pi reinicia sozinho para o proximo boot (o autorun roda de novo)"
 tend mt48x96 $1/resultado.txt
+test $B = C || test x$2 = xcurto || sleep 2
+test $B = C || test x$2 = xcurto || reboot
 exit 0
