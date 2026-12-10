@@ -11,6 +11,7 @@ const T1 = tb(['4 chains in series (4 NAM + 4 IR)', 'Pass 1', 'Pass 2'], [
   ['Losses, underruns, errors, integrity', '0, 0, 0, OK', '0, 0, 0, OK'],
 ]);
 export default {
+  card: { h: '4 NAM + 4 IR in series, one thread', n: '1.5 to 1.6 ms', t: 'round trip with processed output on the Quantum (USB), about 46 µs per 125 µs block; about 0.7% of late blocks at 96 kHz. Provisional: 1 boot, 2 passes.', go: 'Read the case study' },
   cta: 'Case study: 4 NAM + 4 IR in series',
   charts: { chains: { n1: '1 NAM', n2: '2 chains in series', n4: '4 chains in series' }, a: 'Native 48 kHz', b: '96 kHz, chain at 48 kHz', unit: 'µs', p: 'pass', late: 'blocks', budget: 'of the 125 µs block',
     h1: 'Round trip p50 by number of chains in series',
