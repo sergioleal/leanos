@@ -84,3 +84,84 @@ Ordem proposta: T4 (0 Pi) → T1 → T2. T3 só se necessário.
 | (7) Dá para obter deterministicamente? | Ainda não: depende de T2 | — | — |
 | (8) Qual a alteração mínima? | Só definível depois de T2 (alinhar início dos fluxos, se H2 for sensível ao atraso relativo); nenhuma proposta agora | — | — |
 | (9) O benefício justifica? | Ganho observado até 250–500 µs (degrau mais alto → mais baixo já visto), 8–35% do round trip; justifica T4+T1+T2 (~40 min de Pi); decisão posterior | p3 | média |
+
+---
+
+# Atualização 2026-12-10 16:50: T1 (#0242), P0 (o 1036 µs é comparável?) e P1 (origem dos degraus)
+
+Dados: `out\testes\20261210-163210\transport_i` (1 boot; 60 inícios, 20 por taxa, todos registrados; soak de 10 min a 192 kHz). Fonte: arquivos do #0242 e leitura de `rig.rs`/`xhci.rs`/`usb_audio.rs` (0 Pi novo).
+
+## P0: o soak (1036 µs) e os inícios medem a mesma coisa?
+
+| Item | Inícios (`medir_inicio`) | Soak (`soak`) | Igual? | Evidência |
+|---|---|---|---|---|
+| Motor de medida | clique alinhado ao microquadro, thread de áudio (núcleo 3), `audio_soak_ctl(7,1)` | idem (`alinhar` padrão) | sim | rig.rs:6044-6053, 5663 |
+| Definição de round trip | escrita do clique → 1º cruzamento do limiar, `p50` da op 3 | idem | sim | mesma op 3 |
+| Limiar | 60000 (-42,9 dBFS) | 60000 (-42,9 dBFS) | sim | rig.rs:6050, resultado do soak |
+| Período do clique | 200 ms | 200 ms (pré-verificação 100 ms, 6 s) | sim (medida) | rig.rs:6052, 5772 |
+| Modo e adiantamento | `audio_latency(125 \| LATE)` | `audio_latency(125 \| LATE)` | **sim** (corrige minha mensagem das 16:36) | rig.rs:6048, soak: "TARDIA (adiantamento 125 us)" |
+| Caminho físico | Quantum usb0 xHCI0 porta 2, mesmo cabo | idem | sim | topologia nos dois resultado.txt |
+| Fila de saída | 32 TDs (inícios 2-20), 464 (início 1) | "adiantamento 32 pacotes" | sim | inicios.txt, audio-info.txt |
+| Carga | `carga=off` (sem spins) | 3 spins | **não** | taxa.sh; rig.rs:5756 |
+| Como o fluxo chega ao teste | reinício leve entre inícios (modo tardio mantido) | processo novo: `owner_gone` volta ao normal, o soak liga o tardio ao vivo, **sem reiniciar o fluxo** | **não** | usb_audio.rs:903-909, rig.rs:5668-5669 |
+| Duração / amostras | 10 s, ~50 cliques | 600 s, 3001 cliques | não | |
+| Nível do clique | não registrado por início | pico 414897 (pré-verif.), mínimo 129291 (-36,2 dBFS), margem 6,6-16,8 dB sobre o limiar | desconhecido nos inícios | soak/resultado.txt |
+| Rótulos do `rig inicios` | texto fixo "carga 3 spins" e "10 s de contínuo" mesmo com `carga=off`/`cont=off` | n/a | só rótulo | rig.rs:6126; os dados de contínuo do início 1 existem e concordam com o clique |
+
+Conclusão P0 (do que li): método, motor, limiar, definição e caminho físico são os mesmos; **as diferenças são a carga, a entrada do soak (sem reinício) e a duração**. Portanto o 1036 µs não é artefato óbvio de método, e também não está provado comparável (o nível do clique nos inícios não foi registrado). **Não assumo 4 patamares (1036/1161/1286/1411) a 192 kHz**: o 1036 tem 1 observação (1 soak, 10 minutos estáveis); os outros três têm 20 inícios.
+
+Outro fato do soak, sem interpretação: `fila minima do tardio` foi 15 pacotes antes da pré-verificação e **0 pacotes** no fim dos 10 min (contador `LATE_MIN_DEPTH`, xhci.rs:596: menor `pushed - done` visto a cada volta da thread antes de reabastecer). Erros 0, underruns 0. É profundidade da fila do host, não prova nada sobre o degrau; só mostra que a fila OUT do modo tardio varia entre rodadas.
+
+## P1: origem dos degraus (carimbos do #0242; analisador `scripts/transport_fase_fina.py`)
+
+Medido (mediana [mín..máx], µs; início 1 de cada taxa à parte, porque nasce em modo normal com 464 TDs):
+
+| Taxa | N inícios 2-20 | Degraus (µs) | OUT−IN doorbell | 1º evento OUT−IN | Fase do doorbell IN no microquadro | Faixas se separam por degrau? |
+|---|---|---|---|---|---|---|
+| 48 kHz | 19 | 1640 ×18, 1766 ×1 | 7,2 [7,1..7,3] | 7,0 [6,9..7,4] | 3,9..104,2 (ambos degraus) | não |
+| 96 kHz | 19 | 1272 ×9, 1397 ×9, (1522 só no início 1) | 8,2 [8,1..8,6] | 11,7 [11,4..12,1] | 0,0..129,0 | não |
+| 192 kHz | 19 | 1161 ×6, 1286 ×11, 1411 ×2 | 10,4 [10,4..10,7] | 20,6 [20,3..21,2] | 7,3..123,6 | não |
+
+- Início 1 (normal, doorbell OUT 88/103/140 µs depois do IN, 1º evento OUT 233/371/682 µs depois): caiu em 1640, 1522 e 1286, níveis que os inícios leves também alcançam. Uma observação por taxa: diferença de 1 microquadro no doorbell OUT não separa degrau.
+- Feedback (fb_db−cap_db) idêntico em todos os inícios: −16,0 a −16,4 µs.
+- Dentro de cada início, p50→p99 varia 1-5 µs (uma exceção: 48 kHz início 1, p99 1766 com p50 1640).
+- Resultado do T4 anterior (resíduo do MFINDEX mod 2/4/8) segue valendo: sem relação com o degrau.
+
+Medido / inferido / desconhecido:
+
+| Categoria | Conteúdo |
+|---|---|
+| Medido | degraus de 125 µs idênticos em 3 taxas; distribuição por taxa acima; intervalos do host no início iguais entre degraus (acima); estabilidade dentro de cada início e do soak de 10 min (jitter 2-6 µs, 0 perdas, 0 underruns); 1036 = 1161 − 125 exatamente |
+| Inferido (hipótese) | H2: o degrau é decidido fora dos carimbos do host (pipeline interno do dispositivo ou fase de uma etapa que não carimbamos), sorteado a cada início. H4: o nível depende de uma variável do host não carimbada (por exemplo posição do cursor de escrita do tardio). H5 (nova, do P0): o degrau depende do **caminho de entrada** (reinício leve x entrada ao vivo do soak), e o 1036 é isso, não um novo sorteio |
+| Desconhecido | por que o soak ficou 125 µs abaixo; o nível do clique nos inícios; se a Quantum ou o host decide (os carimbos disponíveis não separam); se o IN e o OUT ocupam o mesmo microquadro (−125 µs não prova isso) |
+
+Não atribuo à Quantum: o que os carimbos mostram é que **os intervalos do host no início são iguais entre degraus**, o que sustenta H2 mas só por exclusão; H4/H5 são variáveis do host que ainda não foram carimbadas.
+
+## As 9 questões (estado em 16:50)
+
+| Questão | Resposta | Evidência | Certeza |
+|---|---|---|---|
+| 1. O 1036 é comparável ao T1? | Mesmo motor, limiar, definição, modo/adiantamento e porta; difere em carga, entrada sem reinício e duração | tabela P0, rig.rs | média-alta no método; nível do clique nos inícios desconhecido |
+| 2. Há 4 patamares a 192 kHz? | 3 medidos em 20 inícios (1161/1286/1411) + 1 observação isolada (1036) em outra condição | T1 | 3 patamares: alta; o 4º: baixa (n=1) |
+| 3. O que determina cada patamar? | Não determinado. O host no início é igual entre degraus | P1 | alta de que não é o doorbell/1º evento; sem causa |
+| 4. Correlação com carimbos de fase? | Nenhuma nas 8 variáveis (3 intervalos, fase no microquadro, mod do MFINDEX); início 1 (+1 microquadro) não separa | P1 + T4 | média (carimbos coletados só no início) |
+| 5. Host ou Quantum? | Indeterminado; sem evidência para atribuir à Quantum, e H4/H5 (host) ainda abertas | P1 | baixa |
+| 6. Dá para controlar o patamar inferior? | Sem fator controlável demonstrado. Candidatos: H5 (como o fluxo chega ao teste) e carga | só leitura de código | baixa |
+| 7. Menor alteração necessária? | Nenhuma ainda; reinícios até acertar está proibido | diretiva | n/a |
+| 8. Preservar sob carga real? | 10 min com 3 spins a 192 kHz: 0 perdas/underruns, p50 1036, p99,9 1038, max 1041; carga incremental (NAM etc.) ainda não medida | soak #0242 | alta no soak; sem dado para cadeia |
+| 9. Menor próximo experimento? | `transport_j` (commit 425c91b), ver abaixo | | |
+
+## Por que os dados existentes não decidem, e o próximo experimento mínimo
+
+Os dados existentes variam três coisas ao mesmo tempo entre o soak e os inícios (carga, entrada sem reinício, duração) e há uma única observação do 1036. Não há carimbos de fase do soak (ele não reinicia o fluxo, então não há "início" carimbado).
+
+**transport_j** (já pronto, `sdcard/planos/transport_j.txt`, ~20 min, limite 4800 s, 192 kHz, 1 boot, nada descartado, nenhum código novo):
+A) 20 inícios sem carga (controle: o mesmo boot repete 1161/1286/1411?); B) 3 soaks de 1 min na entrada do T1; C) 20 inícios com carga; D) 2 soaks de 1 min.
+
+| Hipótese | Sustenta | Refuta |
+|---|---|---|
+| H1: a carga muda o degrau | C num degrau abaixo de A | A e C com a mesma distribuição |
+| H2: degrau 1036 raro, sorteio do dispositivo | 1036 volta em algum início/soak sem relação com a carga | 1036 nunca aparece em 40 inícios + 5 soaks |
+| H5: a entrada do soak (sem reinício) escolhe o degrau | os 5 soaks dão 1036 e os inícios nunca | os soaks variam entre si |
+
+Critério de encerramento: se os 5 soaks derem o mesmo nível e ele diferir dos inícios, a causa fica em "como o fluxo chega ao teste" (candidata a variável de host a carimbar, e sem reinício há determinismo por construção); se variarem, H2; se A≠C, H1. Qualquer decisão sobre o driver fica para depois do resultado e da decisão do usuário.
