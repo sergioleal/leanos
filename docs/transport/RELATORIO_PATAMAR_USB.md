@@ -119,7 +119,7 @@ Medido (mediana [mín..máx], µs; início 1 de cada taxa à parte, porque nasce
 | Taxa | N inícios 2-20 | Degraus (µs) | OUT−IN doorbell | 1º evento OUT−IN | Fase do doorbell IN no microquadro | Faixas se separam por degrau? |
 |---|---|---|---|---|---|---|
 | 48 kHz | 19 | 1640 ×18, 1766 ×1 | 7,2 [7,1..7,3] | 7,0 [6,9..7,4] | 3,9..104,2 (ambos degraus) | não |
-| 96 kHz | 19 | 1272 ×9, 1397 ×9, (1522 só no início 1) | 8,2 [8,1..8,6] | 11,7 [11,4..12,1] | 0,0..129,0 | não |
+| 96 kHz | 19 | 1272 ×9, 1397 ×10, (1522 só no início 1) | 8,2 [8,1..8,6] | 11,7 [11,4..12,1] | 0,0..129,0 | não |
 | 192 kHz | 19 | 1161 ×6, 1286 ×11, 1411 ×2 | 10,4 [10,4..10,7] | 20,6 [20,3..21,2] | 7,3..123,6 | não |
 
 - Início 1 (normal, doorbell OUT 88/103/140 µs depois do IN, 1º evento OUT 233/371/682 µs depois): caiu em 1640, 1522 e 1286, níveis que os inícios leves também alcançam. Uma observação por taxa: diferença de 1 microquadro no doorbell OUT não separa degrau.
