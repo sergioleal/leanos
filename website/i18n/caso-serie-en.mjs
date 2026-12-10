@@ -11,53 +11,36 @@ const T1 = tb(['4 chains in series (4 NAM + 4 IR)', 'Pass 1', 'Pass 2'], [
   ['Losses, underruns, errors, integrity', '0, 0, 0, OK', '0, 0, 0, OK'],
 ]);
 export default {
-  card: { h: '4 NAM + 4 IR in series, one thread', n: '1.5 to 1.6 ms', t: 'round trip with processed output on the Quantum (USB), about 46 µs per 125 µs block; about 0.7% of late blocks at 96 kHz. Provisional: 1 boot, 2 passes.', go: 'Read the case study' },
+  card: { h: '4 neural nets and 4 convolutions in series, one thread', n: '1.5 to 1.6 ms', t: 'Four NAM models and four IRs, one after another in a single thread, gave a round trip of 1.5 to 1.6 ms on the Quantum, at about 46 µs per 125 µs block and with about 0.7% of late blocks at 96 kHz. It comes from 1 boot and 2 passes (package #0245, 10 Dec 2026).', go: 'Read the case study' },
   cta: 'Case study: 4 NAM + 4 IR in series',
   charts: { chains: { n1: '1 NAM', n2: '2 chains in series', n4: '4 chains in series' }, a: 'Native 48 kHz', b: '96 kHz, chain at 48 kHz', unit: 'µs', p: 'pass', late: 'blocks', budget: 'of the 125 µs block',
     h1: 'Round trip p50 by number of chains in series',
-    f1: 'Preliminary results: 1 boot, 2 passes, 147 clicks per pass; processed output, p50 in steps of 125 µs (the click clock resolution). Each pass is shown separately, with no averaging: the value depends on the 125 µs USB step drawn at each stream start. Bars start at zero.',
+    f1: 'Package #0245, 10 Dec 2026: 1 boot, 2 passes, 147 clicks per pass; processed output, p50 in steps of 125 µs (the click clock resolution). Each pass is shown separately, with no averaging: the value depends on the 125 µs USB step drawn at each stream start. Bars start at zero.',
     h2: 'Mean cost per block against the 125 µs deadline', f2: 'Mean cost in µs per 125 µs block (48 kHz: 6-frame block; 96 kHz: 12-frame block). The full bar is the block deadline, 125 µs; on the right, the fraction of the deadline at 96 kHz. 1 boot; bars start at zero.',
     h3: 'Late blocks (over 125 µs) with 4 chains in series', f3: 'Out of 240000 blocks per pass; 1 boot. At 48 kHz, about 0.006% of blocks; at 96 kHz, about 0.7%. No losses. The cause was not investigated.' },
   ey: 'Case study',
   title: '4 neural nets and 4 convolutions in series, in one thread: round trip of 1.5 to 1.6 ms',
-  desc: 'Four NAM and four IR in series, in one processing thread, with the PreSonus Quantum ES 2: round trip of 1.499 to 1.624 ms, a cost of about 46 µs per 125 µs block and about 0.7% of late blocks. Provisional measurement, 1 boot.',
-  lead: 'How much chain runs within a 1.5 to 1.6 ms round trip? Here, four neural networks (NAM) and four impulse-response convolutions (IR) in series, in one thread, and what that costs per block.',
+  desc: 'Four NAM and four IR in series, in one processing thread, with the PreSonus Quantum ES 2: round trip of 1.499 to 1.624 ms, a cost of about 46 µs per 125 µs block and about 0.7% of late blocks. Package #0245, 1 boot.',
+  lead: 'How much processing fits in a round trip of 1.5 to 1.6 ms? We put four neural networks and four impulse-response convolutions one after another in a single thread, and measured. This text explains how the measurement was made, what it shows and where it ends.',
   sections: [
-    { h: 'Summary: what was measured', open: true, html: `<p class="note"><b>Provisional:</b> 1 boot, 2 passes, 147 clicks per pass, processed output. The numbers are measured data; the readings are hypotheses.</p>
-<p>Four neural networks (NAM) and four IR convolutions, in series, run in one processing thread, gave a <b>round trip of 1.499 to 1.624 ms (1.5 to 1.6 ms)</b> on the PreSonus Quantum ES 2, with USB transport at 96 kHz and the chain at 48 kHz (p50 of 1624 µs and 1499 µs in the two passes; p99.9 of 1750 µs and 1625 µs). With everything at native 48 kHz, the p50 was 1874 µs and 1750 µs.</p>
-<p>The mean cost was about <b>46 µs per 125 µs block</b> (about 37% of the block deadline). <b>There were late blocks:</b> about 0.7% of blocks at 96 kHz (1671 and 1580 out of 240000) and about 0.006% at 48 kHz (16 and 12). Losses, underruns and errors: 0, with integrity OK in both passes.</p>
-<p>The two passes gave different values (1.499 and 1.624 ms): the difference is one 125 µs USB step, drawn at each stream start. That is why the result is a range, and 3 boots were requested to see how it behaves.</p>
+    { h: 'Why this matters', open: true, html: `<p>Anyone who plays with real-time effects wants two things that pull against each other: complex sounds, such as an amplifier reproduced by a neural network followed by its cabinet, and a short delay between playing and hearing. Each effect spends processing time, and that time has to fit in every small piece of audio, or the sound breaks. Stacking several heavy effects is therefore the most demanding test one can give a real-time audio system.</p>
+<p>InscenityOS was made to receive audio, process it through a chain of plugins and return it with the least possible delay, within the same deadline every time. Here we measured the heavy case: four complete chains in series, and the total delay that is left.</p>` },
+    { h: 'What is being measured', open: true, html: `<p>The <b>round-trip latency</b> is the time between a sound entering the audio interface and the processed sound leaving it. A <b>NAM</b> (Neural Amp Modeler) is a neural network trained to imitate the sound of an amplifier. An <b>IR</b> (impulse response) is a convolution that imitates a cabinet or a room. Each of the four chains has six plugins in InscenityOS's LOPS format: gate, gain, NAM, IR, equalizer and delay. In total that is <b>four NAM, four IR and 24 plugins</b>, and the output of one chain feeds the next.</p>
+<p>The audio is processed in <b>blocks</b>, short pieces of 125 µs (an eighth of a millisecond, the length of a USB microframe). The <b>cost per block</b> is the time the chain spends on each one, and it has to fit in those 125 µs. A block that misses the deadline is called <b>late</b>.</p>` },
+    { h: 'How we measured', open: true, html: `<p>We used a Raspberry Pi 500 running InscenityOS and a PreSonus Quantum ES 2 interface, which the Pi's USB controller (the xHCI) enumerated as high-speed, that is, USB 2.0. A cable connects main output 1 to input 1. The system emits a click, the click leaves through the interface, comes back through the input and we time it. The output is the <b>processed</b> one: what comes back is the result of the four chains.</p>
+<p>Processing runs in <b>a single thread</b>, with no fixed affinity, on kernel cores 0 to 2. The Pi 500 has four Cortex-A76 cores, and we have not yet split the work among them. The USB transport rate was 96 kHz, with the chain at 48 kHz, and we compared it with everything at 48 kHz; the <a href="@/caso-multitaxa/">multirate study</a> explains that configuration, but you do not need to read it to follow this one. There were 147 clicks per pass and two passes, in a single boot.</p>` },
+    { h: 'What we found', open: true, html: `<p>With the transport at 96 kHz and the chain at 48 kHz, the median round trip (p50) was <b>1624 µs</b> in the first pass and <b>1499 µs</b> in the second, that is, <b>1.5 to 1.6 ms</b>. With everything at 48 kHz it was 1874 µs and 1750 µs. In 999 of every 1000 clicks (p99.9), the value stayed at or below 1750 µs and 1625 µs at 96 kHz.</p>
 {{CH1}}
-${T1}` },
-    { h: 'The scenario measured', html: `<ul class="list">
-<li><b>Processing:</b> 4 chains in series, each with 6 plugins (gate, gain, NAM, IR, equalizer and delay): <b>4 NAM, 4 IR, 24 plugins</b>, the output of one feeding the next.</li>
-<li><b>One thread:</b> processing runs in a single thread, with no fixed affinity, on kernel cores 0 to 2; USB IO is on core 3. The Raspberry Pi 500 has 4 Cortex-A76 cores and this measurement uses one processing thread.</li>
-<li><b>Interface:</b> a commercial USB interface, the PreSonus Quantum ES 2 (enumerated as high-speed, USB 2.0, by the Pi 500 xHCI), in loopback (main output 1 to input 1), late mode.</li>
-<li><b>Rate:</b> USB transport at 96 kHz with the chain at 48 kHz is the configuration of this measurement; the comparison between rates is in the <a href="@/caso-multitaxa/">multirate case study</a>.</li>
-</ul>` },
-    { h: 'How it was measured', html: `<ul class="list">
-<li><b>Threshold round trip</b> at the chain's output click, measured on the Quantum, with <b>processed</b> output (the chain processes the signal and the output carries the result). It is the round trip up to the USB, not the latency of an isolated chain.</li>
-<li><b>p50 per pass,</b> in steps of 125 µs (the click clock resolution), 147 clicks per pass, 2 passes, 1 boot.</li>
-<li><b>Cost per block:</b> mean cost in µs per 125 µs block (at 48 kHz, 6-frame block; at 96 kHz, 12-frame block) and late blocks (over 125 µs) out of 240000.</li>
-</ul>` },
-    { h: 'Cost per block and late blocks', html: `{{CH2}}{{CH3}}
-<p>The mean cost grows with the number of chains: 8.52 µs (1 NAM), 21.24 µs (2 chains) and 45.73 µs (4 chains) at 48 kHz in pass 1, and 9.31, 21.79 and 46.21 µs at 96 kHz. With 4 chains the cost p99.9 was 124.8 µs at 48 kHz and 125.5 µs at 96 kHz, close to the 125 µs deadline, and that is where the late blocks appear. <b>It is not "no late blocks":</b> at 96 kHz they were about 0.7% of blocks. The cause of the increase from 16 and 12 to 1671 and 1580 was not investigated.</p>` },
-    { h: 'Caveats', html: `<ul class="list">
-<li><b>Provisional:</b> 1 boot and 2 passes. 3 boots were requested.</li>
-<li><b>A range, not a single value:</b> 1.499 and 1.624 ms. The 125 µs USB step is drawn at each stream start, and the value depends on it. Hypothesis; test: the 3 boots.</li>
-<li><b>Late blocks exist</b> with 4 chains: about 0.7% at 96 kHz.</li>
-<li><b>"One thread" is not "one pinned core":</b> the process is not pinned to a core; the processing thread runs with no fixed affinity.</li>
-<li><b>Round trip with processed output, measured per click on the Quantum (USB):</b> it is not the latency of an isolated chain, and it does not state that input and output happen in the same microframe.</li>
-<li><b>Only values measured on InscenityOS;</b> this page does not compare with other systems.</li>
-<li>It does not measure sound quality.</li>
-</ul>` },
-    { h: 'Next steps', html: `<p>What this measurement does not use yet, with no deadline or gain promised:</p>
-<ul class="list">
-<li>parallelism across cores (today, one processing thread);</li>
-<li>DSP-specific optimizations;</li>
-<li>GPIO and I2S with the Codec Zero;</li>
-<li>our own Ethernet L2 transport.</li>
-</ul>
-<p class="note">Source: package #0245 (1 boot, 2 passes; degraus.csv of each pass) and the Lab analysis of that harvest. Measurements of InscenityOS on a Raspberry Pi 500 with the PreSonus Quantum ES 2.</p>` },
+<p>The two passes gave different values, and the difference, 125 µs, is exactly one USB step. Our hypothesis is that each stream start draws one of these steps and shifts the result of the whole pass. This would explain why we give a range and not a single number. What supports the hypothesis is the difference between the passes being exactly one step; what would refute it is, on repeating, differences appearing that are not multiples of 125 µs. The test is to repeat in 3 boots.</p>
+<p>The chart also shows a single NAM and two complete chains, each pass separately. The round trip does not grow in a straight line with the size of the chain: with two chains it was below that of a single NAM. We attribute this, as a hypothesis, to the same variation between passes and stream starts; this measurement does not separate the effect of chain size from that variation.</p>` },
+    { h: 'How much headroom is left', open: true, html: `<p>A single NAM spends on average 8.5 µs per block, two complete chains spend 21 µs and four spend about <b>46 µs</b>, out of a 125 µs deadline: a little over a third. There were no audio losses, no <i>underruns</i> (moments when the output runs out of data) and no errors, and data integrity checked out in both passes.</p>
+{{CH2}}
+<p>There is, however, a point that should not be hidden. With four chains, the cost p99.9 was 124.8 µs at 48 kHz and 125.5 µs at 96 kHz, very close to the deadline, and that is where the <b>late blocks</b> appear: 16 and 12 at 48 kHz, and 1671 and 1580 at 96 kHz, about 0.7% of the 240000 blocks in each pass. This is therefore not a measurement without late blocks. The cause of the increase from 48 to 96 kHz was not investigated.</p>
+{{CH3}}` },
+    { h: 'What this means in practice', open: true, html: `<p>It means that a set of four amplifier models and four cabinets, in sequence, ran in a single thread of execution with a round trip of 1.5 to 1.6 ms and without losing audio, before we use the other cores or optimize the processing code. What is measured here is the starting point of a system still under construction, not a limit.</p>` },
+    { h: 'The limits of this measurement', open: true, html: `<p>These numbers come from <b>one boot</b> and <b>two passes</b>; that is why we speak of a range. The value is a round trip with processed output, measured click by click on the Quantum over USB: it is not the latency of an isolated chain and it does not state that input and output happen in the same microframe. A processing thread with no fixed affinity is not a reserved core, and the result may change when we pin the affinity. Late blocks exist, as we saw. We did not assess the sound quality of the models, and all values are from InscenityOS, with no comparison with other systems.</p>` },
+    { h: 'What comes next', open: true, html: `<p>We have not yet used parallelism across the Pi 500's cores, optimizations specific to the processing code (DSP), input and output through GPIO and I2S with the Codec Zero board, or our own Layer 2 Ethernet transport. No deadline or gain is promised for any of them: each one comes in when there is a measurement to justify it, and this page will be updated with the 3 boots requested and with whatever follows.</p>` },
+    { h: 'Table and method', html: `${T1}
+<p class="note">Method: package #0245, 10 Dec 2026; 1 boot, 2 passes, 147 clicks per pass, processed output; round trip p50 in steps of 125 µs (the click clock resolution); mean cost per 125 µs block and late blocks out of 240000 per pass; Raspberry Pi 500 with the PreSonus Quantum ES 2 (enumerated as high-speed, USB 2.0, by the Pi 500 xHCI), loopback from main output 1 to input 1, late mode. The values come from the degraus.csv files of each pass and from the Lab analysis of that harvest.</p>` },
   ],
 };

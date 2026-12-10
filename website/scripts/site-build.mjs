@@ -14,13 +14,15 @@ import casoEn from '../i18n/caso-en.mjs';
 import casoMtPt from '../i18n/caso-mt-pt.mjs';
 import casoMtEn from '../i18n/caso-mt-en.mjs';
 import { RT, COST, LATE } from '../i18n/caso-mt-data.mjs';
+import { histHtml, HIST } from '../i18n/historico.mjs';
+import casosIdx from '../i18n/casos-index.mjs';
 import casoSerPt from '../i18n/caso-serie-pt.mjs';
 import casoSerEn from '../i18n/caso-serie-en.mjs';
 import { SRT, SCOST, SLATE } from '../i18n/caso-serie-data.mjs';
 import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, rot as rotuloOf, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
-for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en']]) inject(o, c);
+for (const [o, c] of [[pt, 'pt'], [casoPt, 'pt'], [en, 'en'], [casoEn, 'en'], [casosIdx.pt, 'pt'], [casosIdx.en, 'en']]) inject(o, c);
 
 const ENV = process.env.SITE_ENV === 'prod' ? 'prod' : 'dev';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -42,7 +44,7 @@ const T = {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const prefix = (L) => (L.code === 'pt' ? '' : 'en/');
 // Caminho da pagina no site, ex.: 'musico/' ou 'en/musico/'. '' = home PT.
-const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/', 'caso-serie/': 'estudo-de-caso/quatro-cadeias/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/', 'caso-serie/': 'case-study/four-chains/' } };
+const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/', 'caso-serie/': 'estudo-de-caso/quatro-cadeias/', 'casos/': 'estudos-de-caso/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/', 'caso-serie/': 'case-study/four-chains/', 'casos/': 'case-studies/' } };
 const CASO = { pt: casoPt, en: casoEn };
 const CASOMT = { pt: casoMtPt, en: casoMtEn };
 const CASOSER = { pt: casoSerPt, en: casoSerEn };
@@ -100,7 +102,7 @@ function shell(L, path, { title, desc, body, bar = true, ptOnly = false }) {
   const O = L.code === 'pt' ? en : pt;
   const r = (p) => rel(from, full(L, p));
   const otherHref = rel(from, full(O, ptOnly ? '' : path));
-  const nav = `<a class="navcase" href="${rel(from, full(L, 'caso-quantum/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${rel(from, full(pt, ACADEMY))}">${L.ui.nav.academy}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
+  const nav = `<a class="navcase" href="${rel(from, full(L, 'casos/'))}">${L.ui.nav.caso}</a><a href="${r('plugins/#primeiro')}">${L.ui.nav.plugin}</a><a href="${r('latencia/')}">${L.ui.nav.measure}</a><a href="${rel(from, full(pt, ACADEMY))}">${L.ui.nav.academy}</a><a href="${r('beyond-audio/')}">${L.ui.nav.beyond}</a><a href="${r('docs/')}">${L.ui.nav.docs}</a><a class="btn small" href="${GH}">GitHub</a>
   <span class="lang"><span>${L.other === 'EN' ? 'PT' : 'EN'}</span><a href="${otherHref}" hreflang="${O.code}" data-lang="${O.code}">${L.other}</a></span>`;
   const hint = `<div class="langhint" id="langhint"><span>${L.ui.langhint}</span><a href="${otherHref}" data-lang="${O.code}">${L.ui.langhintGo}</a></div>`;
   const script = `<script>try{var o='${O.code}',c='${L.code}',h=document.getElementById('langhint');
@@ -140,7 +142,7 @@ function homeSections(L, from) {
   const SP = H.spot; const CS = CASO[L.code];
   const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
-<p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src}</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a> </p>
+<p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src} ${histHtml('quantum', L.code).upd}.</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> <a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a> </p>
 <div class="cases">${[['caso-serie/', CASOSER], ['caso-multitaxa/', CASOMT]].map(([k, M]) => `<a class="case" href="${rel(from, full(L, k))}"><span class="ey">${CS.ey}</span><h3>${M[L.code].card.h}</h3><b>${M[L.code].card.n}</b><p>${M[L.code].card.t}</p><span class="go">${M[L.code].card.go} →</span></a>`).join('')}</div></section>
 `;
   const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/')), acT2 = rel(from, full(pt, 'academy/behind-the-sound/temporada-2/')), acT3 = rel(from, full(pt, 'academy/behind-the-sound/temporada-3/')), acT4 = rel(from, full(pt, 'academy/behind-the-sound/temporada-4/')), acT5 = rel(from, full(pt, 'academy/behind-the-sound/temporada-5/')), acT6 = rel(from, full(pt, 'academy/behind-the-sound/temporada-6/'));
@@ -247,12 +249,14 @@ function casoPage(L) {
   }).join('\n');
   const overview = exp(C.overview.h, `${C.overview.html}<h3>${C.chart.h}</h3>${barsHtml(L, chartSpec(L, C), 2, 7)}<p class="note">${C.chart.caption}</p>`, true);
   const result = exp(C.rates.h, ratesHtml(L, C.rates), true);
-  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+  const HQ = histHtml('quantum', L.code);
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p><p class="note">${HQ.upd}</p></section>
 <section class="expl" id="agora">
 ${overview}
 ${result}
 ${secs}
-<p class="note"><a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a></p>
+${exp(HQ.h, HQ.html)}
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a></p>
 </section>`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
@@ -296,21 +300,34 @@ function casoSerPage(L) {
   const C = CASOSER[L.code]; const from = full(L, 'caso-serie/');
   const CH = serCharts(L);
   const secs = C.sections.map((x) => exp(x.h, x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k]).replace('@/caso-multitaxa/', rel(from, full(L, 'caso-multitaxa/'))), !!x.open)).join('\n');
-  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+  const HS = histHtml('serie', L.code);
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p><p class="note">${HS.upd}</p></section>
 <section class="expl" id="agora">
 ${secs}
-<p class="note"><a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+${exp(HS.h, HS.html)}
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
 </section>`;
   emit(L, 'caso-serie/', { title: C.title, desc: C.desc, body });
+}
+function casosIndexPage(L) {
+  const C = casosIdx[L.code]; const from = full(L, 'casos/');
+  const link = { quantum: 'caso-quantum/', serie: 'caso-serie/', multitaxa: 'caso-multitaxa/' };
+  const title = { quantum: CASO[L.code].title, serie: CASOSER[L.code].title, multitaxa: CASOMT[L.code].title };
+  const cards = C.items.map((x) => `<a class="case" href="${rel(from, full(L, link[x.k]))}"><span class="ey">${C.upd} ${HIST[x.k][L.code][0][0]}</span><h3>${title[x.k]}</h3><b>${x.n}</b><p>${x.t}</p><span class="go">${C.go} →</span></a>`).join('');
+  const body = `<section class="trailtop"><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+<section class="hs"><div class="cases one">${cards}</div></section>`;
+  emit(L, 'casos/', { title: C.title, desc: C.desc, body });
 }
 function casoMtPage(L) {
   const C = CASOMT[L.code]; const from = full(L, 'caso-multitaxa/');
   const CH = mtCharts(L);
   const secs = C.sections.map((x) => exp(x.h, x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k]), !!x.open)).join('\n');
-  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
+  const HM = histHtml('multitaxa', L.code);
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p><p class="note">${HM.upd}</p></section>
 <section class="expl" id="agora">
 ${secs}
-<p class="note"><a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+${exp(HM.h, HM.html)}
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
 </section>`;
   emit(L, 'caso-multitaxa/', { title: C.title, desc: C.desc, body });
 }
@@ -367,6 +384,7 @@ ${fin}
   casoPage(L);
   casoMtPage(L);
   casoSerPage(L);
+  casosIndexPage(L);
   // Paginas de apoio
   for (const k of ['latencia', 'zero', 'aberto', 'docs', 'beyond-audio']) {
     const pg = L.pages[k];

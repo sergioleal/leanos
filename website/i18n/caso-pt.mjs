@@ -10,15 +10,15 @@ export default {
     h: 'Menor ida e volta, mesma interface, em cada sistema',
     unit: 'ms',
     lean: 'InscenityOS, transporte direto, sem cadeia DSP',
-    prov: { label: 'InscenityOS, transporte direto, sem cadeia DSP (192 kHz), provisório, 1 rodada', v: 1.036 },
+    prov: { label: 'InscenityOS, transporte direto, sem cadeia DSP (192 kHz), soak de 10 min, 1 rodada', v: 1.036 },
     bars: [
       { label: 'Windows, ASIO', v: 4.00 },
       { label: 'Windows, Universal Control', v: 4.444 },
       { label: 'Linux (Raspberry Pi 5, ALSA)', v: 5.60 },
       { label: 'macOS, driver genérico', v: 6.583 },
     ],
-    alt: 'Gráfico de barras horizontais: InscenityOS @BEST_MS@ (@BEST_RATE@) e @BEST48_MS@ (48 kHz), o valor provisório de 1,036 ms (soak de 10 min a 192 kHz, cadeia vazia), Windows com ASIO 4,00 ms, Windows com Universal Control 4,444 ms, Linux (Raspberry Pi 5, ALSA) 5,60 ms e macOS com driver genérico 6,583 ms.',
-    caption: 'Mesma interface (PreSonus Quantum ES 2), ida e volta; computadores, configurações e metodologias diferentes; fontes abaixo. InscenityOS: transporte direto, sem cadeia DSP, rig de usuário; melhor valor medido @BEST_MS@ (@BEST_RATE@, guarda @BEST_GUARD@@BEST_IND@) e, a 48 kHz, @BEST48_MS@. O InscenityOS ainda não tem curva por tamanho de buffer com a cadeia ligada. Provisório: 1,036 ms é uma única rodada de soak de 10 min a 192 kHz, cadeia vazia, loopback, ainda não repetida (o menor p50 dos 20 inícios do mesmo pacote foi 1,161 ms); não é latência de cadeia processada nem valor garantido. O round trip do InscenityOS é medido por nós; os demais são valores de terceiros, com métodos diferentes.',
+    alt: 'Gráfico de barras horizontais: InscenityOS @BEST_MS@ (@BEST_RATE@) e @BEST48_MS@ (48 kHz), o valor de 1,036 ms (soak de 10 min a 192 kHz, cadeia vazia), Windows com ASIO 4,00 ms, Windows com Universal Control 4,444 ms, Linux (Raspberry Pi 5, ALSA) 5,60 ms e macOS com driver genérico 6,583 ms.',
+    caption: 'Mesma interface (PreSonus Quantum ES 2), ida e volta; computadores, configurações e metodologias diferentes; fontes abaixo. InscenityOS: transporte direto, sem cadeia DSP, rig de usuário; melhor valor medido @BEST_MS@ (@BEST_RATE@, guarda @BEST_GUARD@@BEST_IND@) e, a 48 kHz, @BEST48_MS@. O InscenityOS ainda não tem curva por tamanho de buffer com a cadeia ligada. Método do 1,036 ms: soak de 10 min a 192 kHz, cadeia vazia, loopback, n = 3001, 1 rodada, pacote #0242, 10/12/2026 (o menor p50 dos 20 inícios do mesmo pacote foi 1,161 ms); não é latência de cadeia processada nem valor garantido. O round trip do InscenityOS é medido por nós; os demais são valores de terceiros, com métodos diferentes.',
   },
   traj: {
     h: 'A trajetória',

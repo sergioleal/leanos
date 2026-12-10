@@ -11,53 +11,36 @@ const T1 = tb(['4 cadeias em série (4 NAM + 4 IR)', 'Passada 1', 'Passada 2'], 
   ['Perdas, underruns, erros, integridade', '0, 0, 0, OK', '0, 0, 0, OK'],
 ]);
 export default {
-  card: { h: '4 NAM + 4 IR em série, uma thread', n: '1,5 a 1,6 ms', t: 'round trip com saída processada na Quantum (USB), cerca de 46 µs por bloco de 125 µs; cerca de 0,7% de blocos tardios a 96 kHz. Provisório: 1 boot, 2 passadas.', go: 'Leia o estudo de caso' },
+  card: { h: '4 redes neurais e 4 convoluções em série, numa thread', n: '1,5 a 1,6 ms', t: 'Quatro modelos NAM e quatro IR, um depois do outro e numa única thread, deram um round trip de 1,5 a 1,6 ms na Quantum, a cerca de 46 µs por bloco de 125 µs e com cerca de 0,7% de blocos tardios a 96 kHz. Vem de 1 boot e 2 passadas (pacote #0245, 10/12/2026).', go: 'Leia o estudo de caso' },
   cta: 'Estudo de caso: 4 NAM + 4 IR em série',
   charts: { chains: { n1: '1 NAM', n2: '2 cadeias em série', n4: '4 cadeias em série' }, a: '48 kHz nativo', b: '96 kHz, cadeia a 48 kHz', unit: 'µs', p: 'passada', late: 'blocos', budget: 'do bloco de 125 µs',
     h1: 'Round trip p50 por número de cadeias em série',
-    f1: 'Resultados preliminares: 1 boot, 2 passadas, 147 cliques por passada; saída processada, p50 em passos de 125 µs (resolução do relógio de cliques). Cada passada é mostrada à parte, sem média: o valor depende do degrau de 125 µs do USB sorteado a cada início de fluxo. Barras desde zero.',
+    f1: 'Pacote #0245, 10/12/2026: 1 boot, 2 passadas, 147 cliques por passada; saída processada, p50 em passos de 125 µs (resolução do relógio de cliques). Cada passada é mostrada à parte, sem média: o valor depende do degrau de 125 µs do USB sorteado a cada início de fluxo. Barras desde zero.',
     h2: 'Custo médio por bloco contra o prazo de 125 µs', f2: 'Custo médio em µs por bloco de 125 µs (48 kHz: bloco de 6 quadros; 96 kHz: bloco de 12 quadros). A barra cheia é o prazo do bloco, 125 µs; à direita, a fração do prazo a 96 kHz. 1 boot; barras desde zero.',
     h3: 'Blocos tardios (acima de 125 µs) com 4 cadeias em série', f3: 'Em 240000 blocos por passada; 1 boot. A 48 kHz, cerca de 0,006% dos blocos; a 96 kHz, cerca de 0,7%. Sem perdas. A causa não foi investigada.' },
   ey: 'Estudo de caso',
   title: '4 redes neurais e 4 convoluções em série, numa thread: round trip de 1,5 a 1,6 ms',
-  desc: 'Quatro NAM e quatro IR em série, numa thread de processamento, com a PreSonus Quantum ES 2: round trip de 1,499 a 1,624 ms, custo de cerca de 46 µs por bloco de 125 µs e cerca de 0,7% de blocos tardios. Medida provisória, 1 boot.',
-  lead: 'Quanta cadeia roda dentro de 1,5 a 1,6 ms de round trip? Aqui, quatro redes neurais (NAM) e quatro convoluções de resposta ao impulso (IR) em série, numa thread, e o que isso custa por bloco.',
+  desc: 'Quatro NAM e quatro IR em série, numa thread de processamento, com a PreSonus Quantum ES 2: round trip de 1,499 a 1,624 ms, custo de cerca de 46 µs por bloco de 125 µs e cerca de 0,7% de blocos tardios. Pacote #0245, 1 boot.',
+  lead: 'Quanto processamento cabe num round trip de 1,5 a 1,6 ms? Colocamos quatro redes neurais e quatro convoluções de resposta ao impulso, uma depois da outra, numa única thread, e medimos. Este texto conta como foi a medida, o que ela mostra e onde ela termina.',
   sections: [
-    { h: 'Resumo: o que foi medido', open: true, html: `<p class="note"><b>Provisório:</b> 1 boot, 2 passadas, 147 cliques por passada, saída processada. Os números são dados medidos; as leituras são hipóteses.</p>
-<p>Quatro redes neurais (NAM) e quatro convoluções de IR, em série, executadas numa thread de processamento, deram <b>round trip de 1,499 a 1,624 ms (1,5 a 1,6 ms)</b> na PreSonus Quantum ES 2, com o transporte USB a 96 kHz e a cadeia a 48 kHz (p50 de 1624 µs e 1499 µs nas duas passadas; p99,9 de 1750 µs e 1625 µs). Com tudo a 48 kHz nativo, o p50 foi de 1874 µs e 1750 µs.</p>
-<p>O custo médio foi de cerca de <b>46 µs por bloco de 125 µs</b> (cerca de 37% do prazo do bloco). <b>Houve blocos tardios:</b> cerca de 0,7% dos blocos a 96 kHz (1671 e 1580 de 240000) e cerca de 0,006% a 48 kHz (16 e 12). Perdas, underruns e erros: 0, com integridade OK nas duas passadas.</p>
-<p>As duas passadas deram valores diferentes (1,499 e 1,624 ms): a diferença é de um degrau de 125 µs do USB, sorteado a cada início de fluxo. Por isso o resultado é uma faixa, e 3 boots foram pedidos para saber como ela se comporta.</p>
+    { h: 'Por que isso importa', open: true, html: `<p>Quem toca com efeitos em tempo real quer duas coisas que brigam entre si: sons complexos, como o de um amplificador reproduzido por uma rede neural seguido do gabinete, e um atraso curto entre tocar e ouvir. Cada efeito gasta tempo de processamento, e esse tempo precisa caber em cada pedacinho de áudio, senão o som falha. Empilhar vários efeitos pesados é, portanto, o teste mais exigente que se pode fazer a um sistema de áudio em tempo real.</p>
+<p>O InscenityOS foi feito para receber áudio, processá-lo por uma cadeia de plugins e devolvê-lo com o menor atraso possível, no mesmo prazo a cada vez. Aqui medimos o caso pesado: quatro cadeias completas em série, e o atraso total que sobra.</p>` },
+    { h: 'O que está sendo medido', open: true, html: `<p>A <b>latência de ida e volta</b>, ou <i>round trip</i>, é o tempo entre um som entrar na interface de áudio e o som processado sair por ela. Uma <b>NAM</b> (Neural Amp Modeler) é uma rede neural treinada para imitar o som de um amplificador. Uma <b>IR</b> (resposta ao impulso) é uma convolução que imita um gabinete ou uma sala. Cada uma das quatro cadeias tem seis plugins no formato LOPS do InscenityOS: gate, ganho, NAM, IR, equalizador e delay. No total são <b>quatro NAM, quatro IR e 24 plugins</b>, e a saída de uma cadeia alimenta a seguinte.</p>
+<p>O áudio é processado em <b>blocos</b>, pedaços curtos de 125 µs (um oitavo de milissegundo, o intervalo de um microquadro USB). O <b>custo por bloco</b> é o tempo que a cadeia gasta em cada um, e precisa caber nesses 125 µs. Um bloco que passa do prazo é chamado de <b>tardio</b>.</p>` },
+    { h: 'Como medimos', open: true, html: `<p>Usamos um Raspberry Pi 500 com o InscenityOS e uma interface PreSonus Quantum ES 2, que o controlador USB do Pi (o xHCI) enumerou em high-speed, ou seja, USB 2.0. Um cabo liga a saída principal 1 à entrada 1. O sistema emite um clique, o clique sai pela interface, volta pela entrada e medimos o tempo. A saída é a <b>processada</b>: o que volta é o resultado das quatro cadeias.</p>
+<p>O processamento roda em <b>uma única thread</b>, sem afinidade fixa, nos núcleos 0 a 2 do kernel. O Pi 500 tem quatro núcleos Cortex-A76, e ainda não dividimos o trabalho entre eles. A taxa de transporte do USB foi de 96 kHz, com a cadeia a 48 kHz, e comparamos com tudo a 48 kHz; o <a href="@/caso-multitaxa/">estudo da multitaxa</a> explica essa configuração, mas não é preciso lê-lo para entender este. Foram 147 cliques por passada e duas passadas, em um único boot.</p>` },
+    { h: 'O que encontramos', open: true, html: `<p>Com o transporte a 96 kHz e a cadeia a 48 kHz, o round trip mediano (p50) foi de <b>1624 µs</b> na primeira passada e de <b>1499 µs</b> na segunda, ou seja, de <b>1,5 a 1,6 ms</b>. Com tudo a 48 kHz foi de 1874 µs e 1750 µs. Em 999 de cada 1000 cliques (p99,9), o valor ficou em até 1750 µs e 1625 µs a 96 kHz.</p>
 {{CH1}}
-${T1}` },
-    { h: 'O cenário medido', html: `<ul class="list">
-<li><b>Processamento:</b> 4 cadeias em série, cada uma com 6 plugins (gate, ganho, NAM, IR, equalizador e delay): <b>4 NAM, 4 IR, 24 plugins</b>, a saída de uma alimentando a seguinte.</li>
-<li><b>Uma thread:</b> o processamento roda numa única thread, sem afinidade fixa, nos núcleos 0 a 2 do kernel; o IO USB fica no núcleo 3. O Raspberry Pi 500 tem 4 núcleos Cortex-A76 e esta medida usa uma thread de processamento.</li>
-<li><b>Interface:</b> uma interface USB comercial, a PreSonus Quantum ES 2 (enumerada em high-speed, USB 2.0, pelo xHCI do Pi 500), em loopback (saída principal 1 para a entrada 1), modo tardio.</li>
-<li><b>Taxa:</b> o transporte USB a 96 kHz com a cadeia a 48 kHz é a configuração desta medida; a comparação entre as taxas está no <a href="@/caso-multitaxa/">estudo de caso da multitaxa</a>.</li>
-</ul>` },
-    { h: 'Como foi medido', html: `<ul class="list">
-<li><b>Round trip por limiar</b> no clique de saída da cadeia, medido na Quantum, com saída <b>processada</b> (a cadeia processa o sinal e a saída leva o resultado). É o round trip até o USB, e não a latência de uma cadeia isolada.</li>
-<li><b>p50 por passada,</b> em passos de 125 µs (resolução do relógio de cliques), 147 cliques por passada, 2 passadas, 1 boot.</li>
-<li><b>Custo por bloco:</b> custo médio em µs por bloco de 125 µs (a 48 kHz, bloco de 6 quadros; a 96 kHz, bloco de 12 quadros) e blocos tardios (acima de 125 µs) em 240000.</li>
-</ul>` },
-    { h: 'Custo por bloco e blocos tardios', html: `{{CH2}}{{CH3}}
-<p>O custo médio cresce com o número de cadeias: 8,52 µs (1 NAM), 21,24 µs (2 cadeias) e 45,73 µs (4 cadeias) a 48 kHz na passada 1, e 9,31, 21,79 e 46,21 µs a 96 kHz. Com 4 cadeias o p99,9 de custo ficou em 124,8 µs a 48 kHz e 125,5 µs a 96 kHz, perto do prazo de 125 µs, e é aí que aparecem os blocos tardios. <b>Não é "sem tardios":</b> a 96 kHz foram cerca de 0,7% dos blocos. A causa do aumento de 16 e 12 para 1671 e 1580 não foi investigada.</p>` },
-    { h: 'Ressalvas', html: `<ul class="list">
-<li><b>Provisório:</b> 1 boot e 2 passadas. Foram pedidos 3 boots.</li>
-<li><b>Faixa, não valor único:</b> 1,499 e 1,624 ms. O degrau de 125 µs do USB é sorteado a cada início de fluxo, e o valor depende dele. Hipótese; teste: os 3 boots.</li>
-<li><b>Blocos tardios existem</b> com 4 cadeias: cerca de 0,7% a 96 kHz.</li>
-<li><b>"Uma thread" não é "um núcleo fixado":</b> o processo não está fixado em um núcleo; a thread de processamento roda sem afinidade fixa.</li>
-<li><b>Round trip com saída processada medido por clique na Quantum (USB):</b> não é a latência da cadeia isolada, e não afirma que entrada e saída ocorrem no mesmo microquadro.</li>
-<li><b>Só valores medidos no InscenityOS;</b> esta página não compara com outros sistemas.</li>
-<li>Não mede qualidade sonora.</li>
-</ul>` },
-    { h: 'Próximos passos', html: `<p>O que ainda não foi usado nesta medida, sem prazo nem ganho prometido:</p>
-<ul class="list">
-<li>paralelismo entre núcleos (hoje, uma thread de processamento);</li>
-<li>otimizações específicas do DSP;</li>
-<li>GPIO e I2S com a Codec Zero;</li>
-<li>transporte Ethernet L2 próprio.</li>
-</ul>
-<p class="note">Fonte: pacote #0245 (1 boot, 2 passadas; degraus.csv de cada passada) e a análise do Lab dessa colheita. Medidas do InscenityOS num Raspberry Pi 500 com a PreSonus Quantum ES 2.</p>` },
+<p>As duas passadas deram valores diferentes, e a diferença, 125 µs, é exatamente um degrau do USB. Nossa hipótese é que cada início de fluxo sorteia um desses degraus e desloca o resultado da passada inteira. Isso explicaria por que damos uma faixa, e não um número só. O que sustenta a hipótese é a diferença entre as passadas ser de exatamente um degrau; o que a refutaria seria, ao repetir, aparecerem diferenças que não sejam múltiplos de 125 µs. O teste é repetir em 3 boots.</p>
+<p>O gráfico mostra também uma NAM sozinha e duas cadeias completas, cada passada à parte. O round trip não cresce em linha reta com o tamanho da cadeia: com duas cadeias ficou abaixo do de uma NAM sozinha. Atribuímos isso, como hipótese, à mesma variação entre passadas e inícios de fluxo; esta medida não separa o efeito do tamanho da cadeia dessa variação.</p>` },
+    { h: 'Quanto sobra de folga', open: true, html: `<p>Uma NAM sozinha gasta em média 8,5 µs por bloco, duas cadeias completas gastam 21 µs e quatro gastam cerca de <b>46 µs</b>, de um prazo de 125 µs: pouco mais de um terço. Não houve perdas de áudio, <i>underruns</i> (momentos em que a saída fica sem dados) nem erros, e a integridade dos dados conferiu nas duas passadas.</p>
+{{CH2}}
+<p>Há, porém, um ponto que não se deve esconder. Com quatro cadeias, o p99,9 do custo ficou em 124,8 µs a 48 kHz e 125,5 µs a 96 kHz, bem perto do prazo, e é aí que aparecem os <b>blocos tardios</b>: 16 e 12 a 48 kHz, e 1671 e 1580 a 96 kHz, cerca de 0,7% dos 240000 blocos de cada passada. Não é, portanto, uma medida sem blocos tardios. A causa do aumento de 48 para 96 kHz não foi investigada.</p>
+{{CH3}}` },
+    { h: 'O que isso significa na prática', open: true, html: `<p>Significa que um conjunto de quatro modelos de amplificador e quatro gabinetes, em sequência, rodou num único fio de execução com um round trip de 1,5 a 1,6 ms e sem perder áudio, antes de usarmos os outros núcleos ou de otimizar o código de processamento. O que se mede aqui é o ponto de partida de um sistema ainda em construção, e não um limite.</p>` },
+    { h: 'Os limites desta medida', open: true, html: `<p>Estes números vêm de <b>um boot</b> e <b>duas passadas</b>; por isso falamos em faixa. O valor é um round trip com saída processada, medido clique a clique na Quantum por USB: não é a latência de uma cadeia isolada e não afirma que entrada e saída ocorrem no mesmo microquadro. Uma thread de processamento sem afinidade fixa não é um núcleo reservado, e o resultado pode mudar quando fixarmos a afinidade. Os blocos tardios existem, como vimos. Não avaliamos a qualidade sonora dos modelos, e todos os valores são do InscenityOS, sem comparação com outros sistemas.</p>` },
+    { h: 'O que vem a seguir', open: true, html: `<p>Ainda não usamos o paralelismo entre os núcleos do Pi 500, as otimizações específicas do código de processamento (DSP), a entrada e saída por GPIO e I2S com a placa Codec Zero, nem um transporte próprio por Ethernet de camada 2. Não há prazo nem ganho prometidos para nenhum deles: cada um entra quando houver uma medida que o justifique, e esta página será atualizada com os 3 boots pedidos e com o que vier.</p>` },
+    { h: 'Tabela e método', html: `${T1}
+<p class="note">Método: pacote #0245, 10/12/2026; 1 boot, 2 passadas, 147 cliques por passada, saída processada; round trip p50 em passos de 125 µs (resolução do relógio de cliques); custo médio por bloco de 125 µs e blocos tardios em 240000 por passada; Raspberry Pi 500 com a PreSonus Quantum ES 2 (enumerada em high-speed, USB 2.0, pelo xHCI do Pi 500), loopback da saída principal 1 para a entrada 1, modo tardio. Os valores vêm dos arquivos degraus.csv de cada passada e da análise do Lab dessa colheita.</p>` },
   ],
 };
