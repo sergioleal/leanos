@@ -31,7 +31,7 @@ ${T1}` },
     { h: 'O cenário medido', html: `<ul class="list">
 <li><b>Processamento:</b> 4 cadeias em série, cada uma com 6 plugins (gate, ganho, NAM, IR, equalizador e delay): <b>4 NAM, 4 IR, 24 plugins</b>, a saída de uma alimentando a seguinte.</li>
 <li><b>Uma thread:</b> o processamento roda numa única thread, sem afinidade fixa, nos núcleos 0 a 2 do kernel; o IO USB fica no núcleo 3. O Raspberry Pi 500 tem 4 núcleos Cortex-A76 e esta medida usa uma thread de processamento.</li>
-<li><b>Interface:</b> uma interface USB comercial, a PreSonus Quantum ES 2, em loopback (saída principal 1 para a entrada 1), modo tardio.</li>
+<li><b>Interface:</b> uma interface USB comercial, a PreSonus Quantum ES 2 (enumerada em high-speed, USB 2.0, pelo xHCI do Pi 500), em loopback (saída principal 1 para a entrada 1), modo tardio.</li>
 <li><b>Taxa:</b> o transporte USB a 96 kHz com a cadeia a 48 kHz é a configuração desta medida; a comparação entre as taxas está no <a href="@/caso-multitaxa/">estudo de caso da multitaxa</a>.</li>
 </ul>` },
     { h: 'Como foi medido', html: `<ul class="list">

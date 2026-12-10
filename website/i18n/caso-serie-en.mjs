@@ -31,7 +31,7 @@ ${T1}` },
     { h: 'The scenario measured', html: `<ul class="list">
 <li><b>Processing:</b> 4 chains in series, each with 6 plugins (gate, gain, NAM, IR, equalizer and delay): <b>4 NAM, 4 IR, 24 plugins</b>, the output of one feeding the next.</li>
 <li><b>One thread:</b> processing runs in a single thread, with no fixed affinity, on kernel cores 0 to 2; USB IO is on core 3. The Raspberry Pi 500 has 4 Cortex-A76 cores and this measurement uses one processing thread.</li>
-<li><b>Interface:</b> a commercial USB interface, the PreSonus Quantum ES 2, in loopback (main output 1 to input 1), late mode.</li>
+<li><b>Interface:</b> a commercial USB interface, the PreSonus Quantum ES 2 (enumerated as high-speed, USB 2.0, by the Pi 500 xHCI), in loopback (main output 1 to input 1), late mode.</li>
 <li><b>Rate:</b> USB transport at 96 kHz with the chain at 48 kHz is the configuration of this measurement; the comparison between rates is in the <a href="@/caso-multitaxa/">multirate case study</a>.</li>
 </ul>` },
     { h: 'How it was measured', html: `<ul class="list">
