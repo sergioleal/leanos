@@ -6223,7 +6223,7 @@ fn inicios(out: &str, extra: &[String]) {
         res.info(
             "fase_fina",
             &format!(
-                "inicio {k}: patamar_clique_us={pk} freq={} fb_db={} cap_db={} out_db={} fb_ev1={} cap_ev1={} out_ev1={}",
+                "inicio {k}: patamar_clique_us={pk} p99_us={p99} max_us={mxk} perdidos={lost} cliques={cn} freq={} fb_db={} cap_db={} out_db={} fb_ev1={} cap_ev1={} out_ev1={}",
                 kv(&st, "freq"),
                 kv(&st, "t_fb_db"),
                 kv(&st, "t_cap_db"),

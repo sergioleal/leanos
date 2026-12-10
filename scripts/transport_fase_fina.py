@@ -18,7 +18,7 @@ import statistics
 from collections import defaultdict
 
 CHAVES = ["fb_db", "cap_db", "out_db", "fb_ev1", "cap_ev1", "out_ev1"]
-PAT = re.compile(r"fase_fina: inicio (\d+): patamar_clique_us=(\d+) freq=(\d+) " + " ".join(f"{k}=(\\d+)" for k in CHAVES))
+PAT = re.compile(r"fase_fina: inicio (\d+): patamar_clique_us=(\d+)(?: p99_us=(\d+) max_us=(\d+) perdidos=(\d+) cliques=(\d+))? freq=(\d+) " + " ".join(f"{k}=(\\d+)" for k in CHAVES))
 
 
 def le(pasta):
@@ -29,8 +29,10 @@ def le(pasta):
     for l in open(p, encoding="utf-8", errors="ignore"):
         m = PAT.search(l)
         if m:
-            v = [int(x) for x in m.groups()]
-            rows.append({"k": v[0], "pat": v[1], "freq": v[2], "raw": dict(zip(CHAVES, v[3:]))})
+            g = m.groups()
+            ex = [int(x) if x is not None else None for x in g[2:6]]
+            v = [int(g[0]), int(g[1]), int(g[6])] + [int(x) for x in g[7:]]
+            rows.append({"k": v[0], "pat": v[1], "freq": v[2], "raw": dict(zip(CHAVES, v[3:])), "p99": ex[0], "max": ex[1], "perd": ex[2], "n": ex[3]})
     return rows
 
 
@@ -71,8 +73,28 @@ def grade(rows):
     return fase, b * 1e6, len(pts)
 
 
+def t1(base, boot="1"):
+    """Tabela do T1 (transport_i): Boot | Taxa | Inicio | P50 | P99 | Max | Perdas | Cliques | Degrau. TODOS os inicios, nenhum descartado.
+    P99,9: com ~100 cliques por inicio equivale ao maximo (coluna Max); nao ha p99,9 separado."""
+    print("Boot | Taxa | Inicio | P50 us | P99 us | P99,9 (~Max) us | Max us | Perdas | Cliques | Degrau (125 us acima do menor da taxa)")
+    for hz in (48000, 96000, 192000):
+        rows = le(os.path.join(base, f"t{hz}", "i"))
+        if not rows:
+            continue
+        menor = min(r["pat"] for r in rows)
+        cont = defaultdict(int)
+        for r in rows:
+            d = round((r["pat"] - menor) / 125.0)
+            cont[d] += 1
+            print(f"{boot} | {hz // 1000} kHz | {r['k']} | {r['pat']} | {r['p99']} | {r['max']} | {r['max']} | {r['perd']} | {r['n']} | {d}")
+        print(f"   resumo {hz // 1000} kHz: N={len(rows)}; degraus: " + ", ".join(f"{d}:{cont[d]}" for d in sorted(cont)) + f"; menor {menor} us; perdas totais {sum(r['perd'] or 0 for r in rows)}")
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "."
+    if "--t1" in sys.argv:
+        t1(base)
+        return
     for hz in (48000, 96000, 192000):
         rows = le(os.path.join(base, f"t{hz}", "i"))
         print(f"\n=== {hz // 1000} kHz: {len(rows)} inicios ===")

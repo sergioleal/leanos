@@ -1,0 +1,3 @@
+# Transport lote I (T1 enxuto): degraus do round trip tardio, 20 inicios por taxa (48/96/192 kHz) + soak de 10 min; 1 boot; ~25 min; limite >= 4x.
+semente limite=60
+transport_i limite=6000

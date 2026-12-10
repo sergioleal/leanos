@@ -238,3 +238,10 @@ Testada so com dados sinteticos (recupera a deriva e separa patamares).
 - H1 sustenta: faixas [min..max] de out_db-cap_db (ou da fase de out_db) disjuntas entre patamares. Refuta: sobrepostas em todas as variaveis.
 - H2 sustenta: nenhuma variavel de fase separa os patamares, e a repeticao no mesmo boot mantem o patamar com fases diferentes.
 Mudar a ordem das campainhas (ou qualquer coisa no driver) so com decisao do usuario.
+
+## 7.10 transport_i (T1 enxuto, autorizado 14:40 pela gestora)
+
+`transport_i`: por taxa (48/96/192 kHz) `rig taxa` + `rig inicios inicios=20 seg=10 settle=0 cont=off carga=off`; no fim, soak de 10 min a 192 kHz (3 spins) no degrau do ultimo inicio.
+Todos os inicios registrados (nenhum descartado, sem reiniciar para escolher). `INFO fase_fina` agora leva p99, max, perdidos e cliques por inicio.
+Analise: `python scripts/transport_fase_fina.py <pasta datada>\transport_i --t1`. T2 (flag no start()) e H4 (instrumento por inicio) NAO autorizados.
+Dados de T4 (14:45): degrau independente de MFINDEX mod 2/4/8 e do mf dos 1os eventos (13 reinicios por taxa + 90 do historico a 48 kHz).
