@@ -4,7 +4,7 @@
 # com o registro por celula. Sem audio no QEMU: so o ENCANAMENTO; os numeros do QEMU NAO representam o Pi 500.
 # Modelo e IRs vem de models\ (fora do git; as IRs lb31..lb36 sao da colecao local do usuario).
 #   .\scripts\qemu-lb-test.ps1 -Fase lb1      (ou -Fase lb2; -Fase lb3 = a lb2 em 2 threads, pacotes testes\lbpk2)
-param([ValidateSet('lb1', 'lb1r', 'lb2', 'lb3')][string]$Fase = 'lb1', [int]$Seconds = 9000)
+param([ValidateSet('lb1', 'lb1r', 'lb2', 'lb3', 'mt48x96')][string]$Fase = 'lb1', [int]$Seconds = 9000)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root

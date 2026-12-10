@@ -1,0 +1,6 @@
+# Plano mt48x96 (MULTITAXA: 48 kHz nativo x 96 kHz com a cadeia a 48 kHz pelo reamostrador do host, taxa_dsp 48000 q2); plano do Lab
+# (docs/PLANO_MULTITAXA_48X96.md), aprovado pela gestora 2026-12-10. QUANTUM (pos3 usb0 p2, pos1 vazia), S1 guarda 0, 30 s por celula.
+# 7 celulas (D0,FN,FNI1,FNI4,FL1,FS2X1,FS4X1 em SERIE; grupo 8 fora) x 2 passadas x 2 bracos (saida PROCESSADA e saida=original) x 48 e 96 kHz, 1 boot
+# (~43 min). Sem mexer em cabo nem ganho; teclado do Pi intocado. Limite >= 4x o boot.
+semente limite=60
+mt48x96 limite=10800
