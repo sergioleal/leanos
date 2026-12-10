@@ -1,0 +1,3 @@
+# Transport lote J: por que o soak do T1 ficou 125 us abaixo (carga x entrada do soak); 192 kHz, 1 boot, ~20 min; limite >= 4x.
+semente limite=60
+transport_j limite=4800

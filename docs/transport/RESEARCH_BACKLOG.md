@@ -245,3 +245,8 @@ Mudar a ordem das campainhas (ou qualquer coisa no driver) so com decisao do usu
 Todos os inicios registrados (nenhum descartado, sem reiniciar para escolher). `INFO fase_fina` agora leva p99, max, perdidos e cliques por inicio.
 Analise: `python scripts/transport_fase_fina.py <pasta datada>\transport_i --t1`. T2 (flag no start()) e H4 (instrumento por inicio) NAO autorizados.
 Dados de T4 (14:45): degrau independente de MFINDEX mod 2/4/8 e do mf dos 1os eventos (13 reinicios por taxa + 90 do historico a 48 kHz).
+
+## 7.11 T1 (#0242) colhido e transport_j (2026-12-10)
+- Fatos T1: N=20/taxa, 1 boot, 0 perdas. 48k 1640x19/1766x1; 96k 1272x9/1397x10/1522x1; 192k 1161x6/1286x12/1411x2. Soak 10 min 192k: p50 1036 us, 0 perdas/underruns.
+- Correcao: o soak (1036) esta 125 us abaixo do menor inicio (1161), mas `rig inicios` e `rig soak` usam o MESMO adiantamento (125 | LATE): o confundidor "adiantamento" nao existe. Diferencas reais: 3 spins (inicios do T1 com carga=off), entrada em processo novo sem reiniciar o fluxo, duracao.
+- transport_j: A 20 inicios carga=off (controle), 3 soaks de 1 min, C 20 inicios carga=on, 2 soaks de 1 min; 192 kHz, 1 boot. H1 carga, H2 sorteio com degrau raro, H3 entrada do soak.
