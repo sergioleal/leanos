@@ -537,3 +537,5 @@ td b{color:var(--text)}
 
 .cases{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}.case{display:flex;flex-direction:column;gap:6px;padding:18px 20px;border:2px solid var(--line);background:var(--bg2);color:var(--text)}.case:hover{border-color:#f0682a}.case h3{margin:0}.case b{font:700 28px/1.1 var(--mono);color:#f0682a}.case p{margin:0;font-size:15px}.case .go{margin-top:auto;font-weight:700}@media(max-width:700px){.cases{grid-template-columns:1fr}}
 .cases.one{grid-template-columns:1fr}.cases.one .case{padding:22px 24px}
+
+.exp-b blockquote{margin:16px 0 4px;padding:14px 20px;border-left:4px solid #f0682a;background:var(--bg2);font:600 18px/1.45 var(--sans,inherit)}
