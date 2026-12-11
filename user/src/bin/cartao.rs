@@ -69,10 +69,10 @@ impl Saida {
         if ok {
             self.ok += 1;
             let _ = writeln!(self, "OK {nome}");
-            println!("OK {nome}");
+            ulib::logln!("OK {nome}");
         } else {
             let _ = writeln!(self, "FALHA {nome}: {falha}");
-            println!("FALHA {nome}: {falha}");
+            ulib::logln!("FALHA {nome}: {falha}");
         }
     }
     fn info(&mut self, nome: &str, valor: core::fmt::Arguments) {

@@ -54,17 +54,17 @@ impl Saida {
             Ok(()) => {
                 self.ok += 1;
                 let _ = writeln!(self, "OK {nome}");
-                println!("OK {nome}");
+                ulib::logln!("OK {nome}");
             }
             Err(d) => {
                 let _ = writeln!(self, "FALHA {nome}: {}", d.as_str());
-                println!("FALHA {nome}: {}", d.as_str());
+                ulib::logln!("FALHA {nome}: {}", d.as_str());
             }
         }
     }
     fn info(&mut self, nome: &str, valor: core::fmt::Arguments) {
         let _ = writeln!(self, "INFO {nome}: {valor}");
-        println!("INFO {nome}: {valor}");
+        ulib::logln!("INFO {nome}: {valor}");
     }
 }
 

@@ -34,7 +34,7 @@ static VERBOSO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool:
 macro_rules! eco {
     ($($a:tt)*) => {
         if VERBOSO.load(core::sync::atomic::Ordering::Relaxed) {
-            println!($($a)*)
+            ulib::logln!($($a)*)
         }
     };
 }
@@ -410,7 +410,7 @@ struct Opts<'a> {
 fn resultado(o: &Opts, a: core::fmt::Arguments) {
     let mut t = Text::<240>::new();
     let _ = t.write_fmt(a);
-    println!("RESULTADO update: {}", t.as_str());
+    ulib::logln!("RESULTADO update: {}", t.as_str());
     guarda_ultimo(o, "RESULTADO update: ", t.as_str());
 }
 
@@ -488,7 +488,7 @@ fn relatorio_problema(o: &Opts, salvar: bool, nota: &str) -> Res<()> {
     print!("{texto}");
     println!("----- fim -----");
     if !salvar {
-        println!("RESULTADO relatorio: so mostrado; nada foi gravado nem enviado. Para salvar: update report-problema salvar [nota=...]");
+        ulib::logln!("RESULTADO relatorio: so mostrado; nada foi gravado nem enviado. Para salvar: update report-problema salvar [nota=...]");
         return Ok(());
     }
     let (y, mo, d, h, mi, se) = ulib::clock::civil(ulib::clock::now());
@@ -497,7 +497,7 @@ fn relatorio_problema(o: &Opts, salvar: bool, nota: &str) -> Res<()> {
     if !ulib::fs::write(dest.as_str(), texto.as_bytes()) {
         return Err("nao consegui salvar em /dados/relatorios (a particao DADOS esta montada?)");
     }
-    println!("RESULTADO relatorio: salvo em {} (nada foi enviado pela rede)", dest.as_str());
+    ulib::logln!("RESULTADO relatorio: salvo em {} (nada foi enviado pela rede)", dest.as_str());
     Ok(())
 }
 
@@ -635,14 +635,14 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
                 if let Some(w) = w.take() {
                     w.abort();
                 }
-                println!("FALHA {}: tamanho ou SHA-256 diferente do manifesto", e.path);
+                ulib::logln!("FALHA {}: tamanho ou SHA-256 diferente do manifesto", e.path);
                 return Err("arquivo baixado nao confere com o manifesto: descartado");
             }
             Err(er) => {
                 if let Some(w) = w.take() {
                     w.abort();
                 }
-                println!("FALHA {}: {}", e.path, er);
+                ulib::logln!("FALHA {}: {}", e.path, er);
                 return Err(er);
             }
         }
@@ -707,7 +707,7 @@ impl Rel {
             let _ = write!(t, ": {}", d.as_str());
         }
         if tipo == "FALHA" {
-            println!("{}", t.as_str());
+            ulib::logln!("{}", t.as_str());
         } else {
             eco!("{}", t.as_str());
         }
@@ -872,11 +872,11 @@ fn selftest(dir: &str, o: &Opts) {
     let mut out = Text::<3400>::new();
     let _ = write!(out, "RESULTADO update {veredito} {}/{}\n{}", r.ok, r.ok + r.falha, r.corpo.as_str());
     let _ = write!(out, "INFO duracao: {} ms\n", uptime_ms() - t0);
-    println!("[selftest update] RESULTADO update {veredito} {}/{}", r.ok, r.ok + r.falha);
+    ulib::logln!("[selftest update] RESULTADO update {veredito} {}/{}", r.ok, r.ok + r.falha);
     ulib::fs::mkdir(dir);
     let p = path(format_args!("{dir}/resultado.txt"));
     if !ulib::fs::write(p.as_str(), out.as_str().as_bytes()) {
-        println!("[selftest update] nao foi possivel gravar {} (sem cartao ou pasta inexistente)", p.as_str());
+        ulib::logln!("[selftest update] nao foi possivel gravar {} (sem cartao ou pasta inexistente)", p.as_str());
     }
     let p2 = path(format_args!("{dir}/info.txt"));
     ulib::fs::write(p2.as_str(), info_txt.as_str().as_bytes());
@@ -948,7 +948,7 @@ fn tryboot_teste(dir: &str) {
     let mut out = Text::<1200>::new();
     let _ = write!(out, "RESULTADO update_tryboot {veredito} {}/{}
 {}", r.ok, r.ok + r.falha, r.corpo.as_str());
-    println!("[tryboot-teste] RESULTADO update_tryboot {veredito} {}/{}", r.ok, r.ok + r.falha);
+    ulib::logln!("[tryboot-teste] RESULTADO update_tryboot {veredito} {}/{}", r.ok, r.ok + r.falha);
     ulib::fs::mkdir(dir);
     let p = path(format_args!("{dir}/resultado.txt"));
     ulib::fs::write(p.as_str(), out.as_str().as_bytes());
@@ -1123,7 +1123,7 @@ fn staging_completo(o: &Opts, m: &Manifest) -> Res<()> {
         let local = if e.path == "leanos.img" { Path::from_str(ativo.kernel()) } else { path(format_args!("/{}", e.path)) };
         let no_cartao = local_hash(local.as_str(), e.size) == Some(e.sha);
         if !no_staging && !no_cartao {
-            println!("FALHA staging: {} nao esta no staging com o SHA-256 certo", e.path);
+            ulib::logln!("FALHA staging: {} nao esta no staging com o SHA-256 certo", e.path);
             return Err("staging incompleto ou corrompido");
         }
     }
@@ -1168,7 +1168,7 @@ fn instalar_pacote(o: &Opts, m: &Manifest) -> Res<u32> {
                 }
                 Ok(false) => {}
                 Err(_) => {
-                    println!("FALHA ao instalar /{}", e.path);
+                    ulib::logln!("FALHA ao instalar /{}", e.path);
                     return Err("falha ao instalar um arquivo (o kernel e o boot nao dependem dele; rode de novo)");
                 }
             }
@@ -1340,7 +1340,7 @@ fn ab_boot(o: &Opts) {
         updcore::ab::Acao::Confirmar(p) => {
             eco!("[ab-boot] boot em tryboot no slot {} (pacote #{:04}): confirmando", p.alvo.letra(), p.pacote);
             if updcore::ab::confirmar(&mut fs, p).is_err() {
-                println!("FALHA ab-boot: nao consegui trocar o slot ativo; o proximo boot normal volta ao kernel anterior");
+                ulib::logln!("FALHA ab-boot: nao consegui trocar o slot ativo; o proximo boot normal volta ao kernel anterior");
                 return;
             }
             let p2 = updcore::ab::Pendente { fase: updcore::ab::Fase::Instalando, ..p };
@@ -1542,7 +1542,9 @@ fn retorno_enviar(dir: &str) {
             let mut sg = [0u8; 64];
             let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
             let rel = path(format_args!("r/{}", id.as_str()));
-            let mut resp = [0u8; 256];
+            // Os cabecalhos de resposta da Cloudflare passam de 256 B: com o buffer cheio o laco de leitura de `http_req` para de ler,
+            // espera 15 s e acusa "o servidor nao respondeu" mesmo com o PUT gravado (visto no Pi, #0253: o arquivo chegava ao PC).
+            let mut resp = [0u8; 2048];
             let t_put = ulib::uptime_ms();
             prog(format_args!("retorno: PUT {nome} ({tam} bytes)"));
             let res = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp);
@@ -1579,7 +1581,7 @@ fn fecha_teste(dir: &str, nome: &str, r: &Rel, veredito: &str, extra_ok: u32) {
     let fs_ = tudo.as_str().lines().filter(|l| l.starts_with("FALHA ")).count();
     let veredito = if fs_ > 0 { "FALHA" } else { veredito };
     let _ = write!(out, "RESULTADO {nome} {veredito} {oks}/{}\n{}", oks as usize + fs_, tudo.as_str());
-    println!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
+    ulib::logln!("[{nome}] RESULTADO {nome} {veredito} {oks}/{}", oks as usize + fs_);
     ulib::fs::mkdir(dir);
     ulib::fs::write(path(format_args!("{dir}/resultado.txt")).as_str(), out.as_str().as_bytes());
     if !SEM_RETORNO.load(core::sync::atomic::Ordering::Relaxed) {
@@ -1811,7 +1813,13 @@ fn real(dir: &str, marca: &str, o: &Opts) {
         }
         // A confirmacao acontece NO boot em tryboot (o flag so some no boot seguinte): nesse boot tryboot=true e o bootargs ja traz o slot
         // novo; a prova de que o slot ficou PERMANENTE e um 2o boot, normal (tryboot=false), com o mesmo bootargs.
-        let tem = ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" });
+        // O slot A no boot NORMAL e o padrao (sem /slot.txt, `kernel=leanos.img`): o bootargs nao traz `leanos_slot=` (ver
+        // `Slot::de_bootargs`, "sem a marca = A"). So o tryboot e o slot B passam a marca no bootargs.
+        let tem = if outro == updcore::ab::Slot::A && !tb {
+            !ba.as_str().split_whitespace().any(|t| t == "leanos_slot=b")
+        } else {
+            ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" })
+        };
         if ativo == outro && tem {
             if tb {
                 r.ok("slot", format_args!("confirmado no boot em tryboot: slot.txt aponta o slot {} e o bootargs traz leanos_slot={}", ativo.letra(), ativo.letra()));
@@ -2135,7 +2143,7 @@ fn main() {
     if cmd == "report-problema" {
         let salvar = args.split(' ').any(|t| t == "salvar");
         if let Err(e) = relatorio_problema(&o, salvar, nota) {
-            println!("FALHA relatorio: {e}");
+            ulib::logln!("FALHA relatorio: {e}");
             ulib::exit(1);
         }
         return;
@@ -2173,7 +2181,7 @@ fn main() {
     }
     if matches!(cmd, "install" | "instalar") {
         if let Err(e) = instalar(&o) {
-            println!("FALHA update: {e}");
+            ulib::logln!("FALHA update: {e}");
             guarda_ultimo(&o, "FALHA update: ", e);
             ulib::exit(1);
         }
@@ -2196,7 +2204,7 @@ fn main() {
         }
     }
     if o.url.as_str().is_empty() {
-        println!("FALHA update: sem servidor (use url=host[:porta]/prefixo ou /update.cfg com a linha url=...)");
+        ulib::logln!("FALHA update: sem servidor (use url=host[:porta]/prefixo ou /update.cfg com a linha url=...)");
         ulib::exit(1);
     }
     if cmd == "real" {
@@ -2209,7 +2217,7 @@ fn main() {
         return;
     }
     if let Err(e) = run(cmd, &o) {
-        println!("FALHA update: {e}");
+        ulib::logln!("FALHA update: {e}");
         guarda_ultimo(&o, "FALHA update: ", e);
         ulib::exit(1);
     }

@@ -15,6 +15,7 @@ Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
+Copy-Item (Join-Path $files 'testes\sh\glob.sh') (Join-Path $extra 'x_glob.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`nruim`ntrava limite=3`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "#passos 3`ntstep primeiro passo`nhello passo do filho`ntstep terceiro passo`necho RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_ruim.sh'), "echo RESULTADO ruim FALHA 0/1 > `$1/resultado.txt`necho FALHA ab_include: NAO veio >> `$1/resultado.txt`n")
@@ -31,13 +32,14 @@ cp /x_args.sh /testes/args/teste.sh
 cp /x_resumo.sh /testes/resumo.sh
 cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
+cp /x_glob.sh /testes/sh/glob.sh
 cp /x_trava.sh /testes/trava/teste.sh
 mkdir /testes/ruim
 mkdir /testes/parc
 cp /x_parc.sh /testes/parc/teste.sh
 cp /x_ruim.sh /testes/ruim/teste.sh
 write /pacote.txt pacote #TESTE commit abc1234
-TS_LIMITE=40
+TS_LIMITE=100
 sleep 45
 drain
 echo ==TELA-INI==
@@ -72,6 +74,10 @@ write /testes/lista.txt parc
 echo ==TELA2-INI==
 source /testes.sh
 echo ==TELA2-FIM==
+# update (so verificacao local, sem rede nem cartao): toda linha de log leva hh:mm:ss
+echo ==UPD-INI==
+update selftest /dados/updtest url=127.0.0.1:9/x verbose
+echo ==UPD-FIM==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 $env:LEANOS_SD_EXTRA = $extra
@@ -133,6 +139,16 @@ else {
     if (@($l2 | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da 2a tela sem o uptime hh:mm:ss na frente"; $bad++ }
     $l2 = @($l2 | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
     if (($l2 -join "`n") -ne (@('1/1 parc', 'RESULTADO plano PARCIAL: rode source /testes.sh de novo') -join "`n")) { Write-Host "  FALHA  PARCIAL deveria ser neutro: 1/1 parc + PARCIAL (sem FALHOU)"; $bad++ }
+}
+$u = [regex]::Match($serial, '(?s)==UPD-INI==\r?\n(.*?)==UPD-FIM==')
+if (-not $u.Success) { Write-Host "  FALTA  marcadores ==UPD-INI==/==UPD-FIM=="; $bad++ }
+else {
+    $lu = @($u.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' -and $_ -notmatch '^\[update terminou' })
+    Write-Host "--- update selftest (log com hora) ---"; $lu | Select-Object -First 12 | ForEach-Object { Write-Host "  | $_" }
+    $semU = @($lu | Where-Object { $_ -notmatch '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ' })
+    if ($lu.Count -eq 0) { Write-Host "  FALTA  update selftest nao imprimiu nada"; $bad++ }
+    elseif ($semU.Count -gt 0) { Write-Host "  FALHA  update: linhas sem hh:mm:ss: $($semU -join ' | ')"; $bad++ }
+    else { Write-Host "  ok     update: as $($lu.Count) linhas de log levam hh:mm:ss" }
 }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."

@@ -14,6 +14,7 @@ pub mod hud;
 pub mod gfx;
 pub mod net;
 pub mod layout;
+pub mod log;
 pub mod registry;
 pub mod capture;
 pub mod redirect;

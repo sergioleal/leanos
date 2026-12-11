@@ -7,9 +7,10 @@ D6 só tem a tecla Menu (15 = Shift+F3).
 
 | Tecla | O que faz |
 |---|---|
-| Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** (em ordem de bytes, como o `ls` do Unix). Nomes longos (VFAT) completam inteiros, **espaços são escapados** (`arquivo\ com\ espaco.txt`) e pastas ganham a `/`. `/bin` e `/lib` listam também os programas embutidos no kernel, mesmo que a pasta do cartão tenha outro nome |
-| Setas cima/baixo | histórico (8 linhas, guardado no estado do app) |
-| Setas esquerda/direita, Home/End (ou Ctrl+A/Ctrl+E), Del | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
+| Tab | completa a palavra no fim da linha: comandos, arquivos/pastas e `$variáveis`. Um candidato: completa inteiro; vários: completa o prefixo comum; **Tab de novo lista as opções** (em ordem de bytes, como o `ls` do Unix). Nomes longos (VFAT) completam inteiros, **espaços são escapados** (`arquivo\ com\ espaco.txt`) e pastas ganham a `/`. `/bin` e `/lib` listam também os programas embutidos no kernel, mesmo que a pasta do cartão tenha outro nome. `/bin` **sempre** entra nos candidatos de comando (um `PATH` guardado vazio ou com caixa antiga, ex. `/BIN`, não deixa o Tab sem os programas), e o mesmo nome listado duas vezes conta uma só |
+| Setas cima/baixo | percorrem o histórico persistente (veja abaixo) |
+| Setas esquerda/direita (ou Ctrl+B/Ctrl+F), Home/End (ou Ctrl+A/Ctrl+E), Del (ou Ctrl+D) | editam **no meio da linha**: o cursor anda e as letras entram onde ele está |
+| Ctrl+U / Ctrl+K / Ctrl+W | apaga do início até o cursor / do cursor até o fim / a palavra antes do cursor (como no bash) |
 | Backspace | apaga |
 | Ctrl+C | **interrompe o programa em primeiro plano** (o kernel o mata no caminho do teclado, sem depender do shell; o shell avisa `[prog interrompido]`, `$?` = 130) e **aborta o script/`for`/`eachline` em curso** (a rodada do `/testes.sh` inteira); no prompt cancela a linha |
 | Ctrl+\ | mata só o programa em primeiro plano (o script continua) |
@@ -31,10 +32,11 @@ valor até 64 caracteres. As variáveis ficam no estado do app: sobrevivem a sai
 
 ## Histórico persistente e `!`
 
-O histórico dos comandos digitados sobrevive ao fim do shell e ao reboot. Fica no arquivo `/dados/sh_historico` (um comando por
-linha; se o `/dados` não estiver montado, em `/state/sh_historico`). Até 1000 linhas (48 KiB); passou disso, as mais antigas saem.
-Comando igual ao anterior não é repetido. O shell lê o arquivo ao abrir e regrava a cada comando digitado, na hora do Enter (antes de
-executar), fora de qualquer medição.
+O histórico dos comandos digitados sobrevive ao fim do shell e ao reboot. Fica no arquivo `/dados/historico_sh.txt` (texto puro, um comando
+por linha). Até 500 linhas; passou disso, as mais antigas saem. Comando igual ao anterior não é repetido. **Sem `/dados` montado o shell
+funciona igual, só que sem persistir (sem erro).** O shell lê o arquivo ao abrir e regrava a cada comando digitado, na hora do Enter
+(antes de executar; `history -T` mede o custo: no QEMU 500 linhas = 66 ms, e menos que isso com o histórico mais curto).
+**Linhas com segredo não vão para o arquivo** (contêm `retorno.key`, `.key`, `senha`, `password`, `token`, `secret`, `chave`...): ficam só nas setas até fechar o shell.
 
 - **Só o que você digita é guardado.** Scripts, `/init.sh` (autorun), o `testes` e o modo `sh script` não leem nem gravam o histórico.
 - Setas cima/baixo percorrem o histórico.
@@ -43,7 +45,7 @@ executar), fora de qualquer medição.
   `!?texto` o último que contém texto. Vale no meio da linha (`sudo !!`). `!` solto ou seguido de espaço é literal. Não achou:
   `!zzz: event not found` e nada roda.
 - `history` lista com número; `history N` só os N últimos; `history -c` apaga (memória e arquivo); `history -r` relê o arquivo;
-  `history -w` regrava; `history -s CMD` acrescenta sem executar; `history -p LINHA` imprime a expansão (usado nos testes).
+  `history -w` regrava; `history -T` grava e mostra o tempo; `history -s CMD` acrescenta sem executar (sem gravar); `history -p LINHA` imprime a expansão (usado nos testes).
 
 ## Interromper um programa
 
@@ -98,7 +100,7 @@ tend SESSAO ARQ                 grava RESULTADO SESSAO OK|FALHA passou/total + a
 tedit VAR teclas                digita na edição de linha e guarda o resultado em VAR (Tab, setas...)
 ```
 
-`tedit` aceita `{T}` Tab, `{L}` `{R}` setas, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{U}` `{N}` cima/baixo; por exemplo
+`tedit` aceita `{T}` Tab, `{L}` `{R}` setas, `{H}` Home, `{E}` End, `{D}` Del, `{B}` Backspace, `{U}` `{N}` cima/baixo; minúsculas são Ctrl: `{a}` `{e}` `{u}` `{k}` `{w}` `{b}` `{f}` `{d}`; por exemplo
 `tedit L "cat /testes/sh/tmp/al{T}"` deixa em `$L` o que o Tab escreveu.
 
 ## Hora e data
@@ -106,6 +108,21 @@ tedit VAR teclas                digita na edição de linha e guarda o resultado
 `date` mostra a hora; `date AAAA-MM-DD HH:MM[:SS]` a acerta. É um relógio por software: começa na hora em que
 o kernel foi compilado, avança com o uptime e é guardado em `/state/clock.bin` ao reiniciar/desligar pelo menu
 (sem ficar para trás). Os arquivos criados levam essa data. O Pi 500 tem RTC, mas ainda não o usamos.
+
+## Curingas (globbing)
+
+Nos **argumentos** de um comando (não no nome do comando, nem em `NOME=valor`): `*` (qualquer trecho), `?` (um caractere), `[abc]`,
+`[a-z]` e `[!abc]` (ou `[^abc]`). Exemplos: `ls *.txt`, `cat /dados/testes/*.log`, `rm a?.txt`, `cp /dados/*.nbn /backup`, `for F in *.txt do ...`.
+
+- Só o **último componente** do caminho tem curinga (`pasta/*.txt` vale, `*/x.txt` não); sem recursão e sem `**`.
+- A expansão olha o diretório do trecho antes do último `/` (ou o diretório atual) e devolve os nomes em **ordem de bytes**, como o `ls`.
+  A caixa conta (`z*` não casa com `Z.txt`). Nomes que começam com `.` só casam com um padrão que também começa com `.`.
+- Se nada casar, o texto fica **literal** (como o sh do Unix): `echo *.xyz` escreve `*.xyz`.
+- Aspas (`'*.txt'`, `"*.txt"`) e contrabarra (`\*`) desligam a expansão; o valor de uma variável entre aspas (`"$X"`) também não expande.
+- `ls`, `cat`, `rm`, `cp` e `mv` aceitam vários argumentos (é o que o curinga produz): `ls` mostra cada arquivo e lista cada pasta com um
+  título; `cat`/`rm` repetem por argumento; `cp`/`mv` com várias origens exigem que o último seja uma pasta.
+- Passou do limite da linha (512 bytes) ou de 128 nomes: **ERRO e o comando não roda** (nunca corta calado).
+- Vale também em scripts e roteiros (`/testes/sh/glob.sh` testa tudo isso).
 
 ## Aspas
 
