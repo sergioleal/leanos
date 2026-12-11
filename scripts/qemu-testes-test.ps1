@@ -15,6 +15,7 @@ Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
 Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\sh\teste.sh') (Join-Path $extra 'x_sh.sh')
+Copy-Item (Join-Path $files 'testes\sh\glob.sh') (Join-Path $extra 'x_glob.sh')
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), "# plano de teste`n`nsh`nnaoexiste`nargs limite=30 alfa beta`nruim`ntrava limite=3`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_args.sh'), "#passos 3`ntstep primeiro passo`nhello passo do filho`ntstep terceiro passo`necho RESULTADO args OK 1/1 > `$1/resultado.txt`necho INFO args: `$2 `$3 >> `$1/resultado.txt`n")
 [IO.File]::WriteAllText((Join-Path $extra 'x_ruim.sh'), "echo RESULTADO ruim FALHA 0/1 > `$1/resultado.txt`necho FALHA ab_include: NAO veio >> `$1/resultado.txt`n")
@@ -31,6 +32,7 @@ cp /x_args.sh /testes/args/teste.sh
 cp /x_resumo.sh /testes/resumo.sh
 cp /x_lista.txt /testes/lista.txt
 cp /x_sh.sh /testes/sh/teste.sh
+cp /x_glob.sh /testes/sh/glob.sh
 cp /x_trava.sh /testes/trava/teste.sh
 mkdir /testes/ruim
 mkdir /testes/parc

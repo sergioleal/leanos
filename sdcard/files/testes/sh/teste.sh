@@ -72,6 +72,9 @@ ckeq dados_rm_sumiu 1 "$(test -e $W/a/b/d.txt; echo $?)"
 ck dados_rm_r "rm -r $W/a"
 ckeq dados_rm_r_sumiu 1 "$(test -e $W/a; echo $?)"
 
+# --- curingas (globbing): roteiro proprio (glob.sh), mesma contagem e mesma pasta de trabalho
+source /testes/sh/glob.sh $1
+
 # --- rm -r com muitos arquivos de nome longo (a listagem do kernel cabe em ~45 nomes por vez)
 ck dados_muitos_mkdir mkdir $W/many
 for I in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 do echo x > $W/many/arquivo_com_nome_bem_longo_numero_a$I.txt
@@ -118,6 +121,19 @@ touch "$F/arquivo com espaco.txt"
 TS_UNICA=1
 tedit L "ech{T}"
 ckeq tab_comando echo "$L"
+tedit L "upd{T}"
+ckeq tab_comando_de_bin update "$L"
+tedit L "upd{T}x"
+ckeq tab_comando_de_bin_um_candidato "update x" "$L"
+PATH_ORIG=$PATH
+PATH=/BIN
+tedit L "upd{T}"
+ckeq tab_path_com_caixa_errada update "$L"
+PATH=
+tedit L "upd{T}"
+ckeq tab_path_vazio update "$L"
+PATH=$PATH_ORIG
+unset PATH_ORIG
 tedit L "cat $F/unico_a{T}"
 ckeq tab_arquivo "cat $F/unico_arquivo_xyz.txt" "$L"
 tedit L "cat $F/al{T}"
@@ -200,7 +216,7 @@ ckeq limite_args_programa_288_erro 2 $?
 unset B X
 
 # --- historico (history e !): semeado com history -s; o arquivo do usuario e guardado e restaurado
-HF=/dados/sh_historico
+HF=/dados/historico_sh.txt
 test -f $HF && cp $HF $W/hist.bak
 history -c
 history -s echo um
@@ -215,12 +231,27 @@ ckeq hist_contem "ls /dados" "$(history -p '!?dad')"
 ckeq hist_no_meio_da_linha "sudo echo dois" "$(history -p 'sudo !!')"
 ckeq hist_bang_literal "echo oi!" "$(history -p 'echo oi!')"
 ckeq hist_nao_achou "!zzz: event not found" "$(history -p '!zzz')"
+history -w
 history > $W/h.txt
 ckeq hist_sem_duplicata_seguida 3 "$(grep -c '  ' $W/h.txt)"
 ckeq hist_arquivo_gravado 3 "$(grep -c o $HF)"
 write $HF "echo carregado"
 history -r
 ckeq hist_recarrega_do_arquivo "echo carregado" "$(history -p '!!')"
+history -c
+history -s echo antes
+history -s cat retorno.key
+history -s echo SENHA=abc
+history -s echo depois
+history -w
+ckeq hist_segredo_fora_do_arquivo "echo antes echo depois" "$(cat $HF)"
+ckeq hist_segredo_continua_nas_setas "echo SENHA=abc" "$(history -p '!?SENHA')"
+# 500 linhas: custo de gravar (o que cada Enter paga); o tempo vai no resultado como informacao
+history -c
+for I in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 do for J in 0 1 2 3 4 5 6 7 8 9 do for K in 0 1 2 3 4 5 6 7 8 9 do history -s comando de exemplo numero $I$J$K
+history -T > $W/h500.txt
+ck hist_teto_500_linhas "grep -q 'gravou 500 linhas' $W/h500.txt"
+tinfo hist_gravar_500_linhas "$(history -T)"
 history -c
 ckeq hist_limpo "!!: event not found" "$(history -p '!!')"
 test -f $W/hist.bak && cp $W/hist.bak $HF
