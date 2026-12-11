@@ -97,6 +97,8 @@ struct Shell {
     args: [Text<ARGMAX>; 10],
     /// A linha em montagem nao coube (Lin): `cortou` vira ERRO.
     cut: core::cell::Cell<bool>,
+    /// Dentro de aspas, os curingas do VALOR de uma variavel ou de `$(...)` nao expandem (veja `put`).
+    litmode: core::cell::Cell<bool>,
     nargs: usize,
     /// Código de saída do último comando ($?).
     status: i32,
@@ -173,7 +175,7 @@ fn next_key(deck: &mut Deck) -> u8 {
 fn main() {
     let mut sh = Shell::new();
     let restored = ulib::state::load(STATE_VERSION, |r| sh.load_state(r));
-    hist_load(); // o histórico vem do arquivo (/dados/sh_historico ou /state/sh_historico)
+    hist_load(); // o histórico vem do arquivo (/dados/historico_sh.txt)
     println!();
     println!("LeanOS shell (pid {}). Digite 'help' para ver os comandos.", ulib::getpid());
     println!("Voltar ao menu: tecla Menu do D6 (S-F3, ou o comando exit).");
@@ -303,6 +305,118 @@ fn split_redirect(seg: &str) -> (&str, Option<(bool, &str)>) {
         i += 1;
     }
     (seg, None)
+}
+
+/// Caracteres de padrao que vieram entre aspas ou escapados: viram estes marcadores ate o fim da expansao (nao casam como curinga).
+const LIT_STAR: u8 = 0x1d;
+const LIT_QUEST: u8 = 0x1c;
+const LIT_BRACK: u8 = 0x1b;
+
+/// Um `[...]` que comeca em `p[pi]`: Some((casou com c, indice depois do ']')). None = nao ha ']' (o '[' e literal).
+fn glob_class(p: &[u8], pi: usize, c: u8) -> Option<(bool, usize)> {
+    let mut j = pi + 1;
+    let neg = matches!(p.get(j), Some(b'!') | Some(b'^'));
+    if neg {
+        j += 1;
+    }
+    let ini = j;
+    let mut ok = false;
+    loop {
+        let &a = p.get(j)?;
+        if a == b']' && j > ini {
+            return Some((ok != neg, j + 1));
+        }
+        if p.get(j + 1) == Some(&b'-') && p.get(j + 2).is_some_and(|&z| z != b']') {
+            if a <= c && c <= p[j + 2] {
+                ok = true;
+            }
+            j += 3;
+        } else {
+            if a == c {
+                ok = true;
+            }
+            j += 1;
+        }
+    }
+}
+
+/// `*` (qualquer sequencia), `?` (um caractere), `[abc]`, `[a-z]`, `[!abc]`. A caixa conta. Marcadores LIT_* casam como o proprio caractere.
+fn glob_match(p: &[u8], s: &[u8]) -> bool {
+    let (mut pi, mut si) = (0usize, 0usize);
+    let mut star: Option<(usize, usize)> = None;
+    while si < s.len() {
+        let mut advance = None;
+        if pi < p.len() {
+            match p[pi] {
+                b'*' => {
+                    star = Some((pi + 1, si));
+                    pi += 1;
+                    continue;
+                }
+                b'?' => advance = Some((pi + 1, si + 1)),
+                b'[' => {
+                    if let Some((ok, next)) = glob_class(p, pi, s[si]) {
+                        if ok {
+                            advance = Some((next, si + 1));
+                        }
+                    } else if s[si] == b'[' {
+                        advance = Some((pi + 1, si + 1));
+                    }
+                }
+                m => {
+                    let lit = match m {
+                        LIT_STAR => b'*',
+                        LIT_QUEST => b'?',
+                        LIT_BRACK => b'[',
+                        o => o,
+                    };
+                    if lit == s[si] {
+                        advance = Some((pi + 1, si + 1));
+                    }
+                }
+            }
+        }
+        match advance {
+            Some((np, ns)) => {
+                pi = np;
+                si = ns;
+            }
+            None => match star {
+                Some((sp, ss)) => {
+                    pi = sp;
+                    si = ss + 1;
+                    star = Some((sp, ss + 1));
+                }
+                None => return false,
+            },
+        }
+    }
+    while pi < p.len() && p[pi] == b'*' {
+        pi += 1;
+    }
+    pi == p.len()
+}
+
+/// A palavra tem curinga de verdade (nao entre aspas/escapado)? `[` so conta com um `]` depois.
+fn has_glob(w: &str) -> bool {
+    let b = w.as_bytes();
+    b.iter().enumerate().any(|(i, &c)| c == b'*' || c == b'?' || (c == b'[' && b[i + 1..].contains(&b']')))
+}
+
+/// Volta os marcadores LIT_* aos caracteres de verdade.
+fn restore_lit(s: &str) -> Lin {
+    let mut t = Lin::new();
+    for c in s.chars() {
+        let mut b = [0u8; 4];
+        let r: &str = match c {
+            '\u{1d}' => "*",
+            '\u{1c}' => "?",
+            '\u{1b}' => "[",
+            _ => c.encode_utf8(&mut b),
+        };
+        t.push_str(r);
+    }
+    t
 }
 
 /// Devolve os espaços de palavra (SP) a espaços de verdade (para caminhos, textos e argumentos).
@@ -499,9 +613,9 @@ fn split_command(s: &str) -> (&str, Op, &str) {
 
 // ---------------------------------------------------------------- histórico persistente
 // As linhas digitadas ficam num buffer estático (uma por linha, até HLINES linhas e HBYTES bytes) e vão para o arquivo
-// /dados/sh_historico (ou /state/sh_historico se o /dados não estiver montado), então sobrevivem a sair do shell e a reiniciar.
+// /dados/historico_sh.txt (sem /dados não persiste, sem erro), então sobrevivem a sair do shell e a reiniciar.
 // Só as linhas DIGITADAS entram (`execute`): o /init.sh, os scripts e os roteiros de teste não passam por aqui.
-const HLINES: usize = 1000;
+const HLINES: usize = 500;
 const HBYTES: usize = 48 * 1024;
 static mut HBUF: [u8; HBYTES] = [0; HBYTES];
 static mut HLEN: usize = 0;
@@ -562,31 +676,65 @@ fn hist_clear() {
     }
 }
 
-fn hist_path() -> &'static str {
-    if let Some((_, true)) = ulib::fs::stat("/dados") { "/dados/sh_historico" } else { "/state/sh_historico" }
+const HPATH: &str = "/dados/historico_sh.txt";
+
+/// Só existe histórico em disco com o /dados montado; sem ele o shell funciona igual, só que sem persistir (e sem erro).
+fn hist_disk() -> bool {
+    matches!(ulib::fs::stat("/dados"), Some((_, true)))
 }
 
-/// Grava o histórico no arquivo (no /dados; se não der, no /state).
+/// Linhas com segredo nunca vão para o arquivo (continuam nas setas até fechar o shell): chaves, senhas, tokens.
+fn hist_secret(line: &str) -> bool {
+    let mut low = Text::<256>::new();
+    for c in line.bytes().take(255) {
+        low.push_str(core::str::from_utf8(&[c.to_ascii_lowercase()]).unwrap_or("?"));
+    }
+    ["retorno.key", ".key", "senha", "password", "passwd", "token", "secret", "segredo", "apikey", "api_key", "chave"]
+        .iter()
+        .any(|w| low.as_str().contains(w))
+}
+
+/// Grava o histórico no arquivo (só com o /dados montado).
 fn hist_save() -> bool {
+    if !hist_disk() {
+        return true;
+    }
     let b = unsafe { &*(&raw const HBUF) };
     let data = &b[..unsafe { HLEN }];
-    let path = hist_path();
-    ulib::fs::write(path, data) || (path.starts_with("/dados") && ulib::fs::write("/state/sh_historico", data))
+    if data.is_empty() {
+        // Historico vazio = sem arquivo. Regravar por cima de um arquivo de 0 bytes no exFAT deixou entradas de diretorio repetidas
+        // (hipotese: o driver cria uma entrada nova quando o arquivo nao tem cluster); apagar e recriar evita.
+        return ulib::fs::stat(HPATH).is_none() || ulib::fs::remove(HPATH);
+    }
+    let text = core::str::from_utf8(data).unwrap_or("");
+    // Sem segredos: se alguma linha for secreta, grava so as outras (buffer pequeno e estatico, a pilha do sh e de 64 KiB).
+    if !text.lines().any(hist_secret) {
+        return ulib::fs::write(HPATH, data);
+    }
+    static mut LIMPO: [u8; HBYTES] = [0; HBYTES];
+    let out = unsafe { &mut *(&raw mut LIMPO) };
+    let mut n = 0;
+    for l in text.lines().filter(|l| !hist_secret(l)) {
+        out[n..n + l.len()].copy_from_slice(l.as_bytes());
+        out[n + l.len()] = b'\n';
+        n += l.len() + 1;
+    }
+    ulib::fs::write(HPATH, &out[..n])
 }
 
-/// Lê o histórico do arquivo (o do /dados, senão o do /state). Retorna quantas linhas leu.
+/// Lê o histórico do arquivo do /dados. Retorna quantas linhas leu.
 fn hist_load() -> usize {
     hist_clear();
     let b = unsafe { &mut *(&raw mut HBUF) };
-    for path in ["/dados/sh_historico", "/state/sh_historico"] {
-        if ulib::fs::stat(path).is_none() {
+    for path in [HPATH] {
+        if !hist_disk() || ulib::fs::stat(path).is_none() {
             continue;
         }
         let Some(n) = ulib::read_file(path, b) else { continue };
         let Ok(text) = core::str::from_utf8(&b[..n]) else { continue };
         let lines = text.lines().count();
         // Só aceita arquivo terminado em quebra de linha e dentro dos limites; senão recomeça vazio.
-        if lines <= HLINES && text.ends_with('\n') {
+        if text.ends_with('\n') {
             unsafe {
                 HLEN = n;
                 HCOUNT = lines;
@@ -680,6 +828,7 @@ impl Shell {
             nvars: 0,
             args: [Text::new(); 10],
             cut: core::cell::Cell::new(false),
+            litmode: core::cell::Cell::new(false),
             nargs: 0,
             status: 0,
             depth: 0,
@@ -722,7 +871,7 @@ impl Shell {
     /// Pasta, histórico e variáveis: o shell reabre como foi deixado.
     fn load_state(&mut self, r: &mut StateReader) {
         let cwd = Text::<128>::from_str(r.get_str());
-        // Estados antigos guardavam as últimas 8 linhas aqui: lê e descarta (o histórico agora é o arquivo sh_historico).
+        // Estados antigos guardavam as últimas 8 linhas aqui: lê e descarta (o histórico agora é o arquivo historico_sh.txt).
         let n = (r.get_u8() as usize).min(HIST);
         for _ in 0..n {
             let _ = r.get_str();
@@ -743,7 +892,7 @@ impl Shell {
     fn save_state(&self) {
         ulib::state::save(STATE_VERSION, |w: &mut StateWriter| {
             w.put_str(self.cwd.as_str());
-            w.put_u8(0); // sem histórico aqui: ele fica no arquivo sh_historico
+            w.put_u8(0); // sem histórico aqui: ele fica no arquivo historico_sh.txt
             w.put_u8(self.nvars as u8);
             for v in &self.vars[..self.nvars] {
                 w.put_str(v.name.as_str());
@@ -799,6 +948,19 @@ impl Shell {
         if out.len() + s.len() > N {
             self.cut.set(true);
         }
+        if self.litmode.get() && s.bytes().any(|b| matches!(b, b'*' | b'?' | b'[')) {
+            // valor entre aspas ("$X"): os curingas dele nao expandem (marcadores LIT_*, restaurados no fim)
+            for c in s.chars() {
+                let mut b = [0u8; 4];
+                out.push_str(match c {
+                    '*' => "\u{1d}",
+                    '?' => "\u{1c}",
+                    '[' => "\u{1b}",
+                    _ => c.encode_utf8(&mut b),
+                });
+            }
+            return;
+        }
         out.push_str(s);
     }
 
@@ -836,6 +998,20 @@ impl Shell {
 
     /// Expande `$variáveis` e tira as aspas: '...' é literal, "..." expande, `\` escapa o próximo.
     fn expand(&self, src: &str) -> Lin {
+        self.expand_g(src, false)
+    }
+
+    /// `mark`: `*`, `?` e `[` entre aspas ou escapados viram marcadores LIT_* (para `glob_line` nao expandi-los).
+    fn expand_g(&self, src: &str, mark: bool) -> Lin {
+        let lit = |c: &str| -> &'static str {
+            match (mark, c) {
+                (true, "*") => "\u{1d}",
+                (true, "?") => "\u{1c}",
+                (true, "[") => "\u{1b}",
+                _ => "",
+            }
+        };
+        let saved_lit = self.litmode.replace(false);
         let mut out = Lin::new();
         let b = src.as_bytes();
         let (mut quote, mut i) = (0u8, 0usize);
@@ -852,7 +1028,8 @@ impl Shell {
                         e += 1;
                     }
                     let esc = &src[i..e];
-                    self.put(&mut out, if esc == " " { "\u{1f}" } else { esc });
+                    let l = lit(esc);
+                    self.put(&mut out, if esc == " " { "\u{1f}" } else if !l.is_empty() { l } else { esc });
                     i = e - 1;
                 }
                 b'$' if quote != b'\'' => {
@@ -871,7 +1048,9 @@ impl Shell {
                     if used == 0 {
                         self.put(&mut out, "$"); // "$" sozinho fica como está
                     } else {
+                        self.litmode.set(mark && quote != 0);
                         self.value_of(name, &mut out);
+                        self.litmode.set(false);
                         i += used;
                     }
                 }
@@ -882,13 +1061,103 @@ impl Shell {
                         e += 1;
                     }
                     // Entre aspas, o espaço faz parte da palavra.
-                    self.put(&mut out, if c == b' ' && quote != 0 { "\u{1f}" } else { &src[i..e] });
+                    let l = if quote != 0 { lit(&src[i..e]) } else { "" };
+                    self.put(&mut out, if c == b' ' && quote != 0 { "\u{1f}" } else if !l.is_empty() { l } else { &src[i..e] });
                     i = e - 1;
                 }
             }
             i += 1;
         }
+        self.litmode.set(saved_lit);
         out
+    }
+
+    /// Globbing nos argumentos (nao no nome do comando nem em `NOME=valor`): cada palavra com `*`, `?`, `[..]` e sem aspas vira os nomes
+    /// que casam no diretorio do trecho antes do ultimo `/` (so o ultimo componente), em ordem de bytes. Sem casamento, fica o texto
+    /// literal (como o sh do Unix). No fim os marcadores LIT_* voltam a ser `*`, `?`, `[`. 
+    /// A pilha do sh e de 64 KiB e cada nivel de `$(...)`/script empilha run_simple: o caminho comum (sem curinga) nao pode crescer o
+    /// quadro. Por isso a expansao de verdade fica fora de linha (`glob_slow`) e so roda quando ha curinga ou marcador.
+    #[inline(always)]
+    fn glob_line(&self, x: &mut Lin) {
+        if x.as_bytes().iter().any(|&b| (LIT_BRACK..=LIT_STAR).contains(&b)) || x.as_str().split(' ').any(has_glob) {
+            self.glob_slow(x);
+        }
+    }
+
+    #[inline(never)]
+    fn glob_slow(&self, x: &mut Lin) {
+        let mut out = Lin::new();
+        let mut first = true;
+        let mut plain = false; // NOME=valor: nada a expandir
+        for w in x.as_str().split(' ').filter(|w| !w.is_empty()) {
+            if first {
+                if let Some(eq) = w.find('=') {
+                    plain = valid_name(&w[..eq]);
+                }
+            }
+            if !out.is_empty() {
+                self.put(&mut out, " ");
+            }
+            if first || plain || !has_glob(w) || !self.glob_word(w, &mut out) {
+                self.put(&mut out, w);
+            }
+            first = false;
+        }
+        *x = restore_lit(out.as_str());
+    }
+
+    /// Expande uma palavra em `out` (nomes separados por espaco; espaco dentro do nome vira SP). false = nada casou (ou o curinga esta no
+    /// diretorio e nao no ultimo componente): o chamador usa a palavra como veio.
+    fn glob_word(&self, w: &str, out: &mut Lin) -> bool {
+        static mut GBUF: [u8; 16384] = [0; 16384];
+        let cut = w.rfind('/').map_or(0, |i| i + 1);
+        let (dirp, pat) = (&w[..cut], &w[cut..]);
+        if has_glob(dirp) || !has_glob(pat) {
+            return false;
+        }
+        let dir = restore_lit(unsp(dirp).as_str());
+        let dir = self.resolve(if dir.is_empty() { "." } else { dir.as_str() });
+        let buf = unsafe { &mut *(&raw mut GBUF) };
+        let Some(list) = ulib::readdir(dir.as_str(), buf) else { return false };
+        let pat_b = pat.as_bytes();
+        let mut idx = [(0u16, 0u16); 128];
+        let mut n = 0;
+        for name in list.lines() {
+            let name = name.trim_end_matches('/');
+            if name.is_empty() || (name.starts_with('.') && !pat.starts_with('.')) || !glob_match(pat_b, name.as_bytes()) {
+                continue;
+            }
+            if n == idx.len() {
+                self.cut.set(true); // mais nomes do que cabe: ERRO, o comando nao roda (nunca corta calado)
+                break;
+            }
+            let at = name.as_ptr() as usize - list.as_ptr() as usize;
+            idx[n] = (at as u16, name.len() as u16);
+            n += 1;
+        }
+        if n == 0 {
+            return false;
+        }
+        let nm = |e: (u16, u16)| &list.as_bytes()[e.0 as usize..(e.0 + e.1) as usize];
+        for i in 1..n {
+            let mut j = i;
+            while j > 0 && nm(idx[j]) < nm(idx[j - 1]) {
+                idx.swap(j, j - 1);
+                j -= 1;
+            }
+        }
+        for (k, &e) in idx[..n].iter().enumerate() {
+            if k > 0 {
+                self.put(out, " ");
+            }
+            self.put(out, dirp);
+            let name = core::str::from_utf8(nm(e)).unwrap_or("?");
+            for c in name.chars() {
+                let mut b = [0u8; 4];
+                self.put(out, if c == ' ' { "\u{1f}" } else { c.encode_utf8(&mut b) });
+            }
+        }
+        true
     }
 
     // ------------------------------------------------------------ edição da linha
@@ -1068,7 +1337,11 @@ impl Shell {
                     f(b);
                 }
                 let path = self.get_var("PATH").unwrap_or("/bin");
-                for dir in path.split(':').filter(|d| !d.is_empty()) {
+                // /bin sempre entra: um PATH guardado no estado (vazio, ou com a caixa de antes de o SO ficar minusculo, ex. /BIN) nao pode
+                // deixar o Tab sem os programas do sistema.
+                let tem_bin = path.split(':').any(|d| d.trim_end_matches('/') == "/bin");
+                let extra = if tem_bin { "" } else { "/bin" };
+                for dir in path.split(':').chain(core::iter::once(extra)).filter(|d| !d.is_empty()) {
                     let mut buf = [0u8; 4096];
                     let Some(list) = ulib::readdir(dir, &mut buf) else { continue };
                     for name in list.lines() {
@@ -1118,6 +1391,8 @@ impl Shell {
             if count == 0 {
                 first = Text::from_str(name);
                 common = first;
+            } else if name == first.as_str() {
+                return; // o mesmo nome listado duas vezes (pasta do cartao + embutido, ou 2 pastas do PATH): um candidato so
             } else {
                 // Prefixo comum IGUAL (a caixa conta), cortado numa fronteira de caractere.
                 let mut n = common.as_bytes().iter().zip(name.as_bytes()).take_while(|(a, b)| a == b).count();
@@ -1167,7 +1442,12 @@ impl Shell {
             }
             println!();
             let mut col = 0;
+            let mut anterior: &[u8] = &[];
             for &e in &idx[..n] {
+                if at(e) == anterior {
+                    continue; // repetido
+                }
+                anterior = at(e);
                 let name = core::str::from_utf8(at(e)).unwrap_or("?");
                 // Nomes longos ocupam o que precisarem (e uma coluna de folga).
                 print!("{name:<16}{}", if name.len() >= 16 { " " } else { "" });
@@ -1412,7 +1692,8 @@ impl Shell {
         if cmdline.starts_with("eachline ") {
             return self.do_eachline(cmdline);
         }
-        let x = self.expand(cmdline);
+        let mut x = self.expand_g(cmdline, true);
+        self.glob_line(&mut x);
         if self.cortou("a linha expandida") {
             return Flow::Next;
         }
@@ -1441,9 +1722,16 @@ impl Shell {
                 help();
                 true
             }
+            "ls" | "cat" | "rm" | "cp" | "mv" if self.multi_args(cmd, rest) => self.run_multi(cmd, rest),
             "ls" => {
                 let dir = self.resolve(rest);
-                ls(dir.as_str())
+                // um arquivo (ex.: o que `ls *.txt` achou): mostra o nome, como o Unix
+                if let Some((_, false)) = ulib::fs::stat(dir.as_str()) {
+                    println!("{}", unsp(rest).as_str());
+                    true
+                } else {
+                    ls(dir.as_str())
+                }
             }
             "cd" => {
                 let dir = self.resolve(if rest.is_empty() { self.get_var("HOME").unwrap_or("/") } else { rest });
@@ -1474,8 +1762,8 @@ impl Shell {
                 true
             }
             "ps" => {
-                let mut buf = [0u8; 2048];
-                print!("{}", ulib::ps(&mut buf));
+                let buf = scratch();
+                print!("{}", ulib::ps(buf));
                 true
             }
             "kill" => match rest.parse::<u64>() {
@@ -1493,8 +1781,8 @@ impl Shell {
                 }
             },
             "info" => {
-                let mut buf = [0u8; 1024];
-                print!("{}", ulib::sysinfo(&mut buf));
+                let buf = &mut scratch()[..1024];
+                print!("{}", ulib::sysinfo(buf));
                 true
             }
             "dmesg" => {
@@ -1535,8 +1823,8 @@ impl Shell {
                 true
             }
             "lsusb" => {
-                let mut buf = [0u8; 2048];
-                print!("{}", ulib::usb_list(&mut buf));
+                let buf = scratch();
+                print!("{}", ulib::usb_list(buf));
                 true
             }
             "uptime" => {
@@ -2128,6 +2416,7 @@ impl Shell {
 
     /// history [N] lista (com número); -c apaga; -r relê o arquivo; -w grava; -s TEXTO acrescenta uma linha;
     /// -p TEXTO mostra a expansão de `!` sem executar (ex.: history -p '!!').
+    #[inline(never)]
     fn cmd_history(&mut self, rest: &str) -> bool {
         let (flag, arg) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).unwrap_or((rest, ""));
         match flag {
@@ -2141,11 +2430,17 @@ impl Shell {
                 true
             }
             "-w" => hist_save(),
+            "-T" => {
+                // mede quanto custa gravar o historico (o que cada Enter paga antes de o comando rodar)
+                let t0 = ulib::uptime_ms();
+                let ok = hist_save();
+                println!("history: gravou {} linhas ({} bytes) em {} ms", hist_count(), unsafe { HLEN }, ulib::uptime_ms() - t0);
+                ok
+            }
             "-s" => {
                 let text = unsp(arg);
-                if hist_add(text.as_str()) {
-                    hist_save();
-                }
+                // so acrescenta (como o `history -s` do bash); `history -w` grava
+                hist_add(text.as_str());
                 true
             }
             "-p" => match bang_expand(unsp(arg).as_str()) {
@@ -2168,7 +2463,7 @@ impl Shell {
                     Ok(n) => count.saturating_sub(n),
                     Err(_) if flag.is_empty() => 0,
                     Err(_) => {
-                        println!("uso: history [N] | -c | -r | -w | -s TEXTO | -p TEXTO");
+                        println!("uso: history [N] | -c | -r | -w | -T | -s TEXTO | -p TEXTO");
                         return false;
                     }
                 };
@@ -2302,6 +2597,74 @@ impl Shell {
         }
     }
 
+    /// Mais de um argumento onde o comando so aceitava um (`ls *.txt`, `cat a b`, `rm a b`, `cp a b pasta/`)?
+    fn multi_args(&self, cmd: &str, rest: &str) -> bool {
+        let n = rest.split(' ').filter(|w| !w.is_empty()).count();
+        match cmd {
+            "ls" | "cat" => n >= 2,
+            "rm" => n >= 3 || (n == 2 && !rest.starts_with("-r ")),
+            _ => n >= 3, // cp, mv: 2 palavras = ORIGEM DESTINO (o de sempre)
+        }
+    }
+
+    /// Roda o comando de 1 argumento uma vez por argumento (cp/mv: varias origens e a ultima palavra e a pasta de destino).
+    #[inline(never)]
+    fn run_multi(&self, cmd: &str, rest: &str) -> bool {
+        let words = || rest.split(' ').filter(|w| !w.is_empty());
+        let mut ok = true;
+        match cmd {
+            "cat" => {
+                for w in words() {
+                    ok &= cat(self.resolve(w).as_str());
+                }
+            }
+            "ls" => {
+                let n = words().count();
+                for (i, w) in words().enumerate() {
+                    let p = self.resolve(w);
+                    match ulib::fs::stat(p.as_str()) {
+                        Some((_, true)) => {
+                            if i > 0 {
+                                println!();
+                            }
+                            println!("{}:", unsp(w).as_str());
+                            ok &= ls(p.as_str());
+                        }
+                        Some(_) => println!("{}", unsp(w).as_str()),
+                        None => {
+                            println!("ls: {}: nao encontrado", unsp(w).as_str());
+                            ok = false;
+                        }
+                    }
+                    let _ = n;
+                }
+            }
+            "rm" => {
+                let (flag, skip) = if rest.starts_with("-r ") { ("-r ", 1) } else { ("", 0) };
+                for w in words().skip(skip) {
+                    let mut a = Text::<256>::from_str(flag);
+                    a.push_str(w);
+                    ok &= self.cmd_files("rm", a.as_str());
+                }
+            }
+            _ => {
+                let dest = words().last().unwrap_or("");
+                if !matches!(ulib::fs::stat(self.resolve(dest).as_str()), Some((_, true))) {
+                    println!("{cmd}: com varias origens o destino tem de ser uma pasta: {}", unsp(dest).as_str());
+                    return false;
+                }
+                let n = words().count();
+                for w in words().take(n - 1) {
+                    let mut a = Text::<256>::from_str(w);
+                    a.push_str(" ");
+                    a.push_str(dest);
+                    ok &= self.cmd_files(cmd, a.as_str());
+                }
+            }
+        }
+        ok
+    }
+
     /// Apaga uma pasta e tudo dentro dela. A listagem cabe em 2 KiB (~45 nomes): repete até esvaziar.
     fn rm_tree(&self, path: &str, depth: usize) -> bool {
         if depth > DEPTH_MAX {
@@ -2419,13 +2782,17 @@ impl Shell {
             self.cut.set(true);
         }
         let list_s = if list.contains("$(") { self.subst(list) } else { Lin::from_str(list) };
-        let words = self.expand(list_s.as_str());
+        let words0 = self.expand_g(list_s.as_str(), true);
+        // glob_line trata a 1a palavra como comando: poe uma na frente e a pula no laco
+        let mut words = Lin::from_str("for ");
+        self.put(&mut words, words0.as_str());
+        self.glob_line(&mut words);
         if self.cortou("a lista do for") {
             return Flow::Next;
         }
         self.depth += 1;
         let mut flow = Flow::Next;
-        for w in words.as_str().split_whitespace() {
+        for w in words.as_str().split_whitespace().skip(1) {
             self.set_var(var, w);
             if let Flow::Exit(c) = self.execute_line(body) {
                 flow = Flow::Exit(c);
@@ -2742,9 +3109,18 @@ fn help() {
     println!("Teclas: Tab completa (Tab de novo lista), setas = historico, Ctrl+C = cancela, Ctrl+L = limpa.");
 }
 
+/// Area de rascunho unica (ps, info, lsusb): fora da pilha, que e de 64 KiB e fica no limite com scripts dentro de scripts.
+fn scratch() -> &'static mut [u8; 2048] {
+    static mut SCRATCH: [u8; 2048] = [0; 2048];
+    unsafe { &mut *(&raw mut SCRATCH) }
+}
+
+#[inline(never)]
 fn ls(dir: &str) -> bool {
-    let mut buf = [0u8; 2048];
-    let Some(text) = ulib::readdir(dir, &mut buf) else {
+    // buffer estatico: a pilha do sh (64 KiB) esta no limite quando scripts chamam scripts (cada nivel empilha run_simple)
+    static mut LSBUF: [u8; 2048] = [0; 2048];
+    let buf = unsafe { &mut *(&raw mut LSBUF) };
+    let Some(text) = ulib::readdir(dir, buf) else {
         println!("ls: {dir}: diretorio nao encontrado");
         return false;
     };
