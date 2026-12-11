@@ -1811,7 +1811,13 @@ fn real(dir: &str, marca: &str, o: &Opts) {
         }
         // A confirmacao acontece NO boot em tryboot (o flag so some no boot seguinte): nesse boot tryboot=true e o bootargs ja traz o slot
         // novo; a prova de que o slot ficou PERMANENTE e um 2o boot, normal (tryboot=false), com o mesmo bootargs.
-        let tem = ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" });
+        // O slot A no boot NORMAL e o padrao (sem /slot.txt, `kernel=leanos.img`): o bootargs nao traz `leanos_slot=` (ver
+        // `Slot::de_bootargs`, "sem a marca = A"). So o tryboot e o slot B passam a marca no bootargs.
+        let tem = if outro == updcore::ab::Slot::A && !tb {
+            !ba.as_str().split_whitespace().any(|t| t == "leanos_slot=b")
+        } else {
+            ba.as_str().contains(if outro == updcore::ab::Slot::B { "leanos_slot=b" } else { "leanos_slot=a" })
+        };
         if ativo == outro && tem {
             if tb {
                 r.ok("slot", format_args!("confirmado no boot em tryboot: slot.txt aponta o slot {} e o bootargs traz leanos_slot={}", ativo.letra(), ativo.letra()));
