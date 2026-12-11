@@ -1542,7 +1542,9 @@ fn retorno_enviar(dir: &str) {
             let mut sg = [0u8; 64];
             let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
             let rel = path(format_args!("r/{}", id.as_str()));
-            let mut resp = [0u8; 256];
+            // Os cabecalhos de resposta da Cloudflare passam de 256 B: com o buffer cheio o laco de leitura de `http_req` para de ler,
+            // espera 15 s e acusa "o servidor nao respondeu" mesmo com o PUT gravado (visto no Pi, #0253: o arquivo chegava ao PC).
+            let mut resp = [0u8; 2048];
             let t_put = ulib::uptime_ms();
             prog(format_args!("retorno: PUT {nome} ({tam} bytes)"));
             let res = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp);
