@@ -74,6 +74,10 @@ write /testes/lista.txt parc
 echo ==TELA2-INI==
 source /testes.sh
 echo ==TELA2-FIM==
+# update (so verificacao local, sem rede nem cartao): toda linha de log leva hh:mm:ss
+echo ==UPD-INI==
+update selftest /dados/updtest url=127.0.0.1:9/x verbose
+echo ==UPD-FIM==
 '@
 [IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
 $env:LEANOS_SD_EXTRA = $extra
@@ -120,6 +124,10 @@ $t = [regex]::Match($serial, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM== na UART"; $bad++ }
 else {
     $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    # regra do usuario (2026-12-11): toda linha de log na tela leva hh:mm:ss (uptime). Confere e tira o prefixo para comparar o texto.
+    $semHora = @($linhas | Where-Object { $_ -notmatch '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ' })
+    if ($semHora.Count -gt 0) { Write-Host "  FALHA  linhas da tela sem hh:mm:ss: $($semHora -join ' | ')"; $bad++ }
+    $linhas = @($linhas | ForEach-Object { $_ -replace '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ', '$1' })
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
     # timestamps (5b687a1): toda linha da tela comeca com o uptime 'hh:mm:ss '; exige o prefixo e o tira antes de comparar
     if (@($linhas | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da tela sem o uptime hh:mm:ss na frente"; $bad++ }
@@ -131,10 +139,21 @@ $t2 = [regex]::Match($serial, '(?s)==TELA2-INI==\r?\n(.*?)==TELA2-FIM==')
 if (-not $t2.Success) { Write-Host "  FALTA  marcadores ==TELA2-INI==/==TELA2-FIM=="; $bad++ }
 else {
     $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    $l2 = @($l2 | ForEach-Object { $_ -replace '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ', '$1' })
     Write-Host "--- tela da 2a rodada (PARCIAL) ---"; $l2 | ForEach-Object { Write-Host "  | $_" }
     if (@($l2 | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da 2a tela sem o uptime hh:mm:ss na frente"; $bad++ }
     $l2 = @($l2 | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })
     if (($l2 -join "`n") -ne (@('1/1 parc', 'RESULTADO plano PARCIAL: rode source /testes.sh de novo') -join "`n")) { Write-Host "  FALHA  PARCIAL deveria ser neutro: 1/1 parc + PARCIAL (sem FALHOU)"; $bad++ }
+}
+$u = [regex]::Match($serial, '(?s)==UPD-INI==\r?\n(.*?)==UPD-FIM==')
+if (-not $u.Success) { Write-Host "  FALTA  marcadores ==UPD-INI==/==UPD-FIM=="; $bad++ }
+else {
+    $lu = @($u.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' -and $_ -notmatch '^\[update terminou' })
+    Write-Host "--- update selftest (log com hora) ---"; $lu | Select-Object -First 12 | ForEach-Object { Write-Host "  | $_" }
+    $semU = @($lu | Where-Object { $_ -notmatch '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ' })
+    if ($lu.Count -eq 0) { Write-Host "  FALTA  update selftest nao imprimiu nada"; $bad++ }
+    elseif ($semU.Count -gt 0) { Write-Host "  FALHA  update: linhas sem hh:mm:ss: $($semU -join ' | ')"; $bad++ }
+    else { Write-Host "  ok     update: as $($lu.Count) linhas de log levam hh:mm:ss" }
 }
 if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
 Write-Host "Testes automaticos no cartao: ok."

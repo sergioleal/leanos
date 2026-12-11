@@ -2355,7 +2355,7 @@ fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: 
     if let Some(cf) = cfg {
         let _ = grava(&format!("{}/sugestao.cfg", c.dir), &cf);
     }
-    println!("RESULTADO autoconf: {veredito}");
+    ulib::logln!("RESULTADO autoconf: {veredito}");
     // `historico=<pasta>`: copia o resumo desta rodada para <pasta>/real_<taxa>_p<NNNN> (nada sobrescreve rodada anterior)
     if let Some(h) = ulib::args().split(' ').find_map(|t| t.strip_prefix("historico=").map(String::from)) {
         let alvo = copia_historico(&c.dir, &h, &format!("real_{}_", c.hz), &["resumo.txt", "relatorio.txt", "matriz.txt", "cenarios.csv", "patamares.txt", "sugestao.cfg"]);
@@ -2368,11 +2368,11 @@ fn fim(c: &mut Ctx, cfg: Option<String>, veredito: &str, mudou_taxa: bool, hz0: 
 fn aplica(dir: &str) {
     let s = le(&format!("{dir}/sugestao.cfg"));
     if s.is_empty() {
-        println!("autoconf aplica: {dir}/sugestao.cfg nao existe (nao decidido?): nada aplicado");
+        ulib::logln!("autoconf aplica: {dir}/sugestao.cfg nao existe (nao decidido?): nada aplicado");
         return;
     }
     if !s.contains("confianca=media") {
-        println!("autoconf aplica: a sugestao nao tem confianca 'media' (teste ou baixa): nada aplicado");
+        ulib::logln!("autoconf aplica: a sugestao nao tem confianca 'media' (teste ou baixa): nada aplicado");
         return;
     }
     let _ = ulib::fs::mkdir("/state");
@@ -2381,8 +2381,8 @@ fn aplica(dir: &str) {
         let _ = grava("/state/audio_ultima_boa.cfg", &ant);
     }
     if grava("/state/audio.cfg", &s) {
-        println!("autoconf aplica: /state/audio.cfg gravado (anterior em /state/audio_ultima_boa.cfg)");
+        ulib::logln!("autoconf aplica: /state/audio.cfg gravado (anterior em /state/audio_ultima_boa.cfg)");
     } else {
-        println!("autoconf aplica: falhou ao gravar /state/audio.cfg");
+        ulib::logln!("autoconf aplica: falhou ao gravar /state/audio.cfg");
     }
 }

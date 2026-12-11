@@ -2346,7 +2346,7 @@ impl Shell {
                 }
                 ulib::redirect::mute(false);
                 ulib::quiet(false);
-                println!("{} {}", Hms(ulib::uptime_ms()), l.as_str());
+                ulib::logln!("{}", l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
                 self.tp_parcial = false;
