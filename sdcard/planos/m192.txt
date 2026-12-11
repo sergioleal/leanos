@@ -1,0 +1,3 @@
+# Plano m192 (RASCUNHO do Lab): 48/96/192 kHz x D0,FN,FL1 x 2 bracos x 2 passadas x 3 boots; limite por boot 10800 s (>= 4x de ~38 min)
+semente limite=60
+m192 limite=10800
