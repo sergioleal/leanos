@@ -1,22 +1,10 @@
-// Dados do estudo de caso multitaxa, lidos do relatório do Lab da colheita #0245 (lab/data/derived/colheitas/20261210-191858/report.md), 1 boot.
-// Round trip em µs, saída processada, média por clique, [passada 1, passada 2]. null = passada com falha de integridade (fora da conta).
-export const RT = [
-  { k: 'd0', a: [1718, 1787], b: [1803, 1776] },
-  { k: 'fn', a: [1879, 1966], b: [1732, 1746] },
-  { k: 'fni1', a: [1871, 1870], b: [null, 1684] },
-  { k: 'fni4', a: [1972, 1951], b: [1777, 1837] },
-  { k: 'fl1', a: [2075, 1910], b: [1873, 1770] },
-  { k: 'fs2', a: [1792, 1718], b: [1431, 1467] },
-  { k: 'fs4', a: [1822, 1795], b: [1581, 1467] },
-];
-// Custo médio por bloco de 125 µs (µs), passada 1, e diferença do relatório (média das passadas).
-export const COST = [
-  { k: 'fn', a: 8.52, b: 9.31, d: '+0,8' },
-  { k: 'fni1', a: 9.68, b: 10.47, d: '+0,8 a +0,95' },
-  { k: 'fni4', a: 10.31, b: 11.16, d: '+0,8' },
-  { k: 'fl1', a: 10.27, b: 11.07, d: '+0,7 a +1,0' },
-  { k: 'fs2', a: 21.24, b: 21.79, d: '+0,55' },
-  { k: 'fs4', a: 45.6, b: 46.2, d: '+0,5' },
-];
-// Blocos acima de 125 µs em 240000, 4 cadeias em série: [passada 1, passada 2].
-export const LATE = { a: [16, 12], b: [1671, 1580] };
+// Dados do estudo da multitaxa, pacote #0247 (3 boots). Fonte: out/testes/20261211-055052/mt48x96_hist/boot_{A,B,C}/{p,o}{48,96}p{1,2}/degraus.csv
+// (custo_medio_us, blocos_tardios, integro) e a media por clique (2a coluna de cliques_002.txt de cada celula), como na analise do Lab (colheita 20261211-055052, report.md).
+// Saida processada. Por boot: media das passadas validas (integro OK) de cada taxa; A/B = media dos 3 boots; min/max = entre boots; D = A - B (48 kHz menos 96 kHz).
+export const CH = [{"k": "d0", "A": 1804, "Amin": 1783, "Amax": 1827, "B": 1504, "Bmin": 1493, "Bmax": 1519, "D": 300, "Dmin": 264, "Dmax": 334, "Db": [334, 264, 301]}, {"k": "fn", "A": 1987, "Amin": 1961, "Amax": 2023, "B": 1849, "Bmin": 1766, "Bmax": 1998, "D": 138, "Dmin": 25, "Dmax": 195, "Db": [25, 195, 195]}, {"k": "fni1", "A": 2003, "Amin": 1967, "Amax": 2029, "B": 1887, "Bmin": 1797, "Bmax": 2000, "D": 117, "Dmin": -34, "Dmax": 217, "Db": [217, -34, 167]}, {"k": "fni4", "A": 1974, "Amin": 1951, "Amax": 2005, "B": 1808, "Bmin": 1770, "Bmax": 1856, "D": 165, "Dmin": 148, "Dmax": 181, "Db": [148, 181, 167]}, {"k": "fl1", "A": 1956, "Amin": 1934, "Amax": 1992, "B": 1818, "Bmin": 1807, "Bmax": 1826, "D": 138, "Dmin": 113, "Dmax": 185, "Db": [113, 115, 185]}, {"k": "fs2", "A": 1720, "Amin": 1695, "Amax": 1733, "B": 1472, "Bmin": 1403, "Bmax": 1531, "D": 247, "Dmin": 164, "Dmax": 330, "Db": [330, 247, 164]}, {"k": "fs4", "A": 1818, "Amin": 1787, "Amax": 1836, "B": 1612, "Bmin": 1515, "Bmax": 1729, "D": 205, "Dmin": 58, "Dmax": 314, "Db": [244, 314, 58]}];
+// Custo medio por bloco (us), media das 6 passadas processadas por taxa (3 boots x 2); d = 96 - 48; dmin/dmax = por passada.
+export const COSTM = [{"k": "d0", "a": 0.03, "b": 0.03, "d": 0.0, "dmin": 0.0, "dmax": 0.0}, {"k": "fn", "a": 8.46, "b": 9.3, "d": 0.84, "dmin": 0.77, "dmax": 0.96}, {"k": "fni1", "a": 9.77, "b": 10.55, "d": 0.79, "dmin": 0.6, "dmax": 0.97}, {"k": "fni4", "a": 10.29, "b": 11.05, "d": 0.76, "dmin": 0.61, "dmax": 0.88}, {"k": "fl1", "a": 10.35, "b": 11.1, "d": 0.75, "dmin": 0.63, "dmax": 0.88}, {"k": "fs2", "a": 21.17, "b": 22.15, "d": 0.98, "dmin": 0.74, "dmax": 1.16}, {"k": "fs4", "a": 45.61, "b": 46.29, "d": 0.68, "dmin": 0.49, "dmax": 0.83}];
+// Blocos tardios (acima de 125 us, de 240000) com 4 cadeias em serie, saida processada: [rotulo boot+passada, 48 kHz, 96 kHz].
+export const LATEM = [["A1", 10, 3180], ["A2", 72, 647], ["B1", 243, 887], ["B2", 11, 4187], ["C1", 259, 1225], ["C2", 4, 1080]];
+// Braco 'saida = original' (a cadeia roda inteira, mas a saida leva o sinal original): A - B por boot (us) e media dos boots.
+export const CHO = [{"k": "d0", "Db": [347, 142, 93], "D": 194}, {"k": "fn", "Db": [272, 188, 270], "D": 243}, {"k": "fni1", "Db": [319, 75, 293], "D": 229}, {"k": "fni4", "Db": [94, 135, 436], "D": 222}, {"k": "fl1", "Db": [408, 351, 218], "D": 326}, {"k": "fs2", "Db": [265, 273, 297], "D": 278}, {"k": "fs4", "Db": [267, 72, 156], "D": 165}];

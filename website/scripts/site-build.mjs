@@ -13,12 +13,15 @@ import casoPt from '../i18n/caso-pt.mjs';
 import casoEn from '../i18n/caso-en.mjs';
 import casoMtPt from '../i18n/caso-mt-pt.mjs';
 import casoMtEn from '../i18n/caso-mt-en.mjs';
-import { RT, COST, LATE } from '../i18n/caso-mt-data.mjs';
+import { CH as MCH, COSTM, LATEM } from '../i18n/caso-mt-data.mjs';
 import { histHtml, HIST } from '../i18n/historico.mjs';
 import casosIdx from '../i18n/casos-index.mjs';
+import casoTxPt from '../i18n/caso-taxa-pt.mjs';
+import casoTxEn from '../i18n/caso-taxa-en.mjs';
+import { D0 } from '../i18n/caso-taxa-data.mjs';
 import casoSerPt from '../i18n/caso-serie-pt.mjs';
 import casoSerEn from '../i18n/caso-serie-en.mjs';
-import { SRT, SCOST, SLATE } from '../i18n/caso-serie-data.mjs';
+import { SER, SCM } from '../i18n/caso-serie-data.mjs';
 import { BEST, best48, RATES, VALIDOS, ALL_P50, inject, tokens, rot as rotuloOf, ms as qms } from './site-quantum.mjs';
 
 // Tokens @X@ dos textos viram os numeros de docs/resultados_quantum.json (veja site-quantum.mjs).
@@ -44,10 +47,11 @@ const T = {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const prefix = (L) => (L.code === 'pt' ? '' : 'en/');
 // Caminho da pagina no site, ex.: 'musico/' ou 'en/musico/'. '' = home PT.
-const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/', 'caso-serie/': 'estudo-de-caso/quatro-cadeias/', 'casos/': 'estudos-de-caso/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/', 'caso-serie/': 'case-study/four-chains/', 'casos/': 'case-studies/' } };
+const ALIAS = { pt: { 'caso-quantum/': 'estudo-de-caso/quantum/', 'caso-multitaxa/': 'estudo-de-caso/multitaxa/', 'caso-serie/': 'estudo-de-caso/quatro-cadeias/', 'casos/': 'estudos-de-caso/', 'caso-taxa/': 'estudo-de-caso/taxa-de-transporte/' }, en: { 'caso-quantum/': 'case-study/quantum/', 'caso-multitaxa/': 'case-study/multirate/', 'caso-serie/': 'case-study/four-chains/', 'casos/': 'case-studies/', 'caso-taxa/': 'case-study/transport-rate/' } };
 const CASO = { pt: casoPt, en: casoEn };
 const CASOMT = { pt: casoMtPt, en: casoMtEn };
 const CASOSER = { pt: casoSerPt, en: casoSerEn };
+const CASOTX = { pt: casoTxPt, en: casoTxEn };
 const full = (L, p) => prefix(L) + (ALIAS[L.code][p] ?? p);
 // Link relativo de uma pagina em `from` (caminho sem barra inicial) para `to` (caminho do site).
 const rel = (from, to) => {
@@ -143,7 +147,7 @@ function homeSections(L, from) {
   const spot = `<section class="hs spot"><span class="ey">${CS.ey}</span><h2>${SP.h}</h2><p class="lead">${SP.lead}</p>
 <div class="spotgrid"><div class="big"><b>${SP.big}</b><span>${f(SP.bigT)}</span><span>${SP.rates}</span></div><div>${barsHtml(L, chartSpec(L, CS), 2, 7)}</div></div>
 <p class="note">${CS.chart.caption.replace(/; (fontes abaixo|sources below)\./, '.')} ${SP.src} ${histHtml('quantum', L.code).upd}.</p><p class="cta"><a class="btn" href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> <a class="btn" href="${rel(from, full(L, 'caso-quantum/'))}">${SP.cta}</a> </p>
-<div class="cases">${[['caso-serie/', CASOSER], ['caso-multitaxa/', CASOMT]].map(([k, M]) => `<a class="case" href="${rel(from, full(L, k))}"><span class="ey">${CS.ey}</span><h3>${M[L.code].card.h}</h3><b>${M[L.code].card.n}</b><p>${M[L.code].card.t}</p><span class="go">${M[L.code].card.go} →</span></a>`).join('')}</div></section>
+<div class="cases">${[['caso-taxa/', CASOTX], ['caso-serie/', CASOSER], ['caso-multitaxa/', CASOMT]].map(([k, M]) => `<a class="case" href="${rel(from, full(L, k))}"><span class="ey">${CS.ey}</span><h3>${M[L.code].card.h}</h3><b>${M[L.code].card.n}</b><p>${M[L.code].card.t}</p><span class="go">${M[L.code].card.go} →</span></a>`).join('')}</div></section>
 `;
   const AC = H.academy, acHub = rel(from, full(pt, ACADEMY)), acArt = rel(from, full(pt, 'academy/behind-the-sound/temporada-1/')), acT2 = rel(from, full(pt, 'academy/behind-the-sound/temporada-2/')), acT3 = rel(from, full(pt, 'academy/behind-the-sound/temporada-3/')), acT4 = rel(from, full(pt, 'academy/behind-the-sound/temporada-4/')), acT5 = rel(from, full(pt, 'academy/behind-the-sound/temporada-5/')), acT6 = rel(from, full(pt, 'academy/behind-the-sound/temporada-6/'));
   return spot + `<section class="hs"><h2 class="verb">${AC.h}</h2><p class="ey">${AC.ey}</p><p>${AC.p}</p><p class="cta"><a class="btn" href="${acHub}">${AC.cta}</a> <a class="btn" href="${acArt}">${AC.cta2}</a> <a class="btn" href="${acT2}">${AC.cta3}</a> <a class="btn" href="${acT3}">${AC.cta4}</a> <a class="btn" href="${acT4}">${AC.cta5}</a> <a class="btn" href="${acT5}">${AC.cta6}</a> <a class="btn" href="${acT6}">${AC.cta7}</a></p></section>
@@ -256,7 +260,7 @@ ${overview}
 ${result}
 ${secs}
 ${exp(HQ.h, HQ.html)}
-<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a></p>
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-taxa/'))}">${CASOTX[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a></p>
 </section>`;
   emit(L, 'caso-quantum/', { title: C.title, desc: C.desc, body });
 }
@@ -268,33 +272,63 @@ function gc(L, C) {
   const f = (v, d = 0) => v.toFixed(d).replace('.', dc);
   const sg = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v), d) + '%';
   const leg = `<div class="mtc-leg"><span><i class="a"></i>${C.a}</span><span><i class="b"></i>${C.b}</span></div>`;
-  const row = (label, a, b, d, max, av, bv) => `<div class="mtc-g"><div class="mtc-l">${label}</div><div class="mtc-bars"><div class="mtc-r"><span class="bt"><i class="a" style="width:${Math.max(a / max * 100, 0.6).toFixed(2)}%"></i></span><b>${av}</b></div><div class="mtc-r"><span class="bt"><i class="b" style="width:${Math.max(b / max * 100, 0.6).toFixed(2)}%"></i></span><b>${bv}</b></div></div><div class="mtc-d">${d}</div></div>`;
+  const wh = (w, max) => (w ? `<s class="wh" style="left:${(w[0] / max * 100).toFixed(2)}%;width:${Math.max((w[1] - w[0]) / max * 100, 0.4).toFixed(2)}%"></s>` : '');
+  const row = (label, a, b, d, max, av, bv, o = {}) => `<div class="mtc-g${o.hl ? ' hl' : ''}"><div class="mtc-l">${label}</div><div class="mtc-bars"><div class="mtc-r"><span class="bt"><i class="a" style="width:${Math.max(a / max * 100, 0.6).toFixed(2)}%"></i>${wh(o.wa, max)}</span><b>${av}</b></div><div class="mtc-r"><span class="bt"><i class="b" style="width:${Math.max(b / max * 100, 0.6).toFixed(2)}%"></i>${wh(o.wb, max)}</span><b>${bv}</b></div></div><div class="mtc-d">${d}</div></div>`;
   const fig = (h, alt, inner, foot) => `<figure class="mtc" role="img" aria-label="${esc(alt)}"><h3>${h}</h3>${leg}${inner}<figcaption>${foot}</figcaption></figure>`;
   return { dc, f, sg, row, fig };
 }
 function mtCharts(L) {
-  const C = CASOMT[L.code].charts; const { dc, f, sg, row, fig } = gc(L, C);
-  const r1 = RT.map((r) => { const ok = r.a.map((_, i) => r.a[i] != null && r.b[i] != null); const A = mean(r.a.filter((_, i) => ok[i])), B = mean(r.b.filter((_, i) => ok[i])); return { r, A, B, d: (B - A) / A * 100 }; });
-  const alt1 = `${C.h1}. ` + r1.map((x) => `${C.chains[x.r.k]}: ${f(x.A)} ${C.unit} / ${f(x.B)} ${C.unit} (${sg(x.d)})`).join('; ') + '.';
-  const ch1 = fig(C.h1, alt1, r1.map((x) => row(C.chains[x.r.k], x.A, x.B, sg(x.d), 2200, `${f(x.A)} ${C.unit}`, `${f(x.B)} ${C.unit}`)).join(''), C.f1);
-  const alt2 = `${C.h2}. ` + COST.map((x) => `${C.chains[x.k]}: ${f(x.a, 2)} / ${f(x.b, 2)} ${C.unit} (${x.d.replace('.', dc)} ${C.unit})`).join('; ') + '.';
-  const ch2 = fig(C.h2, alt2, COST.map((x) => row(C.chains[x.k], x.a, x.b, `${x.d.replace(/,/g, dc)} ${C.unit}`, 50, `${f(x.a, 2)} ${C.unit}`, `${f(x.b, 2)} ${C.unit}`)).join(''), C.f2);
-  const alt3 = `${C.h3}. 48 kHz: ${LATE.a.join(', ')}; 96 kHz: ${LATE.b.join(', ')} ${C.late}.`;
-  const ch3 = fig(C.h3, alt3, LATE.a.map((a, i) => row(`${C.p} ${i + 1}`, a, LATE.b[i], '', 1800, `${f(a)} ${C.late}`, `${f(LATE.b[i])} ${C.late}`)).join(''), C.f3);
+  const C = CASOMT[L.code].charts; const { dc, f, row, fig } = gc(L, C);
+  const dd = (x) => `${f(x.D)} ${C.unit}<small>${C.boots}: ${x.Db.map((v) => (v == null ? "–" : f(v))).join("/")}</small>`;
+  const alt1 = `${C.h1}. ` + MCH.map((x) => `${C.chains[x.k]}: ${f(x.A)} ${C.unit} / ${f(x.B)} ${C.unit}, ${C.diff} ${f(x.D)} ${C.unit} (${C.boots}: ${x.Db.map((v) => (v == null ? '–' : f(v))).join(', ')})`).join('; ') + '.';
+  const ch1 = fig(C.h1, alt1, MCH.map((x) => row(C.chains[x.k], x.A, x.B, dd(x), 2200, `${f(x.A)} ${C.unit}`, `${f(x.B)} ${C.unit}`, { hl: x.k === 'd0', wa: [x.Amin, x.Amax], wb: [x.Bmin, x.Bmax] })).join(''), C.f1);
+  const cs = COSTM.filter((x) => x.k !== 'd0');
+  const alt2 = `${C.h2}. ` + cs.map((x) => `${C.chains[x.k]}: ${f(x.a, 2)} / ${f(x.b, 2)} ${C.unit} (+${f(x.d, 2)} ${C.unit})`).join('; ') + '.';
+  const ch2 = fig(C.h2, alt2, cs.map((x) => row(C.chains[x.k], x.a, x.b, `+${f(x.d, 2)} ${C.unit}`, 50, `${f(x.a, 2)} ${C.unit}`, `${f(x.b, 2)} ${C.unit}`)).join(''), C.f2);
+  const lb = (s) => `${C.boot} ${s[0]} · ${C.p} ${s[1]}`;
+  const alt3 = `${C.h3}. ` + LATEM.map((x) => `${lb(x[0])}: 48 kHz ${f(x[1])}, 96 kHz ${f(x[2])} ${C.late}`).join('; ') + '.';
+  const ch3 = fig(C.h3, alt3, LATEM.map((x) => row(lb(x[0]), x[1], x[2], `${f(x[2] / 2400, 2)}%`, 4400, `${f(x[1])} ${C.late}`, `${f(x[2])} ${C.late}`)).join(''), C.f3);
   return { CH1: ch1, CH2: ch2, CH3: ch3 };
 }
 function serCharts(L) {
   const C = CASOSER[L.code].charts; const { dc, f, row, fig } = gc(L, C);
-  const pct = (v, b) => `${f(v / b * 100, 1)}%`;
-  const rows1 = SRT.flatMap((r) => [0, 1].map((i) => row(`${C.chains[r.k]} · ${C.p} ${i + 1}`, r.a[i], r.b[i], '', 2200, `${f(r.a[i])} ${C.unit}`, `${f(r.b[i])} ${C.unit}`))).join('');
-  const alt1 = `${C.h1}. ` + SRT.map((r) => `${C.chains[r.k]}: 48 kHz ${r.a.map((v) => f(v)).join(' / ')} ${C.unit}; 96 kHz ${r.b.map((v) => f(v)).join(' / ')} ${C.unit}`).join('; ') + '.';
-  const ch1 = fig(C.h1, alt1, rows1, C.f1);
-  const rows2 = SCOST.map((x) => row(`${C.chains[x.k]}${x.p ? ` · ${C.p} ${x.p}` : ''}`, x.a, x.b, pct(x.b, 125), 125, `${f(x.a, 2)} ${C.unit}`, `${f(x.b, 2)} ${C.unit}`)).join('');
-  const alt2 = `${C.h2}. ` + SCOST.map((x) => `${C.chains[x.k]}${x.p ? ` ${C.p} ${x.p}` : ''}: ${f(x.a, 2)} / ${f(x.b, 2)} ${C.unit} (${pct(x.b, 125)} ${C.budget})`).join('; ') + '.';
-  const ch2 = fig(C.h2, alt2, rows2, C.f2);
-  const alt3 = `${C.h3}. 48 kHz: ${SLATE.a.join(', ')}; 96 kHz: ${SLATE.b.join(', ')} ${C.late}.`;
-  const ch3 = fig(C.h3, alt3, SLATE.a.map((a, i) => row(`${C.p} ${i + 1}`, a, SLATE.b[i], '', 1800, `${f(a)} ${C.late}`, `${f(SLATE.b[i])} ${C.late}`)).join(''), C.f3);
+  const lb = (r) => (r.src[0] === 'E' ? `${C.pkg45} · ${C.p} ${r.src[1]}` : `${C.boot} ${r.src[0]} · ${C.p} ${r.src[1]}`);
+  const alt1 = `${C.h1}. ` + SER.map((r) => `${lb(r)}: 48 kHz ${f(r.p50_48)}, 96 kHz ${f(r.p50_96)} ${C.unit}`).join('; ') + '.';
+  const ch1 = fig(C.h1, alt1, SER.map((r) => row(lb(r), r.p50_48, r.p50_96, '', 2200, `${f(r.p50_48)} ${C.unit}`, `${f(r.p50_96)} ${C.unit}`)).join(''), C.f1);
+  const m = (k) => SER.reduce((s, r) => s + r[k], 0) / SER.length;
+  const cm = [...SCM.map((x) => [C.chains[x.k], x.a, x.b]), [C.p999, m('c999_48'), m('c999_96')]];
+  const alt2 = `${C.h2}. ` + cm.map((x) => `${x[0]}: 48 kHz ${f(x[1], 2)}, 96 kHz ${f(x[2], 2)} ${C.unit} (${f(x[2] / 125 * 100, 0)}% ${C.budget})`).join('; ') + '.';
+  const ch2 = fig(C.h2, alt2, cm.map((x) => row(x[0], x[1], x[2], `${f(x[2] / 125 * 100, 0)}%`, 130, `${f(x[1], 2)} ${C.unit}`, `${f(x[2], 2)} ${C.unit}`)).join(''), C.f2);
+  const alt3 = `${C.h3}. ` + SER.map((r) => `${lb(r)}: 48 kHz ${f(r.t48)}, 96 kHz ${f(r.t96)} ${C.late}`).join('; ') + '.';
+  const ch3 = fig(C.h3, alt3, SER.map((r) => row(lb(r), r.t48, r.t96, `${f(r.t96 / 2400, 2)}%`, 4400, `${f(r.t48)} ${C.late}`, `${f(r.t96)} ${C.late}`)).join(''), C.f3);
   return { CH1: ch1, CH2: ch2, CH3: ch3 };
+}
+function taxaCharts(L) {
+  const C = CASOTX[L.code].charts; const { f, row, fig } = gc(L, C); const { CH2, CH3 } = mtCharts(L);
+  const lbl = (s) => `${C.boot} ${s[0]} · ${C.p} ${s[1]}`;
+  const alt2 = `${C.h2}. ` + D0.map((x) => `${lbl(x[0])}: 48 kHz ${f(x[1])}, 96 kHz ${f(x[2])} ${C.unit} (${f(x[1] - x[2])} ${C.unit})`).join('; ') + '.';
+  const ch2 = fig(C.h2, alt2, D0.map((x) => row(lbl(x[0]), x[1], x[2], `${f(x[1] - x[2])} ${C.unit}`, 2200, `${f(x[1])} ${C.unit}`, `${f(x[2])} ${C.unit}`)).join(''), C.f2);
+  const cols = ['#3ec7d9', '#8b97ab', '#f0b429'];
+  const leg3 = `<div class="mtc-leg">${['A', 'B', 'C'].map((b, i) => `<span><i style="background:${cols[i]}"></i>${C.boot} ${b}</span>`).join('')}</div>`;
+  const mw = L.code === 'pt' ? 'média' : 'mean';
+  const row3 = (x) => `<div class="mtc-g${x.k === 'd0' ? ' hl' : ''}"><div class="mtc-l">${C.chains[x.k]}</div><div class="mtc-bars">${x.Db.map((v, i) => `<div class="mtc-r"><span class="bt"><i style="width:${Math.max((v == null ? 0 : Math.max(v, 0)) / 360 * 100, 0.6).toFixed(2)}%;background:${cols[i]}"></i></span><b>${v == null ? '–' : f(v).replace('-', '−')} ${C.unit}</b></div>`).join('')}</div><div class="mtc-d">${f(x.D)} ${C.unit}<small>${mw}</small></div></div>`;
+  const alt1 = `${C.h1}. ` + MCH.map((x) => `${C.chains[x.k]}: ${x.Db.map((v) => (v == null ? '–' : f(v))).join(' / ')} ${C.unit}, ${mw} ${f(x.D)}`).join('; ') + '.';
+  const ch1 = `<figure class="mtc" role="img" aria-label="${esc(alt1)}"><h3>${C.h1}</h3>${leg3}${MCH.map(row3).join('')}<figcaption>${C.f1}</figcaption></figure>`;
+  return { CH1: ch1, CH2: ch2, CH3 };
+}
+function casoTaxaPage(L) {
+  const C = CASOTX[L.code]; const from = full(L, 'caso-taxa/');
+  const CH = taxaCharts(L);
+  const fix = (h) => h.replace('@/caso-multitaxa/', rel(from, full(L, 'caso-multitaxa/'))).replace('@/caso-serie/', rel(from, full(L, 'caso-serie/')));
+  const secs = C.sections.map((x) => exp(x.h, fix(x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k])), !!x.open)).join('\n');
+  const HT = histHtml('taxa', L.code);
+  const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p><p class="note">${HT.upd}</p></section>
+<section class="expl" id="agora">
+${secs}
+${exp(HT.h, HT.html)}
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+</section>`;
+  emit(L, 'caso-taxa/', { title: C.title, desc: C.desc, body });
 }
 function casoSerPage(L) {
   const C = CASOSER[L.code]; const from = full(L, 'caso-serie/');
@@ -305,14 +339,14 @@ function casoSerPage(L) {
 <section class="expl" id="agora">
 ${secs}
 ${exp(HS.h, HS.html)}
-<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-taxa/'))}">${CASOTX[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-multitaxa/'))}">${CASOMT[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
 </section>`;
   emit(L, 'caso-serie/', { title: C.title, desc: C.desc, body });
 }
 function casosIndexPage(L) {
   const C = casosIdx[L.code]; const from = full(L, 'casos/');
-  const link = { quantum: 'caso-quantum/', serie: 'caso-serie/', multitaxa: 'caso-multitaxa/' };
-  const title = { quantum: CASO[L.code].title, serie: CASOSER[L.code].title, multitaxa: CASOMT[L.code].title };
+  const link = { quantum: 'caso-quantum/', taxa: 'caso-taxa/', serie: 'caso-serie/', multitaxa: 'caso-multitaxa/' };
+  const title = { quantum: CASO[L.code].title, taxa: CASOTX[L.code].title, serie: CASOSER[L.code].title, multitaxa: CASOMT[L.code].title };
   const cards = C.items.map((x) => `<a class="case" href="${rel(from, full(L, link[x.k]))}"><span class="ey">${C.upd} ${HIST[x.k][L.code][0][0]}</span><h3>${title[x.k]}</h3><b>${x.n}</b><p>${x.t}</p><span class="go">${C.go} →</span></a>`).join('');
   const body = `<section class="trailtop"><h1>${C.title}</h1><p class="lead">${C.lead}</p></section>
 <section class="hs"><div class="cases one">${cards}</div></section>`;
@@ -321,13 +355,13 @@ function casosIndexPage(L) {
 function casoMtPage(L) {
   const C = CASOMT[L.code]; const from = full(L, 'caso-multitaxa/');
   const CH = mtCharts(L);
-  const secs = C.sections.map((x) => exp(x.h, x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k]), !!x.open)).join('\n');
+  const secs = C.sections.map((x) => exp(x.h, x.html.replace(/\{\{(CH[123])\}\}/g, (_, k) => CH[k]).replace('@/caso-taxa/', rel(from, full(L, 'caso-taxa/'))), !!x.open)).join('\n');
   const HM = histHtml('multitaxa', L.code);
   const body = `<section class="trailtop"><p class="ey">${C.ey}</p><h1>${C.title}</h1><p class="lead">${C.lead}</p><p class="note">${HM.upd}</p></section>
 <section class="expl" id="agora">
 ${secs}
 ${exp(HM.h, HM.html)}
-<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
+<p class="note"><a href="${rel(from, full(L, 'casos/'))}">${casosIdx[L.code].title}</a> · <a href="${rel(from, full(L, 'caso-taxa/'))}">${CASOTX[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-serie/'))}">${CASOSER[L.code].cta}</a> · <a href="${rel(from, full(L, 'caso-quantum/'))}">${CASO[L.code].ey}: PreSonus Quantum ES 2</a></p>
 </section>`;
   emit(L, 'caso-multitaxa/', { title: C.title, desc: C.desc, body });
 }
@@ -384,6 +418,7 @@ ${fin}
   casoPage(L);
   casoMtPage(L);
   casoSerPage(L);
+  casoTaxaPage(L);
   casosIndexPage(L);
   // Paginas de apoio
   for (const k of ['latencia', 'zero', 'aberto', 'docs', 'beyond-audio']) {

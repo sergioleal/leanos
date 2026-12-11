@@ -1,17 +1,7 @@
-// Dados do estudo "4 NAM + 4 IR em série, uma thread". Fonte: out/testes/20261210-191858/mt48x96_hist/boot_A/{r48p1proc,r48p2proc,r96p1proc,r96p2proc}/degraus.csv
-// (colunas p50_us, custo_medio_us, blocos_tardios; linhas FN, FS2X1, FS4X1) e o relatório do Lab da colheita #0245. 1 boot, 2 passadas, 147 cliques por passada, saída processada.
-// Round trip p50 (µs, resolução 125 µs), [passada 1, passada 2]: a = 48 kHz nativo, b = 96 kHz com a cadeia a 48 kHz.
-export const SRT = [
-  { k: 'n1', a: [1875, 1999], b: [1750, 1750] },
-  { k: 'n2', a: [1750, 1749], b: [1375, 1499] },
-  { k: 'n4', a: [1874, 1750], b: [1624, 1499] },
-];
-// Custo médio por bloco de 125 µs (µs): a = 48 kHz (bloco de 6 quadros), b = 96 kHz (bloco de 12 quadros). p = passada (só onde mostramos as duas).
-export const SCOST = [
-  { k: 'n1', a: 8.52, b: 9.31, p: 1 },
-  { k: 'n2', a: 21.24, b: 21.79, p: 1 },
-  { k: 'n4', a: 45.73, b: 46.21, p: 1 },
-  { k: 'n4', a: 45.58, b: 46.20, p: 2 },
-];
-// Blocos acima de 125 µs em 240000, 4 cadeias em série: [passada 1, passada 2].
-export const SLATE = { a: [16, 12], b: [1671, 1580] };
+// Dados do estudo "4 NAM + 4 IR em serie, uma thread". Fontes: pacote #0245 (out/testes/20261210-191858/mt48x96_hist/boot_A/{r48p1proc,...}/degraus.csv, 1 boot x 2 passadas)
+// e pacote #0247 (out/testes/20261211-055052/mt48x96_hist/boot_{A,B,C}/{p48,p96}p{1,2}/degraus.csv, 3 boots x 2 passadas), celula FS4X1 (4 x [gate>gain>NAM>IR>eq>delay] em serie), saida processada.
+// Linhas: src E1/E2 = #0245 passadas 1/2; A1..C2 = #0247 boot e passada. p50 e p99,9 do round trip (us, resolucao do relogio de cliques: 125 us); cm = custo medio por bloco (us);
+// c999 = p99,9 do custo por bloco (us); t = blocos tardios (> 125 us) de 240000.
+export const SER = [{"src": "E1", "p50_96": 1624, "p50_48": 1874, "rt999_96": 1750, "rt999_48": 1876, "cm_96": 46.21, "cm_48": 45.73, "c999_96": 125.5, "c999_48": 124.8, "t96": 1671, "t48": 16}, {"src": "E2", "p50_96": 1499, "p50_48": 1750, "rt999_96": 1625, "rt999_48": 1875, "cm_96": 46.2, "cm_48": 45.58, "c999_96": 125.5, "c999_48": 124.8, "t96": 1580, "t48": 12}, {"src": "A1", "p50_96": 1500, "p50_48": 1875, "rt999_96": 1626, "rt999_48": 2000, "cm_96": 46.32, "cm_48": 45.71, "c999_96": 127.2, "c999_48": 124.8, "t96": 3180, "t48": 10}, {"src": "A2", "p50_96": 1625, "p50_48": 1750, "rt999_96": 1750, "rt999_48": 1877, "cm_96": 46.21, "cm_48": 45.72, "c999_96": 125.2, "c999_48": 125.0, "t96": 647, "t48": 72}, {"src": "B1", "p50_96": 1500, "p50_48": 1750, "rt999_96": 1626, "rt999_48": 1876, "cm_96": 46.43, "cm_48": 45.63, "c999_96": 125.2, "c999_48": 125.2, "t96": 887, "t48": 243}, {"src": "B2", "p50_96": 1499, "p50_48": 1874, "rt999_96": 1625, "rt999_48": 2000, "cm_96": 46.34, "cm_48": 45.59, "c999_96": 125.8, "c999_48": 124.8, "t96": 4187, "t48": 11}, {"src": "C1", "p50_96": 1749, "p50_48": 1874, "rt999_96": 1875, "rt999_48": 1875, "cm_96": 46.22, "cm_48": 45.63, "c999_96": 125.5, "c999_48": 125.2, "t96": 1225, "t48": 259}, {"src": "C2", "p50_96": 1749, "p50_48": 1750, "rt999_96": 1876, "rt999_48": 1875, "cm_96": 46.23, "cm_48": 45.4, "c999_96": 125.5, "c999_48": 124.2, "t96": 1080, "t48": 4}];
+// Custo medio por bloco (us): media das 6 passadas processadas do #0247 (3 boots x 2), por taxa. n1 = 1 NAM sozinha; n2/n4 = 2/4 cadeias completas em serie.
+export const SCM = [{"k": "n1", "a": 8.46, "b": 9.3}, {"k": "n2", "a": 21.17, "b": 22.15}, {"k": "n4", "a": 45.61, "b": 46.29}];
