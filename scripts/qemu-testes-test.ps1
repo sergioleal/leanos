@@ -39,7 +39,7 @@ mkdir /testes/parc
 cp /x_parc.sh /testes/parc/teste.sh
 cp /x_ruim.sh /testes/ruim/teste.sh
 write /pacote.txt pacote #TESTE commit abc1234
-TS_LIMITE=40
+TS_LIMITE=100
 sleep 45
 drain
 echo ==TELA-INI==
@@ -124,10 +124,6 @@ $t = [regex]::Match($serial, '(?s)==TELA-INI==\r?\n(.*?)==TELA-FIM==')
 if (-not $t.Success) { Write-Host "  FALTA  marcadores ==TELA-INI==/==TELA-FIM== na UART"; $bad++ }
 else {
     $linhas = @($t.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
-    # regra do usuario (2026-12-11): toda linha de log na tela leva hh:mm:ss (uptime). Confere e tira o prefixo para comparar o texto.
-    $semHora = @($linhas | Where-Object { $_ -notmatch '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ' })
-    if ($semHora.Count -gt 0) { Write-Host "  FALHA  linhas da tela sem hh:mm:ss: $($semHora -join ' | ')"; $bad++ }
-    $linhas = @($linhas | ForEach-Object { $_ -replace '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ', '$1' })
     Write-Host "--- tela do runner ---"; $linhas | ForEach-Object { Write-Host "  | $_" }
     # timestamps (5b687a1): toda linha da tela comeca com o uptime 'hh:mm:ss '; exige o prefixo e o tira antes de comparar
     if (@($linhas | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da tela sem o uptime hh:mm:ss na frente"; $bad++ }
@@ -139,7 +135,6 @@ $t2 = [regex]::Match($serial, '(?s)==TELA2-INI==\r?\n(.*?)==TELA2-FIM==')
 if (-not $t2.Success) { Write-Host "  FALTA  marcadores ==TELA2-INI==/==TELA2-FIM=="; $bad++ }
 else {
     $l2 = @($t2.Groups[1].Value -split "\r?\n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
-    $l2 = @($l2 | ForEach-Object { $_ -replace '^(\d+/\d+ )?\d{2,}:\d{2}:\d{2} ', '$1' })
     Write-Host "--- tela da 2a rodada (PARCIAL) ---"; $l2 | ForEach-Object { Write-Host "  | $_" }
     if (@($l2 | Where-Object { $_ -notmatch '^\d\d:\d\d:\d\d ' }).Count -gt 0) { Write-Host "  FALHA  linha da 2a tela sem o uptime hh:mm:ss na frente"; $bad++ }
     $l2 = @($l2 | ForEach-Object { $_ -replace '^\d\d:\d\d:\d\d ', '' })

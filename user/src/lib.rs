@@ -412,16 +412,9 @@ pub fn quiet_get() -> u32 {
 /// Publica um passo do plano de testes de dentro de um programa mudo: o kernel mostra `n/N texto` na tela
 /// (passa pelo mudo) e avanca o contador. Sem plano, so mostra o texto. Uma linha so, ate ~200 bytes.
 pub fn passo(texto: &str) {
-    // Com hora (regra: todo log na tela leva hh:mm:ss): o kernel poe `n/N ` na frente, entao a linha sai `n/N hh:mm:ss texto`.
-    let mut com_hora = crate::text::Text::<224>::new();
-    let _ = core::fmt::Write::write_fmt(&mut com_hora, format_args!("{} {}", crate::log::Stamp, texto));
-    let texto = com_hora.as_str();
     let mut buf = [0u8; 224];
     buf[0] = 0x1E;
-    let mut n = texto.len().min(200);
-    while !texto.is_char_boundary(n) {
-        n -= 1;
-    }
+    let n = texto.len().min(200);
     buf[1..1 + n].copy_from_slice(&texto.as_bytes()[..n]);
     buf[1 + n] = b'\n';
     write(unsafe { core::str::from_utf8_unchecked(&buf[..n + 2]) });

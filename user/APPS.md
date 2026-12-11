@@ -350,5 +350,4 @@ precisa de um app no pacote (por exemplo, para um teste automático) não abre o
 Regra do usuário (2026-12-11): **toda linha de log que vai à tela começa com `hh:mm:ss`** (uptime), o mesmo formato do `testes`.
 Use `ulib::logln!(...)` no lugar de `println!` nas linhas de STATUS (progresso, `OK`/`FALHA`/`INFO`, `RESULTADO`, ab-boot, retorno).
 Não levam prefixo: a saída interativa de comandos (`ls`, `cat`, o eco do que se digita), texto de uso/ajuda e blocos de texto que o
-usuário vai copiar (ex.: o relatório do `update report-problema`). Passos do plano (`ulib::passo` e `tstep`) saem `n/N hh:mm:ss descrição`
-porque o kernel põe o `n/N ` na frente. Linhas do kernel (`[kernel]`, `[teclado]`, `[state]`) ainda não têm hora (mexer nelas é no kernel).
+usuário vai copiar (ex.: o relatório do `update report-problema`). Passos do plano (`ulib::passo` e `tstep`) já saem `hh:mm:ss n/N descrição` (o console do kernel põe a hora, 5b687a1). Linhas do kernel (`[kernel]`, `[teclado]`, `[state]`) ainda não têm hora (mexer nelas é no kernel).
