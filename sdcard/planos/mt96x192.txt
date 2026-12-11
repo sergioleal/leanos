@@ -1,0 +1,3 @@
+# Plano mt96x192 (RASCUNHO do Lab): 96 x 192 kHz x 7 celulas x 2 bracos x 2 passadas x 3 boots; limite por boot 12600 s (>= 4x de ~46-52 min)
+semente limite=60
+mt96x192 limite=12600
