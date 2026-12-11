@@ -366,6 +366,32 @@ fn arquiva_anteriores() {
         ok + copia, if ant.n > 0 { ant.s() } else { "sem numero" }, destino.s(), ok, copia, falha, ulib::uptime_ms() - t0).s());
 }
 
+/// Fim do plano: `update retorno /dados/testes` manda os resultados (texto filtrado) ao Worker de retorno, quando o /update.cfg liga
+/// `retorno=on` e ha /retorno.key e rede. Nunca atrapalha o plano: sem /bin/update ou com erro/demora (corta em 200 s) so registra no log.
+fn envia_retorno() {
+    if fs::stat("/bin/update").is_none() {
+        log("retorno: sem /bin/update: nada enviado");
+        return;
+    }
+    let Some(pid) = ulib::spawn("/bin/update", "retorno /dados/testes") else {
+        log("retorno: nao iniciou /bin/update");
+        return;
+    };
+    let fim = ulib::uptime_ms() + 200_000;
+    let rc = loop {
+        if let Some(c) = ulib::util::try_wait(pid) {
+            break c;
+        }
+        if ulib::uptime_ms() > fim {
+            ulib::kill(pid);
+            let _ = ulib::wait(pid);
+            break 124;
+        }
+        ulib::sleep(20);
+    };
+    log(fmt!(120, "retorno: update retorno terminou (codigo {rc})").s());
+}
+
 /// resumo.txt: pacote, hora, plano e uma linha por sessao do plano com resultado (igual ao resumo.sh).
 fn resumo(plano: &str, extra: &str) {
     let mut b = SBuf { b: unsafe { &mut *(&raw mut RSM) }, n: 0 };
@@ -705,6 +731,7 @@ fn main() {
     let veredito = if falhas > 0 { "FALHA" } else if parciais > 0 { "PARCIAL" } else { "OK" };
     tp!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
     log(fmt!(300, "fim do plano: {} (rodadas {} de {}; falhas {}; parciais {})", veredito, feitas, total, falhas, parciais).s());
+    envia_retorno();
     if unsafe { ERRO_EXEC } {
         log("ERRO DE EXECUCAO: o sh nao iniciou numa sessao; marcador NAO gravado (codigo 2: o /init.sh cai na ponte source /testes.sh)");
         ulib::exit(2);

@@ -1475,18 +1475,113 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
 /// Envia ao Worker de retorno os arquivos de resultado de `dir` (e o diario acumulado), filtrados. So com `retorno=on` no /update.cfg
 /// e a chave de escrita em /retorno.key (so nos pacotes de teste). Nunca atrapalha o teste: qualquer erro so vira uma linha de aviso.
 fn retorno_enviar(dir: &str) {
-    if cfg_valor("retorno").as_str() != "on" {
+    let Some((pacote, rod)) = retorno_prepara(false) else { return };
+    let mut lista = Text::<14000>::new();
+    let mut lb = [0u8; 1200];
+    if let Some(t) = ulib::fs::list(dir, &mut lb) {
+        for l in t.lines() {
+            let nome = l.split('\t').next().unwrap_or("");
+            if updcore::retorno_nome_ok(nome) {
+                lista.push_str(path(format_args!("{dir}/{nome}\t{nome}\n")).as_str());
+            }
+        }
+    }
+    lista.push_str("/dados/update/progresso-acum.txt\tprogresso-acum.txt\n");
+    retorno_enviar_lista(&lista, pacote, rod, 60_000);
+}
+
+/// `update retorno [raiz]` (padrao /dados/testes): envia os resultados de um plano `testes` (que nao passa por `fecha_teste`).
+/// Percorre ate 2 niveis de pastas: arquivo na raiz = `nome`; em `<a>/` = `a-nome`; em `<a>/<b>/` = `a-b-nome`; e `<a>/<b>/<c>/resumo.txt` = `a-b-c-resumo.txt` (tudo em minusculas,
+/// <= 48 caracteres, .txt/.log). Pula `*.ant` (copia da rodada anterior). So texto filtrado como no `update real`; nunca atrapalha o teste.
+fn retorno_arvore(raiz: &str) {
+    let Some((pacote, rod)) = retorno_prepara(true) else { return };
+    let mut lista = Text::<14000>::new();
+    let (mut ign, mut cheio) = (0u32, false);
+    let mut add = |caminho: &str, prefixo: &str, nome: &str, lista: &mut Text<14000>| {
+        let mut n = Text::<96>::new();
+        for c in prefixo.chars().chain(nome.chars()) {
+            let mut b = [0u8; 4];
+            n.push_str(c.to_ascii_lowercase().encode_utf8(&mut b));
+        }
+        if !updcore::retorno_nome_ok(n.as_str()) {
+            ign += 1;
+            return;
+        }
+        let linha = path(format_args!("{caminho}\t{}\n", n.as_str()));
+        if lista.as_str().len() + linha.as_str().len() > 13990 {
+            cheio = true;
+            return;
+        }
+        lista.push_str(linha.as_str());
+    };
+    let mut lb1 = [0u8; 2400];
+    let Some(t1) = ulib::fs::list(raiz, &mut lb1) else {
+        eco!("[retorno] nao consegui listar {raiz}");
         return;
+    };
+    for l1 in t1.lines() {
+        let n1 = l1.split('\t').next().unwrap_or("");
+        match n1.strip_suffix('/') {
+            None => add(path(format_args!("{raiz}/{n1}")).as_str(), "", n1, &mut lista),
+            Some(d1) if d1.ends_with(".ant") || d1.starts_with('.') => {}
+            Some(d1) => {
+                let p1 = path(format_args!("{raiz}/{d1}"));
+                let mut lb2 = [0u8; 1500];
+                let Some(t2) = ulib::fs::list(p1.as_str(), &mut lb2) else { continue };
+                for l2 in t2.lines() {
+                    let n2 = l2.split('\t').next().unwrap_or("");
+                    match n2.strip_suffix('/') {
+                        None => add(path(format_args!("{}/{n2}", p1.as_str())).as_str(), path(format_args!("{d1}-")).as_str(), n2, &mut lista),
+                        Some(d2) if d2.ends_with(".ant") || d2.starts_with('.') => {}
+                        Some(d2) => {
+                            let p2 = path(format_args!("{}/{d2}", p1.as_str()));
+                            let mut lb3 = [0u8; 1200];
+                            let Some(t3) = ulib::fs::list(p2.as_str(), &mut lb3) else { continue };
+                            for l3 in t3.lines() {
+                                let n3 = l3.split('\t').next().unwrap_or("");
+                                match n3.strip_suffix('/') {
+                                    None => add(path(format_args!("{}/{n3}", p2.as_str())).as_str(), path(format_args!("{d1}-{d2}-")).as_str(), n3, &mut lista),
+                                    // um nivel a mais so para o resumo de cada celula (ex.: m19/boot_a/p48p1/resumo.txt)
+                                    Some(d3) if !d3.ends_with(".ant") && !d3.starts_with('.') => {
+                                        let r = path(format_args!("{}/{d3}/resumo.txt", p2.as_str()));
+                                        if ulib::fs::stat(r.as_str()).is_some() {
+                                            add(r.as_str(), path(format_args!("{d1}-{d2}-{d3}-")).as_str(), "resumo.txt", &mut lista);
+                                        }
+                                    }
+                                    Some(_) => {}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    lista.push_str("/dados/update/progresso-acum.txt\tprogresso-acum.txt\n");
+    if ign > 0 || cheio {
+        eco!("[retorno] {ign} arquivo(s) fora do padrao de nome pulados{}", if cheio { "; lista cheia, o resto nao entrou" } else { "" });
+    }
+    retorno_enviar_lista(&lista, pacote, rod, 150_000);
+}
+
+/// Confere a configuracao do retorno e devolve (pacote, rodada); `None` (com aviso) se desligado ou sem url/chave/placa.
+fn retorno_prepara(falar: bool) -> Option<(u32, u64)> {
+    if cfg_valor("retorno").as_str() != "on" {
+        if falar {
+            eco!("[retorno] desligado (retorno=on no /update.cfg)");
+        }
+        return None;
     }
     let url = cfg_valor("retorno_url");
     let mut kb = [0u8; 80];
     let kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);
-    let chave = core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes();
-    if url.as_str().is_empty() || chave.is_empty() || !ulib::net::nic_present() {
-        eco!("[retorno] ligado, mas sem retorno_url=, /retorno.key ou placa de rede: nada foi enviado");
-        return;
+    let chave_ok = !core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().is_empty();
+    if url.as_str().is_empty() || !chave_ok || !ulib::net::nic_present() {
+        if falar {
+            eco!("[retorno] ligado, mas sem retorno_url=, /retorno.key ou placa de rede: nada foi enviado");
+        }
+        return None;
     }
-    // pacote (4 digitos) e rodada = numero do boot (o contador avanca quando o uptime volta atras; no mesmo boot regrava os mesmos nomes)
     let pacote = installed().min(9999);
     let mut rb = [0u8; 32];
     let (mut rod, ult) = ulib::read_file("/dados/update/retorno-n.txt", &mut rb)
@@ -1502,30 +1597,28 @@ fn retorno_enviar(dir: &str) {
     }
     ulib::fs::mkdir("/dados/update");
     ulib::fs::write("/dados/update/retorno-n.txt", path(format_args!("{rod} {agora}")).as_str().as_bytes());
+    Some((pacote, rod))
+}
+
+/// Envia cada linha `caminho<TAB>nome` de `lista` ao Worker (PUT assinado, texto filtrado); para no primeiro erro ou em `limite_ms`.
+fn retorno_enviar_lista(lista: &Text<14000>, pacote: u32, rod: u64, limite_ms: u64) {
+    let url = cfg_valor("retorno_url");
+    let mut kb = [0u8; 80];
+    let kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);
+    let chave = core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes();
     #[allow(static_mut_refs)]
     let lote = unsafe { &mut LOTE };
     let (ent, sai) = lote.split_at_mut(65536);
     let sai = &mut sai[..65536];
-    let mut lista = Text::<1200>::new();
-    let mut lb = [0u8; 1200];
-    if let Some(t) = ulib::fs::list(dir, &mut lb) {
-        for l in t.lines() {
-            let nome = l.split('\t').next().unwrap_or("");
-            if updcore::retorno_nome_ok(nome) {
-                lista.push_str(path(format_args!("{dir}/{nome}\n")).as_str());
-            }
-        }
-    }
-    lista.push_str("/dados/update/progresso-acum.txt\n");
     let t_ret = ulib::uptime_ms();
     let r = Net::open().and_then(|mut net| {
         let s = connect(&mut net, url.as_str())?;
         let mut enviados = 0u32;
         for caminho in lista.as_str().lines() {
-            if ulib::uptime_ms() - t_ret > 60_000 {
-                return Err("retorno: tempo total de 60 s esgotado (o teste nao depende disso)");
+            if ulib::uptime_ms() - t_ret > limite_ms {
+                return Err("retorno: tempo total esgotado (o teste nao depende disso)");
             }
-            let nome = caminho.rsplit('/').next().unwrap_or("");
+            let (caminho, nome) = caminho.split_once('\t').unwrap_or((caminho, ""));
             if !updcore::retorno_nome_ok(nome) {
                 continue;
             }
@@ -2148,9 +2241,13 @@ fn main() {
         }
         return;
     }
-    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo" | "hash-medida" | "real") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
+    let selftest_dir = if matches!(cmd, "selftest" | "tryboot-teste" | "ab-include-teste" | "ab-ciclo" | "hash-medida" | "real" | "retorno") { args.split(' ').filter(|t| !t.is_empty()).nth(1).filter(|d| d.starts_with('/')) } else { None };
     if cmd == "ab-include-teste" {
         ab_include_teste(selftest_dir.unwrap_or("/dados/testes/update_ab_include"));
+        return;
+    }
+    if cmd == "retorno" {
+        retorno_arvore(selftest_dir.unwrap_or("/dados/testes"));
         return;
     }
     if cmd == "ab-ciclo-passo" {
