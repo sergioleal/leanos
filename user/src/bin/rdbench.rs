@@ -52,7 +52,7 @@ macro_rules! lin {
     ($($a:tt)*) => {{
         let r = unsafe { &mut *REGISTRO.0.get() };
         let _ = writeln!(r, $($a)*);
-        println!($($a)*);
+        ulib::logln!($($a)*);
     }};
 }
 

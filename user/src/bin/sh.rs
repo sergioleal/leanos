@@ -2241,7 +2241,7 @@ impl Shell {
                 }
                 ulib::redirect::mute(false);
                 ulib::quiet(false);
-                println!("{}", l.as_str());
+                ulib::logln!("{}", l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
                 self.tp_parcial = false;
@@ -2299,7 +2299,8 @@ impl Shell {
         if self.tp_n > 0 {
             let mudo = ulib::redirect::muted();
             ulib::redirect::mute(false);
-            println!("{}/{} {}", self.tp_i, self.tp_n, desc);
+            // mesma forma do `ulib::passo` (o kernel poe `n/N ` na frente): `n/N hh:mm:ss descricao`
+            println!("{}/{} {} {}", self.tp_i, self.tp_n, ulib::log::Stamp, desc);
             ulib::redirect::mute(mudo);
         }
     }

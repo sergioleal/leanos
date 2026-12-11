@@ -344,3 +344,11 @@ precisa de um app no pacote (por exemplo, para um teste automático) não abre o
 - **Com o estúdio aberto** o script passa por ele (com a revisão do layout): a página do estúdio acompanha sozinha e nenhuma aba
   antiga sobrescreve a mudança. Com o estúdio fechado, edita `d6-layout.json` direto.
 - **Não grava no cartão.** Depois de acrescentar o app, o próximo `sd-stage.ps1 -Build` (Montar imagem) já o inclui no pacote.
+
+## Logs na tela levam hora
+
+Regra do usuário (2026-12-11): **toda linha de log que vai à tela começa com `hh:mm:ss`** (uptime), o mesmo formato do `testes`.
+Use `ulib::logln!(...)` no lugar de `println!` nas linhas de STATUS (progresso, `OK`/`FALHA`/`INFO`, `RESULTADO`, ab-boot, retorno).
+Não levam prefixo: a saída interativa de comandos (`ls`, `cat`, o eco do que se digita), texto de uso/ajuda e blocos de texto que o
+usuário vai copiar (ex.: o relatório do `update report-problema`). Passos do plano (`ulib::passo` e `tstep`) saem `n/N hh:mm:ss descrição`
+porque o kernel põe o `n/N ` na frente. Linhas do kernel (`[kernel]`, `[teclado]`, `[state]`) ainda não têm hora (mexer nelas é no kernel).
