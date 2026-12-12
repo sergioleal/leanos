@@ -58,7 +58,7 @@ foreach ($f in 'teste', 'taxa', 'cel', 'ac') {
 $cps = (@('fn', 'fl1', 'fp2x1', 'fp4x1') | ForEach-Object { "mkdir /testes/lbpk/$_`ncp /x_$_.txt /testes/lbpk/$_/rig.txt" }) -join "`n"
 $cps += "`nmkdir /testes/lbpk2`n" + ((@('fp2x1', 'fp4x1') | ForEach-Object { "mkdir /testes/lbpk2/$_`ncp /y_$_.txt /testes/lbpk2/$_/rig.txt" }) -join "`n")
 $cats = (@('A', 'B', 'C') | ForEach-Object { "echo ==AC$_==`ncat /dados/testes/ax/boot_$_/ac/resumo.txt`ncat /dados/testes/ax/boot_$_/ac/autocfg_metricas.txt`necho ==CSV$_==`ncat /dados/testes/ax/boot_$_/ac/bloco1.csv`necho ==PROG$_==`ncat /dados/testes/ax/boot_$_/ac/progresso.txt`necho ==K$_==`ncat /dados/testes/ax/boot_$_/k192p1a/resumo.txt`ncat /dados/testes/ax/boot_$_/k192p1b/resumo.txt`ncat /dados/testes/ax/boot_$_/k96p2b/resumo.txt" }) -join "`n"
-$sims = (@('fn', 'fl1', 'fp2x1', 'fp4x1') | ForEach-Object { foreach ($h in '96', '192') { "cat /dados/testes/ax/boot_A/sim$h`_$_/resultado.txt" } }) + (@('fp2x1', 'fp4x1') | ForEach-Object { foreach ($h in '96', '192') { "cat /dados/testes/ax/boot_A/sim$h`t2_$_/resultado.txt" } })
+$sims = (@('fn', 'fl1', 'fp2x1', 'fp4x1') | ForEach-Object { foreach ($h in '96', '192') { "cat /dados/testes/ax/boot_A/sim${h}_$_/resultado.txt" } }) + (@('fp2x1', 'fp4x1') | ForEach-Object { foreach ($h in '96', '192') { "cat /dados/testes/ax/boot_A/sim${h}t2_$_/resultado.txt" } })
 $init = @'
 mkdir /testes
 mkdir /testes/lbpk
