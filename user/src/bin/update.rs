@@ -43,6 +43,7 @@ static mut MANI: [u8; 65536] = [0; 65536];
 static mut CHUNK: [u8; 16384] = [0; 16384];
 /// Pedaco grande so para ler arquivos da FAT de boot: la o kernel relê o PREFIXO do arquivo a cada `read_at` (custo quadratico no tamanho);
 /// com pedacos de 16 KiB o hash do kernel de 3,6 MB leva ~260 s (#0186/#0188: o ab-ciclo travava aqui), com 1 MiB leva ~6 s.
+static mut LISTA_RET: Text<32000> = Text::new();
 static mut LOTE: [u8; 1 << 20] = [0; 1 << 20];
 
 #[allow(static_mut_refs)]
@@ -1476,7 +1477,9 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
 /// e a chave de escrita em /retorno.key (so nos pacotes de teste). Nunca atrapalha o teste: qualquer erro so vira uma linha de aviso.
 fn retorno_enviar(dir: &str) {
     let Some((pacote, rod)) = retorno_prepara(false) else { return };
-    let mut lista = Text::<14000>::new();
+    #[allow(static_mut_refs)]
+    let lista = unsafe { &mut LISTA_RET };
+    lista.clear();
     let mut lb = [0u8; 1200];
     if let Some(t) = ulib::fs::list(dir, &mut lb) {
         for l in t.lines() {
@@ -1487,7 +1490,7 @@ fn retorno_enviar(dir: &str) {
         }
     }
     lista.push_str("/dados/update/progresso-acum.txt\tprogresso-acum.txt\n");
-    retorno_enviar_lista(&lista, pacote, rod, 60_000);
+    retorno_enviar_lista(lista, pacote, rod, 60_000);
 }
 
 /// `update retorno [raiz]` (padrao /dados/testes): envia os resultados de um plano `testes` (que nao passa por `fecha_teste`).
@@ -1495,9 +1498,13 @@ fn retorno_enviar(dir: &str) {
 /// <= 48 caracteres, .txt/.log). Pula `*.ant` (copia da rodada anterior). So texto filtrado como no `update real`; nunca atrapalha o teste.
 fn retorno_arvore(raiz: &str) {
     let Some((pacote, rod)) = retorno_prepara(true) else { return };
-    let mut lista = Text::<14000>::new();
+    #[allow(static_mut_refs)]
+    let lista_s = unsafe { &mut LISTA_RET };
+    lista_s.clear();
+    let mut lista = lista_s;
+    let _ = 0;
     let (mut ign, mut cheio) = (0u32, false);
-    let mut add = |caminho: &str, prefixo: &str, nome: &str, lista: &mut Text<14000>| {
+    let mut add = |caminho: &str, prefixo: &str, nome: &str, lista: &mut Text<32000>| {
         let mut n = Text::<96>::new();
         for c in prefixo.chars().chain(nome.chars()) {
             let mut b = [0u8; 4];
@@ -1508,7 +1515,7 @@ fn retorno_arvore(raiz: &str) {
             return;
         }
         let linha = path(format_args!("{caminho}\t{}\n", n.as_str()));
-        if lista.as_str().len() + linha.as_str().len() > 13990 {
+        if lista.as_str().len() + linha.as_str().len() > 31990 {
             cheio = true;
             return;
         }
@@ -1561,7 +1568,7 @@ fn retorno_arvore(raiz: &str) {
     if ign > 0 || cheio {
         eco!("[retorno] {ign} arquivo(s) fora do padrao de nome pulados{}", if cheio { "; lista cheia, o resto nao entrou" } else { "" });
     }
-    retorno_enviar_lista(&lista, pacote, rod, 150_000);
+    retorno_enviar_lista(lista, pacote, rod, 300_000);
 }
 
 /// Confere a configuracao do retorno e devolve (pacote, rodada); `None` (com aviso) se desligado ou sem url/chave/placa.
@@ -1601,7 +1608,7 @@ fn retorno_prepara(falar: bool) -> Option<(u32, u64)> {
 }
 
 /// Envia cada linha `caminho<TAB>nome` de `lista` ao Worker (PUT assinado, texto filtrado); para no primeiro erro ou em `limite_ms`.
-fn retorno_enviar_lista(lista: &Text<14000>, pacote: u32, rod: u64, limite_ms: u64) {
+fn retorno_enviar_lista(lista: &Text<32000>, pacote: u32, rod: u64, limite_ms: u64) {
     let url = cfg_valor("retorno_url");
     let mut kb = [0u8; 80];
     let kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);

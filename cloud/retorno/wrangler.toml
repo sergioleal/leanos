@@ -13,4 +13,4 @@ binding = "RETORNO"
 id = "366fa6a2f93b42efbf53a7aee385b15e"
 
 [vars]
-CAP_DIA = "300"
+CAP_DIA = "1000"
