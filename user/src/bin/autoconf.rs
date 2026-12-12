@@ -848,6 +848,20 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
     let blk = match BLK_AB.load(Ordering::Relaxed) { 0 => fpm, b => b as u64 };
     AQ_P50.store(-1, Ordering::Relaxed);
     let mut out = Vec::new();
+    let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
+    // `s1=1` (linha de base 2026-12-08): so S1 (bloco fixo), um passo por carga; senao S1 e S2 pareados (bloco=ab ordem=alt)
+    let s1so = S1_SO.load(Ordering::Relaxed);
+    let mut a = format!(
+        "vivo {sub} {fonte} malha varre block={blk} seg={seg} ini=0 min=0 prime=0 fila=1 continua{} crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
+        if s1so { "" } else { " bloco=ab ordem=alt" },
+        lista.join(",")
+    );
+    if !assentar {
+        a.push_str(" assentar=off");
+    }
+    if reabre {
+        a.push_str(" reabre=1");
+    }
     if simula {
         // modelo SO para exercitar o codigo: patamar sorteado por reabertura e por chamada; S1 1 patamar acima do S2 a 192 kHz
         let base = 1250 + 125 * (rnd() % 3) as i64 + if hz <= 48000 { 375 } else if hz <= 96000 { 125 } else { 0 };
@@ -862,21 +876,8 @@ fn chamada_ab(dir: &str, sub: &str, hz: u32, cargas: &[f64], seg: u64, reabre: b
             }
         }
         nota.push_str(&format!("{sub}: simula (modelo), cargas {:?}\n", cargas));
+        nota.push_str(&format!("{sub}: args do rig {} bytes{}\n", a.len(), if a.len() > 255 { " (ERRO: acima de 255)" } else { "" }));
         return out;
-    }
-    let lista: Vec<String> = cargas.iter().map(|c| format!("{c:.2}")).collect();
-    // `s1=1` (linha de base 2026-12-08): so S1 (bloco fixo), um passo por carga; senao S1 e S2 pareados (bloco=ab ordem=alt)
-    let s1so = S1_SO.load(Ordering::Relaxed);
-    let mut a = format!(
-        "vivo {sub} {fonte} malha varre block={blk} seg={seg} ini=0 min=0 prime=0 fila=1 continua{} crit=mf refino=0 aquece=1 seg_aq=5 atraso_por=quadro atrasos={} ac=1",
-        if s1so { "" } else { " bloco=ab ordem=alt" },
-        lista.join(",")
-    );
-    if !assentar {
-        a.push_str(" assentar=off");
-    }
-    if reabre {
-        a.push_str(" reabre=1");
     }
     if a.len() > 255 {
         nota.push_str(&format!("ERRO: argumentos do rig com {} bytes (> 255) em {sub}: chamada nao executada\n", a.len()));
@@ -1309,6 +1310,323 @@ fn copia_historico(dir: &str, h: &str, prefixo: &str, arquivos: &[&str]) -> Stri
 }
 
 /// Fisher-Yates com o gerador da varredura (a ordem sorteada fica no log pela linha de cada passo).
+// ---- AutoCfg do bloco 1 (lab/docs/PLANO_AUTOCFG_BLOCO1.md, congelado 2026-12-12) ----
+// `autoconf <pasta> bloco1=A,B,D,F,G [nam=/testes/lbpk] [nam2=/testes/lbpk2] [seg_busca=10] [seg_sel=30] [semente=N] [passada=X]
+// [simula=1] [rapido=1]`: o AutoCfg escolhe taxa, modo e `threads` por cenario. Fases: 0 calibracao do transporte por taxa e modo (D0 pareado
+// S1/S2, 1 chamada por taxa), 1 busca inicial (10 s por candidata, com a poda do plano), 2 selecao (as 2 melhores aparentemente validas,
+// 30 s), 3 validacao (2 passadas de 30 s da escolhida; 1 repeticao registrada por passada que falhar; 2 falhas seguidas = nao validada,
+// passa-se a outra finalista). A ESCOLHA nao usa o clique da cadeia (decisao 3 do usuario): usa a validade (0 perdas, 0 underruns, 0 erros,
+// 0 tardios, integridade) e a latencia ESTIMADA em operacao = transporte calibrado (D0) + latencia declarada da cadeia + atraso declarado
+// do reamostrador. O round trip medido (clique) e gravado ao lado so para HA5. `threads 2` = escolher o pacote lbpk2 (mesmas celulas +
+// `threads 2`; o rig nao muda); a linha `vivo_threads` do rig e lida (V1). Controles (config fixas no mesmo boot) sao do script do pacote.
+struct B1 {
+    dir: String,
+    nam: String,
+    nam2: String,
+    simula: bool,
+    sem: u64,
+    nota: String,
+    hz_ativa: u32,
+    ib: Vec<u8>,
+    n: usize,
+    total: usize,
+    prog: String,
+    csv: String,
+    trocas: usize,
+    medidas: usize,
+}
+struct Res1 {
+    m: acfgcore::Medida,
+    falha: acfgcore::Falha,
+    rt_p50: i64,
+    direto_p50: i64,
+    lat_decl: i64,
+    dur_s: u64,
+    v1: Option<acfgcore::V1>,
+    sub: String,
+}
+impl B1 {
+    fn rnd(&mut self) -> u64 {
+        self.sem ^= self.sem << 13;
+        self.sem ^= self.sem >> 7;
+        self.sem ^= self.sem << 17;
+        self.sem
+    }
+    fn hz_info(&mut self) -> u32 {
+        let info = ulib::audio_info(&mut self.ib).to_string();
+        info.find("saida ativa a ").and_then(|i| info[i + 14..].split_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0)
+    }
+    /// Garante a taxa de transporte (rig taxa); false = nao ficou ativa. Em simula nao troca nada.
+    fn taxa(&mut self, hz: u32) -> bool {
+        if self.simula || hz == self.hz_ativa {
+            self.hz_ativa = hz;
+            return true;
+        }
+        let sub = format!("{}/tx{}", self.dir, self.trocas + 1);
+        let _ = ulib::fs::mkdir(&sub);
+        if let Some(pid) = ulib::spawn("/bin/rig", &format!("taxa {sub} hz={hz}")) {
+            let _ = ulib::wait(pid);
+        }
+        self.trocas += 1;
+        let h1 = self.hz_info();
+        self.nota.push_str(&format!("taxa {hz} Hz pedida: ativa {h1} Hz\n"));
+        if h1 == hz {
+            self.hz_ativa = hz;
+            true
+        } else {
+            self.hz_ativa = h1;
+            false
+        }
+    }
+    /// Mede UMA candidata (1 passada de `seg` s). `modo_par`: devolve tambem o passo do outro modo (calibracao pareada).
+    fn mede(&mut self, cen: acfgcore::Cenario, c: acfgcore::Cand, seg: u64, rot: &str, pareado: bool) -> (Res1, Option<Passo>) {
+        use acfgcore::*;
+        self.n += 1;
+        let t0 = ulib::uptime_ms();
+        let sub = format!("{}/{rot}", self.dir);
+        ulib::passo(&format!("bloco1 {}/{}: {} {}", self.n, self.total, cen.nome(), c.nome()));
+        self.prog.push_str(&format!("{} bloco1 {}/{}: {} {} {} s, pasta {sub}\n", uptxt(), self.n, self.total, cen.nome(), c.nome(), seg));
+        let _ = grava(&format!("{}/progresso.txt", self.dir), &self.prog);
+        let vazio = |sub: String, dur: u64| Res1 { m: Medida { passadas: 0, ..Default::default() }, falha: Falha::Detector, rt_p50: 0, direto_p50: 0, lat_decl: -1, dur_s: dur, v1: None, sub };
+        if !self.taxa(c.hz) {
+            return (vazio(sub, 0), None);
+        }
+        let fonte = match cen.celula() {
+            None => String::from("passa cadeia=vazia saida_db=18"),
+            Some(cel) => format!("pacote={}/{cel} cadeia=pacote saida_db=18", if c.threads >= 2 { &self.nam2 } else { &self.nam }),
+        };
+        // S1 so (bloco fixo, 1 microquadro) salvo S2 ou calibracao pareada (S1 e S2 na mesma chamada)
+        S1_SO.store(!(c.s2 || pareado), Ordering::Relaxed);
+        BLK_AB.store(0, Ordering::Relaxed);
+        let lj = || ulib::core_counters16().map(|v| v[14]).filter(|&x| x != u64::MAX);
+        let lj0 = lj();
+        let mut nota = core::mem::take(&mut self.nota);
+        let mut sem = self.sem;
+        let mut rnd = || {
+            sem ^= sem << 13;
+            sem ^= sem >> 7;
+            sem ^= sem << 17;
+            sem
+        };
+        let ps = chamada_ab(&self.dir, &sub, c.hz, &[0.0], seg, false, true, self.simula, &mut rnd, &mut nota, &fonte);
+        self.sem = sem;
+        self.nota = nota;
+        let late = match (lj0, lj()) {
+            (Some(a), Some(z)) => z.saturating_sub(a) as i64,
+            _ => -1,
+        };
+        self.medidas += 1;
+        let dur = (ulib::uptime_ms() - t0) / 1000;
+        let alvo = c.s2 as usize;
+        let mut outro = None;
+        let mut meu = None;
+        for (m, _c, _pos, p) in ps {
+            if m == alvo {
+                meu = Some(p);
+            } else if m <= 1 {
+                outro = Some(p);
+            }
+        }
+        let Some(p) = meu else { return (vazio(sub, dur), outro) };
+        let longos = p.cadeia.iter().filter(|&&x| x > 3000).count() as i64;
+        let tard = p.viol_blocos.max(0);
+        let integra = p.integro();
+        let m = Medida {
+            passadas: 1,
+            integras: integra as u32,
+            perdas: p.perdas,
+            underruns: p.underruns,
+            erros: p.erros,
+            tardios: tard,
+            late_jumps: late,
+            custo_med_us: p.custo_med.max(0.0),
+            custo_p999_us: p.custo_p999.max(0.0),
+            rt_p50_us: p.p50,
+        };
+        let falha = classifica_falha(p.perdas, p.underruns, p.erros, tard, p.cliques, longos, p.sem_ret, integra);
+        let v1 = if c.threads >= 2 { le(&format!("{sub}/resultado.txt")).lines().find_map(parse_threads) } else { None };
+        let r = Res1 { m, falha, rt_p50: p.p50, direto_p50: p.direto_p50, lat_decl: p.lat_decl, dur_s: dur, v1, sub };
+        (r, outro)
+    }
+    fn linha(&mut self, cen: &str, fase: &str, c: acfgcore::Cand, seg: u64, r: &Res1, est: f64) {
+        use acfgcore::*;
+        let mot = motivos_invalida(&r.m).join("; ").replace(',', ";");
+        let (v1d, v1n) = r.v1.as_ref().map_or((String::from("N/D"), String::from("N/D")), |v| (format!("{:.4}", v.fracao_distintos()), (v.principal[3] + v.auxiliar[3]).to_string()));
+        let ind = if r.m.custo_p999_us > 0.0 { format!("{:.3}", indicador_margem(r.m.custo_p999_us, 125.0)) } else { String::from("N/D") };
+        self.csv.push_str(&format!("{cen},{fase},{},{},{},{},{seg},{},{},{},{},{},{},{},{:.2},{:.1},{ind},{},{},{est:.1},{},{},{},{v1d},{v1n},{},{}\n",
+            c.nome(), c.hz, if c.s2 { "S2" } else { "S1" }, c.threads, r.m.passadas, r.m.integras, r.m.perdas, r.m.underruns, r.m.erros, r.m.tardios, r.m.late_jumps,
+            r.m.custo_med_us, r.m.custo_p999_us, r.rt_p50, r.direto_p50, if valida(&r.m) { "sim" } else { "nao" }, mot, r.falha.nome(), r.dur_s, r.sub));
+    }
+}
+fn uptxt() -> String {
+    let t = ulib::uptime_ms() / 1000;
+    format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+}
+
+fn bloco1(dir: &str, args: &str, simula: bool, rapido: bool) {
+    use acfgcore::*;
+    let get = |k: &str| args.split(' ').find_map(|t| t.strip_prefix(k).map(String::from));
+    let mut cens: Vec<Cenario> = get("bloco1=").unwrap_or_default().split(',').filter_map(Cenario::de_texto).collect();
+    if cens.is_empty() {
+        cens = vec![Cenario::A, Cenario::B, Cenario::D, Cenario::F, Cenario::G];
+    }
+    let seg_busca: u64 = get("seg_busca=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 10 }).clamp(2, 60);
+    let seg_sel: u64 = get("seg_sel=").and_then(|v| v.parse().ok()).unwrap_or(if rapido { 3 } else { 30 }).clamp(2, 60);
+    let mut sem: u64 = get("semente=").and_then(|v| v.parse().ok()).unwrap_or(ulib::uptime_ms() ^ 0x9e37_79b9_7f4a_7c15);
+    if sem == 0 {
+        sem = 1;
+    }
+    let sem0 = sem;
+    let t0 = ulib::uptime_ms();
+    let mut b = B1 { dir: String::from(dir), nam: get("nam=").unwrap_or_else(|| String::from("/testes/lbpk")), nam2: get("nam2=").unwrap_or_else(|| String::from("/testes/lbpk2")),
+        simula, sem, nota: String::new(), hz_ativa: 0, ib: vec![0u8; 4096], n: 0, total: 0, prog: String::new(), csv: String::new(), trocas: 0, medidas: 0 };
+    let hz0 = b.hz_info();
+    b.hz_ativa = if hz0 >= 8000 { hz0 } else { 48000 };
+    let hz_ini = b.hz_ativa;
+    // ordem dos cenarios sorteada pela semente (Fisher-Yates)
+    for i in (1..cens.len()).rev() {
+        let j = (b.rnd() % (i as u64 + 1)) as usize;
+        cens.swap(i, j);
+    }
+    // taxas usadas pelas candidatas (calibracao 1 chamada pareada por taxa) e total previsto de medidas (sem repeticoes)
+    let mut taxas: Vec<u32> = cens.iter().flat_map(|&c| candidatas(c).into_iter().map(|k| k.hz)).collect();
+    taxas.sort_unstable();
+    taxas.dedup();
+    let ncand: usize = cens.iter().map(|&c| candidatas(c).len()).sum();
+    b.total = taxas.len() + ncand + 4 * cens.len();
+    let mut nota_cab = format!("# AutoCfg bloco 1 (plano congelado 2026-12-12): cenarios {:?}, semente {sem0}, busca {seg_busca} s, selecao/validacao {seg_sel} s, {} candidatas{}\n",
+        cens.iter().map(|c| c.nome()).collect::<Vec<_>>(), ncand, if simula { "; SIMULA (modelo: nao decide nada real)" } else { "" });
+    b.csv.push_str("cenario,fase,candidata,taxa_hz,modo,threads,seg,passadas,integras,perdas,underruns,erros,tardios,late_jumps,custo_med_us,custo_p999_us,margem_p999_sobre_125,rt_p50_us,direto_p50_us,est_lat_us,valida,motivos,falha,v1_distintos,v1_n3,duracao_s,pasta\n");
+
+    // ---- fase 0: calibracao do transporte por taxa e modo (D0 pareado S1/S2) ----
+    let tf0 = ulib::uptime_ms();
+    let mut transp: Vec<(u32, bool, f64)> = Vec::new();
+    for (i, &hz) in taxas.iter().enumerate() {
+        let c = Cand { hz, s2: false, threads: 1 };
+        let (r, outro) = b.mede(Cenario::A, c, seg_busca, &format!("c{i}"), true);
+        b.linha("cal", "calibracao", c, seg_busca, &r, 0.0);
+        if r.m.passadas > 0 {
+            transp.push((hz, false, r.rt_p50 as f64));
+        }
+        if let Some(p) = outro {
+            if p.p50 > 0 {
+                transp.push((hz, true, p.p50 as f64));
+            }
+        }
+    }
+    let t_cal = (ulib::uptime_ms() - tf0) / 1000;
+    let transporte = |hz: u32, s2: bool| transp.iter().find(|t| t.0 == hz && t.1 == s2).map(|t| t.2);
+    // ---- fases 1 a 3 por cenario ----
+    let (mut t_busca, mut t_sel, mut t_val) = (0u64, 0u64, 0u64);
+    let mut escolhas = String::from("# cenario | configuracao selecionada | justificativa | latencia estimada (us) | round trip medido no loopback (us, so HA5) | custo medio / p99,9 (us) | tardios | perdas | alternativas medidas | classe\n");
+    let mut por_cen = String::new();
+    let (mut reps, mut nao_dec, mut valid_ok) = (0usize, 0usize, 0usize);
+    let mut tcen: Vec<(Cenario, u64)> = Vec::new();
+    for (ci, &cen) in cens.iter().enumerate() {
+        let tc0 = ulib::uptime_ms();
+        let mut cands = candidatas(cen);
+        cands.sort_by_key(|k| (k.hz, k.threads, k.s2));
+        // fase 1: busca inicial
+        let tf = ulib::uptime_ms();
+        let mut avs: Vec<Av> = Vec::new();
+        for (i, &k) in cands.iter().enumerate() {
+            let (r, _) = b.mede(cen, k, seg_busca, &format!("b{ci}{i}"), false);
+            let hz_ef = if cen.celula().is_some() { k.hz } else { 48000 };
+            let est = match transporte(k.hz, k.s2) {
+                Some(t) => latencia_estimada_us(t, r.lat_decl, 48000, hz_ef),
+                None => f64::MAX / 4.0,
+            };
+            b.linha(cen.nome(), "busca", k, seg_busca, &r, est);
+            avs.push(Av { cand: k, m: r.m.clone(), est_us: est });
+        }
+        t_busca += (ulib::uptime_ms() - tf) / 1000;
+        // fase 2: selecao (as 2 melhores aparentemente validas, 30 s)
+        let tf = ulib::uptime_ms();
+        let ord = ordena(&avs);
+        let finalistas: Vec<usize> = ord.iter().copied().take(2).collect();
+        let mut fin: Vec<Av> = Vec::new();
+        let mut rtm: Vec<i64> = Vec::new();
+        for (i, &ix) in finalistas.iter().enumerate() {
+            let k = avs[ix].cand;
+            let (r, _) = b.mede(cen, k, seg_sel, &format!("s{ci}{i}"), false);
+            b.linha(cen.nome(), "selecao", k, seg_sel, &r, avs[ix].est_us);
+            fin.push(Av { cand: k, m: r.m.clone(), est_us: avs[ix].est_us });
+            rtm.push(r.rt_p50);
+        }
+        t_sel += (ulib::uptime_ms() - tf) / 1000;
+        // fase 3: validacao (2 passadas; 1 repeticao registrada por passada que falhar); a outra finalista se a 1a nao validar
+        let tf = ulib::uptime_ms();
+        let ord2 = ordena(&fin);
+        let mut escolhida: Option<usize> = None;
+        let mut texto_val = String::new();
+        for (oi, &fi) in ord2.iter().enumerate() {
+            let k = fin[fi].cand;
+            let mut ps: Vec<Passada> = Vec::new();
+            for pa in 0..2 {
+                let (r, _) = b.mede(cen, k, seg_sel, &format!("v{ci}{oi}{pa}"), false);
+                b.linha(cen.nome(), "validacao", k, seg_sel, &r, fin[fi].est_us);
+                let v = regra_repeticao(valida(&r.m), None);
+                let v = if v == Passada::Repetir {
+                    reps += 1;
+                    let (r2, _) = b.mede(cen, k, seg_sel, &format!("v{ci}{oi}{pa}r"), false);
+                    b.linha(cen.nome(), "validacao_repeticao", k, seg_sel, &r2, fin[fi].est_us);
+                    texto_val.push_str(&format!("{} passada {} falhou ({}) e a repeticao {}; ", k.nome(), pa + 1, r.falha.nome(), if valida(&r2.m) { "passou" } else { "falhou tambem" }));
+                    regra_repeticao(false, Some(valida(&r2.m)))
+                } else {
+                    v
+                };
+                ps.push(v);
+            }
+            if validacao_ok(&ps) {
+                escolhida = Some(fi);
+                break;
+            }
+            texto_val.push_str(&format!("{} nao validada; ", k.nome()));
+        }
+        t_val += (ulib::uptime_ms() - tf) / 1000;
+        // resultado do cenario
+        let alt: Vec<String> = avs.iter().map(|a| format!("{} est {:.0} us {}", a.cand.nome(), a.est_us, if valida(&a.m) { "valida" } else { "invalida" })).collect();
+        match escolhida {
+            Some(fi) => {
+                valid_ok += 1;
+                let a = &fin[fi];
+                let rt = rtm[fi];
+                let just = format!("0 perdas, 0 underruns, 0 erros, 0 tardios e integridade nas 2 passadas de {seg_sel} s{}; menor latencia estimada (grupo a menos de {REF_RELEVANTE_US:.0} us da melhor: simplicidade, margem, custo){}",
+                    if texto_val.is_empty() { String::new() } else { format!(" ({})", texto_val.trim_end_matches("; ")) }, if cen.ramos() >= 2 { "; threads decidido pela medida" } else { "" });
+                escolhas.push_str(&format!("{} | {} | {} | {:.1} | {} | {:.1} / {:.1} | {} | {} | {} | pendente (Lab, 3 boots)\n", cen.nome(), a.cand.nome(), just, a.est_us, rt, a.m.custo_med_us, a.m.custo_p999_us, a.m.tardios, a.m.perdas, alt.join("; ")));
+            }
+            None => {
+                nao_dec += 1;
+                escolhas.push_str(&format!("{} | NAO DECIDIDO | nenhuma candidata validou (zero tardios, 0 perdas, integridade): acima da capacidade; mantem a ultima boa{} | N/D | N/D | N/D | N/D | N/D | {} | pendente (Lab, 3 boots)\n",
+                    cen.nome(), if texto_val.is_empty() { String::new() } else { format!(" ({})", texto_val.trim_end_matches("; ")) }, alt.join("; ")));
+            }
+        }
+        por_cen.push_str(&format!("cenario {}: {} s\n", cen.nome(), (ulib::uptime_ms() - tc0) / 1000));
+        tcen.push((cen, (ulib::uptime_ms() - tc0) / 1000));
+    }
+    if !simula && b.hz_ativa != hz_ini {
+        b.taxa(hz_ini);
+    }
+    let t_tot = (ulib::uptime_ms() - t0) / 1000;
+    let max_cen = tcen.iter().map(|t| t.1).max().unwrap_or(0);
+    let alvo = |ok: bool| if ok { "dentro do alvo" } else { "ACIMA do alvo" };
+    let met = format!(
+        "# autocfg_metricas (medido: tempos do relogio do aparelho; as contagens sao do procedimento)\n\
+         tempo_total_s {t_tot}\ncalibracao_s {t_cal}\nbusca_s {t_busca}\nselecao_s {t_sel}\nvalidacao_s {t_val}\n\
+         candidatas {ncand}\nmedidas {}\ncalibracoes {}\ntrocas_de_taxa {}\nrepeticoes_de_validacao {reps}\ncenarios {}\ncenarios_validados {valid_ok}\ncenarios_nao_decididos {nao_dec}\n\
+         {por_cen}\
+         alvo_HA6_por_cenario_s {ALVO_CENARIO_S}: maior {max_cen} s ({})\nalvo_HA6_por_boot_s {ALVO_BOOT_S}: {t_tot} s ({})\n",
+        b.medidas, taxas.len(), b.trocas, cens.len(), alvo(max_cen <= ALVO_CENARIO_S), alvo(t_tot <= ALVO_BOOT_S));
+    let _ = grava(&format!("{dir}/autocfg_metricas.txt"), &met);
+    let _ = grava(&format!("{dir}/bloco1.csv"), &b.csv);
+    let _ = grava(&format!("{dir}/escolhas.txt"), &escolhas);
+    nota_cab.push_str(&b.nota);
+    let _ = grava(&format!("{dir}/progresso.txt"), &b.prog);
+    let res = format!("{nota_cab}{escolhas}bloco1 AutoCfg: {} cenarios, {} validados, {} nao decididos, {} medidas em {t_tot} s\n", cens.len(), valid_ok, nao_dec, b.medidas);
+    let _ = grava(&format!("{dir}/resumo.txt"), &res);
+    println!("bloco1 AutoCfg: {} cenarios, {} validados, {} nao decididos, {} medidas em {t_tot} s", cens.len(), valid_ok, nao_dec, b.medidas);
+}
+
 fn embaralha(v: &mut [f64], rnd: &mut dyn FnMut() -> u64) {
     for i in (1..v.len()).rev() {
         let j = (rnd() % (i as u64 + 1)) as usize;
@@ -1815,6 +2133,10 @@ fn main() {
     }
     if args.split(' ').any(|t| t.starts_with("rampa=")) {
         rampa_carga(&dir, &args, simula_, rapido);
+        return;
+    }
+    if args.split(' ').any(|t| t.starts_with("bloco1=")) {
+        bloco1(&dir, &args, simula_, rapido);
         return;
     }
     if args.split(' ').any(|t| t.starts_with("degraus=")) {

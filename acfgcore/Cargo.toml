@@ -1,0 +1,16 @@
+[package]
+name = "acfgcore"
+version = "0.1.0"
+edition = "2024"
+
+# Logica PURA do AutoCfg do bloco 1 (lab/docs/PLANO_AUTOCFG_BLOCO1.md, congelado 2026-12-12): candidatas com poda, criterios de
+# validade (zero tardios), regra da repeticao, classificacao da FALHA, selecao, classes da decisao e leitura do `INFO threads` (V1).
+# no_std + alloc; testavel no PC: `cargo test --manifest-path acfgcore/Cargo.toml --target x86_64-pc-windows-msvc`
+# (o .cargo/config.toml da raiz fixa o alvo em aarch64-unknown-none-softfloat).
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
