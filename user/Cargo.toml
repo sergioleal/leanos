@@ -27,6 +27,8 @@ rigpkg = { path = "../rigpkg", optional = true }
 # Fonte 8x8 da biblioteca gráfica (a mesma do console do kernel).
 # Nucleo da atualizacao pela nuvem (docs/UPDATE.md): SHA-256, manifesto assinado Ed25519, cabecalho HTTP.
 updcore = { path = "../updcore" }
+# Logica pura do AutoCfg do bloco 1 (candidatas, validade, repeticao, selecao, classes, V1); testes no PC: acfgcore/.
+acfgcore = { path = "../acfgcore" }
 font8x8 = { version = "0.3", default-features = false }
 
 # Pilha TCP/IP da biblioteca compartilhada /LIB/NET (user/lib/net.rs): sem heap, sockets estaticos.
