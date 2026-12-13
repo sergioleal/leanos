@@ -6931,6 +6931,7 @@ fn memmidi(dir: &str, extra: &[String]) {
     }
     let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
     println!("MEM sem_midi: N={db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por bloco; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 * 60_000 / dt.max(1));
+    println!("MEM sem_midi_pior_bloco: {} us (de {} us do bloco; QEMU, indicativo)", rig.tot_worst * 1_000_000 / f, bl as u64 * 1_000_000 / hz() as u64);
     // (2) por evento
     let casos: [(&str, u8, u8, u8); 6] = [("CC param (9)", 0xB0, 9, 0), ("CC volume (7)", 0xB0, 7, 0), ("CC ganho de entrada (8)", 0xB0, 8, 0), ("nota 36 (mudo)", 0x90, 36, 100), ("program change", 0xC0, 0, 0), ("CC sem mapa (100)", 0xB0, 100, 0)];
     for (nome, status, d1, d2) in casos {
@@ -6954,6 +6955,52 @@ fn memmidi(dir: &str, extra: &[String]) {
     }
     let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
     println!("MEM laco_com_cc: N={ev} eventos e {db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por evento; {} bytes por minuto)", dh as u64 / ev.max(1), dh as u64 * 60_000 / dt.max(1));
+    // (4) custos pontuais no laco (indicativos, QEMU): draw (varias linhas na serial), save_presets (grava arquivo), fila de entrada com atraso, fade de troca de board
+    let us = |t: u64| t as u128 * 1_000_000 / f as u128;
+    let us10 = |t: u64| t as u128 * 10_000_000 / f as u128; // decimos de us
+    let mut mx = 0u64;
+    let mut soma = 0u64;
+    for _ in 0..20 {
+        rig.last_draw_ms = 0;
+        let t = ticks();
+        rig.draw();
+        let d = ticks() - t;
+        soma += d;
+        mx = mx.max(d);
+    }
+    println!("MEM draw: N=20 chamadas: media {} us, maior {} us (a serial do QEMU domina; no Pi a tela e o framebuffer)", us(soma / 20), us(mx));
+    let (mut soma, mut mx) = (0u64, 0u64);
+    for _ in 0..10 {
+        let t = ticks();
+        rig.save_presets();
+        let d = ticks() - t;
+        soma += d;
+        mx = mx.max(d);
+    }
+    println!("MEM save_presets: N=10 chamadas ({} entradas): media {} us, maior {} us (grava {}/presets.txt)", rig.presets.len(), us(soma / 10), us(mx), dir);
+    for (nome, fila) in [("fila com 1 bloco", bl), ("fila com 64 blocos (teto)", bl * 64)] {
+        rig.inq.clear();
+        rig.inq.resize(fila, 0.1);
+        let mut x = vec![0.0f32; bl];
+        let t = ticks();
+        for _ in 0..20_000 {
+            x.copy_from_slice(&rig.inq[..bl]);
+            rig.inq.drain(..bl);
+            rig.inq.resize(fila, 0.1); // reposicao (custo comum aos dois casos: memset de 1 bloco)
+        }
+        println!("MEM drain {nome}: N=20000 blocos: {} ns por bloco (copia + drain + reposicao)", ticks().wrapping_sub(t) as u128 * 1_000_000_000 / f as u128 / 20_000);
+    }
+    rig.inq.clear();
+    rig.tot_worst = 0;
+    let b0 = rig.tot_blocks;
+    for k in 0..40 {
+        rig.goto(k % 2);
+        let t = ulib::uptime_ms();
+        while ulib::uptime_ms() - t < 60 {
+            rig.on_tick();
+        }
+    }
+    println!("MEM troca_de_board: N=40 trocas ({} blocos; fade de {} blocos): pior bloco {} us, de {} us do bloco", rig.tot_blocks - b0, fade_blocks(), us10(rig.tot_worst) as f64 / 10.0, bl as u64 * 1_000_000 / hz() as u64);
     println!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
 }
 
