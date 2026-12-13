@@ -2,9 +2,12 @@
 //! já existe: lê e grava o MESMO `rig.txt` (docs/RIG.md) com o MESMO código do `rig` (`rigpkg`: leitura, escrita,
 //! catálogo `KNOWN` dos plugins LOPS e verificador). Nada aqui define formato, plugin ou regra própria.
 //!
+//! Legenda fixa na tela (5 x 3, como o deck) mostra o que cada F faz agora; `:` abre a linha de comando estilo vi
+//! (:w :q :q! :wq :x :e :e! :u :red; ZZ = :wq, ZQ = :q!), `u` desfaz e Ctrl+R refaz (100 níveis); [+] = não gravado.
+//!
 //! Tela: ENTRADA -> estágios (plugins LOPS, EQ, RAMO) -> SAÍDA, um board por vez. A tecla n do D6 = a tecla Fn do
 //! teclado (veja `ICONS`): F1 plugin novo, F2 tira, F3/F4 nó anterior/seguinte, F5/F6 parâmetro acima/abaixo,
-//! F7/F8 valor -/+, F9/F10 board anterior/seguinte, F11 board novo, F12 grava, S-F1 volta (cancela), S-F2 OK
+//! F7/F8 valor -/+, F9/F10 board anterior/seguinte, F11 board novo, F12 grava, S-F1 desfaz (volta/cancela nos diálogos), S-F2 OK
 //! (Enter), S-F3 = Menu. Só no teclado: `[` `]` movem o estágio, `x` apaga o board, `r` renomeia, PgUp/PgDn = valor x10.
 //!
 //! Pasta do pacote: `/dados/rig` se existir `rig.txt` lá, senão `/rig` (como o `rig`); modelos em `models/*.nbn`
@@ -195,6 +198,7 @@ enum Modo {
     Normal,
     Escolhe, // lista de plugins para acrescentar
     Texto(u8), // 1 = nome do board, 2 = nome do pacote
+    Cmd,       // linha de comando estilo vi (:w :q ...)
 }
 
 /// Teclas do D6 (a tecla n = Fn do teclado; a 15 e o Menu): F1 plugin +, F2 tira, F3/F4 no, F5/F6 parametro,
@@ -216,6 +220,18 @@ const ICONS: [(usize, &[u8]); 14] = [
     (13, ulib::icon!("cadeia/k13")),
 ];
 
+/// Estado do modelo para desfazer/refazer (boards, pacote, cursor) e a versão dele.
+#[derive(Clone)]
+struct Snap {
+    base: Package,
+    boards: Vec<BoardEd>,
+    b: usize,
+    cur: usize,
+    ver: u64,
+}
+const MAX_UNDO: usize = 100;
+const TECLAS: [&str; 15] = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "S-F1", "S-F2", "S-F3"];
+
 struct Cadeia {
     g: Option<Gfx>,
     error: Option<&'static str>,
@@ -232,7 +248,13 @@ struct Cadeia {
     buf: Text<40>,
     msg: Text<120>,
     msg_ate: u64,
-    sujo: bool,
+    ver: u64,
+    salvo_ver: u64,
+    prox: u64,
+    undo: Vec<Snap>,
+    redo: Vec<Snap>,
+    quit: bool,
+    z_pend: bool,
     nao_entendi: usize,
     issues: Vec<(Severity, Option<usize>, String)>,
     custo: Vec<f32>,
@@ -256,6 +278,119 @@ fn lista_arquivos(dir: &str, sub: &str, ext: &str) -> Vec<String> {
 }
 
 impl Cadeia {
+    fn sujo(&self) -> bool {
+        self.ver != self.salvo_ver
+    }
+    fn snapshot(&self) -> Snap {
+        Snap { base: self.base.clone(), boards: self.boards.clone(), b: self.b, cur: self.cur, ver: self.ver }
+    }
+    fn registra(&mut self, s: Snap) {
+        if self.undo.len() >= MAX_UNDO {
+            self.undo.remove(0);
+        }
+        self.undo.push(s);
+        self.redo.clear();
+        self.ver = self.prox;
+        self.prox += 1;
+    }
+    /// Executa uma edição e, se o rig.txt mudou, guarda o estado anterior para desfazer.
+    fn aplica<F: FnOnce(&mut Self)>(&mut self, f: F) {
+        let s = self.snapshot();
+        let antes = self.pkg().to_text();
+        f(self);
+        if self.pkg().to_text() != antes {
+            self.registra(s);
+        }
+    }
+    fn restaura(&mut self, s: Snap) {
+        self.base = s.base;
+        self.boards = s.boards;
+        self.b = s.b.min(self.boards.len() - 1);
+        self.ver = s.ver;
+        self.cur = s.cur.min(self.nos() - 1);
+        self.row = 0;
+        self.revalida();
+    }
+    fn desfaz(&mut self) {
+        match self.undo.pop() {
+            Some(s) => {
+                let atual = self.snapshot();
+                self.redo.push(atual);
+                self.restaura(s);
+                let m = format!("desfeito ({} restam)", self.undo.len());
+                self.avisa(&m);
+            }
+            None => self.avisa("nada para desfazer"),
+        }
+    }
+    fn refaz(&mut self) {
+        match self.redo.pop() {
+            Some(s) => {
+                let atual = self.snapshot();
+                self.undo.push(atual);
+                self.restaura(s);
+                let m = format!("refeito ({} para refazer)", self.redo.len());
+                self.avisa(&m);
+            }
+            None => self.avisa("nada para refazer"),
+        }
+    }
+    /// A linha de comando estilo vi (`:w`, `:q`, `:q!`, `:wq`, `:x`, `:e`, `:e!`, `:u`, `:red`).
+    fn comando(&mut self) {
+        let c = self.buf.as_str().trim().to_string();
+        match c.as_str() {
+            "" => {}
+            "w" => self.salva(),
+            "q" => {
+                if self.sujo() {
+                    self.avisa("alterações não gravadas, use :q! ou :wq");
+                } else {
+                    self.quit = true;
+                }
+            }
+            "q!" => self.quit = true,
+            "wq" | "x" => {
+                self.salva();
+                if !self.sujo() {
+                    self.quit = true;
+                }
+            }
+            "e" => {
+                if self.sujo() {
+                    self.avisa("alterações não gravadas, use :e! para descartar");
+                } else {
+                    self.carrega();
+                }
+            }
+            "e!" => self.carrega(),
+            "u" | "undo" => self.desfaz(),
+            "red" | "redo" => self.refaz(),
+            _ => {
+                let m = format!("comando desconhecido: :{c}");
+                self.avisa(&m);
+            }
+        }
+    }
+    fn legenda(&self) -> [&'static str; 15] {
+        let mut l = [""; 15];
+        l[14] = "menu";
+        match self.modo {
+            Modo::Normal => {
+                l = ["+ plugin", "- plugin", "no <", "no >", "param ^", "param v", "valor -", "valor +", "board <", "board >", "board novo", "grava", "desfaz", "OK", "menu"];
+            }
+            Modo::Escolhe => {
+                l[4] = "sobe";
+                l[5] = "desce";
+                l[12] = "volta";
+                l[13] = "escolhe";
+            }
+            Modo::Texto(_) | Modo::Cmd => {
+                l[12] = "cancela";
+                l[13] = "OK";
+            }
+        }
+        l
+    }
     fn pkg(&self) -> Package {
         let mut p = self.base.clone();
         p.boards = self.boards.iter().map(|b| b.para()).collect();
@@ -285,6 +420,14 @@ impl Cadeia {
     }
 
     fn carrega(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+        self.ver = 0;
+        self.salvo_ver = 0;
+        self.prox = 1;
+        self.b = 0;
+        self.cur = 1;
+        self.row = 0;
         let dados = ulib::fs::stat("/dados/rig/rig.txt").is_some();
         let rig = ulib::fs::stat("/rig/rig.txt").is_some();
         self.dir = String::from(if dados || (!rig && ulib::fs::stat("/dados").is_some()) { "/dados/rig" } else { "/rig" });
@@ -298,6 +441,7 @@ impl Cadeia {
                 if let Some(p) = parsed.package {
                     self.boards = p.boards.iter().map(BoardEd::de).collect();
                     self.base = p;
+                    self.base.boards = Vec::new();
                     ok = true;
                 }
             }
@@ -336,7 +480,7 @@ impl Cadeia {
         let _ = ulib::fs::mkdir(&self.dir);
         let path = format!("{}/rig.txt", self.dir);
         if ulib::fs::write(&path, texto.as_bytes()) {
-            self.sujo = false;
+            self.salvo_ver = self.ver;
             self.avisa(&format!("gravado {path} ({} bytes)", texto.len()));
         } else {
             self.avisa(&format!("ERRO ao gravar {path}"));
@@ -373,7 +517,6 @@ impl Cadeia {
         self.boards[self.b].items.insert(pos, it);
         self.cur = pos + 2;
         self.row = 0;
-        self.sujo = true;
         self.revalida();
     }
     fn tira(&mut self) {
@@ -382,7 +525,6 @@ impl Cadeia {
             self.boards[self.b].items.remove(self.cur - 2);
             self.cur = self.cur.min(self.nos() - 2).max(1);
             self.row = 0;
-            self.sujo = true;
             self.revalida();
         }
     }
@@ -398,7 +540,6 @@ impl Cadeia {
         }
         self.boards[self.b].items.swap(i, j as usize);
         self.cur = j as usize + 2;
-        self.sujo = true;
         self.revalida();
     }
     fn novo_board(&mut self) {
@@ -411,7 +552,6 @@ impl Cadeia {
         self.b = self.boards.len() - 1;
         self.cur = 1;
         self.row = 0;
-        self.sujo = true;
         self.revalida();
     }
     fn apaga_board(&mut self) {
@@ -423,7 +563,6 @@ impl Cadeia {
         self.b = self.b.min(self.boards.len() - 1);
         self.cur = 1;
         self.row = 0;
-        self.sujo = true;
         self.revalida();
     }
     fn troca_board(&mut self, d: i32) {
@@ -562,7 +701,6 @@ impl Cadeia {
                 }
             }
         }
-        self.sujo = true;
         self.revalida();
     }
 
@@ -622,11 +760,14 @@ impl Cadeia {
         let prazo_us = b.block as u64 * 1_000_000 / 48000;
         let _ = write!(t, "{} Hz  bloco {} ({} us)  entrada {}  dsp {}  threads {}  pacote \"{}\"", b.sample_rate, b.block, prazo_us, b.input, taxa_txt(b.taxa_dsp), b.threads, b.name);
         g.text(24, 68, 2, t.as_str(), TXT, TRANSPARENT);
+        if self.sujo() {
+            g.text(340, 14, 3, "[+]", WAC, TRANSPARENT);
+        }
 
         // board atual
         let mut t = Text::<200>::new();
         let c = self.custo.get(self.b).copied().unwrap_or(0.0);
-        let _ = write!(t, "board {}/{}: {}{}   custo {} us de {} us (por bloco de 64)", self.b + 1, self.boards.len(), self.boards[self.b].name, if self.sujo { " *" } else { "" }, c as i32, rigpkg::COST_LIMIT_US as i32);
+        let _ = write!(t, "board {}/{}: {}{}   custo {} us de {} us (por bloco de 64)", self.b + 1, self.boards.len(), self.boards[self.b].name, "", c as i32, rigpkg::COST_LIMIT_US as i32);
         g.text(24, 104, 2, t.as_str(), if c > rigpkg::COST_LIMIT_US { ERC } else { TXT }, TRANSPARENT);
         let bw = 360;
         g.fill_rect(24, 134, bw, 8, 0x0A0F1C);
@@ -701,11 +842,11 @@ impl Cadeia {
         let nome_no: &str = if self.cur == 0 { "PACOTE" } else if self.cur == 1 { "ENTRADA" } else if self.cur == n + 2 { "SAIDA" } else { "ESTAGIO" };
         let _ = write!(t, "{} - parametros", nome_no);
         g.text(24, py, 2, t.as_str(), ACC, TRANSPARENT);
-        for (i, (rot, val)) in linhas.iter().enumerate() {
-            let y = py + 28 + i as i32 * 26;
-            if y > h - 200 {
-                break;
-            }
+        let ini_y = py + 28;
+        let vis = (((h - 240 - ini_y) / 26).max(1)) as usize;
+        let first = if self.row >= vis { self.row + 1 - vis } else { 0 };
+        for (i, (rot, val)) in linhas.iter().enumerate().skip(first).take(vis) {
+            let y = ini_y + (i - first) as i32 * 26;
             let sel = i == self.row;
             if sel {
                 g.fill_rect(20, y - 3, w - 40, 24, 0x23406B);
@@ -719,7 +860,7 @@ impl Cadeia {
         }
 
         // erros e avisos (os do board atual e os do pacote)
-        let mut iy = h - 170;
+        let mut iy = h - 232;
         let mut mostrados = 0;
         for (sev, bi, m) in self.issues.iter() {
             if bi.is_some() && *bi != Some(self.b) {
@@ -737,13 +878,30 @@ impl Cadeia {
         if mostrados == 0 {
             g.text(24, iy, 2, "cadeia valida pelo rigpkg: pode gravar (F12 ou s)", OKC, TRANSPARENT);
         }
-        if ulib::uptime_ms() < self.msg_ate {
-            g.text(24, h - 94, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
+        if self.modo == Modo::Cmd {
+            let mut t = Text::<48>::new();
+            let _ = write!(t, ":{}_", self.buf.as_str());
+            g.text(24, h - 146, 2, t.as_str(), 0xFFFFFF, TRANSPARENT);
+        } else if ulib::uptime_ms() < self.msg_ate {
+            g.text(24, h - 146, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
         }
-        let ajuda1 = "D6 = F: F1 plugin+  F2 tira  F3/F4 no  F5/F6 parametro  F7/F8 valor -/+  F9/F10 board  F11 board+  F12 grava  S-F1 volta  S-F2 OK";
-        let ajuda2 = "teclado: setas  + - (PgUp/PgDn x10)  a Ins  Del  [ ] move  , . board  b  x apaga board  r nome  s grava  q sai   testes: block=6 (125 us) so na linha do rig";
-        g.text(24, h - 64, 1, ajuda1, DIM, TRANSPARENT);
-        g.text(24, h - 48, 1, ajuda2, DIM, TRANSPARENT);
+        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red | u desfaz  Ctrl+R refaz  ZZ ZQ | [ ] move  x apaga board  r nome | block=6 so na linha do rig", DIM, TRANSPARENT);
+        // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn)
+        let leg = self.legenda();
+        let cw = ((w - 48) / 5).min(300);
+        let ly = h - 108;
+        let sc: u32 = if cw >= 240 { 2 } else { 1 };
+        for (i, txt) in leg.iter().enumerate() {
+            let (r, c) = (i / 5, i % 5);
+            let x = 24 + c as i32 * cw;
+            let y = ly + r as i32 * 34;
+            let on = !txt.is_empty();
+            g.fill_rect(x, y, cw - 6, 30, if on { CARD } else { 0x0C1018 });
+            g.rect(x, y, cw - 6, 30, if on { LINE } else { 0x1A2030 });
+            let ty = y + if sc == 2 { 7 } else { 11 };
+            g.text(x + 6, ty, sc, TECLAS[i], ACC, TRANSPARENT);
+            g.text(x + 6 + (TECLAS[i].len() as i32 + 1) * 8 * sc as i32, ty, sc, txt, TXT, TRANSPARENT);
+        }
 
         // seletor de plugin novo
         if self.modo == Modo::Escolhe {
@@ -797,10 +955,10 @@ impl App for Cadeia {
         20
     }
     fn text_input(&self) -> bool {
-        matches!(self.modo, Modo::Texto(_))
+        true // o `q` não sai: como no vi, sai-se com :q (ou :wq, :q!); o Menu (S-F3) volta sem perguntar
     }
     fn wants_exit(&self) -> bool {
-        self.error.is_some()
+        self.error.is_some() || self.quit
     }
     fn on_start(&mut self) {
         match Gfx::open() {
@@ -826,7 +984,13 @@ impl App for Cadeia {
             9 => b'.',
             10 => b'b',
             11 => b's',
-            12 => 0x1B,
+            12 => {
+                if self.modo == Modo::Normal {
+                    b'u'
+                } else {
+                    0x1B
+                }
+            }
             13 => b'\n',
             _ => return,
         };
@@ -841,12 +1005,13 @@ impl App for Cadeia {
                     b'\n' | b'\r' => {
                         let s = self.buf.as_str().trim().to_string();
                         if !s.is_empty() {
-                            if alvo == 1 {
-                                self.boards[self.b].name = s;
-                            } else {
-                                self.base.name = s;
-                            }
-                            self.sujo = true;
+                            self.aplica(|me| {
+                                if alvo == 1 {
+                                    me.boards[me.b].name = s;
+                                } else {
+                                    me.base.name = s;
+                                }
+                            });
                             self.revalida();
                         }
                         self.modo = Modo::Normal;
@@ -871,7 +1036,27 @@ impl App for Cadeia {
                     b'\n' | b'\r' => {
                         self.modo = Modo::Normal;
                         let p = self.pick;
-                        self.acrescenta(p);
+                        self.aplica(|me| me.acrescenta(p));
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            Modo::Cmd => {
+                match c {
+                    0x1B => self.modo = Modo::Normal,
+                    b'\n' | b'\r' => {
+                        self.modo = Modo::Normal;
+                        self.comando();
+                    }
+                    0x08 | 0x7F => {
+                        if !self.buf.pop() {
+                            self.modo = Modo::Normal;
+                        }
+                    }
+                    32..=126 if self.buf.len() < 30 => {
+                        let mut b = [0u8; 4];
+                        self.buf.push_str((c as char).encode_utf8(&mut b));
                     }
                     _ => {}
                 }
@@ -879,7 +1064,25 @@ impl App for Cadeia {
             }
             Modo::Normal => {}
         }
+        if self.z_pend {
+            self.z_pend = false;
+            let cmd = match c {
+                b'Z' => "wq",
+                b'Q' => "q!",
+                _ => return,
+            };
+            self.buf = Text::from_str(cmd);
+            self.comando();
+            return;
+        }
         match c {
+            b':' => {
+                self.buf.clear();
+                self.modo = Modo::Cmd;
+            }
+            b'u' => self.desfaz(),
+            0x12 => self.refaz(),
+            b'Z' => self.z_pend = true,
             KEY_LEFT => {
                 self.cur = self.cur.saturating_sub(1);
                 self.row = 0;
@@ -890,21 +1093,21 @@ impl App for Cadeia {
             }
             KEY_UP => self.row = self.row.saturating_sub(1),
             KEY_DOWN => self.row = (self.row + 1).min(self.nrows().saturating_sub(1)),
-            b'+' | b'=' => self.ajusta(1, false),
-            b'-' | b'_' => self.ajusta(-1, false),
-            KEY_PGUP => self.ajusta(1, true),
-            KEY_PGDN => self.ajusta(-1, true),
+            b'+' | b'=' => self.aplica(|me| me.ajusta(1, false)),
+            b'-' | b'_' => self.aplica(|me| me.ajusta(-1, false)),
+            KEY_PGUP => self.aplica(|me| me.ajusta(1, true)),
+            KEY_PGDN => self.aplica(|me| me.ajusta(-1, true)),
             b'a' | KEY_INS => {
                 self.modo = Modo::Escolhe;
                 self.pick = 0;
             }
-            KEY_DEL | b'd' => self.tira(),
-            b'[' => self.move_item(-1),
-            b']' => self.move_item(1),
+            KEY_DEL | b'd' => self.aplica(|me| me.tira()),
+            b'[' => self.aplica(|me| me.move_item(-1)),
+            b']' => self.aplica(|me| me.move_item(1)),
             b',' | b'<' => self.troca_board(-1),
             b'.' | b'>' => self.troca_board(1),
-            b'b' => self.novo_board(),
-            b'x' => self.apaga_board(),
+            b'b' => self.aplica(|me| me.novo_board()),
+            b'x' => self.aplica(|me| me.apaga_board()),
             b'r' | b'\n' | b'\r' => {
                 if self.cur == 0 && (c != b'r') && self.row == 0 {
                     self.buf = Text::from_str(&self.base.name);
@@ -949,7 +1152,13 @@ fn main() {
         buf: Text::new(),
         msg: Text::new(),
         msg_ate: 0,
-        sujo: false,
+        ver: 0,
+        salvo_ver: 0,
+        prox: 1,
+        undo: Vec::new(),
+        redo: Vec::new(),
+        quit: false,
+        z_pend: false,
         nao_entendi: 0,
         issues: Vec::new(),
         custo: Vec::new(),
