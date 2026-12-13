@@ -71,6 +71,16 @@ if ($null -eq $deckApps -or $deckApps -contains 'RIG') {
 } else {
     Write-Host 'rig fora das teclas do estudio: nao compilado.'
 }
+# 1d) cadeia (editor grafico da cadeia LOPS): hardfloat como o rig (usa rigpkg); so entra se estiver numa tecla do estudio.
+if ($null -eq $deckApps -or $deckApps -contains 'CADEIA') {
+    & cargo build --release --locked --manifest-path user/Cargo.toml --target-dir target/user-fp `
+        --target aarch64-unknown-none --features fp --bin cadeia 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { throw "build do cadeia falhou" }
+    Copy-Item (Join-Path $root 'target\user-fp\aarch64-unknown-none\release\cadeia') `
+              (Join-Path $root 'target\user\aarch64-unknown-none-softfloat\release\cadeia') -Force
+} else {
+    Write-Host 'cadeia fora das teclas do estudio: nao compilado.'
+}
 # 2) Kernel.
 & cargo @cargoArgs 2>&1 | ForEach-Object { "$_" }
 $code = $LASTEXITCODE

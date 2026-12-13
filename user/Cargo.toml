@@ -57,6 +57,12 @@ name = "rig"
 path = "src/bin/rig.rs"
 required-features = ["fp"]
 
+# Editor gráfico da cadeia LOPS (rig.txt): hardfloat como o rig, usa o mesmo rigpkg.
+[[bin]]
+name = "cadeia"
+path = "src/bin/cadeia.rs"
+required-features = ["fp"]
+
 # O perfil release dos programas e opt-level "s"; o motor de inferencia precisa de 3.
 [profile.release.package.nam]
 opt-level = 3

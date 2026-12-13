@@ -34,3 +34,4 @@ autoconf|🧭|AutoConfig|#3e63dd
 update|⬇️|Atualizar|#30a46c
 klog|📜|Log do kernel|#6e6e6e
 testes|🧪|Testes|#8e4ec6
+cadeia|🔗|Cadeia LOPS|#30a46c
