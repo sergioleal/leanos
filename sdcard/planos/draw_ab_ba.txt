@@ -1,0 +1,7 @@
+# Plano draw_ab_ba (2o boot, ordem invertida) (H-draw, docs/MEMORIA_RIG.md; NAO montado, so o usuario aprova e a gestora monta). Vira /testes/lista.txt: < 1024 B.
+# 48 kHz (boot), passa-direto, mesma abertura do fluxo: tela=0 x tela=1 x gravacao de presets a cada 5 s; 4 reps por condicao, 60 s por rodada.
+# Bloco 6 (125 us) e bloco 64 (1,33 ms): 16 rodadas x ~75 s = ~20 min cada; limite 5400 s por linha (>= 4x). Ordem das condicoes
+# alternada por rep; este e o plano do 2o boot (ordem invertida; o do 1o boot e draw_ab.txt).
+semente limite=60
+draw_ab 6 ba limite=5400
+draw_ab 64 ba limite=5400

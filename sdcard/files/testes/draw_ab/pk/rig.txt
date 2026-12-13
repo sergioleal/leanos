@@ -1,0 +1,12 @@
+# Pacote do plano draw_ab: passa-direto (so ganho, um EQ de 0 dB e volume -20 dB), sem NAM nem IR, para medir so o efeito da tela e da gravacao
+# de presets no laco do rig. O bloco vem do argumento block= do `rig vivo`.
+lops-rig 1
+name "draw_ab passa-direto"
+sample_rate 48000
+input 1
+
+board "Passa"
+  in_gain 0
+  eq peak 1000 0 1.0
+  volume -20
+end
