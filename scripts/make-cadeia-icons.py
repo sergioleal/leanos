@@ -19,38 +19,55 @@ COR = {
     "valor": (140, 85, 15), "board": (20, 105, 120), "cadeia": (140, 115, 10), "arq": (15, 125, 45),
     "neutro": (70, 75, 90),
 }
-# (tecla, base, simbolo, linha1, linha2, grupo)
+# Cruz central do deck 5 x 3: tecla 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (indices 2, 6, 7, 8, 12).
+# (base, simbolo, linha1, linha2, grupo) por posicao; None = tecla sem icone. Igual a PAG1/PAG2/PAG4 de cadeia.rs.
 PAG1 = [
-    ("F1", "quad", "mais", "Plugin", "novo", "edit"),
-    ("F2", "quad", "menos", "Tirar", "plugin", "tira"),
-    ("F3", "", "esq", "Plugin", "anterior", "nav"),
-    ("F4", "", "dir", "Plugin", "seguinte", "nav"),
-    ("F5", "", "cima", "Parâmetro", "acima", "param"),
-    ("F6", "", "baixo", "Parâmetro", "abaixo", "param"),
-    ("F7", "ctrl", "menos", "Diminuir", "valor", "valor"),
-    ("F8", "ctrl", "mais", "Aumentar", "valor", "valor"),
-    ("F9", "card", "esq", "Board", "anterior", "board"),
-    ("F10", "card", "dir", "Board", "seguinte", "board"),
-    ("F11", "pag", "", "Teclas de", "cadeias", "neutro"),
-    ("F12", "disco", "", "Gravar", "", "arq"),
-    ("S-F1", "", "desfaz", "Desfazer", "", "neutro"),
-    ("S-F2", "", "visto", "OK", "", "neutro"),
+    ("quad", "mais", "Plugin", "novo", "edit"),
+    ("quad", "menos", "Tirar", "plugin", "tira"),
+    ("", "cima", "Parâmetro", "acima", "param"),
+    ("pag", "", "Próxima", "página", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
+    ("ctrl", "menos", "Diminuir", "valor", "valor"),
+    ("", "esq", "Plugin", "anterior", "nav"),
+    None,  # centro: icone do plugin selecionado (g*) ou v2
+    ("", "dir", "Plugin", "seguinte", "nav"),
+    ("ctrl", "mais", "Aumentar", "valor", "valor"),
+    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("", "refaz", "Refazer", "", "neutro"),
+    ("", "baixo", "Parâmetro", "abaixo", "param"),
+    ("", "visto", "OK", "", "neutro"),
 ]
 PAG2 = [
-    ("F1", "barras", "mais", "Nova cadeia", "paralela", "cadeia"),
-    ("F2", "barras", "menos", "Tirar cadeia", "paralela", "tira"),
-    ("F3", "barras", "cima", "Cadeia", "anterior", "cadeia"),
-    ("F4", "barras", "baixo", "Cadeia", "seguinte", "cadeia"),
-    ("F5", "quad", "cima", "Plugin para", "cadeia acima", "edit"),
-    ("F6", "quad", "baixo", "Plugin para", "cadeia abaixo", "edit"),
-    ("F7", "card", "mais", "Novo", "board", "board"),
-    ("F8", "card", "menos", "Tirar", "board", "tira"),
-    ("F9", "quad", "esq", "Mover plugin", "para trás", "edit"),
-    ("F10", "quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("F11", "pag", "", "Ligar ou", "desligar", "neutro"),
-    ("F12", "disco", "", "Gravar", "", "arq"),
-    ("S-F1", "", "desfaz", "Desfazer", "", "neutro"),
-    ("S-F2", "", "visto", "OK", "", "neutro"),
+    ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
+    ("barras", "menos", "Tirar cadeia", "paralela", "tira"),
+    ("barras", "cima", "Cadeia", "anterior", "cadeia"),
+    ("pag", "", "Próxima", "página", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
+    ("quad", "cima", "Plugin para", "cadeia acima", "edit"),
+    ("quad", "esq", "Mover plugin", "para trás", "edit"),
+    None,
+    ("quad", "dir", "Mover plugin", "para frente", "edit"),
+    ("quad", "baixo", "Plugin para", "cadeia abaixo", "edit"),
+    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("", "refaz", "Refazer", "", "neutro"),
+    ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),
+    ("", "visto", "OK", "", "neutro"),
+]
+PAG4 = [
+    ("card", "mais", "Novo", "board", "board"),
+    ("card", "menos", "Tirar", "board", "tira"),
+    None,
+    ("pag", "", "Próxima", "página", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
+    None,
+    ("card", "esq", "Board", "anterior", "board"),
+    None,
+    ("card", "dir", "Board", "seguinte", "board"),
+    None,
+    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("", "refaz", "Refazer", "", "neutro"),
+    None,
+    ("", "visto", "OK", "", "neutro"),
 ]
 
 
@@ -102,6 +119,9 @@ def pictograma(d, base, sim, cx, cy, cor):
         seta(d, cx, cy, r, sim, c)
     elif sim == "visto":
         d.line([(cx - 17, cy), (cx - 5, cy + 13), (cx + 18, cy - 14)], fill=c, width=8)
+    elif sim == "refaz":
+        d.arc([cx - 16, cy - 14, cx + 16, cy + 18], 180, 340, fill=c, width=7)
+        d.polygon([(cx + 21, cy - 4), (cx + 4, cy - 4), (cx + 12, cy - 18)], fill=c)
     elif sim == "desfaz":
         d.arc([cx - 16, cy - 14, cx + 16, cy + 18], 200, 360, fill=c, width=7)
         d.polygon([(cx - 21, cy - 4), (cx - 4, cy - 4), (cx - 12, cy - 18)], fill=c)
@@ -116,7 +136,11 @@ def linha(d, texto, y, tam):
 
 
 def gera(tabela, prefixo):
-    for i, (tecla, base, sim, l1, l2, grupo) in enumerate(tabela):
+    for i, ent in enumerate(tabela):
+        if ent is None:
+            continue
+        base, sim, l1, l2, grupo = ent
+        tecla = f"F{i + 1}" if i < 12 else f"S-F{i - 11}"
         cor = COR[grupo]
         im = Image.new("RGB", (100, 100), cor)
         d = ImageDraw.Draw(im)
@@ -158,7 +182,7 @@ def gera_plugins():
                 d.line([(6, 92), (93, 8)], fill=(255, 93, 93), width=4)
             im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
-    for nome, sim, base, l1, l2 in (("v0", "esq", "", "Voltar", ""), ("v1", "", "pag", "Mais", "plugins")):
+    for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v1", "", "pag", "Mais", "plugins"), ("v2", "", "", "Selecione", "um plugin")):
         im = Image.new("RGB", (100, 100), COR["neutro"])
         d = ImageDraw.Draw(im)
         d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
@@ -175,6 +199,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     gera(PAG1, "k")
     gera(PAG2, "q")
+    gera(PAG4, "r")
     gera_plugins()
     print(f"{len(PAG1) + len(PAG2)} icones em {OUT}")
 

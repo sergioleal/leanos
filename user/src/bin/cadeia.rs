@@ -227,6 +227,7 @@ enum Sym {
     Baixo,
     Visto,
     Desfaz,
+    Refaz,
 }
 /// Uma tecla do D6 e da legenda: duas linhas de texto em palavras completas, pictograma e cor do grupo.
 #[derive(Clone, Copy)]
@@ -250,44 +251,64 @@ const CADEIA: u32 = 0xF0D040;
 const ARQ: u32 = 0x6EE07A;
 const NEUTRO: u32 = 0xC0C6D4;
 const VAZIA: Tecla = t("", "", Base::Nada, Sym::Nada, 0x2A3346);
-/// Página 1 (editar): a tecla n do D6 = Fn do teclado.
+/// Cruz central do deck 5 x 3 (teclas 1-5 / 6-10 / 11-15): tecla 3 = acima, 7 = esquerda, 8 = centro, 9 = direita, 13 = abaixo.
+/// A tecla n do D6 = Fn do teclado (S-F1 = 13, S-F2 = 14, S-F3 = 15 = Menu).
+/// Página 1 (editar).
 const PAG1: [Tecla; 15] = [
     t("Plugin", "novo", Base::Quadrado, Sym::Mais, EDIT),
     t("Tirar", "plugin", Base::Quadrado, Sym::Menos, TIRA),
-    t("Plugin", "anterior", Base::Nada, Sym::Esq, NAV),
-    t("Plugin", "seguinte", Base::Nada, Sym::Dir, NAV),
     t("Parâmetro", "acima", Base::Nada, Sym::Cima, PARAM),
-    t("Parâmetro", "abaixo", Base::Nada, Sym::Baixo, PARAM),
-    t("Diminuir", "valor", Base::Controle, Sym::Menos, VALOR),
-    t("Aumentar", "valor", Base::Controle, Sym::Mais, VALOR),
-    t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
-    t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
-    t("Teclas de", "cadeias", Base::Pagina, Sym::Nada, NEUTRO),
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
+    t("Diminuir", "valor", Base::Controle, Sym::Menos, VALOR),
+    t("Plugin", "anterior", Base::Nada, Sym::Esq, NAV),
+    t("Ligar ou", "desligar", Base::Quadrado, Sym::Visto, EDIT), // centro: a legenda mostra o plugin selecionado
+    t("Plugin", "seguinte", Base::Nada, Sym::Dir, NAV),
+    t("Aumentar", "valor", Base::Controle, Sym::Mais, VALOR),
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
+    t("Refazer", "", Base::Nada, Sym::Refaz, NEUTRO),
+    t("Parâmetro", "abaixo", Base::Nada, Sym::Baixo, PARAM),
     t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
 ];
-/// Página 2 (cadeias paralelas e boards).
+/// Página 2 (cadeias paralelas = ramos).
 const PAG2: [Tecla; 15] = [
     t("Nova cadeia", "paralela", Base::Barras, Sym::Mais, CADEIA),
     t("Tirar cadeia", "paralela", Base::Barras, Sym::Menos, TIRA),
     t("Cadeia", "anterior", Base::Barras, Sym::Cima, CADEIA),
-    t("Cadeia", "seguinte", Base::Barras, Sym::Baixo, CADEIA),
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
+    t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Plugin para", "cadeia acima", Base::Quadrado, Sym::Cima, EDIT),
+    t("Mover plugin", "para trás", Base::Quadrado, Sym::Esq, EDIT),
+    VAZIA,
+    t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
     t("Plugin para", "cadeia abaixo", Base::Quadrado, Sym::Baixo, EDIT),
+    t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
+    t("Refazer", "", Base::Nada, Sym::Refaz, NEUTRO),
+    t("Cadeia", "seguinte", Base::Barras, Sym::Baixo, CADEIA),
+    t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
+    t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
+];
+/// Página 4 (boards).
+const PAG4: [Tecla; 15] = [
     t("Novo", "board", Base::Cartao, Sym::Mais, BOARD),
     t("Tirar", "board", Base::Cartao, Sym::Menos, TIRA),
-    t("Mover plugin", "para trás", Base::Quadrado, Sym::Esq, EDIT),
-    t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
-    t("Ligar ou", "desligar", Base::Pagina, Sym::Nada, NEUTRO),
+    VAZIA,
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
+    VAZIA,
+    t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
+    VAZIA,
+    t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
+    VAZIA,
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
+    t("Refazer", "", Base::Nada, Sym::Refaz, NEUTRO),
+    VAZIA,
     t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
 ];
 /// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
-const ICONS_P1: [(usize, &[u8]); 14] = [
+const ICONS_P1: [(usize, &[u8]); 13] = [
     (0, ulib::icon!("cadeia/k0")),
     (1, ulib::icon!("cadeia/k1")),
     (2, ulib::icon!("cadeia/k2")),
@@ -295,7 +316,6 @@ const ICONS_P1: [(usize, &[u8]); 14] = [
     (4, ulib::icon!("cadeia/k4")),
     (5, ulib::icon!("cadeia/k5")),
     (6, ulib::icon!("cadeia/k6")),
-    (7, ulib::icon!("cadeia/k7")),
     (8, ulib::icon!("cadeia/k8")),
     (9, ulib::icon!("cadeia/k9")),
     (10, ulib::icon!("cadeia/k10")),
@@ -343,7 +363,7 @@ const ICONS_G: [[&[u8]; 2]; 14] = [
 ];
 const ICON_VOLTA: &[u8] = ulib::icon!("cadeia/v0");
 const ICON_MAIS: &[u8] = ulib::icon!("cadeia/v1");
-const ICONS_P2: [(usize, &[u8]); 14] = [
+const ICONS_P2: [(usize, &[u8]); 13] = [
     (0, ulib::icon!("cadeia/q0")),
     (1, ulib::icon!("cadeia/q1")),
     (2, ulib::icon!("cadeia/q2")),
@@ -351,7 +371,6 @@ const ICONS_P2: [(usize, &[u8]); 14] = [
     (4, ulib::icon!("cadeia/q4")),
     (5, ulib::icon!("cadeia/q5")),
     (6, ulib::icon!("cadeia/q6")),
-    (7, ulib::icon!("cadeia/q7")),
     (8, ulib::icon!("cadeia/q8")),
     (9, ulib::icon!("cadeia/q9")),
     (10, ulib::icon!("cadeia/q10")),
@@ -359,6 +378,18 @@ const ICONS_P2: [(usize, &[u8]); 14] = [
     (12, ulib::icon!("cadeia/q12")),
     (13, ulib::icon!("cadeia/q13")),
 ];
+const ICONS_P4: [(usize, &[u8]); 9] = [
+    (0, ulib::icon!("cadeia/r0")),
+    (1, ulib::icon!("cadeia/r1")),
+    (3, ulib::icon!("cadeia/r3")),
+    (4, ulib::icon!("cadeia/r4")),
+    (6, ulib::icon!("cadeia/r6")),
+    (8, ulib::icon!("cadeia/r8")),
+    (10, ulib::icon!("cadeia/r10")),
+    (11, ulib::icon!("cadeia/r11")),
+    (13, ulib::icon!("cadeia/r13")),
+];
+const ICON_SEM_PLUGIN: &[u8] = ulib::icon!("cadeia/v2");
 
 /// Estado do modelo para desfazer/refazer (boards, pacote, cursor) e a versão dele.
 #[derive(Clone)]
@@ -398,6 +429,7 @@ struct Cadeia {
     pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards, 3 = liga/desliga os plugins
     grupo: usize, // página 3: grupo de 12 plugins
     icons3: Vec<(usize, &'static [u8])>,
+    centro: i32, // ícone da tecla do centro (página 1): -1 = sem plugin, senão índice*2 + desligado
     nao_entendi: usize,
     issues: Vec<(Severity, Option<usize>, String)>,
     custo: Vec<f32>,
@@ -583,48 +615,96 @@ impl Cadeia {
                             }
                         }
                     }
-                    l[12] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                    l[12] = t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO);
                     l[13] = t("Mais", "plugins", Base::Pagina, Sym::Nada, NEUTRO);
                     l[14] = PAG1[14];
                     l
                 } else if self.pagina == 2 {
                     PAG2
+                } else if self.pagina == 4 {
+                    PAG4
                 } else {
-                    PAG1
+                    let mut l = PAG1;
+                    l[7] = match self.plugin_selecionado() {
+                        Some((nome, off)) => {
+                            if off {
+                                t(nome, "DESLIGADO", Base::Quadrado, Sym::Nada, 0x606878)
+                            } else {
+                                t(nome, "LIGADO", Base::Quadrado, Sym::Visto, EDIT)
+                            }
+                        }
+                        None => t("Selecione", "um plugin", Base::Quadrado, Sym::Nada, 0x606878),
+                    };
+                    l
                 }
             }
             Modo::Escolhe => {
                 let mut l = [VAZIA; 15];
-                l[4] = t("Item", "acima", Base::Nada, Sym::Cima, PARAM);
-                l[5] = t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM);
-                l[12] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
-                l[13] = t("Escolher", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[2] = t("Item", "acima", Base::Nada, Sym::Cima, PARAM);
+                l[6] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[7] = t("Escolher", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[8] = t("Escolher", "", Base::Nada, Sym::Dir, NEUTRO);
+                l[12] = t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM);
+                l[13] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
                 l[14] = PAG1[14];
                 l
             }
             Modo::Texto(_) | Modo::Cmd => {
                 let mut l = [VAZIA; 15];
-                l[12] = t("Cancelar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[6] = t("Cancelar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[8] = t("OK", "", Base::Nada, Sym::Dir, NEUTRO);
                 l[13] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
                 l[14] = PAG1[14];
                 l
             }
         }
     }
-    fn envia_icones(&mut self) {
-        if self.pagina == 3 {
-            self.icons3.clear();
-            let v = self.plugins_da_cadeia();
-            for i in 0..12 {
-                if let Some(&ix) = v.get(self.grupo * 12 + i) {
-                    if let Item::St(st, off) = &self.boards[self.b].items[ix] {
-                        self.icons3.push((i, ICONS_G[plug_idx(st)][*off as usize]));
+    /// (nome, desligado) do plugin selecionado, se o cursor está num plugin.
+    fn plugin_selecionado(&self) -> Option<(&'static str, bool)> {
+        let n = self.items_len();
+        if self.cur >= 2 && self.cur < n + 2 {
+            if let Item::St(st, off) = &self.boards[self.b].items[self.cur - 2] {
+                return Some((PLUG_NOMES[plug_idx(st)], *off));
+            }
+        }
+        None
+    }
+    fn centro_atual(&self) -> i32 {
+        match self.cur {
+            c if c >= 2 && c < self.items_len() + 2 => match &self.boards[self.b].items[c - 2] {
+                Item::St(st, off) => (plug_idx(st) * 2 + *off as usize) as i32,
+                _ => -1,
+            },
+            _ => -1,
+        }
+    }
+    fn monta_icones(&mut self) {
+        self.icons3.clear();
+        match self.pagina {
+            3 => {
+                let v = self.plugins_da_cadeia();
+                for i in 0..12 {
+                    if let Some(&ix) = v.get(self.grupo * 12 + i) {
+                        if let Item::St(st, off) = &self.boards[self.b].items[ix] {
+                            self.icons3.push((i, ICONS_G[plug_idx(st)][*off as usize]));
+                        }
                     }
                 }
+                self.icons3.push((12, ICON_VOLTA));
+                self.icons3.push((13, ICON_MAIS));
             }
-            self.icons3.push((12, ICON_VOLTA));
-            self.icons3.push((13, ICON_MAIS));
+            2 => self.icons3.extend_from_slice(&ICONS_P2),
+            4 => self.icons3.extend_from_slice(&ICONS_P4),
+            _ => {
+                self.icons3.extend_from_slice(&ICONS_P1);
+                self.centro = self.centro_atual();
+                let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
+                self.icons3.push((7, ic));
+            }
         }
+    }
+    fn envia_icones(&mut self) {
+        self.monta_icones();
         ulib::deck_clear();
         for &(p, j) in self.icons() {
             ulib::deck_image(p, j);
@@ -1334,7 +1414,16 @@ impl Cadeia {
         } else if ulib::uptime_ms() < self.msg_ate {
             g.text(24, h - 146, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
         }
-        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red :nova :tira | u desfazer  Ctrl+R refazer  ZZ ZQ | [ ] mover plugin  r renomear board | block=6 so na linha do rig", DIM, TRANSPARENT);
+let pg = match self.pagina {
+            2 => "2 de 4 (cadeias paralelas)",
+            3 => "3 de 4 (ligar e desligar plugins)",
+            4 => "4 de 4 (boards)",
+            _ => "1 de 4 (editar)",
+        };
+        let mut tp = Text::<64>::new();
+        let _ = write!(tp, "Teclas do D6, pagina {}", pg);
+        g.text(w - 8 * 40 - 8, 148, 1, tp.as_str(), ACC, TRANSPARENT);
+        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red :nova :tira | u/Ctrl+R desfaz/refaz | ZZ ZQ | [ ] mover | r renomear | p pagina | block=6 so na linha do rig", DIM, TRANSPARENT);
         // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn), com o mesmo pictograma
         let leg = self.legenda();
         let cw = ((w - 48) / 5).min(300);
@@ -1468,6 +1557,12 @@ fn glifo(g: &mut Gfx, x: i32, y: i32, s: i32, tk: &Tecla) {
             grosso(g, cx - r / 2, cy + r / 2, cx + r - 2, cy + r / 2, sc);
             seta(g, cx - r / 2 - 3, cy + r / 2 + 1, r / 2 + 2, Sym::Esq, sc);
         }
+        Sym::Refaz => {
+            grosso(g, cx + r / 2, cy - r / 2, cx - r + 2, cy - r / 2, sc);
+            grosso(g, cx - r + 2, cy - r / 2, cx - r + 2, cy + r / 2, sc);
+            grosso(g, cx + r / 2, cy + r / 2, cx - r + 2, cy + r / 2, sc);
+            seta(g, cx + r / 2 + 3, cy + r / 2 + 1, r / 2 + 2, Sym::Dir, sc);
+        }
         Sym::Nada => {}
     }
 }
@@ -1484,11 +1579,7 @@ fn taxa_txt(t: TaxaDsp) -> &'static str {
 
 impl App for Cadeia {
     fn icons(&self) -> &[(usize, &'static [u8])] {
-        match self.pagina {
-            3 => &self.icons3,
-            2 => &ICONS_P2,
-            _ => &ICONS_P1,
-        }
+        &self.icons3
     }
     fn idle_ms(&self) -> u64 {
         20
@@ -1510,9 +1601,6 @@ impl App for Cadeia {
     fn on_press(&mut self, pos: usize) {
         // a tecla n do D6 = Fn do teclado; nos diálogos (seletor, nome, comando) só valem item acima/abaixo, voltar e OK
         self.ultimo = 0;
-        if self.modo != Modo::Normal && !matches!(pos, 4 | 5 | 12 | 13) {
-            return;
-        }
         if self.modo == Modo::Normal && self.pagina == 3 {
             match pos {
                 0..=11 => {
@@ -1521,7 +1609,7 @@ impl App for Cadeia {
                     self.envia_icones();
                 }
                 12 => {
-                    self.pagina = 1;
+                    self.pagina = 4;
                     self.envia_icones();
                 }
                 13 => {
@@ -1533,43 +1621,48 @@ impl App for Cadeia {
             }
             return;
         }
-        let desfaz_ou_volta = if self.modo == Modo::Normal { b'u' } else { 0x1B };
-        let c = if self.modo != Modo::Normal || self.pagina == 1 {
+        // cruz central: 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (posições 2, 6, 7, 8, 12)
+        let c = if self.modo == Modo::Escolhe {
             match pos {
-                0 => b'a',
-                1 => KEY_DEL,
-                2 => KEY_LEFT,
-                3 => KEY_RIGHT,
-                4 => KEY_UP,
-                5 => KEY_DOWN,
-                6 => b'-',
-                7 => b'+',
-                8 => b',',
-                9 => b'.',
-                10 => b'p',
-                11 => b's',
-                12 => desfaz_ou_volta,
-                13 => b'\n',
+                2 => KEY_UP,
+                12 => KEY_DOWN,
+                6 => 0x1B,
+                7 | 8 | 13 => b'\n',
+                _ => return,
+            }
+        } else if self.modo != Modo::Normal {
+            match pos {
+                6 => 0x1B,
+                8 | 13 => b'\n',
                 _ => return,
             }
         } else {
-            match pos {
-                0 => b'n',
-                1 => b'N',
-                2 => b'k',
-                3 => b'j',
-                4 => b'{',
-                5 => b'}',
-                6 => b'b',
-                7 => b'x',
-                8 => b'[',
-                9 => b']',
-                10 => b'p',
-                11 => b's',
-                12 => desfaz_ou_volta,
-                13 => b'\n',
-                _ => return,
+            let tab: [u8; 14] = match self.pagina {
+                2 => [b'n', b'N', b'k', b'p', b's', b'{', b'[', 0, b']', b'}', b'u', 0x12, b'j', b'\n'],
+                4 => [b'b', b'x', 0, b'p', b's', 0, b',', 0, b'.', 0, b'u', 0x12, 0, b'\n'],
+                _ => [b'a', KEY_DEL, KEY_UP, b'p', b's', b'-', KEY_LEFT, 0, KEY_RIGHT, b'+', b'u', 0x12, KEY_DOWN, b'\n'],
+            };
+            if pos >= 14 {
+                return;
             }
+            if self.pagina == 1 && pos == 7 {
+                match self.plugin_selecionado() {
+                    Some(_) => {
+                        let v = self.plugins_da_cadeia();
+                        let i = self.cur - 2;
+                        if let Some(n) = v.iter().position(|&x| x == i) {
+                            self.aplica(|me| me.liga_desliga(n, None));
+                        }
+                    }
+                    None => self.avisa("Selecione um plugin para ligar ou desligar"),
+                }
+                return;
+            }
+            let c = tab[pos];
+            if c == 0 {
+                return;
+            }
+            c
         };
         self.on_char(c);
     }
@@ -1663,7 +1756,7 @@ impl App for Cadeia {
             KEY_LEFT => self.passo_no(-1),
             KEY_RIGHT => self.passo_no(1),
             b'p' => {
-                self.pagina = self.pagina % 3 + 1;
+                self.pagina = self.pagina % 4 + 1;
                 self.grupo = 0;
                 self.envia_icones();
             }
@@ -1709,6 +1802,9 @@ impl App for Cadeia {
     }
     fn on_tick(&mut self) -> bool {
         let now = ulib::uptime_ms();
+        if self.pagina == 1 && self.modo == Modo::Normal && self.centro_atual() != self.centro {
+            self.envia_icones();
+        }
         if now.saturating_sub(self.ultimo) >= 500 || self.ultimo == 0 {
             self.ultimo = now.max(1);
             self.desenha();
@@ -1747,7 +1843,12 @@ fn main() {
         z_pend: false,
         pagina: 1,
         grupo: 0,
-        icons3: Vec::new(),
+        icons3: {
+            let mut v = ICONS_P1.to_vec();
+            v.push((7, ICON_SEM_PLUGIN));
+            v
+        },
+        centro: -1,
         nao_entendi: 0,
         issues: Vec::new(),
         custo: Vec::new(),
