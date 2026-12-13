@@ -1,5 +1,5 @@
 fontes.pak (atlas de glifos do app cadeia) é gerado por scripts/make-fontes.py a partir da fonte
-Cascadia Code (C:\Windows\Fonts\CascadiaCode.ttf), licença SIL Open Font License 1.1:
-  Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
-  Texto da licença: https://openfontlicense.org e https://github.com/microsoft/cascadia-code/blob/main/LICENSE
-O pacote contém só imagens rasterizadas dos glifos (não a fonte) e não usa o nome reservado.
+Inter 4.1 (Inter-Regular e Inter-SemiBold), licença SIL Open Font License 1.1:
+  Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+  Texto completo da licença: OFL-Inter.txt (nesta pasta).
+O pacote contém só imagens rasterizadas dos glifos (não a fonte).

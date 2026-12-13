@@ -3,9 +3,10 @@
 # Cada fonte (tamanho x peso) vira uma folha QOI em que o alfa é a cobertura do glifo (RGB branco), mais a tabela
 # de glifos (posição na folha, tamanho, deslocamento, avanço) e os pares de kerning. O app compõe por alfa.
 #
-# Fonte: por padrão a Cascadia Code (SIL OFL 1.1, vem com o Windows: C:\Windows\Fonts\CascadiaCode.ttf),
-# fonte variável (peso 400 = regular, 700 = negrito). Outra fonte OFL: --ui <arquivo.ttf> [--ui-bold <arquivo.ttf>].
-# Requer Pillow e numpy.
+# Fonte usada no pacote: Inter 4.1 (SIL OFL 1.1; zip oficial de github.com/rsms/inter/releases, fora do repo):
+#   python scripts/make-fontes.py --ui C:\tmp\cad_ref\inter\ttf_Inter-Regular.ttf --ui-bold C:\tmp\cad_ref\inter\ttf_Inter-SemiBold.ttf
+# Sem argumentos usa a Cascadia Code (OFL, vem com o Windows), fonte variável (peso 400/700).
+# Requer Pillow e numpy. Sem libraqm o Pillow não aplica o kerning GPOS (a Inter fica com o espaçamento padrão).
 #
 # Formato (little endian):
 #   "FNT1" u32 nfontes
