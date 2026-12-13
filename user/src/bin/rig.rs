@@ -1154,6 +1154,14 @@ struct Rig {
     presets_path: String,
     /// instante (ms) da ultima gravacao forcada por `grava_s=`
     grava_ult_ms: u64,
+    /// `save_presets` medido (H-save): chamadas, soma e pior duracao (ticks), instante do fim da ultima, e o custo dos blocos na JANELA de
+    /// 100 ms depois de cada gravacao (histograma proprio e violacoes de prazo nela)
+    save_n: u64,
+    save_soma: u64,
+    save_max: u64,
+    save_fim: u64,
+    hist_j: Hist,
+    viol_j: u64,
 }
 
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
@@ -1241,6 +1249,12 @@ impl Rig {
             presets_buf: String::new(),
             presets_path: String::new(),
             grava_ult_ms: 0,
+            save_n: 0,
+            save_soma: 0,
+            save_max: 0,
+            save_fim: 0,
+            hist_j: Hist::new(),
+            viol_j: 0,
         }
     }
 
@@ -1274,6 +1288,7 @@ impl Rig {
     }
 
     fn save_presets(&mut self) {
+        let t_ini = ticks();
         // buffer e caminho reutilizados entre gravacoes (nada novo no heap a cada salvamento depois da 1a)
         let mut s = core::mem::take(&mut self.presets_buf);
         s.clear();
@@ -1287,6 +1302,24 @@ impl Rig {
         let ok = grava(&self.presets_path, s.as_bytes());
         self.presets_buf = s;
         println!("rig: presets salvos ({} valores, {})", self.presets.len(), if ok { "ok" } else { "FALHOU" });
+        let d = ticks() - t_ini;
+        self.save_n += 1;
+        self.save_soma += d;
+        self.save_max = self.save_max.max(d);
+        self.save_fim = ticks().max(1);
+    }
+
+    /// Linha de resultado do `save_presets` (H-save): duracao da chamada e o custo dos blocos na janela de 100 ms depois de cada gravacao.
+    fn save_texto(&self) -> String {
+        let f = self.f.max(1);
+        format!(
+            "{} chamadas de save_presets: media {} us, pior {} us por chamada; janela de 100 ms depois de cada gravacao: {}; violacoes de prazo na janela {}",
+            self.save_n,
+            self.save_soma * 1_000_000 / f / self.save_n.max(1),
+            self.save_max * 1_000_000 / f,
+            self.hist_j.texto(f),
+            self.viol_j
+        )
     }
 
     /// Vai direto ao board `idx` (0 = o primeiro), se existir e estiver pronto.
@@ -1465,6 +1498,13 @@ impl Rig {
         self.tot_worst = self.tot_worst.max(dt);
         self.tot_blocks += 1;
         self.hist.add(dt, self.f);
+        if self.save_fim != 0 && ticks().wrapping_sub(self.save_fim) < self.f / 10 {
+            // janela de 100 ms depois de uma gravacao de presets (H-save)
+            self.hist_j.add(dt, self.f);
+            if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
+                self.viol_j += 1;
+            }
+        }
         if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
             self.viol += 1;
             if n < blk() {
@@ -5184,6 +5224,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let pre_peak = rig.pre_peak;
     let (clip, out_samples) = (rig.clip, rig.out_samples);
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
+    let (save_txt, save_n) = (rig.save_texto(), rig.save_n);
     let click_log = core::mem::take(&mut rig.click_log);
     let degraus = core::mem::take(&mut rig.degraus);
     rig.t_laco = 0;
@@ -5268,6 +5309,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
+    if save_n > 0 {
+        res.info("vivo_save", &save_txt);
+    }
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
     if let Some(t) = fj_texto() {
         res.info("vivo_threads", &t);
@@ -7046,6 +7090,8 @@ fn memmidi(dir: &str, extra: &[String]) {
             TELA.store(tela, Ordering::Relaxed);
             GRAVA_S.store(grava, Ordering::Relaxed);
             rig.hist = Hist::new();
+            (rig.save_n, rig.save_soma, rig.save_max, rig.save_fim, rig.viol_j) = (0, 0, 0, 0, 0);
+            rig.hist_j = Hist::new();
             (rig.viol, rig.tot_blocks, rig.tot_worst) = (0, 0, 0);
             rig.last_draw_ms = 0;
             let (t0, h0) = (ulib::uptime_ms(), heap_usado());
@@ -7056,6 +7102,11 @@ fn memmidi(dir: &str, extra: &[String]) {
                 volta_max = volta_max.max(ticks() - t);
             }
             mlog!("MEM ab {nome}: N={} blocos em {} ms; custo por bloco: {}; violacoes de prazo {}; maior volta do laco {} us; heap +{} bytes", rig.tot_blocks, ulib::uptime_ms() - t0, rig.hist.texto(f), rig.viol, us(volta_max), heap_usado() - h0);
+            if rig.save_n > 0 {
+                mlog!("MEM ab {nome} save: {}", rig.save_texto());
+            }
+            (rig.save_n, rig.save_soma, rig.save_max, rig.save_fim, rig.viol_j) = (0, 0, 0, 0, 0);
+            rig.hist_j = Hist::new();
         }
         TELA.store(0, Ordering::Relaxed);
         GRAVA_S.store(0, Ordering::Relaxed);
