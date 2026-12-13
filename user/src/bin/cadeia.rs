@@ -2,10 +2,10 @@
 //! já existe: lê e grava o MESMO `rig.txt` (docs/RIG.md) com o MESMO código do `rig` (`rigpkg`: leitura, escrita,
 //! catálogo `KNOWN` dos plugins LOPS e verificador). Nada aqui define formato, plugin ou regra própria.
 //!
-//! Tela: ENTRADA -> estágios (plugins LOPS, EQ, RAMO) -> SAÍDA, um board por vez. Teclado (a tecla n do D6 = Fn):
-//!   setas esquerda/direita escolhem o nó, cima/baixo o parâmetro, `+`/`-` (PgUp/PgDn = ×10) mudam o valor;
-//!   F1/`a` acrescenta, F2/Del tira, F3/F4 (`[` `]`) movem, F5/F6 (`,` `.`) trocam de board, F7/`b` board novo,
-//!   F8/`x` apaga o board, F9/`r` renomeia, F10/F11 diminuem/aumentam, F12/`s` grava; Menu ou `q` sai.
+//! Tela: ENTRADA -> estágios (plugins LOPS, EQ, RAMO) -> SAÍDA, um board por vez. A tecla n do D6 = a tecla Fn do
+//! teclado (veja `ICONS`): F1 plugin novo, F2 tira, F3/F4 nó anterior/seguinte, F5/F6 parâmetro acima/abaixo,
+//! F7/F8 valor -/+, F9/F10 board anterior/seguinte, F11 board novo, F12 grava, S-F1 volta (cancela), S-F2 OK
+//! (Enter), S-F3 = Menu. Só no teclado: `[` `]` movem o estágio, `x` apaga o board, `r` renomeia, PgUp/PgDn = valor x10.
 //!
 //! Pasta do pacote: `/dados/rig` se existir `rig.txt` lá, senão `/rig` (como o `rig`); modelos em `models/*.nbn`
 //! e IRs em `ir/*.nbi` dentro dela. Compilado hardfloat como o `rig` (usa `rigpkg`). O desenho reaproveita memória (alocador com listas livres).
@@ -196,6 +196,25 @@ enum Modo {
     Escolhe, // lista de plugins para acrescentar
     Texto(u8), // 1 = nome do board, 2 = nome do pacote
 }
+
+/// Teclas do D6 (a tecla n = Fn do teclado; a 15 e o Menu): F1 plugin +, F2 tira, F3/F4 no, F5/F6 parametro,
+/// F7/F8 valor -/+, F9/F10 board, F11 board novo, F12 grava, S-F1 volta (cancela), S-F2 OK (Enter).
+const ICONS: [(usize, &[u8]); 14] = [
+    (0, ulib::icon!("cadeia/k0")),
+    (1, ulib::icon!("cadeia/k1")),
+    (2, ulib::icon!("cadeia/k2")),
+    (3, ulib::icon!("cadeia/k3")),
+    (4, ulib::icon!("cadeia/k4")),
+    (5, ulib::icon!("cadeia/k5")),
+    (6, ulib::icon!("cadeia/k6")),
+    (7, ulib::icon!("cadeia/k7")),
+    (8, ulib::icon!("cadeia/k8")),
+    (9, ulib::icon!("cadeia/k9")),
+    (10, ulib::icon!("cadeia/k10")),
+    (11, ulib::icon!("cadeia/k11")),
+    (12, ulib::icon!("cadeia/k12")),
+    (13, ulib::icon!("cadeia/k13")),
+];
 
 struct Cadeia {
     g: Option<Gfx>,
@@ -721,8 +740,8 @@ impl Cadeia {
         if ulib::uptime_ms() < self.msg_ate {
             g.text(24, h - 94, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
         }
-        let ajuda1 = "setas: no e parametro   + -: valor (PgUp/PgDn x10)   F1 a: acrescenta   F2 Del: tira   F3 F4 [ ]: move";
-        let ajuda2 = "F5 F6 , .: board   F7 b: board novo   F8 x: apaga board   F9 r: nome   F12 s: grava   q: sai   testes: block=6 (125 us) so na linha do rig";
+        let ajuda1 = "D6 = F: F1 plugin+  F2 tira  F3/F4 no  F5/F6 parametro  F7/F8 valor -/+  F9/F10 board  F11 board+  F12 grava  S-F1 volta  S-F2 OK";
+        let ajuda2 = "teclado: setas  + - (PgUp/PgDn x10)  a Ins  Del  [ ] move  , . board  b  x apaga board  r nome  s grava  q sai   testes: block=6 (125 us) so na linha do rig";
         g.text(24, h - 64, 1, ajuda1, DIM, TRANSPARENT);
         g.text(24, h - 48, 1, ajuda2, DIM, TRANSPARENT);
 
@@ -772,7 +791,7 @@ fn taxa_txt(t: TaxaDsp) -> &'static str {
 
 impl App for Cadeia {
     fn icons(&self) -> &[(usize, &'static [u8])] {
-        &[]
+        &ICONS
     }
     fn idle_ms(&self) -> u64 {
         20
@@ -792,25 +811,26 @@ impl App for Cadeia {
         self.desenha();
     }
     fn on_press(&mut self, pos: usize) {
-        if self.modo != Modo::Normal {
-            return;
-        }
-        match pos {
-            0 => self.on_char(b'a'),
-            1 => self.tira(),
-            2 => self.move_item(-1),
-            3 => self.move_item(1),
-            4 => self.troca_board(-1),
-            5 => self.troca_board(1),
-            6 => self.novo_board(),
-            7 => self.apaga_board(),
-            8 => self.on_char(b'r'),
-            9 => self.ajusta(-1, false),
-            10 => self.ajusta(1, false),
-            11 => self.salva(),
-            _ => {}
-        }
+        // a tecla n do D6 = Fn do teclado: o mesmo caminho do teclado (setas, + -, Enter, Esc)
         self.ultimo = 0;
+        let c = match pos {
+            0 => b'a',
+            1 => KEY_DEL,
+            2 => KEY_LEFT,
+            3 => KEY_RIGHT,
+            4 => KEY_UP,
+            5 => KEY_DOWN,
+            6 => b'-',
+            7 => b'+',
+            8 => b',',
+            9 => b'.',
+            10 => b'b',
+            11 => b's',
+            12 => 0x1B,
+            13 => b'\n',
+            _ => return,
+        };
+        self.on_char(c);
     }
     fn on_char(&mut self, c: u8) {
         self.ultimo = 0;
