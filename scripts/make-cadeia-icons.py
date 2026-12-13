@@ -26,7 +26,7 @@ PAG1 = [
     ("ctrl", "menos", "Diminuir", "valor", "valor"),
     ("", "cima", "Parâmetro", "acima", "param"),
     ("ctrl", "mais", "Aumentar", "valor", "valor"),
-    ("quad", "menos", "Tirar", "plugin", "tira"),
+    None,  # tecla 5: troca de vista (w1/w2)
     ("card", "esq", "Board", "anterior", "board"),
     ("", "esq", "Plugin", "anterior", "nav"),
     None,  # centro: icone do plugin selecionado (g*) ou v2
@@ -38,25 +38,26 @@ PAG1 = [
     ("disco", "", "Gravar", "", "arq"),
 ]
 PAG2 = [
-    ("", "refaz", "Refazer", "", "neutro"),
+    ("barras", "menos", "Tirar cadeia", "paralela", "tira"),
     ("quad", "cima", "Plugin para", "cadeia acima", "edit"),
     ("barras", "cima", "Cadeia", "anterior", "cadeia"),
     ("quad", "baixo", "Plugin para", "cadeia abaixo", "edit"),
-    ("barras", "menos", "Tirar cadeia", "paralela", "tira"),
-    ("card", "esq", "Board", "anterior", "board"),
+    None,  # vista
+    ("quad", "menos", "Tirar", "plugin", "tira"),
     ("quad", "esq", "Mover plugin", "para trás", "edit"),
     ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
     ("quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("card", "dir", "Board", "seguinte", "board"),
+    ("", "refaz", "Refazer", "", "neutro"),
     ("pag", "", "Próxima", "página", "neutro"),
     ("", "desfaz", "Desfazer", "", "neutro"),
     ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),
     ("disco", "", "Gravar", "", "arq"),
 ]
 PAG4 = [
-    ("", "refaz", "Refazer", "", "neutro"),
-    None, None, None,
     ("card", "menos", "Tirar", "board", "tira"),
+    ("", "refaz", "Refazer", "", "neutro"),
+    None, None,
+    None,  # vista
     ("card", "esq", "Board", "anterior", "board"),
     None,
     ("card", "mais", "Novo", "board", "board"),
@@ -101,6 +102,15 @@ def pictograma(d, base, sim, cx, cy, cor):
         d.rectangle([cx - 18, cy - 18, cx + 18, cy + 18], fill=claro)
         d.rectangle([cx - 10, cy - 18, cx + 10, cy - 7], fill=BRANCO)
         d.rectangle([cx - 10, cy + 6, cx + 10, cy + 18], fill=ESC)
+    elif base == "pedal":
+        d.rectangle([cx - 16, cy - 20, cx + 16, cy + 20], fill=claro, outline=BRANCO, width=2)
+        d.ellipse([cx - 11, cy - 15, cx - 3, cy - 7], fill=ESC)
+        d.ellipse([cx + 3, cy - 15, cx + 11, cy - 7], fill=ESC)
+        d.ellipse([cx - 4, cy - 2, cx + 4, cy + 6], fill=(64, 255, 128))
+        d.ellipse([cx - 7, cy + 8, cx + 7, cy + 18], fill=(216, 220, 226), outline=ESC)
+    elif base == "caixas":
+        for k in range(3):
+            d.rectangle([cx - 22 + k * 16, cy - 7, cx - 10 + k * 16, cy + 7], fill=claro, outline=BRANCO)
     elif base == "pag":
         d.rectangle([cx - 20, cy - 8, cx + 8, cy + 18], fill=claro)
         d.rectangle([cx - 8, cy - 18, cx + 20, cy + 8], fill=BRANCO)
@@ -191,7 +201,9 @@ def gera_plugins():
                 d.line([(6, 94), (93, 6)], fill=(255, 93, 93), width=3)
             im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
-    for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v1", "", "pag", "Mais", "plugins"), ("v2", "", "", "Selecione", "um plugin")):
+    for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v2", "", "", "Selecione", "um plugin"),
+                                       ("v3", "esq", "", "Grupo", "anterior"), ("v4", "dir", "", "Grupo", "seguinte"),
+                                       ("w1", "", "caixas", "Vista", "caixas"), ("w2", "", "pedal", "Vista", "pedaleira")):
         im = Image.new("RGB", (100, 100), COR["neutro"])
         d = ImageDraw.Draw(im)
         d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
