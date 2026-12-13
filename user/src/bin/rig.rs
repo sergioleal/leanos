@@ -6940,25 +6940,37 @@ fn heap_usado() -> usize {
 fn memmidi(dir: &str, extra: &[String]) {
     let n_ev: usize = extra.iter().find_map(|a| a.strip_prefix("eventos=")).and_then(|v| v.parse().ok()).unwrap_or(2000usize).clamp(10, 100_000);
     let seg: u64 = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse().ok()).unwrap_or(5u64).clamp(1, 600);
+    let mut log = String::new();
+    macro_rules! mlog {
+        ($($a:tt)*) => {{
+            let l = format!($($a)*);
+            println!("{l}");
+            log.push_str(&l);
+            log.push('\n');
+        }};
+    }
     let l = match load_package(dir) {
         Ok(l) => l,
         Err(e) => {
-            println!("MEM ERRO: {e}");
+            mlog!("MEM ERRO: {e}");
+            if let Some(arq) = extra.iter().find_map(|a| a.strip_prefix("arq=")) {
+                let _ = grava(arq, log.as_bytes());
+            }
             return;
         }
     };
     let mut rig = Rig::new(dir, l, 0);
     let (f, bl) = (rig.f, blk());
-    println!("MEM config: bloco {bl} quadros a {} Hz ({} us), heap do rig {} KiB (bump), {} mapeamentos MIDI, {} boards", hz(), bl as u64 * 1_000_000 / hz() as u64, HEAP_SIZE >> 10, rig.midi.len(), rig.boards.len());
-    println!("MEM heap_apos_montar: {} bytes ({} KiB)", heap_usado(), heap_usado() >> 10);
+    mlog!("MEM config: bloco {bl} quadros a {} Hz ({} us), heap do rig {} KiB (bump), {} mapeamentos MIDI, {} boards", hz(), bl as u64 * 1_000_000 / hz() as u64, HEAP_SIZE >> 10, rig.midi.len(), rig.boards.len());
+    mlog!("MEM heap_apos_montar: {} bytes ({} KiB)", heap_usado(), heap_usado() >> 10);
     // (1) sem MIDI
     let (h0, b0, t0) = (heap_usado(), rig.tot_blocks, ulib::uptime_ms());
     while ulib::uptime_ms() - t0 < seg * 1000 {
         rig.on_tick();
     }
     let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
-    println!("MEM sem_midi: N={db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por bloco; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 * 60_000 / dt.max(1));
-    println!("MEM sem_midi_pior_bloco: {} us (de {} us do bloco; QEMU, indicativo)", rig.tot_worst * 1_000_000 / f, bl as u64 * 1_000_000 / hz() as u64);
+    mlog!("MEM sem_midi: N={db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por bloco; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 * 60_000 / dt.max(1));
+    mlog!("MEM sem_midi_pior_bloco: {} us (de {} us do bloco; QEMU, indicativo)", rig.tot_worst * 1_000_000 / f, bl as u64 * 1_000_000 / hz() as u64);
     // (2) por evento
     let casos: [(&str, u8, u8, u8); 6] = [("CC param (9)", 0xB0, 9, 0), ("CC volume (7)", 0xB0, 7, 0), ("CC ganho de entrada (8)", 0xB0, 8, 0), ("nota 36 (mudo)", 0x90, 36, 100), ("program change", 0xC0, 0, 0), ("CC sem mapa (100)", 0xB0, 100, 0)];
     for (nome, status, d1, d2) in casos {
@@ -6970,7 +6982,7 @@ fn memmidi(dir: &str, extra: &[String]) {
             rig.midi_events(1);
         }
         let (dh, dtk) = (heap_usado() - h0, ticks() - t0);
-        println!("MEM evento {nome}: N={n_ev} eventos: heap +{dh} bytes ({} bytes por evento), {} ns por evento (contador {f} Hz)", dh / n_ev, dtk as u128 * 1_000_000_000 / f as u128 / n_ev as u128);
+        mlog!("MEM evento {nome}: N={n_ev} eventos: heap +{dh} bytes ({} bytes por evento), {} ns por evento (contador {f} Hz)", dh / n_ev, dtk as u128 * 1_000_000_000 / f as u128 / n_ev as u128);
     }
     // (3) laco completo: um CC de parametro (9) por volta do on_tick (pump + midi + draw a cada 500 ms + presets.txt a cada >= 1 s)
     let (h0, b0, t0, mut ev) = (heap_usado(), rig.tot_blocks, ulib::uptime_ms(), 0u64);
@@ -6981,7 +6993,7 @@ fn memmidi(dir: &str, extra: &[String]) {
         rig.on_tick();
     }
     let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
-    println!("MEM laco_com_cc: N={ev} eventos e {db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por evento; {} bytes por minuto)", dh as u64 / ev.max(1), dh as u64 * 60_000 / dt.max(1));
+    mlog!("MEM laco_com_cc: N={ev} eventos e {db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por evento; {} bytes por minuto)", dh as u64 / ev.max(1), dh as u64 * 60_000 / dt.max(1));
     // (4) custos pontuais no laco (indicativos, QEMU): draw (varias linhas na serial), save_presets (grava arquivo), fila de entrada com atraso, fade de troca de board
     let us = |t: u64| t as u128 * 1_000_000 / f as u128;
     let us10 = |t: u64| t as u128 * 10_000_000 / f as u128; // decimos de us
@@ -6995,7 +7007,7 @@ fn memmidi(dir: &str, extra: &[String]) {
         soma += d;
         mx = mx.max(d);
     }
-    println!("MEM draw: N=20 chamadas: media {} us, maior {} us (a serial do QEMU domina; no Pi a tela e o framebuffer)", us(soma / 20), us(mx));
+    mlog!("MEM draw: N=20 chamadas: media {} us, maior {} us (a serial do QEMU domina; no Pi a tela e o framebuffer)", us(soma / 20), us(mx));
     let (mut soma, mut mx) = (0u64, 0u64);
     for _ in 0..10 {
         let t = ticks();
@@ -7004,7 +7016,7 @@ fn memmidi(dir: &str, extra: &[String]) {
         soma += d;
         mx = mx.max(d);
     }
-    println!("MEM save_presets: N=10 chamadas ({} entradas): media {} us, maior {} us (grava {}/presets.txt)", rig.presets.len(), us(soma / 10), us(mx), dir);
+    mlog!("MEM save_presets: N=10 chamadas ({} entradas): media {} us, maior {} us (grava {}/presets.txt)", rig.presets.len(), us(soma / 10), us(mx), dir);
     for (nome, fila) in [("fila com 1 bloco", bl), ("fila com 64 blocos (teto)", bl * 64)] {
         rig.inq.clear();
         rig.inq.resize(fila, 0.1);
@@ -7015,7 +7027,7 @@ fn memmidi(dir: &str, extra: &[String]) {
             rig.inq.drain(..bl);
             rig.inq.resize(fila, 0.1); // reposicao (custo comum aos dois casos: memset de 1 bloco)
         }
-        println!("MEM drain {nome}: N=20000 blocos: {} ns por bloco (copia + drain + reposicao)", ticks().wrapping_sub(t) as u128 * 1_000_000_000 / f as u128 / 20_000);
+        mlog!("MEM drain {nome}: N=20000 blocos: {} ns por bloco (copia + drain + reposicao)", ticks().wrapping_sub(t) as u128 * 1_000_000_000 / f as u128 / 20_000);
     }
     rig.inq.clear();
     rig.tot_worst = 0;
@@ -7027,7 +7039,7 @@ fn memmidi(dir: &str, extra: &[String]) {
             rig.on_tick();
         }
     }
-    println!("MEM troca_de_board: N=40 trocas ({} blocos; fade de {} blocos): pior bloco {} us, de {} us do bloco", rig.tot_blocks - b0, fade_blocks(), us10(rig.tot_worst) as f64 / 10.0, bl as u64 * 1_000_000 / hz() as u64);
+    mlog!("MEM troca_de_board: N=40 trocas ({} blocos; fade de {} blocos): pior bloco {} us, de {} us do bloco", rig.tot_blocks - b0, fade_blocks(), us10(rig.tot_worst) as f64 / 10.0, bl as u64 * 1_000_000 / hz() as u64);
     // (5) A/B do laco: tela desligada x ligada (draw a cada 500 ms) x desligada com gravacao a cada 1 s, o MESMO on_tick por `seg` s cada (plano draw_ab no QEMU)
     if extra.iter().any(|a| a == "ab") {
         for (nome, tela, grava) in [("tela=0", 0usize, 0usize), ("tela=1", 1, 0), ("tela=0 grava_s=1", 0, 1), ("tela=1 grava_s=1", 1, 1)] {
@@ -7043,12 +7055,15 @@ fn memmidi(dir: &str, extra: &[String]) {
                 rig.on_tick();
                 volta_max = volta_max.max(ticks() - t);
             }
-            println!("MEM ab {nome}: N={} blocos em {} ms; custo por bloco: {}; violacoes de prazo {}; maior volta do laco {} us; heap +{} bytes", rig.tot_blocks, ulib::uptime_ms() - t0, rig.hist.texto(f), rig.viol, us(volta_max), heap_usado() - h0);
+            mlog!("MEM ab {nome}: N={} blocos em {} ms; custo por bloco: {}; violacoes de prazo {}; maior volta do laco {} us; heap +{} bytes", rig.tot_blocks, ulib::uptime_ms() - t0, rig.hist.texto(f), rig.viol, us(volta_max), heap_usado() - h0);
         }
         TELA.store(0, Ordering::Relaxed);
         GRAVA_S.store(0, Ordering::Relaxed);
     }
-    println!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
+    mlog!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
+    if let Some(arq) = extra.iter().find_map(|a| a.strip_prefix("arq=")) {
+        let _ = grava(arq, log.as_bytes()); // `arq=<arquivo>`: as linhas MEM tambem em arquivo (sessao draw_ab)
+    }
 }
 
 fn main() {
