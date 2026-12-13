@@ -1336,6 +1336,11 @@ impl Rig {
             return;
         }
         let n = ulib::midi_read(&mut self.mbuf);
+        self.midi_events(n);
+    }
+
+    /// Aplica os `n` primeiros eventos de `mbuf` ao mapa do pacote (separado de `midi_poll` para a medida `rig memmidi` injetar eventos).
+    fn midi_events(&mut self, n: usize) {
         for k in 0..n {
             let e = self.mbuf[k];
             let (kind, d1, d2) = (e.status & 0xF0, e.data1, e.data2);
@@ -6834,6 +6839,53 @@ fn spin(secs: u64) {
     }
 }
 
+// ---- medida do heap do rig (docs/MEMORIA_RIG.md) ---------------------------------------------
+
+/// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
+fn heap_usado() -> usize {
+    NEXT.load(Ordering::Relaxed)
+}
+
+/// `rig memmidi <pasta> [eventos=N] [seg=S]`: quanto o heap do rig cresce (1) com a cadeia tocando parada, sem MIDI (o `on_tick` do
+/// rig por S segundos: pump, midi_poll, draw) e (2) por evento MIDI de cada tipo do mapa do pacote (injetado em `mbuf`, o mesmo
+/// caminho do `midi_poll`). Sem interface de audio (QEMU/PC): o sinal vem do gerador interno do rig. So leitura; nao grava nada.
+fn memmidi(dir: &str, extra: &[String]) {
+    let n_ev: usize = extra.iter().find_map(|a| a.strip_prefix("eventos=")).and_then(|v| v.parse().ok()).unwrap_or(2000usize).clamp(10, 100_000);
+    let seg: u64 = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse().ok()).unwrap_or(5u64).clamp(1, 600);
+    let l = match load_package(dir) {
+        Ok(l) => l,
+        Err(e) => {
+            println!("MEM ERRO: {e}");
+            return;
+        }
+    };
+    let mut rig = Rig::new(dir, l, 0);
+    let (f, bl) = (rig.f, blk());
+    println!("MEM config: bloco {bl} quadros a {} Hz ({} us), heap do rig {} KiB (bump), {} mapeamentos MIDI, {} boards", hz(), bl as u64 * 1_000_000 / hz() as u64, HEAP_SIZE >> 10, rig.midi.len(), rig.boards.len());
+    println!("MEM heap_apos_montar: {} bytes ({} KiB)", heap_usado(), heap_usado() >> 10);
+    // (1) sem MIDI
+    let (h0, b0, t0) = (heap_usado(), rig.tot_blocks, ulib::uptime_ms());
+    while ulib::uptime_ms() - t0 < seg * 1000 {
+        rig.on_tick();
+    }
+    let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
+    println!("MEM sem_midi: N={db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por bloco; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 * 60_000 / dt.max(1));
+    // (2) por evento
+    let casos: [(&str, u8, u8, u8); 6] = [("CC param (9)", 0xB0, 9, 0), ("CC volume (7)", 0xB0, 7, 0), ("CC ganho de entrada (8)", 0xB0, 8, 0), ("nota 36 (mudo)", 0x90, 36, 100), ("program change", 0xC0, 0, 0), ("CC sem mapa (100)", 0xB0, 100, 0)];
+    for (nome, status, d1, d2) in casos {
+        let (h0, t0) = (heap_usado(), ticks());
+        for k in 0..n_ev {
+            let v = if status == 0xB0 { ((k * 7) % 128) as u8 } else { d2 };
+            let dd1 = if status == 0xC0 { (k % 2) as u8 } else { d1 };
+            rig.mbuf[0] = ulib::MidiEvent { device: 0, status, data1: dd1, data2: v };
+            rig.midi_events(1);
+        }
+        let (dh, dtk) = (heap_usado() - h0, ticks() - t0);
+        println!("MEM evento {nome}: N={n_ev} eventos: heap +{dh} bytes ({} bytes por evento), {} ns por evento (contador {f} Hz)", dh / n_ev, dtk as u128 * 1_000_000_000 / f as u128 / n_ev as u128);
+    }
+    println!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
+}
+
 fn main() {
     {
         // taxa do fluxo em uso (o kernel normal pode estar fora de 48 kHz depois de `rig taxa`)
@@ -6856,6 +6908,7 @@ fn main() {
     let mut p3boot_mode = false;
     let mut portas_mode = false;
     let mut soak_mode = false;
+    let mut memmidi_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -6922,6 +6975,8 @@ fn main() {
             taxas_mode = Some(true);
         } else if t == "soak" {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
+        } else if t == "memmidi" {
+            memmidi_mode = true; // `rig memmidi <pasta> [eventos=N] [seg=S]`: crescimento do heap por bloco e por evento MIDI (docs/MEMORIA_RIG.md)
         } else if t == "portas" {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "p3boot" {
@@ -7032,6 +7087,11 @@ fn main() {
     if soak_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_soak"));
         soak(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if memmidi_mode {
+        let d = positional.first().cloned().unwrap_or_else(find_package);
+        memmidi(&d, &positional[1.min(positional.len())..]);
         return;
     }
     if portas_mode {
