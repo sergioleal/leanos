@@ -1680,15 +1680,18 @@ impl Rig {
         // (ate VMAX quadros por chamada), sem esperar o bloco fechar. Mesmo laco nos dois: so o tamanho `n` muda (docs/DSP_BLOCO_VARIAVEL.md).
         let var = bloco_var();
         let minimo = if var { 1 } else { blk() };
-        while self.inq.len() >= minimo {
+        // cursor de leitura: os blocos saem da frente da fila SEM deslocar o resto a cada bloco; um unico `drain` no fim da passada
+        // (nada entra na fila durante este laco), com o mesmo estado final de antes
+        let mut lido = 0usize;
+        while self.inq.len() - lido >= minimo {
             // S2 com a cadeia do pacote: no maximo `blk()` por chamada (max_block dos plugins); com cadeia vazia/ganho, ate VMAX
-            let n = if var { self.inq.len().min(if CADEIA.load(Ordering::Relaxed) == 0 { blk() } else { VMAX }) } else { blk() };
+            let n = if var { (self.inq.len() - lido).min(if CADEIA.load(Ordering::Relaxed) == 0 { blk() } else { VMAX }) } else { blk() };
             let (t3, p0) = (ticks(), self.ig.processados);
             BL_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
             // bloco de entrada no buffer pre-alocado (o drain de um Vec nao aloca: so desloca o resto)
             let mut x = core::mem::take(&mut self.xb);
-            x[..n].copy_from_slice(&self.inq[..n]);
-            self.inq.drain(..n);
+            x[..n].copy_from_slice(&self.inq[lido..lido + n]);
+            lido += n;
             // porta do modo MALHA: abre no bloco em que o clique aparece na entrada (antes do ganho) e fica ~2 ms aberta; depois 150 ms fechada
             let mut gate_pass = true;
             if self.gate {
@@ -1842,6 +1845,9 @@ impl Rig {
                 self.click_skip = 0;
             }
             did = true;
+        }
+        if lido > 0 {
+            self.inq.drain(..lido);
         }
         WD_WHERE.store(14, Ordering::Relaxed);
         did
