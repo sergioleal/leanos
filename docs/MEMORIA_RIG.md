@@ -97,7 +97,7 @@ Comportamento externo igual: mesmos textos (o `last_midi` é truncado em 160 B; 
 | # | Item | Medida no QEMU | Estado |
 |---|---|---|---|
 | 2 | `midi_poll` clona mapas e aloca | ver seção 3: 0 B por evento depois | feito (commits 2 e 3). Resolver destinos por índice ao carregar o pacote **não** foi necessário: o `mem::take` já tira o clone, e a busca do plugin/parâmetro por nome (`apply_param`) não aloca |
-| 1 | `draw` e `save_presets` no mesmo laço do `pump` | `draw`: média 4 394 µs, maior 7 954 µs (N=20; domina a serial do QEMU); `save_presets`: média 3 091 µs, maior 4 367 µs (N=10, 1 entrada, grava arquivo) | **não feito: precisa de decisão.** Tirar do laço = outra thread, e um processo marcado `rt` roda só nos cores 2 e 3, os do áudio: é decisão de escalonador/afinidade. Opções sem thread: `tela=0` durante o áudio (já existe) e adiar o `save_presets` para parada do fluxo |
+| 1 | `draw` e `save_presets` no mesmo laço do `pump` | `draw`: média 4 394 µs, maior 7 954 µs (N=20; domina a serial do QEMU); `save_presets`: média 3 091 µs, maior 4 367 µs (N=10, 1 entrada, grava arquivo) | **Backlog (decisão do usuário, 2026-12-13): primeiro MEDER o impacto (H-draw, seção 8).** Nada escolhido nem implementado: tirar do laço = outra thread, e um processo marcado `rt` roda só nos cores 2 e 3, os do áudio (afinidade/escalonador) |
 | 3 | `inq.drain(..n)` por bloco | micro-medida da fila com 1 bloco: 425 ns por bloco; com 64 blocos (teto): 4 697 ns (N=20 000, inclui cópia e reposição) | feito: cursor de leitura, um `drain` por passada. Mesmo estado final; QEMU: mesmos ~3 700 blocos em 5 s |
 | 2b | `ir`: `rebuild()` ao mudar `mode`/fase | sem medida (precisa de IR, que não vai ao repo) | hipótese H4; teste no Pi/QEMU com IR local |
 | 4 | `pcm_write`/`pcm_take` com spinlock que desliga IRQ; alocação na 1ª escrita dentro da trava (`usb_audio.rs` ~933, `xhci.rs` `fill_late` ~592) | não medido | **fora do escopo (driver)**; só listado |
@@ -119,3 +119,62 @@ tem o USB de áudio.
 ```powershell
 .\scripts\qemu-memmidi-test.ps1 -Rotulo depois   # grava out\qemu-memmidi\resultado-depois.txt
 ```
+
+## 7. Backlog (nada implementado; cada item com hipótese)
+
+| Item | Hipótese | Sustenta | Refutaria | Teste que decide |
+|---|---|---|---|---|
+| `draw`/`save_presets` fora do laço do `pump` (thread, `tela=0` no áudio, gravação diferida) | H-draw (seção 8) | pior bloco/P99,9/perdas piores com tela ligada | iguais com tela ligada e desligada | plano `draw_ab` no Pi |
+| `pcm_write`/`pcm_take`/ocupação com spinlock que desliga IRQ e alocação da 1ª escrita dentro da trava (`usb_audio.rs` ~933, `xhci.rs` `fill_late` ~592) | H-trava: a trava e a alocação somam jitter no caminho do áudio | blocos longos coincidentes com a 1ª escrita; tempo na trava medido > poucos µs | nenhuma volta longa ligada à trava | medir o tempo dentro da trava no Pi (instrumento só se a medida simples não explicar) — **driver: precisa decisão do usuário** |
+| `fill_late()` chama `q_probe()` (7 atômicos) por volta (`usb_audio.rs` ~758, `xhci.rs` ~628) | H-probe: o custo da própria instrumentação entra na volta | volta de `fill_late` mais curta sem a sonda | igual com e sem a sonda | A/B com a sonda desligada — **driver: decisão do usuário** |
+| Picos do DSP: NAM `rebase()` (`nam/src/wavenet.rs` ~251), FFT direta/inversa nas fronteiras da convolução longa (`nam/src/conv.rs` ~413), fade da troca de board com duas cadeias | H-pico: o pior bloco vem desses três pontos, não do custo médio | bloco longo coincidindo com `rebase`/fronteira de partição/fade | pior bloco igual com e sem esses eventos | `rig sim`/`vivo` com NAM+IR no Pi: pior bloco nos 3 cenários (QEMU: troca de board com cadeia interna não se destacou, seção 5b) |
+| `ir` `rebuild()` em `set_param` (`plugins/ir/src/lib.rs` ~194, ~205) | H4 (seção 4) | `heap_usado()` cresce e há bloco longo ao mover `mode`/fase | sem crescimento nem bloco longo | `rig memmidi` com mapa `param ... ir mode` e IR local |
+
+## 8. H-draw: o `draw()` no mesmo laço do `pump()` piora o áudio? (plano de medida para o Pi, NÃO executado)
+
+**Hipótese.** O `draw()` (várias linhas de tela a cada 500 ms) e o `save_presets` (gravação no cartão) rodam na mesma thread do `pump()`; durante eles o
+rig não lê a captura nem escreve a saída. **Sustenta:** o `draw` levou ~4,4 ms no QEMU (domina a serial, não vale para o Pi) contra o prazo de 125 µs (bloco 6,
+48 kHz) e 1,33 ms (bloco 64); e o laço já tem volta de 0,5 ms. **Refutaria:** P99,9 do custo do bloco, acúmulo de entrada, perdas e underruns iguais com
+tela ligada e desligada na mesma cadeia. **Teste que decide:** A/B no Pi (abaixo). Os números do QEMU são só indicativos.
+
+**Instrumento: nenhum novo no kernel.** Usa o `rig vivo` (custo por bloco com P99/P99,9/máximo, violações de prazo, acúmulo de entrada e
+degraus, voltas do laço acima de 700 µs com a marca "tela no laço", gap da thread de áudio, perdas/erros/underruns) e o que já existe:
+`tela=0|1`. Novo só no rig (app): `grava_s=N` força `save_presets` a cada N s no laço (grava `presets_teste.txt` na pasta do resultado, com 8 entradas),
+e `rig memmidi ab` (A/B simulado, QEMU).
+
+**Plano `draw_ab`** (`sdcard/planos/draw_ab.txt`, `draw_ab_ba.txt`; sessão `sdcard/files/testes/draw_ab`; **não montado**, o usuário aprova antes).
+Mesma cadeia (passa-direto: ganho, EQ 0 dB, volume −20 dB, `pk/rig.txt`), 48 kHz do boot, mesmo boot e **mesma abertura do fluxo** (`assentar=off`,
+sem reabrir: assim a diferença vem da condição e não do patamar da abertura), entrada real da interface (sem cabo necessário), adiantamento padrão
+(tardio 1,0 ms).
+
+| Condição | `tela` | `grava_s` | O que mede |
+|---|---|---|---|
+| c0 | 0 | 0 | controle: laço sem tela nem gravação |
+| c1 | 1 | 0 | tela como o app: `draw` a cada 500 ms |
+| c2 | 0 | 5 | só a gravação de presets a cada 5 s (efeito do cartão) |
+| c3 | 1 | 5 | tela + gravação |
+
+Por bloco (6 quadros = 125 µs; 64 quadros = 1,33 ms), N = 4 repetições por condição, **60 s por rodada** (bloco 6: ≈ 480 000 blocos por rodada;
+bloco 64: ≈ 45 000: P99,9 tem ≥ 45 amostras acima do corte), 16 rodadas por bloco, ≈ 75 s cada com a carga do pacote = ≈ 20 min por bloco.
+Limite da linha do plano: 5 400 s (≈ 4,5× o esperado; o teto do runner é 7 200 s por linha). Ordem das condições **alternada por repetição**
+(c0 c1 c2 c3 nas ímpares, c3 c2 c1 c0 nas pares) e **por boot** (`draw_ab 6 ab` no 1º boot; no 2º boot o plano `draw_ab_ba` inverte). Só 48 kHz:
+96/192 kHz exigem a Quantum e reabrir o fluxo e ficam para depois, se o 48 kHz sustentar a hipótese.
+
+Métricas (todas com unidade, por rodada; o resultado fica em `/dados/testes/draw_ab/b<bloco>-c<n>-r<rep>/resultado.txt` e resumido em `INFO` no
+`resultado.txt` da sessão): tempo do pior bloco (µs), P99 e P99,9 do tempo do bloco (µs), violações de prazo (blocos acima da janela), maior acúmulo de
+entrada (µs; 1 bloco = 125 ou 1 333 µs), voltas do laço acima de 700 µs (instante → duração em µs), gap da thread de áudio (µs), perdas de entrada e
+saída (contagem), erros e underruns do USB (contagem). Folga de prazo = bloco − pior bloco (µs). Tela do Pi: só `n/N`, `hh:mm:ss` e o resultado final;
+detalhes em arquivo.
+
+**Critérios de decisão** (comparando c1, c2, c3 com c0, mesmas repetições, nos dois boots; "pior" = mediana das 4 repetições):
+- **H-draw sustentada** se, em qualquer bloco, c1 (ou c3) tiver **qualquer** volta do laço > 700 µs ligada ao `draw`, **ou** acúmulo de entrada ≥ 1 bloco
+  que c0 não tem, **ou** P99,9 do bloco acima de c0 em mais de 20 % e mais de 5 µs, **ou** perdas/underruns > 0 onde c0 tem 0. Em c2: o mesmo com a gravação.
+- **Refutada** se c1, c2 e c3 ficarem dentro de 10 % de c0 em P99,9 e pior bloco, sem volta > 700 µs, sem acúmulo ≥ 1 bloco e com perdas e underruns iguais
+  (os dois boots).
+- Caso intermediário: repetir com mais N ou outro bloco antes de decidir.
+
+**O que o plano não mede:** a thread real da tela do app (o `rig vivo` não é o app, só o mesmo laço); chain com NAM+IR (só passa-direto: o efeito do `draw`
+sobre um bloco já caro fica de fora); 96 e 192 kHz; efeito de MIDI intenso junto com a tela; o custo de `draw` em ciclos do framebuffer do Pi fora do laço;
+a latência total fim a fim (precisa de round trip com cabo, outro plano); variação entre sessões de dias diferentes. QEMU: só o encanamento
+(`scripts\qemu-draw-ab-test.ps1`: 16 rodadas por linha na ordem certa, formato do resultado, e o A/B simulado `rig memmidi ab`, ex.: pior volta do laço
+1 304 µs com tela=0, 1 721 µs com tela=1 e 5 245 µs com gravação a cada 1 s em 5 s de laço, N≈3 750 blocos por linha; indicativo, QEMU).
