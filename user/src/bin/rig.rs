@@ -93,6 +93,9 @@ static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 /// `tela=0|1`: desenhar a tela do rig DENTRO do laco de audio (a cada 500 ms). A tela para o laco por ms (QEMU: 4-9 ms; a 1a e a maior) e o maior
 /// desses atrasos fica PARA SEMPRE na fila de saida (docs/RIG.md 13.10). 2 = padrao (o app desenha; o `rig vivo` nao desenha).
 static TELA: AtomicUsize = AtomicUsize::new(2);
+/// `grava_s=N`: forca `save_presets` (a gravacao de presets.txt no armazenamento) a cada N s DENTRO do laco do rig, so para MEDIR o efeito
+/// da gravacao no audio (plano draw_ab, docs/MEMORIA_RIG.md). 0 = desligado (padrao): o rig so grava depois de mover um parametro por MIDI.
+static GRAVA_S: AtomicUsize = AtomicUsize::new(0);
 /// `cadeia=vazia|ganho` (campanha de frequencia/bloco, docs/RIG.md 13.7): 0 = cadeia do pacote; 1 = S1 cadeia vazia (so a copia do bloco, sem ganho nem EQ);
 /// 2 = S2 ganho unitario (um unico estagio de ganho 1.0, sem EQ).
 static CADEIA: AtomicUsize = AtomicUsize::new(0);
@@ -1149,6 +1152,8 @@ struct Rig {
     /// buffer de texto e caminho do presets.txt, reutilizados por `save_presets`
     presets_buf: String,
     presets_path: String,
+    /// instante (ms) da ultima gravacao forcada por `grava_s=`
+    grava_ult_ms: u64,
 }
 
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
@@ -1235,6 +1240,7 @@ impl Rig {
             presets_dirty_ms: 0,
             presets_buf: String::new(),
             presets_path: String::new(),
+            grava_ult_ms: 0,
         }
     }
 
@@ -1579,6 +1585,14 @@ impl App for Rig {
         WD_WHERE.store(20, Ordering::Relaxed);
         self.midi_poll();
         WD_WHERE.store(21, Ordering::Relaxed);
+        let gs = GRAVA_S.load(Ordering::Relaxed) as u64;
+        if gs > 0 {
+            let now = ulib::uptime_ms();
+            if now.saturating_sub(self.grava_ult_ms) >= gs * 1000 {
+                self.grava_ult_ms = now;
+                self.save_presets();
+            }
+        }
         if TELA.load(Ordering::Relaxed) != 0 {
             self.draw();
         }
@@ -5034,6 +5048,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_PHASE.store(1, Ordering::Relaxed);
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     let mut rig = Rig::new(&dir, l, lat_us);
+    if GRAVA_S.load(Ordering::Relaxed) > 0 {
+        // gravacao forcada (`grava_s=`): vai para a pasta de resultados (nao suja o pacote) e com um conjunto tipico de entradas
+        rig.presets_path = join(out, "presets_teste.txt");
+        for (k, nome) in ["freq", "gain", "q", "level", "size", "mix", "time", "feedback"].iter().enumerate() {
+            rig.remember(0, "com.leanos.eq", 1 + k as u8 / 4, nome, 0.5);
+        }
+    }
     rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
     WD_PHASE.store(2, Ordering::Relaxed);
     // `fonte=teste`: injeta o sinal de teste (-20 dBFS) na cadeia e deixa a SAIDA MUDA (sem ruido nem realimentacao no loopback)
@@ -7007,6 +7028,26 @@ fn memmidi(dir: &str, extra: &[String]) {
         }
     }
     println!("MEM troca_de_board: N=40 trocas ({} blocos; fade de {} blocos): pior bloco {} us, de {} us do bloco", rig.tot_blocks - b0, fade_blocks(), us10(rig.tot_worst) as f64 / 10.0, bl as u64 * 1_000_000 / hz() as u64);
+    // (5) A/B do laco: tela desligada x ligada (draw a cada 500 ms) x desligada com gravacao a cada 1 s, o MESMO on_tick por `seg` s cada (plano draw_ab no QEMU)
+    if extra.iter().any(|a| a == "ab") {
+        for (nome, tela, grava) in [("tela=0", 0usize, 0usize), ("tela=1", 1, 0), ("tela=0 grava_s=1", 0, 1), ("tela=1 grava_s=1", 1, 1)] {
+            TELA.store(tela, Ordering::Relaxed);
+            GRAVA_S.store(grava, Ordering::Relaxed);
+            rig.hist = Hist::new();
+            (rig.viol, rig.tot_blocks, rig.tot_worst) = (0, 0, 0);
+            rig.last_draw_ms = 0;
+            let (t0, h0) = (ulib::uptime_ms(), heap_usado());
+            let mut volta_max = 0u64;
+            while ulib::uptime_ms() - t0 < seg * 1000 {
+                let t = ticks();
+                rig.on_tick();
+                volta_max = volta_max.max(ticks() - t);
+            }
+            println!("MEM ab {nome}: N={} blocos em {} ms; custo por bloco: {}; violacoes de prazo {}; maior volta do laco {} us; heap +{} bytes", rig.tot_blocks, ulib::uptime_ms() - t0, rig.hist.texto(f), rig.viol, us(volta_max), heap_usado() - h0);
+        }
+        TELA.store(0, Ordering::Relaxed);
+        GRAVA_S.store(0, Ordering::Relaxed);
+    }
     println!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
 }
 
@@ -7135,6 +7176,8 @@ fn main() {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("tela=") {
             TELA.store(v.parse().unwrap_or(1), Ordering::Relaxed);
+        } else if let Some(v) = t.strip_prefix("grava_s=") {
+            GRAVA_S.store(v.parse().unwrap_or(0).min(3600), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("dreno=") {
             DRENO.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("fila=") {
