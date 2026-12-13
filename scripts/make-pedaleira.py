@@ -8,6 +8,13 @@
 #
 # Fonte: Aileron (OFL), a que vem com o Pillow (ImageFont.load_default). Requer Pillow e numpy.
 #   python scripts/make-pedaleira.py
+#
+# Com --render <pasta> [--paleta A|B], os corpos dos pedais e o botão vêm do render físico do Blender
+# (scripts/blender-palco.py, mesma grade de projeto: 240 x 330, câmera inclinada 14 graus) em vez do desenho em
+# numpy; o resto (LED, cabos, plugues, caixas, rótulos) continua daqui.
+#   python scripts/make-pedaleira.py --render C:\tmp\cad_ref\render --paleta A
+import argparse
+import math
 import os
 import re
 import struct
@@ -288,6 +295,7 @@ def rotulos_dos_botoes(ix, idc):
 # ---------------------------------------------------------------- geometria (unidades do tamanho G; P = escala)
 
 TAM = {
+    "x": dict(W=288, H=396, pad=24, esc=1.2),  # 1080p: 4 pedais por fileira
     "g": dict(W=240, H=330, pad=20, esc=1.0),
     "p": dict(W=112, H=154, pad=10, esc=112 / 240),
 }
@@ -369,7 +377,7 @@ def corpo(ix, idc, nome, cat, cor, acab, cor_txt, tam):
     claro = sum(hexrgb(cor)) / 3 > 0.55
     somb = (255, 255, 255, 90) if claro else (0, 0, 0, 150)
     texto(img, (Ws / 2, 36 * e * SS), nome, 30 * e * SS, ct + (255,), contorno=int(0.6 * e * SS), sombra_cor=somb, sombra_d=(0, int(1.5 * e * SS)))
-    if tam == "g":
+    if tam != "p":
         texto(img, (Ws / 2, 62 * SS), cat, 11 * SS, ct + (200,))
         for (kx, ky), s in zip(pos_botoes(len(rotulos_dos_botoes(ix, idc))), rotulos_dos_botoes(ix, idc)):
             texto(img, (kx * SS, (ky + KNOB_D / 2 + 9) * SS), s, 12.5 * SS, ct + (235,))
@@ -493,25 +501,25 @@ def halo(tam):
     e = t["esc"]
     W, H = t["W"], t["H"]
     m = int(16 * max(e, 0.6))
-    topo = 22 if tam == "g" else 16
+    topo = int(round(22 * e)) if tam != "p" else 16
     Tw, Th = (W + 2 * m) * SS, (H + 2 * m + topo) * SS
     im = Image.new("RGBA", (Tw, Th), (0, 0, 0, 0))
     lin = Image.new("L", (Tw, Th), 0)
     ImageDraw.Draw(lin).rounded_rectangle([m * SS - 4 * SS, (m + topo) * SS - 4 * SS, (m + W) * SS + 4 * SS, (m + topo + H) * SS + 4 * SS], radius=20 * e * SS, outline=255, width=3 * SS)
     largo = lin.filter(ImageFilter.GaussianBlur(5 * SS))
-    amarelo = Image.new("RGBA", (Tw, Th), (255, 205, 60, 255))
-    branco = Image.new("RGBA", (Tw, Th), (255, 250, 235, 255))
+    amarelo = Image.new("RGBA", (Tw, Th), (77, 163, 255, 255))
+    branco = Image.new("RGBA", (Tw, Th), (214, 234, 255, 255))
     im.paste(amarelo, (0, 0), Image.eval(largo, lambda v: min(255, v * 3)))
     im.alpha_composite(Image.composite(branco, Image.new("RGBA", (Tw, Th), (0, 0, 0, 0)), lin))
     # marcador (seta) acima
     cx = Tw / 2
-    s = (11 if tam == "g" else 8) * SS
+    s = (11 * e if tam != "p" else 8) * SS
     y0 = 2 * SS
     tri = [(cx - s, y0), (cx + s, y0), (cx, y0 + s * 1.1)]
     mt = Image.new("L", (Tw, Th), 0)
     ImageDraw.Draw(mt).polygon(tri, fill=255)
     im.paste(amarelo, (0, 0), mt.filter(ImageFilter.GaussianBlur(2 * SS)))
-    ImageDraw.Draw(im).polygon(tri, fill=(255, 214, 80, 255), outline=(255, 250, 230, 255))
+    ImageDraw.Draw(im).polygon(tri, fill=(77, 163, 255, 255), outline=(214, 234, 255, 255))
     return reduz(im, W + 2 * m, H + 2 * m + topo), (m, m + topo)
 
 
@@ -522,9 +530,9 @@ def anel_botao(D):
     c = T / 2
     r = (D / 2 + 4) * SS
     ImageDraw.Draw(lin).ellipse([c - r, c - r, c + r, c + r], outline=255, width=int(2.2 * SS))
-    amarelo = Image.new("RGBA", (T, T), (255, 205, 60, 255))
+    amarelo = Image.new("RGBA", (T, T), (77, 163, 255, 255))
     im.paste(amarelo, (0, 0), Image.eval(lin.filter(ImageFilter.GaussianBlur(3 * SS)), lambda v: min(255, v * 3)))
-    im.paste(Image.new("RGBA", (T, T), (255, 236, 150, 255)), (0, 0), lin)
+    im.paste(Image.new("RGBA", (T, T), (200, 228, 255, 255)), (0, 0), lin)
     return reduz(im, D + 20, D + 20)
 
 
@@ -813,7 +821,77 @@ def qoi(img):
     return bytes(out)
 
 
+# ---- peças do render físico (Blender)
+R_PAD, R_FRENTE, R_INCL = 20, int(math.ceil(30e-3 * math.sin(math.radians(14.0)) / 0.0003)) + 4, math.radians(14.0)
+
+
+def reduz_pm(im, w, h):
+    """Redução Lanczos com alfa pré-multiplicado (sem franja escura na borda)."""
+    return im.convert("RGBa").resize((w, h), Image.Resampling.LANCZOS).convert("RGBA")
+
+
+def tira_veu(im, corpo=None):
+    """O shadow catcher deixa um véu escuro fraco no quadro inteiro (a luz ambiente do mundo): o nível de alfa
+    medido nos cantos vira zero e o resto é reescalado (a sombra de contato continua)."""
+    a = np.asarray(im, dtype=np.float32) / 255.0
+    al = a[..., 3]
+    k = max(4, al.shape[0] // 40)
+    veu = float(np.median(np.concatenate([al[:k, :k].ravel(), al[:k, -k:].ravel(), al[-k:, :k].ravel(), al[-k:, -k:].ravel()])))
+    if veu > 0.002:
+        al = np.clip((al - veu) / (1 - veu), 0, 1)
+    if corpo:  # (x0, y0, x1, y1) do corpo em pixels do render: fora dele a sombra some até a borda do quadro
+        x0, y0, x1, y1 = corpo
+        hh, ww = al.shape
+        yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
+        dx = np.maximum(np.maximum(x0 - xx, xx - x1), 0)
+        dy = np.maximum(np.maximum(y0 - yy, yy - y1), 0)
+        fora = np.hypot(dx, dy)
+        borda = np.minimum(np.minimum(xx, ww - 1 - xx), np.minimum(yy, hh - 1 - yy))
+        f = np.clip(borda / np.maximum(borda + fora, 1e-3), 0, 1)
+        f = np.where(fora > 0, f * f * (3 - 2 * f), 1.0)
+        al = al * f
+    a[..., 3] = al
+    return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def corpo_render(pasta, paleta, ix, tam):
+    e = TAM[tam]["esc"]
+    im = Image.open(os.path.join(pasta, f"pedal{ix}_{paleta}.png")).convert("RGBA")
+    w, h = int(round((240 + 2 * R_PAD) * e)), int(round((330 + 2 * R_PAD + R_FRENTE) * e))
+    p = int(round(R_PAD * e))
+    k = im.size[0] / (240 + 2 * R_PAD)
+    corpo = (R_PAD * k, R_PAD * k, (R_PAD + 240) * k, (R_PAD + 330 + R_FRENTE) * k)
+    return reduz_pm(tira_veu(im, corpo), w, h), (p, p)
+
+
+def atlas_botoes_render(pasta, e, quadros=64):
+    """Botão renderizado + ponteiro creme na tampa (elipse da câmera inclinada), em 64 ângulos."""
+    base = tira_veu(Image.open(os.path.join(pasta, "botao.png")).convert("RGBA"))
+    B = base.size[0]
+    k = B / 76.0  # pixels do render por pixel de projeto (quadro de 76 = botão de 56 + 2 x 10)
+    R = 0.72 * 28 * k  # raio da tampa
+    sobe = 8.4e-3 * math.sin(R_INCL) / 0.0003 * k  # a tampa (8,4 mm) aparece acima do centro da base
+    cy, cx = B / 2 - sobe, B / 2
+    lado = int(round(76 * e))
+    at = Image.new("RGBA", (lado * 8, lado * (quadros // 8)), (0, 0, 0, 0))
+    for q in range(quadros):
+        a = math.radians(-135 + 270 * q / (quadros - 1))
+        im = base.copy()
+        dr = ImageDraw.Draw(im)
+        ux, uy = math.sin(a), -math.cos(a) * math.cos(R_INCL)
+        p0 = (cx + ux * R * 0.18, cy + uy * R * 0.18)
+        p1 = (cx + ux * R * 0.92, cy + uy * R * 0.92)
+        dr.line([p0, p1], fill=(10, 10, 12, 230), width=max(2, int(R * 0.20)))
+        dr.line([p0, p1], fill=(246, 238, 220, 255), width=max(1, int(R * 0.11)))
+        at.paste(reduz_pm(im, lado, lado), ((q % 8) * lado, (q // 8) * lado))
+    return at, lado
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--render", default="")
+    ap.add_argument("--paleta", default="A")
+    args = ap.parse_args()
     os.makedirs(SAIDA, exist_ok=True)
     itens = []  # (nome, img, ox, oy)
 
@@ -821,16 +899,26 @@ def main():
         assert len(nome) < 32, nome
         itens.append((nome, img, ox, oy))
 
-    for tam in ("g", "p"):
+    for tam in ("x", "g", "p"):
         e = TAM[tam]["esc"]
         for (ix, idc, nome, cat, cor, acab, ct) in PEDAIS:
-            im, (ox, oy) = corpo(ix, idc, nome, cat, cor, acab, ct, tam)
+            if args.render and tam == "g":
+                continue  # o app deriva do tamanho x (redução por área na 1a vez)
+            if args.render and os.path.exists(os.path.join(args.render, f"pedal{ix}_{args.paleta}.png")):
+                im, (ox, oy) = corpo_render(args.render, args.paleta, ix, tam)
+            else:
+                im, (ox, oy) = corpo(ix, idc, nome, cat, cor, acab, ct, tam)
             add(f"pedal{ix}{tam}", im, ox, oy)
             print("pedal", ix, tam, im.size)
         D = int(round(KNOB_D * e))
         padk = max(4, int(round(8 * e)))
-        at = atlas_botoes(D, padk)
-        add(f"botoes{tam}", at, D // 2 + padk, D // 2 + padk)
+        if args.render and os.path.exists(os.path.join(args.render, "botao.png")):
+            if tam != "g":
+                at, lado = atlas_botoes_render(args.render, e)
+                add(f"botoes{tam}", at, lado // 2, lado // 2)
+        else:
+            at = atlas_botoes(D, padk)
+            add(f"botoes{tam}", at, D // 2 + padk, D // 2 + padk)
         lo = lente_led(7 * e, True)
         add(f"ledon{tam}", lo, lo.size[0] // 2, lo.size[1] // 2)
         lf = lente_led(7 * e, False)
@@ -841,20 +929,20 @@ def main():
         add(f"halo{tam}", hl, ox, oy)
         an = anel_botao(D)
         add(f"anel{tam}", an, an.size[0] // 2, an.size[1] // 2)
-        dcab = 10 if tam == "g" else 6
+        dcab = int(round(10 * e)) if tam != "p" else 6
         cs = cabo_secao(dcab)
         add(f"cabo{tam}", cs, cs.size[0] // 2, cs.size[1] // 2)
         cso = cabo_sombra(dcab)
         add(f"cabosombra{tam}", cso, cso.size[0] // 2, cso.size[1] // 2)
-        pd = plugue(e if tam == "g" else 0.55, True)
+        pd = plugue(e if tam != "p" else 0.55, True)
         add(f"plugd{tam}", pd, 4, pd.size[1] // 2)
-        pe = plugue(e if tam == "g" else 0.55, False)
+        pe = plugue(e if tam != "p" else 0.55, False)
         add(f"pluge{tam}", pe, pe.size[0] - 4, pe.size[1] // 2)
-        pt = plugue_topo(1.0 if tam == "g" else 0.7)
+        pt = plugue_topo(e if tam != "p" else 0.7)
         add(f"plugtopo{tam}", pt, pt.size[0] // 2, pt.size[1] // 2)
-        ce, (ox, oy) = caixa_es(1.0 if tam == "g" else 0.7, "ENTRADA")
+        ce, (ox, oy) = caixa_es(e if tam != "p" else 0.7, "ENTRADA")
         add(f"entrada{tam}", ce, ox, oy)
-        cs2, (ox, oy) = caixa_es(1.0 if tam == "g" else 0.7, "SAÍDA")
+        cs2, (ox, oy) = caixa_es(e if tam != "p" else 0.7, "SAÍDA")
         add(f"saida{tam}", cs2, ox, oy)
     add("carpete", carpete())
     add("trilho", trilho())
@@ -898,7 +986,7 @@ def main():
     # prévia para conferir no PC
     prev = Image.new("RGBA", (1100, 420), (30, 30, 34, 255))
     x = 10
-    for nome in ("pedal0g", "pedal3g", "pedal4g", "pedal6g"):
+    for nome in ("pedal0x", "pedal3x", "pedal4x", "pedal6x"):
         im = next(i for (n, i, _, _) in itens if n == nome)
         prev.alpha_composite(im, (x, 10))
         x += im.size[0] - 10

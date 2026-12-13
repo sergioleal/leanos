@@ -36,7 +36,7 @@ use ulib::{KEY_DEL, KEY_DOWN, KEY_INS, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, 
 ulib::entry!(main);
 
 // ---- alocador com listas livres por potência de 2 (o app aloca ao editar, revalidar e desenhar; a memória volta à lista) --------
-const HEAP_SIZE: usize = 12 << 20;
+const HEAP_SIZE: usize = 64 << 20; // 1080p: fundo em cache (8 MiB), palco e sprites renderizados
 #[repr(align(4096))]
 struct Heap(UnsafeCell<[u8; HEAP_SIZE]>);
 unsafe impl Sync for Heap {}
@@ -486,6 +486,7 @@ struct Cadeia {
     cache: Vec<Sprite>,    // pedais já desenhados (vista 2, simples)
     cache_p: Vec<(u64, Img)>, // pedais já compostos (vista 2, sprites)
     atlas: Option<Atlas>,  // sprites da pedaleira (decodificados na 1a vez)
+    palco: Option<(i32, i32, i32, Vec<u32>)>, // fundo do palco da vista 3 (largura, y0, y1, pixels), em cache
     redesenha: bool,       // só redesenha quando um evento muda o estado
     desenhos: u32,         // quantos redesenhos (prova de que ocioso = 0)
     us_desenho: u32,       // duração do último redesenho (µs)
@@ -847,16 +848,19 @@ impl Cadeia {
         let area = y1 - y0;
         let maxn = cads.iter().map(|&(a, b)| b - a).max().unwrap_or(0).max(1) as i32;
         // (tamanho, largura, altura, vão, passo da fileira, escala, largura da caixa E/S)
+        let gx = ("x", 288, 396, 34, 432, 1.2f32, 84);
         let gr = ("g", 240, 330, 28, 360, 1.0f32, 70);
         let pq = ("p", 112, 154, 16, 184, 112.0 / 240.0, 49);
         let cabe = |t: (&str, i32, i32, i32, i32, f32, i32)| {
             let xa = 24 + t.6 + 22;
             let xb = w - 24 - t.6 - 22;
             let por_fila = (xb - xa + t.3) / (t.1 + t.3);
-            let marca = if t.0 == "g" { 22 } else { 16 };
+            let marca = if t.0 != "p" { (22.0 * t.5) as i32 } else { 16 };
             4 + (ncad as i32 - 1) * t.4 + marca + t.2 + 4 <= area && por_fila >= 1 && (ncad == 1 || maxn <= por_fila || t.0 == "p")
         };
-        let t = if cabe(gr) && (maxn * (gr.1 + gr.3) - gr.3 <= w - 2 * (24 + gr.6 + 22)) {
+        let t = if cabe(gx) && (maxn * (gx.1 + gx.3) - gx.3 <= w - 2 * (24 + gx.6 + 22)) {
+            gx
+        } else if cabe(gr) && (maxn * (gr.1 + gr.3) - gr.3 <= w - 2 * (24 + gr.6 + 22)) {
             gr
         } else if cabe(pq) {
             pq
@@ -865,6 +869,9 @@ impl Cadeia {
             return;
         };
         let (tam, pw, ph, gap, passo, e, cw) = t;
+        // centra a pedaleira na vertical (um terço da folga em cima), em vez de colá-la no cabeçalho
+        let usado = 4 + (ncad as i32 - 1) * passo + (22.0 * e) as i32 + ph + (90.0 * e) as i32;
+        let y0 = y0 + ((area - usado) / 3).max(0);
         let mut at = self.atlas.take().unwrap_or_else(Atlas::abre);
 
         // ---- displays de LED (fora: o cabeçalho novo mostra os mesmos números)
@@ -913,36 +920,55 @@ impl Cadeia {
         }
         }
 
-        // ---- pedaleira: carpete com trilhos de alumínio em cima e embaixo
-        let (bx0, bx1) = (16, w - 16);
-        if let Some(im) = at.pega("carpete") {
-            let mut yy = y0;
-            while yy < y1 {
-                let mut xx = bx0;
-                while xx < bx1 {
-                    poe_rec(g, im, 0, 0, im.w, im.h, xx, yy, (bx0, y0, bx1, y1));
-                    xx += im.w;
+        // ---- palco: luz de recorte suave atrás dos pedais e chão que escurece para baixo, sobre o fundo
+        // atmosférico; calculado uma vez por tamanho (depois só cópia de linhas)
+        {
+            let fy0 = y0 - 10;
+            let fy1 = h.min(y1 + 40);
+            let ok = matches!(&self.palco, Some((pw0, a0, b0, _)) if *pw0 == w && *a0 == fy0 && *b0 == fy1);
+            let buf = g.buffer();
+            if !ok {
+                let mut px = Vec::with_capacity((w * (fy1 - fy0)) as usize);
+                let (cx, cy) = (w as f32 * 0.5, fy0 as f32 + (fy1 - fy0) as f32 * 0.42);
+                let (rx, ry) = (w as f32 * 0.46, (fy1 - fy0) as f32 * 0.62);
+                for y in fy0..fy1 {
+                    let dy = (y as f32 - cy) / ry;
+                    let borda = ((y - fy0) as f32 / 60.0).min(1.0); // entra suave a partir do cabeçalho
+                    for x in 0..w {
+                        let o = buf[(y * w + x) as usize];
+                        let dx = (x as f32 - cx) / rx;
+                        let d2 = dx * dx + dy * dy;
+                        let l = (1.0 - d2).max(0.0);
+                        let l = l * l * borda; // pico 1 no centro
+                        // luz quente-neutra somada; fora do foco, escurece um pouco (contraste de estúdio)
+                        let k = l * 0.20 - (1.0 - l) * 0.18 * borda;
+                        let canal = |c: u32, t: f32| -> u32 {
+                            let v = c as f32 + if k > 0.0 { (t - c as f32) * k * 0.55 } else { c as f32 * k };
+                            v.clamp(0.0, 255.0) as u32
+                        };
+                        let r = canal((o >> 16) & 255, 70.0);
+                        let gg = canal((o >> 8) & 255, 78.0);
+                        let bb = canal(o & 255, 110.0);
+                        px.push((r << 16) | (gg << 8) | bb);
+                    }
                 }
-                yy += im.h;
+                self.palco = Some((w, fy0, fy1, px));
             }
-        }
-        if let Some(im) = at.pega("trilho") {
-            let mut xx = bx0;
-            while xx < bx1 {
-                poe_rec(g, im, 0, 0, im.w, im.h, xx, y0 - 10, (bx0, 0, bx1, i32::MAX));
-                poe_rec(g, im, 0, 0, im.w, im.h, xx, y1 - 6, (bx0, 0, bx1, i32::MAX));
-                xx += im.w;
+            if let Some((_, a0, _, px)) = &self.palco {
+                let n = px.len();
+                let o0 = (*a0 * w) as usize;
+                buf[o0..o0 + n].copy_from_slice(px);
             }
         }
 
-        let marca = if tam == "g" { 22 } else { 16 };
+        let marca = if tam != "p" { (22.0 * e) as i32 } else { 16 };
         let topo = |k: usize| y0 + 4 + k as i32 * passo + marca;
         let jy_de = |k: usize| topo(k) + (99.0 * e) as i32;
         let xa = 24 + cw + 22;
         let xb = w - 24 - cw - 22;
         let cap = (((xb - xa + gap) / (pw + gap)) as usize).max(1);
         // caixas de entrada e saída: a tomada fica um pouco abaixo da altura dos plugues da 1ª fileira
-        let ch = (130.0 * if tam == "g" { 1.0 } else { 0.7 }) as i32;
+        let ch = (130.0 * if tam != "p" { e } else { 0.7 }) as i32;
         let jack_y = jy_de(0) + 30;
         let cx_ent = 24;
         let cx_sai = w - 24 - cw;
@@ -962,7 +988,7 @@ impl Cadeia {
         let mut plugs: Vec<(bool, i32, i32)> = Vec::new(); // (true = plugue à direita do pedal, x, y)
         let mut halo_em: Option<(i32, i32)> = None;
         let mut setas: Vec<(i32, i32, bool)> = Vec::new();
-        let pb = (if tam == "g" { 9.0 } else { 4.0 }) as f32; // saída do cabo abaixo do centro do plugue
+        let pb = (if tam != "p" { 9.0 * e } else { 4.0 }) as f32; // saída do cabo abaixo do centro do plugue
 
         for (k, &(a, bfim)) in cads.iter().enumerate() {
             let ty = topo(k);
@@ -1010,7 +1036,7 @@ impl Cadeia {
                 let selk = if sel && self.row >= off_row { Some(self.row - off_row) } else { None };
                 let quadros: Vec<u8> = ks.iter().map(|(_, f)| (f.clamp(0.0, 1.0) * 63.0 + 0.5) as u8).collect();
                 let mut hsh: u64 = 0xcbf2_9ce4_8422_2325;
-                let mut vals: Vec<u64> = alloc::vec![pi as u64, off as u64, (tam == "g") as u64, selk.map(|x| x as u64 + 1).unwrap_or(0)];
+                let mut vals: Vec<u64> = alloc::vec![pi as u64, off as u64, tam.as_bytes()[0] as u64, selk.map(|x| x as u64 + 1).unwrap_or(0)];
                 vals.extend(quadros.iter().map(|&q| q as u64));
                 for v in vals {
                     hsh ^= v;
@@ -2901,6 +2927,55 @@ struct Img {
 struct Atlas {
     ent: Vec<(&'static str, i32, i32, i32, i32, usize, usize)>,
     img: Vec<Option<Img>>,
+    derivados: Vec<(String, Img)>, // imagens reduzidas de outro tamanho (índices depois de `ent`)
+}
+
+/// Redução por área (média ponderada pela cobertura de cada pixel de origem), em ARGB pré-multiplicado:
+/// o retângulo (sx, sy, sw, sh) de `src` vira uma imagem dw x dh.
+fn reduz_area(src: &Img, sx: i32, sy: i32, sw: i32, sh: i32, dw: i32, dh: i32) -> Vec<u32> {
+    let (fx, fy) = (sw as f32 / dw as f32, sh as f32 / dh as f32);
+    // passo 1: horizontal (sh linhas x dw colunas, 4 canais em f32)
+    let mut tmp = alloc::vec![0f32; (sh * dw * 4) as usize];
+    for y in 0..sh {
+        let lin = ((sy + y) * src.w + sx) as usize;
+        for x in 0..dw {
+            let (a, b) = (x as f32 * fx, (x + 1) as f32 * fx);
+            let mut acc = [0f32; 4];
+            let mut i = a as i32;
+            while (i as f32) < b && i < sw {
+                let cob = ((i + 1) as f32).min(b) - (i as f32).max(a);
+                let p = src.px[lin + i as usize];
+                for (c, v) in acc.iter_mut().enumerate() {
+                    *v += ((p >> (24 - 8 * c)) & 255) as f32 * cob;
+                }
+                i += 1;
+            }
+            let o = ((y * dw + x) * 4) as usize;
+            for c in 0..4 {
+                tmp[o + c] = acc[c] / fx;
+            }
+        }
+    }
+    // passo 2: vertical
+    let mut out = alloc::vec![0u32; (dw * dh) as usize];
+    for y in 0..dh {
+        let (a, b) = (y as f32 * fy, (y + 1) as f32 * fy);
+        for x in 0..dw {
+            let mut acc = [0f32; 4];
+            let mut i = a as i32;
+            while (i as f32) < b && i < sh {
+                let cob = ((i + 1) as f32).min(b) - (i as f32).max(a);
+                let o = ((i * dw + x) * 4) as usize;
+                for c in 0..4 {
+                    acc[c] += tmp[o + c] * cob;
+                }
+                i += 1;
+            }
+            let v = |c: usize| ((acc[c] / fy + 0.5) as u32).min(255);
+            out[(y * dw + x) as usize] = (v(0) << 24) | (v(1) << 16) | (v(2) << 8) | v(3);
+        }
+    }
+    out
 }
 
 fn le16(o: usize) -> u16 {
@@ -2926,11 +3001,42 @@ impl Atlas {
             }
         }
         let n = ent.len();
-        Atlas { ent, img: (0..n).map(|_| None).collect() }
+        Atlas { ent, img: (0..n).map(|_| None).collect(), derivados: Vec::new() }
     }
-    /// Decodifica (se ainda não) e devolve o índice da imagem.
+    /// Decodifica (se ainda não) e devolve o índice da imagem. Os corpos e botões do tamanho g (240) não vão no
+    /// pacote: saem do tamanho x (288) reduzido por área na primeira vez (fator 240/288).
     fn garante(&mut self, nome: &str) -> Option<usize> {
-        let k = self.ent.iter().position(|e| e.0 == nome)?;
+        if let Some(k) = self.derivados.iter().position(|(n, _)| n == nome) {
+            return Some(self.ent.len() + k);
+        }
+        let Some(k) = self.ent.iter().position(|e| e.0 == nome) else {
+            let base = nome.strip_suffix('g').filter(|b| b.starts_with("pedal") || *b == "botoes")?;
+            let mut nx = String::from(base);
+            nx.push('x');
+            let kx = self.garante(&nx)?;
+            let src = self.im(kx);
+            let botoes = base == "botoes";
+            // o atlas de botões é uma grade 8 x 8 de quadros: reduz quadro a quadro (lado inteiro)
+            let im = if botoes {
+                let lx = src.w / 8;
+                let lg = (lx as f32 * 240.0 / 288.0 + 0.5) as i32;
+                let mut px = alloc::vec![0u32; (lg * 8 * lg * 8) as usize];
+                for q in 0..64 {
+                    let qu = reduz_area(src, (q % 8) * lx, (q / 8) * lx, lx, lx, lg, lg);
+                    for y in 0..lg {
+                        let o = (((q / 8) * lg + y) * lg * 8 + (q % 8) * lg) as usize;
+                        px[o..o + lg as usize].copy_from_slice(&qu[(y * lg) as usize..((y + 1) * lg) as usize]);
+                    }
+                }
+                Img { w: lg * 8, h: lg * 8, ox: lg / 2, oy: lg / 2, px }
+            } else {
+                let (w, h) = ((src.w as f32 * 240.0 / 288.0 + 0.5) as i32, (src.h as f32 * 240.0 / 288.0 + 0.5) as i32);
+                let px = reduz_area(src, 0, 0, src.w, src.h, w, h);
+                Img { w, h, ox: (src.ox as f32 * 240.0 / 288.0 + 0.5) as i32, oy: (src.oy as f32 * 240.0 / 288.0 + 0.5) as i32, px }
+            };
+            self.derivados.push((String::from(nome), im));
+            return Some(self.ent.len() + self.derivados.len() - 1);
+        };
         if self.img[k].is_none() {
             let (_, w, h, ox, oy, off, len) = self.ent[k];
             let px = qoi(PAK.get(off..off + len)?, (w * h) as usize);
@@ -2939,11 +3045,14 @@ impl Atlas {
         Some(k)
     }
     fn im(&self, k: usize) -> &Img {
+        if k >= self.ent.len() {
+            return &self.derivados[k - self.ent.len()].1;
+        }
         self.img[k].as_ref().unwrap()
     }
     fn pega(&mut self, nome: &str) -> Option<&Img> {
         let k = self.garante(nome)?;
-        self.img[k].as_ref()
+        Some(self.im(k))
     }
 }
 
@@ -3030,7 +3139,7 @@ fn apaga(s: u32) -> u32 {
     let a = s >> 24;
     let (r, g, b) = ((s >> 16) & 255, (s >> 8) & 255, s & 255);
     let l = (r * 77 + g * 150 + b * 29) >> 8;
-    let f = |c: u32| ((c * 3 + l * 7) / 10) * 62 / 100;
+    let f = |c: u32| ((c + l * 9) / 10) * 62 / 100; // cinza dessaturado (10% da cor), mais escuro
     (a << 24) | (f(r) << 16) | (f(g) << 8) | f(b)
 }
 
@@ -3104,7 +3213,7 @@ fn cabo_curvo(g: &mut Gfx, at: &mut Atlas, tam: &str, p: [(f32, f32); 4]) {
     }
     let passos = ((comp / 1.4) as usize).max(2);
     for camada in 0..2 {
-        let nm = if camada == 0 { nome.as_str() } else if tam == "g" { "cabog" } else { "cabop" };
+        let nm = if camada == 0 { nome.as_str() } else if tam == "x" { "cabox" } else if tam == "g" { "cabog" } else { "cabop" };
         let (dx, dy) = if camada == 0 { (3, 5) } else { (0, 0) };
         if let Some(im) = at.pega(nm) {
             for k in 0..=passos {
@@ -3852,6 +3961,7 @@ fn main() {
         cache: Vec::new(),
         cache_p: Vec::new(),
         atlas: None,
+        palco: None,
         redesenha: false,
         desenhos: 0,
         us_desenho: 0,
