@@ -1493,82 +1493,293 @@ fn retorno_enviar(dir: &str) {
     retorno_enviar_lista(lista, pacote, rod, 60_000);
 }
 
-/// `update retorno [raiz]` (padrao /dados/testes): envia os resultados de um plano `testes` (que nao passa por `fecha_teste`).
-/// Percorre ate 2 niveis de pastas: arquivo na raiz = `nome`; em `<a>/` = `a-nome`; em `<a>/<b>/` = `a-b-nome`; e `<a>/<b>/<c>/resumo.txt` = `a-b-c-resumo.txt` (tudo em minusculas,
-/// <= 48 caracteres, .txt/.log). Pula `*.ant` (copia da rodada anterior). So texto filtrado como no `update real`; nunca atrapalha o teste.
-fn retorno_arvore(raiz: &str) {
-    let Some((pacote, rod)) = retorno_prepara(true) else { return };
+/// `update retorno [raiz]` (padrao /dados/testes): envia TUDO o que e texto sob `raiz`, sem depender do cartao. Os arquivos viram blocos de
+/// <= 60 KiB (`b0001.txt`, ...): cada bloco comeca com `#b <seq>` e traz entradas `@@ <caminho> <deslocamento> <tamanho> <sha16>\n<bytes>\n`
+/// (o texto ja filtrado; arquivo grande vira varias partes em quebras de linha). Um `fim.txt` fecha com as contagens. O PC remonta a arvore
+/// (`scripts\cf-log.ps1`) e confere o SHA-256 de cada arquivo. Pula `*.ant`, binarios, nomes fora do padrao e o que ja foi enviado
+/// (/dados/update/retorno-ja.txt: `caminho sha16`, gravado so quando a rodada termina inteira). Nunca atrapalha o teste.
+const RET_BLOCO: usize = 60 * 1024;
+const RET_PARTE: usize = 56 * 1024;
+const RET_ARQ_MAX: usize = 256 * 1024;
+static mut BLOCO: [u8; RET_BLOCO] = [0; RET_BLOCO];
+static mut JA: [u8; 512 * 1024] = [0; 512 * 1024];
+static mut NIV: [[u8; 12288]; 6] = [[0; 12288]; 6];
+
+struct Ret {
+    net: Net,
+    s: Server,
+    chave: [u8; 80],
+    chave_n: usize,
+    pacote: u32,
+    rod: u64,
+    t0: u64,
+    limite: u64,
+    n: usize,
+    seq: u32,
+    arqs: u32,
+    partes: u32,
+    ja: u32,
+    pulados: u32,
+    bytes: u64,
+    ja_n: usize,
+    novo_ini: usize,
+    erro: Option<&'static str>,
+}
+
+/// PUT assinado de um arquivo de texto ao Worker; devolve Ok(()) so com HTTP 200.
+fn retorno_put(net: &mut Net, s: &Server, chave: &[u8], pacote: u32, rod: u64, nome: &str, corpo: &[u8]) -> Res<()> {
+    let id = path(format_args!("{pacote:04}/{rod}/{nome}"));
+    let mut hs = [0u8; 64];
+    let shah = updcore::hex_encode(&updcore::sha256(corpo), &mut hs);
+    let msg = path(format_args!("{}\n{}", id.as_str(), shah));
+    let mut sg = [0u8; 64];
+    let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
+    let rel = path(format_args!("r/{}", id.as_str()));
+    // Os cabecalhos de resposta da Cloudflare passam de 256 B: buffer pequeno faz o laco de leitura esperar 15 s (visto no #0253).
+    let mut resp = [0u8; 2048];
+    let t_put = ulib::uptime_ms();
+    let res = http_req(net, s, "PUT", rel.as_str(), sig, corpo, &mut resp);
+    match &res {
+        Ok((st, _)) => prog(format_args!("retorno: PUT {nome} ({} bytes) -> HTTP {st} em {} ms", corpo.len(), ulib::uptime_ms() - t_put)),
+        Err(e) => prog(format_args!("retorno: PUT {nome} FALHOU apos {} ms: {e}", ulib::uptime_ms() - t_put)),
+    }
+    let (st, _) = res?;
+    match st {
+        200 => Ok(()),
+        401 => Err("retorno: assinatura recusada (HTTP 401)"),
+        429 => Err("retorno: limite diario do Worker (HTTP 429)"),
+        413 => Err("retorno: o Worker recusou por tamanho (HTTP 413)"),
+        _ => Err("retorno: o Worker recusou o arquivo"),
+    }
+}
+
+impl Ret {
     #[allow(static_mut_refs)]
-    let lista_s = unsafe { &mut LISTA_RET };
-    lista_s.clear();
-    let mut lista = lista_s;
-    let _ = 0;
-    let (mut ign, mut cheio) = (0u32, false);
-    let mut add = |caminho: &str, prefixo: &str, nome: &str, lista: &mut Text<32000>| {
-        let mut n = Text::<96>::new();
-        for c in prefixo.chars().chain(nome.chars()) {
-            let mut b = [0u8; 4];
-            n.push_str(c.to_ascii_lowercase().encode_utf8(&mut b));
+    fn bloco() -> &'static mut [u8; RET_BLOCO] {
+        unsafe { &mut BLOCO }
+    }
+    fn put(&mut self, nome: &str, corpo: &[u8]) -> Res<()> {
+        if ulib::uptime_ms() - self.t0 > self.limite {
+            return Err("retorno: tempo total esgotado (o teste nao depende disso)");
         }
-        if !updcore::retorno_nome_ok(n.as_str()) {
-            ign += 1;
-            return;
+        let chave = self.chave;
+        retorno_put(&mut self.net, &self.s, &chave[..self.chave_n], self.pacote, self.rod, nome, corpo)
+    }
+    fn abre_bloco(&mut self) {
+        let mut w = updcore::BufW::new(&mut Ret::bloco()[..]);
+        let _ = write!(w, "#b {:04}\n", self.seq);
+        self.n = w.n;
+    }
+    fn fecha_bloco(&mut self) -> Res<()> {
+        if self.n <= 12 {
+            return Ok(());
         }
-        let linha = path(format_args!("{caminho}\t{}\n", n.as_str()));
-        if lista.as_str().len() + linha.as_str().len() > 31990 {
-            cheio = true;
-            return;
+        let nome = path(format_args!("b{:04}.txt", self.seq));
+        let n = self.n;
+        let b = Ret::bloco();
+        let r = {
+            let corpo: &[u8] = &b[..n];
+            let chave = self.chave;
+            if ulib::uptime_ms() - self.t0 > self.limite {
+                Err("retorno: tempo total esgotado (o teste nao depende disso)")
+            } else {
+                retorno_put(&mut self.net, &self.s, &chave[..self.chave_n], self.pacote, self.rod, nome.as_str(), corpo)
+            }
+        };
+        r?;
+        self.bytes += n as u64;
+        self.seq += 1;
+        self.abre_bloco();
+        Ok(())
+    }
+    /// Acrescenta uma entrada ao bloco corrente (fecha o bloco se nao couber).
+    fn entrada(&mut self, hdr: &str, corpo: &[u8]) -> Res<()> {
+        let tot = hdr.len() + corpo.len() + 1;
+        if self.n + tot > RET_BLOCO {
+            self.fecha_bloco()?;
         }
-        lista.push_str(linha.as_str());
-    };
-    let mut lb1 = [0u8; 2400];
-    let Some(t1) = ulib::fs::list(raiz, &mut lb1) else {
-        eco!("[retorno] nao consegui listar {raiz}");
+        let b = Ret::bloco();
+        b[self.n..self.n + hdr.len()].copy_from_slice(hdr.as_bytes());
+        self.n += hdr.len();
+        b[self.n..self.n + corpo.len()].copy_from_slice(corpo);
+        self.n += corpo.len();
+        b[self.n] = b'\n';
+        self.n += 1;
+        Ok(())
+    }
+    #[allow(static_mut_refs)]
+    fn ja_tem(&self, caminho: &str, sha16: &str) -> bool {
+        let ja = unsafe { &JA[..self.novo_ini] };
+        let t = core::str::from_utf8(ja).unwrap_or("");
+        t.lines().any(|l| l.strip_prefix(caminho).and_then(|r| r.strip_prefix(' ')) == Some(sha16))
+    }
+    #[allow(static_mut_refs)]
+    fn marca(&mut self, caminho: &str, sha16: &str) {
+        let ja = unsafe { &mut JA };
+        let linha = path(format_args!("{caminho} {sha16}\n"));
+        let b = linha.as_str().as_bytes();
+        if self.ja_n + b.len() <= ja.len() {
+            ja[self.ja_n..self.ja_n + b.len()].copy_from_slice(b);
+            self.ja_n += b.len();
+        }
+    }
+}
+
+fn ret_nome_ok(nome: &str) -> bool {
+    let b = nome.as_bytes();
+    !b.is_empty()
+        && b.len() <= 80
+        && !nome.starts_with('.')
+        && b.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'.' | b'-' | b'+'))
+        && [".txt", ".log", ".csv", ".tsv", ".json", ".md", ".sh", ".toml"].iter().any(|e| nome.ends_with(e))
+        && ![".nbn", ".wav", ".key", ".bin", ".img", ".nbi"].iter().any(|x| nome.ends_with(x))
+}
+
+/// Le, filtra e empacota um arquivo; so texto UTF-8 sem bytes de controle (alem de \t \n \r).
+#[allow(static_mut_refs)]
+fn ret_arquivo(r: &mut Ret, caminho: &str) {
+    let lote = unsafe { &mut LOTE };
+    let (ent, sai) = lote.split_at_mut(RET_ARQ_MAX);
+    let sai = &mut sai[..RET_ARQ_MAX];
+    let Some((tam, false)) = ulib::fs::stat(caminho) else { return };
+    if tam == 0 {
+        return;
+    }
+    if tam as usize > RET_ARQ_MAX {
+        r.pulados += 1;
+        prog(format_args!("retorno: {caminho} grande demais ({tam} bytes): nao enviado"));
+        return;
+    }
+    let Some(n) = ulib::read_file(caminho, &mut ent[..RET_ARQ_MAX]) else { return };
+    if ent[..n].iter().any(|&c| c < 9 || (c > 13 && c < 32)) {
+        r.pulados += 1;
+        return;
+    }
+    let Ok(texto) = core::str::from_utf8(&ent[..n]) else {
+        r.pulados += 1;
         return;
     };
-    for l1 in t1.lines() {
-        let n1 = l1.split('\t').next().unwrap_or("");
-        match n1.strip_suffix('/') {
-            None => add(path(format_args!("{raiz}/{n1}")).as_str(), "", n1, &mut lista),
-            Some(d1) if d1.ends_with(".ant") || d1.starts_with('.') => {}
-            Some(d1) => {
-                let p1 = path(format_args!("{raiz}/{d1}"));
-                let mut lb2 = [0u8; 1500];
-                let Some(t2) = ulib::fs::list(p1.as_str(), &mut lb2) else { continue };
-                for l2 in t2.lines() {
-                    let n2 = l2.split('\t').next().unwrap_or("");
-                    match n2.strip_suffix('/') {
-                        None => add(path(format_args!("{}/{n2}", p1.as_str())).as_str(), path(format_args!("{d1}-")).as_str(), n2, &mut lista),
-                        Some(d2) if d2.ends_with(".ant") || d2.starts_with('.') => {}
-                        Some(d2) => {
-                            let p2 = path(format_args!("{}/{d2}", p1.as_str()));
-                            let mut lb3 = [0u8; 1200];
-                            let Some(t3) = ulib::fs::list(p2.as_str(), &mut lb3) else { continue };
-                            for l3 in t3.lines() {
-                                let n3 = l3.split('\t').next().unwrap_or("");
-                                match n3.strip_suffix('/') {
-                                    None => add(path(format_args!("{}/{n3}", p2.as_str())).as_str(), path(format_args!("{d1}-{d2}-")).as_str(), n3, &mut lista),
-                                    // um nivel a mais so para o resumo de cada celula (ex.: m19/boot_a/p48p1/resumo.txt)
-                                    Some(d3) if !d3.ends_with(".ant") && !d3.starts_with('.') => {
-                                        let r = path(format_args!("{}/{d3}/resumo.txt", p2.as_str()));
-                                        if ulib::fs::stat(r.as_str()).is_some() {
-                                            add(r.as_str(), path(format_args!("{d1}-{d2}-{d3}-")).as_str(), "resumo.txt", &mut lista);
-                                        }
-                                    }
-                                    Some(_) => {}
-                                }
-                            }
-                        }
-                    }
+    let mut w = updcore::BufW::new(&mut sai[..]);
+    updcore::filtrar_retorno(texto, &mut w);
+    let tamf = w.n;
+    if tamf == 0 {
+        return;
+    }
+    let mut hs = [0u8; 64];
+    let sha = updcore::hex_encode(&updcore::sha256(&sai[..tamf]), &mut hs);
+    let sha16 = &sha[..16];
+    if r.ja_tem(caminho, sha16) {
+        r.ja += 1;
+        return;
+    }
+    let mut off = 0usize;
+    while off < tamf {
+        let mut fim = (off + RET_PARTE).min(tamf);
+        if fim < tamf {
+            // corta em quebra de linha; sem quebra, em fronteira de caractere
+            if let Some(p) = sai[off..fim].iter().rposition(|&c| c == b'\n') {
+                fim = off + p + 1;
+            } else {
+                while fim > off && (sai[fim] & 0xC0) == 0x80 {
+                    fim -= 1;
                 }
             }
         }
+        let hdr = path(format_args!("@@ {caminho} {off} {} {sha16}\n", fim - off));
+        if let Err(e) = r.entrada(hdr.as_str(), &sai[off..fim]) {
+            r.erro = Some(e);
+            return;
+        }
+        r.partes += 1;
+        off = fim;
     }
-    lista.push_str("/dados/update/progresso-acum.txt\tprogresso-acum.txt\n");
-    if ign > 0 || cheio {
-        eco!("[retorno] {ign} arquivo(s) fora do padrao de nome pulados{}", if cheio { "; lista cheia, o resto nao entrou" } else { "" });
+    r.arqs += 1;
+    r.marca(caminho, sha16);
+}
+
+#[allow(static_mut_refs)]
+fn ret_anda(r: &mut Ret, dir: &str, nivel: usize) {
+    if nivel >= 6 || r.erro.is_some() {
+        return;
     }
-    retorno_enviar_lista(lista, pacote, rod, 300_000);
+    let buf = unsafe { &mut NIV[nivel] };
+    let Some(t) = ulib::fs::list(dir, buf) else { return };
+    for l in t.lines() {
+        if r.erro.is_some() {
+            return;
+        }
+        let nome = l.split('\t').next().unwrap_or("");
+        match nome.strip_suffix('/') {
+            Some(d) if d.ends_with(".ant") || d.starts_with('.') || d.is_empty() || d.contains(' ') => {}
+            Some(d) => ret_anda(r, path(format_args!("{dir}/{d}")).as_str(), nivel + 1),
+            None => {
+                if nome.is_empty() || !ret_nome_ok(nome) {
+                    if !nome.is_empty() {
+                        r.pulados += 1;
+                    }
+                    continue;
+                }
+                ret_arquivo(r, path(format_args!("{dir}/{nome}")).as_str());
+            }
+        }
+    }
+}
+
+#[allow(static_mut_refs)]
+fn retorno_arvore(raiz: &str) {
+    let Some((pacote, rod)) = retorno_prepara(true) else { return };
+    let url = cfg_valor("retorno_url");
+    let mut kb = [0u8; 80];
+    let kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);
+    let mut chave = [0u8; 80];
+    let chave_n = core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().len().min(80);
+    chave[..chave_n].copy_from_slice(core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes()[..chave_n].as_ref());
+    let net = match Net::open() {
+        Ok(n) => n,
+        Err(e) => {
+            eco!("[retorno] nao enviado: {e} (o teste nao depende disso)");
+            return;
+        }
+    };
+    let mut net = net;
+    let s = match connect(&mut net, url.as_str()) {
+        Ok(s) => s,
+        Err(e) => {
+            eco!("[retorno] nao enviado: {e} (o teste nao depende disso)");
+            return;
+        }
+    };
+    let ja_buf = unsafe { &mut JA };
+    let ja_n = ulib::read_file("/dados/update/retorno-ja.txt", &mut ja_buf[..]).unwrap_or(0);
+    let mut r = Ret { net, s, chave, chave_n, pacote, rod, t0: ulib::uptime_ms(), limite: 900_000, n: 0, seq: 1, arqs: 0, partes: 0, ja: 0, pulados: 0, bytes: 0, ja_n, novo_ini: ja_n, erro: None };
+    r.abre_bloco();
+    // resumos soltos primeiro (2 PUTs): uma olhada rapida no PC sem remontar a arvore
+    for (cam, nome) in [("/dados/testes/resumo.txt", "resumo.txt"), (PROG_ACUM, "progresso-acum.txt")] {
+        let (ent, sai) = unsafe { &mut LOTE }.split_at_mut(RET_ARQ_MAX);
+        if let Some(n) = ulib::read_file(cam, &mut ent[..16384]) {
+            let mut w = updcore::BufW::new(&mut sai[..16384]);
+            updcore::filtrar_retorno(core::str::from_utf8(&ent[..n]).unwrap_or(""), &mut w);
+            let tam = w.n;
+            let _ = r.put(nome, &sai[..tam]);
+        }
+    }
+    ret_anda(&mut r, raiz, 0);
+    if r.erro.is_none() {
+        r.erro = r.fecha_bloco().err();
+    }
+    if r.erro.is_none() {
+        let fim = path(format_args!("blocos {}\narquivos {}\npartes {}\nja_enviados {}\npulados {}\nbytes {}\n", r.seq - 1, r.arqs, r.partes, r.ja, r.pulados, r.bytes));
+        r.erro = r.put("fim.txt", fim.as_str().as_bytes()).err();
+    }
+    match r.erro {
+        None => {
+            ulib::fs::mkdir("/dados/update");
+            let ja = unsafe { &JA };
+            ulib::fs::write("/dados/update/retorno-ja.txt", &ja[..r.ja_n]);
+            eco!("[retorno] {} arquivo(s) em {} bloco(s) enviados (pacote #{pacote:04}, rodada {rod}); {} ja enviados antes; {} pulados", r.arqs, r.seq - 1, r.ja, r.pulados);
+        }
+        Some(e) => eco!("[retorno] nao concluido: {e} ({} arquivo(s) empacotados; o teste nao depende disso)", r.arqs),
+    }
 }
 
 /// Confere a configuracao do retorno e devolve (pacote, rodada); `None` (com aviso) se desligado ou sem url/chave/placa.

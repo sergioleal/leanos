@@ -367,7 +367,7 @@ fn arquiva_anteriores() {
 }
 
 /// Fim do plano: `update retorno /dados/testes` manda os resultados (texto filtrado) ao Worker de retorno, quando o /update.cfg liga
-/// `retorno=on` e ha /retorno.key e rede. Nunca atrapalha o plano: sem /bin/update ou com erro/demora (corta em 400 s) so registra no log.
+/// `retorno=on` e ha /retorno.key e rede. Nunca atrapalha o plano: sem /bin/update ou com erro/demora (corta em 1000 s) so registra no log.
 fn envia_retorno() {
     if fs::stat("/bin/update").is_none() {
         log("retorno: sem /bin/update: nada enviado");
@@ -377,7 +377,7 @@ fn envia_retorno() {
         log("retorno: nao iniciou /bin/update");
         return;
     };
-    let fim = ulib::uptime_ms() + 400_000;
+    let fim = ulib::uptime_ms() + 1_000_000;
     let rc = loop {
         if let Some(c) = ulib::util::try_wait(pid) {
             break c;
