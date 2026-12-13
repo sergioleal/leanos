@@ -56,7 +56,8 @@ PAG2 = [
 PAG4 = [
     ("card", "menos", "Tirar", "board", "tira"),
     ("", "refaz", "Refazer", "", "neutro"),
-    None, None,
+    ("midi", "", "MIDI", "aprender", "board"),
+    None,
     None,  # vista
     ("card", "esq", "Board", "anterior", "board"),
     None,
@@ -111,6 +112,16 @@ def pictograma(d, base, sim, cx, cy, cor):
     elif base == "caixas":
         for k in range(3):
             d.rectangle([cx - 22 + k * 16, cy - 7, cx - 10 + k * 16, cy + 7], fill=claro, outline=BRANCO)
+    elif base == "midi":
+        # conector DIN de 5 pinos
+        d.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], fill=claro, outline=BRANCO, width=2)
+        for ang in (180, 225, 270, 315, 360):
+            import math
+            r = 12
+            x = cx + r * math.cos(math.radians(ang))
+            y = cy + r * math.sin(math.radians(ang)) * -1 + 4
+            d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=ESC)
+        d.rectangle([cx - 4, cy + 13, cx + 4, cy + 18], fill=ESC)
     elif base == "pag":
         d.rectangle([cx - 20, cy - 8, cx + 8, cy + 18], fill=claro)
         d.rectangle([cx - 8, cy - 18, cx + 20, cy + 8], fill=BRANCO)

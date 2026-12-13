@@ -24,7 +24,7 @@ use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
 use core::fmt::Write;
-use rigpkg::{Board, EqBand, EqKind, Gate, Package, PluginStage, Severity, Stage, TaxaDsp, KNOWN};
+use rigpkg::{Board, EqBand, EqKind, Gate, MidiAction, MidiMap, MidiTrigger, Package, PluginStage, Severity, Stage, TaxaDsp, KNOWN};
 use ulib::app::{self, App};
 use ulib::gfx::{Gfx, TRANSPARENT};
 use ulib::text::Text;
@@ -203,6 +203,10 @@ enum Modo {
     Escolhe, // lista de plugins para acrescentar
     Texto(u8), // 1 = nome do board, 2 = nome do pacote
     Cmd,       // linha de comando estilo vi (:w :q ...)
+    MidiLista,    // linhas `midi` do rig.txt (editar, apagar, nova)
+    MidiAcao,     // escolher a ação de um mapeamento MIDI
+    MidiEspera,   // APRENDER: aguardando a 1ª mensagem MIDI (10 s)
+    MidiConfirma, // mostra o que chegou; Enter grava a linha
 }
 
 /// Pictograma de uma tecla: forma base + símbolo (o mesmo desenho dos ícones do D6, scripts/make-cadeia-icons.py).
@@ -299,7 +303,7 @@ const PAG2: [Tecla; 15] = [
 const PAG4: [Tecla; 15] = [
     t("Tirar", "board", Base::Cartao, Sym::Menos, TIRA),
     t("Refazer", "", Base::Nada, Sym::Refaz, NEUTRO),
-    VAZIA,
+    t("MIDI", "aprender", Base::Controle, Sym::Nada, BOARD),
     VAZIA,
     VAZIA, // vista
     t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
@@ -384,9 +388,10 @@ const ICONS_P2: [(usize, &[u8]); 13] = [
     (12, ulib::icon!("cadeia/q12")),
     (13, ulib::icon!("cadeia/q13")),
 ];
-const ICONS_P4: [(usize, &[u8]); 8] = [
+const ICONS_P4: [(usize, &[u8]); 9] = [
     (0, ulib::icon!("cadeia/r0")),
     (1, ulib::icon!("cadeia/r1")),
+    (2, ulib::icon!("cadeia/r2")),
     (5, ulib::icon!("cadeia/r5")),
     (7, ulib::icon!("cadeia/r7")),
     (9, ulib::icon!("cadeia/r9")),
@@ -451,6 +456,14 @@ struct Cadeia {
     icons3: Vec<(usize, &'static [u8])>,
     vista: u8,             // 1 = caixas, 2 = pedaleira, 3 = pedaleira realista
     ajuda: bool,           // tabela de atalhos do teclado aberta (? ou :ajuda)
+    modo_ant: Modo,        // para onde a linha ':' volta (o :midi-teste funciona durante o APRENDER)
+    midi_ult: Option<(u8, u8, u8)>, // última mensagem MIDI recebida (status, dado1, dado2)
+    midi_sel: usize,       // item na lista de mapeamentos
+    midi_acao: usize,      // item na lista de ações
+    midi_edita: Option<usize>, // mapeamento em edição (None = novo)
+    midi_desde: u64,       // início da espera do APRENDER (ms)
+    midi_seg: u64,         // último segundo mostrado na contagem
+    midi_cap: Option<(MidiTrigger, u8)>, // o que o APRENDER pegou (gatilho, valor)
     cache: Vec<Sprite>,    // pedais já desenhados (vista 2, simples)
     cache_p: Vec<(u64, Img)>, // pedais já compostos (vista 2, sprites)
     atlas: Option<Atlas>,  // sprites da pedaleira (decodificados na 1a vez)
@@ -577,6 +590,34 @@ impl Cadeia {
     /// A linha de comando estilo vi (`:w`, `:q`, `:q!`, `:wq`, `:x`, `:e`, `:e!`, `:u`, `:red`).
     fn comando(&mut self) {
         let c = self.buf.as_str().trim().to_string();
+        if c == "midi" {
+            self.abre_midi();
+            return;
+        }
+        if c == "aprender" {
+            self.abre_midi();
+            self.midi_sel = self.base.midi.len();
+            self.midi_edita = None;
+            self.midi_acao = 0;
+            self.modo = Modo::MidiAcao;
+            return;
+        }
+        if let Some(r) = c.strip_prefix("midi-teste") {
+            // simula uma mensagem MIDI pelo mesmo caminho do driver: cc N V | note N V | pc N
+            let a: Vec<&str> = r.split_whitespace().collect();
+            let num = |i: usize| a.get(i).and_then(|t| t.parse::<u8>().ok()).filter(|v| *v < 128);
+            let ev = match (a.first().copied(), num(1), num(2)) {
+                (Some("cc"), Some(n), Some(v)) => Some((0xB0, n, v)),
+                (Some("note"), Some(n), v) => Some((0x90, n, v.unwrap_or(100).max(1))),
+                (Some("pc"), Some(n), _) => Some((0xC0, n, 0)),
+                _ => None,
+            };
+            match ev {
+                Some((st, d1, d2)) => self.recebe_midi(st, d1, d2),
+                None => self.avisa("Use :midi-teste cc N V, :midi-teste note N V ou :midi-teste pc N (0 a 127)"),
+            }
+            return;
+        }
         if c == "ajuda" || c == "help" {
             self.ajuda = true;
             return;
@@ -696,6 +737,20 @@ impl Cadeia {
                 l[10] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
                 l[7] = t("Escolher", "", Base::Nada, Sym::Visto, NEUTRO);
                 l[8] = t("Escolher", "", Base::Nada, Sym::Dir, NEUTRO);
+                l[12] = t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM);
+                l[13] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[14] = PAG1[14];
+                l
+            }
+            Modo::MidiLista | Modo::MidiAcao | Modo::MidiEspera | Modo::MidiConfirma => {
+                let mut l = [VAZIA; 15];
+                l[0] = t("Aprender", "", Base::Controle, Sym::Nada, BOARD);
+                l[2] = t("Item", "acima", Base::Nada, Sym::Cima, PARAM);
+                l[5] = t("Apagar", "", Base::Nada, Sym::Menos, TIRA);
+                l[6] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[10] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[7] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[8] = t("OK", "", Base::Nada, Sym::Dir, NEUTRO);
                 l[12] = t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM);
                 l[13] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
                 l[14] = PAG1[14];
@@ -1180,6 +1235,345 @@ impl Cadeia {
         }
         if ncad > 1 {
             g.text(sai_x - 30, jy0 + 22, 1, "soma / K", DIM, TRANSPARENT);
+        }
+    }
+    // ---- MIDI (modo OFFLINE: só edita as linhas `midi` do rig.txt; o rig parado, a fila MIDI é só deste app)
+    fn abre_midi(&mut self) {
+        self.midi_sel = self.midi_sel.min(self.base.midi.len());
+        self.modo = Modo::MidiLista;
+    }
+    /// Ações possíveis para um mapeamento novo: as do rig.txt, e o parâmetro selecionado na tela (se houver).
+    fn acoes_midi(&self) -> Vec<(String, MidiAction)> {
+        let mut v = Vec::new();
+        v.push(("board seguinte".to_string(), MidiAction::Next));
+        v.push(("board anterior".to_string(), MidiAction::Prev));
+        v.push(("mudo (liga/desliga)".to_string(), MidiAction::Mute));
+        v.push((format!("ir para o board {} ({})", self.b + 1, self.boards[self.b].name), MidiAction::Board(self.b as u16 + 1)));
+        v.push(("volume de saida, -60 a 6 dB (so CC)".to_string(), MidiAction::Volume { min_db: -60.0, max_db: 6.0 }));
+        v.push(("ganho de entrada, -24 a 24 dB (so CC)".to_string(), MidiAction::InGain { min_db: -24.0, max_db: 24.0 }));
+        let n = self.items_len();
+        if self.cur >= 2 && self.cur < n + 2 {
+            if let Item::St(Stage::Plugin(pl), _) = &self.boards[self.b].items[self.cur - 2] {
+                if let Some(k) = rigpkg::known(&pl.id) {
+                    if let Some((nome, lo, hi, _)) = self.row.checked_sub(k.assets.len()).and_then(|r| k.params.get(r)) {
+                        // instância: conta as do mesmo plugin LIGADAS antes desta no board (as desligadas não vão ao rig.txt)
+                        let nth = 1 + self.boards[self.b].items[..self.cur - 2]
+                            .iter()
+                            .filter(|it| matches!(it, Item::St(Stage::Plugin(q), false) if q.id == pl.id))
+                            .count() as u8;
+                        v.push((
+                            format!("parametro {} de {}{} (so CC)", nome, pl.id, if nth > 1 { format!(":{nth}") } else { String::new() }),
+                            MidiAction::Param { plugin: pl.id.clone(), nth, name: (*nome).to_string(), min: *lo, max: *hi },
+                        ));
+                    }
+                }
+            }
+        }
+        v
+    }
+    fn gatilho_txt(t: &MidiTrigger) -> String {
+        match t {
+            MidiTrigger::Cc(n) => format!("cc {n}"),
+            MidiTrigger::Note(n) => format!("note {n}"),
+            MidiTrigger::Program => "pc".to_string(),
+        }
+    }
+    /// A linha exatamente como vai ao rig.txt.
+    fn linha_midi(m: &MidiMap) -> String {
+        let act = match &m.action {
+            MidiAction::Next => "next".to_string(),
+            MidiAction::Prev => "prev".to_string(),
+            MidiAction::Mute => "mute".to_string(),
+            MidiAction::Board(0) => "board".to_string(),
+            MidiAction::Board(n) => format!("board {n}"),
+            MidiAction::Volume { min_db, max_db } => format!("volume {} {}", fnum(*min_db), fnum(*max_db)),
+            MidiAction::InGain { min_db, max_db } => format!("in_gain {} {}", fnum(*min_db), fnum(*max_db)),
+            MidiAction::Param { plugin, nth, name, min, max } => {
+                let id = if *nth == 1 { plugin.clone() } else { format!("{plugin}:{nth}") };
+                format!("param {id} {name} {} {}", fnum(*min), fnum(*max))
+            }
+        };
+        format!("midi {} {}", Self::gatilho_txt(&m.trigger), act)
+    }
+    fn so_cc(a: &MidiAction) -> bool {
+        matches!(a, MidiAction::Volume { .. } | MidiAction::InGain { .. } | MidiAction::Param { .. })
+    }
+    /// Começa o APRENDER: espera a 1ª mensagem MIDI por 10 s.
+    fn aprende(&mut self) {
+        self.midi_cap = None;
+        self.midi_desde = ulib::uptime_ms();
+        self.midi_seg = 10;
+        self.modo = Modo::MidiEspera;
+    }
+    /// Uma mensagem MIDI (do driver ou do :midi-teste): atualiza a faixa "último MIDI" e, no APRENDER, captura.
+    fn recebe_midi(&mut self, st: u8, d1: u8, d2: u8) {
+        self.redesenha = true;
+        self.midi_ult = Some((st, d1, d2));
+        if self.modo != Modo::MidiEspera {
+            return;
+        }
+        let cap = match st & 0xF0 {
+            0xB0 => Some((MidiTrigger::Cc(d1), d2)),
+            0x90 if d2 > 0 => Some((MidiTrigger::Note(d1), d2)),
+            0xC0 => Some((MidiTrigger::Program, d1)),
+            _ => None, // note-off e o resto: continua esperando
+        };
+        if let Some(c) = cap {
+            self.midi_cap = Some(c);
+            self.modo = Modo::MidiConfirma;
+        }
+    }
+    /// A ação escolhida para o que o APRENDER pegou (PC só escolhe board: `midi pc board`).
+    fn acao_capturada(&self) -> Option<MidiAction> {
+        let (t, _) = self.midi_cap.as_ref()?;
+        if *t == MidiTrigger::Program {
+            return Some(MidiAction::Board(0));
+        }
+        match self.midi_edita {
+            Some(i) if self.midi_acao == usize::MAX => self.base.midi.get(i).map(|m| m.action.clone()),
+            _ => self.acoes_midi().get(self.midi_acao).map(|a| a.1.clone()),
+        }
+    }
+    /// Índice do mapeamento que já usa o gatilho (fora o que está em edição).
+    fn conflito_midi(&self, t: &MidiTrigger) -> Option<usize> {
+        self.base.midi.iter().enumerate().position(|(i, m)| m.trigger == *t && Some(i) != self.midi_edita)
+    }
+    /// Enter na confirmação: grava a linha (substituindo o conflito, se houver).
+    fn grava_midi(&mut self) {
+        let Some((t, _)) = self.midi_cap.clone() else { return };
+        let Some(a) = self.acao_capturada() else { return };
+        if t != MidiTrigger::Program && Self::so_cc(&a) && !matches!(t, MidiTrigger::Cc(_)) {
+            self.avisa("Volume, ganho e parametro so com CC (um botao/pedal continuo): mande um CC");
+            self.aprende();
+            return;
+        }
+        let conf = self.conflito_midi(&t);
+        let ed = self.midi_edita;
+        if ed.is_none() && conf.is_none() && self.base.midi.len() >= rigpkg::MAX_MIDI {
+            self.avisa("O rig.txt ja tem o maximo de mapeamentos MIDI");
+            self.modo = Modo::MidiLista;
+            return;
+        }
+        let m = MidiMap { trigger: t, action: a, line: 0 };
+        let linha = Self::linha_midi(&m);
+        self.aplica(|me| {
+            let mut alvo = ed;
+            if let Some(c) = conf {
+                me.base.midi[c] = m.clone();
+                if let Some(e) = alvo {
+                    me.base.midi.remove(e);
+                    alvo = None;
+                }
+                me.midi_sel = if ed.map_or(false, |e| e < c) { c - 1 } else { c };
+            }
+            if conf.is_none() {
+                match alvo {
+                    Some(e) => {
+                        me.base.midi[e] = m.clone();
+                        me.midi_sel = e;
+                    }
+                    None => {
+                        me.base.midi.push(m.clone());
+                        me.midi_sel = me.base.midi.len() - 1;
+                    }
+                }
+            }
+        });
+        self.revalida();
+        self.midi_edita = None;
+        self.modo = Modo::MidiLista;
+        self.avisa(&format!("{}{}", if conf.is_some() { "Substituido: " } else { "Gravado no rascunho: " }, linha));
+    }
+    /// Teclas dos diálogos MIDI (o teclado e o D6 chegam aqui).
+    fn tecla_midi(&mut self, c: u8) {
+        let nl = self.base.midi.len();
+        match self.modo {
+            Modo::MidiLista => match c {
+                0x1B | b'q' => self.modo = Modo::Normal,
+                KEY_UP => self.midi_sel = (self.midi_sel + nl) % (nl + 1),
+                KEY_DOWN => self.midi_sel = (self.midi_sel + 1) % (nl + 1),
+                b'\n' | b'\r' => {
+                    // Enter: na linha "nova", escolhe a ação e aprende; num mapeamento, troca a ação (mantém o gatilho)
+                    self.midi_edita = (self.midi_sel < nl).then_some(self.midi_sel);
+                    self.midi_acao = 0;
+                    self.modo = Modo::MidiAcao;
+                }
+                b'a' => {
+                    // aprender de novo o gatilho do mapeamento selecionado (mantém a ação)
+                    if self.midi_sel < nl {
+                        self.midi_edita = Some(self.midi_sel);
+                        self.midi_acao = usize::MAX;
+                        self.aprende();
+                    } else {
+                        self.midi_edita = None;
+                        self.midi_acao = 0;
+                        self.modo = Modo::MidiAcao;
+                    }
+                }
+                b'd' | KEY_DEL => {
+                    if self.midi_sel < nl {
+                        let i = self.midi_sel;
+                        let l = Self::linha_midi(&self.base.midi[i]);
+                        self.aplica(|me| {
+                            me.base.midi.remove(i);
+                        });
+                        self.revalida();
+                        self.midi_sel = self.midi_sel.min(self.base.midi.len());
+                        self.avisa(&format!("Apagado: {l}"));
+                    }
+                }
+                b'u' | 0x1A => self.desfaz(),
+                0x12 | 0x19 => self.refaz(),
+                _ => {}
+            },
+            Modo::MidiAcao => {
+                let q = self.acoes_midi().len();
+                match c {
+                    0x1B => self.modo = Modo::MidiLista,
+                    KEY_UP => self.midi_acao = (self.midi_acao + q - 1) % q,
+                    KEY_DOWN => self.midi_acao = (self.midi_acao + 1) % q,
+                    b'\n' | b'\r' | b'a' => match self.midi_edita {
+                        Some(i) if c != b'a' => {
+                            // troca só a ação: o gatilho continua o mesmo
+                            let t = self.base.midi[i].trigger.clone();
+                            self.midi_cap = Some((t, 0));
+                            self.grava_midi();
+                        }
+                        _ => self.aprende(),
+                    },
+                    _ => {}
+                }
+            }
+            Modo::MidiEspera => {
+                if c == 0x1B {
+                    self.modo = Modo::MidiLista;
+                    self.avisa("APRENDER cancelado");
+                }
+            }
+            Modo::MidiConfirma => match c {
+                0x1B => {
+                    self.modo = Modo::MidiLista;
+                    self.avisa("Nada gravado");
+                }
+                b'\n' | b'\r' => self.grava_midi(),
+                b'a' => self.aprende(),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    fn desc_midi(st: u8, d1: u8, d2: u8) -> String {
+        match st & 0xF0 {
+            0xB0 => format!("CC {d1} = {d2} (canal {})", (st & 15) + 1),
+            0x90 if d2 > 0 => format!("nota {d1} vel {d2} (canal {})", (st & 15) + 1),
+            0x80 | 0x90 => format!("nota {d1} solta (canal {})", (st & 15) + 1),
+            0xC0 => format!("PC {d1} (canal {})", (st & 15) + 1),
+            _ => format!("{st:02X} {d1} {d2}"),
+        }
+    }
+    /// Janela dos diálogos MIDI (lista, ação, APRENDER, confirmação).
+    fn desenha_midi(&self, g: &mut Gfx, w: i32, h: i32) {
+        let (pw, ph) = ((w - 80).min(1100), (h - 200).min(620));
+        let (px, py) = (w / 2 - pw / 2, 150);
+        g.fill_rect(px, py, pw, ph, 0x0D1424);
+        g.rect(px, py, pw, ph, ACC);
+        let tit = match self.modo {
+            Modo::MidiLista => "MIDI do rig.txt (Enter edita a acao, a aprende, d apaga, Esc fecha)",
+            Modo::MidiAcao => "Acao do mapeamento (Enter escolhe, Esc volta)",
+            Modo::MidiEspera => "APRENDER: mexa no controle MIDI (Esc cancela)",
+            _ => "APRENDER: chegou (Enter grava, a aprende de novo, Esc cancela)",
+        };
+        g.text(px + 16, py + 12, 2, tit, ACC, TRANSPARENT);
+        let lin = |g: &mut Gfx, i: i32, sel: bool, t: &str, cor: u32| {
+            let y = py + 50 + i * 26;
+            if sel {
+                g.fill_rect(px + 8, y - 3, pw - 16, 24, 0x23406B);
+            }
+            let mut tt = Text::<120>::new();
+            for ch in t.chars().take(((pw - 40) / 16) as usize) {
+                let _ = tt.write_char(ch);
+            }
+            g.text(px + 20, y, 2, tt.as_str(), cor, TRANSPARENT);
+        };
+        match self.modo {
+            Modo::MidiLista => {
+                let nl = self.base.midi.len();
+                let cab = ((ph - 70) / 26).max(1) as usize;
+                let ini = (self.midi_sel + 1).saturating_sub(cab);
+                for (k, i) in (ini..=nl).take(cab).enumerate() {
+                    let sel = i == self.midi_sel;
+                    if i < nl {
+                        let m = &self.base.midi[i];
+                        let erro = self.issues.iter().any(|(sv, _, t)| *sv == Severity::Error && t.starts_with("midi") && (m.line == 0 || t.contains(&Self::gatilho_txt(&m.trigger))));
+                        lin(g, k as i32, sel, &Self::linha_midi(m), if erro { ERC } else { TXT });
+                    } else {
+                        lin(g, k as i32, sel, "+ mapeamento novo (Enter ou a)", OKC);
+                    }
+                }
+            }
+            Modo::MidiAcao => {
+                for (i, (t, _)) in self.acoes_midi().iter().enumerate() {
+                    lin(g, i as i32, i == self.midi_acao, t, TXT);
+                }
+            }
+            Modo::MidiEspera => {
+                let falta = 10u64.saturating_sub((ulib::uptime_ms().saturating_sub(self.midi_desde)) / 1000);
+                let mut t = Text::<80>::new();
+                let _ = write!(t, "Aguardando MIDI... {falta} s");
+                g.text(px + 40, py + 120, 4, t.as_str(), 0xFFFFFF, TRANSPARENT);
+                let a = match self.midi_edita {
+                    Some(i) if self.midi_acao == usize::MAX => self.base.midi.get(i).map(|m| Self::linha_midi(m)).unwrap_or_default(),
+                    _ => self.acoes_midi().get(self.midi_acao).map(|a| a.0.clone()).unwrap_or_default(),
+                };
+                lin(g, 7, false, &format!("acao: {a}"), DIM);
+                lin(g, 9, false, "CC, nota ou PC (o 1o que chegar); nota solta e ignorada", DIM);
+            }
+            _ => {
+                if let Some((t, v)) = &self.midi_cap {
+                    // tipo, número e valor em dígitos grandes (como os displays da pedaleira)
+                    let (tipo, num) = match t {
+                        MidiTrigger::Cc(n) => ("CC", *n as i32),
+                        MidiTrigger::Note(n) => ("NOTA", *n as i32),
+                        MidiTrigger::Program => ("PC", *v as i32),
+                    };
+                    let vtxt = if *t == MidiTrigger::Program { String::from("-") } else { format!("{v}") };
+                    let caixas = [(tipo, String::from(tipo)), ("NUMERO", format!("{num}")), ("VALOR", vtxt)];
+                    for (k, (rot, val)) in caixas.iter().enumerate() {
+                        let x = px + 24 + k as i32 * 220;
+                        g.fill_rect(x, py + 56, 200, 96, 0x050505);
+                        g.rect(x, py + 56, 200, 96, 0x3A2A10);
+                        g.text(x + 8, py + 62, 1, if k == 0 { "TIPO" } else { rot }, 0xE08A30, TRANSPARENT);
+                        g.text(x + 12, py + 84, 5, val, 0xFFB030, TRANSPARENT);
+                    }
+                    match self.acao_capturada() {
+                        Some(a) => {
+                            let m = MidiMap { trigger: t.clone(), action: a.clone(), line: 0 };
+                            lin(g, 5, true, &Self::linha_midi(&m), 0xFFFFFF);
+                            if *t != MidiTrigger::Program && Self::so_cc(&a) && !matches!(t, MidiTrigger::Cc(_)) {
+                                lin(g, 7, false, "ERRO: essa acao so vale com CC; Enter volta a aprender", ERC);
+                            } else if let Some(c) = self.conflito_midi(t) {
+                                lin(g, 7, false, &format!("Ja existe: {}", Self::linha_midi(&self.base.midi[c])), WAC);
+                                lin(g, 8, false, "Enter SUBSTITUI a linha existente; Esc cancela", WAC);
+                            } else {
+                                lin(g, 7, false, "Enter grava esta linha no rascunho (:w grava o rig.txt)", OKC);
+                            }
+                            if *t == MidiTrigger::Program {
+                                lin(g, 8, false, "PC so escolhe o board pelo numero do programa (midi pc board)", DIM);
+                            }
+                        }
+                        None => lin(g, 5, false, "sem acao", ERC),
+                    }
+                }
+            }
+        }
+    }
+    /// Fecha a linha ':' voltando ao modo de onde ela foi aberta (no APRENDER, a contagem recomeça).
+    fn volta_do_cmd(&mut self) {
+        self.modo = self.modo_ant;
+        self.modo_ant = Modo::Normal;
+        if self.modo == Modo::MidiEspera {
+            self.midi_desde = ulib::uptime_ms();
+            self.midi_seg = 10;
         }
     }
     /// Liga/desliga o plugin selecionado (centro da cruz do D6 e a barra de espaço).
@@ -1799,7 +2193,18 @@ impl Cadeia {
                 let _ = cur.write_char(ch);
             }
             g.text(430, 22, 1, cur.as_str(), cor, TRANSPARENT);
-            g.text(430, 36, 1, "? ajuda do teclado", DIM, TRANSPARENT);
+            // OFFLINE: o app só edita o arquivo (o rig não roda enquanto ele está aberto); e a última mensagem MIDI
+            g.fill_rect(430, 34, 64, 12, 0x2A2E38);
+            g.text(434, 36, 1, "OFFLINE", 0xA0A6B4, TRANSPARENT);
+            let mut mi = Text::<80>::new();
+            match self.midi_ult {
+                Some((a, b, c)) => {
+                    let _ = write!(mi, "ultimo MIDI: {}", Self::desc_midi(a, b, c));
+                }
+                None => mi.push_str("ultimo MIDI: nenhum"),
+            }
+            g.text(504, 36, 1, mi.as_str(), DIM, TRANSPARENT);
+            g.text(504 + Gfx::text_width(mi.as_str(), 1) + 16, 36, 1, "| ? ajuda  m MIDI", DIM, TRANSPARENT);
         }
 
         // board atual
@@ -2036,8 +2441,21 @@ let pg = match self.pagina {
                 g.text(px + 20, y, 2, t.as_str(), TXT, TRANSPARENT);
             }
         }
+        if matches!(self.modo, Modo::MidiLista | Modo::MidiAcao | Modo::MidiEspera | Modo::MidiConfirma)
+            || (self.modo == Modo::Cmd && self.modo_ant != Modo::Normal)
+        {
+            let ant = self.modo;
+            if ant == Modo::Cmd {
+                // desenha a janela de onde a linha ':' foi aberta
+                self.modo = self.modo_ant;
+                self.desenha_midi(&mut g, w, h);
+                self.modo = ant;
+            } else {
+                self.desenha_midi(&mut g, w, h);
+            }
+        }
         if self.ajuda {
-            const AJ: [(&str, &str); 18] = [
+            const AJ: [(&str, &str); 19] = [
                 ("Setas cima / baixo", "parâmetro acima / abaixo"),
                 ("Setas esquerda / direita", "plugin anterior / seguinte"),
                 ("Espaço", "liga / desliga o plugin selecionado"),
@@ -2054,6 +2472,7 @@ let pg = match self.pagina {
                 ("u ou Ctrl+Z", "desfazer;  Ctrl+R ou Ctrl+Y refazer"),
                 (":w, ZZ ou Ctrl+S", "gravar;  :q e ZQ saem"),
                 ("v ou Tab", "vista: caixas, pedaleira, realista"),
+                ("m ou :midi", "mapeamentos MIDI; :aprender = novo"),
                 ("Enter e Esc", "OK / voltar ou cancelar;  p = página do D6"),
                 ("F1 a F12, Shift+F1 a F3", "as 15 teclas do D6 (tecla n = Fn)"),
             ];
@@ -2899,7 +3318,17 @@ impl App for Cadeia {
             return;
         }
         // cruz central: 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (posições 2, 6, 7, 8, 12)
-        let c = if self.modo == Modo::Escolhe {
+        let c = if matches!(self.modo, Modo::MidiLista | Modo::MidiAcao | Modo::MidiEspera | Modo::MidiConfirma) {
+            match pos {
+                0 => b'a',
+                2 => KEY_UP,
+                5 => b'd',
+                12 => KEY_DOWN,
+                6 | 10 => 0x1B,
+                7 | 8 | 13 => b'\n',
+                _ => return,
+            }
+        } else if self.modo == Modo::Escolhe {
             match pos {
                 2 => KEY_UP,
                 12 => KEY_DOWN,
@@ -2916,7 +3345,7 @@ impl App for Cadeia {
         } else {
             let tab: [u8; 14] = match self.pagina {
                 2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', 0x12, b'p', b'u', b'j', b's'],
-                4 => [b'x', 0x12, 0, 0, b'v', b',', 0, b'b', 0, b'.', b'p', b'u', 0, b's'],
+                4 => [b'x', 0x12, b'm', 0, b'v', b',', 0, b'b', 0, b'.', b'p', b'u', 0, b's'],
                 _ => [b'a', b'-', KEY_UP, b'+', b'v', b',', KEY_LEFT, 0, KEY_RIGHT, b'.', b'p', b'u', KEY_DOWN, b's'],
             };
             if pos >= 14 {
@@ -2985,14 +3414,14 @@ impl App for Cadeia {
             }
             Modo::Cmd => {
                 match c {
-                    0x1B => self.modo = Modo::Normal,
+                    0x1B => self.volta_do_cmd(),
                     b'\n' | b'\r' => {
-                        self.modo = Modo::Normal;
+                        self.volta_do_cmd();
                         self.comando();
                     }
                     0x08 | 0x7F => {
                         if !self.buf.pop() {
-                            self.modo = Modo::Normal;
+                            self.volta_do_cmd();
                         }
                     }
                     32..=126 if self.buf.len() < 30 => {
@@ -3000,6 +3429,16 @@ impl App for Cadeia {
                         self.buf.push_str((c as char).encode_utf8(&mut b));
                     }
                     _ => {}
+                }
+                return;
+            }
+            Modo::MidiLista | Modo::MidiAcao | Modo::MidiEspera | Modo::MidiConfirma => {
+                if c == b':' {
+                    self.modo_ant = self.modo;
+                    self.buf.clear();
+                    self.modo = Modo::Cmd;
+                } else {
+                    self.tecla_midi(c);
                 }
                 return;
             }
@@ -3026,8 +3465,10 @@ impl App for Cadeia {
         match c {
             b':' => {
                 self.buf.clear();
+                self.modo_ant = Modo::Normal;
                 self.modo = Modo::Cmd;
             }
+            b'm' => self.abre_midi(),
             b'u' | 0x1A => self.desfaz(),
             0x12 | 0x19 => self.refaz(),
             0x13 => self.salva(),
@@ -3090,7 +3531,24 @@ impl App for Cadeia {
         }
     }
     fn on_tick(&mut self) -> bool {
-        // sem timer, piscar nem redesenho periódico: só redesenha quando uma tecla mudou o estado
+        // sem timer, piscar nem redesenho periódico: só redesenha quando uma tecla ou uma mensagem MIDI mudou o estado
+        let mut ev = [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 16];
+        let n = ulib::midi_read(&mut ev);
+        for e in ev.iter().take(n) {
+            self.recebe_midi(e.status, e.data1, e.data2);
+        }
+        if self.modo == Modo::MidiEspera {
+            // a contagem é a única coisa que redesenha sozinha, 1 vez por segundo e só durante o APRENDER
+            let passou = ulib::uptime_ms().saturating_sub(self.midi_desde) / 1000;
+            if passou >= 10 {
+                self.modo = Modo::MidiLista;
+                self.avisa("Nenhuma mensagem MIDI em 10 s: nada aprendido");
+                self.redesenha = true;
+            } else if 10 - passou != self.midi_seg {
+                self.midi_seg = 10 - passou;
+                self.redesenha = true;
+            }
+        }
         if !self.redesenha {
             return false;
         }
@@ -3141,6 +3599,14 @@ fn main() {
         centro: -1,
         vista: 1,
         ajuda: false,
+        modo_ant: Modo::Normal,
+        midi_ult: None,
+        midi_sel: 0,
+        midi_acao: 0,
+        midi_edita: None,
+        midi_desde: 0,
+        midi_seg: 0,
+        midi_cap: None,
         cache: Vec::new(),
         cache_p: Vec::new(),
         atlas: None,
