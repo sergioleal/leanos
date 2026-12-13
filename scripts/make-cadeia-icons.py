@@ -47,7 +47,7 @@ PAG2 = [
     ("F8", "card", "menos", "Tirar", "board", "tira"),
     ("F9", "quad", "esq", "Mover plugin", "para trás", "edit"),
     ("F10", "quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("F11", "pag", "", "Teclas de", "edição", "neutro"),
+    ("F11", "pag", "", "Ligar ou", "desligar", "neutro"),
     ("F12", "disco", "", "Gravar", "", "arq"),
     ("S-F1", "", "desfaz", "Desfazer", "", "neutro"),
     ("S-F2", "", "visto", "OK", "", "neutro"),
@@ -131,10 +131,51 @@ def gera(tabela, prefixo):
         im.rotate(180).save(OUT / f"{prefixo}{i}.jpg", quality=92)
 
 
+# pagina 3 (liga/desliga): (nome, cor) por plugin; os indices sao os de PLUG_NOMES em cadeia.rs
+PLUGS = [("NAM", (130, 70, 200)), ("IR", (200, 120, 30)), ("Gate", (30, 120, 160)), ("Gain", (40, 130, 80)),
+         ("EQ", (160, 60, 110)), ("Octave", (70, 90, 190)), ("Delay", (30, 130, 130)), ("Tuner", (150, 130, 20)),
+         ("Resamp", (100, 100, 150)), ("Metronome", (140, 80, 60)), ("Meter", (60, 120, 60)), ("Mute", (120, 50, 50)),
+         ("EQ interno", (160, 60, 110)), ("Plugin", (90, 90, 110))]
+
+
+def gera_plugins():
+    for i, (nome, cor) in enumerate(PLUGS):
+        for lig in (True, False):
+            c = cor if lig else (62, 66, 78)
+            im = Image.new("RGB", (100, 100), c)
+            d = ImageDraw.Draw(im)
+            d.rectangle([2, 2, 97, 97], outline=BRANCO if lig else (120, 126, 140), width=2)
+            # monograma do plugin em um quadrado claro
+            d.rectangle([28, 8, 72, 40], fill=(235, 238, 245) if lig else (120, 126, 140))
+            mono = nome.upper() if len(nome) <= 4 else nome[:3].upper()
+            f = font(24 if len(mono) <= 2 else 18)
+            d.text((50 - d.textlength(mono, font=f) / 2, 12 if len(mono) <= 2 else 15), mono, font=f, fill=c if lig else (50, 54, 64))
+            linha(d, nome, 44, 15)
+            # faixa de estado bem visivel
+            d.rectangle([6, 66, 93, 92], fill=(20, 140, 60) if lig else (170, 40, 40))
+            linha(d, "LIGADO" if lig else "DESLIGADO", 69, 17)
+            if not lig:
+                d.line([(6, 92), (93, 8)], fill=(255, 93, 93), width=4)
+            im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
+    # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
+    for nome, sim, base, l1, l2 in (("v0", "esq", "", "Voltar", ""), ("v1", "", "pag", "Mais", "plugins")):
+        im = Image.new("RGB", (100, 100), COR["neutro"])
+        d = ImageDraw.Draw(im)
+        d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
+        pictograma(d, base, sim, 50, 34, COR["neutro"])
+        if l2:
+            linha(d, l1, 57, 17)
+            linha(d, l2, 77, 17)
+        else:
+            linha(d, l1, 66, 22)
+        im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     gera(PAG1, "k")
     gera(PAG2, "q")
+    gera_plugins()
     print(f"{len(PAG1) + len(PAG2)} icones em {OUT}")
 
 

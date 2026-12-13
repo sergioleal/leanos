@@ -84,7 +84,7 @@ static ALLOC: Pool = Pool;
 /// Um item da cadeia: um estágio ou o começo de um novo ramo em paralelo (`ramo`).
 #[derive(Clone)]
 enum Item {
-    St(Stage),
+    St(Stage, bool), // (estagio, desligado no rascunho: fica fora do rig.txt ao gravar)
     Ramo,
 }
 
@@ -107,7 +107,7 @@ impl BoardEd {
             if b.ramos.contains(&i) {
                 items.push(Item::Ramo);
             }
-            items.push(Item::St(s.clone()));
+            items.push(Item::St(s.clone(), false));
         }
         BoardEd { name: b.name.clone(), in_gain: b.in_gain, gate: b.gate, items, volume: b.volume }
     }
@@ -119,7 +119,11 @@ impl BoardEd {
         for it in &self.items {
             match it {
                 Item::Ramo => o.ramos.push(o.stages.len()),
-                Item::St(s) => o.stages.push(s.clone()),
+                Item::St(s, off) => {
+                    if !*off {
+                        o.stages.push(s.clone());
+                    }
+                }
             }
         }
         o
@@ -276,7 +280,7 @@ const PAG2: [Tecla; 15] = [
     t("Tirar", "board", Base::Cartao, Sym::Menos, TIRA),
     t("Mover plugin", "para trás", Base::Quadrado, Sym::Esq, EDIT),
     t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
-    t("Teclas de", "edição", Base::Pagina, Sym::Nada, NEUTRO),
+    t("Ligar ou", "desligar", Base::Pagina, Sym::Nada, NEUTRO),
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
     t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
@@ -299,6 +303,46 @@ const ICONS_P1: [(usize, &[u8]); 14] = [
     (12, ulib::icon!("cadeia/k12")),
     (13, ulib::icon!("cadeia/k13")),
 ];
+/// Nome (rótulo) de cada plugin na página de liga/desliga e o índice dos ícones g{i}a (ligado) / g{i}b (desligado).
+const PLUG_NOMES: [&str; 14] = ["NAM", "IR", "Gate", "Gain", "EQ", "Octave", "Delay", "Tuner", "Resamp", "Metronome", "Meter", "Mute", "EQ interno", "Plugin"];
+fn plug_idx(st: &Stage) -> usize {
+    match st {
+        Stage::Eq(_) => 12,
+        Stage::Plugin(p) => match curto(&p.id) {
+            "nam" => 0,
+            "ir" => 1,
+            "gate" => 2,
+            "gain" => 3,
+            "eq" => 4,
+            "octave" => 5,
+            "delay" => 6,
+            "tuner" => 7,
+            "resamp" => 8,
+            "metronome" => 9,
+            "meter" => 10,
+            "mute" => 11,
+            _ => 13,
+        },
+    }
+}
+const ICONS_G: [[&[u8]; 2]; 14] = [
+    [ulib::icon!("cadeia/g0a"), ulib::icon!("cadeia/g0b")],
+    [ulib::icon!("cadeia/g1a"), ulib::icon!("cadeia/g1b")],
+    [ulib::icon!("cadeia/g2a"), ulib::icon!("cadeia/g2b")],
+    [ulib::icon!("cadeia/g3a"), ulib::icon!("cadeia/g3b")],
+    [ulib::icon!("cadeia/g4a"), ulib::icon!("cadeia/g4b")],
+    [ulib::icon!("cadeia/g5a"), ulib::icon!("cadeia/g5b")],
+    [ulib::icon!("cadeia/g6a"), ulib::icon!("cadeia/g6b")],
+    [ulib::icon!("cadeia/g7a"), ulib::icon!("cadeia/g7b")],
+    [ulib::icon!("cadeia/g8a"), ulib::icon!("cadeia/g8b")],
+    [ulib::icon!("cadeia/g9a"), ulib::icon!("cadeia/g9b")],
+    [ulib::icon!("cadeia/g10a"), ulib::icon!("cadeia/g10b")],
+    [ulib::icon!("cadeia/g11a"), ulib::icon!("cadeia/g11b")],
+    [ulib::icon!("cadeia/g12a"), ulib::icon!("cadeia/g12b")],
+    [ulib::icon!("cadeia/g13a"), ulib::icon!("cadeia/g13b")],
+];
+const ICON_VOLTA: &[u8] = ulib::icon!("cadeia/v0");
+const ICON_MAIS: &[u8] = ulib::icon!("cadeia/v1");
 const ICONS_P2: [(usize, &[u8]); 14] = [
     (0, ulib::icon!("cadeia/q0")),
     (1, ulib::icon!("cadeia/q1")),
@@ -351,7 +395,9 @@ struct Cadeia {
     redo: Vec<Snap>,
     quit: bool,
     z_pend: bool,
-    pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards
+    pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards, 3 = liga/desliga os plugins
+    grupo: usize, // página 3: grupo de 12 plugins
+    icons3: Vec<(usize, &'static [u8])>,
     nao_entendi: usize,
     issues: Vec<(Severity, Option<usize>, String)>,
     custo: Vec<f32>,
@@ -393,11 +439,48 @@ impl Cadeia {
     /// Executa uma edição e, se o rig.txt mudou, guarda o estado anterior para desfazer.
     fn aplica<F: FnOnce(&mut Self)>(&mut self, f: F) {
         let s = self.snapshot();
-        let antes = self.pkg().to_text();
+        let antes = self.assina();
         f(self);
-        if self.pkg().to_text() != antes {
+        if self.assina() != antes {
             self.registra(s);
         }
+    }
+    /// Texto do rig.txt + quais plugins estão desligados (para saber se a edição mudou o rascunho).
+    fn assina(&self) -> String {
+        let mut t = self.pkg().to_text();
+        for b in &self.boards {
+            for it in &b.items {
+                t.push(if matches!(it, Item::St(_, true)) { '0' } else { '1' });
+            }
+        }
+        t
+    }
+    fn n_off(&self) -> usize {
+        self.boards.iter().map(|b| b.items.iter().filter(|x| matches!(x, Item::St(_, true))).count()).sum()
+    }
+    /// Plugins da cadeia selecionada, na ordem (índices em `items`).
+    fn plugins_da_cadeia(&self) -> Vec<usize> {
+        let (a, b) = self.cadeias()[self.cadeia_do_no(self.cur)];
+        (a..b).collect()
+    }
+    /// Liga/desliga o n-ésimo plugin (0 = o 1º) da cadeia selecionada; desligado fica só no rascunho.
+    fn liga_desliga(&mut self, n: usize, forca: Option<bool>) {
+        let v = self.plugins_da_cadeia();
+        if n >= v.len() {
+            self.avisa("Não há esse plugin na cadeia selecionada");
+            return;
+        }
+        let i = v[n];
+        let mut estado = false;
+        if let Item::St(_, off) = &mut self.boards[self.b].items[i] {
+            *off = forca.map(|f| !f).unwrap_or(!*off);
+            estado = *off;
+        }
+        self.cur = i + 2;
+        self.row = 0;
+        self.revalida();
+        let m = format!("Plugin {} da cadeia: {}", n + 1, if estado { "DESLIGADO (fica fora do rig.txt ao gravar)" } else { "LIGADO" });
+        self.avisa(&m);
     }
     fn restaura(&mut self, s: Snap) {
         self.base = s.base;
@@ -435,6 +518,14 @@ impl Cadeia {
     /// A linha de comando estilo vi (`:w`, `:q`, `:q!`, `:wq`, `:x`, `:e`, `:e!`, `:u`, `:red`).
     fn comando(&mut self) {
         let c = self.buf.as_str().trim().to_string();
+        if let Some((cmd, n)) = c.split_once(' ') {
+            if let (true, Ok(n)) = (cmd == "liga" || cmd == "desliga", n.trim().parse::<usize>()) {
+                if n >= 1 {
+                    self.aplica(|me| me.liga_desliga(n - 1, Some(cmd == "liga")));
+                    return;
+                }
+            }
+        }
         match c.as_str() {
             "" => {}
             "w" => self.salva(),
@@ -477,7 +568,30 @@ impl Cadeia {
     fn legenda(&self) -> [Tecla; 15] {
         match self.modo {
             Modo::Normal => {
-                if self.pagina == 2 { PAG2 } else { PAG1 }
+                if self.pagina == 3 {
+                    let mut l = [VAZIA; 15];
+                    let v = self.plugins_da_cadeia();
+                    for i in 0..12 {
+                        if let Some(&ix) = v.get(self.grupo * 12 + i) {
+                            if let Item::St(st, off) = &self.boards[self.b].items[ix] {
+                                let nome = PLUG_NOMES[plug_idx(st)];
+                                l[i] = if *off {
+                                    t(nome, "DESLIGADO", Base::Quadrado, Sym::Nada, 0x606878)
+                                } else {
+                                    t(nome, "LIGADO", Base::Quadrado, Sym::Visto, EDIT)
+                                };
+                            }
+                        }
+                    }
+                    l[12] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                    l[13] = t("Mais", "plugins", Base::Pagina, Sym::Nada, NEUTRO);
+                    l[14] = PAG1[14];
+                    l
+                } else if self.pagina == 2 {
+                    PAG2
+                } else {
+                    PAG1
+                }
             }
             Modo::Escolhe => {
                 let mut l = [VAZIA; 15];
@@ -497,7 +611,20 @@ impl Cadeia {
             }
         }
     }
-    fn envia_icones(&self) {
+    fn envia_icones(&mut self) {
+        if self.pagina == 3 {
+            self.icons3.clear();
+            let v = self.plugins_da_cadeia();
+            for i in 0..12 {
+                if let Some(&ix) = v.get(self.grupo * 12 + i) {
+                    if let Item::St(st, off) = &self.boards[self.b].items[ix] {
+                        self.icons3.push((i, ICONS_G[plug_idx(st)][*off as usize]));
+                    }
+                }
+            }
+            self.icons3.push((12, ICON_VOLTA));
+            self.icons3.push((13, ICON_MAIS));
+        }
         ulib::deck_clear();
         for &(p, j) in self.icons() {
             ulib::deck_image(p, j);
@@ -531,6 +658,9 @@ impl Cadeia {
             self.issues.push((i.severity, i.board, i.msg));
         }
         self.custo = p.boards.iter().map(|b| rigpkg::board_cost_us_at(b, p.block)).collect();
+        if self.pagina == 3 {
+            self.envia_icones();
+        }
     }
 
     fn carrega(&mut self) {
@@ -595,7 +725,12 @@ impl Cadeia {
         let path = format!("{}/rig.txt", self.dir);
         if ulib::fs::write(&path, texto.as_bytes()) {
             self.salvo_ver = self.ver;
-            self.avisa(&format!("Gravado em {path} ({} bytes)", texto.len()));
+            let off = self.n_off();
+            if off > 0 {
+                self.avisa(&format!("Gravado em {path} ({} bytes); {off} plugin(ns) desligado(s) ficaram de fora", texto.len()));
+            } else {
+                self.avisa(&format!("Gravado em {path} ({} bytes)", texto.len()));
+            }
         } else {
             self.avisa(&format!("ERRO ao gravar {path}"));
         }
@@ -621,9 +756,9 @@ impl Cadeia {
             for (nome, _) in k.assets {
                 p.args.push((nome.to_string(), String::new()));
             }
-            Item::St(Stage::Plugin(p))
+            Item::St(Stage::Plugin(p), false)
         } else {
-            Item::St(Stage::Eq(EqBand { kind: EqKind::Peak, freq: 1000.0, gain_db: 0.0, q: 0.707 }))
+            Item::St(Stage::Eq(EqBand { kind: EqKind::Peak, freq: 1000.0, gain_db: 0.0, q: 0.707 }), false)
         };
         let pos = if self.cur >= 2 { (self.cur - 1).min(self.items_len()) } else { 0 };
         self.boards[self.b].items.insert(pos, it);
@@ -830,14 +965,14 @@ impl Cadeia {
             v.push(("volume (dB)".into(), fnum(self.boards[self.b].volume)));
         } else {
             match &self.boards[self.b].items[self.cur - 2] {
-                Item::Ramo => v.push(("ramo".into(), "novo ramo em paralelo (mesma entrada; saidas somadas)".into())),
-                Item::St(Stage::Eq(e)) => {
+                Item::Ramo => v.push(("ramo".into(), "cadeia paralela (ramo): mesma entrada, saidas somadas e divididas por K".into())),
+                Item::St(Stage::Eq(e), _) => {
                     v.push(("tipo".into(), EQ_NOMES[eq_idx(e.kind)].into()));
                     v.push(("freq (Hz)".into(), fnum(e.freq)));
                     v.push(("ganho (dB)".into(), fnum(e.gain_db)));
                     v.push(("q".into(), fnum(e.q)));
                 }
-                Item::St(Stage::Plugin(p)) => {
+                Item::St(Stage::Plugin(p), _) => {
                     if let Some(k) = rigpkg::known(&p.id) {
                         for (nome, _) in k.assets {
                             let s = p.get(nome).unwrap_or("");
@@ -905,14 +1040,14 @@ impl Cadeia {
             let it = &mut self.boards[self.b].items[self.cur - 2];
             match it {
                 Item::Ramo => {}
-                Item::St(Stage::Eq(e)) => match row {
+                Item::St(Stage::Eq(e), _) => match row {
                     0 => e.kind = EQ_KINDS[(eq_idx(e.kind) as i32 + dir).rem_euclid(5) as usize],
                     1 => e.freq = clamp(arred(e.freq + d * passo("freq", 10.0, 20000.0, e.freq) * mult), 10.0, 20000.0),
                     2 => e.gain_db = clamp(arred(e.gain_db + d * 0.5 * mult), -24.0, 24.0),
                     3 => e.q = clamp(arred(e.q + d * 0.1 * mult), 0.1, 20.0),
                     _ => {}
                 },
-                Item::St(Stage::Plugin(p)) => {
+                Item::St(Stage::Plugin(p), _) => {
                     if let Some(k) = rigpkg::known(&p.id) {
                         let na = k.assets.len();
                         if row < na {
@@ -955,10 +1090,10 @@ impl Cadeia {
         } else {
             match &b.items[i - 2] {
                 Item::Ramo => {}
-                Item::St(Stage::Eq(e)) => {
+                Item::St(Stage::Eq(e), _) => {
                     let _ = write!(t, "{} {}", EQ_NOMES[eq_idx(e.kind)], arred(e.freq));
                 }
-                Item::St(Stage::Plugin(p)) => match p.args.first() {
+                Item::St(Stage::Plugin(p), _) => match p.args.first() {
                     Some((k, v)) if v.contains('/') || v.is_empty() => {
                         let _ = k;
                         t.push_str(v.rsplit('/').next().unwrap_or(""));
@@ -1055,6 +1190,7 @@ impl Cadeia {
                 let x = 24 + j as i32 * (bw + gap);
                 let eh_saida = no == n + 2;
                 let sel = self.cur == no && (!eh_saida || k == ncad - 1);
+                let off = !eh_saida && no >= 2 && matches!(self.boards[self.b].items[no - 2], Item::St(_, true));
                 let (titulo, cor): (Text<16>, u32) = if no == 1 {
                     (Text::from_str("ENTRADA"), ACC)
                 } else if eh_saida {
@@ -1066,8 +1202,8 @@ impl Cadeia {
                             let _ = write!(t, "CADEIA {}", k + 1);
                             (t, WAC)
                         }
-                        Item::St(Stage::Eq(_)) => (Text::from_str("EQ"), OKC),
-                        Item::St(Stage::Plugin(p)) => {
+                        Item::St(Stage::Eq(_), _) => (Text::from_str("EQ"), OKC),
+                        Item::St(Stage::Plugin(p), _) => {
                             let c = match curto(&p.id) {
                                 "nam" => 0xC07CFF,
                                 "ir" => 0xFFA94A,
@@ -1098,13 +1234,20 @@ impl Cadeia {
                     g.text(x + 8, y + 6, 2, titulo.as_str(), cor, TRANSPARENT);
                 }
                 let mut s = Text::<24>::new();
-                if eh_saida && k + 1 < ncad {
+                if off {
+                    s.push_str("DESLIGADO");
+                    g.line(x, y + bh, x + bw, y, 0xFF5D5D);
+                    g.line(x, y + bh - 1, x + bw, y - 1, 0xFF5D5D);
+                } else if eh_saida && k + 1 < ncad {
                     s.push_str("soma");
                 } else {
                     self.resumo(no, &mut s);
                 }
                 let mut cut = Text::<10>::new();
                 cut.push_str(s.as_str());
+                if off {
+                    g.fill_rect(x + 4, y + bh - 30, bw - 8, 26, 0x2A1214);
+                }
                 let (vs, vy) = if bh >= 70 { (2, y + bh - 28) } else { (1, y + bh - 16) };
                 g.text(x + 8, vy, vs, cut.as_str(), if sel { 0xFFFFFF } else { DIM }, TRANSPARENT);
                 if j + 1 < fim - ini {
@@ -1135,11 +1278,12 @@ impl Cadeia {
         } else {
             match &self.boards[self.b].items[self.cur - 2] {
                 Item::Ramo => format!("CADEIA {}", kcur + 1),
-                Item::St(Stage::Eq(_)) => "EQ".to_string(),
-                Item::St(Stage::Plugin(p)) => curto(&p.id).to_ascii_uppercase(),
+                Item::St(Stage::Eq(_), _) => "EQ".to_string(),
+                Item::St(Stage::Plugin(p), _) => curto(&p.id).to_ascii_uppercase(),
             }
         };
-        let _ = write!(t, "Parâmetros de: {}", nome_no);
+        let desl = self.cur >= 2 && self.cur < n + 2 && matches!(self.boards[self.b].items[self.cur - 2], Item::St(_, true));
+        let _ = write!(t, "Parâmetros de: {}{}", nome_no, if desl { "  (DESLIGADO: fora do arquivo)" } else { "" });
         g.text(24, py, 2, t.as_str(), 0xFFD54A, TRANSPARENT);
         let ini_y = py + 28;
         let vis = (((h - 240 - ini_y) / 26).max(1)) as usize;
@@ -1160,13 +1304,18 @@ impl Cadeia {
         }
 
         // erros e avisos (os do board atual e os do pacote)
-        let mut iy = h - 232;
+        let mut iy = h - 208;
+        if self.n_off() > 0 {
+            let mut t = Text::<120>::new();
+            let _ = write!(t, "{} plugin(ns) desligado(s) nao serao gravados no rig.txt", self.n_off());
+            g.text(24, h - 232, 2, t.as_str(), WAC, TRANSPARENT);
+        }
         let mut mostrados = 0;
         for (sev, bi, m) in self.issues.iter() {
             if bi.is_some() && *bi != Some(self.b) {
                 continue;
             }
-            if mostrados >= 3 {
+            if mostrados >= 2 {
                 break;
             }
             let mut t = Text::<200>::new();
@@ -1335,7 +1484,11 @@ fn taxa_txt(t: TaxaDsp) -> &'static str {
 
 impl App for Cadeia {
     fn icons(&self) -> &[(usize, &'static [u8])] {
-        if self.pagina == 2 { &ICONS_P2 } else { &ICONS_P1 }
+        match self.pagina {
+            3 => &self.icons3,
+            2 => &ICONS_P2,
+            _ => &ICONS_P1,
+        }
     }
     fn idle_ms(&self) -> u64 {
         20
@@ -1358,6 +1511,26 @@ impl App for Cadeia {
         // a tecla n do D6 = Fn do teclado; nos diálogos (seletor, nome, comando) só valem item acima/abaixo, voltar e OK
         self.ultimo = 0;
         if self.modo != Modo::Normal && !matches!(pos, 4 | 5 | 12 | 13) {
+            return;
+        }
+        if self.modo == Modo::Normal && self.pagina == 3 {
+            match pos {
+                0..=11 => {
+                    let n = self.grupo * 12 + pos;
+                    self.aplica(|me| me.liga_desliga(n, None));
+                    self.envia_icones();
+                }
+                12 => {
+                    self.pagina = 1;
+                    self.envia_icones();
+                }
+                13 => {
+                    let tot = self.plugins_da_cadeia().len();
+                    self.grupo = if (self.grupo + 1) * 12 < tot { self.grupo + 1 } else { 0 };
+                    self.envia_icones();
+                }
+                _ => {}
+            }
             return;
         }
         let desfaz_ou_volta = if self.modo == Modo::Normal { b'u' } else { 0x1B };
@@ -1490,7 +1663,8 @@ impl App for Cadeia {
             KEY_LEFT => self.passo_no(-1),
             KEY_RIGHT => self.passo_no(1),
             b'p' => {
-                self.pagina = if self.pagina == 1 { 2 } else { 1 };
+                self.pagina = self.pagina % 3 + 1;
+                self.grupo = 0;
                 self.envia_icones();
             }
             b'n' => {
@@ -1572,6 +1746,8 @@ fn main() {
         quit: false,
         z_pend: false,
         pagina: 1,
+        grupo: 0,
+        icons3: Vec::new(),
         nao_entendi: 0,
         issues: Vec::new(),
         custo: Vec::new(),
