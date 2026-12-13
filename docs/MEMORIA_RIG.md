@@ -124,7 +124,7 @@ tem o USB de áudio.
 
 | Item | Hipótese | Sustenta | Refutaria | Teste que decide |
 |---|---|---|---|---|
-| `draw`/`save_presets` fora do laço do `pump` (thread, `tela=0` no áudio, gravação diferida) | H-draw (seção 8) | pior bloco/P99,9/perdas piores com tela ligada | iguais com tela ligada e desligada | plano `draw_ab` no Pi |
+| `draw`/`save_presets` fora do laço do `pump` (thread, `tela=0` no áudio, gravação diferida) | H-draw e H-save (seção 8) | pior bloco/P99,9/perdas piores com tela ligada (H-draw) ou durante/depois da gravação (H-save) | iguais com a condição ligada e desligada | plano `draw_ab` no Pi |
 | `pcm_write`/`pcm_take`/ocupação com spinlock que desliga IRQ e alocação da 1ª escrita dentro da trava (`usb_audio.rs` ~933, `xhci.rs` `fill_late` ~592) | H-trava: a trava e a alocação somam jitter no caminho do áudio | blocos longos coincidentes com a 1ª escrita; tempo na trava medido > poucos µs | nenhuma volta longa ligada à trava | medir o tempo dentro da trava no Pi (instrumento só se a medida simples não explicar) — **driver: precisa decisão do usuário** |
 | `fill_late()` chama `q_probe()` (7 atômicos) por volta (`usb_audio.rs` ~758, `xhci.rs` ~628) | H-probe: o custo da própria instrumentação entra na volta | volta de `fill_late` mais curta sem a sonda | igual com e sem a sonda | A/B com a sonda desligada — **driver: decisão do usuário** |
 | Picos do DSP: NAM `rebase()` (`nam/src/wavenet.rs` ~251), FFT direta/inversa nas fronteiras da convolução longa (`nam/src/conv.rs` ~413), fade da troca de board com duas cadeias | H-pico: o pior bloco vem desses três pontos, não do custo médio | bloco longo coincidindo com `rebase`/fronteira de partição/fade | pior bloco igual com e sem esses eventos | `rig sim`/`vivo` com NAM+IR no Pi: pior bloco nos 3 cenários (QEMU: troca de board com cadeia interna não se destacou, seção 5b) |
@@ -178,3 +178,41 @@ sobre um bloco já caro fica de fora); 96 e 192 kHz; efeito de MIDI intenso junt
 a latência total fim a fim (precisa de round trip com cabo, outro plano); variação entre sessões de dias diferentes. QEMU: só o encanamento
 (`scripts\qemu-draw-ab-test.ps1`: 16 rodadas por linha na ordem certa, formato do resultado, e o A/B simulado `rig memmidi ab`, ex.: pior volta do laço
 1 304 µs com tela=0, 1 721 µs com tela=1 e 5 245 µs com gravação a cada 1 s em 5 s de laço, N≈3 750 blocos por linha; indicativo, QEMU).
+
+### 8.1 H-save (hipótese própria, pedido do usuário: "e o save também")
+
+**Hipótese.** A gravação de `presets.txt` (`save_presets`: formata o texto e escreve na FAT do cartão) roda na thread do áudio (via `draw`, no máximo 1 vez
+por segundo enquanto um parâmetro se move) e **prende o laço durante a chamada e piora os blocos logo depois** (fila de entrada acumulada, escrita do
+cartão ainda em andamento no kernel). **Sustenta:** a chamada leva milissegundos (QEMU, indicativo: média 3–9 ms, pior 4–11 ms por chamada, N=5–10;
+o cartão do Pi pode ser mais lento ou mais rápido) contra o prazo de 125 µs ou 1,33 ms. **Refutaria:** chamada < 1 bloco e blocos da janela depois da
+gravação iguais aos de fora dela. **Teste que decide:** o plano `draw_ab`, condições c0 x c2 (e c1 x c3).
+
+**Mapeamento do pedido às condições do plano:**
+
+| Pedido | Condição | `tela` | `grava_s` | Observação |
+|---|---|---|---|---|
+| C1: tela ligada + save normal | c1 | 1 | 0 | save "normal" = o do app: só grava depois de mover um parâmetro por MIDI; sem MIDI na rodada não há gravação, então c1 isola a tela |
+| C2: tela desligada, sem save | c0 | 0 | 0 | controle |
+| C3: tela desligada + save forçado | c2 | 0 | 5 | isola a gravação no cartão |
+| C4: tela ligada + save forçado | c3 | 1 | 5 | combinado |
+
+**N = 5 s justificado:** o app grava no máximo 1 vez por segundo; 5 s dá ≈ 12 gravações por rodada de 60 s, cada uma com a sua janela de 100 ms
+bem separada da seguinte (nenhuma janela sobrepõe a outra) e cobre as mesmas 12 oportunidades que um botão girando por 1 minuto daria a cada 5 s. A taxa
+máxima do app (1 s) fica para uma rodada de repetição se H-save for sustentada.
+
+**Medidas novas no rig (linha `vivo_save` do `resultado.txt` de cada rodada com gravação, `INFO b<bloco>-c<n>-r<rep>-save` na sessão):** número de
+chamadas, **duração da própria chamada** (média e **pior caso**, µs) e o custo dos blocos na **janela de 100 ms depois de cada gravação** (histograma
+próprio: número de blocos, médio, P99, P99,9, máximo em µs, e violações de prazo na janela). 100 ms ≈ 800 blocos (bloco 6) ou 75 (bloco 64) por gravação.
+Tardios e underruns: contagens da rodada inteira (c2 x c0), mais as voltas do laço acima de 700 µs com o instante (cruze com a hora das gravações).
+
+**Critérios de decisão:**
+- **H-save sustentada** se, em c2 (ou c3 x c1), qualquer chamada de `save_presets` passar de **1 bloco** (125 µs ou 1 333 µs), **ou** a janela depois da
+  gravação tiver P99,9 acima do P99,9 de c0 em mais de 20 % e mais de 5 µs, **ou** violações de prazo na janela > 0 onde c0 tem 0, **ou** acúmulo de entrada ≥ 1 bloco /
+  perdas / underruns > 0 que c0 não tem (nos dois boots).
+- **Refutada** se a chamada ficar abaixo de 1 bloco no pior caso **e** a janela e a rodada ficarem dentro de 10 % de c0 em P99,9 e pior bloco, com violações,
+  perdas e underruns iguais (nos dois boots). Caso intermediário: repetir com `grava_s=1` e mais N antes de decidir.
+- Não depende da H-draw: cada hipótese é decidida pela comparação do seu par (c1 x c0 e c3 x c2 para a tela; c2 x c0 e c3 x c1 para a gravação).
+
+**QEMU (indicativo; `rig memmidi ab`, 5 s por condição, gravação a cada 1 s):** chamada de `save_presets` média 8,2–9,2 ms e pior 9,3–11,3 ms (N=5–6
+chamadas), maior volta do laço 9 819–12 156 µs com gravação contra 1 569–2 140 µs sem; blocos da janela de 100 ms sem violação de prazo. Não vale para o Pi:
+o QEMU emula o cartão por software.
