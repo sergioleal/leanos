@@ -203,7 +203,8 @@ def gera_plugins():
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
     for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v2", "", "", "Selecione", "um plugin"),
                                        ("v3", "esq", "", "Grupo", "anterior"), ("v4", "dir", "", "Grupo", "seguinte"),
-                                       ("w1", "", "caixas", "Vista", "caixas"), ("w2", "", "pedal", "Vista", "pedaleira")):
+                                       ("w1", "", "caixas", "Vista", "caixas"), ("w2", "", "pedal", "Vista", "pedaleira"),
+                                       ("w3", "", "pedal", "Vista", "realista")):
         im = Image.new("RGB", (100, 100), COR["neutro"])
         d = ImageDraw.Draw(im)
         d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)

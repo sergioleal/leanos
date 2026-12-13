@@ -397,6 +397,7 @@ const ICONS_P4: [(usize, &[u8]); 8] = [
 const ICON_SEM_PLUGIN: &[u8] = ulib::icon!("cadeia/v2");
 const ICON_VISTA_CAIXAS: &[u8] = ulib::icon!("cadeia/w1");
 const ICON_VISTA_PEDAL: &[u8] = ulib::icon!("cadeia/w2");
+const ICON_VISTA_REAL: &[u8] = ulib::icon!("cadeia/w3");
 const ICON_GRUPO_ANT: &[u8] = ulib::icon!("cadeia/v3");
 const ICON_GRUPO_SEG: &[u8] = ulib::icon!("cadeia/v4");
 /// Cor de cada plugin (mesma ordem de PLUG_NOMES; a mesma dos ícones do D6).
@@ -448,7 +449,8 @@ struct Cadeia {
     pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards, 3 = liga/desliga os plugins
     grupo: usize, // página 3: grupo de 12 plugins
     icons3: Vec<(usize, &'static [u8])>,
-    vista: u8,             // 1 = caixas, 2 = pedaleira
+    vista: u8,             // 1 = caixas, 2 = pedaleira, 3 = pedaleira realista
+    ajuda: bool,           // tabela de atalhos do teclado aberta (? ou :ajuda)
     cache: Vec<Sprite>,    // pedais já desenhados (vista 2, simples)
     cache_p: Vec<(u64, Img)>, // pedais já compostos (vista 2, sprites)
     atlas: Option<Atlas>,  // sprites da pedaleira (decodificados na 1a vez)
@@ -575,6 +577,10 @@ impl Cadeia {
     /// A linha de comando estilo vi (`:w`, `:q`, `:q!`, `:wq`, `:x`, `:e`, `:e!`, `:u`, `:red`).
     fn comando(&mut self) {
         let c = self.buf.as_str().trim().to_string();
+        if c == "ajuda" || c == "help" {
+            self.ajuda = true;
+            return;
+        }
         if c == "vista" {
             self.troca_vista(0);
             return;
@@ -583,7 +589,8 @@ impl Cadeia {
             match v.trim() {
                 "1" => self.troca_vista(1),
                 "2" => self.troca_vista(2),
-                _ => self.avisa("Use :vista, :vista 1 (caixas) ou :vista 2 (pedaleira)"),
+                "3" => self.troca_vista(3),
+                _ => self.avisa("Use :vista, :vista 1 (caixas), :vista 2 (pedaleira) ou :vista 3 (realista)"),
             }
             return;
         }
@@ -741,7 +748,7 @@ impl Cadeia {
         let ncad = cads.len();
         let kcur = self.cadeia_do_no(self.cur);
         let y0 = 178;
-        let y1 = h - 180;
+        let y1 = h - 48;
         let area = y1 - y0;
         let maxn = cads.iter().map(|&(a, b)| b - a).max().unwrap_or(0).max(1) as i32;
         // (tamanho, largura, altura, vão, passo da fileira, escala, largura da caixa E/S)
@@ -1033,7 +1040,7 @@ impl Cadeia {
 
         // ---- a pedaleira: placa com chanfro e trilhos, uma fileira por cadeia
         let y0 = 184;
-        let area = (h - 244) - y0;
+        let area = (h - 48) - y0;
         g.fill_rect(16, y0, w - 32, area, 0x1C1E23);
         for e in 0..2 {
             g.line(16, y0 + e, w - 17, y0 + e, 0x4A4F58);
@@ -1175,18 +1182,35 @@ impl Cadeia {
             g.text(sai_x - 30, jy0 + 22, 1, "soma / K", DIM, TRANSPARENT);
         }
     }
+    /// Liga/desliga o plugin selecionado (centro da cruz do D6 e a barra de espaço).
+    fn liga_desliga_sel(&mut self) {
+        match self.plugin_selecionado() {
+            Some(_) => {
+                let v = self.plugins_da_cadeia();
+                let i = self.cur - 2;
+                if let Some(n) = v.iter().position(|&x| x == i) {
+                    self.aplica(|me| me.liga_desliga(n, None));
+                }
+            }
+            None => self.avisa("Selecione um plugin para ligar ou desligar"),
+        }
+    }
     /// Tecla 5: troca de vista; mostra a vista de DESTINO.
     fn tecla_vista(&self) -> Tecla {
-        if self.vista == 1 {
-            t("Vista", "pedaleira", Base::Pedal, Sym::Nada, CADEIA)
-        } else {
-            t("Vista", "caixas", Base::Caixas, Sym::Nada, NAV)
+        match self.vista {
+            1 => t("Vista", "pedaleira", Base::Pedal, Sym::Nada, CADEIA),
+            2 => t("Vista", "realista", Base::Pedal, Sym::Nada, BOARD),
+            _ => t("Vista", "caixas", Base::Caixas, Sym::Nada, NAV),
         }
     }
     fn troca_vista(&mut self, v: u8) {
-        self.vista = if v == 0 { 3 - self.vista } else { v };
+        self.vista = if v == 0 { self.vista % 3 + 1 } else { v };
         self.envia_icones();
-        self.avisa(if self.vista == 2 { "Vista: pedaleira" } else { "Vista: caixas" });
+        self.avisa(match self.vista {
+            2 => "Vista 2: pedaleira",
+            3 => "Vista 3: pedaleira realista",
+            _ => "Vista 1: caixas",
+        });
     }
     /// (nome, desligado) do plugin selecionado, se o cursor está num plugin.
     fn plugin_selecionado(&self) -> Option<(&'static str, bool)> {
@@ -1235,7 +1259,11 @@ impl Cadeia {
     }
     fn envia_icones(&mut self) {
         self.monta_icones();
-        self.icons3.push((4, if self.vista == 1 { ICON_VISTA_PEDAL } else { ICON_VISTA_CAIXAS }));
+        self.icons3.push((4, match self.vista {
+            1 => ICON_VISTA_PEDAL,
+            2 => ICON_VISTA_REAL,
+            _ => ICON_VISTA_CAIXAS,
+        }));
         ulib::deck_clear();
         for &(p, j) in self.icons() {
             ulib::deck_image(p, j);
@@ -1751,12 +1779,34 @@ impl Cadeia {
         if self.sujo() {
             g.text(340, 14, 3, "[+]", WAC, TRANSPARENT);
         }
+        {
+            let mut st = Text::<240>::new();
+            let mut cor = OKC;
+            if self.n_off() > 0 {
+                let _ = write!(st, "{} desligado(s) fora do rig.txt | ", self.n_off());
+                cor = WAC;
+            }
+            match self.issues.iter().find(|(_, bi, _)| bi.is_none() || *bi == Some(self.b)) {
+                Some((sev, _, m)) => {
+                    let _ = write!(st, "{} {}", if *sev == Severity::Error { "ERRO" } else { "aviso" }, m);
+                    cor = if *sev == Severity::Error { ERC } else { WAC };
+                }
+                None => st.push_str("cadeia valida: pode gravar"),
+            }
+            let livre = ((w - 8 * v.chars() as i32 - 40 - 430) / 8).max(8) as usize;
+            let mut cur = Text::<240>::new();
+            for ch in st.as_str().chars().take(livre) {
+                let _ = cur.write_char(ch);
+            }
+            g.text(430, 22, 1, cur.as_str(), cor, TRANSPARENT);
+            g.text(430, 36, 1, "? ajuda do teclado", DIM, TRANSPARENT);
+        }
 
         // board atual
         let mut t = Text::<200>::new();
         let c = self.custo.get(self.b).copied().unwrap_or(0.0);
         let _ = write!(t, "board {}/{}: {}{}   custo {} us de {} us (por bloco de 64)", self.b + 1, self.boards.len(), self.boards[self.b].name, "", c as i32, rigpkg::COST_LIMIT_US as i32);
-        if self.vista == 1 {
+        if self.vista != 3 {
             g.text(24, 104, 2, t.as_str(), if c > rigpkg::COST_LIMIT_US { ERC } else { TXT }, TRANSPARENT);
         } else {
             let mut nb = Text::<80>::new();
@@ -1771,6 +1821,8 @@ impl Cadeia {
         }
 
         if self.vista == 2 {
+            self.pedaleira_simples(&mut g, w, h);
+        } else if self.vista == 3 {
             self.pedaleira(&mut g, w, h);
         } else {
         // as cadeias, uma abaixo da outra: [ENTRADA | CADEIA k] -> plugins -> [SAÍDA]
@@ -1923,7 +1975,7 @@ impl Cadeia {
         let _ = write!(t, "Parâmetros de: {}{}", nome_no, if desl { "  (DESLIGADO: fora do arquivo)" } else { "" });
         g.text(24, py, 2, t.as_str(), 0xFFD54A, TRANSPARENT);
         let ini_y = py + 28;
-        let vis = (((h - 240 - ini_y) / 26).max(1)) as usize;
+        let vis = (((h - 56 - ini_y) / 26).max(1)) as usize;
         let first = if self.row >= vis { self.row + 1 - vis } else { 0 };
         for (i, (rot, val)) in linhas.iter().enumerate().skip(first).take(vis) {
             let y = ini_y + (i - first) as i32 * 26;
@@ -1941,56 +1993,14 @@ impl Cadeia {
         }
 
         }
-        // erros e avisos (os do board atual e os do pacote)
-        if self.vista == 2 {
-            let mut t = Text::<240>::new();
-            let mut cor = OKC;
-            if self.n_off() > 0 {
-                let _ = write!(t, "{} plugin(ns) desligado(s) fora do rig.txt  |  ", self.n_off());
-                cor = WAC;
-            }
-            match self.issues.iter().find(|(_, bi, _)| bi.is_none() || *bi == Some(self.b)) {
-                Some((sev, _, m)) => {
-                    let _ = write!(t, "{} {}", if *sev == Severity::Error { "ERRO" } else { "aviso" }, m);
-                    cor = if *sev == Severity::Error { ERC } else { WAC };
-                }
-                None => t.push_str("cadeia valida pelo rigpkg: pode gravar (S-F2 ou :w)"),
-            }
-            g.text(24, h - 164, 1, t.as_str(), cor, TRANSPARENT);
-        }
-        let mut iy = if self.vista == 2 { h * 4 } else { h - 208 };
-        if self.n_off() > 0 {
-            let mut t = Text::<120>::new();
-            let _ = write!(t, "{} plugin(ns) desligado(s) nao serao gravados no rig.txt", self.n_off());
-            if self.vista == 1 {
-                g.text(24, h - 232, 2, t.as_str(), WAC, TRANSPARENT);
-            }
-        }
-        let mut mostrados = 0;
-        for (sev, bi, m) in self.issues.iter() {
-            if bi.is_some() && *bi != Some(self.b) {
-                continue;
-            }
-            if mostrados >= 2 {
-                break;
-            }
-            let mut t = Text::<200>::new();
-            let _ = write!(t, "{} {}", if *sev == Severity::Error { "ERRO" } else { "aviso" }, m);
-            if self.vista == 1 {
-                g.text(24, iy, 2, t.as_str(), if *sev == Severity::Error { ERC } else { WAC }, TRANSPARENT);
-            }
-            iy += 24;
-            mostrados += 1;
-        }
-        if mostrados == 0 && self.vista == 1 {
-            g.text(24, iy, 2, "cadeia valida pelo rigpkg: pode gravar (S-F2 ou :w)", OKC, TRANSPARENT);
-        }
         if self.modo == Modo::Cmd {
             let mut t = Text::<48>::new();
             let _ = write!(t, ":{}_", self.buf.as_str());
-            g.text(24, h - 146, 2, t.as_str(), 0xFFFFFF, TRANSPARENT);
+            g.fill_rect(0, h - 36, w, 36, 0x05070C);
+            g.text(24, h - 28, 2, t.as_str(), 0xFFFFFF, TRANSPARENT);
         } else if !self.msg.as_str().is_empty() {
-            g.text(24, h - 146, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
+            g.fill_rect(0, h - 36, w, 36, 0x05070C);
+            g.text(24, h - 28, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
         }
 let pg = match self.pagina {
             2 => "2 de 4 (cadeias paralelas)",
@@ -1999,46 +2009,13 @@ let pg = match self.pagina {
             _ => "1 de 4 (editar)",
         };
         let mut tp = Text::<120>::new();
-        if self.vista == 2 {
+        if self.vista != 1 {
             let _ = write!(tp, "pagina {}  |  redesenhos {}, anterior {}.{} ms", &pg[..6], self.desenhos, self.us_desenho / 1000, (self.us_desenho % 1000) / 100);
         } else {
             let _ = write!(tp, "Teclas do D6, pagina {}  |  redesenhos {}, anterior {}.{} ms", pg, self.desenhos, self.us_desenho / 1000, (self.us_desenho % 1000) / 100);
         }
         let tx = w - Gfx::text_width(tp.as_str(), 1) - 16;
-        g.text(tx, if self.vista == 2 { 146 } else { 148 }, 1, tp.as_str(), ACC, TRANSPARENT);
-        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red :nova :tira | u/Ctrl+R desfaz/refaz | ZZ ZQ | [ ] mover | r renomear | p pagina | v/Tab vista | block=6 so na linha do rig", DIM, TRANSPARENT);
-        // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn), com o mesmo pictograma
-        let leg = self.legenda();
-        let cw = ((w - 48) / 5).min(300);
-        let ly = h - 108;
-        for (i, tk) in leg.iter().enumerate() {
-            let (r, c) = (i / 5, i % 5);
-            let x = 24 + c as i32 * cw;
-            let y = ly + r as i32 * 34;
-            let on = !tk.l1.is_empty();
-            g.fill_rect(x, y, cw - 6, 32, if on { CARD } else { 0x0C1018 });
-            g.rect(x, y, cw - 6, 32, if on { LINE } else { 0x1A2030 });
-            if !on {
-                continue;
-            }
-            glifo(&mut g, x + 3, y + 2, 28, tk);
-            let tx = x + 36;
-            g.text(tx, y + 2, 1, TECLAS[i], ACC, TRANSPARENT);
-            let livre = ((cw - 6 - 40) / 16).max(1) as usize;
-            let mut um = Text::<40>::new();
-            um.push_str(tk.l1);
-            if !tk.l2.is_empty() {
-                um.push_str(" ");
-                um.push_str(tk.l2);
-            }
-            if um.as_str().chars().count() <= livre {
-                g.text(tx, y + 13, 2, um.as_str(), TXT, TRANSPARENT);
-            } else {
-                g.text(tx, y + 12, 1, tk.l1, TXT, TRANSPARENT);
-                g.text(tx, y + 21, 1, tk.l2, TXT, TRANSPARENT);
-            }
-        }
-
+        g.text(tx, if self.vista == 1 { 148 } else { 146 }, 1, tp.as_str(), ACC, TRANSPARENT);
         // seletor de plugin novo
         if self.modo == Modo::Escolhe {
             let qtd = self.lista_novos();
@@ -2057,6 +2034,69 @@ let pg = match self.pagina {
                 let mut t = Text::<40>::new();
                 t.push_str(&nm);
                 g.text(px + 20, y, 2, t.as_str(), TXT, TRANSPARENT);
+            }
+        }
+        if self.ajuda {
+            const AJ: [(&str, &str); 18] = [
+                ("Setas cima / baixo", "parâmetro acima / abaixo"),
+                ("Setas esquerda / direita", "plugin anterior / seguinte"),
+                ("Espaço", "liga / desliga o plugin selecionado"),
+                ("- e + (ou =)", "diminuir / aumentar o valor"),
+                ("PgDn e PgUp", "diminuir / aumentar em passo grande"),
+                (", e .", "board anterior / seguinte"),
+                ("[ e ]", "mover o plugin para trás / frente"),
+                ("{ e }", "plugin para a cadeia acima / abaixo"),
+                ("k e j", "cadeia anterior / seguinte"),
+                ("n e N", "nova cadeia paralela / tirar cadeia"),
+                ("a ou Insert", "plugin novo"),
+                ("d ou Delete", "tirar o plugin"),
+                ("b e x", "novo board / tirar board;  r renomeia"),
+                ("u ou Ctrl+Z", "desfazer;  Ctrl+R ou Ctrl+Y refazer"),
+                (":w, ZZ ou Ctrl+S", "gravar;  :q e ZQ saem"),
+                ("v ou Tab", "vista: caixas, pedaleira, realista"),
+                ("Enter e Esc", "OK / voltar ou cancelar;  p = página do D6"),
+                ("F1 a F12, Shift+F1 a F3", "as 15 teclas do D6 (tecla n = Fn)"),
+            ];
+            let (pw, ph) = ((w - 40).min(1240), 24 * AJ.len() as i32 + 60);
+            let (px, pyy) = (w / 2 - pw / 2, ((h - ph - 112) / 2).max(8));
+            g.fill_rect(px, pyy, pw, ph, 0x0D1424);
+            g.rect(px, pyy, pw, ph, ACC);
+            g.text(px + 16, pyy + 10, 2, "Teclado (qualquer tecla fecha)", ACC, TRANSPARENT);
+            for (i, (k, d)) in AJ.iter().enumerate() {
+                let y = pyy + 44 + i as i32 * 24;
+                g.text(px + 16, y, 2, k, 0xFFFFFF, TRANSPARENT);
+                g.text(px + 16 + 16 * 26, y, 2, d, TXT, TRANSPARENT);
+            }
+            // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn), com o mesmo pictograma
+            let leg = self.legenda();
+            let cw = ((w - 48) / 5).min(300);
+            let ly = pyy + ph + 6;
+            for (i, tk) in leg.iter().enumerate() {
+                let (r, c) = (i / 5, i % 5);
+                let x = 24 + c as i32 * cw;
+                let y = ly + r as i32 * 34;
+                let on = !tk.l1.is_empty();
+                g.fill_rect(x, y, cw - 6, 32, if on { CARD } else { 0x0C1018 });
+                g.rect(x, y, cw - 6, 32, if on { LINE } else { 0x1A2030 });
+                if !on {
+                    continue;
+                }
+                glifo(&mut g, x + 3, y + 2, 28, tk);
+                let tx = x + 36;
+                g.text(tx, y + 2, 1, TECLAS[i], ACC, TRANSPARENT);
+                let livre = ((cw - 6 - 40) / 16).max(1) as usize;
+                let mut um = Text::<40>::new();
+                um.push_str(tk.l1);
+                if !tk.l2.is_empty() {
+                    um.push_str(" ");
+                    um.push_str(tk.l2);
+                }
+                if um.as_str().chars().count() <= livre {
+                    g.text(tx, y + 13, 2, um.as_str(), TXT, TRANSPARENT);
+                } else {
+                    g.text(tx, y + 12, 1, tk.l1, TXT, TRANSPARENT);
+                    g.text(tx, y + 21, 1, tk.l2, TXT, TRANSPARENT);
+                }
             }
         }
         if let Modo::Texto(_) = self.modo {
@@ -2883,16 +2923,7 @@ impl App for Cadeia {
                 return;
             }
             if self.pagina == 1 && pos == 7 {
-                match self.plugin_selecionado() {
-                    Some(_) => {
-                        let v = self.plugins_da_cadeia();
-                        let i = self.cur - 2;
-                        if let Some(n) = v.iter().position(|&x| x == i) {
-                            self.aplica(|me| me.liga_desliga(n, None));
-                        }
-                    }
-                    None => self.avisa("Selecione um plugin para ligar ou desligar"),
-                }
+                self.liga_desliga_sel();
                 return;
             }
             let c = tab[pos];
@@ -2939,6 +2970,8 @@ impl App for Cadeia {
                 let q = self.lista_novos();
                 match c {
                     0x1B => self.modo = Modo::Normal,
+                    KEY_LEFT => self.pick = self.pick.saturating_sub(5),
+                    KEY_RIGHT => self.pick = (self.pick + 5).min(q - 1),
                     KEY_UP => self.pick = (self.pick + q - 1) % q,
                     KEY_DOWN => self.pick = (self.pick + 1) % q,
                     b'\n' | b'\r' => {
@@ -2972,6 +3005,13 @@ impl App for Cadeia {
             }
             Modo::Normal => {}
         }
+        if self.ajuda {
+            // qualquer tecla fecha a ajuda; ?, Esc e Enter só fecham
+            self.ajuda = false;
+            if matches!(c, b'?' | 0x1B | b'\n' | b'\r') {
+                return;
+            }
+        }
         if self.z_pend {
             self.z_pend = false;
             let cmd = match c {
@@ -2988,8 +3028,18 @@ impl App for Cadeia {
                 self.buf.clear();
                 self.modo = Modo::Cmd;
             }
-            b'u' => self.desfaz(),
-            0x12 => self.refaz(),
+            b'u' | 0x1A => self.desfaz(),
+            0x12 | 0x19 => self.refaz(),
+            0x13 => self.salva(),
+            b'?' => self.ajuda = true,
+            b' ' => self.liga_desliga_sel(),
+            0x1B => {
+                if self.pagina != 1 {
+                    self.pagina = 1;
+                    self.grupo = 0;
+                    self.envia_icones();
+                }
+            }
             b'Z' => self.z_pend = true,
             KEY_LEFT => self.passo_no(-1),
             KEY_RIGHT => self.passo_no(1),
@@ -3090,6 +3140,7 @@ fn main() {
         },
         centro: -1,
         vista: 1,
+        ajuda: false,
         cache: Vec::new(),
         cache_p: Vec::new(),
         atlas: None,
