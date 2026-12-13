@@ -93,8 +93,9 @@ Write-Host '--- tela do runner ---'; ($t.Groups[1].Value -split "\r?\n") | Where
 $res = $m.Groups[1].Value
 $bad = 0
 if ($res -notmatch 'RESULTADO draw_ab OK \d+/\d+') { Write-Host '  FALTA  1a linha RESULTADO draw_ab OK'; $bad++ }
-if (([regex]::Matches($res, '(?m)^MEM ab tela=')).Count -ne 4) { Write-Host '  FALTA  as 4 linhas MEM ab (tela=0, tela=1, tela=0 grava, tela=1 grava) do A/B simulado'; $bad++ }
-if (([regex]::Matches($res, '(?m)^MEM ab .*P99,9 [\d.]+ us, maximo [\d.]+ us; violacoes de prazo \d+')).Count -ne 4) { Write-Host '  FALTA  P99, P99,9, maximo e violacoes em cada linha MEM ab'; $bad++ }
+if (([regex]::Matches($res, '(?m)^MEM ab tela=\d( grava_s=1)?: N=')).Count -ne 4) { Write-Host '  FALTA  as 4 linhas MEM ab (tela=0, tela=1, tela=0 grava, tela=1 grava) do A/B simulado'; $bad++ }
+if (([regex]::Matches($res, '(?m)^MEM ab tela=\d( grava_s=1)?: N=.*P99,9 [\d.]+ us, maximo [\d.]+ us; violacoes de prazo \d+')).Count -ne 4) { Write-Host '  FALTA  P99, P99,9, maximo e violacoes em cada linha MEM ab'; $bad++ }
+if (([regex]::Matches($res, '(?m)^MEM ab .* save: \d+ chamadas de save_presets: media \d+ us, pior \d+ us por chamada; janela de 100 ms .*violacoes de prazo na janela \d+')).Count -ne 2) { Write-Host '  FALTA  as 2 linhas `save:` (condicoes com gravacao forcada) com duracao da chamada e janela de 100 ms'; $bad++ }
 # ordem das condicoes por repeticao: ab = c0 c1 c2 c3 (rep 1) e c3 c2 c1 c0 (rep 2); ba = o inverso
 $ordem = @([regex]::Matches($text, '(?m)^\S+ (\d+)/32 bloco (\d+) (c\d) rep (\d)') | ForEach-Object { "$($_.Groups[2].Value)-$($_.Groups[4].Value)-$($_.Groups[3].Value)" })
 $esperado = @('6-1-c0','6-1-c1','6-1-c2','6-1-c3','6-2-c3','6-2-c2','6-2-c1','6-2-c0','64-1-c3','64-1-c2','64-1-c1','64-1-c0','64-2-c0','64-2-c1','64-2-c2','64-2-c3')

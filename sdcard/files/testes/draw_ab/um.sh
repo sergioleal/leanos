@@ -9,3 +9,4 @@ test x$QU = x1 || tinfo b$2-$3-r$4-custo "$(grep vivo_custo_dist $1/b$2-$3-r$4/r
 test x$QU = x1 || tinfo b$2-$3-r$4-acumulo "$(grep acumulo_entrada $1/b$2-$3-r$4/resultado.txt)"
 test x$QU = x1 || tinfo b$2-$3-r$4-gap "$(grep vivo_gap_audio $1/b$2-$3-r$4/resultado.txt)"
 test x$QU = x1 || tinfo b$2-$3-r$4-perdas "$(grep vivo_sem_perdas $1/b$2-$3-r$4/resultado.txt)"
+test x$QU = x1 || tinfo b$2-$3-r$4-save "$(grep vivo_save $1/b$2-$3-r$4/resultado.txt)"
