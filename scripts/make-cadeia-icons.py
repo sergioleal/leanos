@@ -19,55 +19,53 @@ COR = {
     "valor": (140, 85, 15), "board": (20, 105, 120), "cadeia": (140, 115, 10), "arq": (15, 125, 45),
     "neutro": (70, 75, 90),
 }
-# Cruz central do deck 5 x 3: tecla 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (indices 2, 6, 7, 8, 12).
-# (base, simbolo, linha1, linha2, grupo) por posicao; None = tecla sem icone. Igual a PAG1/PAG2/PAG4 de cadeia.rs.
+# Posicao espelha funcao: horizontal = ao longo da cadeia, vertical = atraves, centro (8) = liga/desliga (pag. 1) ou nova cadeia (pag. 2).
+# (base, simbolo, linha1, linha2, grupo) por posicao 0..13 (a 15 e o Menu); None = sem icone. Igual a PAG1/PAG2/PAG4 de cadeia.rs.
 PAG1 = [
     ("quad", "mais", "Plugin", "novo", "edit"),
-    ("quad", "menos", "Tirar", "plugin", "tira"),
-    ("", "cima", "Parâmetro", "acima", "param"),
-    ("pag", "", "Próxima", "página", "neutro"),
-    ("disco", "", "Gravar", "", "arq"),
     ("ctrl", "menos", "Diminuir", "valor", "valor"),
+    ("", "cima", "Parâmetro", "acima", "param"),
+    ("ctrl", "mais", "Aumentar", "valor", "valor"),
+    ("quad", "menos", "Tirar", "plugin", "tira"),
+    ("card", "esq", "Board", "anterior", "board"),
     ("", "esq", "Plugin", "anterior", "nav"),
     None,  # centro: icone do plugin selecionado (g*) ou v2
     ("", "dir", "Plugin", "seguinte", "nav"),
-    ("ctrl", "mais", "Aumentar", "valor", "valor"),
+    ("card", "dir", "Board", "seguinte", "board"),
+    ("pag", "", "Próxima", "página", "neutro"),
     ("", "desfaz", "Desfazer", "", "neutro"),
-    ("", "refaz", "Refazer", "", "neutro"),
     ("", "baixo", "Parâmetro", "abaixo", "param"),
-    ("", "visto", "OK", "", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
 ]
 PAG2 = [
-    ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
-    ("barras", "menos", "Tirar cadeia", "paralela", "tira"),
-    ("barras", "cima", "Cadeia", "anterior", "cadeia"),
-    ("pag", "", "Próxima", "página", "neutro"),
-    ("disco", "", "Gravar", "", "arq"),
-    ("quad", "cima", "Plugin para", "cadeia acima", "edit"),
-    ("quad", "esq", "Mover plugin", "para trás", "edit"),
-    None,
-    ("quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("quad", "baixo", "Plugin para", "cadeia abaixo", "edit"),
-    ("", "desfaz", "Desfazer", "", "neutro"),
     ("", "refaz", "Refazer", "", "neutro"),
+    ("quad", "cima", "Plugin para", "cadeia acima", "edit"),
+    ("barras", "cima", "Cadeia", "anterior", "cadeia"),
+    ("quad", "baixo", "Plugin para", "cadeia abaixo", "edit"),
+    ("barras", "menos", "Tirar cadeia", "paralela", "tira"),
+    ("card", "esq", "Board", "anterior", "board"),
+    ("quad", "esq", "Mover plugin", "para trás", "edit"),
+    ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
+    ("quad", "dir", "Mover plugin", "para frente", "edit"),
+    ("card", "dir", "Board", "seguinte", "board"),
+    ("pag", "", "Próxima", "página", "neutro"),
+    ("", "desfaz", "Desfazer", "", "neutro"),
     ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),
-    ("", "visto", "OK", "", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
 ]
 PAG4 = [
-    ("card", "mais", "Novo", "board", "board"),
+    ("", "refaz", "Refazer", "", "neutro"),
+    None, None, None,
     ("card", "menos", "Tirar", "board", "tira"),
-    None,
-    ("pag", "", "Próxima", "página", "neutro"),
-    ("disco", "", "Gravar", "", "arq"),
-    None,
     ("card", "esq", "Board", "anterior", "board"),
     None,
+    ("card", "mais", "Novo", "board", "board"),
+    None,
     ("card", "dir", "Board", "seguinte", "board"),
-    None,
+    ("pag", "", "Próxima", "página", "neutro"),
     ("", "desfaz", "Desfazer", "", "neutro"),
-    ("", "refaz", "Refazer", "", "neutro"),
     None,
-    ("", "visto", "OK", "", "neutro"),
+    ("disco", "", "Gravar", "", "arq"),
 ]
 
 
@@ -168,18 +166,29 @@ def gera_plugins():
             c = cor if lig else (62, 66, 78)
             im = Image.new("RGB", (100, 100), c)
             d = ImageDraw.Draw(im)
-            d.rectangle([2, 2, 97, 97], outline=BRANCO if lig else (120, 126, 140), width=2)
-            # monograma do plugin em um quadrado claro
-            d.rectangle([28, 8, 72, 40], fill=(235, 238, 245) if lig else (120, 126, 140))
+            d.rectangle([0, 0, 99, 99], outline=(47, 184, 99) if lig else (120, 126, 140), width=5 if lig else 2)
+            # monograma do plugin
+            d.rectangle([12, 10, 62, 36], fill=(235, 238, 245) if lig else (110, 116, 130))
             mono = nome.upper() if len(nome) <= 4 else nome[:3].upper()
             f = font(24 if len(mono) <= 2 else 18)
-            d.text((50 - d.textlength(mono, font=f) / 2, 12 if len(mono) <= 2 else 15), mono, font=f, fill=c if lig else (50, 54, 64))
-            linha(d, nome, 44, 15)
-            # faixa de estado bem visivel
-            d.rectangle([6, 66, 93, 92], fill=(20, 140, 60) if lig else (170, 40, 40))
-            linha(d, "LIGADO" if lig else "DESLIGADO", 69, 17)
+            d.text((37 - d.textlength(mono, font=f) / 2, 12 if len(mono) <= 2 else 15), mono, font=f, fill=c if lig else (50, 54, 64))
+            # LED (aceso verde com anel / apagado cinza escuro)
+            if lig:
+                d.ellipse([70, 8, 92, 30], fill=(255, 255, 255))
+                d.ellipse([73, 11, 89, 27], fill=(64, 255, 128))
+            else:
+                d.ellipse([70, 8, 92, 30], fill=(80, 86, 106))
+                d.ellipse([73, 11, 89, 27], fill=(35, 38, 46))
+            linha(d, nome, 40, 15)
+            # chave liga/desliga: botao a direita (ligado) ou a esquerda (desligado)
+            d.rounded_rectangle([20, 58, 80, 76], radius=9, fill=(47, 184, 99) if lig else (58, 63, 76), outline=BRANCO if lig else (106, 112, 136), width=2)
+            if lig:
+                d.ellipse([62, 60, 78, 74], fill=BRANCO)
+            else:
+                d.ellipse([22, 60, 38, 74], fill=(150, 156, 168))
+            linha(d, "LIGADO" if lig else "DESLIGADO", 79, 15)
             if not lig:
-                d.line([(6, 92), (93, 8)], fill=(255, 93, 93), width=4)
+                d.line([(6, 94), (93, 6)], fill=(255, 93, 93), width=3)
             im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
     for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v1", "", "pag", "Mais", "plugins"), ("v2", "", "", "Selecione", "um plugin")):
