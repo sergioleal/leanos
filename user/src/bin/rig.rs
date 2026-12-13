@@ -1064,7 +1064,7 @@ struct Rig {
     in_gain: Gain,
     master: Gain,
     mbuf: [ulib::MidiEvent; 32],
-    last_midi: String,
+    last_midi: TextoFixo,
     inq: Vec<f32>,
     /// Maior acumulo na fila de ENTRADA do rig (quadros) desde a ultima leitura: acima de 1 bloco = o rig esta atrasado e o atraso vira latencia fixa.
     inq_max: usize,
@@ -1172,7 +1172,7 @@ impl Rig {
             in_gain: Gain::new(RATE, 0.0, 10.0),
             master: Gain::new(RATE, 0.0, 10.0),
             mbuf: [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 32],
-            last_midi: String::new(),
+            last_midi: TextoFixo::novo(),
             // pre-alocados no tamanho maximo: o laco nao aloca (a fila de entrada tem teto de 64 blocos; os buffers cobrem o bloco variavel)
             inq: Vec::with_capacity(blk() * 64 + VMAX),
             inq_max: 0,
@@ -1285,12 +1285,12 @@ impl Rig {
         }
     }
 
-    fn fire(&mut self, a: MidiAction) {
+    fn fire(&mut self, a: &MidiAction) {
         match a {
             MidiAction::Next => self.step(1),
             MidiAction::Prev => self.step(-1),
             MidiAction::Mute => self.mute = !self.mute,
-            MidiAction::Board(n) => self.goto((n as usize).saturating_sub(1)),
+            MidiAction::Board(n) => self.goto((*n as usize).saturating_sub(1)),
             MidiAction::Volume { .. } | MidiAction::InGain { .. } | MidiAction::Param { .. } => {}
         }
     }
@@ -1344,24 +1344,25 @@ impl Rig {
         for k in 0..n {
             let e = self.mbuf[k];
             let (kind, d1, d2) = (e.status & 0xF0, e.data1, e.data2);
-            let maps: Vec<MidiMap> = self.midi.clone();
-            for m in maps {
+            // o mapa sai do `self` enquanto o evento e tratado (sem clonar: `fire`/`apply_param` precisam de `&mut self`) e volta depois
+            let maps = core::mem::take(&mut self.midi);
+            for m in maps.iter() {
                 match (kind, m.trigger) {
                     (0x90, MidiTrigger::Note(x)) if x == d1 && d2 > 0 => {
-                        self.last_midi = format!("nota {d1}");
-                        self.fire(m.action);
+                        self.last_midi.set(format_args!("nota {d1}"));
+                        self.fire(&m.action);
                     }
                     (0xB0, MidiTrigger::Cc(x)) if x == d1 => {
-                        self.last_midi = format!("CC {d1} = {d2}");
+                        self.last_midi.set(format_args!("CC {d1} = {d2}"));
                         let level = |lo: f32, hi: f32| lo + (hi - lo) * d2 as f32 / 127.0;
-                        match m.action {
-                            MidiAction::Volume { min_db, max_db } => self.master.set_db(level(min_db, max_db)),
-                            MidiAction::InGain { min_db, max_db } => self.in_gain.set_db(level(min_db, max_db)),
+                        match &m.action {
+                            MidiAction::Volume { min_db, max_db } => self.master.set_db(level(*min_db, *max_db)),
+                            MidiAction::InGain { min_db, max_db } => self.in_gain.set_db(level(*min_db, *max_db)),
                             MidiAction::Param { plugin, nth, name, min, max } => {
-                                let v = level(min, max);
-                                match self.apply_param(&plugin, nth, &name, v) {
-                                    Some(()) => self.last_midi = format!("CC {d1} -> {name} = {v:.2}"),
-                                    None => self.last_midi = format!("CC {d1}: {plugin}:{nth} {name} nao existe neste board"),
+                                let (nth, v) = (*nth, level(*min, *max));
+                                match self.apply_param(plugin, nth, name, v) {
+                                    Some(()) => self.last_midi.set(format_args!("CC {d1} -> {name} = {v:.2}")),
+                                    None => self.last_midi.set(format_args!("CC {d1}: {plugin}:{nth} {name} nao existe neste board")),
                                 }
                             }
                             a => {
@@ -1376,12 +1377,13 @@ impl Rig {
                         }
                     }
                     (0xC0, MidiTrigger::Program) => {
-                        self.last_midi = format!("PC {d1}");
+                        self.last_midi.set(format_args!("PC {d1}"));
                         self.goto(d1 as usize);
                     }
                     _ => {}
                 }
             }
+            self.midi = maps;
         }
     }
 
@@ -6840,6 +6842,42 @@ fn spin(secs: u64) {
 }
 
 // ---- medida do heap do rig (docs/MEMORIA_RIG.md) ---------------------------------------------
+
+/// Texto de tamanho fixo dentro do struct (sem alocar): `last_midi` do rig. Trunca no limite, em fronteira de caractere.
+struct TextoFixo {
+    buf: [u8; 160],
+    len: usize,
+}
+
+impl TextoFixo {
+    const fn novo() -> TextoFixo {
+        TextoFixo { buf: [0; 160], len: 0 }
+    }
+    fn set(&mut self, args: core::fmt::Arguments) {
+        self.len = 0;
+        let _ = core::fmt::Write::write_fmt(self, args);
+    }
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+    fn as_str(&self) -> &str {
+        core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
+    }
+}
+
+impl core::fmt::Write for TextoFixo {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        for c in s.chars() {
+            let n = c.len_utf8();
+            if self.len + n > self.buf.len() {
+                break;
+            }
+            c.encode_utf8(&mut self.buf[self.len..]);
+            self.len += n;
+        }
+        Ok(())
+    }
+}
 
 /// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
 fn heap_usado() -> usize {
