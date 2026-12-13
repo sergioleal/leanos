@@ -548,12 +548,14 @@ def pedal(ix, nome, cat, estilo, params, cor):
 
 
 def botao():
-    """Botão serrilhado sem ponteiro (o make-pedaleira.py desenha o ponteiro nos 64 ângulos)."""
+    """Botão serrilhado cromado com tampa preta, sem ponteiro (o make-pedaleira.py desenha o ponteiro nos 64 ângulos)."""
     M = materiais("#888888")
     r = KNOB_D / 2 * U
     cilindro("saia", r, 0, 1.4e-3, M["borracha"], lados=128, bevel=0.5e-3)
     cilindro("corpo", r * 0.80, 1.4e-3, 7.6e-3, M["cromo_serr"], lados=160, bevel=0.5e-3)
-    cilindro("tampa", r * 0.72, 7.6e-3, 8.4e-3, M["aluminio"], lados=128, bevel=0.45e-3)
+    # tampa preta anodizada (fosco acetinado): o ponteiro claro desenhado por cima tem contraste forte
+    tampa = fosco("anodizado", (0.006, 0.006, 0.007, 1), 0.55, coat=0.0)
+    cilindro("tampa", r * 0.72, 7.6e-3, 8.4e-3, tampa, lados=128, bevel=0.45e-3)
 
 
 def lente(acesa, cor):

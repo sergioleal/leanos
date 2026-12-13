@@ -864,25 +864,77 @@ def corpo_render(pasta, paleta, ix, tam):
     return reduz_pm(tira_veu(im, corpo), w, h), (p, p)
 
 
+def lum(rgb):
+    c = [x / 255 for x in rgb]
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+PONTEIRO = (255, 255, 255)
+ARCO = (255, 250, 238)
+
+
 def atlas_botoes_render(pasta, e, quadros=64):
-    """Botão renderizado + ponteiro creme na tampa (elipse da câmera inclinada), em 64 ângulos."""
-    base = tira_veu(Image.open(os.path.join(pasta, "botao.png")).convert("RGBA"))
+    """Botão renderizado (tampa preta) + ponteiro branco espesso com contorno escuro + arco de posição em volta
+    (trilha escura e trecho aceso do início até o valor), em 64 ângulos. O arco fica no plano do topo do pedal
+    (elipse da câmera inclinada) e lê bem sobre qualquer cor de esmalte."""
+    base = Image.open(os.path.join(pasta, "botao.png")).convert("RGBA")
     B = base.size[0]
-    k = B / 76.0  # pixels do render por pixel de projeto (quadro de 76 = botão de 56 + 2 x 10)
+    kb = B / 76.0
+    base = tira_veu(base, (B / 2 - 29 * kb, B / 2 - 36 * kb, B / 2 + 29 * kb, B / 2 + 29 * kb))  # sombra some na borda
+    SSA = 2  # supersampling extra para o desenho do arco e do ponteiro
+    base = base.resize((B * SSA, B * SSA), Image.Resampling.LANCZOS)
+    B *= SSA
+    k = B / 76.0  # pixels por pixel de projeto (quadro de 76 = botão de 56 + 2 x 10)
+    ci = math.cos(R_INCL)
     R = 0.72 * 28 * k  # raio da tampa
     sobe = 8.4e-3 * math.sin(R_INCL) / 0.0003 * k  # a tampa (8,4 mm) aparece acima do centro da base
     cy, cx = B / 2 - sobe, B / 2
+    # contraste medido: ponteiro x média da tampa (pixels do render, dentro de 0,8 R)
+    arr = np.asarray(base.convert("RGB"), dtype=np.float32)
+    yy, xx = np.mgrid[0:B, 0:B]
+    m = (((xx - cx) / R) ** 2 + ((yy - cy) / (R * ci)) ** 2) < 0.64
+    tampa = arr[m].mean(axis=0)
+    lt, lp = lum(tampa), lum(PONTEIRO)
+    contraste = (max(lt, lp) + 0.05) / (min(lt, lp) + 0.05)
+    print(f"botão: tampa média RGB {tampa.astype(int).tolist()}, ponteiro {PONTEIRO}: contraste {contraste:.1f}:1")
+    ra = 33.0 * k  # raio do arco (fora da saia do botão, que tem raio 28)
+    larg = 2.6 * k
     lado = int(round(76 * e))
     at = Image.new("RGBA", (lado * 8, lado * (quadros // 8)), (0, 0, 0, 0))
+    bx, by = B / 2, B / 2  # centro da base (o arco fica no plano do topo do pedal)
+
+    def arco(dr, a0, a1, cor, w):
+        n = max(2, int(abs(a1 - a0) / 3) + 1)
+        pts = []
+        for t in range(n + 1):
+            a = math.radians(a0 + (a1 - a0) * t / n)
+            pts.append((bx + math.sin(a) * ra, by - math.cos(a) * ra * ci))
+        dr.line(pts, fill=cor, width=int(w), joint="curve")
+        for p in (pts[0], pts[-1]):
+            dr.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=cor)
+
     for q in range(quadros):
-        a = math.radians(-135 + 270 * q / (quadros - 1))
-        im = base.copy()
+        ang = -135 + 270 * q / (quadros - 1)
+        a = math.radians(ang)
+        # arco: trilha escura e trecho aceso com brilho (camada separada, embaixo do botão)
+        cam = Image.new("RGBA", (B, B), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(cam)
+        arco(dr, -135, 135, (0, 0, 0, 150), larg * 1.9)
+        brilho = Image.new("RGBA", (B, B), (0, 0, 0, 0))
+        if ang > -134:
+            arco(ImageDraw.Draw(brilho), -135, ang, ARCO + (255,), larg * 2.2)
+            brilho = brilho.filter(ImageFilter.GaussianBlur(2.2 * k))
+            cam.alpha_composite(Image.eval(brilho, lambda v: v) if False else brilho)
+            arco(dr, -135, ang, ARCO + (255,), larg)
+        im = cam
+        im.alpha_composite(base)
         dr = ImageDraw.Draw(im)
-        ux, uy = math.sin(a), -math.cos(a) * math.cos(R_INCL)
-        p0 = (cx + ux * R * 0.18, cy + uy * R * 0.18)
-        p1 = (cx + ux * R * 0.92, cy + uy * R * 0.92)
-        dr.line([p0, p1], fill=(10, 10, 12, 230), width=max(2, int(R * 0.20)))
-        dr.line([p0, p1], fill=(246, 238, 220, 255), width=max(1, int(R * 0.11)))
+        ux, uy = math.sin(a), -math.cos(a) * ci
+        p0 = (cx + ux * R * 0.08, cy + uy * R * 0.08)
+        p1 = (cx + ux * R * 0.97, cy + uy * R * 0.97)
+        dr.line([p0, p1], fill=(0, 0, 0, 255), width=int(R * 0.34))
+        dr.line([p0, p1], fill=PONTEIRO + (255,), width=int(R * 0.20))
         at.paste(reduz_pm(im, lado, lado), ((q % 8) * lado, (q // 8) * lado))
     return at, lado
 
