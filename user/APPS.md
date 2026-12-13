@@ -286,7 +286,7 @@ A lista de programas vem de `user/src/bin/*.rs`: um programa novo entra sozinho 
 
 `audiotest` (gerador de senoide: `audiotest [s] [hz]`; não confundir com o crate de testes `audiotest/`), `cartao`
 (benchmark e identificação do cartão, `docs/STORE.md`), `dtest` e `rdbench` (diagnóstico), `rig` (`docs/RIG.md`),
-`update` (`docs/UPDATE.md`), `deck` (ver abaixo) e `midimon` (monitor MIDI; driver em `src/drivers/usb_midi.rs`).
+`cadeia` (editor gráfico da cadeia LOPS: lê e grava o `rig.txt` com o `rigpkg`, o mesmo código do `rig`; hardfloat, só entra se estiver numa tecla), `update` (`docs/UPDATE.md`), `deck` (ver abaixo) e `midimon` (monitor MIDI; driver em `src/drivers/usb_midi.rs`).
 Todos têm linha em `user/app_icons.txt`.
 
 ## Fora do framework (de propósito)
