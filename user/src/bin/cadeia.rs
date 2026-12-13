@@ -201,9 +201,89 @@ enum Modo {
     Cmd,       // linha de comando estilo vi (:w :q ...)
 }
 
-/// Teclas do D6 (a tecla n = Fn do teclado; a 15 e o Menu): F1 plugin +, F2 tira, F3/F4 no, F5/F6 parametro,
-/// F7/F8 valor -/+, F9/F10 board, F11 board novo, F12 grava, S-F1 volta (cancela), S-F2 OK (Enter).
-const ICONS: [(usize, &[u8]); 14] = [
+/// Pictograma de uma tecla: forma base + símbolo (o mesmo desenho dos ícones do D6, scripts/make-cadeia-icons.py).
+#[derive(Clone, Copy, PartialEq)]
+enum Base {
+    Nada,
+    Quadrado, // plugin
+    Cartao,   // board
+    Controle, // valor
+    Barras,   // cadeia paralela
+    Disco,    // gravar
+    Pagina,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Sym {
+    Nada,
+    Mais,
+    Menos,
+    Esq,
+    Dir,
+    Cima,
+    Baixo,
+    Visto,
+    Desfaz,
+}
+/// Uma tecla do D6 e da legenda: duas linhas de texto em palavras completas, pictograma e cor do grupo.
+#[derive(Clone, Copy)]
+struct Tecla {
+    l1: &'static str,
+    l2: &'static str,
+    base: Base,
+    sym: Sym,
+    cor: u32,
+}
+const fn t(l1: &'static str, l2: &'static str, base: Base, sym: Sym, cor: u32) -> Tecla {
+    Tecla { l1, l2, base, sym, cor }
+}
+const NAV: u32 = 0x4AA3FF;
+const PARAM: u32 = 0xB49CFF;
+const EDIT: u32 = 0x46C97A;
+const TIRA: u32 = 0xFF6B6B;
+const VALOR: u32 = 0xFFA94A;
+const BOARD: u32 = 0x3CC8D8;
+const CADEIA: u32 = 0xF0D040;
+const ARQ: u32 = 0x6EE07A;
+const NEUTRO: u32 = 0xC0C6D4;
+const VAZIA: Tecla = t("", "", Base::Nada, Sym::Nada, 0x2A3346);
+/// Página 1 (editar): a tecla n do D6 = Fn do teclado.
+const PAG1: [Tecla; 15] = [
+    t("Plugin", "novo", Base::Quadrado, Sym::Mais, EDIT),
+    t("Tirar", "plugin", Base::Quadrado, Sym::Menos, TIRA),
+    t("Plugin", "anterior", Base::Nada, Sym::Esq, NAV),
+    t("Plugin", "seguinte", Base::Nada, Sym::Dir, NAV),
+    t("Parâmetro", "acima", Base::Nada, Sym::Cima, PARAM),
+    t("Parâmetro", "abaixo", Base::Nada, Sym::Baixo, PARAM),
+    t("Diminuir", "valor", Base::Controle, Sym::Menos, VALOR),
+    t("Aumentar", "valor", Base::Controle, Sym::Mais, VALOR),
+    t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
+    t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
+    t("Teclas de", "cadeias", Base::Pagina, Sym::Nada, NEUTRO),
+    t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
+    t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
+    t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
+    t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
+];
+/// Página 2 (cadeias paralelas e boards).
+const PAG2: [Tecla; 15] = [
+    t("Nova cadeia", "paralela", Base::Barras, Sym::Mais, CADEIA),
+    t("Tirar cadeia", "paralela", Base::Barras, Sym::Menos, TIRA),
+    t("Cadeia", "anterior", Base::Barras, Sym::Cima, CADEIA),
+    t("Cadeia", "seguinte", Base::Barras, Sym::Baixo, CADEIA),
+    t("Plugin para", "cadeia acima", Base::Quadrado, Sym::Cima, EDIT),
+    t("Plugin para", "cadeia abaixo", Base::Quadrado, Sym::Baixo, EDIT),
+    t("Novo", "board", Base::Cartao, Sym::Mais, BOARD),
+    t("Tirar", "board", Base::Cartao, Sym::Menos, TIRA),
+    t("Mover plugin", "para trás", Base::Quadrado, Sym::Esq, EDIT),
+    t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
+    t("Teclas de", "edição", Base::Pagina, Sym::Nada, NEUTRO),
+    t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
+    t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
+    t("OK", "", Base::Nada, Sym::Visto, NEUTRO),
+    t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
+];
+/// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
+const ICONS_P1: [(usize, &[u8]); 14] = [
     (0, ulib::icon!("cadeia/k0")),
     (1, ulib::icon!("cadeia/k1")),
     (2, ulib::icon!("cadeia/k2")),
@@ -218,6 +298,22 @@ const ICONS: [(usize, &[u8]); 14] = [
     (11, ulib::icon!("cadeia/k11")),
     (12, ulib::icon!("cadeia/k12")),
     (13, ulib::icon!("cadeia/k13")),
+];
+const ICONS_P2: [(usize, &[u8]); 14] = [
+    (0, ulib::icon!("cadeia/q0")),
+    (1, ulib::icon!("cadeia/q1")),
+    (2, ulib::icon!("cadeia/q2")),
+    (3, ulib::icon!("cadeia/q3")),
+    (4, ulib::icon!("cadeia/q4")),
+    (5, ulib::icon!("cadeia/q5")),
+    (6, ulib::icon!("cadeia/q6")),
+    (7, ulib::icon!("cadeia/q7")),
+    (8, ulib::icon!("cadeia/q8")),
+    (9, ulib::icon!("cadeia/q9")),
+    (10, ulib::icon!("cadeia/q10")),
+    (11, ulib::icon!("cadeia/q11")),
+    (12, ulib::icon!("cadeia/q12")),
+    (13, ulib::icon!("cadeia/q13")),
 ];
 
 /// Estado do modelo para desfazer/refazer (boards, pacote, cursor) e a versão dele.
@@ -255,6 +351,7 @@ struct Cadeia {
     redo: Vec<Snap>,
     quit: bool,
     z_pend: bool,
+    pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards
     nao_entendi: usize,
     issues: Vec<(Severity, Option<usize>, String)>,
     custo: Vec<f32>,
@@ -317,10 +414,10 @@ impl Cadeia {
                 let atual = self.snapshot();
                 self.redo.push(atual);
                 self.restaura(s);
-                let m = format!("desfeito ({} restam)", self.undo.len());
+                let m = format!("Desfeito (restam {} para desfazer)", self.undo.len());
                 self.avisa(&m);
             }
-            None => self.avisa("nada para desfazer"),
+            None => self.avisa("Não há nada para desfazer"),
         }
     }
     fn refaz(&mut self) {
@@ -329,10 +426,10 @@ impl Cadeia {
                 let atual = self.snapshot();
                 self.undo.push(atual);
                 self.restaura(s);
-                let m = format!("refeito ({} para refazer)", self.redo.len());
+                let m = format!("Refeito (restam {} para refazer)", self.redo.len());
                 self.avisa(&m);
             }
-            None => self.avisa("nada para refazer"),
+            None => self.avisa("Não há nada para refazer"),
         }
     }
     /// A linha de comando estilo vi (`:w`, `:q`, `:q!`, `:wq`, `:x`, `:e`, `:e!`, `:u`, `:red`).
@@ -343,7 +440,7 @@ impl Cadeia {
             "w" => self.salva(),
             "q" => {
                 if self.sujo() {
-                    self.avisa("alterações não gravadas, use :q! ou :wq");
+                    self.avisa("Alterações não gravadas: use :q! para sair sem gravar ou :wq para gravar e sair");
                 } else {
                     self.quit = true;
                 }
@@ -357,7 +454,7 @@ impl Cadeia {
             }
             "e" => {
                 if self.sujo() {
-                    self.avisa("alterações não gravadas, use :e! para descartar");
+                    self.avisa("Alterações não gravadas: use :e! para descartar e recarregar");
                 } else {
                     self.carrega();
                 }
@@ -365,31 +462,48 @@ impl Cadeia {
             "e!" => self.carrega(),
             "u" | "undo" => self.desfaz(),
             "red" | "redo" => self.refaz(),
+            "nova" | "cadeia+" => {
+                self.aplica(|me| me.nova_cadeia());
+                self.modo = Modo::Escolhe;
+                self.pick = 0;
+            }
+            "tira" | "cadeia-" => self.aplica(|me| me.tira_cadeia()),
             _ => {
-                let m = format!("comando desconhecido: :{c}");
+                let m = format!("Comando desconhecido: :{c}");
                 self.avisa(&m);
             }
         }
     }
-    fn legenda(&self) -> [&'static str; 15] {
-        let mut l = [""; 15];
-        l[14] = "menu";
+    fn legenda(&self) -> [Tecla; 15] {
         match self.modo {
             Modo::Normal => {
-                l = ["+ plugin", "- plugin", "no <", "no >", "param ^", "param v", "valor -", "valor +", "board <", "board >", "board novo", "grava", "desfaz", "OK", "menu"];
+                if self.pagina == 2 { PAG2 } else { PAG1 }
             }
             Modo::Escolhe => {
-                l[4] = "sobe";
-                l[5] = "desce";
-                l[12] = "volta";
-                l[13] = "escolhe";
+                let mut l = [VAZIA; 15];
+                l[4] = t("Item", "acima", Base::Nada, Sym::Cima, PARAM);
+                l[5] = t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM);
+                l[12] = t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[13] = t("Escolher", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[14] = PAG1[14];
+                l
             }
             Modo::Texto(_) | Modo::Cmd => {
-                l[12] = "cancela";
-                l[13] = "OK";
+                let mut l = [VAZIA; 15];
+                l[12] = t("Cancelar", "", Base::Nada, Sym::Esq, NEUTRO);
+                l[13] = t("OK", "", Base::Nada, Sym::Visto, NEUTRO);
+                l[14] = PAG1[14];
+                l
             }
         }
-        l
+    }
+    fn envia_icones(&self) {
+        ulib::deck_clear();
+        for &(p, j) in self.icons() {
+            ulib::deck_image(p, j);
+        }
+        ulib::deck_image(14, app::ICON_MENU);
+        ulib::deck_commit();
     }
     fn pkg(&self) -> Package {
         let mut p = self.base.clone();
@@ -469,19 +583,19 @@ impl Cadeia {
         self.revalida();
         let erros = self.issues.iter().filter(|i| i.0 == Severity::Error).count();
         if erros > 0 {
-            self.avisa(&format!("nao gravei: {erros} erro(s) (veja a lista abaixo)"));
+            self.avisa(&format!("Não gravei: {erros} erro(s), veja a lista de erros"));
             return;
         }
         let texto = self.pkg().to_text();
         if texto.len() > 60 * 1024 {
-            self.avisa("rig.txt passa de 60 KiB: nao gravei");
+            self.avisa("Não gravei: o rig.txt passaria de 60 KiB");
             return;
         }
         let _ = ulib::fs::mkdir(&self.dir);
         let path = format!("{}/rig.txt", self.dir);
         if ulib::fs::write(&path, texto.as_bytes()) {
             self.salvo_ver = self.ver;
-            self.avisa(&format!("gravado {path} ({} bytes)", texto.len()));
+            self.avisa(&format!("Gravado em {path} ({} bytes)", texto.len()));
         } else {
             self.avisa(&format!("ERRO ao gravar {path}"));
         }
@@ -489,15 +603,15 @@ impl Cadeia {
 
     // ---- acrescentar / tirar / mover
     fn lista_novos(&self) -> usize {
-        KNOWN.len() + 2 // plugins LOPS + EQ interno + RAMO
+        KNOWN.len() + 1 // plugins LOPS + EQ interno (a cadeia paralela tem teclas próprias)
     }
     fn nome_novo(&self, i: usize) -> String {
         if i < KNOWN.len() {
             curto(KNOWN[i].id).to_string()
         } else if i == KNOWN.len() {
-            "eq (estagio interno)".to_string()
+            "EQ (estágio interno do rig)".to_string()
         } else {
-            "ramo (em paralelo)".to_string()
+            String::new()
         }
     }
     fn acrescenta(&mut self, i: usize) {
@@ -508,10 +622,8 @@ impl Cadeia {
                 p.args.push((nome.to_string(), String::new()));
             }
             Item::St(Stage::Plugin(p))
-        } else if i == KNOWN.len() {
-            Item::St(Stage::Eq(EqBand { kind: EqKind::Peak, freq: 1000.0, gain_db: 0.0, q: 0.707 }))
         } else {
-            Item::Ramo
+            Item::St(Stage::Eq(EqBand { kind: EqKind::Peak, freq: 1000.0, gain_db: 0.0, q: 0.707 }))
         };
         let pos = if self.cur >= 2 { (self.cur - 1).min(self.items_len()) } else { 0 };
         self.boards[self.b].items.insert(pos, it);
@@ -521,6 +633,10 @@ impl Cadeia {
     }
     fn tira(&mut self) {
         let n = self.items_len();
+        if self.cur >= 2 && self.cur < 2 + n && matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo) {
+            self.tira_cadeia();
+            return;
+        }
         if self.cur >= 2 && self.cur < 2 + n {
             self.boards[self.b].items.remove(self.cur - 2);
             self.cur = self.cur.min(self.nos() - 2).max(1);
@@ -542,9 +658,128 @@ impl Cadeia {
         self.cur = j as usize + 2;
         self.revalida();
     }
+    /// (início, fim exclusivo) de cada cadeia em `items`: a 1ª é a do começo do board; cada `ramo` abre outra (em paralelo).
+    fn cadeias(&self) -> Vec<(usize, usize)> {
+        let mut v = Vec::new();
+        let mut ini = 0;
+        for (i, x) in self.boards[self.b].items.iter().enumerate() {
+            if matches!(x, Item::Ramo) {
+                v.push((ini, i));
+                ini = i + 1;
+            }
+        }
+        v.push((ini, self.items_len()));
+        v
+    }
+    fn cadeia_do_no(&self, no: usize) -> usize {
+        let c = self.cadeias();
+        if no <= 1 {
+            return 0;
+        }
+        if no >= self.items_len() + 2 {
+            return c.len() - 1;
+        }
+        let i = no - 2;
+        for (k, &(a, b)) in c.iter().enumerate() {
+            let marca = if k == 0 { 0 } else { a - 1 };
+            if i >= marca && i < b {
+                return k;
+            }
+        }
+        c.len() - 1
+    }
+    /// Primeiro nó da cadeia `k` (o 1º plugin; se vazia, a entrada ou o marcador dela).
+    fn no_da_cadeia(&self, k: usize) -> usize {
+        let (a, b) = self.cadeias()[k];
+        if a < b {
+            a + 2
+        } else if k == 0 {
+            1
+        } else {
+            a + 1
+        }
+    }
+    fn nova_cadeia(&mut self) {
+        if self.cadeias().len() >= rigpkg::MAX_STAGES {
+            self.avisa("Limite de cadeias paralelas atingido (cada cadeia precisa de um estágio; máximo 64 por board)");
+            return;
+        }
+        self.boards[self.b].items.push(Item::Ramo);
+        self.cur = self.items_len() + 1;
+        self.row = 0;
+        self.revalida();
+    }
+    fn tira_cadeia(&mut self) {
+        let c = self.cadeias();
+        if c.len() < 2 {
+            self.avisa("Só há uma cadeia: não há cadeia paralela para tirar");
+            return;
+        }
+        let k = self.cadeia_do_no(self.cur);
+        let (a, b) = c[k];
+        if k == 0 {
+            self.boards[self.b].items.drain(0..=b); // a cadeia 1 e o marcador da seguinte, que passa a ser a 1ª
+        } else {
+            self.boards[self.b].items.drain(a - 1..b);
+        }
+        let k2 = k.min(self.cadeias().len() - 1);
+        self.cur = self.no_da_cadeia(k2);
+        self.row = 0;
+        self.revalida();
+    }
+    fn vai_cadeia(&mut self, d: i32) {
+        let c = self.cadeias();
+        let k = self.cadeia_do_no(self.cur) as i32 + d;
+        if k < 0 || k as usize >= c.len() {
+            self.avisa(if d < 0 { "Já é a primeira cadeia" } else { "Já é a última cadeia" });
+            return;
+        }
+        self.cur = self.no_da_cadeia(k as usize);
+        self.row = 0;
+    }
+    /// Leva o plugin selecionado ao fim da cadeia de cima (d = -1) ou de baixo (d = +1).
+    fn leva_plugin(&mut self, d: i32) {
+        let n = self.items_len();
+        if self.cur < 2 || self.cur >= 2 + n || matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo) {
+            self.avisa("Selecione um plugin para levá-lo a outra cadeia");
+            return;
+        }
+        let k = self.cadeia_do_no(self.cur) as i32 + d;
+        if k < 0 || k as usize >= self.cadeias().len() {
+            self.avisa(if d < 0 { "Não há cadeia acima" } else { "Não há cadeia abaixo: crie uma (Nova cadeia paralela)" });
+            return;
+        }
+        let it = self.boards[self.b].items.remove(self.cur - 2);
+        let fim = self.cadeias()[k as usize].1;
+        self.boards[self.b].items.insert(fim, it);
+        self.cur = fim + 2;
+        self.row = 0;
+        self.revalida();
+    }
+    /// Plugin anterior/seguinte; o marcador de uma cadeia que já tem plugins é pulado.
+    fn passo_no(&mut self, d: i32) {
+        let n = self.nos() as i32;
+        let mut c = self.cur as i32;
+        loop {
+            c += d;
+            if c < 0 || c >= n {
+                return;
+            }
+            let cu = c as usize;
+            if cu >= 2 && cu < self.nos() - 1 && matches!(self.boards[self.b].items[cu - 2], Item::Ramo) {
+                let it = &self.boards[self.b].items;
+                if cu - 1 < it.len() && !matches!(it[cu - 1], Item::Ramo) {
+                    continue;
+                }
+            }
+            self.cur = cu;
+            self.row = 0;
+            return;
+        }
+    }
     fn novo_board(&mut self) {
         if self.boards.len() >= rigpkg::MAX_BOARDS {
-            self.avisa("limite de boards");
+            self.avisa("Limite de boards atingido");
             return;
         }
         let nome = format!("board {}", self.boards.len() + 1);
@@ -556,7 +791,7 @@ impl Cadeia {
     }
     fn apaga_board(&mut self) {
         if self.boards.len() <= 1 {
-            self.avisa("o pacote precisa de pelo menos um board");
+            self.avisa("O pacote precisa de pelo menos um board");
             return;
         }
         self.boards.remove(self.b);
@@ -774,64 +1009,116 @@ impl Cadeia {
         let pct = ((c / rigpkg::COST_LIMIT_US) * 100.0) as i32;
         g.fill_rect(25, 135, (bw - 2) * pct.clamp(0, 100) / 100, 6, if pct > 100 { ERC } else if pct > 70 { WAC } else { OKC });
 
-        // a cadeia: ENTRADA -> itens -> SAÍDA
+        // as cadeias, uma abaixo da outra: [ENTRADA | CADEIA k] -> plugins -> [SAÍDA]
         let n = self.items_len();
-        let total = n + 2;
-        let (bw, bh, gap) = (156, 76, 30);
-        let por_linha = (((w - 48) / (bw + gap)) as usize).max(1);
-        let y0 = 156;
+        let cads = self.cadeias();
+        let ncad = cads.len();
+        let kcur = self.cadeia_do_no(self.cur);
+        let (bw, gap) = (140, 26);
+        let rh: i32 = if ncad <= 2 { 84 } else { 60 };
+        let bh = rh - 12;
+        let y0 = 168;
+        let cap = (((w - 48 + gap) / (bw + gap)) as usize).max(3);
         let mut fim_y = y0;
-        let mut ramo = 0;
-        for k in 0..total {
-            let no = k + 1; // nó 1 = entrada
-            let (r, col) = (k / por_linha, k % por_linha);
-            let x = 24 + col as i32 * (bw + gap);
-            let y = y0 + r as i32 * (bh + 18);
-            fim_y = y + bh;
-            let sel = self.cur == no;
-            let (titulo, cor): (Text<16>, u32) = if no == 1 {
-                (Text::from_str("ENTRADA"), ACC)
-            } else if no == n + 2 {
-                (Text::from_str("SAIDA"), ACC)
-            } else {
-                match &self.boards[self.b].items[no - 2] {
-                    Item::Ramo => {
-                        ramo += 1;
-                        let mut t = Text::<16>::new();
-                        let _ = write!(t, "RAMO {}", ramo + 1);
-                        (t, WAC)
-                    }
-                    Item::St(Stage::Eq(_)) => (Text::from_str("EQ"), OKC),
-                    Item::St(Stage::Plugin(p)) => {
-                        let c = match curto(&p.id) {
-                            "nam" => 0xC07CFF,
-                            "ir" => 0xFFA94A,
-                            _ => 0x5CC8FF,
-                        };
-                        let mut t = Text::<16>::new();
-                        for ch in curto(&p.id).chars().take(9) {
-                            let _ = t.write_char(ch.to_ascii_uppercase());
-                        }
-                        (t, c)
-                    }
+        // cabeçalho da seleção: cadeia k de N, plugin i de M, estágios do board
+        {
+            let (a, bf) = cads[kcur];
+            let mut t = Text::<120>::new();
+            let _ = write!(t, "Cadeia {} de {}", kcur + 1, ncad);
+            if self.cur >= 2 && self.cur < n + 2 {
+                let i = self.cur - 2;
+                if i >= a && i < bf {
+                    let _ = write!(t, ",  plugin {} de {}", i - a + 1, bf - a);
                 }
-            };
-            g.fill_rect(x, y, bw, bh, if sel { 0x1B2A44 } else { CARD });
-            g.rect(x, y, bw, bh, cor);
-            if sel {
-                g.rect(x - 2, y - 2, bw + 4, bh + 4, 0xFFFFFF);
             }
-            g.text(x + 8, y + 8, 2, titulo.as_str(), cor, TRANSPARENT);
-            let mut s = Text::<24>::new();
-            self.resumo(no, &mut s);
-            let mut cut = Text::<10>::new();
-            cut.push_str(s.as_str());
-            g.text(x + 8, y + 40, 2, cut.as_str(), TXT, TRANSPARENT);
-            if k + 1 < total && col + 1 < por_linha {
-                let ax = x + bw + 4;
-                g.line(ax, y + bh / 2, ax + gap - 10, y + bh / 2, DIM);
-                g.line(ax + gap - 10, y + bh / 2, ax + gap - 16, y + bh / 2 - 4, DIM);
-                g.line(ax + gap - 10, y + bh / 2, ax + gap - 16, y + bh / 2 + 4, DIM);
+            let est = self.boards[self.b].items.iter().filter(|x| !matches!(x, Item::Ramo)).count();
+            let _ = write!(t, ",  estagios {}/{}", est, rigpkg::MAX_STAGES);
+            g.text(420, 126, 2, t.as_str(), 0xFFFFFF, TRANSPARENT);
+        }
+        for (k, &(a, bfim)) in cads.iter().enumerate() {
+            let y = y0 + k as i32 * rh;
+            fim_y = y + bh;
+            let mut slots: Vec<usize> = Vec::new();
+            slots.push(if k == 0 { 1 } else { a + 1 });
+            for i in a..bfim {
+                slots.push(i + 2);
+            }
+            slots.push(n + 2);
+            let mut ini = 0usize;
+            if slots.len() > cap && k == kcur {
+                if let Some(p) = slots.iter().position(|&x| x == self.cur) {
+                    ini = (p + 1).saturating_sub(cap).min(slots.len() - cap);
+                }
+            }
+            let fim = (ini + cap).min(slots.len());
+            for (j, &no) in slots[ini..fim].iter().enumerate() {
+                let x = 24 + j as i32 * (bw + gap);
+                let eh_saida = no == n + 2;
+                let sel = self.cur == no && (!eh_saida || k == ncad - 1);
+                let (titulo, cor): (Text<16>, u32) = if no == 1 {
+                    (Text::from_str("ENTRADA"), ACC)
+                } else if eh_saida {
+                    (Text::from_str("SAÍDA"), ACC)
+                } else {
+                    match &self.boards[self.b].items[no - 2] {
+                        Item::Ramo => {
+                            let mut t = Text::<16>::new();
+                            let _ = write!(t, "CADEIA {}", k + 1);
+                            (t, WAC)
+                        }
+                        Item::St(Stage::Eq(_)) => (Text::from_str("EQ"), OKC),
+                        Item::St(Stage::Plugin(p)) => {
+                            let c = match curto(&p.id) {
+                                "nam" => 0xC07CFF,
+                                "ir" => 0xFFA94A,
+                                _ => 0x5CC8FF,
+                            };
+                            let mut t = Text::<16>::new();
+                            for ch in curto(&p.id).chars().take(9) {
+                                let _ = t.write_char(ch.to_ascii_uppercase());
+                            }
+                            (t, c)
+                        }
+                    }
+                };
+                if sel {
+                    // seleção: fundo forte, borda grossa branca + amarela, texto em negrito e uma seta acima (não depende só da cor)
+                    for e in 0..4 {
+                        g.rect(x - 4 + e, y - 4 + e, bw + 8 - 2 * e, bh + 8 - 2 * e, if e < 2 { 0xFFFFFF } else { 0xFFD54A });
+                    }
+                    g.fill_rect(x, y, bw, bh, 0x2F66C8);
+                    for e in 0..9 {
+                        g.line(x + bw / 2 - 8 + e, y - 12 + e, x + bw / 2 + 8 - e, y - 12 + e, 0xFFD54A);
+                    }
+                    g.text(x + 8, y + 6, 2, titulo.as_str(), 0xFFFFFF, TRANSPARENT);
+                    g.text(x + 9, y + 6, 2, titulo.as_str(), 0xFFFFFF, TRANSPARENT);
+                } else {
+                    g.fill_rect(x, y, bw, bh, 0x0F131C);
+                    g.rect(x, y, bw, bh, 0x39425A);
+                    g.text(x + 8, y + 6, 2, titulo.as_str(), cor, TRANSPARENT);
+                }
+                let mut s = Text::<24>::new();
+                if eh_saida && k + 1 < ncad {
+                    s.push_str("soma");
+                } else {
+                    self.resumo(no, &mut s);
+                }
+                let mut cut = Text::<10>::new();
+                cut.push_str(s.as_str());
+                let (vs, vy) = if bh >= 70 { (2, y + bh - 28) } else { (1, y + bh - 16) };
+                g.text(x + 8, vy, vs, cut.as_str(), if sel { 0xFFFFFF } else { DIM }, TRANSPARENT);
+                if j + 1 < fim - ini {
+                    let ax = x + bw + 2;
+                    g.line(ax, y + bh / 2, ax + gap - 8, y + bh / 2, DIM);
+                    g.line(ax + gap - 8, y + bh / 2, ax + gap - 14, y + bh / 2 - 4, DIM);
+                    g.line(ax + gap - 8, y + bh / 2, ax + gap - 14, y + bh / 2 + 4, DIM);
+                }
+            }
+            if ini > 0 {
+                g.text(2, y + bh / 2 - 8, 2, "<", WAC, TRANSPARENT);
+            }
+            if fim < slots.len() {
+                g.text(w - 16, y + bh / 2 - 8, 2, ">", WAC, TRANSPARENT);
             }
         }
 
@@ -839,9 +1126,21 @@ impl Cadeia {
         let py = fim_y + 22;
         let linhas = self.linhas();
         let mut t = Text::<80>::new();
-        let nome_no: &str = if self.cur == 0 { "PACOTE" } else if self.cur == 1 { "ENTRADA" } else if self.cur == n + 2 { "SAIDA" } else { "ESTAGIO" };
-        let _ = write!(t, "{} - parametros", nome_no);
-        g.text(24, py, 2, t.as_str(), ACC, TRANSPARENT);
+        let nome_no: String = if self.cur == 0 {
+            "PACOTE".to_string()
+        } else if self.cur == 1 {
+            "ENTRADA".to_string()
+        } else if self.cur == n + 2 {
+            "SAÍDA".to_string()
+        } else {
+            match &self.boards[self.b].items[self.cur - 2] {
+                Item::Ramo => format!("CADEIA {}", kcur + 1),
+                Item::St(Stage::Eq(_)) => "EQ".to_string(),
+                Item::St(Stage::Plugin(p)) => curto(&p.id).to_ascii_uppercase(),
+            }
+        };
+        let _ = write!(t, "Parâmetros de: {}", nome_no);
+        g.text(24, py, 2, t.as_str(), 0xFFD54A, TRANSPARENT);
         let ini_y = py + 28;
         let vis = (((h - 240 - ini_y) / 26).max(1)) as usize;
         let first = if self.row >= vis { self.row + 1 - vis } else { 0 };
@@ -849,14 +1148,15 @@ impl Cadeia {
             let y = ini_y + (i - first) as i32 * 26;
             let sel = i == self.row;
             if sel {
-                g.fill_rect(20, y - 3, w - 40, 24, 0x23406B);
+                g.fill_rect(20, y - 3, w - 40, 24, 0x2F66C8);
+                g.fill_rect(20, y - 3, 6, 24, 0xFFD54A);
             }
             let mut r = Text::<24>::new();
-            let _ = write!(r, "{:<16}", rot.as_str());
+            let _ = write!(r, "{}{:<16}", if sel { "> " } else { "  " }, rot.as_str());
             g.text(28, y, 2, r.as_str(), if sel { 0xFFFFFF } else { DIM }, TRANSPARENT);
             let mut vv = Text::<96>::new();
             vv.push_str(val.as_str());
-            g.text(28 + 16 * 17, y, 2, vv.as_str(), TXT, TRANSPARENT);
+            g.text(28 + 16 * 19, y, 2, vv.as_str(), if sel { 0xFFFFFF } else { TXT }, TRANSPARENT);
         }
 
         // erros e avisos (os do board atual e os do pacote)
@@ -885,22 +1185,37 @@ impl Cadeia {
         } else if ulib::uptime_ms() < self.msg_ate {
             g.text(24, h - 146, 2, self.msg.as_str(), 0xFFE0A0, TRANSPARENT);
         }
-        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red | u desfaz  Ctrl+R refaz  ZZ ZQ | [ ] move  x apaga board  r nome | block=6 so na linha do rig", DIM, TRANSPARENT);
-        // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn)
+        g.text(24, h - 124, 1, ":w :q :q! :wq :x :e :u :red :nova :tira | u desfazer  Ctrl+R refazer  ZZ ZQ | [ ] mover plugin  r renomear board | block=6 so na linha do rig", DIM, TRANSPARENT);
+        // legenda das teclas do D6 (mesma ordem e mesmo desenho 5 x 3 do deck: tecla n = Fn), com o mesmo pictograma
         let leg = self.legenda();
         let cw = ((w - 48) / 5).min(300);
         let ly = h - 108;
-        let sc: u32 = if cw >= 240 { 2 } else { 1 };
-        for (i, txt) in leg.iter().enumerate() {
+        for (i, tk) in leg.iter().enumerate() {
             let (r, c) = (i / 5, i % 5);
             let x = 24 + c as i32 * cw;
             let y = ly + r as i32 * 34;
-            let on = !txt.is_empty();
-            g.fill_rect(x, y, cw - 6, 30, if on { CARD } else { 0x0C1018 });
-            g.rect(x, y, cw - 6, 30, if on { LINE } else { 0x1A2030 });
-            let ty = y + if sc == 2 { 7 } else { 11 };
-            g.text(x + 6, ty, sc, TECLAS[i], ACC, TRANSPARENT);
-            g.text(x + 6 + (TECLAS[i].len() as i32 + 1) * 8 * sc as i32, ty, sc, txt, TXT, TRANSPARENT);
+            let on = !tk.l1.is_empty();
+            g.fill_rect(x, y, cw - 6, 32, if on { CARD } else { 0x0C1018 });
+            g.rect(x, y, cw - 6, 32, if on { LINE } else { 0x1A2030 });
+            if !on {
+                continue;
+            }
+            glifo(&mut g, x + 3, y + 2, 28, tk);
+            let tx = x + 36;
+            g.text(tx, y + 2, 1, TECLAS[i], ACC, TRANSPARENT);
+            let livre = ((cw - 6 - 40) / 16).max(1) as usize;
+            let mut um = Text::<40>::new();
+            um.push_str(tk.l1);
+            if !tk.l2.is_empty() {
+                um.push_str(" ");
+                um.push_str(tk.l2);
+            }
+            if um.as_str().chars().count() <= livre {
+                g.text(tx, y + 13, 2, um.as_str(), TXT, TRANSPARENT);
+            } else {
+                g.text(tx, y + 12, 1, tk.l1, TXT, TRANSPARENT);
+                g.text(tx, y + 21, 1, tk.l2, TXT, TRANSPARENT);
+            }
         }
 
         // seletor de plugin novo
@@ -911,7 +1226,7 @@ impl Cadeia {
             let (px, pyy) = (w / 2 - pw / 2, h / 2 - ph / 2);
             g.fill_rect(px, pyy, pw, ph, 0x0D1424);
             g.rect(px, pyy, pw, ph, ACC);
-            g.text(px + 16, pyy + 10, 2, "Acrescentar (Enter, Esc cancela)", ACC, TRANSPARENT);
+            g.text(px + 16, pyy + 10, 2, "Plugin novo (Enter escolhe, Esc cancela)", ACC, TRANSPARENT);
             for i in 0..qtd {
                 let y = pyy + 40 + i as i32 * 26;
                 if i == self.pick {
@@ -937,6 +1252,77 @@ impl Cadeia {
     }
 }
 
+fn seta(g: &mut Gfx, cx: i32, cy: i32, r: i32, d: Sym, col: u32) {
+    for k in 0..=2 * r {
+        let m = k / 2;
+        match d {
+            Sym::Esq => g.line(cx - r + k, cy - m, cx - r + k, cy + m, col),
+            Sym::Dir => g.line(cx + r - k, cy - m, cx + r - k, cy + m, col),
+            Sym::Cima => g.line(cx - m, cy - r + k, cx + m, cy - r + k, col),
+            Sym::Baixo => g.line(cx - m, cy + r - k, cx + m, cy + r - k, col),
+            _ => {}
+        }
+    }
+}
+fn grosso(g: &mut Gfx, x0: i32, y0: i32, x1: i32, y1: i32, col: u32) {
+    for d in 0..3 {
+        g.line(x0, y0 + d, x1, y1 + d, col);
+        g.line(x0 + d, y0, x1 + d, y1, col);
+    }
+}
+/// Pictograma da tecla (mesma ideia dos ícones do D6): forma base na cor do grupo + símbolo.
+fn glifo(g: &mut Gfx, x: i32, y: i32, s: i32, tk: &Tecla) {
+    let (cx, cy) = (x + s / 2, y + s / 2);
+    g.fill_rect(x, y, s, s, 0x0C1018);
+    let c = tk.cor;
+    match tk.base {
+        Base::Nada => {}
+        Base::Quadrado => g.fill_rect(x + 3, y + 3, s - 6, s - 6, c),
+        Base::Cartao => {
+            g.fill_rect(x + 2, y + 5, s - 4, s - 10, c);
+            g.fill_rect(x + 2, y + 5, s - 4, 4, 0xFFFFFF);
+        }
+        Base::Controle => {
+            g.fill_rect(x + 2, cy - 2, s - 4, 4, c);
+            g.fill_rect(cx - 6, cy - 9, 12, 18, c);
+        }
+        Base::Barras => {
+            for i in 0..3 {
+                g.fill_rect(x + 2, y + 2 + i * (s / 3), s - 4, s / 3 - 3, c);
+            }
+        }
+        Base::Disco => {
+            g.fill_rect(x + 3, y + 3, s - 6, s - 6, c);
+            g.fill_rect(x + 8, y + 3, s - 16, 8, 0xFFFFFF);
+            g.fill_rect(x + 8, y + s - 12, s - 16, 9, 0x0C1018);
+        }
+        Base::Pagina => {
+            g.fill_rect(x + 2, y + 7, s - 11, s - 9, c);
+            g.fill_rect(x + 9, y + 2, s - 11, s - 9, 0xFFFFFF);
+        }
+    }
+    let (r, sc) = if tk.base == Base::Nada { (s / 2 - 5, c) } else { (s / 4, 0x0C1018) };
+    match tk.sym {
+        Sym::Mais => {
+            g.fill_rect(cx - r, cy - 1, 2 * r + 1, 3, sc);
+            g.fill_rect(cx - 1, cy - r, 3, 2 * r + 1, sc);
+        }
+        Sym::Menos => g.fill_rect(cx - r, cy - 1, 2 * r + 1, 3, sc),
+        Sym::Esq | Sym::Dir | Sym::Cima | Sym::Baixo => seta(g, cx, cy, r, tk.sym, sc),
+        Sym::Visto => {
+            grosso(g, cx - r, cy, cx - r / 3, cy + r / 2, sc);
+            grosso(g, cx - r / 3, cy + r / 2, cx + r, cy - r / 2, sc);
+        }
+        Sym::Desfaz => {
+            grosso(g, cx - r / 2, cy - r / 2, cx + r - 2, cy - r / 2, sc);
+            grosso(g, cx + r - 2, cy - r / 2, cx + r - 2, cy + r / 2, sc);
+            grosso(g, cx - r / 2, cy + r / 2, cx + r - 2, cy + r / 2, sc);
+            seta(g, cx - r / 2 - 3, cy + r / 2 + 1, r / 2 + 2, Sym::Esq, sc);
+        }
+        Sym::Nada => {}
+    }
+}
+
 fn taxa_txt(t: TaxaDsp) -> &'static str {
     match t {
         TaxaDsp::Legado => "legado",
@@ -949,7 +1335,7 @@ fn taxa_txt(t: TaxaDsp) -> &'static str {
 
 impl App for Cadeia {
     fn icons(&self) -> &[(usize, &'static [u8])] {
-        &ICONS
+        if self.pagina == 2 { &ICONS_P2 } else { &ICONS_P1 }
     }
     fn idle_ms(&self) -> u64 {
         20
@@ -969,30 +1355,48 @@ impl App for Cadeia {
         self.desenha();
     }
     fn on_press(&mut self, pos: usize) {
-        // a tecla n do D6 = Fn do teclado: o mesmo caminho do teclado (setas, + -, Enter, Esc)
+        // a tecla n do D6 = Fn do teclado; nos diálogos (seletor, nome, comando) só valem item acima/abaixo, voltar e OK
         self.ultimo = 0;
-        let c = match pos {
-            0 => b'a',
-            1 => KEY_DEL,
-            2 => KEY_LEFT,
-            3 => KEY_RIGHT,
-            4 => KEY_UP,
-            5 => KEY_DOWN,
-            6 => b'-',
-            7 => b'+',
-            8 => b',',
-            9 => b'.',
-            10 => b'b',
-            11 => b's',
-            12 => {
-                if self.modo == Modo::Normal {
-                    b'u'
-                } else {
-                    0x1B
-                }
+        if self.modo != Modo::Normal && !matches!(pos, 4 | 5 | 12 | 13) {
+            return;
+        }
+        let desfaz_ou_volta = if self.modo == Modo::Normal { b'u' } else { 0x1B };
+        let c = if self.modo != Modo::Normal || self.pagina == 1 {
+            match pos {
+                0 => b'a',
+                1 => KEY_DEL,
+                2 => KEY_LEFT,
+                3 => KEY_RIGHT,
+                4 => KEY_UP,
+                5 => KEY_DOWN,
+                6 => b'-',
+                7 => b'+',
+                8 => b',',
+                9 => b'.',
+                10 => b'p',
+                11 => b's',
+                12 => desfaz_ou_volta,
+                13 => b'\n',
+                _ => return,
             }
-            13 => b'\n',
-            _ => return,
+        } else {
+            match pos {
+                0 => b'n',
+                1 => b'N',
+                2 => b'k',
+                3 => b'j',
+                4 => b'{',
+                5 => b'}',
+                6 => b'b',
+                7 => b'x',
+                8 => b'[',
+                9 => b']',
+                10 => b'p',
+                11 => b's',
+                12 => desfaz_ou_volta,
+                13 => b'\n',
+                _ => return,
+            }
         };
         self.on_char(c);
     }
@@ -1083,14 +1487,22 @@ impl App for Cadeia {
             b'u' => self.desfaz(),
             0x12 => self.refaz(),
             b'Z' => self.z_pend = true,
-            KEY_LEFT => {
-                self.cur = self.cur.saturating_sub(1);
-                self.row = 0;
+            KEY_LEFT => self.passo_no(-1),
+            KEY_RIGHT => self.passo_no(1),
+            b'p' => {
+                self.pagina = if self.pagina == 1 { 2 } else { 1 };
+                self.envia_icones();
             }
-            KEY_RIGHT => {
-                self.cur = (self.cur + 1).min(self.nos() - 1);
-                self.row = 0;
+            b'n' => {
+                self.aplica(|me| me.nova_cadeia());
+                self.modo = Modo::Escolhe;
+                self.pick = 0;
             }
+            b'N' => self.aplica(|me| me.tira_cadeia()),
+            b'k' => self.vai_cadeia(-1),
+            b'j' => self.vai_cadeia(1),
+            b'{' => self.aplica(|me| me.leva_plugin(-1)),
+            b'}' => self.aplica(|me| me.leva_plugin(1)),
             KEY_UP => self.row = self.row.saturating_sub(1),
             KEY_DOWN => self.row = (self.row + 1).min(self.nrows().saturating_sub(1)),
             b'+' | b'=' => self.aplica(|me| me.ajusta(1, false)),
@@ -1159,6 +1571,7 @@ fn main() {
         redo: Vec::new(),
         quit: false,
         z_pend: false,
+        pagina: 1,
         nao_entendi: 0,
         issues: Vec::new(),
         custo: Vec::new(),
