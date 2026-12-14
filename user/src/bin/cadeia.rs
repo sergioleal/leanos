@@ -27,6 +27,8 @@ use core::fmt::Write;
 use rigpkg::{Board, EqBand, EqKind, Gate, MidiAction, MidiMap, MidiTrigger, Package, PluginStage, Severity, Stage, TaxaDsp, KNOWN};
 #[path = "../cadeia_ui/ui.rs"]
 mod ui;
+#[path = "../cadeia_ui/historico.rs"]
+mod historico;
 use ui::{cos_, sin_};
 use ulib::app::{self, App};
 use ulib::gfx::{Gfx, TRANSPARENT};
@@ -473,6 +475,10 @@ struct Cadeia {
     icons3: Vec<(usize, &'static [u8])>,
     vista: u8,             // 1 = caixas, 2 = pedaleira, 3 = pedaleira realista
     ajuda: bool,           // tabela de atalhos do teclado aberta (? ou :ajuda)
+    texto_ver: Option<(String, Vec<String>)>, // texto rolável aberto (diff depois de gravar, :hist, :diff): título e linhas
+    texto_rol: usize,      // primeira linha visível do texto aberto
+    roteiro: Vec<String>,  // comandos passados como argumento ("w;diff 1;q!"), um a cada 2 s (prova no QEMU)
+    roteiro_t: u64,        // uptime do próximo comando do roteiro
     ui: Option<ui::Ui>,    // texto anti-aliased e formas (cadeia_ui/ui.rs)
     topo: i32,             // onde começa o conteúdo, abaixo do cabeçalho
     modo_ant: Modo,        // para onde a linha ':' volta (o :midi-teste funciona durante o APRENDER)
@@ -633,6 +639,19 @@ impl Cadeia {
         }
         if c == "midi" {
             self.abre_midi();
+            return;
+        }
+        if c == "hist" {
+            self.mostra_hist();
+            return;
+        }
+        if c == "diff" || c.starts_with("diff ") {
+            let a: Vec<u32> = c[4..].split_whitespace().filter_map(|x| x.parse().ok()).collect();
+            match a.as_slice() {
+                [n] => self.mostra_diff(*n, None),
+                [n, m] => self.mostra_diff(*n, Some(*m)),
+                _ => self.avisa("Use :diff N (rig.txt -> versão N) ou :diff N M (versão N -> versão M); :hist lista"),
+            }
             return;
         }
         if c == "aprender" {
@@ -1643,7 +1662,7 @@ impl Cadeia {
                                 linha(&mut s, ui, 6, false, &l, ui::AVISO);
                                 linha(&mut s, ui, 7, false, "Enter substitui a linha existente; Esc cancela", ui::AVISO);
                             } else {
-                                linha(&mut s, ui, 6, false, "Enter grava esta linha no rascunho (:w grava o rig.txt)", ui::ON);
+                                linha(&mut s, ui, 6, false, "Enter grava esta linha no rascunho (:w grava uma versão nova)", ui::ON);
                             }
                             if t == MidiTrigger::Program {
                                 linha(&mut s, ui, 8, false, "PC só escolhe o board pelo número do programa (midi pc board)", ui::T3);
@@ -1830,6 +1849,13 @@ impl Cadeia {
         self.revalida();
     }
 
+    /// Comando do shell que ativa a versão `n` (o app nunca escreve no rig.txt: decisão do usuário, 2026-12-14).
+    fn cmd_ativar(&self, n: u32) -> String {
+        format!("cp {}/{}/{} {}/rig.txt", self.dir, historico::PASTA, historico::nome_txt(n), self.dir)
+    }
+
+    /// Gravar: NUNCA sobrescreve o rig.txt. Cria `rig_hist/rig-NNNN.txt` (número novo, nada é apagado nem regravado) e
+    /// `rig-NNNN.diff` (do rig.txt em uso para a versão nova), e mostra o diff na tela.
     fn salva(&mut self) {
         self.revalida();
         let erros = self.issues.iter().filter(|i| i.0 == Severity::Error).count();
@@ -1842,18 +1868,116 @@ impl Cadeia {
             self.avisa("Não gravei: o rig.txt passaria de 60 KiB");
             return;
         }
+        let hist = format!("{}/{}", self.dir, historico::PASTA);
         let _ = ulib::fs::mkdir(&self.dir);
-        let path = format!("{}/rig.txt", self.dir);
-        if ulib::fs::write(&path, texto.as_bytes()) {
-            self.salvo_ver = self.ver;
-            let off = self.n_off();
-            if off > 0 {
-                self.avisa(&format!("Gravado em {path} ({} bytes); {off} plugin(ns) desligado(s) ficaram de fora", texto.len()));
-            } else {
-                self.avisa(&format!("Gravado em {path} ({} bytes)", texto.len()));
+        let _ = ulib::fs::mkdir(&hist);
+        let n = historico::proximo(&self.dir);
+        let (ntxt, ndiff) = (historico::nome_txt(n), historico::nome_diff(n));
+        let atual_p = format!("{}/rig.txt", self.dir);
+        let atual = historico::le(&atual_p, 64 * 1024).unwrap_or_default();
+        let crc_atual = historico::crc32(atual.as_bytes());
+        // cabeçalho em comentário (o Pi não tem data confiável: número + uptime); o rig ignora linhas com #
+        let up = ulib::uptime_ms() / 1000;
+        let arq = format!("# {ntxt}: versão {n} gravada pelo cadeia (uptime {}:{:02}:{:02}); o rig.txt em uso não foi alterado\n{texto}", up / 3600, up / 60 % 60, up % 60);
+        let (d, mais, menos) = match historico::unificado(&atual, &arq, &atual_p, &format!("{hist}/{ntxt}"), 3) {
+            Ok(x) => x,
+            Err(e) => {
+                self.avisa(&format!("Não gravei: {e}"));
+                return;
             }
-        } else {
-            self.avisa(&format!("ERRO ao gravar {path}"));
+        };
+        let p_txt = format!("{hist}/{ntxt}");
+        let p_diff = format!("{hist}/{ndiff}");
+        if let Some(x) = [&p_txt, &p_diff].into_iter().find(|x| ulib::fs::stat(x).is_some()) {
+            self.avisa(&format!("Não gravei: {x} já existe (o histórico nunca é regravado)"));
+            return;
+        }
+        if !ulib::fs::write(&p_txt, arq.as_bytes()) {
+            self.avisa(&format!("ERRO ao gravar {p_txt}"));
+            return;
+        }
+        let ok_diff = ulib::fs::write(&p_diff, d.as_bytes());
+        self.salvo_ver = self.ver;
+        ulib::println!("[cadeia] gravado {p_txt} ({} bytes) e {ndiff} (+{mais} -{menos}); rig.txt crc32 {crc_atual:08x}, nao alterado", arq.len());
+        let off = self.n_off();
+        let mut m = format!("Versão {n} gravada em {p_txt} (+{mais} -{menos} linhas); o rig.txt não foi alterado");
+        if off > 0 {
+            let _ = write!(m, "; {off} plugin(ns) desligado(s) ficaram de fora");
+        }
+        if !ok_diff {
+            m.push_str("; ERRO ao gravar o .diff");
+        }
+        self.avisa(&m);
+        self.abre_texto(format!("Versão {n}: diff do rig.txt em uso para {ntxt}"), &d, Some(n));
+    }
+
+    /// Abre o texto rolável (diff ou lista), com o comando de ativação da versão `n` no fim, se houver.
+    fn abre_texto(&mut self, titulo: String, corpo: &str, n: Option<u32>) {
+        let mut l: Vec<String> = corpo.lines().map(String::from).collect();
+        if let Some(n) = n {
+            l.push(String::new());
+            l.push(format!("# para ativar a versão {n}, no shell (o rig só lê o rig.txt ao iniciar):"));
+            l.push(format!("    {}", self.cmd_ativar(n)));
+        }
+        self.texto_ver = Some((titulo, l));
+        self.texto_rol = 0;
+    }
+
+    /// `:hist`: versões gravadas, tamanho, +/- linhas do diff de cada uma e o comando para ativar.
+    fn mostra_hist(&mut self) {
+        let v = historico::versoes(&self.dir);
+        let hist = format!("{}/{}", self.dir, historico::PASTA);
+        let mut s = String::new();
+        if v.is_empty() {
+            let _ = writeln!(s, "nenhuma versão em {hist} (:w grava a primeira)");
+        }
+        let atual = historico::le(&format!("{}/rig.txt", self.dir), 64 * 1024).unwrap_or_default();
+        let crc = historico::crc32(atual.as_bytes());
+        let _ = writeln!(s, "rig.txt em uso: {} bytes, crc32 {crc:08x}", atual.len());
+        for (n, tam) in &v {
+            let (mut mais, mut menos) = (0, 0);
+            if let Some(d) = historico::le(&format!("{hist}/{}", historico::nome_diff(*n)), 256 * 1024) {
+                for l in d.lines() {
+                    if l.starts_with('+') && !l.starts_with("+++") {
+                        mais += 1;
+                    } else if l.starts_with('-') && !l.starts_with("---") {
+                        menos += 1;
+                    }
+                }
+            }
+            let txt = historico::le(&format!("{hist}/{}", historico::nome_txt(*n)), 64 * 1024).unwrap_or_default();
+            let igual = if historico::crc32(txt.lines().skip(1).collect::<Vec<_>>().join("\n").as_bytes()) == historico::crc32(atual.trim_end().as_bytes()) { "  (= rig.txt em uso)" } else { "" };
+            let _ = writeln!(s, "{}  {tam} bytes  +{mais} -{menos}{igual}", historico::nome_txt(*n));
+            let _ = writeln!(s, "    {}", self.cmd_ativar(*n));
+        }
+        let _ = writeln!(s, "\n# o rig só lê o rig.txt ao iniciar; :diff N mostra o diff da versão N");
+        ulib::println!("[cadeia] :hist\n{s}");
+        self.abre_texto(format!("Histórico: {} versão(ões) em {hist}", v.len()), &s, None);
+    }
+
+    /// `:diff N` = o .diff gravado com a versão N (rig.txt de então -> N); `:diff N M` = versão N -> versão M.
+    fn mostra_diff(&mut self, n: u32, m: Option<u32>) {
+        let hist = format!("{}/{}", self.dir, historico::PASTA);
+        let corpo = match m {
+            None => historico::le(&format!("{hist}/{}", historico::nome_diff(n)), 256 * 1024).ok_or(format!("não achei {hist}/{}", historico::nome_diff(n))),
+            Some(m) => {
+                let (pa, pb) = (format!("{hist}/{}", historico::nome_txt(n)), format!("{hist}/{}", historico::nome_txt(m)));
+                match (historico::le(&pa, 64 * 1024), historico::le(&pb, 64 * 1024)) {
+                    (Some(a), Some(b)) => historico::unificado(&a, &b, &pa, &pb, 3).map(|x| x.0),
+                    _ => Err(format!("não achei {pa} ou {pb}")),
+                }
+            }
+        };
+        match corpo {
+            Ok(d) => {
+                ulib::println!("[cadeia] :diff {n}{}\n{d}[cadeia] fim do diff", m.map(|m| format!(" {m}")).unwrap_or_default());
+                let tit = match m {
+                    None => format!("Versão {n}: diff do rig.txt de então para {}", historico::nome_txt(n)),
+                    Some(m) => format!("Diff da versão {n} para a versão {m}"),
+                };
+                self.abre_texto(tit, &d, Some(m.unwrap_or(n)));
+            }
+            Err(e) => self.avisa(&e),
         }
     }
 
@@ -2280,6 +2404,9 @@ impl Cadeia {
         }
         if self.ajuda {
             self.dlg_ajuda(&mut g, &mut ui, w, h);
+        }
+        if self.texto_ver.is_some() {
+            self.dlg_texto(&mut g, &mut ui, w, h);
         }
         let t4 = us();
         g.mark_all();
@@ -2838,6 +2965,46 @@ impl Cadeia {
         s.caixa(fx + p(14) + a, fy + p(9), p(2), p(22), ui::AC, 255);
     }
 
+    /// Texto rolável (diff com cores: removido em vermelho, acrescentado em verde, blocos em azul).
+    fn dlg_texto(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
+        use ui::Est;
+        let alta = ui.alta;
+        let p = move |v: i32| if alta { v * 3 / 2 } else { v };
+        let mut s = ui::Sup { b: g.buffer(), w, h };
+        let Some((tit, l)) = self.texto_ver.as_ref() else { return };
+        let rowh = p(19);
+        let pw = (w - p(40)).min(p(1180));
+        let ph = h - p(40);
+        let cab = p(60);
+        let cabem = ((ph - cab - p(16)) / rowh).max(1) as usize;
+        let ini = self.texto_rol.min(l.len().saturating_sub(cabem));
+        let (px, py) = Self::modal(&mut s, w, h, pw, ph, p(14));
+        ui.texto(s.b, w, h, px + p(22), py + p(14), Est::Titulo, tit, ui::T1, 0);
+        let fim = (ini + cabem).min(l.len());
+        let dica = format!("linhas {}–{} de {} · ↑↓ PgUp PgDn rolam · Esc fecha", ini + 1, fim, l.len());
+        ui.texto_d(s.b, w, h, px + pw - p(22), py + p(22), Est::Mini, &dica, ui::T3, 0);
+        for (k, li) in l[ini..fim].iter().enumerate() {
+            let y = py + cab + k as i32 * rowh;
+            let (cor, fundo) = if li.starts_with("+++") || li.starts_with("---") {
+                (ui::T1, None)
+            } else if li.starts_with('+') {
+                (ui::ON, Some(0x3BE08A))
+            } else if li.starts_with('-') {
+                (ui::ERRO, Some(0xFF5468))
+            } else if li.starts_with("@@") {
+                (ui::AC, None)
+            } else if li.starts_with('#') || li.starts_with("    cp ") {
+                (ui::AC2, None)
+            } else {
+                (ui::T2, None)
+            };
+            if let Some(f) = fundo {
+                s.caixa(px + p(14), y - p(2), pw - p(28), rowh, f, 22);
+            }
+            ui.texto(s.b, w, h, px + p(22), y, Est::Corpo, li, cor, 0);
+        }
+    }
+
     fn dlg_ajuda(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
         use ui::Est;
         let alta = ui.alta;
@@ -2858,7 +3025,7 @@ impl Cadeia {
             ("d  Delete", "tirar o plugin"),
             ("b   x   r", "novo board / tirar board / renomear"),
             ("u  Ctrl+Z", "desfazer  (Ctrl+R ou Ctrl+Y refaz)"),
-            (":w  ZZ  Ctrl+S", "gravar  (:q e ZQ saem)"),
+            (":w  ZZ  Ctrl+S", "gravar versão nova (:hist, :diff N); :q sai"),
             ("v  Tab", "vista: caixas, pedaleira, realista"),
             ("m  :midi", "mapeamentos MIDI  (:aprender = novo)"),
             ("Enter  Esc", "OK / voltar ou cancelar  (p = página do D6)"),
@@ -3642,6 +3809,10 @@ impl App for Cadeia {
             Err(e) => self.error = Some(e),
         }
         self.carrega();
+        // argumentos = comandos do editor separados por ';' (ex.: `cadeia "desliga 1;w;diff 1;q!"`), executados em ordem,
+        // um a cada 2 s, como se digitados depois de ':'
+        self.roteiro = ulib::args().split(';').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).rev().collect();
+        self.roteiro_t = ulib::uptime_ms() + 2000;
         self.desenha();
     }
     fn on_press(&mut self, pos: usize) {
@@ -3802,6 +3973,17 @@ impl App for Cadeia {
             }
             Modo::Normal => {}
         }
+        if let Some((_, l)) = self.texto_ver.as_ref() {
+            let n = l.len();
+            match c {
+                KEY_UP => self.texto_rol = self.texto_rol.saturating_sub(1),
+                KEY_DOWN => self.texto_rol = (self.texto_rol + 1).min(n.saturating_sub(1)),
+                KEY_PGUP => self.texto_rol = self.texto_rol.saturating_sub(20),
+                KEY_PGDN => self.texto_rol = (self.texto_rol + 20).min(n.saturating_sub(1)),
+                _ => self.texto_ver = None,
+            }
+            return;
+        }
         if self.ajuda {
             // qualquer tecla fecha a ajuda; ?, Esc e Enter só fecham
             self.ajuda = false;
@@ -3890,6 +4072,16 @@ impl App for Cadeia {
     }
     fn on_tick(&mut self) -> bool {
         // sem timer, piscar nem redesenho periódico: só redesenha quando uma tecla ou uma mensagem MIDI mudou o estado
+        if !self.roteiro.is_empty() && ulib::uptime_ms() >= self.roteiro_t {
+            if let Some(c) = self.roteiro.pop() {
+                ulib::println!("[cadeia] roteiro: :{c}");
+                self.texto_ver = None;
+                self.buf = Text::from_str(&c);
+                self.comando();
+                self.redesenha = true;
+            }
+            self.roteiro_t = ulib::uptime_ms() + 2000;
+        }
         let mut ev = [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 16];
         let n = ulib::midi_read(&mut ev);
         for e in ev.iter().take(n) {
@@ -3957,6 +4149,10 @@ fn main() {
         centro: -1,
         vista: 1,
         ajuda: false,
+        texto_ver: None,
+        texto_rol: 0,
+        roteiro: Vec::new(),
+        roteiro_t: 0,
         ui: None,
         topo: 160,
         modo_ant: Modo::Normal,
