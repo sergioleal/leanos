@@ -3354,7 +3354,7 @@ fn monta_pedal(at: &mut Atlas, tam: &str, pi: usize, off: bool, e: f32, quadros:
         }
     }
     // modelo da chave: no "boss" (placa pisável embaixo) o LED fica no topo; o pacote traz o marcador "ledtopo"
-    let led_y = if at.ent.iter().any(|x| x.0 == "ledtopo") { 22.0 } else { 244.0 };
+    let led_y = if at.ent.iter().any(|x| x.0 == "ledtopo") { 22.0 } else { 250.0 };
     let (lx, ly) = ((bx + 120.0 * e) as i32, (by + led_y * e) as i32);
     if let Some(l) = kl.map(|k| at.im(k)) {
         compoe(&mut sp, l, 0, 0, l.w, l.h, lx - l.ox, ly - l.oy);

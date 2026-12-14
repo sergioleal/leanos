@@ -307,8 +307,8 @@ KNOB_DX = 70
 KNOB_Q = KNOB_D + 20  # quadro do botão no atlas
 RAIO_ARCO = KNOB_D / 2 + 4
 ARCO_LARG = 3.5  # meia largura do arco com o brilho (para o teste de pixels)
-LED_C = (120, 244)  # modelo cromado: acima da chave de 3/4
-LED_TOPO = (120, 22)  # modelo boss
+LED_C = (120, 250)  # só no desenho de reserva (numpy, sem render)
+LED_TOPO = (120, 22)  # corpos renderizados: LED no topo (placa pisável embaixo)
 PE_C = (120, 296)
 
 
@@ -879,27 +879,18 @@ def tira_veu(im, corpo=None):
     return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
-def arq_corpo(pasta, paleta, ix, chave):
-    return os.path.join(pasta, f"pedal{ix}_{paleta}" + ("_boss" if chave == "boss" else "") + ".png")
+def arq_corpo(pasta, paleta, ix):
+    return os.path.join(pasta, f"pedal{ix}_{paleta}_boss.png")
 
 
-def corpo_render(pasta, paleta, ix, tam, chave="cromada"):
+def corpo_render(pasta, paleta, ix, tam):
     e = TAM[tam]["esc"]
-    im = Image.open(arq_corpo(pasta, paleta, ix, chave)).convert("RGBA")
+    im = Image.open(arq_corpo(pasta, paleta, ix)).convert("RGBA")
     w, h = int(round((240 + 2 * R_PAD) * e)), int(round((330 + 2 * R_PAD + R_FRENTE) * e))
     p = int(round(R_PAD * e))
     k = im.size[0] / (240 + 2 * R_PAD)
     corpo = (R_PAD * k, R_PAD * k, (R_PAD + 240) * k, (R_PAD + 330 + R_FRENTE) * k)
-    im = tira_veu(im, corpo)
-    if chave == "cromada":
-        # chave de pé renderizada à parte (câmera de 3/4): centro do quadro = centro da base, em (120, 296)
-        ch = Image.open(os.path.join(pasta, "chave_cromada.png")).convert("RGBA")
-        kc = ch.size[0] / 110.0
-        ch = tira_veu(ch, (ch.size[0] / 2 - 32 * kc, ch.size[1] / 2 - 48 * kc, ch.size[0] / 2 + 32 * kc, ch.size[1] / 2 + 24 * kc))
-        if abs(kc - k) > 1e-3:
-            ch = reduz_pm(ch, int(round(ch.size[0] * k / kc)), int(round(ch.size[1] * k / kc)))
-        im.alpha_composite(ch, (int(round((R_PAD + 120) * k - ch.size[0] / 2)), int(round((R_PAD + 296) * k - ch.size[1] / 2))))
-    return reduz_pm(im, w, h), (p, p)
+    return reduz_pm(tira_veu(im, corpo), w, h), (p, p)
 
 
 def lum(rgb):
@@ -982,7 +973,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--render", default="")
     ap.add_argument("--paleta", default="A")
-    ap.add_argument("--chave", default="cromada", choices=["cromada", "boss"])
     args = ap.parse_args()
     os.makedirs(SAIDA, exist_ok=True)
     itens = []  # (nome, img, ox, oy)
@@ -996,8 +986,8 @@ def main():
         for (ix, idc, nome, cat, cor, acab, ct) in PEDAIS:
             if args.render and tam == "g":
                 continue  # o app deriva do tamanho x (redução por área na 1a vez)
-            if args.render and os.path.exists(arq_corpo(args.render, args.paleta, ix, args.chave)):
-                im, (ox, oy) = corpo_render(args.render, args.paleta, ix, tam, args.chave)
+            if args.render and os.path.exists(arq_corpo(args.render, args.paleta, ix)):
+                im, (ox, oy) = corpo_render(args.render, args.paleta, ix, tam)
             else:
                 im, (ox, oy) = corpo(ix, idc, nome, cat, cor, acab, ct, tam)
             add(f"pedal{ix}{tam}", im, ox, oy)
@@ -1063,7 +1053,7 @@ def main():
     add("rsoma", rotulo("soma / K", 12, (170, 176, 186)))
     add("rvazia", rotulo("CADEIA VAZIA", 13, (150, 156, 166)))
 
-    if args.chave == "boss":
+    if args.render:
         add("ledtopo", Image.new("RGBA", (1, 1), (0, 0, 0, 0)))  # marcador: o app põe o LED no topo (y = 22)
     # pacote: "PDL1", n, índice (nome 32 B, w, h, ox, oy, deslocamento, tamanho), dados QOI
     blobs = [qoi(im.convert("RGBA")) for (_, im, _, _) in itens]
@@ -1081,7 +1071,7 @@ def main():
     if args.render:
         # guarda também a variante (só o pedaleira.pak vai no binário)
         os.makedirs(os.path.join(SAIDA, "variantes"), exist_ok=True)
-        open(os.path.join(SAIDA, "variantes", f"pedaleira_{args.chave}_{args.paleta.lower()}.pak"), "wb").write(out)
+        open(os.path.join(SAIDA, "variantes", f"pedaleira_{args.paleta.lower()}.pak"), "wb").write(out)
     print(f"{len(itens)} imagens, {len(out) / 1024:.0f} KiB em {caminho}")
     # prévia para conferir no PC
     prev = Image.new("RGBA", (1100, 420), (30, 30, 34, 255))

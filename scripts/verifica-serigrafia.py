@@ -1,11 +1,11 @@
 """Teste de pixels da vista 3 da cadeia: nada do que o app desenha por cima do corpo (botões com arco e ponteiro,
-LED, etiqueta "desligado", chave de pé) pode cobrir serigrafia (nome, categoria, pictograma, filete, rótulos), e
+LED, etiqueta "desligado", placa pisável) pode cobrir serigrafia (nome, categoria, pictograma, filete, rótulos), e
 nenhum desses elementos pode encostar em outro. Também confere que nenhum texto encosta em outro texto.
 
 Entrada: as máscaras de serigrafia do blender-palco.py --mascara (uma cor de ID por objeto, em pixels de projeto,
 com a margem R_PAD), e a geometria do make-pedaleira.py (a mesma que o app usa).
 
-    python scripts/verifica-serigrafia.py --mascara C:/tmp/cad_ref/mascara --render C:/tmp/cad_ref/render [--png pasta]
+    python scripts/verifica-serigrafia.py --mascara C:/tmp/cad_ref/mascara [--png pasta]
 
 Sai com código 1 se algum pedal falhar. Folga exigida entre elementos: --folga (padrão 2 px de projeto).
 """
@@ -66,7 +66,6 @@ def botao(h, w, kx, ky):
 def principal():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mascara", required=True)
-    ap.add_argument("--render", required=True)
     ap.add_argument("--png", default="")
     ap.add_argument("--folga", type=int, default=2)
     a = ap.parse_args()
@@ -93,9 +92,9 @@ def principal():
 
     falhas_tot = 0
     linhas = []
-    for chave in ("cromada", "boss"):
+    for chave in ("boss",):
         for (ix, idc, nome, cat, cor, acab, ct) in mp.PEDAIS:
-            arq = os.path.join(a.mascara, f"mascara{ix}_{chave}.png")
+            arq = os.path.join(a.mascara, f"mascara{ix}.png")
             if not os.path.exists(arq):
                 linhas.append(f"{chave:8s} {ix:2d} {nome:10s} SEM MÁSCARA")
                 falhas_tot += 1
@@ -114,12 +113,14 @@ def principal():
                 grupos.setdefault(t, np.zeros((h, w), bool))
                 grupos[t] |= idm == k
             placa = grupos.pop("peca:placa", None)
+            pecas = {t[5:]: grupos.pop(t) for t in [t for t in grupos if t.startswith("peca:")]}
             # elementos desenhados por cima
             n = min(6, len(PLUGINS[ix][4]))
             elem = {}
             for j, (kx, ky) in enumerate(mp.pos_botoes(n)):
                 elem[f"botão{j + 1}"] = botao(h, w, kx, ky)
-            ly = mp.LED_TOPO[1] if chave == "boss" else mp.LED_C[1]
+            elem.update(pecas)
+            ly = mp.LED_TOPO[1]
             elem["LED"] = disco(h, w, PAD + 120, PAD + ly, 11.5, 11.5 * math.cos(mp.R_INCL))
             et = mp.etiqueta_desligado(1.0)
             ew, eh = et.size
@@ -127,16 +128,6 @@ def principal():
             y0 = int(PAD + ly - eh // 2)
             m[max(0, y0):y0 + eh, PAD + 138:PAD + 138 + ew] = np.asarray(et)[..., 3][: max(0, min(eh, h - y0)), : max(0, min(ew, w - PAD - 138))] > 40
             elem["desligado"] = m
-            if chave == "cromada":
-                ch = Image.open(os.path.join(a.render, "chave_cromada.png")).convert("RGBA")
-                kc = ch.size[0] / 110.0
-                ch = mp.tira_veu(ch, (ch.size[0] / 2 - 32 * kc, ch.size[1] / 2 - 48 * kc, ch.size[0] / 2 + 32 * kc, ch.size[1] / 2 + 24 * kc))
-                ch = ch.resize((110, 110), Image.Resampling.BOX)
-                al = np.asarray(ch)[..., 3] > 128
-                m = np.zeros((h, w), bool)
-                x0, y0 = PAD + 120 - 55, PAD + mp.PE_C[1] - 55
-                m[y0:y0 + 110, x0:x0 + 110] = al[: h - y0, : w - x0]
-                elem["chave"] = m
             falhas = []
             # 1) elemento x serigrafia
             for en, em in elem.items():
