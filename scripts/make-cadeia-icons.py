@@ -28,13 +28,13 @@ PAG1 = [
     ("", "cima", "Parâmetro", "acima", "param"),
     ("ctrl", "mais", "Aumentar", "valor", "valor"),
     None,  # tecla 5: troca de vista (w1/w2)
-    None,  # tecla 6: passo fino / normal (p_fino / p_normal, muda com o estado)
+    ("", "desfaz", "Desfazer", "", "neutro"),  # tecla 6 (o passo fino / normal foi para a página 4, tecla 4)
     ("", "esq", "Plugin", "anterior", "nav"),
     None,  # centro: icone do plugin selecionado (g*) ou v2
     ("", "dir", "Plugin", "seguinte", "nav"),
     None,  # tecla 10: digitar valor (p_digitar); board anterior/seguinte ficam na página 4
     ("pag", "", "Próxima", "página", "neutro"),
-    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("pag", "esq", "Página", "anterior", "neutro"),  # tecla 12 em todas as páginas
     ("", "baixo", "Parâmetro", "abaixo", "param"),
     ("disco", "", "Gravar", "", "arq"),
 ]
@@ -48,9 +48,9 @@ PAG2 = [
     ("quad", "esq", "Mover plugin", "para trás", "edit"),
     ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
     ("quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("", "refaz", "Refazer", "", "neutro"),
+    ("", "desfaz", "Desfazer", "", "neutro"),  # tecla 10 (Refazer fica na página 4)
     ("pag", "", "Próxima", "página", "neutro"),
-    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("pag", "esq", "Página", "anterior", "neutro"),
     ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),
     ("disco", "", "Gravar", "", "arq"),
 ]
@@ -58,15 +58,15 @@ PAG4 = [
     ("card", "menos", "Tirar", "board", "tira"),
     ("", "refaz", "Refazer", "", "neutro"),
     ("midi", "", "MIDI", "aprender", "board"),
-    None,
+    None,  # tecla 4: passo fino / normal (p_fino / p_normal, muda com o estado)
     None,  # vista
     ("card", "esq", "Board", "anterior", "board"),
-    None,
+    ("", "desfaz", "Desfazer", "", "neutro"),
     ("card", "mais", "Novo", "board", "board"),
     None,
     ("card", "dir", "Board", "seguinte", "board"),
     ("pag", "", "Próxima", "página", "neutro"),
-    ("", "desfaz", "Desfazer", "", "neutro"),
+    ("pag", "esq", "Página", "anterior", "neutro"),
     None,
     ("disco", "", "Gravar", "", "arq"),
 ]
@@ -221,7 +221,7 @@ def gera_plugins():
                 d.line([(6, 94), (93, 6)], fill=(255, 93, 93), width=3)
             im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
-    for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v2", "", "", "Selecione", "um plugin"),
+    for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v1", "esq", "pag", "Página", "anterior"), ("v2", "", "", "Selecione", "um plugin"),
                                        ("v3", "esq", "", "Grupo", "anterior"), ("v4", "dir", "", "Grupo", "seguinte"),
                                        ("w1", "", "caixas", "Vista", "caixas"), ("w2", "", "pedal", "Vista", "pedaleira"),
                                        ("w3", "", "pedal", "Vista", "realista")):
@@ -260,6 +260,7 @@ MODAIS = [
     ("p_fino", "ctrl", "menos", "Passo", "fino", "valor"),
     ("p_normal", "ctrl", "mais", "Passo", "normal", "valor"),
     ("p_digitar", "ctrl", "", "Digitar", "valor", "valor"),
+    ("m_iritem", "", "dir", "Ir ao", "item", "arq"),
 ]
 # teclado numérico do diálogo "digitar valor": (arquivo, texto grande, grupo)
 NUMEROS = [(f"n{d}", str(d), "neutro") for d in range(10)] + [("n_ponto", ".", "neutro"), ("n_sinal", "±", "valor")]
@@ -275,6 +276,22 @@ def gera_numeros():
         bb = d.textbbox((0, 0), txt, font=f)
         d.text(((100 - (bb[2] - bb[0])) / 2 - bb[0], (100 - (bb[3] - bb[1])) / 2 - bb[1] - 2), txt, font=f, fill=BRANCO)
         im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
+
+
+def gera_erros():
+    # tecla 14 com erros de validação: "Ver erros" e o número (e1..e9, e9mais); vazio = tecla sem função (preta)
+    Image.new("RGB", (100, 100), (0, 0, 0)).save(OUT / "vazio.jpg", quality=92)
+    for n in list(range(1, 10)) + ["9mais"]:
+        cor = (170, 40, 52)
+        im = Image.new("RGB", (100, 100), cor)
+        d = ImageDraw.Draw(im)
+        d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
+        txt = "9+" if n == "9mais" else str(n)
+        f = font(44)
+        bb = d.textbbox((0, 0), txt, font=f)
+        d.text(((100 - (bb[2] - bb[0])) / 2 - bb[0], 8 - bb[1]), txt, font=f, fill=BRANCO)
+        linha(d, "Ver erros", 66, 19)
+        im.rotate(180).save(OUT / f"e{n}.jpg", quality=92)
 
 
 def gera_modais():
@@ -297,6 +314,7 @@ def main():
     if "--so-modais" in sys.argv:
         gera_modais()
         gera_numeros()
+        gera_erros()
         print(f"{len(MODAIS) + len(NUMEROS)} icones dos dialogos em {OUT}")
         return
     gera(PAG1, "k")
@@ -305,6 +323,7 @@ def main():
     gera_plugins()
     gera_modais()
     gera_numeros()
+    gera_erros()
     print(f"{len(PAG1) + len(PAG2)} icones em {OUT}")
 
 
