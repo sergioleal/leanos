@@ -2728,13 +2728,39 @@ impl Cadeia {
             self.revalida();
         }
     }
+    /// A pasta do tipo (models/ para .nbn, ir/ para .nbi) existe? O que há nela que não serve?
+    fn diag_pasta(&self, ext: &str) -> String {
+        let sub = if ext == "nbi" { "ir" } else { "models" };
+        let path = format!("{}/{sub}", self.dir);
+        let fim = format!(".{ext}");
+        let mut buf = [0u8; 8192];
+        match ulib::readdir(&path, &mut buf) {
+            None => format!("a pasta {path}/ não existe"),
+            Some(t) => {
+                let outros: Vec<&str> = t.lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.ends_with(fim.as_str())).collect();
+                if outros.is_empty() {
+                    format!("a pasta {path}/ existe e está vazia")
+                } else {
+                    let caixa = outros.iter().any(|l| l.to_ascii_lowercase().ends_with(fim.as_str()));
+                    let ex: Vec<&str> = outros.iter().take(3).copied().collect();
+                    format!(
+                        "a pasta {path}/ existe com {} item(ns), nenhum .{ext} ({}{}){}",
+                        outros.len(),
+                        ex.join(", "),
+                        if outros.len() > 3 { ", ..." } else { "" },
+                        if caixa { "; a extensão em maiúsculas não vale: renomeie para minúsculas" } else { "" }
+                    )
+                }
+            }
+        }
+    }
     /// Lista vazia: onde pôr os arquivos (caminho no Pi e no PC) e com qual extensão.
     fn onde_por(&self, ext: &str) -> [String; 3] {
         let sub = if ext == "nbi" { "ir" } else { "models" };
         let tipo = if ext == "nbi" { "respostas de IR" } else { "modelos NAM" };
         let pc = if self.dir.starts_with("/dados") { "partição DADOS do cartão" } else { "partição de boot (FAT) do cartão" };
         [
-            format!("Nenhum arquivo .{ext} em {}/{sub}/", self.dir),
+            format!("Procurei {}/{sub}/*.{ext}: {}", self.dir, self.diag_pasta(ext)),
             format!("No PC: {pc}, pasta rig\\{sub}\\ ({tipo}, terminados em .{ext}, nomes em minúsculas)"),
             String::from("O cartão não leva modelos nem IRs: cada pessoa copia os seus. Depois, tecla 10 de novo."),
         ]
@@ -2992,6 +3018,9 @@ impl Cadeia {
             b.volume = clamp(arred(b.volume + d * 0.5 * mult), -60.0, 60.0);
         } else {
             let (modelos, irs) = (self.modelos.clone(), self.irs.clone());
+            // lista vazia: o texto certo por tipo, com o caminho procurado (calculado antes de emprestar o board)
+            let vazia_m = if modelos.is_empty() { self.onde_por("nbn")[0].clone() } else { String::new() };
+            let vazia_i = if irs.is_empty() { self.onde_por("nbi")[0].clone() } else { String::new() };
             let it = &mut self.boards[self.b].items[self.cur - 2];
             match it {
                 Item::Ramo => {}
@@ -3009,8 +3038,8 @@ impl Cadeia {
                             let (nome, ext) = k.assets[row];
                             let lista = if ext == "nbi" { &irs } else { &modelos };
                             if lista.is_empty() {
-                                let o = format!("Nenhum arquivo .{ext} em {}/{}/ (no PC: rig\\{}\\ do cartão)", self.dir, if ext == "nbi" { "ir" } else { "models" }, if ext == "nbi" { "ir" } else { "models" });
-                                self.msg = Text::from_str(&o);
+                                let o = if ext == "nbi" { &vazia_i } else { &vazia_m };
+                                self.msg = Text::from_str(o);
                                 self.msg_ate = ulib::uptime_ms() + 6000;
                             } else {
                                 let atual = p.get(nome).unwrap_or("");
