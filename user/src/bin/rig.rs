@@ -1109,6 +1109,10 @@ struct Rig {
     /// Custo por bloco (histograma de 0,25 us) e blocos que estouraram a janela do bloco (violacao de deadline).
     hist: Hist,
     viol: u64,
+    /// Duracao (histograma de 0,25 us) das duas syscalls do caminho do audio: `capture::read` (lock-free no kernel) e `audio_write` (spinlock do PCM
+    /// com IRQ desligada no kernel). Mede se elas BLOQUEIAM (docs/MEMORIA_RIG.md, secao 10.8); so os ticks antes/depois, sem I/O nem alocacao.
+    hist_r: Hist,
+    hist_w: Hist,
     /// das `viol`, as de chamadas com menos de N quadros; e as chamadas acima da janela do microquadro (max(n, N) / taxa)
     viol_curta: u64,
     viol_mf: u64,
@@ -1176,6 +1180,8 @@ impl Rig {
             open_k0: 0,
             hist: Hist::new(),
             viol: 0,
+            hist_r: Hist::new(),
+            hist_w: Hist::new(),
             viol_curta: 0,
             viol_mf: 0,
             pre_peak: 0.0,
@@ -1327,7 +1333,10 @@ impl Rig {
         WD_WHERE.store(10, Ordering::Relaxed);
         let use_right = self.pkg.input == 2;
         loop {
-            match ulib::capture::read(&mut self.rd) {
+            let tr = ticks();
+            let lido_r = ulib::capture::read(&mut self.rd);
+            self.hist_r.add(ticks().wrapping_sub(tr), self.f);
+            match lido_r {
                 Some(n) if n > 0 => {
                     RD_MOD[n % 6].fetch_add(1, Ordering::Relaxed);
                     RD_N.fetch_add(n as u64, Ordering::Relaxed);
@@ -1507,6 +1516,7 @@ impl Rig {
             if self.has_input {
                 let (t7, w0) = (ticks(), self.ig.escritos);
                 let aceitos = ulib::audio_write(&self.wr[..2 * n]);
+                self.hist_w.add(ticks().wrapping_sub(t7), self.f);
                 if self.tb_on && self.tb.len() < self.tb.capacity() {
                     self.tb.push([t3, t4, t5, t6, t7, p0 << 16 | n as u64, w0]);
                 }
@@ -4797,6 +4807,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let pre_peak = rig.pre_peak;
     let (clip, out_samples) = (rig.clip, rig.out_samples);
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
+    let (hist_r, hist_w) = (core::mem::replace(&mut rig.hist_r, Hist::new()), core::mem::replace(&mut rig.hist_w, Hist::new()));
     let click_log = core::mem::take(&mut rig.click_log);
     let degraus = core::mem::take(&mut rig.degraus);
     rig.t_laco = 0;
@@ -4882,6 +4893,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
+    res.info("vivo_syscalls_dist", &format!("syscalls do caminho do audio: leitura da captura (por chamada): {}; escrita da saida `audio_write` (por bloco, inclui o spinlock do PCM): {}", hist_r.texto(f as u64), hist_w.texto(f as u64)));
     if let Some(t) = fj_texto() {
         res.info("vivo_threads", &t);
     }
@@ -6528,6 +6540,7 @@ fn memlaco(dir: &str, extra: &[String]) {
             rig.tot_blocks = 0;
             rig.tot_worst = 0;
             rig.hist = Hist::new();
+            rig.hist_r = Hist::new();
             rig.viol = 0;
             let (h0, t0) = (heap_usado(), ulib::uptime_ms());
             let (mut voltas, mut longas, mut maior) = (0u64, 0u64, 0u64);
@@ -6542,6 +6555,7 @@ fn memlaco(dir: &str, extra: &[String]) {
             let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks, ulib::uptime_ms() - t0);
             mlog!("MEM laco: {voltas} voltas e {db} blocos em {dt} ms (aquecimento {aquece_us} us): heap +{dh} bytes ({} bytes por bloco; {} bytes por volta; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 / voltas.max(1), dh as u64 * 60_000 / dt.max(1));
             mlog!("MEM laco_custo: custo por bloco: {}; violacoes de prazo {}", rig.hist.texto(f), rig.viol);
+            mlog!("MEM laco_captura: leitura da captura por chamada (syscall lock-free): {}", rig.hist_r.texto(f));
             mlog!("MEM laco_voltas: maior volta {maior} us; voltas acima de 700 us: {longas} (QEMU, indicativo)");
             mlog!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
         }

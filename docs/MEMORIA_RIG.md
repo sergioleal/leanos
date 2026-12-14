@@ -364,3 +364,52 @@ arquivo em LF dava conflito no arquivo inteiro: ver 10.2).
 4. **Trava do `vivo_travou` (seção 9.1, HT1/HT2):** é afinidade/escalonador (fora deste escopo); decidir quem investiga (teste: registrar `ulib::cpu()` por rodada).
 5. **Quem executa o mapa MIDI em tempo de execução: indefinido.** Hipótese a decidir: (a) nada por ora (as linhas ficam gravadas e o rig as ignora, com um INFO uma vez no início); (b) no futuro, um processo ou thread FORA do áudio que leia o MIDI e aja no rig (exige canal rig↔processo e decisão de afinidade/escalonador). O MIDI learn do `cadeia` segue gravando as linhas.
 6. **Plugins/`Rt::Plug` e campos mortos** (`names`, `dir`, `problems`, avisos do compilador): limpar numa rodada separada (não mexi para não ampliar o conflito com o Lab).
+
+### 10.7 Coluna BLOQUEIO do inventário (regra do usuário, 2026-12-14: "nada pode ser bloqueante na thread de áudio")
+
+Critério de aceite: o caminho do áudio (captura → cadeia → saída, por bloco) só faz trabalho de tempo limitado, sem I/O, sem print, sem heap e sem esperar lock de outra thread.
+Classes: **NÃO** = não bloqueia (tempo máximo limitado e medido ou limitado pelo código); **SIM** = bloqueia (removido do caminho, movido ou limitado); **MEDIR** = desconhecido.
+Medida de QEMU = indicativo (N na linha); Pi = colheita #0268 quando houver.
+
+| item no laço/thread do áudio | bloqueia? | por quê / prova | ação |
+|---|---|---|---|
+| `capture::read` (syscall, anel de captura) | NÃO (código) | kernel: só cargas/stores atômicos (`cap_read`), sem lock; QEMU: N = 3 066 229 chamadas, média 2,30 µs, P99 4,75 µs, P99,9 19,25 µs, máximo 1 774 µs (cauda do QEMU, ver 11.1) | mantido; medida nova `vivo_syscalls_dist` no Pi |
+| `audio_write` (syscall, fila PCM) | MEDIR | kernel: `pcm_write` toma `PCM.lock` (SpinLock com IRQ desligada, compartilhado com `pcm_take` da thread de áudio do kernel); a seção crítica copia ≤ 2048 quadros; **sem medida no Pi** (o `rig` só media `process_block`) | medida nova (`vivo_syscalls_dist`, escrita por bloco); kernel: seção 10.8 |
+| `uptime_ms` (syscall) no `pump` | NÃO | só no modo `malha` (1 por bloco) e ao registrar degrau (≤ 32 por rodada); leitura do contador, sem lock | mantido |
+| `audio_soak_ctl(14)` no clique | NÃO | só no modo `malha` (ferramenta de medida), 1 por clique | mantido (só medida) |
+| heap: alocação no laço | NÃO | 0 B por bloco e por volta (QEMU, N = 7 501 blocos, 19 161 voltas); `dealloc` é no-op e não há lock (bump atômico) | mantido |
+| heap: plugins LOPS (`h_alloc`) em `set_param` (ex.: `ir` `rebuild`) | NÃO no laço | só no carregamento; `set_param` ao vivo foi removido junto com o MIDI | n/a |
+| `println!`/console/tela | NÃO | removidos do laço; resta 1 `println!` em `on_start` (antes do laço) e 1 aviso `midi` | mantido |
+| I/O de disco/FAT (`grava`, `read_file`) | NÃO | `save_presets`/`load_presets` removidos (eram 90–128 ms no Pi); `grava` só no fim do `vivo` | removido |
+| `midi_read` | NÃO | removido do laço | removido |
+| `ulib::rt`, `audio_latency`, `audio_soak_ctl(16)` | NÃO no laço | só em `on_start`/`on_exit` | mantido |
+| laços sem limite no laço do áudio | NÃO | `on_tick` gira no máximo ~0,5 ms (`f/2000` ticks); `pump` lê até 512 quadros por chamada e sai; o `while` dos blocos termina quando a fila esvazia | mantido |
+| `atraso` artificial (`ATRASO_NS`, espera ativa) | SIM, por projeto | só em ferramentas de medida (`lat=`/`atraso`), desligado por padrão | só medida |
+| fork-join com 2ª thread (`threads 2`, `fj_espera`) | SIM, por projeto | o laço ESPERA a thread auxiliar (`FJ_DONE`); `yield_now` a cada 1 024 giros | decisão do usuário: só com `threads 2` no pacote; ver 10.8 |
+| pico do DSP: rebase do NAM, FFT/IR, plugin com bloco longo | MEDIR | item 6 do backlog; `rig sim` mostra cauda por board (ex.: `octave +7 st` 9,3 µs médio, 2 353 µs pior, QEMU, N = 400); sem medida no Pi | só listar |
+| `app::run` (teclado/D6 entre voltas; `q`/Menu) | MEDIR | polling por volta, `sleep` só se `on_tick` devolver `false` (nunca); não medido | decisão do usuário (10.6, item 2) |
+| vigia do `vivo` (thread) e klog | NÃO no laço | thread à parte; `grava`/`println` só quando a rodada termina ou trava | mantido |
+| `inq.drain` por passada | NÃO | `memmove` limitado (≤ 64 blocos), 4,7–5,8 µs com 64 blocos (QEMU) | mantido |
+
+### 10.8 Bloqueios do kernel/driver no caminho do áudio (documentado e proposto; kernel, driver, escalonador e afinidade NÃO foram alterados)
+
+A decisão de mudar o kernel continua sendo do usuário (concordou em documentar a medida e propor a opção).
+
+**K1. `PCM` (SpinLock) entre `audio_write` (rig, core 2) e `pcm_take` (thread de áudio do kernel, core 3).** `src/drivers/usb_audio.rs`: `pcm_write` e `pcm_take` usam o
+mesmo `SpinLock` (`src/sync.rs`: IRQ desligada + `compare_exchange` em laço). A 1ª chamada de `pcm_write` aloca `p.buf` (`vec![0; 19 200]`) **dentro** do lock (heap do kernel).
+- Medido: no Pi **nada** (o rig não media a chamada). QEMU: sem aparelho, `audio_write` nem roda. O Pi mostrou `fila_pcm` média ≈ 14 930 µs na rodada OK, ou seja, a fila quase sempre está cheia (o rig é o produtor), mas isso não mede espera de lock.
+- H1: o rig fica esperando o lock enquanto a thread de áudio está dentro de `pcm_take` (pior caso = 1 pacote). Sustenta: spinlock real com 2 cores. Refutaria: P99,9 e máximo de `audio_write` (por bloco) < 1 µs no Pi. Teste que decide: `vivo_syscalls_dist` (escrita), N ≥ 45 000 blocos por rodada (bloco 64), nos dois blocos.
+- H2: a 1ª escrita paga a alocação de 150 KiB sob o lock (uma vez por boot). Sustenta: a volta de aquecimento do `vivo` custa 62–109 ms (rodadas com save) e 0,5 ms sem save. Refutaria: aquecimento ≈ 0,5 ms em todas as rodadas. Teste: manter o aquecimento fora da medida (já é).
+- Opção A (sem kernel): nenhuma; o rig só mede. Opção B (kernel): fila PCM sem lock (SPSC com índices atômicos, como o anel de captura que já é lock-free) e alocar `p.buf` no boot. Custo: mudança no driver de áudio; risco: regressão em toda a cadeia USB; exige refazer a linha de base. **Decisão pendente do usuário** (só depois de a medida H1 mostrar espera > 1 µs).
+
+**K2. `q_probe` na thread de áudio do kernel.** `q_probe` faz 7 operações atômicas (`fetch_min/max/add`) por volta da thread de áudio: **não usa lock** e não bloqueia o rig; o custo é sua duração na própria thread de áudio (cacheline compartilhada com o leitor `q_text`).
+- Medido: `fila_saida` amostrada a cada volta (N = 181 175 759 voltas na rodada b64-c0-r1, Pi, 60 s). Custo da própria `q_probe` não medido.
+- H1: ela alonga a volta da thread de áudio. Sustenta: 7 RMW atômicas por volta. Refutaria: maior intervalo entre voltas 44–52 µs com a sonda ligada (colheita #0268, todas as rodadas) e sem a sonda igual. Teste: `rig vivo` com a sonda desligada (`audio_soak_ctl` 15 não zera/ligar), comparar o maior intervalo da thread de áudio.
+- Opção: desligar a sonda fora de medida (kernel: flag). Custo baixo, risco baixo. **Decisão pendente do usuário.**
+
+**K3. Escalonador/afinidade: o laço do rig caindo no núcleo 3 (seção 9.1, HT1).** 15 de 15 rodadas que terminaram rodaram no núcleo 2; 7 travadas no 3. É um bloqueio de CPU (a thread de áudio pinada em laço ocupado) e não de lock.
+- Opção: registrar `ulib::cpu()` no início de cada rodada (no rig; já proposto) e, se HT1 se confirmar, o kernel só deve admitir threads `rt` comuns no núcleo 2 antes de pinar a de áudio no 3. Custo médio (mexe em `src/task/mod.rs`), risco alto (escalonador). **Decisão pendente do usuário.**
+
+### 10.9 Cauda de `capture::read` no QEMU
+
+Máximo de 1 774 µs em 3 066 229 chamadas (0,00003 %): no QEMU a thread do rig pode ser interrompida pelo hospedeiro; **não é medida do Pi**. No Pi a mesma linha (`vivo_syscalls_dist`) decide.
