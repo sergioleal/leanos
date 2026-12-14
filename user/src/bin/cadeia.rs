@@ -359,8 +359,8 @@ const PAG1: [Tecla; 15] = [
     t("Ligar ou", "desligar", Base::Liga, Sym::Nada, EDIT), // centro: a legenda mostra o plugin selecionado
     t("Plugin", "seguinte", Base::Nada, Sym::Dir, NAV),
     t("Digitar", "valor", Base::Controle, Sym::Nada, VALOR), // tecla 10 (boards: página 4)
-    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
-    t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO), // tecla 12 em todas as páginas
+    t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO), // tecla 11 (à esquerda) em todas as páginas
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO), // tecla 12 (à direita) em todas as páginas
     t("Parâmetro", "abaixo", Base::Nada, Sym::Baixo, PARAM),
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
@@ -377,8 +377,8 @@ const PAG2: [Tecla; 15] = [
     t("Nova cadeia", "paralela", Base::Barras, Sym::Mais, CADEIA),
     t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO), // tecla 10 (Refazer fica na página 4)
-    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO),
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Cadeia", "seguinte", Base::Barras, Sym::Baixo, CADEIA),
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
@@ -395,13 +395,13 @@ const PAG4: [Tecla; 15] = [
     t("Novo", "board", Base::Cartao, Sym::Mais, BOARD),
     t("Digitar", "valor", Base::Controle, Sym::Nada, VALOR), // tecla 9: digitar sempre alcançável (na pág. 1 a 10 vira Trocar com NAM/IR)
     t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
-    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO),
+    t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     VAZIA,
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
 ];
-/// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11/12 página, 14 Gravar, 15 menu).
+/// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11 página anterior / 12 próxima, 14 Gravar, 15 menu).
 const SLOTS3: [usize; 8] = [0, 1, 2, 3, 6, 7, 8, 12];
 const N3: usize = SLOTS3.len();
 /// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
@@ -1215,7 +1215,7 @@ impl Cadeia {
                     l[4] = self.tecla_vista();
                     l[5] = t("Grupo", "anterior", Base::Nada, Sym::Esq, NAV);
                     l[9] = t("Grupo", "seguinte", Base::Nada, Sym::Dir, NAV);
-                    l[10] = t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO);
+                    l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
                     l[14] = PAG1[14];
@@ -2237,8 +2237,8 @@ impl Cadeia {
                 }
                 self.icons3.push((5, ICON_GRUPO_ANT));
                 self.icons3.push((9, ICON_GRUPO_SEG));
-                self.icons3.push((10, ICON_VOLTA));
-                self.icons3.push((11, ICON_ANTERIOR));
+                self.icons3.push((10, ICON_ANTERIOR));
+                self.icons3.push((11, ICON_VOLTA));
                 self.icons3.push((13, ICON_GRAVAR));
             }
             2 => self.icons3.extend_from_slice(&ICONS_P2),
@@ -2605,7 +2605,7 @@ impl Cadeia {
             if let Some((nome, ext)) = k.assets.first() {
                 let (pasta, qtd) = if *ext == "nbi" { ("ir", self.irs.len()) } else { ("models", self.modelos.len()) };
                 let m = if qtd == 0 {
-                    format!("Falta escolher o {nome}: a pasta {pasta}/ do pacote não tem arquivos .{ext} (copie-os para lá)")
+                    format!("Falta escolher o {nome}: nenhum .{ext} em {}/{pasta}/ (tecla 10 mostra onde copiar no PC)", self.dir)
                 } else {
                     format!("Falta escolher o {nome}: tecla 10 Trocar {} (F10 ou o) abre a lista ({qtd} arquivo(s) .{ext} em {pasta}/)", if *ext == "nbi" { "IR" } else { "modelo" })
                 };
@@ -2728,6 +2728,17 @@ impl Cadeia {
             self.revalida();
         }
     }
+    /// Lista vazia: onde pôr os arquivos (caminho no Pi e no PC) e com qual extensão.
+    fn onde_por(&self, ext: &str) -> [String; 3] {
+        let sub = if ext == "nbi" { "ir" } else { "models" };
+        let tipo = if ext == "nbi" { "respostas de IR" } else { "modelos NAM" };
+        let pc = if self.dir.starts_with("/dados") { "partição DADOS do cartão" } else { "partição de boot (FAT) do cartão" };
+        [
+            format!("Nenhum arquivo .{ext} em {}/{sub}/", self.dir),
+            format!("No PC: {pc}, pasta rig\\{sub}\\ ({tipo}, terminados em .{ext}, nomes em minúsculas)"),
+            String::from("O cartão não leva modelos nem IRs: cada pessoa copia os seus. Depois, tecla 10 de novo."),
+        ]
+    }
     /// Trocar o modelo do NAM / a resposta do IR: lista dos arquivos da pasta do pacote, o atual já marcado.
     /// D6 página 1 tecla 10 (aparece como "Trocar modelo" / "Trocar IR"), teclado `o`, ou Enter na linha do arquivo.
     fn abre_troca(&mut self) {
@@ -2736,10 +2747,14 @@ impl Cadeia {
             return;
         };
         let pasta = if ext == "nbi" { "ir" } else { "models" };
+        // relê a pasta: arquivos copiados com o app aberto já aparecem
+        self.modelos = lista_arquivos(&self.dir, "models", ".nbn");
+        self.irs = lista_arquivos(&self.dir, "ir", ".nbi");
         let lista = self.arquivos_sel().to_vec();
         if lista.is_empty() {
-            self.avisa(&format!("A pasta {pasta}/ do pacote não tem arquivos .{ext}: copie-os para lá"));
-            return;
+            let o = self.onde_por(ext);
+            self.ev(&format!("trocar {nome}: lista vazia | {} | {}", o[0], o[1]));
+            self.avisa(&o[0]); // a janela continua aberta com o caminho no PC
         }
         let atual = self.valor_arquivo();
         self.pick = lista.iter().position(|f| *f == atual).unwrap_or(0);
@@ -2994,7 +3009,8 @@ impl Cadeia {
                             let (nome, ext) = k.assets[row];
                             let lista = if ext == "nbi" { &irs } else { &modelos };
                             if lista.is_empty() {
-                                self.msg = Text::from_str("pasta sem arquivos desse tipo (copie para models/ ou ir/ do pacote)");
+                                let o = format!("Nenhum arquivo .{ext} em {}/{}/ (no PC: rig\\{}\\ do cartão)", self.dir, if ext == "nbi" { "ir" } else { "models" }, if ext == "nbi" { "ir" } else { "models" });
+                                self.msg = Text::from_str(&o);
                                 self.msg_ate = ulib::uptime_ms() + 6000;
                             } else {
                                 let atual = p.get(nome).unwrap_or("");
@@ -3251,8 +3267,8 @@ impl Cadeia {
                     self.grupo = (self.grupo + 1) % ngr;
                     self.envia_icones();
                 }
-                10 => self.on_char(b'p'),
-                11 => self.on_char(b'P'),
+                10 => self.on_char(b'P'),
+                11 => self.on_char(b'p'),
                 13 => self.on_char(b's'),
                 _ => {
                     if let Some(j) = SLOTS3.iter().position(|&x| x == pos) {
@@ -3267,9 +3283,9 @@ impl Cadeia {
         // cruz central: 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (posições 2, 6, 7, 8, 12)
         let c = {
             let tab: [u8; 14] = match self.pagina {
-                2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', b'u', b'p', b'P', b'j', b's'],
-                4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'p', b'P', 0, b's'],
-                _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'p', b'P', KEY_DOWN, b's'],
+                2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', b'u', b'P', b'p', b'j', b's'],
+                4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'P', b'p', 0, b's'],
+                _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'p', KEY_DOWN, b's'],
             };
             if pos >= 14 {
                 return;
@@ -4262,6 +4278,19 @@ impl Cadeia {
         let atual = self.valor_arquivo();
         let ext = self.arquivo_sel().map(|x| x.2).unwrap_or("nbn");
         let rowh = p(30);
+        if lista.is_empty() {
+            let o = self.onde_por(ext);
+            let pw = (w - p(40)).min(p(1100));
+            let (px, py) = Self::modal(&mut s, w, h, pw, p(200), p(14));
+            let tit = if ext == "nbi" { "Trocar IR: nenhum arquivo" } else { "Trocar modelo do NAM: nenhum arquivo" };
+            ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, tit, ui::ERRO, 0);
+            for (k, l) in o.iter().enumerate() {
+                let t = corta(ui, Est::Corpo, l, pw - p(44));
+                ui.texto(s.b, w, h, px + p(22), py + p(62) + k as i32 * p(32), Est::Corpo, &t, if k == 1 { ui::AC2 } else { ui::T1 }, 0);
+            }
+            ui.texto(s.b, w, h, px + p(22), py + p(166), Est::Mini, "Esc ou Cancelar (F5) fecha", ui::T3, 0);
+            return;
+        }
         let cabem = (((h - p(150)) / rowh).max(1) as usize).min(lista.len().max(1));
         let ini = if self.pick >= cabem { self.pick + 1 - cabem } else { 0 };
         let ph = cabem as i32 * rowh + p(86);
@@ -5548,7 +5577,11 @@ impl App for Cadeia {
                     b'\n' | b'\r' => {
                         self.troca = false;
                         self.modo = Modo::Normal;
-                        if let Some(f) = self.arquivos_sel().get(self.pick).cloned() {
+                        if self.arquivos_sel().is_empty() {
+                            let ext = self.arquivo_sel().map(|x| x.2).unwrap_or("nbn");
+                            let o = self.onde_por(ext);
+                            self.avisa(&o[0]);
+                        } else if let Some(f) = self.arquivos_sel().get(self.pick).cloned() {
                             let antes = self.valor_arquivo();
                             if antes == f {
                                 self.avisa(&format!("{f} já era o arquivo: nada mudou"));

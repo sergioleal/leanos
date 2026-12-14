@@ -33,8 +33,8 @@ PAG1 = [
     None,  # centro: icone do plugin selecionado (g*) ou v2
     ("", "dir", "Plugin", "seguinte", "nav"),
     None,  # tecla 10: digitar valor (p_digitar); board anterior/seguinte ficam na página 4
-    ("pag", "", "Próxima", "página", "neutro"),
-    ("pag", "esq", "Página", "anterior", "neutro"),  # tecla 12 em todas as páginas
+    ("pag", "esq", "Página", "anterior", "neutro"),  # tecla 11 (à esquerda) em todas as páginas
+    ("pag", "", "Próxima", "página", "neutro"),  # tecla 12 (à direita)
     ("", "baixo", "Parâmetro", "abaixo", "param"),
     ("disco", "", "Gravar", "", "arq"),
 ]
@@ -49,8 +49,8 @@ PAG2 = [
     ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
     ("quad", "dir", "Mover plugin", "para frente", "edit"),
     ("", "desfaz", "Desfazer", "", "neutro"),  # tecla 10 (Refazer fica na página 4)
-    ("pag", "", "Próxima", "página", "neutro"),
     ("pag", "esq", "Página", "anterior", "neutro"),
+    ("pag", "", "Próxima", "página", "neutro"),
     ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),
     ("disco", "", "Gravar", "", "arq"),
 ]
@@ -65,8 +65,8 @@ PAG4 = [
     ("card", "mais", "Novo", "board", "board"),
     None,  # tecla 9: digitar valor (p_digitar)
     ("card", "dir", "Board", "seguinte", "board"),
-    ("pag", "", "Próxima", "página", "neutro"),
     ("pag", "esq", "Página", "anterior", "neutro"),
+    ("pag", "", "Próxima", "página", "neutro"),
     None,
     ("disco", "", "Gravar", "", "arq"),
 ]
