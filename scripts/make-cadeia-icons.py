@@ -7,6 +7,7 @@ grupo) e o texto em palavras completas, ate 2 linhas. A tabela abaixo e a mesma 
 
     python scripts/make-cadeia-icons.py
 """
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -138,6 +139,14 @@ def pictograma(d, base, sim, cx, cy, cor):
         seta(d, cx, cy, r, sim, c)
     elif sim == "visto":
         d.line([(cx - 17, cy), (cx - 5, cy + 13), (cx + 18, cy - 14)], fill=c, width=8)
+    elif sim == "x":
+        d.line([(cx - 15, cy - 15), (cx + 15, cy + 15)], fill=c, width=8)
+        d.line([(cx - 15, cy + 15), (cx + 15, cy - 15)], fill=c, width=8)
+    elif sim in ("pcima", "pbaixo"):
+        # seta dupla: página inteira acima / abaixo
+        dd = -9 if sim == "pcima" else 9
+        seta(d, cx, cy - dd, 11, sim[1:], c)
+        seta(d, cx, cy + dd, 11, sim[1:], c)
     elif sim == "refaz":
         d.arc([cx - 16, cy - 14, cx + 16, cy + 18], 180, 340, fill=c, width=7)
         d.polygon([(cx + 21, cy - 4), (cx + 4, cy - 4), (cx + 12, cy - 18)], fill=c)
@@ -228,12 +237,54 @@ def gera_plugins():
         im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
 
 
+# Teclas dos diálogos (o D6 sempre mostra os comandos da tela atual): (arquivo, base, símbolo, linha1, linha2, grupo).
+# Os mesmos textos de teclas_modal() em cadeia.rs.
+MODAIS = [
+    ("m_cima", "", "cima", "Item", "acima", "param"),
+    ("m_baixo", "", "baixo", "Item", "abaixo", "param"),
+    ("m_rcima", "", "cima", "Rolar", "acima", "param"),
+    ("m_rbaixo", "", "baixo", "Rolar", "abaixo", "param"),
+    ("m_pcima", "", "pcima", "Página", "acima", "param"),
+    ("m_pbaixo", "", "pbaixo", "Página", "abaixo", "param"),
+    ("m_cancelar", "", "x", "Cancelar", "", "tira"),
+    ("m_fechar", "", "x", "Fechar", "", "neutro"),
+    ("m_voltar", "", "esq", "Voltar", "", "neutro"),
+    ("m_ok", "", "visto", "OK", "", "arq"),
+    ("m_escolher", "", "visto", "Escolher", "", "arq"),
+    ("m_acrescentar", "quad", "mais", "Acrescentar", "plugin", "edit"),
+    ("m_gravar", "disco", "", "Gravar", "mapeamento", "arq"),
+    ("m_apagar", "", "menos", "Apagar", "", "tira"),
+    ("m_aprender", "midi", "", "Aprender", "", "board"),
+    ("m_desfazer", "", "desfaz", "Desfazer", "", "neutro"),
+]
+
+
+def gera_modais():
+    for nome, base, sim, l1, l2, grupo in MODAIS:
+        cor = COR[grupo]
+        im = Image.new("RGB", (100, 100), cor)
+        d = ImageDraw.Draw(im)
+        d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
+        pictograma(d, base, sim, 50, 34, cor)
+        if l2:
+            linha(d, l1, 57, 17)
+            linha(d, l2, 77, 17)
+        else:
+            linha(d, l1, 66, 22)
+        im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    if "--so-modais" in sys.argv:
+        gera_modais()
+        print(f"{len(MODAIS)} icones dos dialogos em {OUT}")
+        return
     gera(PAG1, "k")
     gera(PAG2, "q")
     gera(PAG4, "r")
     gera_plugins()
+    gera_modais()
     print(f"{len(PAG1) + len(PAG2)} icones em {OUT}")
 
 
