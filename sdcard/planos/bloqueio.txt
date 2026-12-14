@@ -1,0 +1,10 @@
+# Plano bloqueio (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio); o usuario grava e roda.
+semente limite=60
+bloq_g4 ab limite=2920
+bloq_g0 ab limite=1800
+bloq_g5 ab limite=360
+bloq_g1 ab limite=11280
+bloq_g2 ab limite=8580
+# duracao esperada do boot: 103 min (6235 s)

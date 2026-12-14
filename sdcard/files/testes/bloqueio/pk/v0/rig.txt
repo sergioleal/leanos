@@ -1,0 +1,12 @@
+lops-rig 1
+name "bloqueio v0 passa-direto"
+sample_rate 48000
+block 64
+
+# Plano de medida dos bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md). Passa-direto: so ganho, EQ a 0 dB e volume -20 dB. O bloco vem do argumento block= do `rig vivo`. Modelo e IR vem do cartao
+# (/rig/models/mesa.nbn e a IR local), copiados pelo teste.sh do G3 (fora do git).
+board "v0"
+  in_gain 0
+  eq peak 1000 0 1.0
+  volume -20
+end

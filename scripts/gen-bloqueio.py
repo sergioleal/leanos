@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Gera os roteiros do plano de medida dos bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md): sdcard/files/testes/bloq_g0..g6, o r.sh compartilhado,
+os pacotes e os planos sdcard/planos/bloqueio.txt (boot 1) e bloqueio2.txt (boot 2). Os arquivos gerados ficam no git; rode de novo se mudar o plano."""
+import os, itertools
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+T = os.path.join(root, 'sdcard', 'files', 'testes')
+P = os.path.join(root, 'sdcard', 'planos')
+REPS = 3
+DS = 60            # segundos por rodada (curto: 5)
+OV = 15            # abertura+fechamento estimados por rodada (s)
+
+def w(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', newline='\n') as f:
+        f.write(text)
+
+APPS = "# apps de que os testes precisam (sem tecla no Menu)\nrig\n"
+
+R_SH = '''# /testes/bloqueio/r.sh: UMA rodada do plano de bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md).
+# Uso: source /testes/bloqueio/r.sh PASTA_DO_GRUPO ID PACOTE BLOCO CTRL SEGUNDOS   (ctrl = off | thread | laco; QU=1 no QEMU)
+# Cada rodada tem a SUA pasta $1/$2 (pasta nova: se ja existe, a condicao falha em vez de misturar dados: bug do draw_ab).
+tstep "$2 | $(date)"
+test -d $1/$2 && ckeq pasta_nova_$2 nova repetida
+mkdir $1/$2
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5
+test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
+tinfo $2-config "pacote $3 bloco $4 ctrl $5 secs $6 | $(date)"
+test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-syscalls "$(grep vivo_syscalls_dist $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-voltas "$(grep laco_voltas_longas $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-nucleos "$(grep vivo_nucleo_por_s $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-ctrl "$(grep vivo_ctrl $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-primeira "$(grep vivo_primeira_escrita $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-perdas "$(grep vivo_sem_perdas $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-acumulo "$(grep acumulo_entrada $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
+grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\\|vigia_laco\\|vigia_nucleos' $1/$2/resultado.txt)"
+'''
+
+def head(g, titulo, passos, passo_s):
+    return f'''# bloq_{g}: {titulo}
+# Plano de medida dos bloqueios na thread de audio (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado pelo usuario 2026-12-14). Uso: bloq_{g} [ab|ba] [curto] (g4 e g5 ignoram ab/ba, mas o argumento fica para `curto` ser sempre o $3).
+# Pasta propria por rodada ($1/<id>, r.sh); ordem das condicoes alterna por repeticao (ab: rep impar na ordem da lista, par invertida; ba inverte);
+# {REPS} repeticoes, {DS} s por rodada. `curto` (QEMU, sem aparelho de audio): 5 s e so o encanamento.
+#passos {passos}
+#passo_s {passo_s}
+tstart
+DS={DS}
+test x$3 = xcurto && DS=5
+QU=0
+test x$3 = xcurto && QU=1
+S=/testes/bloqueio/r.sh
+V=/testes/bloqueio/pk/v0
+'''
+
+TAIL = 'tend bloq_{g} $1/resultado.txt\nexit 0\n'
+
+def rodada(g, ident, pk, bloco, ctrl, ba):
+    """linha `source r.sh` (so na ordem ab) ou (so na ordem ba)."""
+    pre = 'test x$2 = xba && ' if ba else 'test x$2 = xba || '
+    pk = pk.replace('/testes/bloqueio/pk/v0', '$V')
+    return f'{pre}source $S $1 {ident} {pk} {bloco} {ctrl} $DS\n'
+
+def emite(linhas_ab):
+    """linhas_ab: lista de (ident, pk, bloco, ctrl). A ordem ba usa, por repeticao, a ordem invertida da repeticao (lista por rep)."""
+    pass
+
+def grupo_reps(g, conds, prefix=''):
+    """conds: lista de (ident_base, pk, bloco, ctrl). Devolve texto: por repeticao r, ordem ab = conds (r impar) / invertida (r par); ba = o contrario."""
+    out = ''
+    for r in range(1, REPS + 1):
+        ab = conds if r % 2 == 1 else list(reversed(conds))
+        ba = list(reversed(ab))
+        for c in ab:
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], False)
+        for c in ba:
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], True)
+    return out
+
+PK = '/testes/bloqueio/pk'
+planos = {}
+
+# ---- G0: piso
+conds = [(f'b{b}', f'{PK}/v0', b, 'thread') for b in (6, 64)]
+n = len(conds) * REPS
+t = head('g0', 'piso reproduzivel (cadeia vazia, 48 kHz, bloco 6 e 64, ctrl=thread)', n, DS + OV)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + grupo_reps('g0', conds) + TAIL.format(g='g0')
+w(f'{T}/bloq_g0/teste.sh', t); w(f'{T}/bloq_g0/apps.txt', APPS); planos['g0'] = n * (DS + OV)
+
+# ---- G1: controle (teclado/D6)
+pares = [(48000, 6), (48000, 64), (96000, 32), (192000, 64)]
+t_corpo = ''
+n = 0
+for hz in (48000, 96000, 192000):
+    bl = [b for (h, b) in pares if h == hz]
+    t_corpo += f'tstep "rig taxa {hz} Hz"\nrig taxa $1/taxa{hz // 1000} hz={hz}\n'
+    conds = [(f'k{hz // 1000}-b{b}-{c}', f'{PK}/v0', b, c) for b in bl for c in ('off', 'thread', 'laco')]
+    # a ordem alterna por repeticao DENTRO de cada bloco: troca so o trio de ctrl
+    for r in range(1, REPS + 1):
+        for ba in (False, True):
+            for b in bl:
+                trio = ['off', 'thread', 'laco']
+                if (r % 2 == 0) != ba:
+                    trio = list(reversed(trio))
+                for c in trio:
+                    t_corpo += rodada('g1', f'k{hz // 1000}-b{b}-{c}-r{r}', f'{PK}/v0', b, c, ba)
+    n += len(bl) * 3 * REPS
+t_corpo += 'tstep "rig taxa 48000 Hz (volta ao padrao)"\nrig taxa $1/taxa48fim hz=48000\n'
+t = head('g1', 'efeito de teclado/D6 no laco (ctrl=off|thread|laco; 4 pares taxa x bloco; cadeia vazia)', n + 4, DS + OV)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + t_corpo + TAIL.format(g='g1')
+w(f'{T}/bloq_g1/teste.sh', t); w(f'{T}/bloq_g1/apps.txt', APPS); planos['g1'] = n * (DS + OV) + 4 * 30
+
+# ---- G2: taxa x bloco
+t_corpo = ''
+n = 0
+for hz in (48000, 96000, 192000):
+    t_corpo += f'tstep "rig taxa {hz} Hz"\nrig taxa $1/taxa{hz // 1000} hz={hz}\n'
+    conds = [(f'x{hz // 1000}-b{b}', f'{PK}/v0', b, 'thread') for b in (6, 32, 64)]
+    t_corpo += grupo_reps('g2', conds)
+    n += len(conds) * REPS
+t_corpo += 'tstep "rig taxa 48000 Hz (volta ao padrao)"\nrig taxa $1/taxa48fim hz=48000\n'
+t = head('g2', 'taxa x bloco (48/96/192 kHz x bloco 6/32/64, cadeia vazia, ctrl=thread)', n + 4, DS + OV)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + t_corpo + TAIL.format(g='g2')
+w(f'{T}/bloq_g2/teste.sh', t); w(f'{T}/bloq_g2/apps.txt', APPS); planos['g2'] = n * (DS + OV) + 4 * 30
+
+# ---- G3: carga de DSP (cadeias NAM+IR, threads 1|2), 48 kHz
+confs = [('v0', 'v0'), ('n1', 'n1'), ('n2', 'n2'), ('n2t', 'n2t'), ('n4', 'n4'), ('n4t', 'n4t')]
+conds = [(f'd-b{b}-{c}', f'{PK}/{p}', b, 'thread') for b in (6, 64) for (c, p) in confs]
+n = len(conds) * REPS
+prep = '''IRF=/rig/ir/cab.nbi
+test -f /mesa412.nbi && IRF=/mesa412.nbi
+for p in n1 n2 n2t n4 n4t do mkdir /testes/bloqueio/pk/$p/models ; mkdir /testes/bloqueio/pk/$p/ir ; cp /rig/models/mesa.nbn /testes/bloqueio/pk/$p/models/mesa.nbn ; cp $IRF /testes/bloqueio/pk/$p/ir/ir.nbi
+ck pacotes_nam_ir "test -f /testes/bloqueio/pk/n4t/ir/ir.nbi"
+tinfo ir_usada "$IRF"
+unset IRF
+'''
+t = head('g3', 'carga de DSP: 0/1/2/4 cadeias NAM+IR (2 e 4 em `ramo` paralelo) x threads 1|2 (fork-join), 48 kHz, bloco 6 e 64', n, DS + OV)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + prep + grupo_reps('g3', conds) + TAIL.format(g='g3')
+w(f'{T}/bloq_g3/teste.sh', t); w(f'{T}/bloq_g3/apps.txt', APPS); planos['g3'] = n * (DS + OV) + 60
+
+# ---- G4: K1 (1a escrita; reabertura do fluxo)
+t = head('g4', 'K1: custo da 1a escrita PCM (aloca ~150 KiB sob o spinlock; 1x por BOOT) e das escritas apos reabrir o fluxo (taxa 96/192/48 x4)', 27, 40)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n'
+t += '# a 1a escrita do boot: tem que ser a PRIMEIRA rodada do 1o boot (nada tocou audio antes)\n'
+t += 'source $S $1 primeira-b6 $V 6 thread 10\n'
+for b in (6, 64):
+    for i in range(1, 5):
+        for hz in (96000, 192000, 48000):
+            t += f'tstep "reabrir a {hz // 1000} kHz (bloco {b}, ciclo {i})"\nrig taxa $1/ta-b{b}-{i}-{hz // 1000} hz={hz}\n'
+            t += f'source $S $1 ab-b{b}-c{i}-{hz // 1000}k $V {b} thread 8\n'
+t += TAIL.format(g='g4')
+w(f'{T}/bloq_g4/teste.sh', t); w(f'{T}/bloq_g4/apps.txt', APPS); planos['g4'] = 10 + 24 * 30
+
+# ---- G5: K2 (atomicos)
+t = head('g5', 'K2: custo das 7 operacoes atomicas do q_probe (microbench no usuario: sozinha x disputada por outra thread), 3 x 10 s', 3, 30)
+for i in (1, 2, 3):
+    t += f'tstep "rig atomicos {i}/3 (2 x 10 s)"\nrig atomicos seg=10 arq=$1/atomicos{i}.txt\n'
+    t += f'ck atomicos{i} "grep -q atomicos_sozinha $1/atomicos{i}.txt"\n'
+    t += f'tinfo atomicos{i}-sozinha "$(grep atomicos_sozinha $1/atomicos{i}.txt)"\n'
+    t += f'tinfo atomicos{i}-disputada "$(grep atomicos_disp $1/atomicos{i}.txt)"\n'
+t += TAIL.format(g='g5')
+w(f'{T}/bloq_g5/teste.sh', t); w(f'{T}/bloq_g5/apps.txt', APPS); planos['g5'] = 3 * 30
+
+# ---- G6: trava (nucleo; intervalo 1 s x 10 s entre rodadas), rodadas de 30 s
+t_corpo = ''
+n = 0
+for b in (6, 64):
+    for r in range(1, 13):
+        ordem = (1, 10) if r % 2 == 1 else (10, 1)
+        for ba in (False, True):
+            od = ordem if not ba else tuple(reversed(ordem))
+            for gap in od:
+                pre = 'test x$2 = xba && ' if ba else 'test x$2 = xba || '
+                t_corpo += f'{pre}sleep $G{gap}\n'
+                t_corpo += rodada('g6', f't-b{b}-i{gap}-r{r}', f'{PK}/v0', b, 'thread', ba).replace('$DS', '$DT')
+    n += 24
+t = head('g6', 'trava vivo_travou: nucleo do laco (pre/pos rt, por segundo) e intervalo de 1 s x 10 s entre rodadas (HT1/HT2), passa-direto, 48 kHz', n, 30 + OV + 5)
+t = t.replace('DS=60\n', 'DS=60\nDT=30\nG1=1\nG10=10\ntest x$3 = xcurto && DT=5\ntest x$3 = xcurto && G10=1\n')
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + t_corpo + TAIL.format(g='g6')
+w(f'{T}/bloq_g6/teste.sh', t); w(f'{T}/bloq_g6/apps.txt', APPS); planos['g6'] = n * (30 + OV + 5 + 5)
+
+# ---- r.sh e pacotes
+w(f'{T}/bloqueio/r.sh', R_SH)
+BASE = '''lops-rig 1
+name "{nome}"
+sample_rate 48000
+block 64
+{thr}
+# Plano de medida dos bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md). {desc} O bloco vem do argumento block= do `rig vivo`. Modelo e IR vem do cartao
+# (/rig/models/mesa.nbn e a IR local), copiados pelo teste.sh do G3 (fora do git).
+'''
+NAMIR = '  plugin com.leanos.nam model=models/mesa.nbn size=1\n  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0\n'
+w(f'{T}/bloqueio/pk/v0/rig.txt', BASE.format(nome='bloqueio v0 passa-direto', thr='', desc='Passa-direto: so ganho, EQ a 0 dB e volume -20 dB.') +
+  'board "v0"\n  in_gain 0\n  eq peak 1000 0 1.0\n  volume -20\nend\n')
+for k, thr in (('n1', 0), ('n2', 0), ('n2t', 1), ('n4', 0), ('n4t', 1)):
+    nc = int(k[1])
+    body = ('  ramo\n').join([NAMIR] * nc)
+    w(f'{T}/bloqueio/pk/{k}/rig.txt', BASE.format(nome=f'bloqueio {k}', thr='threads 2' if thr else '', desc=f'{nc} cadeia(s) NAM+IR' + (' em ramos paralelos (`ramo`)' if nc > 1 else '') + (', fork-join `threads 2`.' if thr else ', `threads 1`.')) +
+      f'board "{k}"\n' + body + 'end\n')
+
+# ---- planos
+LIM = 4
+def linha(g, extra, tmin):
+    return f'bloq_{g} {extra} limite={int(tmin * LIM)}'.replace('  ', ' ')
+b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
+b2 = [('g3', 'ba', planos['g3']), ('g6', 'ba', planos['g6'])]
+for nome, lst, titulo in (('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3 e G6), ordem ba (invertida)')):
+    s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
+    s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
+    s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'
+    tot = 0
+    for g, ex, tm in lst:
+        s += linha(g, ex, tm) + '\n'
+        tot += tm
+    s += f'# duracao esperada do boot: {tot // 60} min ({tot} s)\n'
+    w(f'{P}/{nome}.txt', s)
+    print(nome, 'tamanho', len(s.encode()), 'B; esperado', tot // 60, 'min')
+print({g: round(v / 60, 1) for g, v in planos.items()})

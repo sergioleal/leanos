@@ -34,12 +34,12 @@ Regras comuns: mesma abertura do fluxo e mesmo boot dentro de um par (`assentar=
 | **G0 Piso** | cadeia vazia, 48 kHz, bloco 6 e 64, `ctrl=thread` | só piso reproduzível (referência para todos) | 2 blocos × 3 reps = 6 | 8 min |
 | **G1 Controle** (teclado/D6) | cadeia vazia; `ctrl=off` × `thread` (o rig enxuto) × `laco` (reproduz o comportamento antigo: `try_getchar`+`deck.tick` por volta, só neste teste); pares (48k,6), (48k,64), (96k,32), (192k,64) | efeito do bloqueio do teclado/D6 | 4 × 3 × 3 = 36 | 45 min |
 | **G2 Taxa × bloco** | cadeia vazia, `ctrl=thread`; 48/96/192 kHz × bloco 6/32/64 (9 combinações) | não é A/B de bloqueio: dá a base de K1/K2/PCM por taxa | 9 × 3 = 27 | 34 min |
-| **G3 Carga de DSP** | 48 kHz (NAM/IR só rodam a 48 kHz); bloco 6 e 64; 0 (vazia) / 1 / 2 / 4 cadeias NAM A2 Full + IR (modelos do usuário no cartão, nada no repo); `threads 1` × `threads 2` (fork-join) | picos de NAM/IR e fork-join como bloqueio | 4 × 2 × 2 × 3 = 48 | 60 min |
-| **G4 K1** | primeira escrita: 12 aberturas do fluxo (`rig taxa` 48→96→192→48 em ciclo) com bloco 6 e 64; lê M5 | custo da alocação de 150 KiB sob o spinlock | 24 curtas de 15 s | 10 min |
+| **G3 Carga de DSP** | 48 kHz (NAM/IR só rodam a 48 kHz); bloco 6 e 64; 0 (vazia) / 1 / 2 / 4 cadeias NAM A2 Full + IR (modelos do usuário no cartão, nada no repo; 2 e 4 em `ramo` paralelo); `threads 1` × `threads 2` (fork-join) só com 2 e 4 cadeias (com 0/1 o `threads 2` é ignorado pelo rig) | picos de NAM/IR e fork-join como bloqueio | 2 blocos × 6 configurações × 3 = 36 | 46 min |
+| **G4 K1** | a 1ª `audio_write` **do boot** aloca o buffer PCM (o kernel só aloca se estiver vazio): só dá para ver **1 vez por boot** (N=1 por boot, N=2 no plano). Por isso o G4 é a **1ª sessão do boot 1** (`primeira-b6`, 10 s) e depois 24 aberturas do fluxo (`rig taxa` 96→192→48 ×4, bloco 6 e 64) para ver que as escritas após reabrir **não** pagam a alocação; lê M5. No boot 2 a 1ª rodada do G3 também registra a 1ª escrita desse boot. | custo da alocação de 150 KiB sob o spinlock | 1 + 24 curtas (10 s e 8 s) | 12 min |
 | **G5 K2** | `rig atomicos` 3 × 10 s (a) sozinha, (b) disputada; e `rig vivo` do G0 com a mesma leitura de M1 | ordem de grandeza de `q_probe` | 3 + 0 extra | 2 min |
-| **G6 Trava** | passa-direto, bloco 6 e 64, 48 kHz, 68 s por rodada; par A: intervalo de 1 s entre rodadas, par B: 10 s (HT2); 12 rodadas por intervalo e bloco | investigação do `vivo_travou` (núcleo 3?) | 2 × 2 × 12 = 48 curtas | 60 min |
+| **G6 Trava** | passa-direto, bloco 6 e 64, 48 kHz, **30 s por rodada** (a trava aparece na abertura do laço, não no fim; o vigia dispara em 38 s); par A: intervalo de 1 s antes da rodada, par B: 10 s (HT2); 12 rodadas por intervalo e bloco; núcleo antes/depois de `rt(true)` e por segundo | investigação do `vivo_travou` (núcleo 3?) | 2 × 2 × 12 = 48 curtas | 44 min |
 
-Total estimado: **~3 h 40 min** de Pi, em **2 boots** (boot 1: G0, G4, G5, G1, G2; boot 2: G3, G6 com ordem invertida `ba`). Se o usuário preferir cortar: G2 e metade de G6 saem e restam ~2 h 40 min (o que fica sem medida está marcado no resultado, não omitido).
+Total esperado (somando rodadas × (segundos + abertura), calculado pelo gerador): **boot 1 = 103 min** (G4, G0, G5, G1, G2, ordem `ab`) e **boot 2 = 90 min** (G3, G6, ordem `ba`) = **3 h 13 min** (a estimativa inicial de 3 h 40 min caiu porque o G3 não repete `threads 2` onde ele não tem efeito e o G6 usa rodadas de 30 s). O limite de cada linha do plano é 4× o esperado. Se o usuário preferir cortar: G2 e metade de G6 saem e restam ~2 h 15 min (o que fica sem medida está marcado no resultado, não omitido).
 
 ## 3. Hipóteses (dado medido é dado; isto é interpretação)
 | H | Enunciado | Sustenta | Refutaria | Teste |
@@ -76,12 +76,21 @@ Total estimado: **~3 h 40 min** de Pi, em **2 boots** (boot 1: G0, G4, G5, G1, G
 ## 6. Mudanças só no rig (a fazer **depois** da aprovação, ainda sem montar)
 | # | Mudança | Arquivo |
 |---|---|---|
-| C1 | `ctrl=off|thread|laco` em `rig vivo` (padrão `thread`; `laco` só no teste, reproduz o antigo) | `rig.rs` |
+| C1 | `ctrl=off|thread|laco` em `rig vivo` e `rig memlaco` (**padrão `off`**, para não mudar o que os outros planos já fazem; os roteiros do bloqueio passam `ctrl=` explicitamente; `laco` só no teste, reproduz o antigo) | `rig.rs` |
 | C2 | amostra `ulib::cpu()` por segundo e em 3 pontos; log com hh:mm:ss/uptime; novos códigos de "local" (os de MIDI/tela, 20/21, saem) | `rig.rs` |
 | C3 | `primeira_escrita_us` e `escrita_apos_reabrir_us` (M5) | `rig.rs` |
 | C4 | `rig atomicos` (M6, microbench no usuário) | `rig.rs` |
 | C5 | plano `bloqueio.txt` (lista < 1024 B), `teste.sh`/`um.sh` com pasta por condição, `scripts\qemu-bloqueio-test.ps1` (QEMU: sintaxe e 5 s por rodada) | `sdcard/` e `scripts/` |
 Sem mudança no kernel, driver, escalonador, afinidade ou resampler; `rigpkg` e `cadeia` ficam como estão.
+
+## 6.1 Implementado (2026-12-14, branch `claude/rig-minimo`)
+| Item | Onde |
+|---|---|
+| C1 `ctrl=`; C2 `vivo_nucleo_por_s` (antes/depois de `rt(true)`, fim e por segundo) e `vigia_nucleos` no `vivo_travou`; C3 `vivo_primeira_escrita` (8 primeiras `audio_write`); C4 `rig atomicos` | `user/src/bin/rig.rs` |
+| Sessões `bloq_g0`..`bloq_g6`, `r.sh` compartilhado (pasta nova por rodada, `ckeq pasta_nova_*`), pacotes `v0 n1 n2 n2t n4 n4t` | `sdcard/files/testes/bloq_g*/`, `sdcard/files/testes/bloqueio/` (gerados por `scripts/gen-bloqueio.py`) |
+| Planos `bloqueio` (boot 1) e `bloqueio2` (boot 2) | `sdcard/planos/bloqueio.txt`, `bloqueio2.txt` (< 1024 B) |
+| Testes: `cargo test` do `rigpkg` (pacotes), `scripts/check-bloqueio.py` (plano, limites, ids únicos, ordem alternada), `scripts/qemu-bloqueio-test.ps1` (encanamento + `ctrl=` + atômicos) | `rigpkg/tests/rigpkg.rs`, `scripts/` |
+Cada rodada grava `/dados/testes/bloq_gN/<id>/resultado.txt`; o resumo da sessão traz as linhas `INFO <id>-custo/-syscalls/-gap/-voltas/-nucleos/-ctrl/-primeira/-perdas/-acumulo/-threads` (e `-travou` se o vigia disparou), todas com `hh:mm:ss`/`date`.
 
 ## 7. Limites do que este plano prova
 Mede o efeito sobre o laço **neste Pi, com esta Quantum**; não mede a causa dentro do kernel (K1–K3 só pelo efeito); QEMU só valida sintaxe e custo relativo. Teclado/D6 reais só existem no Pi.

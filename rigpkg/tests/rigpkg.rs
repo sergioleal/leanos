@@ -432,3 +432,25 @@ fn threads_le_valida_e_volta_ao_texto() {
     assert!(parse(&format!("{base}threads 3\nboard \"a\"\n  plugin com.leanos.gate\nend\n")).strict().is_err());
     assert!(parse(&format!("{base}board \"a\"\n  threads 2\n  plugin com.leanos.gate\nend\n")).strict().is_err());
 }
+
+/// Pacotes do plano de bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md): leem sem erro; 1/2/4 cadeias NAM+IR (2 e 4 em `ramo` paralelo) e `threads 2`
+/// so nas variantes `t`. A cadeia vazia (v0) e passa-direto.
+#[test]
+fn pacotes_do_plano_de_bloqueios() {
+    let base = concat!(env!("CARGO_MANIFEST_DIR"), "/../sdcard/files/testes/bloqueio/pk");
+    // (pacote, ramos (cadeias em paralelo), threads, estagios NAM+IR por board)
+    for (nome, cadeias, threads, plugins) in [("v0", 1usize, 1u8, 0usize), ("n1", 1, 1, 2), ("n2", 2, 1, 4), ("n2t", 2, 2, 4), ("n4", 4, 1, 8), ("n4t", 4, 2, 8)] {
+        let texto = std::fs::read_to_string(format!("{base}/{nome}/rig.txt")).unwrap();
+        let parsed = parse(&texto);
+        assert!(parsed.errors.is_empty(), "{nome}: {:?}", parsed.errors);
+        let pkg = parsed.package.expect(nome);
+        assert_eq!(pkg.boards.len(), 1, "{nome}: um board");
+        assert_eq!(pkg.threads as u8, threads, "{nome}: threads");
+        let b = &pkg.boards[0];
+        assert_eq!(b.ramos.len() + 1, cadeias, "{nome}: cadeias (ramos + o primeiro)");
+        assert_eq!(b.stages.iter().filter(|s| matches!(s, Stage::Plugin { .. })).count(), plugins, "{nome}: plugins");
+        // so erros de pacote contam aqui: modelos/IR vem do cartao e nao existem no PC
+        let erros: Vec<_> = check(&pkg).into_iter().filter(|i| i.severity == Severity::Error && !i.msg.contains("model") && !i.msg.contains("ir/") && !i.msg.contains("nbn") && !i.msg.contains("nbi")).collect();
+        assert!(erros.is_empty(), "{nome}: {erros:?}");
+    }
+}

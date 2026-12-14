@@ -1,0 +1,134 @@
+# Prova no QEMU (raspi4b) do plano de bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md): (1) o /testes.sh de verdade com as 7 sessoes bloq_g0..g6 em modo `curto`
+# (encanamento: pasta propria por rodada, ordem ab/ba, r.sh, G3 com modelo/IR de mentira); (2) `rig memlaco ... ctrl=off|thread|laco` (a mecanica do
+# controle e a amostra de nucleo por segundo; o `rig vivo` real nao roda no QEMU: sem aparelho de audio ele para antes); (3) `rig atomicos` (K2).
+# Os NUMEROS do QEMU nao representam o Pi 500. Nao grava no cartao.   .\scripts\qemu-bloqueio-test.ps1 [-Seconds 1500] [-SemBuild]
+param([int]$Seconds = 1500, [switch]$SemBuild)
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$work = Join-Path $root 'out\qemu-bloqueio'
+New-Item -ItemType Directory -Force $work | Out-Null
+$extra = Join-Path $work 'extra'
+Remove-Item $extra -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $extra | Out-Null
+
+if (-not $SemBuild) {
+    & powershell -NoProfile -File (Join-Path $root 'scripts\build.ps1') -Board qemu | Select-Object -Last 2
+    & cargo build --release --manifest-path user/Cargo.toml --target-dir target/user-fp --target aarch64-unknown-none --features fp --bin rig 2>&1 | Select-Object -Last 1
+    Copy-Item 'target\user-fp\aarch64-unknown-none\release\rig' 'target\user\aarch64-unknown-none-softfloat\release\rig' -Force
+}
+Copy-Item (Join-Path $root 'out\leanos-qemu.img') (Join-Path $work 'leanos-qemu.img') -Force
+
+$files = Join-Path $root 'sdcard\files'
+Copy-Item (Join-Path $files 'testes.sh') (Join-Path $extra 'x_testes.sh')
+Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
+Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
+Copy-Item (Join-Path $files 'testes\bloqueio\r.sh') (Join-Path $extra 'x_r.sh')
+$cp = @(); $mk = @()
+foreach ($g in 0..6) {
+    Copy-Item (Join-Path $files "testes\bloq_g$g\teste.sh") (Join-Path $extra "x_g$g.sh")
+    $mk += "mkdir /testes/bloq_g$g"
+    $cp += "cp /x_g$g.sh /testes/bloq_g$g/teste.sh"
+}
+foreach ($k in 'v0','n1','n2','n2t','n4','n4t') {
+    Copy-Item (Join-Path $files "testes\bloqueio\pk\$k\rig.txt") (Join-Path $extra "x_pk_$k.txt")
+    $mk += "mkdir /testes/bloqueio/pk/$k"
+    $cp += "cp /x_pk_$k.txt /testes/bloqueio/pk/$k/rig.txt"
+}
+$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g6 ba curto limite=1200`n"
+[IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), $lista)
+$init = @"
+mkdir /testes
+mkdir /testes/bloqueio
+mkdir /testes/bloqueio/pk
+$($mk -join "`n")
+mkdir /rig
+mkdir /rig/models
+mkdir /rig/ir
+write /rig/models/mesa.nbn modelo de mentira para o QEMU
+write /rig/ir/cab.nbi ir de mentira para o QEMU
+cp /x_testes.sh /testes.sh
+cp /x_um.sh /testes/um.sh
+cp /x_resumo.sh /testes/resumo.sh
+cp /x_r.sh /testes/bloqueio/r.sh
+cp /x_lista.txt /testes/lista.txt
+$($cp -join "`n")
+write /pacote.txt pacote #TESTE commit abc1234
+drain
+echo ==MEMLACO==
+rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=off
+rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=thread
+rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=laco
+echo ==ATOMICOS==
+rig atomicos seg=2
+echo ==FIM-MEMLACO==
+echo ==TELA-INI==
+date
+source /testes.sh
+date
+echo ==TELA-FIM==
+echo ==INICIO-RESULTADO==
+cat /dados/testes/resumo.txt
+echo ==PASTAS==
+ls /dados/testes/bloq_g0
+ls /dados/testes/bloq_g1
+ls /dados/testes/bloq_g6
+cat /dados/testes/bloq_g0/resultado.txt
+echo ==FALHAS==
+cat /dados/testes/bloq_g4/resultado.txt
+grep FALHA /dados/testes/bloq_g6/resultado.txt
+echo ==FIM-RESULTADO==
+"@
+[IO.File]::WriteAllText((Join-Path $extra 'init.sh'), ($init -replace "`r", ''))
+'sh' | Set-Content (Join-Path $extra 'autostart') -Encoding ASCII
+$env:LEANOS_SD_EXTRA = $extra
+$img = Join-Path $work 'sd.img'
+& powershell -NoProfile -File (Join-Path $root 'scripts\make-sd-image.ps1') -Out $img | Select-Object -Last 1
+$fs = [IO.File]::Open($img, 'Open', 'ReadWrite'); $fs.SetLength(128MB); $fs.Close()
+$storepack = Join-Path $root 'store\target\x86_64-pc-windows-msvc\release\storepack.exe'
+if (-not (Test-Path $storepack)) { throw "storepack nao compilado ($storepack)" }
+& $storepack mkexfat $img 131072 131072 | Out-Null
+Remove-Item Env:\LEANOS_SD_EXTRA -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'out\qemu-raspi4b.dtb') (Join-Path $work 'qemu-raspi4b.dtb') -Force -ErrorAction SilentlyContinue
+if (-not (Test-Path (Join-Path $work 'qemu-raspi4b.dtb'))) { & powershell -NoProfile -File (Join-Path $root 'scripts\make-qemu-dtb.ps1') | Out-Null; Copy-Item (Join-Path $root 'out\qemu-raspi4b.dtb') (Join-Path $work 'qemu-raspi4b.dtb') -Force }
+
+$serial = Join-Path $work 'serial.txt'
+Remove-Item $serial -Force -ErrorAction SilentlyContinue
+$short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($work).ShortPath.Replace('\', '/')
+$qemu = (Get-Command qemu-system-aarch64 -ErrorAction SilentlyContinue).Source
+if (-not $qemu) { $qemu = 'C:\Program Files\qemu\qemu-system-aarch64.exe' }
+$qargs = @('-M', 'raspi4b', '-kernel', "`"$short/leanos-qemu.img`"", '-dtb', "`"$short/qemu-raspi4b.dtb`"",
+           '-serial', "file:$short/serial.txt", '-display', 'none', '-monitor', 'none',
+           '-drive', "`"file=$short/sd.img,if=sd,format=raw`"")
+$p = Start-Process $qemu -ArgumentList $qargs -PassThru -NoNewWindow
+$t0 = Get-Date
+while (((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
+    Start-Sleep -Seconds 3
+    $s = Get-Content $serial -ErrorAction SilentlyContinue -Raw
+    if ($s -and $s -match '==FIM-RESULTADO==') { break }
+}
+if (-not $p.HasExited) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null }
+Start-Sleep -Seconds 1
+$text = Get-Content $serial -ErrorAction SilentlyContinue -Raw
+$m = [regex]::Match($text, '(?s)==INICIO-RESULTADO==\r?\n(.*?)==FIM-RESULTADO==')
+if (-not $m.Success) { Write-Host 'FALHOU: o /testes.sh nao chegou ao ==FIM-RESULTADO== (veja out\qemu-bloqueio\serial.txt)'; exit 1 }
+Set-Content (Join-Path $work 'resultado.txt') $m.Groups[1].Value
+$ml = [regex]::Match($text, '(?s)==MEMLACO==\r?\n(.*?)==FIM-MEMLACO==').Groups[1].Value
+Set-Content (Join-Path $work 'memlaco.txt') $ml
+Write-Host '--- memlaco/atomicos ---'; ($ml -split "\r?\n") | Where-Object { $_ -match '^(MEM (ctrl|nucleo_por_s|laco:)|\S+ INFO atomicos|RESULTADO atomicos)' } | ForEach-Object { Write-Host "  | $_" }
+Write-Host '--- resumo/pastas ---'; Write-Host $m.Groups[1].Value
+$res = $m.Groups[1].Value
+$bad = 0
+foreach ($c in 'off','thread','laco') { if ($ml -notmatch "MEM ctrl: .*ctrl=$c") { Write-Host "  FALTA  MEM ctrl ctrl=$c"; $bad++ } }
+if ($ml -notmatch 'MEM nucleo_por_s: 0s:\d') { Write-Host '  FALTA  nucleo por segundo (MEM nucleo_por_s)'; $bad++ }
+if ($ml -notmatch 'laco_voltas|MEM laco: \d+ voltas') { Write-Host '  FALTA  MEM laco'; $bad++ }
+if ($ml -notmatch 'INFO atomicos_sozinha' -or $ml -notmatch 'INFO atomicos_disputada') { Write-Host '  FALTA  atomicos sozinha/disputada'; $bad++ }
+if ($ml -notmatch 'RESULTADO atomicos OK') { Write-Host '  FALTA  RESULTADO atomicos OK'; $bad++ }
+foreach ($g in 0..6) {
+    if ($text -notmatch "RESULTADO bloq_g$g ") { Write-Host "  FALTA  RESULTADO bloq_g$g"; $bad++ }
+}
+# pasta propria por rodada: g0 tem b6-r1..r3 e b64-r1..r3; g1 e g6 tambem tem pastas por rodada
+foreach ($d in 'b6-r1','b6-r2','b6-r3','b64-r1','b64-r2','b64-r3') { if ($res -notmatch [regex]::Escape($d)) { Write-Host "  FALTA  pasta g0 $d"; $bad++ } }
+$ord = @([regex]::Matches($text, '(?m)^\S+ (b6-r1|b64-r1|b6-r2|b64-r2) \|') | ForEach-Object { $_.Groups[1].Value })
+if ($bad -gt 0) { Write-Host "$bad problema(s)"; exit 1 }
+Write-Host 'bloqueio no QEMU: encanamento ok (7 sessoes, pasta por rodada, ctrl=off/thread/laco, nucleo por segundo e atomicos; sem aparelho de audio o rig vivo real nao roda aqui).'

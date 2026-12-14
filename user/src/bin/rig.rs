@@ -1113,6 +1113,9 @@ struct Rig {
     /// com IRQ desligada no kernel). Mede se elas BLOQUEIAM (docs/MEMORIA_RIG.md, secao 10.8); so os ticks antes/depois, sem I/O nem alocacao.
     hist_r: Hist,
     hist_w: Hist,
+    /// Duracao (ticks) das 8 primeiras `audio_write` do rig (a 1a pode alocar o buffer do PCM, ~150 KiB, DENTRO do spinlock: K1 do plano de bloqueios).
+    w_prim: [u64; 8],
+    w_np: usize,
     /// das `viol`, as de chamadas com menos de N quadros; e as chamadas acima da janela do microquadro (max(n, N) / taxa)
     viol_curta: u64,
     viol_mf: u64,
@@ -1182,6 +1185,8 @@ impl Rig {
             viol: 0,
             hist_r: Hist::new(),
             hist_w: Hist::new(),
+            w_prim: [0; 8],
+            w_np: 0,
             viol_curta: 0,
             viol_mf: 0,
             pre_peak: 0.0,
@@ -1516,7 +1521,12 @@ impl Rig {
             if self.has_input {
                 let (t7, w0) = (ticks(), self.ig.escritos);
                 let aceitos = ulib::audio_write(&self.wr[..2 * n]);
-                self.hist_w.add(ticks().wrapping_sub(t7), self.f);
+                let dw = ticks().wrapping_sub(t7);
+                self.hist_w.add(dw, self.f);
+                if self.w_np < 8 {
+                    self.w_prim[self.w_np] = dw;
+                    self.w_np += 1;
+                }
                 if self.tb_on && self.tb.len() < self.tb.capacity() {
                     self.tb.push([t3, t4, t5, t6, t7, p0 << 16 | n as u64, w0]);
                 }
@@ -2800,6 +2810,113 @@ static WD_VISTO: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT_LEN: AtomicUsize = AtomicUsize::new(0);
 static WD_OUT: [core::sync::atomic::AtomicU8; 128] = [const { core::sync::atomic::AtomicU8::new(0) }; 128];
 static WD_STACK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
+// Plano de medida dos bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md, M4/M7): nucleo do laco antes de `rt(true)`, depois, e por segundo (a thread do vigia
+// le estes atomicos se o laco travar; 255 = ainda nao medido).
+static WD_CPU_PRE: AtomicUsize = AtomicUsize::new(255);
+static WD_CPU_POS: AtomicUsize = AtomicUsize::new(255);
+static WD_CPU_N: AtomicUsize = AtomicUsize::new(0);
+static WD_CPU_S: [core::sync::atomic::AtomicU8; 130] = [const { core::sync::atomic::AtomicU8::new(0) }; 130];
+
+/// uptime em `hh:mm:ss` (para os logs dos testes: ver ha quanto tempo algo esta parado).
+fn hms(ms: u64) -> String {
+    let s = ms / 1000;
+    format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+}
+
+/// Liga o controle pedido por `ctrl=`: (thread de controle criada, Deck para consultar DENTRO do laco). Compartilhado por `vivo` e `memlaco`.
+fn ctrl_inicia(ctrl: &str) -> (bool, Option<app::Deck>) {
+    VCTRL_PARAR.store(false, Ordering::Relaxed);
+    VCTRL_FIM.store(false, Ordering::Relaxed);
+    VCTRL_VOLTAS.store(0, Ordering::Relaxed);
+    VCTRL_CORES.store(0, Ordering::Relaxed);
+    let th = ctrl == "thread" && ulib::thread::spawn(&VCTRL_STACK, vivo_ctrl, 0).is_some();
+    let d = if ctrl == "laco" { Some(app::Deck::new()) } else { None };
+    (th, d)
+}
+
+/// `ctrl=laco`: uma consulta de teclado + D6 DENTRO do laco do audio (o comportamento antigo). Devolve se consultou.
+fn ctrl_laco(d: &mut Option<app::Deck>) -> bool {
+    match d.as_mut() {
+        Some(d) => {
+            d.tick(|| app::show_icons(&[(app::MENU_POS, app::ICON_MENU)]));
+            let _ = ulib::try_getchar();
+            let _ = d.press();
+            true
+        }
+        None => false,
+    }
+}
+
+/// Encerra o controle (apaga as teclas do D6 e espera a thread de controle, ate 3 s).
+fn ctrl_encerra(th: bool, d: Option<app::Deck>) {
+    if let Some(d) = d {
+        d.finish();
+    }
+    if th {
+        VCTRL_PARAR.store(true, Ordering::Relaxed);
+        let tw = ulib::uptime_ms();
+        while !VCTRL_FIM.load(Ordering::Acquire) && ulib::uptime_ms() - tw < 3000 {
+            ulib::sleep(10);
+        }
+    }
+}
+
+fn ctrl_txt(ctrl: &str, th: bool, laco_voltas: u64) -> String {
+    match ctrl {
+        "thread" => format!("thread de controle (teclado+D6, nao-RT) {}; {} voltas (1 a cada ~20 ms), nucleos vistos {:#06b}", if th { "criada" } else { "NAO foi criada" }, VCTRL_VOLTAS.load(Ordering::Relaxed), VCTRL_CORES.load(Ordering::Relaxed)),
+        "laco" => format!("teclado e D6 consultados DENTRO do laco do audio: {laco_voltas} voltas (comportamento antigo, so para comparar)"),
+        _ => String::from("nem teclado nem D6 consultados durante a rodada"),
+    }
+}
+
+/// A cada segundo de laco (`t0` = inicio), guarda o nucleo em `WD_CPU_S`. `prox` = proximo segundo a amostrar.
+fn amostra_cpu_s(prox: &mut u64, t0: u64) {
+    if *prox < 130 && ulib::uptime_ms() - t0 >= *prox * 1000 {
+        let k = WD_CPU_N.load(Ordering::Relaxed);
+        if k < 130 {
+            WD_CPU_S[k].store(ulib::cpu() as u8, Ordering::Relaxed);
+            WD_CPU_N.store(k + 1, Ordering::Relaxed);
+        }
+        *prox += 1;
+    }
+}
+
+/// Nucleos por segundo como texto: "0s:2 1s:2 ..." (so os 130 primeiros).
+fn cpu_por_s_txt() -> String {
+    let n = WD_CPU_N.load(Ordering::Relaxed).min(130);
+    let mut t = String::new();
+    for i in 0..n {
+        if !t.is_empty() {
+            t.push(' ');
+        }
+        t.push_str(&format!("{}s:{}", i, WD_CPU_S[i].load(Ordering::Relaxed)));
+    }
+    if t.is_empty() { String::from("nenhuma amostra") } else { t }
+}
+
+/// `ctrl=` do `rig vivo` (plano de medida dos bloqueios, G1): `off` (padrao, como era) nao consulta teclado nem D6; `thread` = a thread de controle
+/// do app (D6 + teclado numa thread nao-RT, nunca no laco); `laco` = consulta teclado e D6 DENTRO do laco do audio, a cada volta (o comportamento
+/// ANTIGO do `app::run`, so para comparar). Menu/`q` nao param o `vivo`: a consulta so existe para medir o custo.
+static VCTRL_PARAR: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static VCTRL_FIM: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static VCTRL_VOLTAS: AtomicU64 = AtomicU64::new(0);
+static VCTRL_CORES: AtomicUsize = AtomicUsize::new(0);
+static VCTRL_STACK: ulib::thread::Stack<32768> = ulib::thread::Stack::new();
+
+fn vivo_ctrl(_: usize) {
+    let mut deck = app::Deck::new();
+    while !VCTRL_PARAR.load(Ordering::Relaxed) {
+        deck.tick(|| app::show_icons(&[(app::MENU_POS, app::ICON_MENU)]));
+        let _ = ulib::try_getchar();
+        let _ = deck.press();
+        VCTRL_VOLTAS.fetch_add(1, Ordering::Relaxed);
+        VCTRL_CORES.fetch_or(1 << (ulib::cpu().min(7) as usize), Ordering::Relaxed);
+        ulib::sleep(20);
+    }
+    deck.finish();
+    VCTRL_FIM.store(true, Ordering::Release);
+    ulib::thread::exit_thread();
+}
 
 fn vivo_vigia(_: usize) {
     // Cada fase tem o SEU prazo (o settle de uso antes do laco pode levar 30 s com reinicios do fluxo: contar o prazo do laco desde o
@@ -2834,7 +2951,7 @@ fn vivo_vigia(_: usize) {
     let out = String::from_utf8(bytes).unwrap_or_else(|_| String::from("/dados/testes/rig"));
     let mut text = format!(
         "RESULTADO rig FALHA 0/1
-FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco, 4 laco terminado), local {} (10 ler captura, 11 gerador, 12 cadeia, 13 saida, 14 fim do pump, 20 MIDI, 21 tela, 22 voltou ao laco), blocos {}, perdas {}
+FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote carregado, 2 rig ligado, 3 no laco, 4 laco terminado), local {} (10 ler captura, 11 gerador, 12 cadeia, 13 saida, 14 fim do pump, 22 voltou ao laco; 20 e 21, MIDI e tela, nao existem mais), blocos {}, perdas {}
 ",
         WD_SECS.load(Ordering::Relaxed) + 8,
         WD_PHASE.load(Ordering::Relaxed),
@@ -2852,6 +2969,13 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
         ulib::cpu()
     );
     text.push_str(&beat);
+    text.push_str(&format!(
+        "INFO vigia_nucleos: {} | nucleo do laco antes de rt(true) {} e depois {} (255 = nao medido); por segundo de laco: {}\n",
+        hms(ulib::uptime_ms()),
+        WD_CPU_PRE.load(Ordering::Relaxed),
+        WD_CPU_POS.load(Ordering::Relaxed),
+        cpu_por_s_txt()
+    ));
     text.push_str(&format!("INFO gravacoes_dados: {} (agora {} ms)\n", gravacoes_txt(), ulib::uptime_ms()));
     // 1) grava ja o essencial (se o audio_info abaixo prender numa trava do kernel, isto fica)
     let _ = grava(&join(&out, "resultado.txt"), text.as_bytes());
@@ -4681,8 +4805,15 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     if let Some(t) = rig.aviso_midi() {
         res.info("midi_ignorado", &t);
     }
+    let ctrl = extra.iter().find_map(|a| a.strip_prefix("ctrl=")).unwrap_or("off").to_string();
+    WD_CPU_N.store(0, Ordering::Relaxed);
+    WD_CPU_PRE.store(ulib::cpu() as usize, Ordering::Relaxed);
+    let t_on_start = ulib::uptime_ms();
     rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    WD_CPU_POS.store(ulib::cpu() as usize, Ordering::Relaxed);
     WD_PHASE.store(2, Ordering::Relaxed);
+    let (ctrl_thread, mut deck_laco) = ctrl_inicia(&ctrl);
+    let mut laco_ctrl_voltas = 0u64;
     // `fonte=teste`: injeta o sinal de teste (-20 dBFS) na cadeia e deixa a SAIDA MUDA (sem ruido nem realimentacao no loopback)
     let fonte_teste = extra.iter().any(|a| a == "fonte=teste");
     if fonte_teste {
@@ -4766,9 +4897,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let fq = tick_freq().max(1);
     let mut voltas: Vec<(u64, u64)> = Vec::new(); // (us desde o inicio, duracao us)
     let tk0 = ticks();
+    let mut prox_s = 0u64; // proximo segundo de laco a amostrar o nucleo
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
+        // ctrl=laco: o comportamento antigo (teclado e D6 consultados em toda volta do laco do audio)
+        laco_ctrl_voltas += ctrl_laco(&mut deck_laco) as u64;
         let dv = (ticks() - va) * 1_000_000 / fq;
         if dv > 700 && voltas.len() < 24 {
             voltas.push(((va - tk0) * 1_000_000 / fq, dv));
@@ -4785,8 +4919,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         if it % 64 == 0 {
             WD_CORES.fetch_or(1 << (ulib::cpu().min(7) as usize), Ordering::Relaxed);
         }
+        amostra_cpu_s(&mut prox_s, t0);
     }
     WD_PHASE.store(4, Ordering::Relaxed);
+    let cpu_fim = ulib::cpu();
+    ctrl_encerra(ctrl_thread, deck_laco.take());
     let fila_saida = ulib::audio_soak_text(15, &mut qb).to_string();
     let tela_txt = format!(
         "{}; volta de aquecimento antes do dreno {} us",
@@ -4889,6 +5026,38 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.info("fila_saida", &format!("audio a frente do ultimo pacote concluido (anel) e esperando na fila PCM entre o rig e o anel, amostrado a cada volta da thread de audio: {fila_saida}; dreno da entrada antes do laco: {}", if DRENO.load(Ordering::Relaxed) == 0 { "DESLIGADO (dreno=0)" } else { "ligado" }));
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
     res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
+    res.info(
+        "vivo_nucleo_por_s",
+        &format!(
+            "{} (uptime do fim) | nucleo do laco antes de rt(true) {}, depois {}, no fim {}; por segundo de laco: {}",
+            hms(ulib::uptime_ms()),
+            WD_CPU_PRE.load(Ordering::Relaxed),
+            WD_CPU_POS.load(Ordering::Relaxed),
+            cpu_fim,
+            cpu_por_s_txt()
+        ),
+    );
+    res.info(
+        "vivo_ctrl",
+        &format!(
+            "ctrl={ctrl}: {}",
+            ctrl_txt(&ctrl, ctrl_thread, laco_ctrl_voltas)
+        ),
+    );
+    {
+        let q = |i: usize| rig.w_prim[i] as f64 * 1e6 / f;
+        let n = rig.w_np;
+        let resto = if n > 1 { (1..n).map(q).fold(0.0, |a: f64, b| if b > a { b } else { a }) } else { 0.0 };
+        res.info(
+            "vivo_primeira_escrita",
+            &format!(
+                "{} | `audio_write` das {n} primeiras escritas da rodada (us): {}; maior das seguintes {resto:.2} us (a 1a de um BOOT aloca ~150 KiB do buffer PCM dentro do spinlock; nas rodadas seguintes do mesmo boot o buffer ja existe)",
+                hms(ulib::uptime_ms()),
+                (0..n).map(|i| format!("{:.2}", q(i))).collect::<Vec<_>>().join(" ")
+            ),
+        );
+    }
+    let _ = t_on_start;
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
@@ -6561,6 +6730,108 @@ fn roda(rig: &mut Rig) {
     }
 }
 
+/// Mesma forma da sonda `q_probe` do kernel (`usb_audio.rs`): 7 operacoes atomicas relaxadas (fetch_min/max/add) por chamada, em dois grupos de
+/// campos da mesma linha de cache. So para o microbench `rig atomicos` (plano de bloqueios, K2); nao toca o kernel.
+#[repr(align(64))]
+struct LinhaSonda {
+    qmin: core::sync::atomic::AtomicU32,
+    qmax: core::sync::atomic::AtomicU32,
+    qsum: AtomicU64,
+    pmin: core::sync::atomic::AtomicU32,
+    pmax: core::sync::atomic::AtomicU32,
+    psum: AtomicU64,
+    qn: core::sync::atomic::AtomicU32,
+}
+static LINHA_SONDA: LinhaSonda = LinhaSonda {
+    qmin: core::sync::atomic::AtomicU32::new(u32::MAX),
+    qmax: core::sync::atomic::AtomicU32::new(0),
+    qsum: AtomicU64::new(0),
+    pmin: core::sync::atomic::AtomicU32::new(u32::MAX),
+    pmax: core::sync::atomic::AtomicU32::new(0),
+    psum: AtomicU64::new(0),
+    qn: core::sync::atomic::AtomicU32::new(0),
+};
+static ATOM_PARAR: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static ATOM_CORE: AtomicUsize = AtomicUsize::new(255);
+static ATOM_STACK: ulib::thread::Stack<16384> = ulib::thread::Stack::new();
+
+#[inline(never)]
+fn sonda_atomica(anel: u32, pcm: u32) {
+    let l = &LINHA_SONDA;
+    l.qmin.fetch_min(anel, Ordering::Relaxed);
+    l.qmax.fetch_max(anel, Ordering::Relaxed);
+    l.qsum.fetch_add(anel as u64, Ordering::Relaxed);
+    l.pmin.fetch_min(pcm, Ordering::Relaxed);
+    l.pmax.fetch_max(pcm, Ordering::Relaxed);
+    l.psum.fetch_add(pcm as u64, Ordering::Relaxed);
+    l.qn.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Thread que disputa a MESMA linha de cache (imita o nucleo 3 escrevendo a sonda enquanto o rig a le/escreve): so roda a sonda sem parar.
+fn atomicos_disputa(_: usize) {
+    ATOM_CORE.store(ulib::cpu() as usize, Ordering::Relaxed);
+    let mut i = 0u32;
+    while !ATOM_PARAR.load(Ordering::Relaxed) {
+        sonda_atomica(i & 1023, (i >> 3) & 1023);
+        i = i.wrapping_add(1);
+    }
+    ulib::thread::exit_thread();
+}
+
+/// `rig atomicos [seg=S] [arq=<arquivo>]` (K2 do plano de bloqueios, docs/PLANO_MEDIDA_BLOQUEIO.md): custo de UMA chamada de 7 operacoes atomicas
+/// (a forma do `q_probe` do kernel), (a) sozinha e (b) com outra thread disputando a mesma linha de cache. Cada chamada e cronometrada (histograma
+/// de 0,25 us; a resolucao do contador e ~18 ns, por isso tambem sai a media por lote de 1000 chamadas). Ordem de grandeza; NAO mede o kernel.
+fn atomicos(extra: &[String]) {
+    let seg: u64 = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse().ok()).unwrap_or(5u64).clamp(1, 60);
+    let arq = extra.iter().find_map(|a| a.strip_prefix("arq=")).map(|v| v.to_string());
+    let f = tick_freq().max(1);
+    let mut log = String::new();
+    let mut medir = |rot: &str, log: &mut String| {
+        let mut h = Hist::new();
+        let (mut lotes, mut lote_ticks, mut n) = (0u64, 0u64, 0u64);
+        let t0 = ulib::uptime_ms();
+        let nuc = ulib::cpu();
+        while ulib::uptime_ms() - t0 < seg * 1000 {
+            let tl = ticks();
+            for k in 0..1000u32 {
+                let t = ticks();
+                sonda_atomica(k & 1023, (k >> 2) & 1023);
+                h.add(ticks().wrapping_sub(t), f);
+            }
+            lote_ticks += ticks().wrapping_sub(tl);
+            lotes += 1;
+            n += 1000;
+        }
+        let ns = lote_ticks as f64 * 1e9 / f as f64 / n.max(1) as f64;
+        let l = format!("{} INFO atomicos_{rot}: 7 operacoes atomicas por chamada, {seg} s, nucleo do medidor {nuc} (inclui o custo do cronometro, ~2 leituras do contador): {} ; media por lote de 1000 {ns:.1} ns ({lotes} lotes, N={n})", hms(ulib::uptime_ms()), h.texto(f));
+        println!("{l}");
+        log.push_str(&l);
+        log.push('\n');
+    };
+    medir("sozinha", &mut log);
+    ATOM_PARAR.store(false, Ordering::Relaxed);
+    if ulib::thread::spawn(&ATOM_STACK, atomicos_disputa, 0).is_some() {
+        ulib::sleep(200);
+        medir("disputada", &mut log);
+        ATOM_PARAR.store(true, Ordering::Relaxed);
+        ulib::sleep(100);
+        let l = format!("{} INFO atomicos_disputante: a outra thread rodou no nucleo {} (255 = nao mediu); medidor e disputante no MESMO nucleo nao disputam a linha em paralelo", hms(ulib::uptime_ms()), ATOM_CORE.load(Ordering::Relaxed));
+        println!("{l}");
+        log.push_str(&l);
+        log.push('\n');
+    } else {
+        let l = String::from("INFO atomicos_disputada: nao consegui criar a thread de disputa");
+        println!("{l}");
+        log.push_str(&l);
+        log.push('\n');
+    }
+    log.push_str("RESULTADO atomicos OK 1/1\n");
+    println!("RESULTADO atomicos OK 1/1");
+    if let Some(a) = arq {
+        let _ = grava(&a, log.as_bytes());
+    }
+}
+
 /// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
 fn heap_usado() -> usize {
     NEXT.load(Ordering::Relaxed)
@@ -6598,17 +6869,26 @@ fn memlaco(dir: &str, extra: &[String]) {
             rig.hist = Hist::new();
             rig.hist_r = Hist::new();
             rig.viol = 0;
+            let ctrl = extra.iter().find_map(|a| a.strip_prefix("ctrl=")).unwrap_or("off").to_string();
+            WD_CPU_N.store(0, Ordering::Relaxed);
+            let (ctrl_th, mut deck_laco) = ctrl_inicia(&ctrl);
             let (h0, t0) = (heap_usado(), ulib::uptime_ms());
-            let (mut voltas, mut longas, mut maior) = (0u64, 0u64, 0u64);
+            let (mut voltas, mut longas, mut maior, mut laco_ctrl, mut prox_s) = (0u64, 0u64, 0u64, 0u64, 0u64);
             while ulib::uptime_ms() - t0 < seg * 1000 {
                 let va = ticks();
                 rig.on_tick();
+                laco_ctrl += ctrl_laco(&mut deck_laco) as u64;
                 let dv = (ticks() - va) * 1_000_000 / f;
                 voltas += 1;
                 longas += (dv > 700) as u64;
                 maior = maior.max(dv);
+                amostra_cpu_s(&mut prox_s, t0);
             }
+            // o heap do laco e medido ANTES de formatar texto (as linhas MEM abaixo alocam no bump e nao sao do laco)
             let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks, ulib::uptime_ms() - t0);
+            ctrl_encerra(ctrl_th, deck_laco.take());
+            mlog!("MEM ctrl: {} | ctrl={ctrl}: {}", hms(ulib::uptime_ms()), ctrl_txt(&ctrl, ctrl_th, laco_ctrl));
+            mlog!("MEM nucleo_por_s: {}", cpu_por_s_txt());
             mlog!("MEM laco: {voltas} voltas e {db} blocos em {dt} ms (aquecimento {aquece_us} us): heap +{dh} bytes ({} bytes por bloco; {} bytes por volta; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 / voltas.max(1), dh as u64 * 60_000 / dt.max(1));
             mlog!("MEM laco_custo: custo por bloco: {}; violacoes de prazo {}", rig.hist.texto(f), rig.viol);
             mlog!("MEM laco_captura: leitura da captura por chamada (syscall lock-free): {}", rig.hist_r.texto(f));
@@ -6645,6 +6925,7 @@ fn main() {
     let mut portas_mode = false;
     let mut soak_mode = false;
     let mut memlaco_mode = false;
+    let mut atomicos_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -6713,6 +6994,8 @@ fn main() {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
         } else if t == "memlaco" {
             memlaco_mode = true; // `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]`: heap por bloco/volta e custo do laco (docs/MEMORIA_RIG.md)
+        } else if t == "atomicos" {
+            atomicos_mode = true; // `rig atomicos [seg=S] [arq=<arquivo>]`: custo das 7 operacoes atomicas do `q_probe` (K2, docs/PLANO_MEDIDA_BLOQUEIO.md)
         } else if t == "portas" {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "p3boot" {
@@ -6823,6 +7106,10 @@ fn main() {
     if soak_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_soak"));
         soak(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if atomicos_mode {
+        atomicos(&positional);
         return;
     }
     if memlaco_mode {

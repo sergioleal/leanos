@@ -1,0 +1,14 @@
+lops-rig 1
+name "bloqueio n2t"
+sample_rate 48000
+block 64
+threads 2
+# Plano de medida dos bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md). 2 cadeia(s) NAM+IR em ramos paralelos (`ramo`), fork-join `threads 2`. O bloco vem do argumento block= do `rig vivo`. Modelo e IR vem do cartao
+# (/rig/models/mesa.nbn e a IR local), copiados pelo teste.sh do G3 (fora do git).
+board "n2t"
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+  ramo
+  plugin com.leanos.nam model=models/mesa.nbn size=1
+  plugin com.leanos.ir ir=ir/ir.nbi mode=0 level=0
+end
