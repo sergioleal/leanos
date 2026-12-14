@@ -189,6 +189,13 @@ fn passo(nome: &str, lo: f32, hi: f32, v: f32) -> f32 {
         return 1.0;
     }
     let r = hi - lo;
+    // por parâmetro: Q em décimos (0.707 -> 0.8); ganhos e níveis em dB de meio em meio dB
+    if nome == "q" {
+        return 0.1;
+    }
+    if r > 2.0 && matches!(nome, "gain" | "level" | "dry" | "wet" | "volume" | "open" | "floor" | "hyst" | "peak" | "rms") {
+        return 0.5;
+    }
     if r <= 1.0 { 0.1 } else if r <= 30.0 { 0.5 } else if r <= 200.0 { 1.0 } else { 10.0 }
 }
 
@@ -205,9 +212,65 @@ fn set_arg(p: &mut PluginStage, nome: &str, val: &str) {
         p.args.push((nome.to_string(), val.to_string()));
     }
 }
+/// Texto do valor como vai ao rig.txt: a menor forma que volta ao mesmo f32 (0.707, 0.7071, 12), sem "-0".
 fn fnum(v: f32) -> String {
-    format!("{}", arred(v))
+    let v = if v == 0.0 { 0.0 } else { v };
+    format!("{}", v)
 }
+fn piso(x: f32) -> f32 {
+    let i = x as i64 as f32;
+    if i > x { i - 1.0 } else { i }
+}
+/// Arredonda ao passo: inteiro para passo >= 1, senão 4 casas (evita 0.30000001 depois de somar passos).
+fn arred_passo(v: f32, passo: f32) -> f32 {
+    let k = if passo >= 1.0 { 1.0 } else { 10000.0 };
+    piso(v * k + 0.5) / k
+}
+/// Passo "redondo" (1, 2 ou 5 × 10^n) que não passa de x: o passo da frequência (5 % do valor).
+fn redondo(x: f32) -> f32 {
+    let mut e = 1.0f32;
+    while e * 10.0 <= x {
+        e *= 10.0;
+    }
+    while e > x && e > 1e-6 {
+        e /= 10.0;
+    }
+    if 5.0 * e <= x { 5.0 * e } else if 2.0 * e <= x { 2.0 * e } else { e }
+}
+/// Próximo valor ao apertar + / -: anda na grade do passo (0.707 -> 0.8 -> 0.9; 0.707 -> 0.7 -> 0.6) e para no
+/// valor padrão quando passa por ele (0.6 -> 0.7 -> 0.707 -> 0.8), dentro da faixa.
+fn degrau(v: f32, passo: f32, dir: i32, def: f32, lo: f32, hi: f32) -> f32 {
+    let q = v / passo;
+    let n = if dir > 0 { piso(q + 1e-3) + 1.0 } else { -piso(-q + 1e-3) - 1.0 };
+    let mut nv = arred_passo(n * passo, passo);
+    if (def - v) * (nv - def) > 0.0 {
+        nv = def;
+    }
+    clamp(nv, lo, hi)
+}
+/// Faixa de uma linha numérica: mínimo, máximo, padrão, passo normal, inteiro, frequência (passo = 5 % do valor).
+#[derive(Clone, Copy)]
+struct Faixa {
+    lo: f32,
+    hi: f32,
+    def: f32,
+    passo: f32,
+    int: bool,
+    freq: bool,
+}
+impl Faixa {
+    fn passo_em(&self, v: f32, grande: bool, fino: bool) -> f32 {
+        let mut s = if self.freq { redondo(v.abs() * 0.05).max(1.0) } else { self.passo };
+        if grande {
+            s *= 10.0;
+        }
+        if fino && !self.int {
+            s /= 10.0;
+        }
+        s
+    }
+}
+const GATE_PAD: [f32; 6] = [-60.0, 6.0, 1.0, 50.0, 100.0, -80.0];
 
 // ---- o app ------------------------------------------------------------------------------------------------------
 
@@ -217,6 +280,7 @@ const DIM: u32 = 0x8A93A6;
 #[derive(Clone, Copy, PartialEq)]
 enum Modo {
     Normal,
+    Numero,   // digitar o valor do parâmetro selecionado (teclado ou teclado numérico do D6)
     Escolhe, // lista de plugins para acrescentar
     Texto(u8), // 1 = nome do board, 2 = nome do pacote
     Cmd,       // linha de comando estilo vi (:w :q ...)
@@ -289,11 +353,11 @@ const PAG1: [Tecla; 15] = [
     t("Parâmetro", "acima", Base::Nada, Sym::Cima, PARAM),
     t("Aumentar", "valor", Base::Controle, Sym::Mais, VALOR),
     VAZIA, // tecla 5 = troca de vista (a legenda mostra a vista de destino)
-    t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
+    t("Passo", "fino", Base::Controle, Sym::Menos, VALOR), // tecla 6: alterna passo fino / normal (a legenda mostra o destino)
     t("Plugin", "anterior", Base::Nada, Sym::Esq, NAV),
     t("Ligar ou", "desligar", Base::Liga, Sym::Nada, EDIT), // centro: a legenda mostra o plugin selecionado
     t("Plugin", "seguinte", Base::Nada, Sym::Dir, NAV),
-    t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
+    t("Digitar", "valor", Base::Controle, Sym::Nada, VALOR), // tecla 10 (boards: página 4)
     t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
     t("Parâmetro", "abaixo", Base::Nada, Sym::Baixo, PARAM),
@@ -339,15 +403,13 @@ const PAG4: [Tecla; 15] = [
 /// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11 página, 15 menu).
 const SLOTS3: [usize; 10] = [0, 1, 2, 3, 6, 7, 8, 11, 12, 13];
 /// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
-const ICONS_P1: [(usize, &[u8]); 12] = [
+const ICONS_P1: [(usize, &[u8]); 10] = [
     (0, ulib::icon!("cadeia/k0")),
     (1, ulib::icon!("cadeia/k1")),
     (2, ulib::icon!("cadeia/k2")),
     (3, ulib::icon!("cadeia/k3")),
-    (5, ulib::icon!("cadeia/k5")),
     (6, ulib::icon!("cadeia/k6")),
     (8, ulib::icon!("cadeia/k8")),
-    (9, ulib::icon!("cadeia/k9")),
     (10, ulib::icon!("cadeia/k10")),
     (11, ulib::icon!("cadeia/k11")),
     (12, ulib::icon!("cadeia/k12")),
@@ -436,6 +498,25 @@ const M_GRAVAR: &[u8] = ulib::icon!("cadeia/m_gravar");
 const M_APAGAR: &[u8] = ulib::icon!("cadeia/m_apagar");
 const M_APRENDER: &[u8] = ulib::icon!("cadeia/m_aprender");
 const M_DESFAZER: &[u8] = ulib::icon!("cadeia/m_desfazer");
+const M_APAGAR_C: &[u8] = ulib::icon!("cadeia/m_apagar_c");
+const P_FINO: &[u8] = ulib::icon!("cadeia/p_fino");
+const P_NORMAL: &[u8] = ulib::icon!("cadeia/p_normal");
+const P_DIGITAR: &[u8] = ulib::icon!("cadeia/p_digitar");
+/// Teclado numérico do diálogo de valor: 7 8 9 ± Apagar/Cancelar | 4 5 6 . OK | 1 2 3 0 (a 15 é o Menu).
+const NUM_ICONS: [&[u8]; 10] = [
+    ulib::icon!("cadeia/n0"),
+    ulib::icon!("cadeia/n1"),
+    ulib::icon!("cadeia/n2"),
+    ulib::icon!("cadeia/n3"),
+    ulib::icon!("cadeia/n4"),
+    ulib::icon!("cadeia/n5"),
+    ulib::icon!("cadeia/n6"),
+    ulib::icon!("cadeia/n7"),
+    ulib::icon!("cadeia/n8"),
+    ulib::icon!("cadeia/n9"),
+];
+const N_PONTO: &[u8] = ulib::icon!("cadeia/n_ponto");
+const N_SINAL: &[u8] = ulib::icon!("cadeia/n_sinal");
 /// Uma tecla de diálogo: posição (0 = F1 ... 13 = S-F2), legenda, ícone do D6 e o caractere que ela injeta.
 type TeclaModal = (usize, Tecla, &'static [u8], u8);
 const ICON_VISTA_CAIXAS: &[u8] = ulib::icon!("cadeia/w1");
@@ -518,6 +599,10 @@ struct Cadeia {
     desenhos: u32,         // quantos redesenhos (prova de que ocioso = 0)
     us_desenho: u32,       // duração do último redesenho (µs)
     partes: [u32; 5],      // µs de cada parte do último redesenho (fundo, vista, cabeçalho, diálogos, present)
+    fino: bool,           // passo fino (1/10) nas teclas + / -
+    num_row: usize,       // linha em edição no diálogo de valor
+    num_novo: bool,       // o diálogo ainda mostra o valor atual intacto: o 1º dígito o substitui
+    num_erro: String,     // por que o valor digitado não foi aceito
     y_painel: i32,        // topo do painel de parâmetros das vistas 2 e 3 (vista 1: altura da tela)
     d6_tela: u8,          // tela cujo layout o D6 mostra (tela_d6); muda = reenvia os ícones
     cadeia_nova: bool,    // o seletor foi aberto por "Nova cadeia paralela": Cancelar desfaz a cadeia criada
@@ -806,6 +891,8 @@ impl Cadeia {
             9 => "MIDI: confirmar",
             10 => "ajuda",
             11 => "texto (histórico/diff)",
+            12 => "digitar valor",
+            13 => "digitar valor (valor atual intacto)",
             _ => match self.pagina {
                 2 => "editar, página 2 (cadeias)",
                 3 => "editar, página 3 (liga/desliga)",
@@ -831,6 +918,13 @@ impl Cadeia {
             Modo::MidiAcao => 7,
             Modo::MidiEspera => 8,
             Modo::MidiConfirma => 9,
+            Modo::Numero => {
+                if self.num_novo || self.buf.as_str().is_empty() {
+                    13
+                } else {
+                    12
+                }
+            }
             Modo::Normal => {
                 if self.texto_ver.is_some() {
                     11
@@ -893,6 +987,22 @@ impl Cadeia {
                 sai(&mut v, cancelar, M_CANCELAR);
             }
             10 => sai(&mut v, t("Fechar", "", Base::Nada, Sym::Nada, NEUTRO), M_FECHAR),
+            12 | 13 => {
+                // teclado numérico (a 15 é o Menu do sistema: sobram 14 teclas); a tecla 5 é Cancelar enquanto o
+                // valor atual está intacto ou o campo vazio, e Apagar depois de digitar
+                const DIG: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+                for (pos, d) in [(0usize, 7usize), (1, 8), (2, 9), (5, 4), (6, 5), (7, 6), (10, 1), (11, 2), (12, 3), (13, 0)] {
+                    v.push((pos, t(DIG[d], "", Base::Nada, Sym::Nada, NEUTRO), NUM_ICONS[d], b'0' + d as u8));
+                }
+                v.push((3, t("±", "sinal", Base::Nada, Sym::Nada, VALOR), N_SINAL, b'-'));
+                v.push((8, t(".", "decimal", Base::Nada, Sym::Nada, NEUTRO), N_PONTO, b'.'));
+                v.push((9, t("OK", "", Base::Nada, Sym::Visto, ARQ), M_OK, OKC));
+                if tela == 13 {
+                    v.push((4, cancelar, M_CANCELAR, ESCC));
+                } else {
+                    v.push((4, t("Apagar", "", Base::Nada, Sym::Esq, TIRA), M_APAGAR_C, 0x08));
+                }
+            }
             _ => {
                 v.push((2, t("Rolar", "acima", Base::Nada, Sym::Cima, PARAM), M_RCIMA, KEY_UP));
                 v.push((12, t("Rolar", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_RBAIXO, KEY_DOWN));
@@ -946,6 +1056,9 @@ impl Cadeia {
                 } else {
                     let mut l = PAG1;
                     l[4] = self.tecla_vista();
+                    if self.fino {
+                        l[5] = t("Passo", "normal", Base::Controle, Sym::Mais, VALOR);
+                    }
                     l[7] = match self.plugin_selecionado() {
                         Some((nome, off)) => {
                             if off {
@@ -985,7 +1098,7 @@ impl Cadeia {
                 l[14] = PAG1[14];
                 l
             }
-            Modo::Texto(_) | Modo::Cmd => {
+            Modo::Texto(_) | Modo::Cmd | Modo::Numero => {
                 let mut l = [VAZIA; 15];
                 l[6] = t("Cancelar", "", Base::Nada, Sym::Esq, NEUTRO);
                 l[10] = t("Cancelar", "", Base::Nada, Sym::Esq, NEUTRO);
@@ -1952,6 +2065,8 @@ impl Cadeia {
             4 => self.icons3.extend_from_slice(&ICONS_P4),
             _ => {
                 self.icons3.extend_from_slice(&ICONS_P1);
+                self.icons3.push((5, if self.fino { P_NORMAL } else { P_FINO }));
+                self.icons3.push((9, P_DIGITAR));
                 self.centro = self.centro_atual();
                 let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
                 self.icons3.push((7, ic));
@@ -2472,6 +2587,13 @@ impl Cadeia {
     }
 
     fn ajusta(&mut self, dir: i32, grande: bool) {
+        if let (Some(f), Some(v)) = (self.faixa(self.row), self.valor_num(self.row)) {
+            let nv = degrau(v, f.passo_em(v, grande, self.fino), dir, f.def, f.lo, f.hi);
+            let row = self.row;
+            self.poe_valor(row, nv);
+            self.revalida();
+            return;
+        }
         let n = self.items_len();
         let row = self.row;
         let mult = if grande { 10.0 } else { 1.0 };
@@ -2553,6 +2675,211 @@ impl Cadeia {
             }
         }
         self.revalida();
+    }
+
+    /// Faixa da linha `row` do nó selecionado, se ela for numérica (as de lista, como tipo do EQ, bloco, taxa,
+    /// gate ligado e arquivos, só andam com + / -).
+    fn faixa(&self, row: usize) -> Option<Faixa> {
+        let f = |lo: f32, hi: f32, def: f32, passo: f32| Some(Faixa { lo, hi, def, passo, int: false, freq: false });
+        let n = self.items_len();
+        if self.cur == 0 {
+            return match row {
+                2 => Some(Faixa { lo: 1.0, hi: 6.0, def: 1.0, passo: 1.0, int: true, freq: false }),
+                4 => Some(Faixa { lo: 1.0, hi: 2.0, def: 1.0, passo: 1.0, int: true, freq: false }),
+                _ => None,
+            };
+        }
+        if self.cur == 1 {
+            let b = &self.boards[self.b];
+            return match row {
+                0 => f(-60.0, 60.0, 0.0, 0.5),
+                r if r >= 2 && b.gate.is_some() => GATE_LIM.get(r - 2).and_then(|l| f(l.0, l.1, GATE_PAD[r - 2], l.2)),
+                _ => None,
+            };
+        }
+        if self.cur == n + 2 {
+            return if row == 0 { f(-60.0, 60.0, 0.0, 0.5) } else { None };
+        }
+        match self.boards[self.b].items.get(self.cur.wrapping_sub(2))? {
+            Item::St(Stage::Eq(_), _) => match row {
+                1 => Some(Faixa { lo: 10.0, hi: 20000.0, def: 1000.0, passo: 1.0, int: false, freq: true }),
+                2 => f(-24.0, 24.0, 0.0, 0.5),
+                3 => f(0.1, 20.0, 0.707, 0.1),
+                _ => None,
+            },
+            Item::St(Stage::Plugin(p), _) => {
+                let k = rigpkg::known(&p.id)?;
+                let &(nome, lo, hi, def) = k.params.get(row.checked_sub(k.assets.len())?)?;
+                let int = inteiro(nome);
+                Some(Faixa { lo, hi, def, passo: if nome == "freq" { 1.0 } else { passo(nome, lo, hi, def) }, int, freq: nome == "freq" && !int })
+            }
+            _ => None,
+        }
+    }
+    fn valor_num(&self, row: usize) -> Option<f32> {
+        let n = self.items_len();
+        let b = &self.boards[self.b];
+        if self.cur == 0 {
+            return match row {
+                2 => Some(self.base.input as f32),
+                4 => Some(self.base.threads as f32),
+                _ => None,
+            };
+        }
+        if self.cur == 1 {
+            return match row {
+                0 => Some(b.in_gain),
+                r if r >= 2 => b.gate.map(|g| [g.open_db, g.hyst_db, g.attack_ms, g.hold_ms, g.release_ms, g.floor_db]).and_then(|a| a.get(r - 2).copied()),
+                _ => None,
+            };
+        }
+        if self.cur == n + 2 {
+            return (row == 0).then_some(b.volume);
+        }
+        match b.items.get(self.cur.wrapping_sub(2))? {
+            Item::St(Stage::Eq(e), _) => match row {
+                1 => Some(e.freq),
+                2 => Some(e.gain_db),
+                3 => Some(e.q),
+                _ => None,
+            },
+            Item::St(Stage::Plugin(p), _) => {
+                let k = rigpkg::known(&p.id)?;
+                let &(nome, _, _, def) = k.params.get(row.checked_sub(k.assets.len())?)?;
+                Some(valor_arg(p, nome, def))
+            }
+            _ => None,
+        }
+    }
+    /// Grava o valor na linha (já validado na faixa): o mesmo lugar onde + / - gravam.
+    fn poe_valor(&mut self, row: usize, v: f32) {
+        let n = self.items_len();
+        if self.cur == 0 {
+            match row {
+                2 => self.base.input = v as u8,
+                4 => self.base.threads = v as u8,
+                _ => {}
+            }
+            return;
+        }
+        let b = &mut self.boards[self.b];
+        if self.cur == 1 {
+            match row {
+                0 => b.in_gain = v,
+                r if r >= 2 => {
+                    if let Some(g) = b.gate.as_mut() {
+                        let f = [&mut g.open_db, &mut g.hyst_db, &mut g.attack_ms, &mut g.hold_ms, &mut g.release_ms, &mut g.floor_db];
+                        if let Some(x) = f.into_iter().nth(r - 2) {
+                            *x = v;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.cur == n + 2 {
+            b.volume = v;
+            return;
+        }
+        match b.items.get_mut(self.cur - 2) {
+            Some(Item::St(Stage::Eq(e), _)) => match row {
+                1 => e.freq = v,
+                2 => e.gain_db = v,
+                3 => e.q = v,
+                _ => {}
+            },
+            Some(Item::St(Stage::Plugin(p), _)) => {
+                if let Some(k) = rigpkg::known(&p.id) {
+                    if let Some(&(nome, _, _, _)) = row.checked_sub(k.assets.len()).and_then(|r| k.params.get(r)) {
+                        set_arg(p, nome, &fnum(v));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    /// Texto do passo da linha (o que + / - fazem agora), para o painel e a lista.
+    fn passo_txt(&self, row: usize) -> Option<String> {
+        let f = self.faixa(row)?;
+        let v = self.valor_num(row).unwrap_or(f.def);
+        Some(format!("{}passo {}", if self.fino && !f.int { "fino · " } else { "" }, fnum(f.passo_em(v, false, self.fino))))
+    }
+    /// Abre o diálogo de valor com o valor atual (intacto: o 1º dígito o substitui); `pri` = tecla que o abriu.
+    fn abre_numero(&mut self, pri: Option<u8>) {
+        let Some(v) = self.valor_num(self.row).filter(|_| self.faixa(self.row).is_some()) else {
+            self.avisa("Esta linha não é numérica: escolha com + / -");
+            return;
+        };
+        self.num_row = self.row;
+        self.buf = Text::from_str(&fnum(v));
+        self.num_novo = true;
+        self.num_erro.clear();
+        self.modo = Modo::Numero;
+        if let Some(c) = pri {
+            self.tecla_numero(c);
+        }
+    }
+    fn tecla_numero(&mut self, c: u8) {
+        self.num_erro.clear();
+        match c {
+            0x1B => {
+                self.modo = Modo::Normal;
+                self.avisa("Valor não alterado");
+            }
+            0x08 | 0x7F => {
+                if self.num_novo {
+                    self.buf.clear();
+                } else {
+                    self.buf.pop();
+                }
+                self.num_novo = false;
+            }
+            b'-' | b'_' => {
+                // ± troca o sinal do que está no campo
+                let s = self.buf.as_str().to_string();
+                self.buf = Text::from_str(if let Some(r) = s.strip_prefix('-') { r.to_string() } else { format!("-{s}") }.as_str());
+                self.num_novo = false;
+            }
+            b'0'..=b'9' | b'.' | b',' => {
+                if self.num_novo {
+                    self.buf.clear();
+                    self.num_novo = false;
+                }
+                let ch = if c == b',' { '.' } else { c as char };
+                if ch == '.' && self.buf.as_str().contains('.') {
+                    return;
+                }
+                if self.buf.len() < 16 {
+                    let mut b = [0u8; 4];
+                    self.buf.push_str(ch.encode_utf8(&mut b));
+                }
+            }
+            b'\n' | b'\r' => {
+                let Some(f) = self.faixa(self.num_row) else {
+                    self.modo = Modo::Normal;
+                    return;
+                };
+                let txt = self.buf.as_str().trim().to_string();
+                match parse_f(&txt).filter(|v| v.is_finite()) {
+                    None => self.num_erro = format!("“{txt}” não é um número"),
+                    Some(v) if v < f.lo || v > f.hi => self.num_erro = format!("{} fora da faixa: aceita de {} a {}", fnum(v), fnum(f.lo), fnum(f.hi)),
+                    Some(v) if f.int && piso(v) != v => self.num_erro = format!("{} não é inteiro: este parâmetro só aceita números inteiros", fnum(v)),
+                    Some(v) => {
+                        self.modo = Modo::Normal;
+                        let row = self.num_row;
+                        self.row = row;
+                        self.aplica(|me| {
+                            me.poe_valor(row, v);
+                            me.revalida();
+                        });
+                        let nome = self.linhas().get(row).map(|x| x.0.clone()).unwrap_or_default();
+                        self.avisa(&format!("{nome} = {}", fnum(v)));
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     fn nrows(&self) -> usize {
@@ -2641,6 +2968,9 @@ impl Cadeia {
         }
         if let Modo::Texto(_) = self.modo {
             self.dlg_nome(&mut g, &mut ui, w, h);
+        }
+        if self.modo == Modo::Numero {
+            self.dlg_numero(&mut g, &mut ui, w, h);
         }
         if self.ajuda {
             self.dlg_ajuda(&mut g, &mut ui, w, h);
@@ -3130,8 +3460,13 @@ impl Cadeia {
             let (_, asc) = ui.metricas(Est::Corpo);
             let ty = y + (rowh - p(2)) / 2 - asc * 2 / 3;
             ui.texto(s.b, w, h, p(36), ty, Est::Corpo, rot, if sel { ui::T1 } else { ui::T2 }, 0);
-            let vt = corta(ui, Est::Corpo, val, w - xv - p(40));
+            let vt = corta(ui, Est::Corpo, val, w - xv - p(240));
             ui.texto(s.b, w, h, xv, ty, Est::Corpo, &vt, if sel { 0xFFFFFF } else { ui::T1 }, 0);
+            if sel {
+                if let Some(pt) = self.passo_txt(i) {
+                    ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, &format!("{pt} · Enter digita"), if self.fino { ui::AC2 } else { ui::T3 }, 0);
+                }
+            }
         }
     }
 
@@ -3231,6 +3566,11 @@ impl Cadeia {
             }
             let lab = corta(ui, Est::Rotulo, &lab, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(7), Est::Rotulo, &lab, if sel { OURO } else { ui::T2 }, 1);
+            if sel {
+                if let Some(pt) = self.passo_txt(i) {
+                    ui.texto_d(s.b, w, h, x + iw - p(10), iy + p(8), Est::Mini, &pt, if self.fino { OURO } else { ui::T3 }, 0);
+                }
+            }
             let vt: &str = if val.contains('/') && !val.starts_with('(') { val.rsplit('/').next().unwrap_or("") } else { &val };
             let vt = corta(ui, Est::Valor, vt, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(22), Est::Valor, &vt, if off { ui::T2 } else { ui::T1 }, 0);
@@ -3338,6 +3678,66 @@ impl Cadeia {
         s.caixa(fx + p(14) + a, fy + p(9), p(2), p(22), ui::AC, 255);
     }
 
+    /// Diálogo "digitar valor": nó e parâmetro, campo com o valor (o atual selecionado até o 1º dígito), faixa,
+    /// padrão e passo do plugin, e o erro de validação (o diálogo fica aberto até o valor ser aceito ou cancelado).
+    fn dlg_numero(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
+        use ui::Est;
+        let alta = ui.alta;
+        let p = move |v: i32| if alta { v * 3 / 2 } else { v };
+        let mut s = ui::Sup { b: g.buffer(), w, h };
+        let (pw, ph) = (p(620), p(232));
+        let (px, py) = Self::modal(&mut s, w, h, pw, ph, p(14));
+        let n = self.items_len();
+        let no = if self.cur == 0 {
+            "Pacote".to_string()
+        } else if self.cur == 1 {
+            "Entrada".to_string()
+        } else if self.cur == n + 2 {
+            "Saída".to_string()
+        } else {
+            match &self.boards[self.b].items[self.cur - 2] {
+                Item::St(Stage::Eq(_), _) => "EQ".to_string(),
+                Item::St(Stage::Plugin(pl), _) => curto(&pl.id).to_ascii_uppercase(),
+                _ => String::new(),
+            }
+        };
+        let par = self.linhas().get(self.num_row).map(|x| x.0.clone()).unwrap_or_default();
+        ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, &format!("{no} · {par}"), ui::T1, 0);
+        ui.texto_d(s.b, w, h, px + pw - p(22), py + p(24), Est::Mini, "Enter OK · Esc cancela", ui::T3, 0);
+        let (fx, fy, fw, fh) = (px + p(22), py + p(60), pw - p(44), p(46));
+        s.painel(fx, fy, fw, fh, p(8), 0x0A0E18, 0x0D121E, 255);
+        s.contorno(fx, fy, fw, fh, p(8), 1.5, if self.num_erro.is_empty() { ui::AC } else { ui::ERRO }, 255);
+        let txt = self.buf.as_str().to_string();
+        let lt = ui.largura(Est::Titulo, &txt, 0);
+        if self.num_novo && !txt.is_empty() {
+            // valor atual selecionado: o 1º dígito o substitui
+            s.caixa(fx + p(12), fy + p(8), lt + p(4), fh - p(16), ui::AC, 90);
+        }
+        ui.texto(s.b, w, h, fx + p(14), fy + p(8), Est::Titulo, &txt, ui::T1, 0);
+        if !self.num_novo {
+            s.caixa(fx + p(16) + lt, fy + p(9), p(2), fh - p(18), ui::AC, 255);
+        }
+        if let Some(f) = self.faixa(self.num_row) {
+            let v = self.valor_num(self.num_row).unwrap_or(f.def);
+            let info = format!(
+                "faixa {} a {} · padrão {} · {}{}",
+                fnum(f.lo),
+                fnum(f.hi),
+                fnum(f.def),
+                self.passo_txt(self.num_row).unwrap_or_default(),
+                if f.int { " · só inteiros" } else { "" }
+            );
+            let _ = v;
+            ui.texto(s.b, w, h, px + p(22), py + p(120), Est::Corpo, &info, ui::T2, 0);
+        }
+        if !self.num_erro.is_empty() {
+            let e = corta(ui, Est::Corpo, &self.num_erro, pw - p(44));
+            ui.texto(s.b, w, h, px + p(22), py + p(150), Est::Corpo, &e, ui::ERRO, 0);
+        }
+        let dica = if self.num_novo { "o valor atual está selecionado: o primeiro dígito o substitui · Backspace apaga · - troca o sinal" } else { "dígitos, ponto ou vírgula · - troca o sinal · Backspace apaga" };
+        ui.texto(s.b, w, h, px + p(22), py + ph - p(36), Est::Mini, dica, ui::T3, 0);
+    }
+
     /// Texto rolável (diff com cores: removido em vermelho, acrescentado em verde, blocos em azul).
     fn dlg_texto(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
         use ui::Est;
@@ -3383,12 +3783,14 @@ impl Cadeia {
         let alta = ui.alta;
         let p = move |v: i32| if alta { v * 3 / 2 } else { v };
         let mut s = ui::Sup { b: g.buffer(), w, h };
-        const AJ: [(&str, &str); 20] = [
+        const AJ: [(&str, &str); 22] = [
             ("↑  ↓", "parâmetro acima / abaixo"),
             ("←  →", "plugin anterior / seguinte"),
             ("Espaço", "liga / desliga o plugin selecionado"),
             ("-   +", "diminuir / aumentar o valor"),
             ("PgDn  PgUp", "diminuir / aumentar em passo grande"),
+            ("Enter  0-9", "digitar o valor (Esc cancela)"),
+            ("f", "passo fino / normal"),
             (",   .", "board anterior / seguinte"),
             ("[   ]", "mover o plugin para trás / frente"),
             ("{   }", "plugin para a cadeia acima / abaixo"),
@@ -4450,7 +4852,7 @@ impl App for Cadeia {
             let tab: [u8; 14] = match self.pagina {
                 2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', 0x12, b'p', b'u', b'j', b's'],
                 4 => [b'x', 0x12, b'm', 0, b'v', b',', 0, b'b', 0, b'.', b'p', b'u', 0, b's'],
-                _ => [b'a', b'-', KEY_UP, b'+', b'v', b',', KEY_LEFT, 0, KEY_RIGHT, b'.', b'p', b'u', KEY_DOWN, b's'],
+                _ => [b'a', b'-', KEY_UP, b'+', b'v', b'f', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'p', b'u', KEY_DOWN, b's'],
             };
             if pos >= 14 {
                 return;
@@ -4471,6 +4873,10 @@ impl App for Cadeia {
         self.redesenha = true;
         self.msg.clear();
         match self.modo {
+            Modo::Numero => {
+                self.tecla_numero(c);
+                return;
+            }
             Modo::Texto(alvo) => {
                 match c {
                     0x1B => self.modo = Modo::Normal,
@@ -4600,6 +5006,20 @@ impl App for Cadeia {
             0x12 | 0x19 => self.refaz(),
             0x13 => self.salva(),
             b'?' => self.ajuda = true,
+            b'f' => {
+                self.fino = !self.fino;
+                self.envia_icones();
+                let m = match self.faixa(self.row) {
+                    Some(f) => {
+                        let v = self.valor_num(self.row).unwrap_or(f.def);
+                        format!("Passo {}: {} por toque em {}", if self.fino { "fino" } else { "normal" }, fnum(f.passo_em(v, false, self.fino)), self.linhas().get(self.row).map(|x| x.0.clone()).unwrap_or_default())
+                    }
+                    None => format!("Passo {}", if self.fino { "fino (1/10)" } else { "normal" }),
+                };
+                self.avisa(&m);
+            }
+            0x05 => self.abre_numero(None),
+            b'0'..=b'9' => self.abre_numero(Some(c)),
             b' ' => self.liga_desliga_sel(),
             0x1B => {
                 if self.pagina != 1 {
@@ -4640,6 +5060,7 @@ impl App for Cadeia {
             b'.' | b'>' => self.troca_board(1),
             b'b' => self.aplica(|me| me.novo_board()),
             b'x' => self.aplica(|me| me.apaga_board()),
+            b'\n' | b'\r' if self.faixa(self.row).is_some() => self.abre_numero(None),
             b'r' | b'\n' | b'\r' => {
                 if self.cur == 0 && (c != b'r') && self.row == 0 {
                     self.buf = Text::from_str(&self.base.name);
@@ -4725,6 +5146,8 @@ fn main() {
         grupo: 0,
         icons3: {
             let mut v = ICONS_P1.to_vec();
+            v.push((5, P_FINO));
+            v.push((9, P_DIGITAR));
             v.push((7, ICON_SEM_PLUGIN));
             v.push((4, ICON_VISTA_PEDAL));
             v
@@ -4732,6 +5155,10 @@ fn main() {
         centro: -1,
         d6_tela: 0,
         y_painel: 0,
+        fino: false,
+        num_row: 0,
+        num_novo: false,
+        num_erro: String::new(),
         cadeia_nova: false,
         vista: 1,
         ajuda: false,

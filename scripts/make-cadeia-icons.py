@@ -28,11 +28,11 @@ PAG1 = [
     ("", "cima", "Parâmetro", "acima", "param"),
     ("ctrl", "mais", "Aumentar", "valor", "valor"),
     None,  # tecla 5: troca de vista (w1/w2)
-    ("card", "esq", "Board", "anterior", "board"),
+    None,  # tecla 6: passo fino / normal (p_fino / p_normal, muda com o estado)
     ("", "esq", "Plugin", "anterior", "nav"),
     None,  # centro: icone do plugin selecionado (g*) ou v2
     ("", "dir", "Plugin", "seguinte", "nav"),
-    ("card", "dir", "Board", "seguinte", "board"),
+    None,  # tecla 10: digitar valor (p_digitar); board anterior/seguinte ficam na página 4
     ("pag", "", "Próxima", "página", "neutro"),
     ("", "desfaz", "Desfazer", "", "neutro"),
     ("", "baixo", "Parâmetro", "abaixo", "param"),
@@ -256,7 +256,25 @@ MODAIS = [
     ("m_apagar", "", "menos", "Apagar", "", "tira"),
     ("m_aprender", "midi", "", "Aprender", "", "board"),
     ("m_desfazer", "", "desfaz", "Desfazer", "", "neutro"),
+    ("m_apagar_c", "", "esq", "Apagar", "", "tira"),
+    ("p_fino", "ctrl", "menos", "Passo", "fino", "valor"),
+    ("p_normal", "ctrl", "mais", "Passo", "normal", "valor"),
+    ("p_digitar", "ctrl", "", "Digitar", "valor", "valor"),
 ]
+# teclado numérico do diálogo "digitar valor": (arquivo, texto grande, grupo)
+NUMEROS = [(f"n{d}", str(d), "neutro") for d in range(10)] + [("n_ponto", ".", "neutro"), ("n_sinal", "±", "valor")]
+
+
+def gera_numeros():
+    for nome, txt, grupo in NUMEROS:
+        cor = COR[grupo]
+        im = Image.new("RGB", (100, 100), cor)
+        d = ImageDraw.Draw(im)
+        d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
+        f = font(64)
+        bb = d.textbbox((0, 0), txt, font=f)
+        d.text(((100 - (bb[2] - bb[0])) / 2 - bb[0], (100 - (bb[3] - bb[1])) / 2 - bb[1] - 2), txt, font=f, fill=BRANCO)
+        im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
 
 
 def gera_modais():
@@ -278,13 +296,15 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if "--so-modais" in sys.argv:
         gera_modais()
-        print(f"{len(MODAIS)} icones dos dialogos em {OUT}")
+        gera_numeros()
+        print(f"{len(MODAIS) + len(NUMEROS)} icones dos dialogos em {OUT}")
         return
     gera(PAG1, "k")
     gera(PAG2, "q")
     gera(PAG4, "r")
     gera_plugins()
     gera_modais()
+    gera_numeros()
     print(f"{len(PAG1) + len(PAG2)} icones em {OUT}")
 
 
