@@ -629,6 +629,20 @@ pub fn kyield() {
 pub fn kpin_audio(on: bool) {
     let mode: u64 = if on { 2 + AUDIO_CORE as u64 } else { 0 };
     unsafe { core::arch::asm!("svc #0", inout("x0") mode => _, in("x8") crate::syscall::SYS_RT) };
+    if on {
+        // CORRECAO (achado do #0276, docs/PLANO_MEDIDA_BLOQUEIO.md): ao voltar do `svc` a thread de audio JA roda no core 3, na pilha dela. A thread que
+        // estava la antes (p.ex. o rig, que cai no core 3 se chamou `rt(true)` antes do modo de baixa latencia) ficou marcada em `leaving[3]`, que so e
+        // limpa no proximo `switch` DESTE core; mas logo depois a thread de audio desliga o tick do core 3 (`tick_off`) e ele nunca mais escalona:
+        // a marca ficava para sempre e nenhum outro core pegava a thread (parada em `Ready`). Libera a marca aqui, onde a pilha antiga ja nao e usada.
+        libera_leaving_deste_core();
+    }
+}
+
+/// Limpa a marca "largada" do core atual. So pode ser chamada por uma thread que ja esta rodando neste core (portanto na pilha dela): a pilha da
+/// thread que saiu daqui nao esta mais em uso e outro core pode retoma-la.
+fn libera_leaving_deste_core() {
+    let core = arch::core_id();
+    SCHED.lock(|s| s.leaving[core] = u64::MAX);
 }
 
 pub fn krt(on: bool) {

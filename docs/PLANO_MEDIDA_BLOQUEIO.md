@@ -10,10 +10,10 @@ Redigido em 2026-12-14 (hora do PC no relatório da gestora). Duração e custos
 | Fase | Boot / pacote | Kernel | Grupos | Tempo esperado |
 |---|---|---|---|---|
 | **1 (medir COM)** | boot 1 `bloqueio` | padrão | G4 (1ª escrita do boot), G0, G5, G1, G2 | 103 min |
-| **1** | boot 2 `bloqueio2` | padrão | **GH1 (H1 do #0276)**, G3, G7, G6 | **150 min** (GH1 38 + 112) |
+| **1** | boot 2 `bloqueio2` | padrão | **GH1 (H1 do #0276, kernel corrigido)**, G3, G7, G6 | **135 min** (GH1 23 + 112) |
 | **2a (medir SEM, variantes só do rig)** | boot 3 `bloqueio3` | **padrão** | GA1 (K1 aquecido), GA5 (DSP aquecido) | 32 min |
 | **2b (medir SEM, variantes de kernel)** | boot 4 `bloqueio4` | **EXPERIMENTAL** (`exp_ablacao`) | GB0 (K1), GB1 (K2), GB2 (PCM sem trava), GB3 (melhor caso) | 79 min |
-| **Total** | 4 boots | | | **364 min (6 h 04 min)**: fase 1 = 253 min (4 h 13 min), fase 2 = 111 min (1 h 51 min) |
+| **Total** | 4 boots | | | **349 min (5 h 49 min)**: fase 1 = 238 min (3 h 58 min), fase 2 = 111 min (1 h 51 min) |
 Os limites de cada linha são 4× o esperado (ver os planos); cada rodada tem pasta própria `/dados/testes/bloq_<grupo>/<id>/`; logs com hh:mm:ss. As 4 exigências da seção 6.2 valem nas duas fases (`instr=2` é o padrão dos roteiros de fase 1; na fase 2 as rodadas pareadas usam `instr=1`, e o melhor caso tem uma condição com `instr=0`).
 
 ### Mapa das ablações (fase 2): o que se remove, como, onde e contra o quê
@@ -58,10 +58,13 @@ Mudanças só no rig (sem escalonador, afinidade nem kernel):
 |---|---|---|
 | `nucleo=guarda` | repete `rt(false)`/`rt(true)` até cair no núcleo 2 (máx. 40 tentativas) **antes** de ligar a baixa latência | `INFO vivo_guarda` (tentativas, núcleo visto a cada uma) e `vivo_guarda_nucleo2` (falha se esgotou) |
 | `nucleo=livre` | o de sempre, sem guarda (reproduz o achado) | idem |
-| `ordem=lat_antes` | **teste de H1**: `audio_latency` antes de `rt(true)` | idem |
+| `ordem=lat_antes` | variante guardada para o caso de precisar: `audio_latency` antes de `rt(true)` (não usada no GH1) | idem |
 `r.sh` passa `nucleo=guarda` em TODAS as rodadas (exceto quando o grupo pede `nucleo=livre`). O boot 1 (#0276) rodou sem guarda: só vale nas rodadas de núcleo 2; se for repetir, já sai com guarda.
-Grupo **GH1** (primeiro do boot 2): v0, 48 kHz, bloco 6, 20 s por rodada, **N = 20 por condição** (`livre`, `guarda`, `lat_antes`), ordem rotacionada. Prevê (H1): `guarda` 0 travadas e núcleo 2 em 20/20; `lat_antes` 0 travadas; `livre` ~40–50% das rodadas no núcleo 3 e ~80% destas travadas. Refuta H1: `lat_antes` travar, ou `guarda` travar já no núcleo 2. Esgotar as 40 tentativas (chance de ~0,57^40 se a probabilidade por tentativa for ~43%) acusa outra causa.
-**QEMU:** só prova o mecanismo (`rig guarda n=10` termina; no QEMU os ticks dos núcleos 2 e 3 são sincronos e o 3 ganha sempre, então não converge). A convergência só se vê no Pi.
+**Correção do escalonador (autorizada pelo usuário em 2026-12-14, só esta): `src/task/mod.rs`, +14 linhas.** `kpin_audio(true)` (a thread de áudio se fixando no núcleo 3) agora, ao voltar do `svc` (já rodando no núcleo 3, na pilha dela), chama `libera_leaving_deste_core()`: `leaving[núcleo] = MAX` sob a trava do escalonador. Sem isso, a thread que estava no núcleo 3 (o rig) ficava em `leaving[3]` para sempre, porque o `tick_off` impede um `switch` novo ali. Afinidade, política de escolha e USB não mudaram; reverter = apagar essas 14 linhas.
+**Prova no QEMU** (kernel com aparelho de áudio falso `rigk_fake`; `scripts/qemu-nucleo3-test.ps1`, rig sem guarda): kernel **sem** a correção, 3 rodadas: 2 travaram (`vivo_travou`, local 10, o mesmo do Pi) e 1 passou (núcleo 2). Kernel **com** a correção, 20 rodadas: 10 caíram no núcleo 3, 0 travadas, 20 de 20 terminaram; as do núcleo 2 inalteradas (9 de 20 ficaram no núcleo 2). O rig que cai no núcleo 3 migra para outro núcleo no 1º segundo (no QEMU, para 0, 1 ou 2).
+**Atenção (hipótese):** pela política atual (`pin_live`: com o núcleo 3 exclusivo da thread de áudio, o resto roda em qualquer núcleo de 0 a 2), o rig que migra pode acabar nos núcleos 0 ou 1, não no 2, junto com as threads do sistema. Isso é a política, não a correção. Por isso as rodadas dos grupos de medida usam a guarda (núcleo 2), e o GH1 compara as duas.
+Grupo **GH1** (primeiro do boot 2, kernel CORRIGIDO): v0, 48 kHz, bloco 6, 20 s por rodada, **N = 20 por condição**, ordem alternada: `nucleo=livre` (o mesmo rig do #0276, sem guarda: **a rodada decisiva**) e `nucleo=guarda`. Sustenta H1: `livre` com 0 travadas, mesmo nas rodadas em que o laço começou no núcleo 3 (no #0276: 43 de 54). Refuta H1: `livre` travar no núcleo 3. Anotar também em que núcleo o laço termina (`vivo_nucleo_por_s`) e comparar custo e tardios entre `livre` e `guarda`. Duração ~23 min.
+**QEMU (guarda):** só prova o mecanismo (`rig guarda n=10` termina; o QEMU sincroniza os ticks e o 3 ganha sempre). A convergência só se vê no Pi.
 
 ## 0. Funil (as 4 perguntas)
 | Pergunta | Resposta |

@@ -269,22 +269,22 @@ w(f'{T}/bloq_gb3/teste.sh', t); w(f'{T}/bloq_gb3/apps.txt', APPS); planos['gb3']
 
 # ======================= GH1: achado do #0276 (laco no nucleo 3 trava) =======================
 # Cada rodada abre o rig; `nucleo=guarda` (padrao agora em TODAS as rodadas: repete rt(false)/rt(true) ate cair no nucleo 2 antes da baixa latencia),
-# `nucleo=livre` (o de sempre, sem guarda: reproduz o achado) e `ordem=lat_antes` (teste de H1: audio_latency ANTES de rt(true)). N = 20 por condicao.
+# `nucleo=livre` (o de sempre, sem guarda: com o kernel corrigido e a rodada decisiva). N = 20 por condicao.
 NH = 20
 DH = 20   # segundos por rodada (uma rodada travada custa secs + 8 s)
-t = head('gh1', 'H1 do #0276: sem guarda (nucleo=livre) x guarda do nucleo 2 (nucleo=guarda) x audio_latency antes de rt(true) (ordem=lat_antes); v0, 48 kHz, bloco 6; N = 20 por condicao', NH * 3, DH + OV + 8)
+t = head('gh1', 'H1 do #0276 com o kernel CORRIGIDO (leaving[core]): o mesmo rig sem guarda (nucleo=livre, decisiva) x guarda do nucleo 2 (nucleo=guarda); v0, 48 kHz, bloco 6; N = 20 por condicao', NH * 2, DH + OV + 8)
 t = t.replace('DS=60\n', f'DS={DH}\n')
 t += CK
-conds_h = [('livre', 'nucleo=livre'), ('guarda', 'nucleo=guarda'), ('latantes', 'ordem=lat_antes')]
+conds_h = [('livre', 'nucleo=livre'), ('guarda', 'nucleo=guarda')]   # livre = a rodada decisiva (kernel corrigido); guarda = a comparacao com o boot 1
 for r in range(1, NH + 1):
-    k = r % 3
+    k = r % 2
     ordem = conds_h[k:] + conds_h[:k]     # rotaciona a ordem entre repeticoes
     for c in ordem:
         t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} x=0\n'
     for c in reversed(ordem):
         t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} x=0\n'
 t += TAIL.format(g='gh1')
-w(f'{T}/bloq_gh1/teste.sh', t); w(f'{T}/bloq_gh1/apps.txt', APPS); planos['gh1'] = NH * 3 * (DH + OV) + NH * 8 // 2 * 2
+w(f'{T}/bloq_gh1/teste.sh', t); w(f'{T}/bloq_gh1/apps.txt', APPS); planos['gh1'] = NH * 2 * (DH + OV)
 
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
