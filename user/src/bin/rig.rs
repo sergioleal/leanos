@@ -3207,6 +3207,7 @@ FALHA vivo_travou: o laco nao terminou em {} s (fase {} de 5: 0 inicio, 1 pacote
     }
     let _ = grava(&join(&out, "resultado.txt"), text.as_bytes());
     ulib::audio_latency(0); // o laco preso nao chamou on_exit: devolve o modo de baixa latencia do kernel
+    ulib::audio_soak_ctl(40, 0); // e desliga as variantes experimentais (kernel com exp_ablacao; sem ela o pedido e ignorado)
     ulib::exit(0);
 }
 
@@ -5034,6 +5035,26 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_PHASE.store(2, Ordering::Relaxed);
     let (ctrl_thread, mut deck_laco) = ctrl_inicia(&ctrl);
     let mut laco_ctrl_voltas = 0u64;
+    // ---- variantes EXPERIMENTAIS de ablacao (plano de bloqueios, fase 2): so com o argumento explicito; sem ele o vivo e o de sempre ----
+    // `aquece=1` (K1): poe 1 bloco de silencio na saida ANTES do laco, para a alocacao do buffer PCM (1a escrita do boot) nao cair na 1a volta
+    // (custo: +1 bloco de silencio na fila = +1 bloco de latencia fixa; so no experimento). `kexp=N` (kernel com `exp_ablacao`): bit 0 = sonda
+    // q_probe desligada, bit 1 = fila PCM SPSC sem trava. `aquece_dsp=S`: S segundos de laco antes de medir (caches, paginas, NAM/IR aquecidos).
+    let kexp: u32 = extra.iter().find_map(|a| a.strip_prefix("kexp=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+    if kexp != 0 {
+        ulib::audio_soak_ctl(40, kexp as u64);
+        let mut kb = vec![0u8; 2048];
+        let st = ulib::audio_info(&mut kb).to_string();
+        let lin = st.lines().find(|l| l.contains("exp_ablacao")).map(|l| l.trim().to_string());
+        res.info("vivo_kexp", &format!("{} | kexp={kexp}: {}", hms(ulib::uptime_ms()), lin.clone().unwrap_or_else(|| String::from("kernel SEM exp_ablacao"))));
+        res.check("vivo_kexp_ok", lin.is_some(), "kexp pedido, mas o kernel nao foi compilado com exp_ablacao (pacote experimental errado)");
+    }
+    if extra.iter().any(|a| a == "aquece=1") {
+        let z = vec![0i32; 2 * blk()];
+        let ta = ticks();
+        let ac = ulib::audio_write(&z);
+        res.info("vivo_aquece_k1", &format!("{} | escrita de aquecimento ({} quadros aceitos de {}): {:.2} us (a 1a do boot paga a alocacao do buffer PCM)", hms(ulib::uptime_ms()), ac, blk(), (ticks().wrapping_sub(ta)) as f64 * 1e6 / tick_freq().max(1) as f64));
+    }
+    let aquece_dsp: u64 = extra.iter().find_map(|a| a.strip_prefix("aquece_dsp=")).and_then(|v| v.parse().ok()).unwrap_or(0).min(60);
     // `fonte=teste`: injeta o sinal de teste (-20 dBFS) na cadeia e deixa a SAIDA MUDA (sem ruido nem realimentacao no loopback)
     let fonte_teste = extra.iter().any(|a| a == "fonte=teste");
     if fonte_teste {
@@ -5104,6 +5125,26 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let aq = ticks();
     rig.on_tick();
     let aquece_us = (ticks() - aq) * 1_000_000 / tick_freq().max(1);
+    if aquece_dsp > 0 {
+        let ta = ulib::uptime_ms();
+        while ulib::uptime_ms() - ta < aquece_dsp * 1000 {
+            rig.on_tick();
+        }
+        // o que o aquecimento acumulou nao conta na medida
+        rig.hist = Hist::new();
+        rig.hist_r = Hist::new();
+        rig.hist_w = Hist::new();
+        rig.w_np = 0;
+        rig.tot_blocks = 0;
+        rig.tot_work = 0;
+        rig.tot_worst = 0;
+        rig.viol = 0;
+        rig.viol_curta = 0;
+        rig.viol_mf = 0;
+        rig.lost_in = 0;
+        rig.lost_out = 0;
+        *rig.fase = Fase::new();
+    }
     rig.drena_entrada();
     let mut qb = vec![0u8; 256];
     let _ = ulib::audio_soak_text(15, &mut qb); // zera a sonda da fila de saida
@@ -5170,6 +5211,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let degraus = core::mem::take(&mut rig.degraus);
     rig.t_laco = 0;
     rig.on_exit();
+    if kexp != 0 {
+        ulib::audio_soak_ctl(40, 0); // variantes experimentais desligadas ao fim da rodada
+    }
     for p in pids {
         if p != 0 {
             ulib::wait(p);
@@ -7056,6 +7100,24 @@ fn atomicos(extra: &[String]) {
     }
 }
 
+/// `rig kexp <mascara>` (EXPERIMENTAL, QEMU/PC): liga as variantes do kernel `exp_ablacao` (bit 0 = q_probe desligada, bit 1 = fila PCM SPSC), roda o
+/// autoteste da fila no kernel e mostra a linha `exp_ablacao` do `audio_info`. Sem a feature no kernel diz isso. Termina desligando tudo (mascara 0).
+fn kexp_cmd(mascara: u64) {
+    let mut kb = vec![0u8; 2048];
+    ulib::audio_soak_ctl(40, mascara);
+    ulib::audio_soak_ctl(41, 0);
+    let st = ulib::audio_info(&mut kb).to_string();
+    match st.lines().find(|l| l.contains("exp_ablacao")) {
+        Some(l) => println!("KEXP mascara={mascara}: {}", l.trim()),
+        None => println!("KEXP mascara={mascara}: kernel SEM exp_ablacao (variantes indisponiveis)"),
+    }
+    ulib::audio_soak_ctl(40, 0);
+    let st = ulib::audio_info(&mut kb).to_string();
+    if let Some(l) = st.lines().find(|l| l.contains("exp_ablacao")) {
+        println!("KEXP desligado: {}", l.trim());
+    }
+}
+
 /// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
 fn heap_usado() -> usize {
     NEXT.load(Ordering::Relaxed)
@@ -7156,6 +7218,7 @@ fn main() {
     let mut soak_mode = false;
     let mut memlaco_mode = false;
     let mut atomicos_mode = false;
+    let mut kexp_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -7224,6 +7287,8 @@ fn main() {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
         } else if t == "memlaco" {
             memlaco_mode = true; // `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]`: heap por bloco/volta e custo do laco (docs/MEMORIA_RIG.md)
+        } else if t == "kexp" {
+            kexp_mode = true; // `rig kexp <mascara>`: variantes experimentais do kernel (exp_ablacao)
         } else if t == "atomicos" {
             atomicos_mode = true; // `rig atomicos [seg=S] [arq=<arquivo>]`: custo das 7 operacoes atomicas do `q_probe` (K2, docs/PLANO_MEDIDA_BLOQUEIO.md)
         } else if t == "portas" {
@@ -7336,6 +7401,10 @@ fn main() {
     if soak_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_soak"));
         soak(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if kexp_mode {
+        kexp_cmd(positional.first().and_then(|v| v.parse().ok()).unwrap_or(0));
         return;
     }
     if atomicos_mode {

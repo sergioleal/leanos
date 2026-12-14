@@ -756,6 +756,10 @@ pub static P_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64:
 
 /// `anel` = us ja no anel de saida a frente do ultimo pacote concluido; `pcm` = us esperando na fila PCM (entre o rig e o anel).
 pub fn q_probe(anel: u32, pcm: u32) {
+    #[cfg(feature = "exp_ablacao")]
+    if EXP_Q_OFF.load(Relaxed) != 0 {
+        return;
+    }
     Q_MIN.fetch_min(anel, Relaxed);
     Q_MAX.fetch_max(anel, Relaxed);
     Q_SUM.fetch_add(anel as u64, Relaxed);
@@ -949,6 +953,12 @@ pub static PLACE: crate::sync::SpinLock<String> = crate::sync::SpinLock::new(Str
 
 /// Coloca quadros estereo (L, R, L, R...) na fila. Devolve quantos QUADROS coube.
 pub fn pcm_write(src: &[i32]) -> usize {
+    #[cfg(feature = "exp_ablacao")]
+    if EXP_SPSC.load(Relaxed) != 0 {
+        let n = EXP_Q.write(src);
+        PCM_IN_TOT.fetch_add((n / 2) as u64, Relaxed);
+        return n / 2;
+    }
     PCM.lock(|p| {
         let cap = PCM_FRAMES * 2;
         if p.buf.is_empty() {
@@ -965,6 +975,64 @@ pub fn pcm_write(src: &[i32]) -> usize {
     })
 }
 
+/// EXPERIMENTAL (feature `exp_ablacao`; plano de bloqueios, fase 2): interruptores em tempo de execucao, zerados no boot. Reverter = nao compilar a feature.
+#[cfg(feature = "exp_ablacao")]
+pub static EXP_Q_OFF: AtomicU32 = AtomicU32::new(0); // 1 = `q_probe` nao faz nada
+#[cfg(feature = "exp_ablacao")]
+pub static EXP_SPSC: AtomicU32 = AtomicU32::new(0); // 1 = a fila PCM e a SPSC sem trava (no lugar da com SpinLock)
+#[cfg(feature = "exp_ablacao")]
+static EXP_Q: super::pcm_spsc::Spsc = super::pcm_spsc::Spsc::new();
+#[cfg(feature = "exp_ablacao")]
+pub static EXP_SELFTEST: AtomicU32 = AtomicU32::new(u32::MAX); // u32::MAX = nao rodou; senao, quantas amostras erradas
+
+/// `mascara`: bit 0 = desliga `q_probe`; bit 1 = fila PCM SPSC. Esvazia as DUAS filas (so chamar com o fluxo parado).
+#[cfg(feature = "exp_ablacao")]
+pub fn exp_set(mascara: u32) {
+    EXP_Q_OFF.store(mascara & 1, Relaxed);
+    EXP_Q.reset();
+    PCM.lock(|p| {
+        p.r = 0;
+        p.w = 0;
+        p.fill = 0;
+    });
+    EXP_SPSC.store((mascara >> 1) & 1, Relaxed);
+}
+
+/// Autoteste (QEMU, uma thread so): rampa pela fila SPSC e volta; conta amostras erradas, incluindo a volta do indice na capacidade.
+#[cfg(feature = "exp_ablacao")]
+pub fn exp_selftest() {
+    let antes = EXP_SPSC.load(Relaxed);
+    EXP_Q.reset();
+    EXP_SPSC.store(1, Relaxed);
+    let mut erros = 0u32;
+    let mut proximo = 0i32;
+    let mut esperado = 0i32;
+    for volta in 0..400usize {
+        let n = 2 * (1 + volta % 97);
+        let src: Vec<i32> = (0..n).map(|k| proximo + k as i32).collect();
+        let aceitas = pcm_write(&src) * 2;
+        proximo += aceitas as i32;
+        let mut dst = alloc::vec![0i32; 2 * (1 + (volta * 7) % 89)];
+        pcm_take(&mut dst);
+        let reais = (dst.len()).min((proximo - esperado) as usize);
+        for d in &dst[..reais] {
+            if *d != esperado {
+                erros += 1;
+            }
+            esperado += 1;
+        }
+    }
+    EXP_SPSC.store(antes, Relaxed);
+    EXP_Q.reset();
+    EXP_SELFTEST.store(erros, Relaxed);
+}
+
+#[cfg(feature = "exp_ablacao")]
+pub fn exp_text() -> String {
+    let st = EXP_SELFTEST.load(Relaxed);
+    format!("  exp_ablacao (EXPERIMENTAL): q_probe_off {} pcm_spsc {} selftest {}\n", EXP_Q_OFF.load(Relaxed), EXP_SPSC.load(Relaxed), if st == u32::MAX { String::from("nao rodou") } else { format!("{st} erros") })
+}
+
 /// Quadros postos na fila PCM / tirados dela / silencio inventado por falta de dados, desde o boot (integridade e traco do P2).
 pub static PCM_IN_TOT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 pub static PCM_OUT_TOT: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
@@ -974,6 +1042,15 @@ pub static CAP_PULO: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU
 
 /// Tira `dst.len()` amostras (pares L/R) da fila; o que faltar vira silencio.
 pub fn pcm_take(dst: &mut [i32]) {
+    #[cfg(feature = "exp_ablacao")]
+    if EXP_SPSC.load(Relaxed) != 0 {
+        let n = EXP_Q.take(dst);
+        PLAYED.fetch_add((n / 2) as u32, Relaxed);
+        SILENT.fetch_add(((dst.len() - n) / 2) as u32, Relaxed);
+        PCM_OUT_TOT.fetch_add((n / 2) as u64, Relaxed);
+        PCM_SIL_TOT.fetch_add(((dst.len() - n) / 2) as u64, Relaxed);
+        return;
+    }
     PCM.lock(|p| {
         let cap = PCM_FRAMES * 2;
         let n = dst.len().min(p.fill);
@@ -994,11 +1071,19 @@ pub fn pcm_take(dst: &mut [i32]) {
 
 /// Quadros esperando na fila.
 pub fn pcm_frames() -> usize {
+    #[cfg(feature = "exp_ablacao")]
+    if EXP_SPSC.load(Relaxed) != 0 {
+        return EXP_Q.fill() / 2;
+    }
     PCM.lock(|p| p.fill / 2)
 }
 
 /// Quadros que ainda cabem na fila.
 pub fn pcm_free() -> usize {
+    #[cfg(feature = "exp_ablacao")]
+    if EXP_SPSC.load(Relaxed) != 0 {
+        return PCM_FRAMES - EXP_Q.fill() / 2;
+    }
     PCM.lock(|p| PCM_FRAMES - p.fill / 2)
 }
 

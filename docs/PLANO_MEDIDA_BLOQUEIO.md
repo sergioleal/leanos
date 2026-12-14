@@ -1,8 +1,55 @@
 # Plano de medida: impacto das operações bloqueantes na thread de áudio (Pi real)
 
-Status: **PLANO, nada montado, nada rodado**. O usuário aprova antes; só a gestora monta (`sd-stage`) e grava. Base: branch `claude/rig-minimo`
+Status: **PLANO, nada montado, nada rodado** (atualizado 2026-12-14 com a FASE 2, medir sem os bloqueios). O usuário aprova antes; só a gestora monta (`sd-stage`) e grava. Base: branch `claude/rig-minimo`
 (commit `b8910ff`); dados anteriores: `docs/MEMORIA_RIG.md` seções 9 e 10 (colheita #0268). Kernel, driver, escalonador, afinidade e resampler **não mudam**.
 Redigido em 2026-12-14 (hora do PC no relatório da gestora). Duração e custos abaixo são **estimativas**, não medidas.
+
+## Fases e boots (decisão do usuário, 2026-12-14): primeiro MEDIR COM os bloqueios, depois MEDIR SEM eles
+"Para rodar os testes bloqueantes, não precisa de uma solução completa, apenas remover elas da thread pra ver o resultado": a fase 2 usa **remoções provisórias** (ablações), marcadas como experimentais, pareadas com a linha de base, e **não depende** de a solução definitiva estar pronta.
+
+| Fase | Boot / pacote | Kernel | Grupos | Tempo esperado |
+|---|---|---|---|---|
+| **1 (medir COM)** | boot 1 `bloqueio` | padrão | G4 (1ª escrita do boot), G0, G5, G1, G2 | 103 min |
+| **1** | boot 2 `bloqueio2` | padrão | G3, G7, G6 | 112 min |
+| **2a (medir SEM, variantes só do rig)** | boot 3 `bloqueio3` | **padrão** | GA1 (K1 aquecido), GA5 (DSP aquecido) | 32 min |
+| **2b (medir SEM, variantes de kernel)** | boot 4 `bloqueio4` | **EXPERIMENTAL** (`exp_ablacao`) | GB0 (K1), GB1 (K2), GB2 (PCM sem trava), GB3 (melhor caso) | 79 min |
+| **Total** | 4 boots | | | **326 min (5 h 26 min)**: fase 1 = 215 min (3 h 35 min), fase 2 = 111 min (1 h 51 min) |
+Os limites de cada linha são 4× o esperado (ver os planos); cada rodada tem pasta própria `/dados/testes/bloq_<grupo>/<id>/`; logs com hh:mm:ss. As 4 exigências da seção 6.2 valem nas duas fases (`instr=2` é o padrão dos roteiros de fase 1; na fase 2 as rodadas pareadas usam `instr=1`, e o melhor caso tem uma condição com `instr=0`).
+
+### Mapa das ablações (fase 2): o que se remove, como, onde e contra o quê
+| Bloqueio | Variante experimental | Como remove | Par (mesmo boot, 3 repetições, ordem alternada) | Quando o kernel é o padrão |
+|---|---|---|---|---|
+| K1 1ª escrita (alocação de 150 KiB sob o lock) | `aquece=1` (rig) | escreve 1 bloco de silêncio **antes** do laço: a alocação sai da 1ª volta. Custo do experimento: +1 bloco de latência fixa. | **limite:** só a 1ª escrita do boot paga a alocação, logo só 1 rodada por boot: GA1 (boot 3) e GB0 (boot 4) x a 1ª rodada sem aquecimento dos boots 1 (G4) e 2 (G3). N = 2 contra 2, fraco, mas é o que o kernel permite | sim (rig) |
+| K2 `q_probe` | `kexp=1` (kernel) | `q_probe` retorna na 1ª linha (nenhuma das 7 operações atômicas) | GB1: `kexp=0` x `kexp=1` em v0 bloco 6, v0 bloco 64, 2 cadeias NAM+IR bloco 6 | não: kernel experimental |
+| H-PCM lock | `kexp=2` (kernel) | `pcm_write/take/frames/free` usam uma fila SPSC sem trava e sem alocação (memória estática) no lugar da fila com `SpinLock` + buffer alocado; tira a espera pelo lock **e** a alocação da 1ª escrita | GB2: `kexp=0` x `kexp=2`, mesma matriz do GB1 | não |
+| H-ctrl teclado/D6 | `ctrl=off` x `thread` x `laco` | já é ablação na fase 1 (G1) | G1 | sim |
+| H-FJ fork-join | `threads 1` x `threads 2` | já é ablação na fase 1 (G3: `n2`/`n4` x `n2t`/`n4t`) | G3 | sim |
+| H-DSP picos NAM/IR | `aquece_dsp=5` (rig) e "sem NAM/IR" | 5 s de laço antes de medir (caches, páginas, NAM/IR aquecidos); e o `v0` do G3 é o plano sem NAM/IR | GA5: `aquece_dsp` 0 x 5 em 2 e 4 cadeias, bloco 6 e 64; G3 para o "sem NAM/IR" | sim |
+| Instrumentação | `instr=0\|1\|2` | já é ablação na fase 1 (G7) | G7 | sim |
+| HT1 núcleo 3 | **sem variante**: só registrar (`vivo_nucleo_por_s`, `vigia_nucleos`) | afinidade e escalonador não mudam | G6 | sim |
+| **Melhor caso** (teto) | `ctrl=off` + `kexp=3` (q_probe off **e** fila SPSC) + `aquece=1` | tudo removido junto | GB3: B (base) x T1 (tudo removido, `instr=1`) x T0 (tudo removido, `instr=0`), v0/2/4 cadeias, bloco 6 | não |
+
+### Variantes de kernel (EXPERIMENTAIS): diffs mínimos
+Tudo atrás da feature de Cargo `exp_ablacao` (**nunca** no kernel padrão; o kernel padrão não compila nenhuma destas linhas). O pacote do boot 4 a liga por `sdcard/planos/bloqueio4.features.txt`, lido pelo `sd-stage.ps1 -Plano bloqueio4` (aviso "KERNEL EXPERIMENTAL" no console; sem o arquivo nada muda). Interruptores em tempo de execução, zerados no boot e ao fim de cada rodada (`kexp=0`).
+| Arquivo | Linhas (do diff) | O que faz | Risco | Como reverter |
+|---|---|---|---|---|
+| `Cargo.toml` | +1 (linha 10) | declara `exp_ablacao = []` | nenhum | apagar a linha |
+| `src/drivers/mod.rs` | +2 (21-22) | `#[cfg(feature)] pub mod pcm_spsc;` | nenhum | apagar |
+| `src/drivers/pcm_spsc.rs` (novo, 55 linhas) | arquivo novo | fila SPSC: `write`, `take`, `fill`, `reset`, memória estática, índices monotônicos (Release/Acquire) | uma fila SPSC só vale com **um** produtor (o `audio_write` do rig) e **um** consumidor (thread de áudio); outro programa escrevendo áudio ao mesmo tempo quebraria a hipótese | apagar o arquivo |
+| `src/drivers/usb_audio.rs` | +85: `q_probe` (+4, ~759), `pcm_write` (+6, ~956), bloco de estáticas/`exp_set`/`exp_selftest`/`exp_text` (~978-1035), `pcm_take` (+9, ~1045), `pcm_frames` (+4), `pcm_free` (+4) | `q_probe` com retorno antecipado; cada função PCM desvia para a SPSC quando o interruptor está ligado | trocar a fila com o fluxo andando perde o que está na fila antiga: o `kexp` só muda **entre rodadas** (o rig parado) e `exp_set` esvazia as duas filas | `git revert` do commit ou não compilar a feature |
+| `src/syscall.rs` | +19: ops 40 (`exp_set`) e 41 (`exp_selftest`) na `SYS_AUDIO_SOAK` (~171-181) e `SYS_AUDIO_INFO` com a linha `exp_ablacao` (~345) | liga/desliga as variantes e mostra o estado; o `SYS_AUDIO_INFO` original continua, só com `#[cfg(not(feature))]` | nenhum no padrão | idem |
+| `scripts/sd-stage.ps1` | +12 | lê `sdcard\planos\<plano>.features.txt` e passa `-Features` ao `build.ps1` | altera um script compartilhado, mas só age se o arquivo existir (só o `bloqueio4`) | apagar o bloco `$featHash` |
+Escalonador, afinidade e driver USB (xHCI) **não** foram tocados; `q_probe` está em `usb_audio.rs` (o arquivo de áudio), mas só ganhou o retorno antecipado atrás da feature.
+
+### Hipóteses de ablação e critério
+| H | Enunciado | Sustenta | Refuta | Teste |
+|---|---|---|---|---|
+| HA-K1 | A alocação da 1ª escrita causa o pico/perda do início | 1ª `audio_write` sem aquecimento ≥ 10× a P99 das demais e com aquecimento dentro de P99,9 | igual com e sem | GA1/GB0 x G4/G3 (N = 2 x 2) |
+| HA-K2 | A sonda `q_probe` custa prazo | maior intervalo, tardios ou P99,9 de `audio_write` menores com `kexp=1` em ≥ 2 de 3 repetições, em ≥ 2 das 3 condições | iguais | GB1 |
+| HA-PCM | A espera pelo lock do PCM causa tardios | idem com `kexp=2`; o excesso da `audio_write` (`vivo_escrita_espera`) cai | iguais ou pior | GB2 |
+| HA-teto | Removido tudo, o laço fica dentro do orçamento | T1/T0 sem blocos tardios, perdas nem underruns | tardios persistem com tudo removido (a causa está em outro lugar: DSP, núcleo 3, USB) | GB3 |
+"Melhora" = diferença mediana pareada maior que 2× a dispersão entre as repetições do mesmo braço; o relatório diz N e deixa "inconclusivo" quando não passa.
+**O que a fase 2 decide:** quais bloqueios valem uma solução definitiva (a variante melhora o laço), quais ficam só documentados (sem efeito) e se o teto sem bloqueios já cumpre o orçamento; se **persistirem** tardios no melhor caso, o problema não está nos bloqueios removidos.
 
 ## 0. Funil (as 4 perguntas)
 | Pergunta | Resposta |

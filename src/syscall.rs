@@ -168,6 +168,17 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
         }
         SYS_PLUGIN => f.x[0] = sys_plugin(f),
         SYS_AUDIO_SOAK => match a[0] {
+            #[cfg(feature = "exp_ablacao")]
+            40 => {
+                // EXPERIMENTAL (plano de bloqueios, fase 2): bit 0 = q_probe desligada, bit 1 = fila PCM SPSC; 0 = tudo normal
+                crate::drivers::usb_audio::exp_set(a[1] as u32);
+                f.x[0] = 0;
+            }
+            #[cfg(feature = "exp_ablacao")]
+            41 => {
+                crate::drivers::usb_audio::exp_selftest();
+                f.x[0] = 0;
+            }
             0 => {
                 crate::drivers::usb_audio::set_owner(crate::task::current_group());
                 crate::drivers::audio_soak::start(a[1] as u32);
@@ -318,7 +329,15 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             unsafe { core::ptr::copy_nonoverlapping(tmp.as_ptr(), a[0] as *mut i32, n * 2) };
             f.x[0] = n as u64;
         }
+        #[cfg(not(feature = "exp_ablacao"))]
         SYS_AUDIO_INFO => f.x[0] = copy_out(f, crate::drivers::usb_audio::status().as_bytes(), a[0], a[1]),
+        #[cfg(feature = "exp_ablacao")]
+        SYS_AUDIO_INFO => {
+            // EXPERIMENTAL: o texto do audio_info + a linha das variantes de ablacao (o kernel padrao fica com a linha original acima)
+            let mut t = crate::drivers::usb_audio::status();
+            t.push_str(&crate::drivers::usb_audio::exp_text());
+            f.x[0] = copy_out(f, t.as_bytes(), a[0], a[1]);
+        }
         SYS_SLEEP => return task::sleep(frame, a[0] as u64),
         SYS_WRITE => f.x[0] = sys_write(f, a[0], a[1]),
         // op 0 desliga o mudo, 1 liga (dono = o grupo que chamou), 2 fixa o contador de passos (a[1] = n atual, a[2] = N), 3 so le.

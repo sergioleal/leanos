@@ -18,6 +18,8 @@ pub mod uart;
 pub mod usb;
 pub mod audio_soak;
 pub mod usb_audio;
+#[cfg(feature = "exp_ablacao")]
+pub mod pcm_spsc;
 pub mod traco;
 pub mod transport_exp;
 pub mod usb_hid;

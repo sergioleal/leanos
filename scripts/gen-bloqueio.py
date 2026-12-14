@@ -24,9 +24,13 @@ test -d $1/$2 && ckeq pasta_nova_$2 nova repetida
 mkdir $1/$2
 I=$7
 test x$I = x && I=2
-rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I
+E1=$8
+test x$E1 = x && E1=x=0
+E2=$9
+test x$E2 = x && E2=x=0
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
-tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I secs $6 | $(date)"
+tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I extra $E1 $E2 secs $6 | $(date)"
 test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-syscalls "$(grep vivo_syscalls_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
@@ -40,6 +44,7 @@ test x$QU = x1 || tinfo $2-instr "$(grep vivo_instr $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-efetivo "$(grep vivo_efetivo_decorrido $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-picos "$(grep vivo_picos $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-escrita "$(grep vivo_escrita_espera $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-kexp "$(grep 'vivo_kexp\\|vivo_aquece_k1' $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\\|vigia_laco\\|vigia_nucleos' $1/$2/resultado.txt)"
 '''
@@ -62,11 +67,16 @@ V=/testes/bloqueio/pk/v0
 
 TAIL = 'tend bloq_{g} $1/resultado.txt\nexit 0\n'
 
-def rodada(g, ident, pk, bloco, ctrl, ba, instr=''):
+def rodada(g, ident, pk, bloco, ctrl, ba, instr='', e1='', e2=''):
     """linha `source r.sh` (so na ordem ab) ou (so na ordem ba)."""
     pre = 'test x$2 = xba && ' if ba else 'test x$2 = xba || '
     pk = pk.replace('/testes/bloqueio/pk/v0', '$V')
-    return f'{pre}source $S $1 {ident} {pk} {bloco} {ctrl} $DS {instr}'.rstrip() + '\n'
+    extra = ''
+    if e1 or e2:
+        extra = f' {instr if instr != "" else 2} {e1 or "x=0"} {e2 or "x=0"}'
+    elif instr != '':
+        extra = f' {instr}'
+    return f'{pre}source $S $1 {ident} {pk} {bloco} {ctrl} $DS{extra}\n'
 
 def emite(linhas_ab):
     """linhas_ab: lista de (ident, pk, bloco, ctrl). A ordem ba usa, por repeticao, a ordem invertida da repeticao (lista por rep)."""
@@ -205,6 +215,55 @@ t = t.replace('DS=60\n', 'DS=60\nDT=30\nG1=1\nG10=10\ntest x$3 = xcurto && DT=5\
 t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + t_corpo + TAIL.format(g='g6')
 w(f'{T}/bloq_g6/teste.sh', t); w(f'{T}/bloq_g6/apps.txt', APPS); planos['g6'] = n * (30 + OV + 5 + 5)
 
+# ======================= FASE 2: MEDIR SEM OS BLOQUEIOS (ablacoes EXPERIMENTAIS; nunca no caminho padrao) =======================
+# Cada ablacao e PAREADA com a linha de base da mesma rodada de boot (B = rig enxuto: ctrl=thread, instr=1, sonda q_probe ligada, fila PCM com trava,
+# sem aquecimento), 3 repeticoes, ordem alternada. Boot 3 = kernel PADRAO (so variantes do rig); boot 4 = kernel EXPERIMENTAL (exp_ablacao).
+def pares(g, conds):
+    out = ''
+    for r in range(1, REPS + 1):
+        ab = conds if r % 2 == 1 else list(reversed(conds))
+        for c in ab:
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], False, c[4], c[5], c[6])
+        for c in reversed(ab):
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], True, c[4], c[5], c[6])
+    return out
+def pk_(n): return f'{PK}/{n}'
+def prep_for(lst):
+    return ('IRF=/rig/ir/cab.nbi\ntest -f /mesa412.nbi && IRF=/mesa412.nbi\n' + 'for p in ' + ' '.join(lst) + ' do mkdir /testes/bloqueio/pk/$p/models ; mkdir /testes/bloqueio/pk/$p/ir ; cp /rig/models/mesa.nbn /testes/bloqueio/pk/$p/models/mesa.nbn ; cp $IRF /testes/bloqueio/pk/$p/ir/ir.nbi\n' + 'unset IRF\n')
+CK = 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n'
+
+# GA1: K1 aquecer a 1a audio_write (so a 1a escrita do BOOT paga a alocacao: 1 rodada por boot, comparada com a 1a rodada sem aquecimento do boot 1 e do boot 2)
+t = head('ga1', 'K1: 1a audio_write do boot COM aquecimento (aquece=1: 1 bloco de silencio escrito antes do laco; +1 bloco de latencia fixa so no experimento)', 1, 40)
+t += CK + 'source $S $1 primeira-b6-aq $V 6 thread 10 1 aquece=1 x=0\n' + TAIL.format(g='ga1')
+w(f'{T}/bloq_ga1/teste.sh', t); w(f'{T}/bloq_ga1/apps.txt', APPS); planos['ga1'] = 40
+# GA5: DSP pre-aquecido (aquece_dsp=5: 5 s de laco antes de medir) x sem aquecimento; 2 e 4 cadeias NAM+IR (a ablacao "sem NAM/IR" e o v0 da fase 1, G3)
+conds = [(f'w{w_}-{pn}-b{b}', pk_(pn), b, 'thread', 1, f'aquece_dsp={w_}' if w_ else 'x=0', 'x=0') for pn in ('n2', 'n4') for b in (6, 64) for w_ in (0, 5)]
+n = len(conds) * REPS
+t = head('ga5', 'H-DSP: DSP pre-aquecido (aquece_dsp=5) x sem aquecimento; 2 e 4 cadeias NAM+IR, bloco 6 e 64, 48 kHz', n, DS + OV + 5)
+t += CK + prep_for(['n2', 'n4']) + pares('ga5', conds) + TAIL.format(g='ga5')
+w(f'{T}/bloq_ga5/teste.sh', t); w(f'{T}/bloq_ga5/apps.txt', APPS); planos['ga5'] = n * (DS + OV + 5)
+# GB0: 1a escrita do boot 4 (kernel experimental, variantes desligadas) COM aquecimento: 2a amostra do K1
+t = head('gb0', 'K1 no boot 4 (kernel experimental com variantes desligadas): 1a audio_write do boot com aquecimento', 1, 40)
+t += CK + 'source $S $1 primeira-b6-aq $V 6 thread 10 1 aquece=1 x=0\n' + TAIL.format(g='gb0')
+w(f'{T}/bloq_gb0/teste.sh', t); w(f'{T}/bloq_gb0/apps.txt', APPS); planos['gb0'] = 40
+# GB1: K2 sonda q_probe desligada (kexp=1) x ligada; GB2: fila PCM SPSC sem trava (kexp=2) x com trava
+for g, k, titulo in (('gb1', 1, 'K2: sonda q_probe DESLIGADA (kexp=1) x ligada'), ('gb2', 2, 'H-PCM: fila PCM SPSC SEM trava (kexp=2) x com trava (SpinLock)')):
+    conds = [(f'k{kk}-{pn}-b{b}', pk_(pn), b, 'thread', 1, f'kexp={kk}' if kk else 'x=0', 'x=0') for (pn, b) in (('v0', 6), ('v0', 64), ('n2', 6)) for kk in (0, k)]
+    n = len(conds) * REPS
+    t = head(g, titulo + '; kernel EXPERIMENTAL (exp_ablacao); v0 bloco 6 e 64, 2 cadeias NAM+IR bloco 6', n, DS + OV)
+    t += CK + prep_for(['n2']) + pares(g, conds) + TAIL.format(g=g)
+    w(f'{T}/bloq_{g}/teste.sh', t); w(f'{T}/bloq_{g}/apps.txt', APPS); planos[g] = n * (DS + OV)
+# GB3: melhor caso (tudo removido junto): ctrl=off, q_probe off, fila SPSC, K1 aquecido, DSP aquecido; com instr=0 e com instr=1, contra a base B
+conds = []
+for pn in ('v0', 'n2', 'n4'):
+    conds.append((f'B-{pn}-b6', pk_(pn), 6, 'thread', 1, 'x=0', 'x=0'))
+    conds.append((f'T1-{pn}-b6', pk_(pn), 6, 'off', 1, 'kexp=3', 'aquece=1'))
+    conds.append((f'T0-{pn}-b6', pk_(pn), 6, 'off', 0, 'kexp=3', 'aquece=1'))
+n = len(conds) * REPS
+t = head('gb3', 'MELHOR CASO: tudo removido junto (ctrl=off, q_probe off, fila SPSC, 1a escrita aquecida; T1 com instr=1, T0 com instr=0) x base B; kernel EXPERIMENTAL', n, DS + OV)
+t += CK + prep_for(['n2', 'n4']) + pares('gb3', conds) + TAIL.format(g='gb3')
+w(f'{T}/bloq_gb3/teste.sh', t); w(f'{T}/bloq_gb3/apps.txt', APPS); planos['gb3'] = n * (DS + OV)
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -230,7 +289,9 @@ def linha(g, extra, tmin):
     return f'bloq_{g} {extra} limite={int(tmin * LIM)}'.replace('  ', ' ')
 b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
 b2 = [('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
-for nome, lst, titulo in (('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
+b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
+for nome, lst, titulo in (('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'
@@ -241,4 +302,5 @@ for nome, lst, titulo in (('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do b
     s += f'# duracao esperada do boot: {tot // 60} min ({tot} s)\n'
     w(f'{P}/{nome}.txt', s)
     print(nome, 'tamanho', len(s.encode()), 'B; esperado', tot // 60, 'min')
+w(f'{P}/bloqueio4.features.txt', '# kernel EXPERIMENTAL deste plano (sd-stage -Plano bloqueio4 passa ao build.ps1 -Features): variantes de ablacao do plano de bloqueios\nexp_ablacao\n')
 print({g: round(v / 60, 1) for g, v in planos.items()})

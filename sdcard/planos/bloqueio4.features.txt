@@ -1,0 +1,2 @@
+# kernel EXPERIMENTAL deste plano (sd-stage -Plano bloqueio4 passa ao build.ps1 -Features): variantes de ablacao do plano de bloqueios
+exp_ablacao

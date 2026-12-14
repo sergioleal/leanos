@@ -64,9 +64,19 @@ if ($useDeck -and (Test-Path (Join-Path $deckDir 'APPS.TXT'))) {
     if ($extraTest.Count -gt 0) { Write-Host ('Apps so dos testes do plano: ' + ($extraTest -join ', ')) }
 }
 
+# Kernel EXPERIMENTAL de um plano (sdcard\planos\<plano>.features.txt = features do Cargo, ex. exp_ablacao): so o -Build do plano que pede.
+# Sem esse arquivo nada muda (kernel padrao). Plano de bloqueios, fase 2 (docs/PLANO_MEDIDA_BLOQUEIO.md).
+$featHash = @{}
+if ($Plano) {
+    $featArq = Join-Path $root ('sdcard\planos\' + $Plano + '.features.txt')
+    if (Test-Path $featArq) {
+        $feats = @((Get-Content $featArq -Raw) -split '[,\s]+' | Where-Object { $_ -and -not $_.StartsWith('#') })
+        if ($feats.Count -gt 0) { $featHash['Features'] = $feats; Write-Host ('*** KERNEL EXPERIMENTAL: features ' + ($feats -join ',') + ' (plano ' + $Plano + '); NAO e o kernel padrao ***') }
+    }
+}
 if ($Build) {
-    if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Deck $deckDir }
-    else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 }
+    if ($useDeck) { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 -Deck $deckDir @featHash }
+    else { & (Join-Path $PSScriptRoot 'build.ps1') -Board pi500 @featHash }
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'build.ps1 falhou' }
     & (Join-Path $PSScriptRoot 'build-plugins.ps1')   # plugins LOPS -> out\plugins\*.plg
     if ($Rig -or $BootRig) {

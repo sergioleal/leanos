@@ -6,9 +6,13 @@ test -d $1/$2 && ckeq pasta_nova_$2 nova repetida
 mkdir $1/$2
 I=$7
 test x$I = x && I=2
-rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I
+E1=$8
+test x$E1 = x && E1=x=0
+E2=$9
+test x$E2 = x && E2=x=0
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
-tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I secs $6 | $(date)"
+tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I extra $E1 $E2 secs $6 | $(date)"
 test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-syscalls "$(grep vivo_syscalls_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
@@ -22,5 +26,6 @@ test x$QU = x1 || tinfo $2-instr "$(grep vivo_instr $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-efetivo "$(grep vivo_efetivo_decorrido $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-picos "$(grep vivo_picos $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-escrita "$(grep vivo_escrita_espera $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-kexp "$(grep 'vivo_kexp\|vivo_aquece_k1' $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\|vigia_laco\|vigia_nucleos' $1/$2/resultado.txt)"

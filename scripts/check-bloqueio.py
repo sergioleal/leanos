@@ -8,7 +8,7 @@ bad = []
 def need(c, msg):
     if not c: bad.append(msg)
 
-for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['g3', 'g7', 'g6'])):
+for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['g3', 'g7', 'g6']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
     txt = open(f'{P}/{nome}.txt', encoding='utf-8').read()
     need(len(txt.encode()) < 1024, f'{nome}.txt: {len(txt.encode())} B (>= 1024: o eachline nao roda)')
     linhas = [l for l in txt.splitlines() if l and not l.startswith('#')]
@@ -24,14 +24,14 @@ for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2',
         need(m and int(m.group(1)) >= 4 * ps * pss * 0.5, f'{l}: limite abaixo de 4x o esperado')   # esperado = passos x passo_s (as reps ab/ba contam 1x)
         # cada id de rodada aparece exatamente 2 vezes (ordem ab e ordem ba) e as duas linhas sao complementares
         ids = collections.Counter(re.findall(r'source \$S \$1 (\S+) ', sh))
-        need(ids and all(c == 2 for c in ids.values()) or gg in ('g4', 'g5'), f'{g}: id de rodada repetido ou ausente nos dois ramos: {[i for i, c in ids.items() if c != 2][:3]}')
+        need(ids and all(c == 2 for c in ids.values()) or gg in ('g4', 'g5', 'ga1', 'gb0'), f'{g}: id de rodada repetido ou ausente nos dois ramos: {[i for i, c in ids.items() if c != 2][:3]}')
         need(sh.startswith('# bloq_') and 'tstart' in sh and sh.rstrip().endswith('exit 0') and f'tend {g} $1/resultado.txt' in sh, f'{g}: cabecalho/tend')
         need(len(set(re.findall(r'^#passos', sh, re.M))) == 1, f'{g}: #passos')
         need(len(sh.encode()) <= 11000, f'{g}: {len(sh.encode())} B (SCRIPT_MAX do sh = 12288 B)')
         for ln in sh.splitlines():
             need(len(ln) < 250, f'{g}: linha longa ({len(ln)}): {ln[:60]}')
         # pasta propria: nenhum id repete entre sessoes (cada sessao ja tem a sua pasta em /dados/testes/bloq_gN)
-        if gg in ('g0', 'g1', 'g2', 'g3', 'g6', 'g7'):
+        if gg in ('g0', 'g1', 'g2', 'g3', 'g6', 'g7', 'ga5', 'gb1', 'gb2', 'gb3'):
             ab = re.findall(r'xba \|\| source \$S \$1 (\S+)', sh)
             ba = re.findall(r'xba && source \$S \$1 (\S+)', sh)
             need(sorted(ab) == sorted(ba) and len(ab) == len(set(ab)) and len(ab) > 0, f'{g}: ab e ba nao tem as mesmas rodadas')
@@ -47,5 +47,12 @@ for k in ('instr=$I', 'vivo_efetivo_decorrido', 'vivo_picos', 'vivo_escrita_espe
     need(k in r, f'r.sh sem {k}')
 g4 = open(f'{T}/bloq_g4/teste.sh', encoding='utf-8').read()
 need(g4.index('primeira-b6') < g4.index('rig taxa'), 'g4: a 1a escrita do boot tem que ser a 1a rodada (antes de qualquer rig taxa)')
+# fase 2: instr=0 so nas condicoes T0 (a linha tem que levar o 0, nao o padrao), kexp so no plano do kernel experimental, features do plano 4
+t = open(f'{T}/bloq_gb3/teste.sh', encoding='utf-8').read()
+need(re.search(r'T0-v0-b6-r1 \$V 6 off \$DS 0 kexp=3 aquece=1', t) is not None, 'gb3: T0 sem instr=0')
+need(open(f'{P}/bloqueio4.features.txt').read().split()[-1] == 'exp_ablacao', 'bloqueio4.features.txt')
+need(not os.path.exists(f'{P}/bloqueio.features.txt') and not os.path.exists(f'{P}/bloqueio3.features.txt'), 'features so no plano 4 (kernel padrao nos demais)')
+for g in ('g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'ga1', 'ga5', 'gb0'):
+    need('kexp=' not in open(f'{T}/bloq_{g}/teste.sh', encoding='utf-8').read(), f'{g}: kexp fora do plano do kernel experimental')
 print('\n'.join(bad) if bad else 'check-bloqueio: ok')
 sys.exit(1 if bad else 0)
