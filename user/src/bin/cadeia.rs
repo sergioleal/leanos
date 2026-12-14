@@ -2604,10 +2604,13 @@ impl Cadeia {
         if let Some(k) = KNOWN.get(i) {
             if let Some((nome, ext)) = k.assets.first() {
                 let (pasta, qtd) = if *ext == "nbi" { ("ir", self.irs.len()) } else { ("models", self.modelos.len()) };
+                let _ = nome;
+                let oque = if *ext == "nbi" { "o IR" } else { "o modelo" };
+                let tecla = self.tecla_troca(ext);
                 let m = if qtd == 0 {
-                    format!("Falta escolher o {nome}: nenhum .{ext} em {}/{pasta}/ (tecla 10 mostra onde copiar no PC)", self.dir)
+                    format!("Falta escolher {oque}: nenhum .{ext} em {}/{pasta}/ ({tecla} mostra onde copiar no PC)", self.dir)
                 } else {
-                    format!("Falta escolher o {nome}: tecla 10 Trocar {} (F10 ou o) abre a lista ({qtd} arquivo(s) .{ext} em {pasta}/)", if *ext == "nbi" { "IR" } else { "modelo" })
+                    format!("Falta escolher {oque}: {tecla} abre a lista ({qtd} arquivo(s) .{ext} em {pasta}/)")
                 };
                 self.avisa(&m);
             }
@@ -2762,10 +2765,20 @@ impl Cadeia {
         [
             format!("Procurei {}/{sub}/*.{ext}: {}", self.dir, self.diag_pasta(ext)),
             format!("No PC: {pc}, pasta rig\\{sub}\\ ({tipo}, terminados em .{ext}, nomes em minúsculas)"),
-            String::from("O cartão não leva modelos nem IRs: cada pessoa copia os seus. Depois, tecla 10 de novo."),
+            String::from("O cartão não leva modelos nem IRs: cada pessoa copia os seus. Depois, Trocar de novo."),
         ]
     }
     /// Trocar o modelo do NAM / a resposta do IR: lista dos arquivos da pasta do pacote, o atual já marcado.
+    /// Como trocar o arquivo daqui, com o nome que o D6 mostra: só a página 1 tem "Trocar" na tecla 10 (nas
+    /// outras a tecla 10 é outra coisa, por exemplo Desfazer na página 2); o teclado `o` vale em qualquer página.
+    fn tecla_troca(&self, ext: &str) -> String {
+        let t = if ext == "nbi" { "IR" } else { "modelo" };
+        if self.pagina == 1 {
+            format!("tecla 10 \"Trocar {t}\" (F10 ou o)")
+        } else {
+            format!("página 1, tecla 10 \"Trocar {t}\" (ou o, daqui)")
+        }
+    }
     /// D6 página 1 tecla 10 (aparece como "Trocar modelo" / "Trocar IR"), teclado `o`, ou Enter na linha do arquivo.
     fn abre_troca(&mut self) {
         let Some((_, nome, ext)) = self.arquivo_sel() else {
@@ -2950,7 +2963,7 @@ impl Cadeia {
                     if let Some(k) = rigpkg::known(&p.id) {
                         for (nome, _) in k.assets {
                             let s = p.get(nome).unwrap_or("");
-                            v.push(((*nome).into(), if s.is_empty() { "(escolha: tecla 10 Trocar)".into() } else { s.into() }));
+                            v.push(((*nome).into(), if s.is_empty() { format!("(escolha: {})", self.tecla_troca(k.assets.first().map(|a| a.1).unwrap_or("nbn"))) } else { s.into() }));
                         }
                         for (nome, _, _, def) in k.params {
                             v.push(((*nome).into(), fnum(valor_arg(p, nome, *def))));
@@ -3339,7 +3352,8 @@ impl Cadeia {
     fn dica(msg: &str) -> String {
         let m = msg;
         let arquivo = |k: &str, ext: &str, pasta: &str| {
-            format!("Escolha o arquivo: Ir ao item (F10) e, na página 1, a tecla 10 Trocar (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
+            let t = if ext == "nbi" { "IR" } else { "modelo" };
+            format!("Escolha o arquivo: Ir ao item (F10) e, na página 1, a tecla 10 \"Trocar {t}\" (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
         };
         if (m.contains("model=") || m.contains("falta model")) && (m.contains("invalido") || m.contains("falta")) {
             return arquivo("model", "nbn", "models");
@@ -4095,8 +4109,8 @@ impl Cadeia {
                     ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, &format!("{pt} · Enter digita"), if self.fino { ui::AC2 } else { ui::T3 }, 0);
                 }
             }
-            if self.arquivo_sel().is_some_and(|a| a.0 == i) {
-                ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, "Trocar: tecla 10 (F10 ou o)", ui::AC2, 0);
+            if let Some((0, _, ext)) = self.arquivo_sel().filter(|a| a.0 == i) {
+                ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, &format!("Trocar: {}", self.tecla_troca(ext)), ui::AC2, 0);
             }
         }
     }
@@ -4207,7 +4221,7 @@ impl Cadeia {
                 lab.push_str(" · FALTA");
             }
             if self.arquivo_sel().is_some_and(|a| a.0 == i) {
-                lab.push_str(" · F10 TROCA");
+                lab.push_str(if self.pagina == 1 { " · TECLA 10 TROCAR" } else { " · TROCAR: PÁG. 1 TECLA 10 OU O" });
             }
             let lab = corta(ui, Est::Rotulo, &lab, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(7), Est::Rotulo, &lab, if sel { OURO } else { ui::T2 }, 1);
