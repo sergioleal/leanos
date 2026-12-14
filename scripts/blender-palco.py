@@ -30,6 +30,12 @@ PALETA = arg("--paleta", "A")
 SO = [s for s in arg("--so", "").split(",") if s]
 AMOSTRAS = int(arg("--amostras", "128"))
 SS = float(arg("--ss", "2"))  # pixels do render por pixel de projeto
+# modelo da chave de pé: "cromada" (interruptor cromado, renderizado à parte com câmera de 3/4 e composto pelo
+# make-pedaleira.py) ou "boss" (placa pisável na parte de baixo do corpo, nome na placa, LED no topo)
+CHAVE = arg("--chave", "cromada")  # padrão (decisão do usuário, 2026-12-13); "boss" ficou como histórico, fora do fluxo
+# --mascara: em vez do pedal fotográfico, renderiza só a serigrafia (cada texto/traço numa cor de ID, o resto
+# escondido) para o teste de pixels de sobreposição (scripts/verifica-serigrafia.py)
+MASCARA = "--mascara" in argv
 os.makedirs(SAIDA, exist_ok=True)
 
 U = 0.0003  # 1 pixel de projeto = 0,3 mm (em metros)
@@ -38,10 +44,13 @@ W, H = 240, 330  # pedal, em pixels de projeto
 PAD = 20  # margem em volta (sombra)
 ALT = 30e-3  # altura do topo do pedal (m)
 FRENTE = int(math.ceil(ALT * math.sin(INCL) / U)) + 4  # faixa extra embaixo: a face da frente
-KNOB_D = 56
-KNOB_Y = (108, 186)
-LED_C = (120, 250)
+KNOB_D = 46  # botão menor e grade mais folgada: arcos sem encostar nos vizinhos nem no pictograma
+KNOB_Y = (116, 188)
+KNOB_DX = 70  # distância entre colunas
+LED_C = (120, 244)  # acima da chave cromada de 3/4 (que sobe até y = 258)
 PE_C = (120, 296)
+LED_TOPO = (120, 22)  # LED no modelo boss
+INCL_CHAVE = math.radians(50.0)  # câmera própria da chave cromada: 40 graus de elevação
 NOME_Y = 34
 CAT_Y = 60
 
@@ -167,7 +176,7 @@ def luzes():
     area("frente", (0.0, -0.40, 0.10), 0.5, 0.40, (1.0, 0.95, 0.9))
 
 
-def camera(cx_d, cy_d, larg_d, alt_d, z_plano):
+def camera(cx_d, cy_d, larg_d, alt_d, z_plano, incl=None):
     """Câmera ortográfica inclinada; o ponto (cx_d, cy_d) do plano z = z_plano vai ao centro do quadro."""
     cam = bpy.data.cameras.new("cam")
     cam.type = "ORTHO"
@@ -177,11 +186,12 @@ def camera(cx_d, cy_d, larg_d, alt_d, z_plano):
     cam.clip_end = 5.0
     o = bpy.data.objects.new("cam", cam)
     bpy.context.collection.objects.link(o)
+    incl = INCL if incl is None else incl
     x, y = mundo(cx_d, cy_d)
     p = Vector((x, y, z_plano))
-    d = Vector((0, math.sin(INCL), -math.cos(INCL)))
+    d = Vector((0, math.sin(incl), -math.cos(incl)))
     o.location = p - d * 1.0
-    o.rotation_euler = (INCL, 0, 0)
+    o.rotation_euler = (incl, 0, 0)
     sc = bpy.context.scene
     sc.camera = o
     sc.render.resolution_x = int(round(larg_d * SS))
@@ -290,6 +300,36 @@ def tolex():
     return m
 
 
+def rosca():
+    """Bucha rosqueada da chave: metal com sulcos ao longo do eixo z."""
+    m, nt, b = principled("rosca")
+    b.inputs["Base Color"].default_value = (0.86, 0.86, 0.88, 1)
+    b.inputs["Metallic"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.16
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.bands_direction = "Z"
+    wv.inputs["Scale"].default_value = 900
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    bump(nt, b, wv.outputs["Fac"], 0.8, 0.0003)
+    return m
+
+
+def pisavel():
+    """Borracha da placa pisável: preta, com ranhuras antiderrapantes horizontais."""
+    m, nt, b = principled("pisavel")
+    b.inputs["Base Color"].default_value = (0.014, 0.014, 0.016, 1)
+    b.inputs["Roughness"].default_value = 0.62
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.bands_direction = "Y"
+    wv.wave_profile = "SAW"
+    wv.inputs["Scale"].default_value = 160
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    bump(nt, b, wv.outputs["Fac"], 1.0, 0.0006)
+    return m
+
+
 def tela_tecido(cor, escala):
     m, nt, b = principled("tela")
     b.inputs["Base Color"].default_value = cor
@@ -325,6 +365,8 @@ def materiais(cor, acab="esmalte"):
         "tinta_escura": fosco("tinta_escura", rgba(TINTA_ESCURA), 0.45, coat=0.4),
         "lente": fosco("lente", (0.03, 0.06, 0.04, 1), 0.06, coat=1.0),
         "tolex": tolex(),
+        "rosca": rosca(),
+        "pisavel": pisavel(),
         "grade": tela_tecido((0.55, 0.43, 0.25, 1), 1100),
         "tela_cx": tela_tecido((0.025, 0.025, 0.03, 1), 1500),
     }
@@ -390,7 +432,7 @@ def cupula(nome, r, z, achata, material, x=0.0, y=0.0):
     return o
 
 
-def texto(corpo, x, y, z, tam, material, esp=0.0, extr=0.00008):
+def texto(corpo, x, y, z, tam, material, esp=0.0, extr=0.00008, serig=None):
     cu = bpy.data.curves.new("txt", "FONT")
     cu.body = corpo
     if FONTE:
@@ -402,12 +444,14 @@ def texto(corpo, x, y, z, tam, material, esp=0.0, extr=0.00008):
     cu.extrude = extr
     o = bpy.data.objects.new("txt", cu)
     bpy.context.collection.objects.link(o)
+    if serig:
+        o["serig"] = serig
     o.location = (x, y, z + extr)
     o.data.materials.append(material)
     return o
 
 
-def traco(pts, z, larg, material):
+def traco(pts, z, larg, material, serig=None):
     cu = bpy.data.curves.new("ln", "CURVE")
     cu.dimensions = "3D"
     cu.bevel_depth = larg / 2
@@ -418,6 +462,8 @@ def traco(pts, z, larg, material):
         sp.points[i].co = (px, py, z, 1)
     o = bpy.data.objects.new("ln", cu)
     bpy.context.collection.objects.link(o)
+    if serig:
+        o["serig"] = serig
     o.data.materials.append(material)
     o.scale = (1, 1, 0.2)
     o.location.z = z * 0.8
@@ -438,13 +484,12 @@ def pos_botoes(n):
     pos = []
     for r, cols in enumerate((min(n, 3), max(0, n - 3))):
         for c in range(cols):
-            pos.append((240 * (c + 1) / (cols + 1), KNOB_Y[r]))
+            pos.append((120 + (c - (cols - 1) / 2) * KNOB_DX, KNOB_Y[r]))
     return pos
 
 
-def grafico(ix, z, mat):
+def grafico(ix, z, mat, y0=76.0):
     """Pequeno pictograma serigrafado por tipo, entre o nome e os botões (pixels de projeto)."""
-    y0 = 78.0
     g = []
     if ix == 2:  # gate: porta que abre
         g = [[(96, y0 + 4), (108, y0 + 4), (108, y0 - 4), (132, y0 - 4), (132, y0 + 4), (144, y0 + 4)]]
@@ -475,7 +520,7 @@ def grafico(ix, z, mat):
     elif ix == 13:
         g = [[(104, y0), (136, y0)]]
     for pts in g:
-        traco([mundo(px, py) for px, py in pts], z, 1.7 * U, mat)
+        traco([mundo(px, py) for px, py in pts], z, 1.7 * U, mat, serig="pictograma")
 
 
 def pedal(ix, nome, cat, estilo, params, cor):
@@ -499,16 +544,19 @@ def pedal(ix, nome, cat, estilo, params, cor):
                 cupula("canto", 3.2e-3, sup - 0.8e-3, 0.5, M["cromo"], x=sx * (hw / 2 - 7 * U), y=sy * (hh / 2 - 7 * U))
     else:
         prisma("corpo", corpo, 5e-3, sup, M["esmalte"], bevel=3.4e-3, seg=10)
+    boss = CHAVE == "boss"
     if estilo == "cabecote":
         # painel de controle dourado escovado (com o botão) e grade de tecido
         x, y = mundo(120, 112)
         prisma("painel", ret_arred(206 * U, 150 * U, 10 * U), sup - 0.6e-3, sup + 0.5e-3, M["ouro"], bevel=0.4e-3, x=x, y=y)
-        x, y = mundo(120, 228)
-        prisma("grade", ret_arred(206 * U, 70 * U, 10 * U), sup - 0.6e-3, sup + 0.2e-3, M["grade"], bevel=0.5e-3, x=x, y=y)
+        gy, gh = (210, 36) if boss else (228, 70)
+        x, y = mundo(120, gy)
+        prisma("grade", ret_arred(206 * U, gh * U, 10 * U), sup - 0.6e-3, sup + 0.2e-3, M["grade"], bevel=0.5e-3, x=x, y=y)
         sup += 0.5e-3
     elif estilo == "gabinete":
-        x, y = mundo(120, 205)
-        prisma("tela", ret_arred(206 * U, 120 * U, 12 * U), sup - 0.5e-3, sup + 0.25e-3, M["tela_cx"], bevel=0.6e-3, x=x, y=y)
+        ty, th = (192, 70) if boss else (205, 120)
+        x, y = mundo(120, ty)
+        prisma("tela", ret_arred(206 * U, th * U, 12 * U), sup - 0.5e-3, sup + 0.25e-3, M["tela_cx"], bevel=0.6e-3, x=x, y=y)
         x, y = mundo(120, 100)
         prisma("painel", ret_arred(206 * U, 110 * U, 10 * U), sup - 0.5e-3, sup + 0.5e-3, M["aluminio_esc"], bevel=0.4e-3, x=x, y=y)
         sup += 0.5e-3
@@ -520,31 +568,58 @@ def pedal(ix, nome, cat, estilo, params, cor):
     escura = estilo in ("cabecote", "gabinete")
     tinta_lab = M["tinta_escura"] if escura else tinta
     zs = sup + 0.02e-3
-    nx, ny = mundo(120, NOME_Y)
     tam_nome = (30 if len(nome) <= 6 else 24 if len(nome) <= 8 else 20) * U
-    if estilo == "cabecote":
-        texto(nome, nx, ny, zs, tam_nome, M["cromo"], esp=0.42, extr=0.5e-3)  # logotipo em relevo cromado
-    elif estilo == "gabinete":
-        texto(nome, nx, ny, zs, tam_nome, M["ouro"], esp=0.42, extr=0.4e-3)
+    if boss:
+        # placa pisável: peça em relevo na parte de baixo, no esmalte do corpo (ou tolex), com a borracha
+        # antiderrapante; o nome vai serigrafado na placa
+        pz0, pz1 = sup + 0.3e-3, sup + 6.0e-3
+        x, y = mundo(120, 282)
+        mat_placa = M["tolex"] if escura else M["esmalte"]
+        prisma("placa", ret_arred(226 * U, 80 * U / math.cos(INCL), 14 * U), pz0, pz1, mat_placa, bevel=1.6e-3, seg=8, x=x, y=y)["serig"] = "peca:placa"
+        x, y = mundo(120, 302)
+        prisma("borracha", ret_arred(188 * U, 30 * U / math.cos(INCL), 8 * U), pz1 - 0.2e-3, pz1 + 0.9e-3, M["pisavel"], bevel=0.4e-3, x=x, y=y)
+        # o topo da placa está mais alto: para cair na grade, compensa a projeção (sobe pz1 * sen)
+        dy = (pz1 - ALT) * math.sin(INCL) / U
+        nx, ny = mundo(120, 262 + dy)
+        cor_nome = M["cromo"] if estilo == "cabecote" else (M["ouro"] if estilo == "gabinete" else tinta)
+        texto(nome, nx, ny, pz1 + 0.02e-3, tam_nome * 0.9, cor_nome, esp=0.36, extr=0.3e-3 if escura else 0.00008, serig="placa:nome")
+        x, y = mundo(120, 48)
+        texto(cat, x, y, zs, 9.5 * U, M["cromo"] if escura else tinta, esp=0.5, serig="categoria")
+        if not escura:
+            grafico(ix, zs, tinta, y0=66.0)
     else:
-        texto(nome, nx, ny, zs, tam_nome, tinta, esp=0.36)
-    x, y = mundo(120, CAT_Y)
-    texto(cat, x, y, zs, 9.5 * U, M["cromo"] if escura else tinta, esp=0.5)
-    if not escura:
-        grafico(ix, zs, tinta)
-        traco([mundo(60, 48), mundo(180, 48)], zs, 0.9 * U, tinta)
+        nx, ny = mundo(120, NOME_Y)
+        if estilo == "cabecote":
+            texto(nome, nx, ny, zs, tam_nome, M["cromo"], esp=0.42, extr=0.5e-3, serig="nome")  # logotipo em relevo cromado
+        elif estilo == "gabinete":
+            texto(nome, nx, ny, zs, tam_nome, M["ouro"], esp=0.42, extr=0.4e-3, serig="nome")
+        else:
+            texto(nome, nx, ny, zs, tam_nome, tinta, esp=0.36, serig="nome")
+        x, y = mundo(120, CAT_Y)
+        texto(cat, x, y, zs, 9.5 * U, M["cromo"] if escura else tinta, esp=0.5, serig="categoria")
+        if not escura:
+            grafico(ix, zs, tinta)
+            traco([mundo(60, 48), mundo(180, 48)], zs, 0.9 * U, tinta, serig="filete")
     for (kx, ky), rot in zip(pos_botoes(len(params)), params):
         x, y = mundo(kx, ky)
         cilindro("porca", 17 * U, sup, sup + 1.0e-3, M["cromo"], x=x, y=y, lados=6, bevel=0.25e-3)
-        x, y = mundo(kx, ky + KNOB_D / 2 + 10)
-        texto(rot, x, y, zs, 9.0 * U, tinta_lab, esp=0.28)
-    x, y = mundo(*LED_C)
+        x, y = mundo(kx, ky + KNOB_D / 2 + 12)
+        texto(rot, x, y, zs, 9.0 * U, tinta_lab, esp=0.28, serig="rotulo:" + rot)
+    x, y = mundo(*(LED_TOPO if boss else LED_C))
     cilindro("aro_led", 11 * U, sup, sup + 0.8e-3, M["cromo"], x=x, y=y, lados=48, bevel=0.3e-3)
-    x, y = mundo(*PE_C)
-    cilindro("arruela", 28 * U, sup, sup + 0.5e-3, M["cromo"], x=x, y=y, bevel=0.2e-3)
-    cilindro("porca_pe", 23 * U, sup + 0.5e-3, sup + 2.6e-3, M["cromo"], x=x, y=y, lados=6, bevel=0.45e-3)
-    cilindro("haste", 15 * U, sup + 2.6e-3, sup + 5.4e-3, M["cromo_serr"], x=x, y=y, lados=96, bevel=0.3e-3)
-    cupula("cupula", 18 * U, sup + 5.4e-3, 0.42, M["cromo"], x=x, y=y)
+    # a chave cromada não entra no corpo: é renderizada à parte (chave_cromada) com câmera de 3/4
+
+
+def chave_cromada():
+    """Interruptor de pé de verdade, na origem: arruela, porca sextavada, bucha rosqueada, anel de trava, pino e
+    cúpula cromados (~12 mm de altura)."""
+    M = materiais("#888888")
+    cilindro("arruela", 30 * U, 0, 0.6e-3, M["cromo"], bevel=0.2e-3, lados=96)
+    cilindro("porca", 25 * U, 0.6e-3, 3.4e-3, M["cromo"], lados=6, bevel=0.5e-3)
+    cilindro("bucha", 16 * U, 3.4e-3, 8.2e-3, M["rosca"], lados=96, bevel=0.2e-3)
+    cilindro("trava", 19 * U, 8.2e-3, 8.9e-3, M["cromo"], lados=96, bevel=0.25e-3)
+    cilindro("pino", 12 * U, 8.9e-3, 11.0e-3, M["cromo"], lados=96, bevel=0.3e-3)
+    cupula("cupula", 13.5 * U, 11.0e-3, 0.5, M["cromo"])
 
 
 def botao():
@@ -565,6 +640,53 @@ def lente(acesa, cor):
 
 
 # ---------------------------------------------------------------------------------------------------- renders
+def mascara(nome):
+    """Só a serigrafia (e a placa do modelo boss), cada objeto marcado com `serig` numa cor de ID única, sem
+    luz, sem suavização; os demais objetos ficam fora do render. Grava <nome>.png e <nome>.txt (ID -> marca)."""
+    sc = bpy.context.scene
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.cycles.samples = 1
+    sc.cycles.use_denoising = False
+    sc.cycles.use_adaptive_sampling = False
+    sc.cycles.filter_width = 0.01
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+    ids = []
+    for o in list(sc.objects):
+        if o.type in ("LIGHT", "CAMERA"):
+            continue
+        tag = o.get("serig")
+        if not tag:
+            o.hide_render = True
+            continue
+        ids.append(tag)
+        k = len(ids)
+        m = bpy.data.materials.new(f"id{k}")
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            if n.type != "OUTPUT_MATERIAL":
+                nt.nodes.remove(n)
+        em = nt.nodes.new("ShaderNodeEmission")
+        # ID no canal vermelho (k * 8) e verde (k): exato em 8 bits com a vista Standard
+        em.inputs["Color"].default_value = (srgb_lin(k * 8 / 255), srgb_lin(k / 255), 0.0, 1)
+        nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+        o.data.materials.clear()
+        o.data.materials.append(m)
+        o.modifiers.clear() if o.type == "MESH" else None
+    sc.render.image_settings.color_depth = "8"
+    sc.render.resolution_x = int(round(sc.render.resolution_x / SS))
+    sc.render.resolution_y = int(round(sc.render.resolution_y / SS))
+    render(nome)
+    with open(os.path.join(SAIDA, nome + ".txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(f"{k + 1} {t}" for k, t in enumerate(ids)) + "\n")
+
+
+def srgb_lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
 def render(nome):
     bpy.context.scene.render.filepath = os.path.join(SAIDA, nome + ".png")
     bpy.ops.render.render(write_still=True)
@@ -583,7 +705,17 @@ def main():
         chao(0.0)
         pedal(ix, nome, cat, estilo, params, cor)
         camera(W / 2, (H + FRENTE) / 2, W + 2 * PAD, H + 2 * PAD + FRENTE, ALT)
-        render(f"pedal{ix}_{PALETA}")
+        if MASCARA:
+            mascara(f"mascara{ix}_{CHAVE}")
+            continue
+        render(f"pedal{ix}_{PALETA}" + ("_boss" if CHAVE == "boss" else ""))
+    if "chave" in SO:
+        # chave cromada sozinha, câmera própria de 3/4 (40 graus de elevação); centro do quadro = centro da base
+        cena()
+        chao(0.0)
+        chave_cromada()
+        camera(W / 2, H / 2, 110, 110, 0.0, incl=INCL_CHAVE)
+        render("chave_cromada")
     # botão e LED: o objeto fica na origem do mundo, que é o ponto (W/2, H/2) da grade de projeto
     if not SO or "botao" in SO:
         cena()

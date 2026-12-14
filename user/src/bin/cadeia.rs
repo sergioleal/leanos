@@ -3212,8 +3212,15 @@ fn cabo_curvo(g: &mut Gfx, at: &mut Atlas, tam: &str, p: [(f32, f32); 4]) {
         ant = q;
     }
     let passos = ((comp / 1.4) as usize).max(2);
-    for camada in 0..2 {
-        let nm = if camada == 0 { nome.as_str() } else if tam == "x" { "cabox" } else if tam == "g" { "cabog" } else { "cabop" };
+    // camadas: sombra no palco, filete claro (disco um pouco maior: sobra a borda), seção vermelha do cabo
+    let mut fio = Text::<16>::new();
+    let _ = write!(fio, "cabofio{}", tam);
+    for camada in 0..3 {
+        let nm = match camada {
+            0 => nome.as_str(),
+            1 => fio.as_str(),
+            _ => if tam == "x" { "cabox" } else if tam == "g" { "cabog" } else { "cabop" },
+        };
         let (dx, dy) = if camada == 0 { (3, 5) } else { (0, 0) };
         if let Some(im) = at.pega(nm) {
             for k in 0..=passos {
@@ -3322,13 +3329,13 @@ fn monta_pedal(at: &mut Atlas, tam: &str, pi: usize, off: bool, e: f32, quadros:
         }
     }
     let (bx, by) = (sp.ox as f32, sp.oy as f32);
-    // posições dos botões: as mesmas do gerador (até 3 por fileira, 2 fileiras)
+    // posições dos botões: as mesmas do gerador (até 3 por fileira, 2 fileiras; colunas a 70, fileiras 116/188)
     let nk = quadros.len().min(6);
     let fil = [nk.min(3), nk.saturating_sub(3)];
     let mut pos: Vec<(f32, f32)> = Vec::new();
     for (r, &cols) in fil.iter().enumerate() {
         for c in 0..cols {
-            pos.push((240.0 * (c + 1) as f32 / (cols + 1) as f32, if r == 0 { 108.0 } else { 186.0 }));
+            pos.push((120.0 + (c as f32 - (cols - 1) as f32 / 2.0) * 70.0, if r == 0 { 116.0 } else { 188.0 }));
         }
     }
     if let Some(atl) = kb.map(|k| at.im(k)) {
@@ -3346,7 +3353,9 @@ fn monta_pedal(at: &mut Atlas, tam: &str, pi: usize, off: bool, e: f32, quadros:
             compoe(&mut sp, an, 0, 0, an.w, an.h, (bx + kx * e) as i32 - an.ox, (by + ky * e) as i32 - an.oy);
         }
     }
-    let (lx, ly) = ((bx + 120.0 * e) as i32, (by + 250.0 * e) as i32);
+    // modelo da chave: no "boss" (placa pisável embaixo) o LED fica no topo; o pacote traz o marcador "ledtopo"
+    let led_y = if at.ent.iter().any(|x| x.0 == "ledtopo") { 22.0 } else { 244.0 };
+    let (lx, ly) = ((bx + 120.0 * e) as i32, (by + led_y * e) as i32);
     if let Some(l) = kl.map(|k| at.im(k)) {
         compoe(&mut sp, l, 0, 0, l.w, l.h, lx - l.ox, ly - l.oy);
     }
