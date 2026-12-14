@@ -1,3 +1,4 @@
+# OBSOLETO (2026-12-14): o rig nao tem mais draw/tela, save_presets nem grava_s (decisao do usuario); `tela=` e `grava_s=` sao aceitos e IGNORADOS. Dado da colheita #0268: docs/MEMORIA_RIG.md secoes 9 e 10.
 # Plano draw_ab_ba (2o boot, ordem invertida) (H-draw, docs/MEMORIA_RIG.md; NAO montado, so o usuario aprova e a gestora monta). Vira /testes/lista.txt: < 1024 B.
 # 48 kHz (boot), passa-direto, mesma abertura do fluxo: tela=0 x tela=1 x gravacao de presets a cada 5 s; 4 reps por condicao, 60 s por rodada.
 # Bloco 6 (125 us) e bloco 64 (1,33 ms): 16 rodadas x ~75 s = ~20 min cada; limite 5400 s por linha (>= 4x). Ordem das condicoes

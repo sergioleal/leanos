@@ -1,3 +1,4 @@
+# OBSOLETO (2026-12-14): o rig nao tem mais draw/tela, save_presets nem grava_s (decisao do usuario); `tela=` e `grava_s=` sao aceitos e IGNORADOS. Dado da colheita #0268: docs/MEMORIA_RIG.md secoes 9 e 10.
 # draw_ab (pedido do usuario via gestora, 2026-12-13): o `draw()` do rig no mesmo laco do `pump()` (e o `save_presets`, que grava no
 # cartao) piora o pior bloco, P99, P99,9, perdas e underruns? H-draw (docs/MEMORIA_RIG.md). A/B com a MESMA cadeia (passa-direto), mesmo
 # bloco e taxa (48 kHz do boot), no MESMO boot e na mesma abertura do fluxo: c0 tela=0 | c1 tela=1 (draw a cada 500 ms, como o app) |

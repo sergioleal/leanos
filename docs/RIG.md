@@ -1,5 +1,7 @@
 # `rig`: o player de boards do LeanOS e o pacote do PluginBoard (modo LOPS) (contrato v0)
 
+> **Atualização 2026-12-14 (decisão do usuário):** o `rig` só abre o `rig.txt` UMA vez e roda IO → cadeia → IO. Foram **removidos**: leitura de MIDI e o mapa `midi` (as linhas `midi` do `rig.txt` continuam aceitas pelo `rigpkg` e são **ignoradas**, com um aviso no início), tela/`draw` dentro do laço (`tela=`), presets (`presets.txt`, `grava_s=`), troca de board ao vivo (teclas 1/2/3, `p/n/m`, fade) e os ganhos de entrada/volume por MIDI. As seções 7.1/7.2 e os trechos de MIDI/tela abaixo descrevem o comportamento ANTERIOR. Veja `docs/MEMORIA_RIG.md`, seção 10.
+
 O `rig` é o player do PluginBoard (antigo VSTBoard, `C:\tmp\apps\vstboard`) no LeanOS. A edição é no PluginBoard
 (Windows, **modo LOPS** (antigo "modo LeanOS"; a configuração do PluginBoard aceita `modo = "leanos"` como alias)); ele gera um **pacote**; o `rig` toca o pacote no Pi 500. Este documento é o contrato
 entre os dois lados. Veja `docs/PLUGINS.md` §7 (plano) e `docs/LOPS.md` (formato dos plugins).

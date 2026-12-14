@@ -1,3 +1,4 @@
+# OBSOLETO (2026-12-14): o rig nao tem mais draw/tela, save_presets nem grava_s (decisao do usuario); `tela=` e `grava_s=` sao aceitos e IGNORADOS. Dado da colheita #0268: docs/MEMORIA_RIG.md secoes 9 e 10.
 # Mede no QEMU (raspi4b) o crescimento do heap do rig (alocador bump) sem MIDI e por evento MIDI (docs/MEMORIA_RIG.md).
 # Usa `rig memmidi`; nao grava no cartao nem toca em out\sdroot: usa out\qemu-memmidi\. Nao precisa de modelo nem IR.
 # ATENCAO: no QEMU os tempos NAO representam o Pi 500 (so servem para comparar antes x depois).

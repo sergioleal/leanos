@@ -277,3 +277,90 @@ Hipóteses (nenhuma testada; o núcleo e o escalonador estão fora do meu escopo
   imprime o resultado, e não durante a trava.
 
 O plano `draw_ab` fica **OBSOLETO** pela decisão do usuário de remover `draw`/`save_presets` do rig (seção 10); o dado acima fica como registro.
+
+## 10. Rig mínimo: remoção de MIDI, tela, presets e troca de board (decisão do usuário, 2026-12-14)
+
+Decisão (via gestora): "remova isso do rig, nada de atualização. Apenas abrir o rig.txt e rodar. Remova o MIDI e qualquer coisa que possa
+impactar a thread de áudio." **Interpretação adotada (confirmar):** nenhum ajuste de parâmetro ao vivo e nenhuma escrita em disco durante o
+áudio; o rig lê o `rig.txt` UMA vez no início e roda IO → cadeia LOPS → IO.
+
+### 10.1 Inventário do laço do rig (o que fazia por volta/bloco) e classificação
+
+Custo: **medido no Pi** (colheita #0268) ou **QEMU** (indicativo; o QEMU emula cartão e serial por software) ou **estimado** (leitura do código, sem medida).
+
+| o quê | onde (antes) | custo | usado por | classificação | situação |
+|---|---|---|---|---|---|
+| captura → fila de entrada (`pump`, leitura da captura) | `pump` | essencial (0,56 µs/bloco 64 no total da cadeia passa-direto, Pi) | tudo | MANTER | mantido |
+| cadeia (`process_block`, boards, `Rt`) e escrita da saída | `process_block`, `pump` | o custo da cadeia | tudo | MANTER | mantido |
+| contadores do `vivo` (`hist`, `viol`, acúmulo, degraus, `tot_*`, `clip`, `pre_peak`, perdas) | `process_block`, `pump` | ≈ 1–2 ticks por bloco, sem I/O nem alocação (estimado) | `vivo`, `malha varre`, autoconf, planos | MANTER | mantido |
+| `midi_poll` (syscall `midi_read` a cada volta de ~0,5 ms) | `on_tick` | 1 syscall por volta (estimado; só rodava com mapa `midi` no pacote) | só pacotes com linhas `midi` | REMOVER | removido |
+| mapa MIDI, `midi_events`, `fire`, `apply_param*`, `cc_on`, `mbuf`, `last_midi` | `Rig` | 0 B/evento após o commit 9ceeb04; 0,2–2,7 µs/evento (QEMU) | `rig memmidi` | REMOVER | removido |
+| `in_gain` e `master` (ganhos por MIDI `volume`/`in_gain`) | `pump` | 2 passadas multiplicando o bloco (estimado); a 0 dB multiplicam por 1,0 (saída idêntica) | só MIDI | REMOVER | removidos (saída bit a bit igual a 0 dB) |
+| `draw()` / `TELA` | `on_tick` | 4,4 ms médio, 8 ms pior no QEMU; no Pi o desenho não mudou P99,9 nem máximo (c1 x c0, N=5) | só o app interativo; `tela=1` em `rig_folgas` | REMOVER | removido; `tela=` aceito e ignorado |
+| `save_presets`, `presets`, `presets_dirty_ms`, `load_presets` | `draw`, `on_tick`, `main` | **90–128 ms por chamada no Pi** (13 chamadas por rodada, N=5 rodadas, todas com perdas) | só MIDI + app | REMOVER | removido |
+| `grava_s=` | `on_tick`/`vivo` | só instrumento do draw_ab | draw_ab | REMOVER | aceito e ignorado |
+| troca de board: `step`, `goto`, fade (`prev`, `fade_left`, `o_old`), teclas 1/2/3, `p/n/m` | `on_press`, `on_char`, MIDI | pior bloco 80–138 µs (QEMU) na troca | só interativo | REMOVER | removido (toca o primeiro board pronto) |
+| `mute` | `Rig` | 1 teste por bloco | `fonte=teste` (saída muda), `malha` | MANTER (campo) | mantido; sem tecla/MIDI que o altere |
+| `check_presets` no `selftest` | `selftest_package` | só leitura | `rig selftest` | REMOVER | vira `INFO presets_<tag>: removido…` |
+| `TextoFixo`, `Adiant` (texto da tela) | auxiliares | — | tela | REMOVER | removidos |
+| `peak_in`/`peak_out`, `work`/`worst`/`blocks` (janela de 1 s da tela) | `pump`, `process_block` | 3 comparações por amostra (estimado) | só a tela | REMOVER | removidos |
+| vigia do `vivo` (thread, `WD_*`) | `vivo` | thread fora do laço | `vivo`, autoconf | MANTER | mantido |
+| framework `app::run` (teclado/D6 entre voltas, `q`/Menu para sair) | `ulib::app` | polling por volta; não alterado | app interativo | DECIDIR | mantido |
+| `println!` no laço | — | nenhum restante no laço; só `on_start` (1x) | — | MANTER (nada) | ok |
+
+### 10.2 O que foi mudado (`user/src/bin/rig.rs`; rigpkg, kernel, escalonador, afinidade, driver e reamostrador intactos)
+
+- Removidos os campos e métodos listados acima; `on_tick` virou "gira o `pump` por ~0,5 ms"; `process_block` sem fade nem janela de save.
+- As linhas `midi` do `rig.txt` continuam sendo lidas pelo `rigpkg` (gramática inalterada) e **ignoradas**; um aviso sai UMA vez
+  (`rig: N linha(s) midi do rig.txt ignoradas…` no app e no `vivo` como `INFO midi_ignorado`).
+- `tela=` e `grava_s=` na linha de comando são aceitos e ignorados (planos antigos ainda os passam); a linha `INFO laco_voltas_longas` do `vivo`
+  mantém o formato e diz `tela no laco: nao (a tela foi removida do rig; tela= e ignorado)`.
+- `rig memmidi` deu lugar a `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]` (heap por bloco e por volta, custo por bloco, maior volta).
+- **Mudou o fim de linha de `rig.rs`**: o commit 907925f (meu) tinha gravado o arquivo inteiro em LF, enquanto a base e a branch do Lab usam CRLF;
+  isso faria o merge dar conflito no arquivo inteiro. Nesta branch o arquivo voltou a CRLF (diff líquido vs. a base do Lab: pequeno).
+
+### 10.3 Prova no QEMU, antes × depois (QEMU raspi4b, bloco 64 a 48 kHz = 1 333 µs, pacote de 2 boards com 6 linhas `midi`, laço de 10 s, N = blocos na linha; **indicativo: o QEMU não representa o Pi**)
+
+| medida | antes (`8b97421`, `rig memmidi`) | depois (`rig memlaco`) |
+|---|---|---|
+| heap do rig depois de montar o pacote | 4 748 125 B (4 636 KiB) | 4 709 188 B (4 598 KiB) |
+| laço parado 10 s: heap por bloco / por minuto | +0 B / 0 B (N = 7 492 blocos) | +0 B / 0 B (N = 7 500 blocos, 19 285 voltas) |
+| pior bloco | 727 µs (inclui a 1ª volta) | 658,9 µs (P99 61,3 µs; P99,9 233,5 µs; N = 7 500; violações de prazo 0) |
+| maior volta do laço / voltas > 700 µs | não medido antes | 2 290 µs / 346 de 19 285 (ruído do QEMU; não comparável: faltou o "antes" desta métrica) |
+| `draw` por chamada (serial do QEMU) | 4 876 µs médio, 7 816 µs pior (N = 20) | removido |
+| `save_presets` por chamada (QEMU) | 4 066 µs médio, 6 349 µs pior (N = 10); **90–128 ms no Pi** | removido |
+| troca de board: pior bloco | 186,7 µs (N = 40 trocas) | removido |
+| evento MIDI (CC de parâmetro) | 2 747 ns, +0 B | removido (`midi_poll` não é chamado) |
+| pacote com 6 linhas `midi` | carrega e age | carrega, aviso `rig: 6 linha(s) midi do rig.txt ignoradas…` uma vez; `rig sim` mede os 2 boards normalmente |
+| `rig vivo … tela=1 grava_s=1` | desenha e grava | tokens aceitos e ignorados (no QEMU o vivo só responde "sem aparelho") |
+
+O que o QEMU **não** prova: o efeito no Pi (perdas, P99,9, travas), nem a comparação de voltas longas antes × depois. Isso só a colheita do Pi decide.
+
+### 10.4 O que isso quebra ou muda para o usuário
+
+| item | efeito |
+|---|---|
+| app `rig` interativo | não troca mais de board (teclas 1/2/3, `p/n/m`, D6), não tem mudo nem tela de status; abre, toca o primeiro board pronto e `q`/Menu volta (framework) |
+| linhas `midi` do `rig.txt` e presets | linhas aceitas e ignoradas (aviso 1x); `presets.txt` não é mais lido nem gravado (arquivos existentes ficam sem uso) |
+| editor `cadeia` | `user/src/bin/cadeia.rs` só tem o texto-modelo com exemplos de `midi ...` (linhas 41–49); não há "MIDI learn" no código atual. O modelo continua gerando linhas que o rig ignora: **decidir** se o modelo deve parar de oferecer `midi` |
+| sessões antigas (`rig_folgas`, `decomp_rt`, `rig_p*` com `tela=`) | `tela=` ignorado: o experimento "tela=1" de `rig_folgas` (reproduz #0…) agora roda igual ao base (o dado já medido fica) |
+| `draw_ab`, `qemu-memmidi-test`, `qemu-draw-ab-test` | **OBSOLETOS** (cabeçalho nos arquivos; não apagados). Substituto: `scripts/qemu-memlaco-test.ps1` |
+| docs | `docs/RIG.md` ganhou o aviso no topo (seções 7.1/7.2, MIDI e tela descrevem o comportamento anterior); `docs/MEMORIA_RIG.md` seções 1–8 são histórico |
+| selftest | `presets_<tag>` vira `INFO … removido`; sem exigir `/testes/rig/presets.txt` |
+| Lab / AutoCfg | `autoconf.rs` não usa MIDI, tela nem presets (grep); as linhas de resultado que ele lê (`vivo_*`, `acumulo_*`, `INFO vivo_threads`) permanecem |
+
+### 10.5 Coordenação com o Lab (`claude/acfg2`, commit `720d929`)
+
+O Lab acrescentou 5 linhas em `varre_lead` (`INFO vivo_threads`), região que esta mudança não toca; os demais trechos que eu removi ficam em
+`Rig`, `on_tick`, `pump`, `vivo` (aquecimento/tela/presets) e `main`. `git merge-tree HEAD claude/acfg2` **sem conflito** com `rig.rs` em CRLF (com o
+arquivo em LF dava conflito no arquivo inteiro: ver 10.2).
+
+### 10.6 Decisões que ainda são do usuário
+
+1. **Confirmar a interpretação** de "nada de atualização" (sem ajuste de parâmetro ao vivo, sem escrita em disco no áudio, `rig.txt` lido uma vez).
+2. **Encerrar o rig:** hoje `q`/Menu pelo framework `app::run`, que ainda consulta teclado/D6 a cada volta (≈ 0,5 ms). Opções: (a) manter; (b) ler o teclado
+   fora da thread de áudio (outra thread: afinidade, decisão de escalonador); (c) só ao final por tempo/arquivo-sinal.
+3. **Tela de status:** nenhuma (hoje) ou uma tela mínima fora do laço (ex.: no `on_start` e na saída).
+4. **Trava do `vivo_travou` (seção 9.1, HT1/HT2):** é afinidade/escalonador (fora deste escopo); decidir quem investiga (teste: registrar `ulib::cpu()` por rodada).
+5. **Modelo do `cadeia`** (texto com `midi ...`): parar de oferecer?
+6. **Plugins/`Rt::Plug` e campos mortos** (`names`, `dir`, `problems`, avisos do compilador): limpar numa rodada separada (não mexi para não ampliar o conflito com o Lab).

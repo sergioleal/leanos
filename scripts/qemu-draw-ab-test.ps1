@@ -1,3 +1,4 @@
+# OBSOLETO (2026-12-14): o rig nao tem mais draw/tela, save_presets nem grava_s (decisao do usuario); `tela=` e `grava_s=` sao aceitos e IGNORADOS. Dado da colheita #0268: docs/MEMORIA_RIG.md secoes 9 e 10.
 # Prova no QEMU (raspi4b) a sessao de teste `draw_ab` (sdcard\files\testes\draw_ab): roda o /testes.sh de verdade com o plano `draw_ab 6 ab curto`
 # (e `draw_ab 64 ba curto`) e confere o ENCANAMENTO: a sessao roda de ponta a ponta, a ordem das condicoes alterna por repeticao e o resultado
 # tem o formato certo. O QEMU nao tem aparelho de audio: o `rig vivo` so informa isso; os numeros vem do A/B simulado `rig memmidi ab`
