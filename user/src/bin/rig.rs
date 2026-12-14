@@ -21,6 +21,7 @@
 
 extern crate alloc;
 
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
@@ -1116,6 +1117,11 @@ struct Rig {
     /// Duracao (ticks) das 8 primeiras `audio_write` do rig (a 1a pode alocar o buffer do PCM, ~150 KiB, DENTRO do spinlock: K1 do plano de bloqueios).
     w_prim: [u64; 8],
     w_np: usize,
+    /// Instrumentacao completa (nivel 2), inicio da volta atual, ultimo `n % 6` lido da captura e custo do ultimo bloco (ticks).
+    fase: Box<Fase>,
+    t_volta: u64,
+    rd_mod_ult: usize,
+    ultimo_dt: u64,
     /// das `viol`, as de chamadas com menos de N quadros; e as chamadas acima da janela do microquadro (max(n, N) / taxa)
     viol_curta: u64,
     viol_mf: u64,
@@ -1187,12 +1193,141 @@ impl Rig {
             hist_w: Hist::new(),
             w_prim: [0; 8],
             w_np: 0,
+            fase: Box::new(Fase::new()),
+            t_volta: 0,
+            rd_mod_ult: 0,
+            ultimo_dt: 0,
             viol_curta: 0,
             viol_mf: 0,
             pre_peak: 0.0,
             clip: 0,
             out_samples: 0,
         }
+    }
+
+    /// Nivel 2: fase dos picos do custo do bloco e excesso da escrita (so contadores em vetores fixos; nada de alocacao).
+    fn fase_bloco(&mut self, t3: u64, dt: u64, dw: Option<u64>) {
+        let f = self.f.max(1);
+        let (t10, tvl) = ((f / 100).max(1), (f / 2000).max(1));
+        let ph10 = (t3 % t10 * 16 / t10) as usize;
+        let vl = (t3.wrapping_sub(self.t_volta) * 8 / tvl).min(7) as usize;
+        let b = self.tot_blocks;
+        let rd6 = self.rd_mod_ult;
+        let fa = &mut *self.fase;
+        if fa.ew == 0 {
+            fa.ew = dt.max(1) * 64;
+        }
+        let lim = (fa.ew / 64 * 4).max(f * 5 / 1_000_000);
+        fa.ew = fa.ew - fa.ew / 64 + dt;
+        fa.n_blk += 1;
+        fa.blk_ph10[ph10] += 1;
+        fa.blk_vl[vl] += 1;
+        if dt > lim {
+            fa.n_pico += 1;
+            fa.pico_ph10[ph10] += 1;
+            fa.pico_vl[vl] += 1;
+            fa.pico_rd6[rd6] += 1;
+            for (i, k) in KS.iter().enumerate() {
+                fa.pico_mod[i][(b % *k as u64) as usize] += 1;
+            }
+            if fa.last_pico != 0 {
+                let d = b.saturating_sub(fa.last_pico).max(1);
+                fa.pico_int[(63 - d.leading_zeros() as usize).min(15)] += 1;
+            }
+            fa.last_pico = b;
+        }
+        // escrita: excesso sobre o menor valor visto (o piso = chamada + copia sem espera); sem aparelho de audio (QEMU) nao ha escrita
+        let Some(dw) = dw else { return };
+        if fa.n_blk > 8 && (fa.w_floor == 0 || dw < fa.w_floor) {
+            fa.w_floor = dw;
+        }
+        if fa.n_blk > 8 {
+            let ex = dw.saturating_sub(fa.w_floor);
+            fa.hist_wx.add(ex, f);
+            for (i, us) in [2u64, 5, 20, 100].iter().enumerate() {
+                if ex * 1_000_000 > us * f {
+                    fa.wex[i] += 1;
+                }
+            }
+            if ex * 200_000 > f {
+                fa.w_ph10[ph10] += 1;
+            }
+        }
+    }
+
+    /// Linhas do nivel de instrumentacao (exigencias 1 a 4 do plano de bloqueios), para o `vivo` e o `memlaco`: (nome, texto). `secs` = duracao do laco.
+    fn instr_linhas(&self, secs: u64, cal_ns: f64) -> Vec<(&'static str, String)> {
+        let f = tick_freq().max(1);
+        let ins = instr();
+        let mut v: Vec<(&'static str, String)> = Vec::new();
+        let leituras = 2 * self.hist_r.n * (ins >= 1) as u64 + self.tot_blocks * [0u64, 7, 9][ins.min(2)];
+        let est_us = leituras as f64 * cal_ns / 1000.0;
+        v.push((
+            "vivo_instr",
+            format!(
+                "{} | nivel {ins} ({}); leitura do contador {cal_ns:.1} ns (N=100000); ~{leituras} leituras na rodada = ~{est_us:.0} us = {:.3}% do tempo do laco de {secs} s; por bloco ~{:.2} us",
+                hms(ulib::uptime_ms()),
+                ["minima: so soma/pior/violacoes", "padrao: histogramas do bloco e das 2 syscalls", "completa: padrao + fase dos picos, excesso da escrita"][ins.min(2)],
+                100.0 * est_us / (secs.max(1) as f64 * 1e6),
+                est_us / self.tot_blocks.max(1) as f64
+            ),
+        ));
+        if ins < 1 {
+            return v;
+        }
+        // (2) efetivo x decorrido: so o relogio de parede esta disponivel ao usuario (o kernel nao exporta tempo de CPU por thread), entao o "efetivo" e ESTIMADO
+        // pelo valor tipico (mediana) de cada operacao; o que passa disso e tempo decorrido sem trabalho proporcional (interrupcao, preempcao, espera).
+        let acima = |h: &Hist| -> String {
+            if h.n == 0 {
+                return String::from("sem amostras");
+            }
+            let med = h.pct(0.5);
+            let (mut ex, mut na) = (0f64, 0u64);
+            for (q, c) in h.bins.iter().enumerate() {
+                let us = q as f64 / 4.0;
+                if *c > 0 && us > med {
+                    ex += (us - med) * *c as f64;
+                    na += *c as u64;
+                }
+            }
+            let dec = h.sum as f64 * 1e6 / f as f64;
+            format!("N={} mediana {med:.2} us; decorrido {dec:.0} us, efetivo estimado (N x mediana) {:.0} us, acima da mediana {ex:.0} us ({:.2}% do decorrido) em {na} chamadas ({:.2}%)", h.n, h.n as f64 * med, 100.0 * ex / dec.max(1.0), 100.0 * na as f64 / h.n as f64)
+        };
+        let entregues = self.tot_blocks.saturating_sub(self.lost_out as u64);
+        v.push((
+            "vivo_efetivo_decorrido",
+            format!(
+                "bloco (processar): {}; leitura da captura: {}; escrita da saida: {}; blocos processados {} x entregues por inteiro {} (escritas parciais {}), quadros perdidos entrada {}; so relogio de parede (sem tempo de CPU por thread no kernel): o efetivo e estimado pela mediana",
+                acima(&self.hist), acima(&self.hist_r), acima(&self.hist_w), self.tot_blocks, entregues, self.lost_out, self.lost_in
+            ),
+        ));
+        if ins < 2 {
+            return v;
+        }
+        let fa = &*self.fase;
+        let pct = |n: u64, d: u64| 100.0 * n as f64 / d.max(1) as f64;
+        // (3) fase dos picos
+        let mut modt = String::new();
+        for (i, k) in KS.iter().enumerate() {
+            let (mx, arg) = fa.pico_mod[i][..*k].iter().enumerate().fold((0u32, 0usize), |a, (j, c)| if *c > a.0 { (*c, j) } else { a });
+            modt.push_str(&format!("{}K={k}: bin {arg} com {:.1}% (uniforme {:.1}%)", if modt.is_empty() { "" } else { "; " }, pct(mx as u64, fa.n_pico), 100.0 / *k as f64));
+        }
+        v.push((
+            "vivo_picos",
+            format!(
+                "pico = bloco com custo > 4x a media movel (minimo 5 us): {} de {} blocos ({:.3}%); faixa no tick de 10 ms do escalonador (16 faixas, picos|todos): [{}] | [{}]; faixa na volta de 0,5 ms (8, picos|todos): [{}] | [{}]; quadros mod 6 da ultima leitura (picos): [{}]; ciclo em blocos: {modt}; intervalo entre picos em blocos (potencias de 2, 1,2,4,...): [{}]",
+                fa.n_pico, fa.n_blk, pct(fa.n_pico, fa.n_blk), faixas(&fa.pico_ph10, true), faixas(&fa.blk_ph10, false), faixas(&fa.pico_vl, true), faixas(&fa.blk_vl, false), faixas(&fa.pico_rd6, true), faixas(&fa.pico_int, true)
+            ),
+        ));
+        // (1) espera x copia: so o excesso sobre o piso da `audio_write` e visivel ao usuario
+        v.push((
+            "vivo_escrita_espera",
+            format!(
+                "piso da audio_write {:.2} us (menor visto: chamada + copia, sem espera); excesso sobre o piso: {}; escritas com excesso > 2/5/20/100 us: {}/{}/{}/{} de {}; faixa do tick de 10 ms das com excesso > 5 us: [{}]; leituras da captura acima de 10 us: {} (soma {:.0} us), faixa do tick: [{}]; NAO separa espera pelo lock de tempo dentro da regiao critica (uma syscall so): so o contraste piso x excesso",
+                fa.w_floor as f64 * 1e6 / f as f64, fa.hist_wx.texto(f), fa.wex[0], fa.wex[1], fa.wex[2], fa.wex[3], fa.hist_wx.n, faixas(&fa.w_ph10, true), fa.hic_n, fa.hic_sum as f64 * 1e6 / f as f64, faixas(&fa.hic_ph10, true)
+            ),
+        ));
+        v
     }
 
     /// Compatibilidade com o rigpkg: as linhas `midi` do rig.txt sao aceitas e IGNORADAS (o rig nao le MIDI nem troca de board). O aviso sai UMA vez, no inicio.
@@ -1221,7 +1356,10 @@ impl Rig {
         self.tot_work += dt;
         self.tot_worst = self.tot_worst.max(dt);
         self.tot_blocks += 1;
-        self.hist.add(dt, self.f);
+        self.ultimo_dt = dt;
+        if instr() >= 1 {
+            self.hist.add(dt, self.f);
+        }
         if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
             self.viol += 1;
             if n < blk() {
@@ -1271,6 +1409,7 @@ impl App for Rig {
     /// teclado, tela). Dormir aqui custaria um tick de 10 ms de latencia.
     fn on_tick(&mut self) -> bool {
         let t0 = ticks();
+        self.t_volta = t0;
         let spin = self.f / 2000;
         loop {
             if !self.pump() {
@@ -1338,11 +1477,23 @@ impl Rig {
         WD_WHERE.store(10, Ordering::Relaxed);
         let use_right = self.pkg.input == 2;
         loop {
-            let tr = ticks();
+            let ins = instr();
+            let tr = if ins >= 1 { ticks() } else { 0 };
             let lido_r = ulib::capture::read(&mut self.rd);
-            self.hist_r.add(ticks().wrapping_sub(tr), self.f);
+            if ins >= 1 {
+                let dr = ticks().wrapping_sub(tr);
+                self.hist_r.add(dr, self.f);
+                if ins >= 2 && dr * 100_000 > self.f {
+                    // leitura acima de 10 us: a thread ficou fora da CPU (preempcao/IRQ) ou a syscall foi retardada
+                    let fa = &mut *self.fase;
+                    fa.hic_n += 1;
+                    fa.hic_sum += dr;
+                    fa.hic_ph10[(tr % (self.f / 100).max(1) * 16 / (self.f / 100).max(1)) as usize] += 1;
+                }
+            }
             match lido_r {
                 Some(n) if n > 0 => {
+                    self.rd_mod_ult = n % 6;
                     RD_MOD[n % 6].fetch_add(1, Ordering::Relaxed);
                     RD_N.fetch_add(n as u64, Ordering::Relaxed);
                     RD_HIST[n.min(63)].fetch_add(1, Ordering::Relaxed);
@@ -1518,14 +1669,19 @@ impl Rig {
                 }
             }
             // Sem interface de audio nao ha para onde escrever: so mostra o custo e os medidores.
+            let mut dw_ult: Option<u64> = None;
             if self.has_input {
+                let ins = instr();
                 let (t7, w0) = (ticks(), self.ig.escritos);
                 let aceitos = ulib::audio_write(&self.wr[..2 * n]);
-                let dw = ticks().wrapping_sub(t7);
-                self.hist_w.add(dw, self.f);
-                if self.w_np < 8 {
-                    self.w_prim[self.w_np] = dw;
-                    self.w_np += 1;
+                if ins >= 1 {
+                    let dw = ticks().wrapping_sub(t7);
+                    self.hist_w.add(dw, self.f);
+                    if self.w_np < 8 {
+                        self.w_prim[self.w_np] = dw;
+                        self.w_np += 1;
+                    }
+                    dw_ult = Some(dw);
                 }
                 if self.tb_on && self.tb.len() < self.tb.capacity() {
                     self.tb.push([t3, t4, t5, t6, t7, p0 << 16 | n as u64, w0]);
@@ -1534,6 +1690,9 @@ impl Rig {
                 if aceitos < n {
                     self.lost_out += 1;
                 }
+            }
+            if instr() >= 2 {
+                self.fase_bloco(t3, self.ultimo_dt, dw_ult);
             }
             if self.open_us != 0 {
                 if self.click_log.len() < 4096 {
@@ -2816,6 +2975,64 @@ static WD_CPU_PRE: AtomicUsize = AtomicUsize::new(255);
 static WD_CPU_POS: AtomicUsize = AtomicUsize::new(255);
 static WD_CPU_N: AtomicUsize = AtomicUsize::new(0);
 static WD_CPU_S: [core::sync::atomic::AtomicU8; 130] = [const { core::sync::atomic::AtomicU8::new(0) }; 130];
+
+/// Nivel da instrumentacao do laco (plano de bloqueios, exigencia 4: medir a interferencia da PROPRIA instrumentacao): 0 = minima (so os contadores
+/// baratos do bloco: soma, pior, violacoes; nenhum cronometro em volta de `capture::read` nem de `audio_write`); 1 = a de sempre (histogramas do custo do
+/// bloco e das 2 syscalls); 2 = completa (1 + fase dos picos, excesso da escrita, tempo acima da mediana). `instr=` em `rig vivo`/`rig memlaco`.
+static INSTR: AtomicUsize = AtomicUsize::new(1);
+
+fn instr() -> usize {
+    INSTR.load(Ordering::Relaxed)
+}
+
+/// Modulos (em blocos) usados para ver se os picos do custo se repetem num ciclo (microquadros, particoes da IR, rebase do NAM).
+const KS: [usize; 7] = [3, 6, 8, 16, 32, 64, 128];
+
+/// Estado da instrumentacao completa (nivel 2): tudo em vetores de tamanho fixo, alocado uma vez no `Rig::new` (zero alocacao no laco).
+struct Fase {
+    ew: u64,           // media movel do custo do bloco (x64)
+    n_blk: u64,
+    n_pico: u64,
+    blk_ph10: [u32; 16], // todos os blocos: posicao do inicio dentro do tick de 10 ms do escalonador (16 faixas)
+    pico_ph10: [u32; 16],
+    blk_vl: [u32; 8], // posicao dentro da volta do laco (0,5 ms, 8 faixas)
+    pico_vl: [u32; 8],
+    pico_rd6: [u32; 6], // quadros mod 6 da ultima leitura da captura (posicao no pacote de microquadro de 6 quadros)
+    pico_mod: [[u32; 128]; 7],
+    pico_int: [u32; 16], // intervalo entre picos, em blocos, por potencia de 2
+    last_pico: u64,
+    w_floor: u64, // menor audio_write visto (ticks), depois das 8 primeiras
+    hist_wx: Hist, // excesso de cada audio_write sobre o piso
+    wex: [u32; 4], // escritas com excesso > 2, 5, 20, 100 us
+    w_ph10: [u32; 16], // faixa do tick de 10 ms das escritas com excesso > 5 us
+    hic_n: u64,        // leituras da captura acima de 10 us (a thread ficou fora da CPU ou a syscall foi interrompida)
+    hic_sum: u64,
+    hic_ph10: [u32; 16],
+}
+
+impl Fase {
+    fn new() -> Self {
+        Fase { ew: 0, n_blk: 0, n_pico: 0, blk_ph10: [0; 16], pico_ph10: [0; 16], blk_vl: [0; 8], pico_vl: [0; 8], pico_rd6: [0; 6], pico_mod: [[0; 128]; 7], pico_int: [0; 16],
+               last_pico: 0, w_floor: 0, hist_wx: Hist::new(), wex: [0; 4], w_ph10: [0; 16], hic_n: 0, hic_sum: 0, hic_ph10: [0; 16] }
+    }
+}
+
+/// Custo de uma leitura do contador (ns), medido pelo proprio rig (100 000 pares de leituras): a instrumentacao e feita de leituras do contador.
+fn calibra_ticks() -> f64 {
+    let f = tick_freq().max(1);
+    let t0 = ticks();
+    let mut acc = 0u64;
+    for _ in 0..100_000 {
+        acc = acc.wrapping_add(ticks());
+    }
+    let dt = ticks().wrapping_sub(t0);
+    core::hint::black_box(acc);
+    dt as f64 * 1e9 / f as f64 / 100_000.0
+}
+
+fn faixas(v: &[u32], pico: bool) -> String {
+    v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ") + if pico { "" } else { "" }
+}
 
 /// uptime em `hh:mm:ss` (para os logs dos testes: ver ha quanto tempo algo esta parado).
 fn hms(ms: u64) -> String {
@@ -4806,6 +5023,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         res.info("midi_ignorado", &t);
     }
     let ctrl = extra.iter().find_map(|a| a.strip_prefix("ctrl=")).unwrap_or("off").to_string();
+    // `instr=0|1|2`: nivel da instrumentacao do laco (padrao 1 = a de sempre); ver `INSTR`
+    INSTR.store(extra.iter().find_map(|a| a.strip_prefix("instr=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).min(2), Ordering::Relaxed);
+    let cal_ns = calibra_ticks();
     WD_CPU_N.store(0, Ordering::Relaxed);
     WD_CPU_PRE.store(ulib::cpu() as usize, Ordering::Relaxed);
     let t_on_start = ulib::uptime_ms();
@@ -4943,6 +5163,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let (lost_in, lost_out, blocks, work, worst) = (rig.lost_in, rig.lost_out, rig.tot_blocks, rig.tot_work, rig.tot_worst);
     let pre_peak = rig.pre_peak;
     let (clip, out_samples) = (rig.clip, rig.out_samples);
+    let linhas_instr = rig.instr_linhas(secs, cal_ns); // antes de os histogramas serem retirados do rig
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
     let (hist_r, hist_w) = (core::mem::replace(&mut rig.hist_r, Hist::new()), core::mem::replace(&mut rig.hist_w, Hist::new()));
     let click_log = core::mem::take(&mut rig.click_log);
@@ -5063,6 +5284,9 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
     res.info("vivo_syscalls_dist", &format!("syscalls do caminho do audio: leitura da captura (por chamada): {}; escrita da saida `audio_write` (por bloco, inclui o spinlock do PCM): {}", hist_r.texto(f as u64), hist_w.texto(f as u64)));
+    for (n, t) in &linhas_instr {
+        res.info(n, t);
+    }
     if let Some(t) = fj_texto() {
         res.info("vivo_threads", &t);
     }
@@ -6870,6 +7094,9 @@ fn memlaco(dir: &str, extra: &[String]) {
             rig.hist_r = Hist::new();
             rig.viol = 0;
             let ctrl = extra.iter().find_map(|a| a.strip_prefix("ctrl=")).unwrap_or("off").to_string();
+            INSTR.store(extra.iter().find_map(|a| a.strip_prefix("instr=")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).min(2), Ordering::Relaxed);
+            let cal_ns = calibra_ticks();
+            rig.hist = Hist::new(); // o historico de blocos do aquecimento nao conta
             WD_CPU_N.store(0, Ordering::Relaxed);
             let (ctrl_th, mut deck_laco) = ctrl_inicia(&ctrl);
             let (h0, t0) = (heap_usado(), ulib::uptime_ms());
@@ -6887,6 +7114,9 @@ fn memlaco(dir: &str, extra: &[String]) {
             // o heap do laco e medido ANTES de formatar texto (as linhas MEM abaixo alocam no bump e nao sao do laco)
             let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks, ulib::uptime_ms() - t0);
             ctrl_encerra(ctrl_th, deck_laco.take());
+            for (n, t) in rig.instr_linhas(seg, cal_ns) {
+                mlog!("MEM {n}: {t}");
+            }
             mlog!("MEM ctrl: {} | ctrl={ctrl}: {}", hms(ulib::uptime_ms()), ctrl_txt(&ctrl, ctrl_th, laco_ctrl));
             mlog!("MEM nucleo_por_s: {}", cpu_por_s_txt());
             mlog!("MEM laco: {voltas} voltas e {db} blocos em {dt} ms (aquecimento {aquece_us} us): heap +{dh} bytes ({} bytes por bloco; {} bytes por volta; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 / voltas.max(1), dh as u64 * 60_000 / dt.max(1));

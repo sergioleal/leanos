@@ -17,14 +17,16 @@ def w(path, text):
 APPS = "# apps de que os testes precisam (sem tecla no Menu)\nrig\n"
 
 R_SH = '''# /testes/bloqueio/r.sh: UMA rodada do plano de bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md).
-# Uso: source /testes/bloqueio/r.sh PASTA_DO_GRUPO ID PACOTE BLOCO CTRL SEGUNDOS   (ctrl = off | thread | laco; QU=1 no QEMU)
+# Uso: source /testes/bloqueio/r.sh PASTA_DO_GRUPO ID PACOTE BLOCO CTRL SEGUNDOS [INSTR]   (ctrl = off | thread | laco; instr = 0 minima | 1 padrao | 2 completa, padrao 2; QU=1 no QEMU)
 # Cada rodada tem a SUA pasta $1/$2 (pasta nova: se ja existe, a condicao falha em vez de misturar dados: bug do draw_ab).
 tstep "$2 | $(date)"
 test -d $1/$2 && ckeq pasta_nova_$2 nova repetida
 mkdir $1/$2
-rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5
+I=$7
+test x$I = x && I=2
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
-tinfo $2-config "pacote $3 bloco $4 ctrl $5 secs $6 | $(date)"
+tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I secs $6 | $(date)"
 test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-syscalls "$(grep vivo_syscalls_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
@@ -34,6 +36,10 @@ test x$QU = x1 || tinfo $2-ctrl "$(grep vivo_ctrl $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-primeira "$(grep vivo_primeira_escrita $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-perdas "$(grep vivo_sem_perdas $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-acumulo "$(grep acumulo_entrada $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-instr "$(grep vivo_instr $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-efetivo "$(grep vivo_efetivo_decorrido $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-picos "$(grep vivo_picos $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-escrita "$(grep vivo_escrita_espera $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\\|vigia_laco\\|vigia_nucleos' $1/$2/resultado.txt)"
 '''
@@ -56,11 +62,11 @@ V=/testes/bloqueio/pk/v0
 
 TAIL = 'tend bloq_{g} $1/resultado.txt\nexit 0\n'
 
-def rodada(g, ident, pk, bloco, ctrl, ba):
+def rodada(g, ident, pk, bloco, ctrl, ba, instr=''):
     """linha `source r.sh` (so na ordem ab) ou (so na ordem ba)."""
     pre = 'test x$2 = xba && ' if ba else 'test x$2 = xba || '
     pk = pk.replace('/testes/bloqueio/pk/v0', '$V')
-    return f'{pre}source $S $1 {ident} {pk} {bloco} {ctrl} $DS\n'
+    return f'{pre}source $S $1 {ident} {pk} {bloco} {ctrl} $DS {instr}'.rstrip() + '\n'
 
 def emite(linhas_ab):
     """linhas_ab: lista de (ident, pk, bloco, ctrl). A ordem ba usa, por repeticao, a ordem invertida da repeticao (lista por rep)."""
@@ -139,6 +145,25 @@ t = head('g3', 'carga de DSP: 0/1/2/4 cadeias NAM+IR (2 e 4 em `ramo` paralelo) 
 t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + prep + grupo_reps('g3', conds) + TAIL.format(g='g3')
 w(f'{T}/bloq_g3/teste.sh', t); w(f'{T}/bloq_g3/apps.txt', APPS); planos['g3'] = n * (DS + OV) + 60
 
+# ---- G7: interferencia da propria instrumentacao (instr 0 minima x 1 padrao x 2 completa), bloco 6, cadeia vazia e 2 cadeias NAM+IR
+conds = []
+for pk, pn in (('v0', 'v0'), ('n2', 'n2')):
+    for ins in (0, 1, 2):
+        conds.append((f'i-{pn}-b6-n{ins}', f'{PK}/{pk}', 6, 'thread', ins))
+def grupo_reps_i(g, conds):
+    out = ''
+    for r in range(1, REPS + 1):
+        ab = conds if r % 2 == 1 else list(reversed(conds))
+        for c in ab:
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], False, c[4])
+        for c in reversed(ab):
+            out += rodada(g, f'{c[0]}-r{r}', c[1], c[2], c[3], True, c[4])
+    return out
+n = len(conds) * REPS
+t = head('g7', 'interferencia da instrumentacao: instr=0 (minima) x 1 (padrao) x 2 (completa), bloco 6, 48 kHz, cadeia vazia e 2 cadeias NAM+IR', n, DS + OV)
+t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n' + prep.split('for p in')[0] + 'for p in n2 do mkdir /testes/bloqueio/pk/$p/models ; mkdir /testes/bloqueio/pk/$p/ir ; cp /rig/models/mesa.nbn /testes/bloqueio/pk/$p/models/mesa.nbn ; cp $IRF /testes/bloqueio/pk/$p/ir/ir.nbi\n' + 'unset IRF\n' + grupo_reps_i('g7', conds) + TAIL.format(g='g7')
+w(f'{T}/bloq_g7/teste.sh', t); w(f'{T}/bloq_g7/apps.txt', APPS); planos['g7'] = n * (DS + OV)
+
 # ---- G4: K1 (1a escrita; reabertura do fluxo)
 t = head('g4', 'K1: custo da 1a escrita PCM (aloca ~150 KiB sob o spinlock; 1x por BOOT) e das escritas apos reabrir o fluxo (taxa 96/192/48 x4)', 27, 40)
 t += 'ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"\n'
@@ -204,8 +229,8 @@ LIM = 4
 def linha(g, extra, tmin):
     return f'bloq_{g} {extra} limite={int(tmin * LIM)}'.replace('  ', ' ')
 b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
-b2 = [('g3', 'ba', planos['g3']), ('g6', 'ba', planos['g6'])]
-for nome, lst, titulo in (('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3 e G6), ordem ba (invertida)')):
+b2 = [('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
+for nome, lst, titulo in (('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

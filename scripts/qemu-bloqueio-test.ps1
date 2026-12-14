@@ -25,7 +25,7 @@ Copy-Item (Join-Path $files 'testes\um.sh') (Join-Path $extra 'x_um.sh')
 Copy-Item (Join-Path $files 'testes\resumo.sh') (Join-Path $extra 'x_resumo.sh')
 Copy-Item (Join-Path $files 'testes\bloqueio\r.sh') (Join-Path $extra 'x_r.sh')
 $cp = @(); $mk = @()
-foreach ($g in 0..6) {
+foreach ($g in 0..7) {
     Copy-Item (Join-Path $files "testes\bloq_g$g\teste.sh") (Join-Path $extra "x_g$g.sh")
     $mk += "mkdir /testes/bloq_g$g"
     $cp += "cp /x_g$g.sh /testes/bloq_g$g/teste.sh"
@@ -35,7 +35,7 @@ foreach ($k in 'v0','n1','n2','n2t','n4','n4t') {
     $mk += "mkdir /testes/bloqueio/pk/$k"
     $cp += "cp /x_pk_$k.txt /testes/bloqueio/pk/$k/rig.txt"
 }
-$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g6 ba curto limite=1200`n"
+$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_g6 ba curto limite=1200`n"
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), $lista)
 $init = @"
 mkdir /testes
@@ -59,6 +59,11 @@ echo ==MEMLACO==
 rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=off
 rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=thread
 rig memlaco /testes/bloqueio/pk/v0 seg=4 block=64 ctrl=laco
+echo ==INSTR2==
+rig memlaco /testes/bloqueio/pk/v0 seg=6 block=6 ctrl=thread instr=2
+echo ==INSTR0==
+rig memlaco /testes/bloqueio/pk/v0 seg=6 block=6 ctrl=thread instr=0
+echo ==FIM-INSTR==
 echo ==ATOMICOS==
 rig atomicos seg=2
 echo ==FIM-MEMLACO==
@@ -115,7 +120,7 @@ if (-not $m.Success) { Write-Host 'FALHOU: o /testes.sh nao chegou ao ==FIM-RESU
 Set-Content (Join-Path $work 'resultado.txt') $m.Groups[1].Value
 $ml = [regex]::Match($text, '(?s)==MEMLACO==\r?\n(.*?)==FIM-MEMLACO==').Groups[1].Value
 Set-Content (Join-Path $work 'memlaco.txt') $ml
-Write-Host '--- memlaco/atomicos ---'; ($ml -split "\r?\n") | Where-Object { $_ -match '^(MEM (ctrl|nucleo_por_s|laco:)|\S+ INFO atomicos|RESULTADO atomicos)' } | ForEach-Object { Write-Host "  | $_" }
+Write-Host '--- memlaco/atomicos ---'; ($ml -split "\r?\n") | Where-Object { $_ -match '^(MEM (ctrl|nucleo_por_s|laco:|vivo_)|\S+ INFO atomicos|RESULTADO atomicos)' } | ForEach-Object { Write-Host "  | $_" }
 Write-Host '--- resumo/pastas ---'; Write-Host $m.Groups[1].Value
 $res = $m.Groups[1].Value
 $bad = 0
@@ -123,8 +128,11 @@ foreach ($c in 'off','thread','laco') { if ($ml -notmatch "MEM ctrl: .*ctrl=$c")
 if ($ml -notmatch 'MEM nucleo_por_s: 0s:\d') { Write-Host '  FALTA  nucleo por segundo (MEM nucleo_por_s)'; $bad++ }
 if ($ml -notmatch 'laco_voltas|MEM laco: \d+ voltas') { Write-Host '  FALTA  MEM laco'; $bad++ }
 if ($ml -notmatch 'INFO atomicos_sozinha' -or $ml -notmatch 'INFO atomicos_disputada') { Write-Host '  FALTA  atomicos sozinha/disputada'; $bad++ }
+foreach ($k in 'vivo_instr','vivo_efetivo_decorrido','vivo_picos') { if ($ml -notmatch "MEM ${k}: .*") { Write-Host "  FALTA  MEM $k (instr=2)"; $bad++ } }
+if ($ml -notmatch 'nivel 0 \(minima') { Write-Host '  FALTA  instr=0 (nivel 0 minima)'; $bad++ }
+if ($ml -notmatch 'nivel 2 \(completa') { Write-Host '  FALTA  instr=2 (nivel 2 completa)'; $bad++ }
 if ($ml -notmatch 'RESULTADO atomicos OK') { Write-Host '  FALTA  RESULTADO atomicos OK'; $bad++ }
-foreach ($g in 0..6) {
+foreach ($g in 0..7) {
     if ($text -notmatch "RESULTADO bloq_g$g ") { Write-Host "  FALTA  RESULTADO bloq_g$g"; $bad++ }
 }
 # pasta propria por rodada: g0 tem b6-r1..r3 e b64-r1..r3; g1 e g6 tambem tem pastas por rodada

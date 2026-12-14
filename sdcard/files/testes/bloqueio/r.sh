@@ -1,12 +1,14 @@
 # /testes/bloqueio/r.sh: UMA rodada do plano de bloqueios (docs/PLANO_MEDIDA_BLOQUEIO.md).
-# Uso: source /testes/bloqueio/r.sh PASTA_DO_GRUPO ID PACOTE BLOCO CTRL SEGUNDOS   (ctrl = off | thread | laco; QU=1 no QEMU)
+# Uso: source /testes/bloqueio/r.sh PASTA_DO_GRUPO ID PACOTE BLOCO CTRL SEGUNDOS [INSTR]   (ctrl = off | thread | laco; instr = 0 minima | 1 padrao | 2 completa, padrao 2; QU=1 no QEMU)
 # Cada rodada tem a SUA pasta $1/$2 (pasta nova: se ja existe, a condicao falha em vez de misturar dados: bug do draw_ab).
 tstep "$2 | $(date)"
 test -d $1/$2 && ckeq pasta_nova_$2 nova repetida
 mkdir $1/$2
-rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5
+I=$7
+test x$I = x && I=2
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
-tinfo $2-config "pacote $3 bloco $4 ctrl $5 secs $6 | $(date)"
+tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I secs $6 | $(date)"
 test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-syscalls "$(grep vivo_syscalls_dist $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
@@ -16,5 +18,9 @@ test x$QU = x1 || tinfo $2-ctrl "$(grep vivo_ctrl $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-primeira "$(grep vivo_primeira_escrita $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-perdas "$(grep vivo_sem_perdas $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-acumulo "$(grep acumulo_entrada $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-instr "$(grep vivo_instr $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-efetivo "$(grep vivo_efetivo_decorrido $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-picos "$(grep vivo_picos $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-escrita "$(grep vivo_escrita_espera $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\|vigia_laco\|vigia_nucleos' $1/$2/resultado.txt)"
