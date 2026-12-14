@@ -3416,10 +3416,22 @@ fn compoe(dst: &mut Img, src: &Img, sx: i32, sy: i32, sw: i32, sh: i32, dx: i32,
     }
 }
 
-/// Carimba a seção do cabo ao longo de uma curva de Bézier cúbica (cabo de verdade, com curvatura suave).
+/// Cabo ao longo de uma curva de Bézier cúbica, desenhado pela distância de cada pixel à curva (antes era um
+/// disco carimbado a cada 1,4 px em posição inteira: as bordas semitransparentes se somavam e o cabo ficava
+/// serrilhado). Cobertura parcial na borda = antialias exato. O sombreado da seção vem da coluna do meio do sprite
+/// `cabo{tam}` (luz de cima); o filete claro em volta e a sombra no palco são as mesmas medidas de antes.
 fn cabo_curvo(g: &mut Gfx, at: &mut Atlas, tam: &str, p: [(f32, f32); 4]) {
-    let mut nome = Text::<16>::new();
-    let _ = write!(nome, "cabosombra{}", tam);
+    let nome = if tam == "x" { "cabox" } else if tam == "g" { "cabog" } else { "cabop" };
+    let Some(im) = at.pega(nome) else { return };
+    // perfil da seção: linhas opacas da coluna do meio do sprite (cima = lado iluminado)
+    let cx = im.w / 2;
+    let col: Vec<u32> = (0..im.h).map(|y| im.px[(y * im.w + cx) as usize]).filter(|&c| c >> 24 >= 200).collect();
+    if col.is_empty() {
+        return;
+    }
+    let r = (im.w as f32 - 1.0) / 2.0; // raio do cabo
+    let rf = r + 1.5; // filete claro (o disco do filete era 2 px maior)
+    let (sdx, sdy, sbl) = (3.0f32, 5.0f32, 2.5f32); // sombra: deslocamento e desfoque
     let pts = |t: f32| {
         let u = 1.0 - t;
         let x = u * u * u * p[0].0 + 3.0 * u * u * t * p[1].0 + 3.0 * u * t * t * p[2].0 + t * t * t * p[3].0;
@@ -3431,25 +3443,108 @@ fn cabo_curvo(g: &mut Gfx, at: &mut Atlas, tam: &str, p: [(f32, f32); 4]) {
     for k in 1..=16 {
         let q = pts(k as f32 / 16.0);
         let (dx, dy) = ((q.0 - ant.0).abs(), (q.1 - ant.1).abs());
-        comp += dx.max(dy) + 0.41 * dx.min(dy); // comprimento aproximado (sem raiz no no_std)
+        comp += dx.max(dy) + 0.41 * dx.min(dy);
         ant = q;
     }
-    let passos = ((comp / 1.4) as usize).max(2);
-    // camadas: sombra no palco, filete claro (disco um pouco maior: sobra a borda), seção vermelha do cabo
-    let mut fio = Text::<16>::new();
-    let _ = write!(fio, "cabofio{}", tam);
-    for camada in 0..3 {
-        let nm = match camada {
-            0 => nome.as_str(),
-            1 => fio.as_str(),
-            _ => if tam == "x" { "cabox" } else if tam == "g" { "cabog" } else { "cabop" },
-        };
-        let (dx, dy) = if camada == 0 { (3, 5) } else { (0, 0) };
-        if let Some(im) = at.pega(nm) {
-            for k in 0..=passos {
-                let (x, y) = pts(k as f32 / passos as f32);
-                poe(g, im, x as i32 + dx, y as i32 + dy);
+    let n = ((comp / 3.0) as usize).clamp(8, 2000); // segmentos de ~3 px: a corda desvia < 0,05 px da curva
+    let v: Vec<(f32, f32)> = (0..=n).map(|k| pts(k as f32 / n as f32)).collect();
+    // caixa do desenho (cabo + filete + sombra), recortada na tela
+    let ext = rf + sbl + 2.0;
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for &(x, y) in &v {
+        x0 = x0.min(x);
+        y0 = y0.min(y);
+        x1 = x1.max(x + sdx);
+        y1 = y1.max(y + sdy);
+    }
+    let (gw, gh) = (g.width as i32, g.height as i32);
+    let bx0 = ((x0 - ext) as i32).max(0);
+    let by0 = ((y0 - ext) as i32).max(0);
+    let bx1 = ((x1 + ext) as i32 + 1).min(gw);
+    let by1 = ((y1 + ext) as i32 + 1).min(gh);
+    if bx0 >= bx1 || by0 >= by1 {
+        return;
+    }
+    let (bw, bh) = ((bx1 - bx0) as usize, (by1 - by0) as usize);
+    // menor distância² de cada pixel (centro) à poligonal e o lado (positivo = acima do eixo do cabo)
+    let mut d2 = alloc::vec![f32::MAX; bw * bh];
+    let mut lado = alloc::vec![0.0f32; bw * bh];
+    let alc = rf.max(r + sbl) + 1.0;
+    for s in v.windows(2) {
+        let ((ax, ay), (qx, qy)) = (s[0], s[1]);
+        let (ux, uy) = (qx - ax, qy - ay);
+        let l2 = (ux * ux + uy * uy).max(1e-6);
+        let il = 1.0 / ui::raiz(l2);
+        // normal para cima (y da tela cresce para baixo)
+        let (mut nx, mut ny) = (-uy * il, ux * il);
+        if ny > 0.0 {
+            nx = -nx;
+            ny = -ny;
+        }
+        let sx0 = ((ax.min(qx) - alc) as i32).max(bx0);
+        let sx1 = ((ax.max(qx) + alc) as i32 + 1).min(bx1);
+        let sy0 = ((ay.min(qy) - alc) as i32).max(by0);
+        let sy1 = ((ay.max(qy) + alc) as i32 + 1).min(by1);
+        for py in sy0..sy1 {
+            let fy = py as f32 + 0.5;
+            for px in sx0..sx1 {
+                let fx = px as f32 + 0.5;
+                let (wx, wy) = (fx - ax, fy - ay);
+                let tt = ((wx * ux + wy * uy) / l2).clamp(0.0, 1.0);
+                let (ex, ey) = (wx - ux * tt, wy - uy * tt);
+                let dd = ex * ex + ey * ey;
+                let o = (py - by0) as usize * bw + (px - bx0) as usize;
+                if dd < d2[o] {
+                    d2[o] = dd;
+                    lado[o] = -(ex * nx + ey * ny); // acima do eixo -> positivo
+                }
             }
+        }
+    }
+    let buf = g.buffer();
+    let nl = col.len() as f32 - 1.0;
+    let cobre = |raio: f32, d: f32| (raio - d + 0.5).clamp(0.0, 1.0);
+    let escala = |c: u32, a: f32| {
+        // cor pré-multiplicada vezes a cobertura
+        let k = (a * 256.0) as u32;
+        (((c >> 24) * k >> 8) << 24) | ((((c >> 16) & 255) * k >> 8) << 16) | ((((c >> 8) & 255) * k >> 8) << 8) | ((c & 255) * k >> 8)
+    };
+    const FIO: u32 = 0xD7_C6_C8_CB; // (236, 238, 242) com alfa 215, pré-multiplicado
+    for py in by0..by1 {
+        for px in bx0..bx1 {
+            let o = (py - by0) as usize * bw + (px - bx0) as usize;
+            let mut dst = buf[(py * gw + px) as usize];
+            // sombra: distância do pixel deslocado, borda suave de `sbl` px
+            let (qx, qy) = (px - sdx as i32, py - sdy as i32);
+            if qx >= bx0 && qx < bx1 && qy >= by0 && qy < by1 {
+                let ds = d2[(qy - by0) as usize * bw + (qx - bx0) as usize];
+                if ds < (r + sbl) * (r + sbl) {
+                    let ds = ui::raiz(ds);
+                    let a = ((r + sbl - ds) / (2.0 * sbl)).clamp(0.0, 1.0);
+                    let a = a * a * (3.0 - 2.0 * a) * 0.70; // o carimbo antigo somava sombra: 0,70 chega perto
+                    dst = sobre(((a * 255.0) as u32) << 24, dst);
+                }
+            }
+            let dd = d2[o];
+            if dd < (rf + 0.5) * (rf + 0.5) {
+                let d = ui::raiz(dd);
+                dst = sobre(escala(FIO, cobre(rf, d)), dst);
+                let cb = cobre(r, d);
+                if cb > 0.0 {
+                    // posição na seção: +r (topo, iluminado) .. -r (baixo)
+                    // interpolação linear entre as linhas do perfil (sem faixas ao longo do cabo)
+                    let f = (r - lado[o].clamp(-r, r)) / (2.0 * r) * nl;
+                    let i0 = (f as usize).min(col.len() - 1);
+                    let i1 = (i0 + 1).min(col.len() - 1);
+                    let w1 = f - i0 as f32;
+                    let mix = |sh: u32| {
+                        let (c0, c1) = (((col[i0] >> sh) & 255) as f32, ((col[i1] >> sh) & 255) as f32);
+                        ((c0 + (c1 - c0) * w1 + 0.5) as u32).min(255) << sh
+                    };
+                    dst = sobre(escala(0xFF00_0000 | mix(16) | mix(8) | mix(0), cb), dst);
+                }
+            }
+            buf[(py * gw + px) as usize] = dst;
         }
     }
 }
