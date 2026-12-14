@@ -342,7 +342,7 @@ O que o QEMU **não** prova: o efeito no Pi (perdas, P99,9, travas), nem a compa
 |---|---|
 | app `rig` interativo | não troca mais de board (teclas 1/2/3, `p/n/m`, D6), não tem mudo nem tela de status; abre, toca o primeiro board pronto e `q`/Menu volta (framework) |
 | linhas `midi` do `rig.txt` e presets | linhas aceitas e ignoradas (aviso 1x); `presets.txt` não é mais lido nem gravado (arquivos existentes ficam sem uso) |
-| editor `cadeia` | `user/src/bin/cadeia.rs` só tem o texto-modelo com exemplos de `midi ...` (linhas 41–49); não há "MIDI learn" no código atual. O modelo continua gerando linhas que o rig ignora: **decidir** se o modelo deve parar de oferecer `midi` |
+| editor `cadeia` | `user/src/bin/cadeia.rs` só tem o texto-modelo com exemplos de `midi ...` (linhas 41–49); não há "MIDI learn" no código atual. **Complemento do usuário (2026-12-14): o MIDI learn fica no `cadeia` e continua gravando as linhas `midi` nos arquivos do rig (`rig.txt` e o histórico); a gramática do `rigpkg` e o parser/validação dessas linhas não foram tocados, e o rig preserva as linhas na leitura**; só não as executa |
 | sessões antigas (`rig_folgas`, `decomp_rt`, `rig_p*` com `tela=`) | `tela=` ignorado: o experimento "tela=1" de `rig_folgas` (reproduz #0…) agora roda igual ao base (o dado já medido fica) |
 | `draw_ab`, `qemu-memmidi-test`, `qemu-draw-ab-test` | **OBSOLETOS** (cabeçalho nos arquivos; não apagados). Substituto: `scripts/qemu-memlaco-test.ps1` |
 | docs | `docs/RIG.md` ganhou o aviso no topo (seções 7.1/7.2, MIDI e tela descrevem o comportamento anterior); `docs/MEMORIA_RIG.md` seções 1–8 são histórico |
@@ -362,5 +362,5 @@ arquivo em LF dava conflito no arquivo inteiro: ver 10.2).
    fora da thread de áudio (outra thread: afinidade, decisão de escalonador); (c) só ao final por tempo/arquivo-sinal.
 3. **Tela de status:** nenhuma (hoje) ou uma tela mínima fora do laço (ex.: no `on_start` e na saída).
 4. **Trava do `vivo_travou` (seção 9.1, HT1/HT2):** é afinidade/escalonador (fora deste escopo); decidir quem investiga (teste: registrar `ulib::cpu()` por rodada).
-5. **Modelo do `cadeia`** (texto com `midi ...`): parar de oferecer?
+5. **Quem executa o mapa MIDI em tempo de execução: indefinido.** Hipótese a decidir: (a) nada por ora (as linhas ficam gravadas e o rig as ignora, com um INFO uma vez no início); (b) no futuro, um processo ou thread FORA do áudio que leia o MIDI e aja no rig (exige canal rig↔processo e decisão de afinidade/escalonador). O MIDI learn do `cadeia` segue gravando as linhas.
 6. **Plugins/`Rt::Plug` e campos mortos** (`names`, `dir`, `problems`, avisos do compilador): limpar numa rodada separada (não mexi para não ampliar o conflito com o Lab).
