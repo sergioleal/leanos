@@ -53,6 +53,8 @@ cp /pk_rig.txt /pk/rig.txt
 date
 rig memlaco /pk seg=$Seg block=$Block
 rig sim /pk n=300
+rig /pk parar=3
+echo ROTEIRO-RIG-APP-SAIU
 rig vivo /dados/vivo pacote=/pk secs=5 block=$Block tela=1 grava_s=1
 date
 echo FIM-TESTE
@@ -82,7 +84,7 @@ if (-not $p.HasExited) { Stop-Process $p -Force; $p.WaitForExit(5000) | Out-Null
 Start-Sleep -Seconds 1
 $text = Get-Content $serial -ErrorAction SilentlyContinue -Raw
 Set-Content (Join-Path $work "serial-$Rotulo.txt") $text
-$linhas = @($text -split "`r?`n" | Where-Object { $_ -match '^(MEM |INFO midi_ignorado|INFO vivo |RESULTADO|OK |FALHA )' })
+$linhas = @($text -split "`r?`n" | Where-Object { $_ -match '^(MEM |INFO midi_ignorado|rig: |ROTEIRO-RIG-APP-SAIU|INFO vivo |RESULTADO|OK |FALHA )' })
 Set-Content (Join-Path $work "resultado-$Rotulo.txt") $linhas
 $linhas | ForEach-Object { Write-Host $_ }
 if ($text -match 'FIM-TESTE' -and $linhas.Count -gt 0) { exit 0 } else { Write-Host 'FALHOU: nao chegou ao FIM-TESTE (veja serial-' + $Rotulo + '.txt)'; exit 1 }

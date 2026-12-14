@@ -6505,6 +6505,62 @@ fn spin(secs: u64) {
 
 // ---- medida do heap do rig (docs/MEMORIA_RIG.md) ---------------------------------------------
 
+// ---- laco do app: teclado e D6 FORA da thread de audio -----------------------------------------
+// Regra do usuario (2026-12-14): nada bloqueante na thread de audio. O `app::run` consultava o D6 (`deck.tick`, `deck.press`) e o teclado
+// (`try_getchar`, syscalls) a cada volta do laco; aqui essa consulta mora numa thread de controle (nao-rt, criada ANTES do `on_start`, que e
+// quando a thread do rig vira rt) e a thread de audio so le um atomico por volta.
+
+static PARAR: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static CTRL_FIM: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static CTRL_STACK: ulib::thread::Stack<32768> = ulib::thread::Stack::new();
+
+/// Thread de controle: Menu (D6 ou F-tecla) e `q` pedem para parar; ao parar, apaga as teclas do D6 (`Deck::finish`) e avisa.
+fn controle(_: usize) {
+    let mut deck = app::Deck::new();
+    // `parar=S` na linha de comando: para sozinho depois de S s (prova do encerramento no QEMU, sem teclado); a espera fica NESTA thread
+    let parar_ms = args().split_whitespace().find_map(|w| w.strip_prefix("parar=")).and_then(|v| v.parse::<u64>().ok()).map(|s| s * 1000);
+    let t0 = ulib::uptime_ms();
+    while !PARAR.load(Ordering::Relaxed) {
+        if parar_ms.is_some_and(|m| ulib::uptime_ms() - t0 >= m) {
+            PARAR.store(true, Ordering::Relaxed);
+            break;
+        }
+        deck.tick(|| app::show_icons(&[(app::MENU_POS, app::ICON_MENU)]));
+        if let Some(c) = ulib::try_getchar() {
+            if app::fkey_pos(c) == Some(app::MENU_POS) || app::Deck::is_quit(c) {
+                PARAR.store(true, Ordering::Relaxed);
+                break;
+            }
+        }
+        if deck.press() == Some(app::MENU_POS) {
+            PARAR.store(true, Ordering::Relaxed);
+            break;
+        }
+        ulib::sleep(20);
+    }
+    deck.finish();
+    CTRL_FIM.store(true, Ordering::Release);
+    ulib::thread::exit_thread();
+}
+
+/// Roda o rig: a thread atual so gira o laco do audio (`on_tick`) e olha `PARAR` (1 leitura atomica por volta).
+fn roda(rig: &mut Rig) {
+    PARAR.store(false, Ordering::Relaxed);
+    CTRL_FIM.store(false, Ordering::Relaxed);
+    let tem_ctrl = ulib::thread::spawn(&CTRL_STACK, controle, 0).is_some();
+    rig.on_start();
+    while !PARAR.load(Ordering::Relaxed) {
+        rig.on_tick();
+    }
+    rig.on_exit();
+    PARAR.store(true, Ordering::Relaxed);
+    // o audio ja parou: aqui pode esperar a thread de controle apagar as teclas
+    let t0 = ulib::uptime_ms();
+    while tem_ctrl && !CTRL_FIM.load(Ordering::Acquire) && ulib::uptime_ms() - t0 < 3000 {
+        ulib::sleep(10);
+    }
+}
+
 /// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
 fn heap_usado() -> usize {
     NEXT.load(Ordering::Relaxed)
@@ -6869,7 +6925,7 @@ fn main() {
                     break;
                 }
             }
-            app::run(&mut rig);
+            roda(&mut rig);
         }
         Err(e) => {
             println!("ERRO: {e}");

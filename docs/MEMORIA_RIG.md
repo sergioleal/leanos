@@ -358,7 +358,7 @@ arquivo em LF dava conflito no arquivo inteiro: ver 10.2).
 ### 10.6 Decisões que ainda são do usuário
 
 1. **Confirmar a interpretação** de "nada de atualização" (sem ajuste de parâmetro ao vivo, sem escrita em disco no áudio, `rig.txt` lido uma vez).
-2. **Encerrar o rig:** hoje `q`/Menu pelo framework `app::run`, que ainda consulta teclado/D6 a cada volta (≈ 0,5 ms). Opções: (a) manter; (b) ler o teclado
+2. **Encerrar o rig (feito, a confirmar):** `q`/Menu agora numa thread de controle fora do laço do áudio (10.7). Opções: (a) manter; (b) ler o teclado
    fora da thread de áudio (outra thread: afinidade, decisão de escalonador); (c) só ao final por tempo/arquivo-sinal.
 3. **Tela de status:** nenhuma (hoje) ou uma tela mínima fora do laço (ex.: no `on_start` e na saída).
 4. **Trava do `vivo_travou` (seção 9.1, HT1/HT2):** é afinidade/escalonador (fora deste escopo); decidir quem investiga (teste: registrar `ulib::cpu()` por rodada).
@@ -387,7 +387,7 @@ Medida de QEMU = indicativo (N na linha); Pi = colheita #0268 quando houver.
 | `atraso` artificial (`ATRASO_NS`, espera ativa) | SIM, por projeto | só em ferramentas de medida (`lat=`/`atraso`), desligado por padrão | só medida |
 | fork-join com 2ª thread (`threads 2`, `fj_espera`) | SIM, por projeto | o laço ESPERA a thread auxiliar (`FJ_DONE`); `yield_now` a cada 1 024 giros | decisão do usuário: só com `threads 2` no pacote; ver 10.8 |
 | pico do DSP: rebase do NAM, FFT/IR, plugin com bloco longo | MEDIR | item 6 do backlog; `rig sim` mostra cauda por board (ex.: `octave +7 st` 9,3 µs médio, 2 353 µs pior, QEMU, N = 400); sem medida no Pi | só listar |
-| `app::run` (teclado/D6 entre voltas; `q`/Menu) | MEDIR | polling por volta, `sleep` só se `on_tick` devolver `false` (nunca); não medido | decisão do usuário (10.6, item 2) |
+| teclado e D6 (antes `app::run` por volta) | NÃO no laço do áudio | movidos para uma thread de controle não-`rt` (`controle`, criada antes do `on_start`); o laço do áudio só lê 1 atômico (`PARAR`) por volta; sair = Menu/`q`/F-tecla; `parar=S` encerra sozinho (prova no QEMU: o `rig /pk parar=3` saiu e o roteiro seguiu, N = 1). Hipótese a medir no Pi: a thread de controle (acorda a cada 20 ms) pode dividir o núcleo 2 com o rig; refutaria: P99,9 e voltas > 700 µs iguais com e sem ela | feito |
 | vigia do `vivo` (thread) e klog | NÃO no laço | thread à parte; `grava`/`println` só quando a rodada termina ou trava | mantido |
 | `inq.drain` por passada | NÃO | `memmove` limitado (≤ 64 blocos), 4,7–5,8 µs com 64 blocos (QEMU) | mantido |
 
