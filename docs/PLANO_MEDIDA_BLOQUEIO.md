@@ -10,10 +10,10 @@ Redigido em 2026-12-14 (hora do PC no relatório da gestora). Duração e custos
 | Fase | Boot / pacote | Kernel | Grupos | Tempo esperado |
 |---|---|---|---|---|
 | **1 (medir COM)** | boot 1 `bloqueio` | padrão | G4 (1ª escrita do boot), G0, G5, G1, G2 | 103 min |
-| **1** | boot 2 `bloqueio2` | padrão | G3, G7, G6 | 112 min |
+| **1** | boot 2 `bloqueio2` | padrão | **GH1 (H1 do #0276)**, G3, G7, G6 | **150 min** (GH1 38 + 112) |
 | **2a (medir SEM, variantes só do rig)** | boot 3 `bloqueio3` | **padrão** | GA1 (K1 aquecido), GA5 (DSP aquecido) | 32 min |
 | **2b (medir SEM, variantes de kernel)** | boot 4 `bloqueio4` | **EXPERIMENTAL** (`exp_ablacao`) | GB0 (K1), GB1 (K2), GB2 (PCM sem trava), GB3 (melhor caso) | 79 min |
-| **Total** | 4 boots | | | **326 min (5 h 26 min)**: fase 1 = 215 min (3 h 35 min), fase 2 = 111 min (1 h 51 min) |
+| **Total** | 4 boots | | | **364 min (6 h 04 min)**: fase 1 = 253 min (4 h 13 min), fase 2 = 111 min (1 h 51 min) |
 Os limites de cada linha são 4× o esperado (ver os planos); cada rodada tem pasta própria `/dados/testes/bloq_<grupo>/<id>/`; logs com hh:mm:ss. As 4 exigências da seção 6.2 valem nas duas fases (`instr=2` é o padrão dos roteiros de fase 1; na fase 2 as rodadas pareadas usam `instr=1`, e o melhor caso tem uma condição com `instr=0`).
 
 ### Mapa das ablações (fase 2): o que se remove, como, onde e contra o quê
@@ -51,6 +51,18 @@ Escalonador, afinidade e driver USB (xHCI) **não** foram tocados; `q_probe` est
 "Melhora" = diferença mediana pareada maior que 2× a dispersão entre as repetições do mesmo braço; o relatório diz N e deixa "inconclusivo" quando não passa.
 **O que a fase 2 decide:** quais bloqueios valem uma solução definitiva (a variante melhora o laço), quais ficam só documentados (sem efeito) e se o teto sem bloqueios já cumpre o orçamento; se **persistirem** tardios no melhor caso, o problema não está nos bloqueios removidos.
 
+## Achado do boot 1 (#0276) e a guarda do núcleo 2 (2026-12-14)
+No boot 1, o laço do rig travou em 43 das 54 rodadas em que ficou no **núcleo 3** (0 de 40 no núcleo 2). Hipótese H1 (do código, não provada no Pi): o rig chama `rt(true)` e só depois `audio_latency`; se cai no núcleo 3, a thread de áudio se fixa ali e desliga o tick, e a marca `leaving[3]` do rig nunca é limpa (nenhum `switch` novo no núcleo 3), então nenhum outro núcleo o escolhe. Corrigir o escalonador não é escopo do rig; a decisão é do usuário.
+Mudanças só no rig (sem escalonador, afinidade nem kernel):
+| Argumento do `rig vivo` | O que faz | Onde aparece |
+|---|---|---|
+| `nucleo=guarda` | repete `rt(false)`/`rt(true)` até cair no núcleo 2 (máx. 40 tentativas) **antes** de ligar a baixa latência | `INFO vivo_guarda` (tentativas, núcleo visto a cada uma) e `vivo_guarda_nucleo2` (falha se esgotou) |
+| `nucleo=livre` | o de sempre, sem guarda (reproduz o achado) | idem |
+| `ordem=lat_antes` | **teste de H1**: `audio_latency` antes de `rt(true)` | idem |
+`r.sh` passa `nucleo=guarda` em TODAS as rodadas (exceto quando o grupo pede `nucleo=livre`). O boot 1 (#0276) rodou sem guarda: só vale nas rodadas de núcleo 2; se for repetir, já sai com guarda.
+Grupo **GH1** (primeiro do boot 2): v0, 48 kHz, bloco 6, 20 s por rodada, **N = 20 por condição** (`livre`, `guarda`, `lat_antes`), ordem rotacionada. Prevê (H1): `guarda` 0 travadas e núcleo 2 em 20/20; `lat_antes` 0 travadas; `livre` ~40–50% das rodadas no núcleo 3 e ~80% destas travadas. Refuta H1: `lat_antes` travar, ou `guarda` travar já no núcleo 2. Esgotar as 40 tentativas (chance de ~0,57^40 se a probabilidade por tentativa for ~43%) acusa outra causa.
+**QEMU:** só prova o mecanismo (`rig guarda n=10` termina; no QEMU os ticks dos núcleos 2 e 3 são sincronos e o 3 ganha sempre, então não converge). A convergência só se vê no Pi.
+
 ## 0. Funil (as 4 perguntas)
 | Pergunta | Resposta |
 |---|---|
@@ -82,7 +94,7 @@ Regras comuns: mesma abertura do fluxo e mesmo boot dentro de um par (`assentar=
 | **G1 Controle** (teclado/D6) | cadeia vazia; `ctrl=off` × `thread` (o rig enxuto) × `laco` (reproduz o comportamento antigo: `try_getchar`+`deck.tick` por volta, só neste teste); pares (48k,6), (48k,64), (96k,32), (192k,64) | efeito do bloqueio do teclado/D6 | 4 × 3 × 3 = 36 | 45 min |
 | **G2 Taxa × bloco** | cadeia vazia, `ctrl=thread`; 48/96/192 kHz × bloco 6/32/64 (9 combinações) | não é A/B de bloqueio: dá a base de K1/K2/PCM por taxa | 9 × 3 = 27 | 34 min |
 | **G3 Carga de DSP** | 48 kHz (NAM/IR só rodam a 48 kHz); bloco 6 e 64; 0 (vazia) / 1 / 2 / 4 cadeias NAM A2 Full + IR (modelos do usuário no cartão, nada no repo; 2 e 4 em `ramo` paralelo); `threads 1` × `threads 2` (fork-join) só com 2 e 4 cadeias (com 0/1 o `threads 2` é ignorado pelo rig) | picos de NAM/IR e fork-join como bloqueio | 2 blocos × 6 configurações × 3 = 36 | 46 min |
-| **G4 K1** | a 1ª `audio_write` **do boot** aloca o buffer PCM (o kernel só aloca se estiver vazio): só dá para ver **1 vez por boot** (N=1 por boot, N=2 no plano). Por isso o G4 é a **1ª sessão do boot 1** (`primeira-b6`, 10 s) e depois 24 aberturas do fluxo (`rig taxa` 96→192→48 ×4, bloco 6 e 64) para ver que as escritas após reabrir **não** pagam a alocação; lê M5. No boot 2 a 1ª rodada do G3 também registra a 1ª escrita desse boot. | custo da alocação de 150 KiB sob o spinlock | 1 + 24 curtas (10 s e 8 s) | 12 min |
+| **G4 K1** | a 1ª `audio_write` **do boot** aloca o buffer PCM (o kernel só aloca se estiver vazio): só dá para ver **1 vez por boot** (N=1 por boot, N=2 no plano). Por isso o G4 é a **1ª sessão do boot 1** (`primeira-b6`, 10 s) e depois 24 aberturas do fluxo (`rig taxa` 96→192→48 ×4, bloco 6 e 64) para ver que as escritas após reabrir **não** pagam a alocação; lê M5. No boot 2 a 1ª rodada (agora do GH1, depois do G3) também registra a 1ª escrita desse boot. | custo da alocação de 150 KiB sob o spinlock | 1 + 24 curtas (10 s e 8 s) | 12 min |
 | **G5 K2** | `rig atomicos` 3 × 10 s (a) sozinha, (b) disputada; e `rig vivo` do G0 com a mesma leitura de M1 | ordem de grandeza de `q_probe` | 3 + 0 extra | 2 min |
 | **G6 Trava** | passa-direto, bloco 6 e 64, 48 kHz, **30 s por rodada** (a trava aparece na abertura do laço, não no fim; o vigia dispara em 38 s); par A: intervalo de 1 s antes da rodada, par B: 10 s (HT2); 12 rodadas por intervalo e bloco; núcleo antes/depois de `rt(true)` e por segundo | investigação do `vivo_travou` (núcleo 3?) | 2 × 2 × 12 = 48 curtas | 44 min |
 

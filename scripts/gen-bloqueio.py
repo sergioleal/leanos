@@ -28,7 +28,10 @@ E1=$8
 test x$E1 = x && E1=x=0
 E2=$9
 test x$E2 = x && E2=x=0
-rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2
+GN=nucleo=guarda
+test x$E1 = xnucleo=livre && GN=x=0
+test x$E2 = xnucleo=livre && GN=x=0
+rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2 $GN
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
 tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I extra $E1 $E2 secs $6 | $(date)"
 test x$QU = x1 || tinfo $2-custo "$(grep vivo_custo_dist $1/$2/resultado.txt)"
@@ -264,6 +267,25 @@ t = head('gb3', 'MELHOR CASO: tudo removido junto (ctrl=off, q_probe off, fila S
 t += CK + prep_for(['n2', 'n4']) + pares('gb3', conds) + TAIL.format(g='gb3')
 w(f'{T}/bloq_gb3/teste.sh', t); w(f'{T}/bloq_gb3/apps.txt', APPS); planos['gb3'] = n * (DS + OV)
 
+# ======================= GH1: achado do #0276 (laco no nucleo 3 trava) =======================
+# Cada rodada abre o rig; `nucleo=guarda` (padrao agora em TODAS as rodadas: repete rt(false)/rt(true) ate cair no nucleo 2 antes da baixa latencia),
+# `nucleo=livre` (o de sempre, sem guarda: reproduz o achado) e `ordem=lat_antes` (teste de H1: audio_latency ANTES de rt(true)). N = 20 por condicao.
+NH = 20
+DH = 20   # segundos por rodada (uma rodada travada custa secs + 8 s)
+t = head('gh1', 'H1 do #0276: sem guarda (nucleo=livre) x guarda do nucleo 2 (nucleo=guarda) x audio_latency antes de rt(true) (ordem=lat_antes); v0, 48 kHz, bloco 6; N = 20 por condicao', NH * 3, DH + OV + 8)
+t = t.replace('DS=60\n', f'DS={DH}\n')
+t += CK
+conds_h = [('livre', 'nucleo=livre'), ('guarda', 'nucleo=guarda'), ('latantes', 'ordem=lat_antes')]
+for r in range(1, NH + 1):
+    k = r % 3
+    ordem = conds_h[k:] + conds_h[:k]     # rotaciona a ordem entre repeticoes
+    for c in ordem:
+        t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} x=0\n'
+    for c in reversed(ordem):
+        t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} x=0\n'
+t += TAIL.format(g='gh1')
+w(f'{T}/bloq_gh1/teste.sh', t); w(f'{T}/bloq_gh1/apps.txt', APPS); planos['gh1'] = NH * 3 * (DH + OV) + NH * 8 // 2 * 2
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -288,7 +310,7 @@ LIM = 4
 def linha(g, extra, tmin):
     return f'bloq_{g} {extra} limite={int(tmin * LIM)}'.replace('  ', ' ')
 b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
-b2 = [('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
+b2 = [('gh1', 'ab', planos['gh1']), ('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
 for nome, lst, titulo in (('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):

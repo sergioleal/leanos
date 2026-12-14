@@ -1373,18 +1373,60 @@ impl Rig {
 
 }
 
-impl App for Rig {
-    fn icons(&self) -> &[(usize, &'static [u8])] {
-        &[]
+/// Resultado da guarda do nucleo (`nucleo=guarda`): tentativas, nucleo visto a cada uma e se terminou no nucleo 2.
+static GUARDA_TENT: AtomicUsize = AtomicUsize::new(0);
+static GUARDA_OK: AtomicUsize = AtomicUsize::new(2); // 2 = guarda nao usada, 1 = caiu no nucleo 2, 0 = esgotou as tentativas
+static GUARDA_TRILHA: [core::sync::atomic::AtomicU8; 48] = [const { core::sync::atomic::AtomicU8::new(0) }; 48];
+const GUARDA_MAX: usize = 40;
+
+/// A guarda: repete `rt(false)`/`rt(true)` ate o laco cair no nucleo 2 (no maximo `GUARDA_MAX` tentativas). Deixa tentativas, trilha e resultado nas estaticas.
+fn extra_args_n(positional: &[String]) -> usize {
+    positional.iter().find_map(|a| a.strip_prefix("n=")).and_then(|v| v.parse().ok()).unwrap_or(10usize).clamp(1, 200)
+}
+
+fn guarda_nucleo() {
+    let mut n = 0usize;
+    loop {
+        let c = ulib::cpu();
+        if n < GUARDA_TRILHA.len() {
+            GUARDA_TRILHA[n].store(c as u8, Ordering::Relaxed);
+        }
+        n += 1;
+        if c == 2 {
+            GUARDA_OK.store(1, Ordering::Relaxed);
+            break;
+        }
+        if n >= GUARDA_MAX {
+            GUARDA_OK.store(0, Ordering::Relaxed);
+            break;
+        }
+        ulib::rt(false);
+        ulib::rt(true); // volta a disputar os nucleos 2 e 3
+    }
+    GUARDA_TENT.store(n, Ordering::Relaxed);
+}
+
+impl Rig {
+    /// Liga o modo de tempo real e o de baixa latencia. `ordem_lat_antes` (EXPERIMENTAL, teste de H1 do achado do #0276): chama
+    /// `audio_latency` ANTES de `rt(true)`. `guarda` (0 = padrao; 1 = guarda do nucleo): repete `rt(false)`/`rt(true)` ate o laco cair no nucleo 2
+    /// ANTES de ligar a baixa latencia (a thread de audio fixa no nucleo 3 e desliga o tick dele: um rig que estava no nucleo 3 ficava em `leaving`
+    /// para sempre). So chamadas de usuario (`rt`, `cpu`); escalonador e afinidade nao mudam.
+    fn on_start_modo(&mut self, guarda: u8, ordem_lat_antes: bool) {
+        if ordem_lat_antes {
+            ulib::audio_latency(self.lat_us);
+            ulib::rt(true);
+        } else {
+            ulib::rt(true); // cores 2 e 3 reservados ao audio
+            if guarda == 1 {
+                guarda_nucleo();
+            }
+            ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
+        }
+        self.pos_start();
     }
 
-    fn idle_ms(&self) -> u64 {
-        1
-    }
-
-    fn on_start(&mut self) {
-        ulib::rt(true); // cores 2 e 3 reservados ao audio
-        ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
+    /// O que vem depois de ligar `rt` e a baixa latencia: fila da sonda, folga inicial de silencio, dreno da entrada.
+    fn pos_start(&mut self) {
         let fila = FILA.load(Ordering::Relaxed);
         ulib::audio_soak_ctl(16, if fila == 0 { 32 } else { fila as u64 });
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
@@ -1398,6 +1440,21 @@ impl App for Rig {
             println!("{t}");
         }
     }
+}
+
+impl App for Rig {
+    fn icons(&self) -> &[(usize, &'static [u8])] {
+        &[]
+    }
+
+    fn idle_ms(&self) -> u64 {
+        1
+    }
+
+    fn on_start(&mut self) {
+        self.on_start_modo(0, false);
+    }
+
 
     fn on_exit(&mut self) {
         ulib::audio_soak_ctl(16, 32);
@@ -5030,8 +5087,22 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_CPU_N.store(0, Ordering::Relaxed);
     WD_CPU_PRE.store(ulib::cpu() as usize, Ordering::Relaxed);
     let t_on_start = ulib::uptime_ms();
-    rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    // `nucleo=guarda`: repete rt(false)/rt(true) ate cair no nucleo 2 ANTES da baixa latencia (achado do #0276: no nucleo 3 o laco travava em 43 de 54
+    // rodadas); `ordem=lat_antes`: teste de H1 (audio_latency antes de rt(true)). Sem os argumentos, o de sempre (docs/PLANO_MEDIDA_BLOQUEIO.md).
+    let guarda: u8 = (extra.iter().any(|a| a == "nucleo=guarda")) as u8;
+    let lat_antes = extra.iter().any(|a| a == "ordem=lat_antes");
+    rig.on_start_modo(guarda, lat_antes); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
     WD_CPU_POS.store(ulib::cpu() as usize, Ordering::Relaxed);
+    {
+        let modo = if lat_antes { "ordem=lat_antes (audio_latency ANTES de rt(true))" } else if guarda == 1 { "nucleo=guarda" } else { "padrao (rt(true) e depois audio_latency, sem guarda)" };
+        let n = GUARDA_TENT.load(Ordering::Relaxed);
+        let trilha: Vec<String> = (0..n.min(GUARDA_TRILHA.len())).map(|i| format!("{}", GUARDA_TRILHA[i].load(Ordering::Relaxed))).collect();
+        let fim = match GUARDA_OK.load(Ordering::Relaxed) { 1 => "caiu no nucleo 2", 0 => "ESGOTOU as tentativas (segue no nucleo atual)", _ => "guarda nao usada" };
+        res.info("vivo_guarda", &format!("{} | modo {modo}; tentativas {n} (nucleo visto a cada uma: {}); {fim}; nucleo depois de ligar tudo {}", hms(ulib::uptime_ms()), trilha.join(","), ulib::cpu()));
+        if guarda == 1 && !lat_antes {
+            res.check("vivo_guarda_nucleo2", GUARDA_OK.load(Ordering::Relaxed) == 1, &format!("a guarda nao conseguiu o nucleo 2 em {GUARDA_MAX} tentativas"));
+        }
+    }
     WD_PHASE.store(2, Ordering::Relaxed);
     let (ctrl_thread, mut deck_laco) = ctrl_inicia(&ctrl);
     let mut laco_ctrl_voltas = 0u64;
@@ -7219,6 +7290,7 @@ fn main() {
     let mut memlaco_mode = false;
     let mut atomicos_mode = false;
     let mut kexp_mode = false;
+    let mut guarda_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -7287,6 +7359,8 @@ fn main() {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
         } else if t == "memlaco" {
             memlaco_mode = true; // `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]`: heap por bloco/volta e custo do laco (docs/MEMORIA_RIG.md)
+        } else if t == "guarda" {
+            guarda_mode = true; // `rig guarda [n=10]`: roda a guarda do nucleo 2 n vezes (sem audio) e mostra tentativas e nucleo final
         } else if t == "kexp" {
             kexp_mode = true; // `rig kexp <mascara>`: variantes experimentais do kernel (exp_ablacao)
         } else if t == "atomicos" {
@@ -7401,6 +7475,23 @@ fn main() {
     if soak_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig_soak"));
         soak(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if guarda_mode {
+        let n: usize = extra_args_n(&positional);
+        let mut soma = 0usize;
+        let mut ok = 0usize;
+        for i in 0..n {
+            GUARDA_OK.store(2, Ordering::Relaxed);
+            ulib::rt(true);
+            guarda_nucleo();
+            let (t, o) = (GUARDA_TENT.load(Ordering::Relaxed), GUARDA_OK.load(Ordering::Relaxed));
+            println!("GUARDA volta {i}: tentativas {t}, {} (nucleo final {})", if o == 1 { "caiu no nucleo 2" } else { "ESGOTOU" }, ulib::cpu());
+            soma += t;
+            ok += (o == 1) as usize;
+            ulib::rt(false);
+        }
+        println!("RESULTADO guarda {} de {n} no nucleo 2; media de {:.1} tentativas", ok, soma as f32 / n.max(1) as f32);
         return;
     }
     if kexp_mode {
