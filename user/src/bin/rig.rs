@@ -2,13 +2,13 @@
 //!
 //! Uso: `rig [sim] [pasta-do-pacote] [lat=<ms>]`   |   `rig selftest <pasta-de-resultados> [pacotes...]` (autoteste, docs/TESTES.md)
 //! Uso (player): `rig [sim] [pasta-do-pacote] [lat=<ms>]`   (padrao: /dados/rig, se tiver rig.txt, senao /rig)
-//!   Controles MIDI (instrucoes `midi ...` do rig.txt): CC/nota/Program Change trocam de board, ligam o mudo
-//!   e movem o volume de saida e o ganho de entrada (docs/RIG.md).
+//!   O rig so abre o rig.txt (UMA vez) e roda IO -> cadeia -> IO (decisao do usuario, 2026-12-14): sem MIDI, sem tela, sem presets e sem troca de
+//!   board ao vivo. As linhas `midi` do rig.txt sao aceitas e ignoradas. Menu/q volta ao menu (framework). docs/MEMORIA_RIG.md, secao 10.
 //!   `block=<16|32|64|128>` troca o bloco do pacote (so para testar); `lat=` e o adiantamento da saida em ms, aceita decimais (padrao 3; abaixo de ~2.4 a saida do Quantum nao volta; 0 = modo normal de 58 ms, sem baixa latencia).
 //!   `rig jitter [segundos]`: mede o jitter do sistema (maior intervalo entre voltas de um laco num core
 //!   reservado, com e sem a reserva, com carga nos outros cores): decide se o kernel geral basta.
 //!   - ao vivo: entrada da Quantum (canal 1 = L, 2 = R) -> cadeia do board atual -> saida (L = R);
-//!     teclas 1/2 (ou p/n, setas): board anterior/seguinte, 3 (ou m): mudo; Menu volta ao menu.
+//!     toca o primeiro board pronto; Menu volta ao menu.
 //!   - `sim`: sem interface de audio; processa um sinal sintetico em cada board e mostra o custo.
 //!
 //! Cada board e uma cadeia mono: ganho -> gate -> estagios (plugins LOPS e EQ) -> volume. Os plugins sao
@@ -31,7 +31,7 @@ use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use lops::host::{Instance, Module};
 use nam::fx::{Band, BandKind, Eq, Gain, Gate};
 use nam::multitaxa::Multitaxa;
-use rigpkg::{EqKind, MidiAction, MidiMap, MidiTrigger, Package, Stage, TaxaDsp};
+use rigpkg::{EqKind, Package, Stage, TaxaDsp};
 use ulib::app::{self, App};
 use ulib::util::{tick_freq, ticks};
 use ulib::{args, print, println, read_file};
@@ -90,12 +90,6 @@ static HOST: lops::HostApi = lops::HostApi { abi: lops::ABI_VERSION, alloc: h_al
 static BLK: AtomicUsize = AtomicUsize::new(64);
 /// `block=N` na linha de comando: troca o bloco do pacote (para testar tamanhos diferentes sem editar o rig.txt).
 static BLK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
-/// `tela=0|1`: desenhar a tela do rig DENTRO do laco de audio (a cada 500 ms). A tela para o laco por ms (QEMU: 4-9 ms; a 1a e a maior) e o maior
-/// desses atrasos fica PARA SEMPRE na fila de saida (docs/RIG.md 13.10). 2 = padrao (o app desenha; o `rig vivo` nao desenha).
-static TELA: AtomicUsize = AtomicUsize::new(2);
-/// `grava_s=N`: forca `save_presets` (a gravacao de presets.txt no armazenamento) a cada N s DENTRO do laco do rig, so para MEDIR o efeito
-/// da gravacao no audio (plano draw_ab, docs/MEMORIA_RIG.md). 0 = desligado (padrao): o rig so grava depois de mover um parametro por MIDI.
-static GRAVA_S: AtomicUsize = AtomicUsize::new(0);
 /// `cadeia=vazia|ganho` (campanha de frequencia/bloco, docs/RIG.md 13.7): 0 = cadeia do pacote; 1 = S1 cadeia vazia (so a copia do bloco, sem ganho nem EQ);
 /// 2 = S2 ganho unitario (um unico estagio de ganho 1.0, sem EQ).
 static CADEIA: AtomicUsize = AtomicUsize::new(0);
@@ -234,11 +228,6 @@ static SIM_TEMPO_S: AtomicUsize = AtomicUsize::new(0);
 fn hz() -> usize {
     TAXA_HZ.load(Ordering::Relaxed)
 }
-/// Fade na troca de board: ~960 amostras = 20 ms, em blocos do tamanho do pacote.
-fn fade_blocks() -> usize {
-    (960 / blk()).max(1)
-}
-
 // ---- pacote em memoria -------------------------------------------------------------------
 
 /// Junta a pasta do pacote com um caminho relativo.
@@ -1057,17 +1046,8 @@ struct Rig {
     boards: Vec<Option<BoardRt>>,
     problems: Vec<String>,
     cur: usize,
-    /// Board que esta saindo durante o fade e quantos blocos de fade faltam.
-    prev: Option<usize>,
-    fade_left: usize,
+    /// Mudo (so o `fonte=teste` liga: a saida fica muda enquanto o sinal de teste passa pela cadeia).
     mute: bool,
-    /// Mapa MIDI do pacote, estado de cada CC (para pegar so a subida) e os ganhos controlaveis.
-    midi: Vec<MidiMap>,
-    cc_on: [bool; 128],
-    in_gain: Gain,
-    master: Gain,
-    mbuf: [ulib::MidiEvent; 32],
-    last_midi: TextoFixo,
     inq: Vec<f32>,
     /// Maior acumulo na fila de ENTRADA do rig (quadros) desde a ultima leitura: acima de 1 bloco = o rig esta atrasado e o atraso vira latencia fixa.
     inq_max: usize,
@@ -1077,16 +1057,11 @@ struct Rig {
     rd: Vec<i32>,
     wr: Vec<i32>,
     o_new: Vec<f32>,
-    o_old: Vec<f32>,
     /// bloco de entrada do laco (pre-alocado, `cap()` quadros): antes era um Vec novo por bloco
     xb: Vec<f32>,
     /// copia da entrada do bloco (antes do in_gain) para `saida=original`
     orig: Vec<f32>,
-    // estatisticas (janela de ~1 s)
     f: u64,
-    work: u64,
-    worst: u64,
-    blocks: u32,
     lost_in: u32,
     lost_out: u32,
     /// Integridade da sequencia (etapa 4 do P2, docs/DSP_BLOCO_VARIAVEL.md): contagens e hash por posicao de cada quadro. Ver `Integ`.
@@ -1099,11 +1074,7 @@ struct Rig {
     tot_blocks: u64,
     tot_work: u64,
     tot_worst: u64,
-    peak_in: f32,
-    peak_out: f32,
     has_input: bool,
-    last_draw_ms: u64,
-    shown: (f64, f64, f32, f32),
     lat_us: u32,
     /// Sem entrada de audio: sinal de demonstracao gerado em tempo real (ultimo instante e posicao).
     demo_last: u64,
@@ -1145,23 +1116,6 @@ struct Rig {
     /// Amostras de saida acima de 0 dBFS (|x| > 1, ANTES do corte duro de `to_i24`) e total de amostras: o `vivo` as informa (`vivo_clip`).
     clip: u64,
     out_samples: u64,
-    /// Presets de parametros por board: (board, plugin, k-esima instancia, parametro, valor). Gravados em
-    /// `<pacote>/presets.txt` no maximo 1x por segundo e reaplicados ao ligar.
-    presets: Vec<(usize, String, u8, String, f32)>,
-    presets_dirty_ms: u64,
-    /// buffer de texto e caminho do presets.txt, reutilizados por `save_presets`
-    presets_buf: String,
-    presets_path: String,
-    /// instante (ms) da ultima gravacao forcada por `grava_s=`
-    grava_ult_ms: u64,
-    /// `save_presets` medido (H-save): chamadas, soma e pior duracao (ticks), instante do fim da ultima, e o custo dos blocos na JANELA de
-    /// 100 ms depois de cada gravacao (histograma proprio e violacoes de prazo nela)
-    save_n: u64,
-    save_soma: u64,
-    save_max: u64,
-    save_fim: u64,
-    hist_j: Hist,
-    viol_j: u64,
 }
 
 /// Blocos de silencio escritos antes de comecar: a folga que absorve o jitter entre o laco do rig e a
@@ -1173,22 +1127,13 @@ static PRIME: AtomicUsize = AtomicUsize::new(PRIME_BLOCKS);
 impl Rig {
     fn new(dir: &str, l: Loaded, lat_us: u32) -> Rig {
         let first = l.boards.iter().position(|b| b.is_some()).unwrap_or(0);
-        let midi = l.pkg.midi.clone();
         Rig {
             dir: dir.to_string(),
             pkg: l.pkg,
             boards: l.boards,
             problems: l.problems,
             cur: first,
-            prev: None,
-            fade_left: 0,
             mute: false,
-            midi,
-            cc_on: [false; 128],
-            in_gain: Gain::new(RATE, 0.0, 10.0),
-            master: Gain::new(RATE, 0.0, 10.0),
-            mbuf: [ulib::MidiEvent { device: 0, status: 0, data1: 0, data2: 0 }; 32],
-            last_midi: TextoFixo::novo(),
             // pre-alocados no tamanho maximo: o laco nao aloca (a fila de entrada tem teto de 64 blocos; os buffers cobrem o bloco variavel)
             inq: Vec::with_capacity(blk() * 64 + VMAX),
             inq_max: 0,
@@ -1197,13 +1142,9 @@ impl Rig {
             rd: vec![0; 2 * 512],
             wr: vec![0; 2 * cap()],
             o_new: vec![0.0; cap()],
-            o_old: vec![0.0; cap()],
             xb: vec![0.0; cap()],
             orig: vec![0.0; cap()],
             f: tick_freq(),
-            work: 0,
-            worst: 0,
-            blocks: 0,
             lost_in: 0,
             lost_out: 0,
             ig: Integ::default(),
@@ -1212,11 +1153,7 @@ impl Rig {
             tot_blocks: 0,
             tot_work: 0,
             tot_worst: 0,
-            peak_in: 0.0,
-            peak_out: 0.0,
             has_input: true,
-            last_draw_ms: 0,
-            shown: (0.0, 0.0, 0.0, 0.0),
             lat_us,
             demo_last: 0,
             demo_pos: 0,
@@ -1244,219 +1181,12 @@ impl Rig {
             pre_peak: 0.0,
             clip: 0,
             out_samples: 0,
-            presets: Vec::with_capacity(64),
-            presets_dirty_ms: 0,
-            presets_buf: String::new(),
-            presets_path: String::new(),
-            grava_ult_ms: 0,
-            save_n: 0,
-            save_soma: 0,
-            save_max: 0,
-            save_fim: 0,
-            hist_j: Hist::new(),
-            viol_j: 0,
         }
     }
 
-    /// Le `<pacote>/presets.txt` (linhas `board plugin:k parametro valor`, board a partir de 1) e aplica.
-    fn load_presets(&mut self) {
-        let mut buf = vec![0u8; 16 * 1024];
-        let Some(n) = read_file(&join(&self.dir, "presets.txt"), &mut buf) else { return };
-        let text = String::from_utf8_lossy(&buf[..n]).to_string();
-        for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-            let t: Vec<&str> = line.split_whitespace().collect();
-            if t.len() != 4 {
-                continue;
-            }
-            let (Ok(bd), Ok(v)) = (t[0].parse::<usize>(), t[3].parse::<f32>()) else { continue };
-            let (id, nth) = match t[1].split_once(':') {
-                Some((i, k)) => (i, k.parse::<u8>().unwrap_or(1)),
-                None => (t[1], 1),
-            };
-            if bd >= 1 && self.apply_param_at(bd - 1, id, nth, t[2], v).is_some() {
-                self.remember(bd - 1, id, nth, t[2], v);
-            }
-        }
-        println!("rig: presets lidos ({} valores aplicados)", self.presets.len());
-    }
-
-    fn remember(&mut self, bd: usize, id: &str, nth: u8, name: &str, v: f32) {
-        match self.presets.iter_mut().find(|e| e.0 == bd && e.1 == id && e.2 == nth && e.3 == name) {
-            Some(e) => e.4 = v,
-            None => self.presets.push((bd, id.to_string(), nth, name.to_string(), v)),
-        }
-    }
-
-    fn save_presets(&mut self) {
-        let t_ini = ticks();
-        // buffer e caminho reutilizados entre gravacoes (nada novo no heap a cada salvamento depois da 1a)
-        let mut s = core::mem::take(&mut self.presets_buf);
-        s.clear();
-        s.push_str("# presets de parametros por board (gerado pelo rig): board plugin:k parametro valor\n");
-        for e in &self.presets {
-            let _ = core::fmt::Write::write_fmt(&mut s, format_args!("{} {}:{} {} {}\n", e.0 + 1, e.1, e.2, e.3, e.4));
-        }
-        if self.presets_path.is_empty() {
-            self.presets_path = join(&self.dir, "presets.txt");
-        }
-        let ok = grava(&self.presets_path, s.as_bytes());
-        self.presets_buf = s;
-        println!("rig: presets salvos ({} valores, {})", self.presets.len(), if ok { "ok" } else { "FALHOU" });
-        let d = ticks() - t_ini;
-        self.save_n += 1;
-        self.save_soma += d;
-        self.save_max = self.save_max.max(d);
-        self.save_fim = ticks().max(1);
-    }
-
-    /// Linha de resultado do `save_presets` (H-save): duracao da chamada e o custo dos blocos na janela de 100 ms depois de cada gravacao.
-    fn save_texto(&self) -> String {
-        let f = self.f.max(1);
-        format!(
-            "{} chamadas de save_presets: media {} us, pior {} us por chamada; janela de 100 ms depois de cada gravacao: {}; violacoes de prazo na janela {}",
-            self.save_n,
-            self.save_soma * 1_000_000 / f / self.save_n.max(1),
-            self.save_max * 1_000_000 / f,
-            self.hist_j.texto(f),
-            self.viol_j
-        )
-    }
-
-    /// Vai direto ao board `idx` (0 = o primeiro), se existir e estiver pronto.
-    fn goto(&mut self, idx: usize) {
-        if idx < self.boards.len() && self.boards[idx].is_some() && idx != self.cur {
-            if let Some(b) = self.boards[idx].as_mut() {
-                b.reset();
-            }
-            self.prev = Some(self.cur);
-            self.fade_left = fade_blocks();
-            self.cur = idx;
-        }
-    }
-
-    fn fire(&mut self, a: &MidiAction) {
-        match a {
-            MidiAction::Next => self.step(1),
-            MidiAction::Prev => self.step(-1),
-            MidiAction::Mute => self.mute = !self.mute,
-            MidiAction::Board(n) => self.goto((*n as usize).saturating_sub(1)),
-            MidiAction::Volume { .. } | MidiAction::InGain { .. } | MidiAction::Param { .. } => {}
-        }
-    }
-
-    /// Muda o parametro `name` da `nth`-esima instancia de `plugin` no board atual. `None` se nao existe.
-    fn apply_param(&mut self, plugin: &str, nth: u8, name: &str, v: f32) -> Option<()> {
-        let cur = self.cur;
-        self.apply_param_at(cur, plugin, nth, name, v)?;
-        self.remember(cur, plugin, nth, name, v);
-        if self.presets_dirty_ms == 0 {
-            self.presets_dirty_ms = ulib::uptime_ms().max(1); // grava no maximo 1x por segundo, mesmo com o knob em movimento
-        }
-        Some(())
-    }
-
-    fn apply_param_at(&mut self, bd: usize, plugin: &str, nth: u8, name: &str, v: f32) -> Option<()> {
-        let def = self.pkg.boards.get(bd)?;
-        let mut count = 0;
-        let mut idx = None;
-        for (i, st) in def.stages.iter().enumerate() {
-            if let Stage::Plugin(p) = st {
-                if p.id == plugin {
-                    count += 1;
-                    if count == nth {
-                        idx = Some(i);
-                        break;
-                    }
-                }
-            }
-        }
-        let board = self.boards.get_mut(bd)?.as_mut()?;
-        if let Rt::Plug(inst, names) = board.stages.get_mut(idx?)? {
-            let pi = names.iter().position(|n| n == name)?;
-            inst.set_param(pi as u32, v).ok()?;
-            return Some(());
-        }
-        None
-    }
-
-    /// Le os eventos MIDI pendentes e aplica o mapa do pacote.
-    fn midi_poll(&mut self) {
-        if self.midi.is_empty() {
-            return;
-        }
-        let n = ulib::midi_read(&mut self.mbuf);
-        self.midi_events(n);
-    }
-
-    /// Aplica os `n` primeiros eventos de `mbuf` ao mapa do pacote (separado de `midi_poll` para a medida `rig memmidi` injetar eventos).
-    fn midi_events(&mut self, n: usize) {
-        for k in 0..n {
-            let e = self.mbuf[k];
-            let (kind, d1, d2) = (e.status & 0xF0, e.data1, e.data2);
-            // o mapa sai do `self` enquanto o evento e tratado (sem clonar: `fire`/`apply_param` precisam de `&mut self`) e volta depois
-            let maps = core::mem::take(&mut self.midi);
-            for m in maps.iter() {
-                match (kind, m.trigger) {
-                    (0x90, MidiTrigger::Note(x)) if x == d1 && d2 > 0 => {
-                        self.last_midi.set(format_args!("nota {d1}"));
-                        self.fire(&m.action);
-                    }
-                    (0xB0, MidiTrigger::Cc(x)) if x == d1 => {
-                        self.last_midi.set(format_args!("CC {d1} = {d2}"));
-                        let level = |lo: f32, hi: f32| lo + (hi - lo) * d2 as f32 / 127.0;
-                        match &m.action {
-                            MidiAction::Volume { min_db, max_db } => self.master.set_db(level(*min_db, *max_db)),
-                            MidiAction::InGain { min_db, max_db } => self.in_gain.set_db(level(*min_db, *max_db)),
-                            MidiAction::Param { plugin, nth, name, min, max } => {
-                                let (nth, v) = (*nth, level(*min, *max));
-                                match self.apply_param(plugin, nth, name, v) {
-                                    Some(()) => self.last_midi.set(format_args!("CC {d1} -> {name} = {v:.2}")),
-                                    None => self.last_midi.set(format_args!("CC {d1}: {plugin}:{nth} {name} nao existe neste board")),
-                                }
-                            }
-                            a => {
-                                // so a subida (valor >= 64 depois de < 64): soltar o botao nao dispara de novo
-                                let on = d2 >= 64;
-                                let was = self.cc_on[d1 as usize];
-                                self.cc_on[d1 as usize] = on;
-                                if on && !was {
-                                    self.fire(a);
-                                }
-                            }
-                        }
-                    }
-                    (0xC0, MidiTrigger::Program) => {
-                        self.last_midi.set(format_args!("PC {d1}"));
-                        self.goto(d1 as usize);
-                    }
-                    _ => {}
-                }
-            }
-            self.midi = maps;
-        }
-    }
-
-    /// Vai para o board seguinte (`dir` = 1) ou anterior (-1) que esteja pronto; fade de ~20 ms.
-    fn step(&mut self, dir: isize) {
-        let n = self.boards.len() as isize;
-        if n == 0 {
-            return;
-        }
-        let mut i = self.cur as isize;
-        for _ in 0..n {
-            i = (i + dir).rem_euclid(n);
-            if self.boards[i as usize].is_some() {
-                if i as usize != self.cur {
-                    if let Some(b) = self.boards[i as usize].as_mut() {
-                        b.reset();
-                    }
-                    self.prev = Some(self.cur);
-                    self.fade_left = fade_blocks();
-                    self.cur = i as usize;
-                }
-                return;
-            }
-        }
+    /// Compatibilidade com o rigpkg: as linhas `midi` do rig.txt sao aceitas e IGNORADAS (o rig nao le MIDI nem troca de board). O aviso sai UMA vez, no inicio.
+    fn aviso_midi(&self) -> Option<String> {
+        (!self.pkg.midi.is_empty()).then(|| format!("rig: {} linha(s) `midi` do rig.txt ignoradas (o rig so roda a cadeia)", self.pkg.midi.len()))
     }
 
     /// Processa `x` (o bloco: `blk()` quadros no fixo, o N recebido no variavel) para `o_new[..x.len()]`.
@@ -1476,35 +1206,11 @@ impl Rig {
             return;
         };
         b.process(x, &mut self.o_new[..n]);
-        if let (Some(p), true) = (self.prev, self.fade_left > 0) {
-            if let Some(ob) = self.boards[p].as_mut() {
-                ob.process(x, &mut self.o_old[..n]);
-                let done = fade_blocks() - self.fade_left;
-                for k in 0..n {
-                    let t = ((done * blk() + k) as f32 / (fade_blocks() * blk()) as f32).min(1.0);
-                    self.o_new[k] = self.o_old[k] * (1.0 - t) + self.o_new[k] * t;
-                }
-            }
-            self.fade_left -= 1;
-            if self.fade_left == 0 {
-                self.prev = None;
-            }
-        }
         let dt = ticks() - t0;
-        self.work += dt;
-        self.worst = self.worst.max(dt);
-        self.blocks += 1;
         self.tot_work += dt;
         self.tot_worst = self.tot_worst.max(dt);
         self.tot_blocks += 1;
         self.hist.add(dt, self.f);
-        if self.save_fim != 0 && ticks().wrapping_sub(self.save_fim) < self.f / 10 {
-            // janela de 100 ms depois de uma gravacao de presets (H-save)
-            self.hist_j.add(dt, self.f);
-            if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
-                self.viol_j += 1;
-            }
-        }
         if dt.saturating_mul(hz() as u64) > (n as u64).saturating_mul(self.f) {
             self.viol += 1;
             if n < blk() {
@@ -1516,49 +1222,6 @@ impl Rig {
         }
     }
 
-    fn draw(&mut self) {
-        let now = ulib::uptime_ms();
-        if self.presets_dirty_ms != 0 && now.saturating_sub(self.presets_dirty_ms) > 1000 {
-            self.presets_dirty_ms = 0;
-            self.save_presets();
-        }
-        if now.saturating_sub(self.last_draw_ms) < 500 {
-            return;
-        }
-        self.last_draw_ms = now;
-        if self.blocks > 0 {
-            let us = |t: f64| t * 1e6 / self.f as f64;
-            let budget = blk() as f64 * 1e6 / hz() as f64;
-            let avg = us(self.work as f64 / self.blocks as f64);
-            self.shown = (100.0 * avg / budget, 100.0 * us(self.worst as f64) / budget, self.peak_in, self.peak_out);
-            self.work = 0;
-            self.worst = 0;
-            self.blocks = 0;
-            self.peak_in = 0.0;
-            self.peak_out = 0.0;
-        }
-        print!("\x0c");
-        println!("rig: \"{}\"  ({})   {}", self.pkg.name, self.dir, if self.mute { "[MUDO]" } else { "" });
-        let name = self.boards.get(self.cur).and_then(|b| b.as_ref()).map_or("(nenhum board pronto)", |b| b.name.as_str());
-        println!("board {}/{}: {}", self.cur + 1, self.boards.len(), name);
-        println!();
-        println!("entrada: {}{:>3.0}%   saida: {:>3.0}%", if self.has_input { "" } else { "SEM ENTRADA: sinal de demonstracao " }, 100.0 * self.shown.2, 100.0 * self.shown.3);
-        println!("CPU do bloco: media {:.1}%  pior {:.1}%   (bloco de {} = {:.0} us)", self.shown.0, self.shown.1, blk(), blk() as f64 * 1e6 / hz() as f64);
-        println!("clip (acima de 0 dBFS, antes do corte): {} de {} amostras   pico da cadeia {:.2}", self.clip, self.out_samples, self.pre_peak);
-        println!("perdas: entrada {}  saida {}   adiantamento da saida: {}", self.lost_in, self.lost_out, Adiant(self.lat_us));
-        println!();
-        for (i, b) in self.boards.iter().enumerate() {
-            println!("  {} {:>2}. {}{}", if i == self.cur { ">" } else { " " }, i + 1, self.pkg.boards[i].name, if b.is_none() { "   (PULADO: erro)" } else { "" });
-        }
-        for p in self.problems.iter().take(4) {
-            println!("! {p}");
-        }
-        println!();
-        if !self.midi.is_empty() {
-            println!("MIDI: {} mapeamentos   ultimo: {}", self.midi.len(), if self.last_midi.is_empty() { "-" } else { self.last_midi.as_str() });
-        }
-        println!("1/p anterior   2/n seguinte   3/m mudo   Menu volta");
-    }
 }
 
 impl App for Rig {
@@ -1580,26 +1243,10 @@ impl App for Rig {
         for _ in 0..PRIME.load(Ordering::Relaxed) {
             ulib::audio_write(&self.wr[..2 * blk()]);
         }
-        print!("\x0c");
         self.drena_entrada();
         println!("rig: pronto, {} boards", self.boards.len());
-    }
-
-    fn on_press(&mut self, pos: usize) {
-        match pos {
-            0 => self.step(-1),
-            1 => self.step(1),
-            2 => self.mute = !self.mute,
-            _ => {}
-        }
-    }
-
-    fn on_char(&mut self, c: u8) {
-        match c {
-            b'p' | b'P' => self.step(-1),
-            b'n' | b'N' => self.step(1),
-            b'm' | b'M' => self.mute = !self.mute,
-            _ => {}
+        if let Some(t) = self.aviso_midi() {
+            println!("{t}");
         }
     }
 
@@ -1621,20 +1268,6 @@ impl App for Rig {
             if ticks().wrapping_sub(t0) > spin {
                 break;
             }
-        }
-        WD_WHERE.store(20, Ordering::Relaxed);
-        self.midi_poll();
-        WD_WHERE.store(21, Ordering::Relaxed);
-        let gs = GRAVA_S.load(Ordering::Relaxed) as u64;
-        if gs > 0 {
-            let now = ulib::uptime_ms();
-            if now.saturating_sub(self.grava_ult_ms) >= gs * 1000 {
-                self.grava_ult_ms = now;
-                self.save_presets();
-            }
-        }
-        if TELA.load(Ordering::Relaxed) != 0 {
-            self.draw();
         }
         WD_WHERE.store(22, Ordering::Relaxed);
         true
@@ -1676,7 +1309,6 @@ impl Rig {
         for _ in 0..n.min(blk() * 4) {
             let v = if self.inject { self.demo[self.demo_pos] * 0.3 } else { self.demo[self.demo_pos] };
             self.demo_pos = (self.demo_pos + 1) % self.demo.len();
-            self.peak_in = self.peak_in.max(v.abs());
             if self.inq.len() < blk() * 64 {
                 self.ig.entra(v);
                 self.inq.push(v);
@@ -1703,7 +1335,6 @@ impl Rig {
                     self.has_input = true;
                     for k in 0..if self.inject { 0 } else { n } {
                         let v = self.rd[2 * k + use_right as usize] as f32 / 8_388_608.0;
-                        self.peak_in = self.peak_in.max(v.abs());
                         if self.inq.len() < blk() * 64 {
                             self.ig.entra(v);
                             self.inq.push(v);
@@ -1781,10 +1412,8 @@ impl Rig {
             if so {
                 self.orig[..n].copy_from_slice(&x[..n]);
             }
-            self.in_gain.process(&mut x[..n]);
             self.process_block(&x[..n]);
             WD_WHERE.store(13, Ordering::Relaxed);
-            self.master.process(&mut self.o_new[..n]);
             // integridade: o bloco que saiu da fila (x, antes do ganho) e o que a cadeia devolveu (antes da porta, do mudo e do clique)
             self.ig.bloco(&x[..n], &self.o_new[..n]);
             if so {
@@ -1849,7 +1478,6 @@ impl Rig {
             }
             for k in 0..n {
                 let v = to_i24(self.o_new[k]);
-                self.peak_out = self.peak_out.max(self.o_new[k].abs());
                 self.wr[2 * k] = v;
                 self.wr[2 * k + 1] = v;
             }
@@ -2005,45 +1633,6 @@ fn first_line(s: &str) -> &str {
     s.lines().next().unwrap_or("").trim()
 }
 
-/// Valida `<dir>/presets.txt` (formato de `Rig::load_presets`) contra o pacote: board, plugin e valor.
-fn check_presets(r: &mut Res, tag: &str, path: &str, pkg: &Package) {
-    let mut buf = vec![0u8; 24 * 1024];
-    let Ok(n) = read_all(path, &mut buf) else {
-        r.info(&format!("presets_{tag}"), "ausente (vale o rig.txt)");
-        return;
-    };
-    let text = String::from_utf8_lossy(&buf[..n]).to_string();
-    let mut bad: Vec<String> = Vec::new();
-    let mut count = 0;
-    for (ln, line) in text.lines().enumerate().map(|(i, l)| (i + 1, l.trim())).filter(|(_, l)| !l.is_empty() && !l.starts_with('#')) {
-        count += 1;
-        let t: Vec<&str> = line.split_whitespace().collect();
-        if t.len() != 4 {
-            bad.push(format!("linha {ln}: esperava 4 campos"));
-            continue;
-        }
-        let (Ok(bd), Ok(_v)) = (t[0].parse::<usize>(), t[3].parse::<f32>()) else {
-            bad.push(format!("linha {ln}: board ou valor invalido"));
-            continue;
-        };
-        let (id, nth) = match t[1].split_once(':') {
-            Some((i, k)) => (i, k.parse::<usize>().unwrap_or(1)),
-            None => (t[1], 1),
-        };
-        match pkg.boards.get(bd.wrapping_sub(1)) {
-            None => bad.push(format!("linha {ln}: board {bd} nao existe")),
-            Some(def) => {
-                let have = def.stages.iter().filter(|s| matches!(s, Stage::Plugin(p) if p.id == id)).count();
-                if have < nth {
-                    bad.push(format!("linha {ln}: {id}:{nth} nao existe no board {bd}"));
-                }
-            }
-        }
-    }
-    r.check(&format!("presets_{tag}"), bad.is_empty(), &bad.join("; "));
-    r.info(&format!("presets_{tag}_linhas"), &format!("{count}"));
-}
-
 /// Mede o custo por bloco de cada board (como `rig sim`) e compara com o orcamento do bloco.
 fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
     let l = match load_package(dir) {
@@ -2088,16 +1677,7 @@ fn selftest_package(r: &mut Res, tag: &str, dir: &str) {
             &format!("\"{}\" medio {med:.1} us ({:.1}% do bloco) pior {worst:.1} us ({:.1}%), estimado {est:.0} us", b.name, 100.0 * med / budget, 100.0 * worst / budget),
         );
     }
-    check_presets(r, tag, &join(dir, "presets.txt"), &pkg);
-    if tag == "rig" {
-        // presets de exemplo que vao no pacote de teste (sdcard/files/testes/rig/presets.txt), validados contra o /rig
-        let ex = "/testes/rig/presets.txt";
-        if ulib::fs::stat(ex).is_some() {
-            check_presets(r, "exemplo", ex, &pkg);
-        } else {
-            r.fail("presets_exemplo", "falta /testes/rig/presets.txt (deveria vir no pacote)");
-        }
-    }
+    r.info(&format!("presets_{tag}"), "removido: o rig nao le nem grava presets (decisao do usuario, docs/MEMORIA_RIG.md secao 10)");
 }
 
 fn selftest(out: &str, extra: &[String]) {
@@ -5088,12 +4668,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_PHASE.store(1, Ordering::Relaxed);
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     let mut rig = Rig::new(&dir, l, lat_us);
-    if GRAVA_S.load(Ordering::Relaxed) > 0 {
-        // gravacao forcada (`grava_s=`): vai para a pasta de resultados (nao suja o pacote) e com um conjunto tipico de entradas
-        rig.presets_path = join(out, "presets_teste.txt");
-        for (k, nome) in ["freq", "gain", "q", "level", "size", "mix", "time", "feedback"].iter().enumerate() {
-            rig.remember(0, "com.leanos.eq", 1 + k as u8 / 4, nome, 0.5);
-        }
+    if let Some(t) = rig.aviso_midi() {
+        res.info("midi_ignorado", &t);
     }
     rig.on_start(); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
     WD_PHASE.store(2, Ordering::Relaxed);
@@ -5107,9 +4683,6 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     if malha {
         rig.gate = true; // so o clique do kernel passa pela cadeia ate a saida
     }
-    if TELA.load(Ordering::Relaxed) == 2 {
-        TELA.store(0, Ordering::Relaxed); // o `rig vivo` mede o audio: sem tela no laco, salvo `tela=1` (docs/RIG.md 13.10)
-    }
     if malha && extra.iter().any(|a| a == "varre") {
         // aquecimento + dreno antes da varredura (a 1a volta paga custos de primeira vez que virariam degrau na fila de saida)
         let aq = ticks();
@@ -5120,7 +4693,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             "laco_voltas_longas",
             &format!(
                 "{}; volta de aquecimento antes do dreno {} us (a varredura mede por passo; voltas longas no laco nao sao listadas aqui)",
-                if TELA.load(Ordering::Relaxed) != 0 { "tela no laco: SIM (tela=1)" } else { "tela no laco: nao (tela=0, padrao do vivo)" },
+                "tela no laco: nao (a tela foi removida do rig; `tela=` e ignorado)",
                 aquece_us
             ),
         );
@@ -5207,7 +4780,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let fila_saida = ulib::audio_soak_text(15, &mut qb).to_string();
     let tela_txt = format!(
         "{}; volta de aquecimento antes do dreno {} us",
-        if TELA.load(Ordering::Relaxed) != 0 { "tela no laco: SIM (tela=1)" } else { "tela no laco: nao (tela=0, padrao do vivo)" },
+        "tela no laco: nao (a tela foi removida do rig; `tela=` e ignorado)",
         aquece_us
     );
     let voltas_txt: Vec<String> = voltas.iter().map(|&(t, d)| format!("{} ms: {} us", t / 1000, d)).collect();
@@ -5224,7 +4797,6 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let pre_peak = rig.pre_peak;
     let (clip, out_samples) = (rig.clip, rig.out_samples);
     let (hist, viol) = (core::mem::replace(&mut rig.hist, Hist::new()), rig.viol);
-    let (save_txt, save_n) = (rig.save_texto(), rig.save_n);
     let click_log = core::mem::take(&mut rig.click_log);
     let degraus = core::mem::take(&mut rig.degraus);
     rig.t_laco = 0;
@@ -5309,9 +4881,6 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.info("vivo_gap_audio", &format!("maior intervalo {gap} us (acima de 5 ms: {gaps5}, acima de 20 ms: {big})"));
     res.check("vivo_sem_gaps_5ms", gaps5 == 0, &format!("a thread de audio ficou parada mais de 5 ms em {gaps5} voltas (maior {gap} us): risco para o audio continuo"));
     let clean = lost_out == 0 && lost_in == 0 && de == 0 && du == 0;
-    if save_n > 0 {
-        res.info("vivo_save", &save_txt);
-    }
     res.info("vivo_custo_dist", &format!("custo por bloco: {}; violacoes de deadline (bloco acima da janela): {viol}", hist.texto(f as u64)));
     if let Some(t) = fj_texto() {
         res.info("vivo_threads", &t);
@@ -6924,65 +6493,15 @@ fn spin(secs: u64) {
 
 // ---- medida do heap do rig (docs/MEMORIA_RIG.md) ---------------------------------------------
 
-/// Texto de tamanho fixo dentro do struct (sem alocar): `last_midi` do rig. Trunca no limite, em fronteira de caractere.
-struct TextoFixo {
-    buf: [u8; 160],
-    len: usize,
-}
-
-impl TextoFixo {
-    const fn novo() -> TextoFixo {
-        TextoFixo { buf: [0; 160], len: 0 }
-    }
-    fn set(&mut self, args: core::fmt::Arguments) {
-        self.len = 0;
-        let _ = core::fmt::Write::write_fmt(self, args);
-    }
-    fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-    fn as_str(&self) -> &str {
-        core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
-    }
-}
-
-impl core::fmt::Write for TextoFixo {
-    fn write_str(&mut self, s: &str) -> core::fmt::Result {
-        for c in s.chars() {
-            let n = c.len_utf8();
-            if self.len + n > self.buf.len() {
-                break;
-            }
-            c.encode_utf8(&mut self.buf[self.len..]);
-            self.len += n;
-        }
-        Ok(())
-    }
-}
-
-/// Texto do adiantamento da saida na tela (escrito direto no `println!`, sem `String`).
-struct Adiant(u32);
-
-impl core::fmt::Display for Adiant {
-    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
-        if self.0 == 0 {
-            f.write_str("58 ms (normal)")
-        } else {
-            write!(f, "{:.3} ms{}", (self.0 & !ulib::audio::LATE_FLAG) as f32 / 1000.0, if self.0 & ulib::audio::LATE_FLAG != 0 { " tardio" } else { "" })
-        }
-    }
-}
-
 /// Bytes ja entregues pelo alocador do rig (o `NEXT` do bump: nunca diminui). Leitura, sem instrumento novo.
 fn heap_usado() -> usize {
     NEXT.load(Ordering::Relaxed)
 }
 
-/// `rig memmidi <pasta> [eventos=N] [seg=S]`: quanto o heap do rig cresce (1) com a cadeia tocando parada, sem MIDI (o `on_tick` do
-/// rig por S segundos: pump, midi_poll, draw) e (2) por evento MIDI de cada tipo do mapa do pacote (injetado em `mbuf`, o mesmo
-/// caminho do `midi_poll`). Sem interface de audio (QEMU/PC): o sinal vem do gerador interno do rig. So leitura; nao grava nada.
-fn memmidi(dir: &str, extra: &[String]) {
-    let n_ev: usize = extra.iter().find_map(|a| a.strip_prefix("eventos=")).and_then(|v| v.parse().ok()).unwrap_or(2000usize).clamp(10, 100_000);
+/// `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]`: o laco do rig (`on_tick`: so o pump) por S segundos, sem aparelho de audio
+/// (QEMU/PC: o sinal vem do gerador interno do rig). Informa o heap por bloco e por volta, o custo por bloco, a maior volta e as voltas acima
+/// de 700 us. So leitura; nao grava nada (salvo `arq=`, as linhas MEM em arquivo). Sucede o `rig memmidi` (docs/MEMORIA_RIG.md, secao 10).
+fn memlaco(dir: &str, extra: &[String]) {
     let seg: u64 = extra.iter().find_map(|a| a.strip_prefix("seg=")).and_then(|v| v.parse().ok()).unwrap_or(5u64).clamp(1, 600);
     let mut log = String::new();
     macro_rules! mlog {
@@ -6993,127 +6512,43 @@ fn memmidi(dir: &str, extra: &[String]) {
             log.push('\n');
         }};
     }
-    let l = match load_package(dir) {
-        Ok(l) => l,
-        Err(e) => {
-            mlog!("MEM ERRO: {e}");
-            if let Some(arq) = extra.iter().find_map(|a| a.strip_prefix("arq=")) {
-                let _ = grava(arq, log.as_bytes());
+    match load_package(dir) {
+        Ok(l) => {
+            let mut rig = Rig::new(dir, l, 0);
+            if let Some(t) = rig.aviso_midi() {
+                mlog!("MEM midi_ignorado: {t}");
             }
-            return;
-        }
-    };
-    let mut rig = Rig::new(dir, l, 0);
-    let (f, bl) = (rig.f, blk());
-    mlog!("MEM config: bloco {bl} quadros a {} Hz ({} us), heap do rig {} KiB (bump), {} mapeamentos MIDI, {} boards", hz(), bl as u64 * 1_000_000 / hz() as u64, HEAP_SIZE >> 10, rig.midi.len(), rig.boards.len());
-    mlog!("MEM heap_apos_montar: {} bytes ({} KiB)", heap_usado(), heap_usado() >> 10);
-    // (1) sem MIDI
-    let (h0, b0, t0) = (heap_usado(), rig.tot_blocks, ulib::uptime_ms());
-    while ulib::uptime_ms() - t0 < seg * 1000 {
-        rig.on_tick();
-    }
-    let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
-    mlog!("MEM sem_midi: N={db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por bloco; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 * 60_000 / dt.max(1));
-    mlog!("MEM sem_midi_pior_bloco: {} us (de {} us do bloco; QEMU, indicativo)", rig.tot_worst * 1_000_000 / f, bl as u64 * 1_000_000 / hz() as u64);
-    // (2) por evento
-    let casos: [(&str, u8, u8, u8); 6] = [("CC param (9)", 0xB0, 9, 0), ("CC volume (7)", 0xB0, 7, 0), ("CC ganho de entrada (8)", 0xB0, 8, 0), ("nota 36 (mudo)", 0x90, 36, 100), ("program change", 0xC0, 0, 0), ("CC sem mapa (100)", 0xB0, 100, 0)];
-    for (nome, status, d1, d2) in casos {
-        let (h0, t0) = (heap_usado(), ticks());
-        for k in 0..n_ev {
-            let v = if status == 0xB0 { ((k * 7) % 128) as u8 } else { d2 };
-            let dd1 = if status == 0xC0 { (k % 2) as u8 } else { d1 };
-            rig.mbuf[0] = ulib::MidiEvent { device: 0, status, data1: dd1, data2: v };
-            rig.midi_events(1);
-        }
-        let (dh, dtk) = (heap_usado() - h0, ticks() - t0);
-        mlog!("MEM evento {nome}: N={n_ev} eventos: heap +{dh} bytes ({} bytes por evento), {} ns por evento (contador {f} Hz)", dh / n_ev, dtk as u128 * 1_000_000_000 / f as u128 / n_ev as u128);
-    }
-    // (3) laco completo: um CC de parametro (9) por volta do on_tick (pump + midi + draw a cada 500 ms + presets.txt a cada >= 1 s)
-    let (h0, b0, t0, mut ev) = (heap_usado(), rig.tot_blocks, ulib::uptime_ms(), 0u64);
-    while ulib::uptime_ms() - t0 < seg * 1000 {
-        rig.mbuf[0] = ulib::MidiEvent { device: 0, status: 0xB0, data1: 9, data2: (ev % 128) as u8 };
-        rig.midi_events(1);
-        ev += 1;
-        rig.on_tick();
-    }
-    let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks - b0, ulib::uptime_ms() - t0);
-    mlog!("MEM laco_com_cc: N={ev} eventos e {db} blocos em {dt} ms: heap +{dh} bytes ({} bytes por evento; {} bytes por minuto)", dh as u64 / ev.max(1), dh as u64 * 60_000 / dt.max(1));
-    // (4) custos pontuais no laco (indicativos, QEMU): draw (varias linhas na serial), save_presets (grava arquivo), fila de entrada com atraso, fade de troca de board
-    let us = |t: u64| t as u128 * 1_000_000 / f as u128;
-    let us10 = |t: u64| t as u128 * 10_000_000 / f as u128; // decimos de us
-    let mut mx = 0u64;
-    let mut soma = 0u64;
-    for _ in 0..20 {
-        rig.last_draw_ms = 0;
-        let t = ticks();
-        rig.draw();
-        let d = ticks() - t;
-        soma += d;
-        mx = mx.max(d);
-    }
-    mlog!("MEM draw: N=20 chamadas: media {} us, maior {} us (a serial do QEMU domina; no Pi a tela e o framebuffer)", us(soma / 20), us(mx));
-    let (mut soma, mut mx) = (0u64, 0u64);
-    for _ in 0..10 {
-        let t = ticks();
-        rig.save_presets();
-        let d = ticks() - t;
-        soma += d;
-        mx = mx.max(d);
-    }
-    mlog!("MEM save_presets: N=10 chamadas ({} entradas): media {} us, maior {} us (grava {}/presets.txt)", rig.presets.len(), us(soma / 10), us(mx), dir);
-    for (nome, fila) in [("fila com 1 bloco", bl), ("fila com 64 blocos (teto)", bl * 64)] {
-        rig.inq.clear();
-        rig.inq.resize(fila, 0.1);
-        let mut x = vec![0.0f32; bl];
-        let t = ticks();
-        for _ in 0..20_000 {
-            x.copy_from_slice(&rig.inq[..bl]);
-            rig.inq.drain(..bl);
-            rig.inq.resize(fila, 0.1); // reposicao (custo comum aos dois casos: memset de 1 bloco)
-        }
-        mlog!("MEM drain {nome}: N=20000 blocos: {} ns por bloco (copia + drain + reposicao)", ticks().wrapping_sub(t) as u128 * 1_000_000_000 / f as u128 / 20_000);
-    }
-    rig.inq.clear();
-    rig.tot_worst = 0;
-    let b0 = rig.tot_blocks;
-    for k in 0..40 {
-        rig.goto(k % 2);
-        let t = ulib::uptime_ms();
-        while ulib::uptime_ms() - t < 60 {
-            rig.on_tick();
-        }
-    }
-    mlog!("MEM troca_de_board: N=40 trocas ({} blocos; fade de {} blocos): pior bloco {} us, de {} us do bloco", rig.tot_blocks - b0, fade_blocks(), us10(rig.tot_worst) as f64 / 10.0, bl as u64 * 1_000_000 / hz() as u64);
-    // (5) A/B do laco: tela desligada x ligada (draw a cada 500 ms) x desligada com gravacao a cada 1 s, o MESMO on_tick por `seg` s cada (plano draw_ab no QEMU)
-    if extra.iter().any(|a| a == "ab") {
-        for (nome, tela, grava) in [("tela=0", 0usize, 0usize), ("tela=1", 1, 0), ("tela=0 grava_s=1", 0, 1), ("tela=1 grava_s=1", 1, 1)] {
-            TELA.store(tela, Ordering::Relaxed);
-            GRAVA_S.store(grava, Ordering::Relaxed);
+            let (f, bl) = (rig.f.max(1), blk());
+            mlog!("MEM config: bloco {bl} quadros a {} Hz ({} us), heap do rig {} KiB (bump), {} boards", hz(), bl as u64 * 1_000_000 / hz() as u64, HEAP_SIZE >> 10, rig.boards.len());
+            mlog!("MEM heap_apos_montar: {} bytes ({} KiB)", heap_usado(), heap_usado() >> 10);
+            let aq = ticks();
+            rig.on_tick(); // volta de aquecimento (custos de primeira vez), fora da medida como no `vivo`
+            let aquece_us = (ticks() - aq) * 1_000_000 / f;
+            rig.drena_entrada();
+            rig.tot_blocks = 0;
+            rig.tot_worst = 0;
             rig.hist = Hist::new();
-            (rig.save_n, rig.save_soma, rig.save_max, rig.save_fim, rig.viol_j) = (0, 0, 0, 0, 0);
-            rig.hist_j = Hist::new();
-            (rig.viol, rig.tot_blocks, rig.tot_worst) = (0, 0, 0);
-            rig.last_draw_ms = 0;
-            let (t0, h0) = (ulib::uptime_ms(), heap_usado());
-            let mut volta_max = 0u64;
+            rig.viol = 0;
+            let (h0, t0) = (heap_usado(), ulib::uptime_ms());
+            let (mut voltas, mut longas, mut maior) = (0u64, 0u64, 0u64);
             while ulib::uptime_ms() - t0 < seg * 1000 {
-                let t = ticks();
+                let va = ticks();
                 rig.on_tick();
-                volta_max = volta_max.max(ticks() - t);
+                let dv = (ticks() - va) * 1_000_000 / f;
+                voltas += 1;
+                longas += (dv > 700) as u64;
+                maior = maior.max(dv);
             }
-            mlog!("MEM ab {nome}: N={} blocos em {} ms; custo por bloco: {}; violacoes de prazo {}; maior volta do laco {} us; heap +{} bytes", rig.tot_blocks, ulib::uptime_ms() - t0, rig.hist.texto(f), rig.viol, us(volta_max), heap_usado() - h0);
-            if rig.save_n > 0 {
-                mlog!("MEM ab {nome} save: {}", rig.save_texto());
-            }
-            (rig.save_n, rig.save_soma, rig.save_max, rig.save_fim, rig.viol_j) = (0, 0, 0, 0, 0);
-            rig.hist_j = Hist::new();
+            let (dh, db, dt) = (heap_usado() - h0, rig.tot_blocks, ulib::uptime_ms() - t0);
+            mlog!("MEM laco: {voltas} voltas e {db} blocos em {dt} ms (aquecimento {aquece_us} us): heap +{dh} bytes ({} bytes por bloco; {} bytes por volta; {} bytes por minuto)", dh as u64 / db.max(1), dh as u64 / voltas.max(1), dh as u64 * 60_000 / dt.max(1));
+            mlog!("MEM laco_custo: custo por bloco: {}; violacoes de prazo {}", rig.hist.texto(f), rig.viol);
+            mlog!("MEM laco_voltas: maior volta {maior} us; voltas acima de 700 us: {longas} (QEMU, indicativo)");
+            mlog!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
         }
-        TELA.store(0, Ordering::Relaxed);
-        GRAVA_S.store(0, Ordering::Relaxed);
+        Err(e) => mlog!("MEM ERRO: {e}"),
     }
-    mlog!("MEM heap_final: {} bytes ({} KiB de {} KiB)", heap_usado(), heap_usado() >> 10, HEAP_SIZE >> 10);
     if let Some(arq) = extra.iter().find_map(|a| a.strip_prefix("arq=")) {
-        let _ = grava(arq, log.as_bytes()); // `arq=<arquivo>`: as linhas MEM tambem em arquivo (sessao draw_ab)
+        let _ = grava(arq, log.as_bytes());
     }
 }
 
@@ -7139,7 +6574,7 @@ fn main() {
     let mut p3boot_mode = false;
     let mut portas_mode = false;
     let mut soak_mode = false;
-    let mut memmidi_mode = false;
+    let mut memlaco_mode = false;
     let mut taxas_mode: Option<bool> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut dir: Option<String> = None;
@@ -7206,8 +6641,8 @@ fn main() {
             taxas_mode = Some(true);
         } else if t == "soak" {
             soak_mode = true; // `rig soak <pasta> [min=30] [limite=S]`: teste de resistencia do round trip (docs/AUDIO.md §16)
-        } else if t == "memmidi" {
-            memmidi_mode = true; // `rig memmidi <pasta> [eventos=N] [seg=S]`: crescimento do heap por bloco e por evento MIDI (docs/MEMORIA_RIG.md)
+        } else if t == "memlaco" {
+            memlaco_mode = true; // `rig memlaco <pasta> [seg=S] [block=N] [arq=<arquivo>]`: heap por bloco/volta e custo do laco (docs/MEMORIA_RIG.md)
         } else if t == "portas" {
             portas_mode = true; // `rig portas <pasta>`: mapa das portas USB (docs/AUDIO.md §14)
         } else if t == "p3boot" {
@@ -7240,10 +6675,8 @@ fn main() {
             sim_rotulo = v.to_string(); // nome da sessao na linha RESULTADO (padrao plugins_custo)
         } else if let Some(v) = t.strip_prefix("prime=") {
             PRIME.store(v.parse().unwrap_or(PRIME_BLOCKS).min(4), Ordering::Relaxed);
-        } else if let Some(v) = t.strip_prefix("tela=") {
-            TELA.store(v.parse().unwrap_or(1), Ordering::Relaxed);
-        } else if let Some(v) = t.strip_prefix("grava_s=") {
-            GRAVA_S.store(v.parse().unwrap_or(0).min(3600), Ordering::Relaxed);
+        } else if t.starts_with("tela=") || t.starts_with("grava_s=") {
+            // aceitos e IGNORADOS: a tela e a gravacao de presets foram removidas do rig (sessoes antigas ainda passam esses tokens)
         } else if let Some(v) = t.strip_prefix("dreno=") {
             DRENO.store(v.parse().unwrap_or(1), Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("fila=") {
@@ -7322,9 +6755,9 @@ fn main() {
         soak(&out, &positional[1.min(positional.len())..]);
         return;
     }
-    if memmidi_mode {
+    if memlaco_mode {
         let d = positional.first().cloned().unwrap_or_else(find_package);
-        memmidi(&d, &positional[1.min(positional.len())..]);
+        memlaco(&d, &positional[1.min(positional.len())..]);
         return;
     }
     if portas_mode {
@@ -7416,7 +6849,6 @@ fn main() {
                 println!("{}", assentar_fluxo()); // opt-in: precisa do loopback Main 1 -> entrada 1
             }
             let mut rig = Rig::new(&dir, l, lat_us);
-            rig.load_presets();
             // Descarta o que a captura juntou enquanto o pacote carregava (audio velho; sem isso contava como perda de entrada).
             while let Some(n) = ulib::capture::read(&mut rig.rd) {
                 if n == 0 {
