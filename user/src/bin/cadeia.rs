@@ -3828,7 +3828,20 @@ impl Cadeia {
         let mut cor = ui::ON;
         let mut ok = true;
         match self.issues.iter().find(|(_, bi, _)| bi.is_none() || *bi == Some(self.b)) {
-            Some((sev, _, m)) => {
+            Some((sev, bi, m)) => {
+                // o estado é do board inteiro: diz EM QUAL cadeia e plugin está o problema, para não parecer que é
+                // do plugin selecionado (ex.: cadeia 2 com NAM sem arquivo, a cadeia 1 está certa)
+                if let Some((_, no, _)) = self.onde_erro(*bi, m, 0) {
+                    let n = self.items_len();
+                    if no >= 2 && no < n + 2 {
+                        let nome = match &self.boards[self.b].items[no - 2] {
+                            Item::St(Stage::Plugin(p), _) => curto(&p.id).to_ascii_uppercase(),
+                            Item::St(Stage::Eq(_), _) => "EQ".to_string(),
+                            Item::Ramo => "ramo".to_string(),
+                        };
+                        let _ = write!(st, "cadeia {}, {}: ", self.cadeia_do_no(no) + 1, nome);
+                    }
+                }
                 let _ = write!(st, "{}", m);
                 cor = if *sev == Severity::Error { ui::ERRO } else { ui::AVISO };
                 ok = false;
@@ -3964,7 +3977,7 @@ impl Cadeia {
                                 "nam" => 0xC08CFF,
                                 "ir" => 0xFFA24A,
                                 "gate" => 0x36D1C4,
-                                "gain" => 0xFF6B6B,
+                                "gain" => 0x5FD08A, // verde (como no D6): vermelho fica só para erro
                                 "delay" => 0x5C9DFF,
                                 "octave" => 0xB98CFF,
                                 _ => 0x6CC4FF,
