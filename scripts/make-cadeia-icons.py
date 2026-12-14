@@ -279,18 +279,18 @@ def gera_numeros():
 
 
 def gera_erros():
-    # tecla 14 com erros de validação: "Ver erros" e o número (e1..e9, e9mais); vazio = tecla sem função (preta)
+    # tecla 14 com erros de validação: continua "Gravar" (disco), em vermelho, com o número de erros
+    # (e1..e9, e9mais); apertar tenta gravar e abre a lista de erros. vazio = tecla sem função (preta)
     Image.new("RGB", (100, 100), (0, 0, 0)).save(OUT / "vazio.jpg", quality=92)
     for n in list(range(1, 10)) + ["9mais"]:
         cor = (170, 40, 52)
         im = Image.new("RGB", (100, 100), cor)
         d = ImageDraw.Draw(im)
         d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
-        txt = "9+" if n == "9mais" else str(n)
-        f = font(44)
-        bb = d.textbbox((0, 0), txt, font=f)
-        d.text(((100 - (bb[2] - bb[0])) / 2 - bb[0], 8 - bb[1]), txt, font=f, fill=BRANCO)
-        linha(d, "Ver erros", 66, 19)
+        pictograma(d, "disco", "", 50, 30, cor)
+        txt = "9+ erros" if n == "9mais" else (f"{n} erro" if n == 1 else f"{n} erros")
+        linha(d, "Gravar", 58, 19)
+        linha(d, txt, 79, 17)
         im.rotate(180).save(OUT / f"e{n}.jpg", quality=92)
 
 

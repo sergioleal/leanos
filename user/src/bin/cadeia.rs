@@ -401,8 +401,8 @@ const PAG4: [Tecla; 15] = [
     t("Gravar", "", Base::Disco, Sym::Nada, ARQ),
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
 ];
-/// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11/12 página, 15 menu).
-const SLOTS3: [usize; 9] = [0, 1, 2, 3, 6, 7, 8, 12, 13];
+/// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11/12 página, 14 Gravar, 15 menu).
+const SLOTS3: [usize; 8] = [0, 1, 2, 3, 6, 7, 8, 12];
 const N3: usize = SLOTS3.len();
 /// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
 const ICONS_P1: [(usize, &[u8]); 11] = [
@@ -458,6 +458,8 @@ const ICONS_G: [[&[u8]; 2]; 14] = [
 ];
 const ICON_VOLTA: &[u8] = ulib::icon!("cadeia/v0");
 const ICON_ANTERIOR: &[u8] = ulib::icon!("cadeia/v1");
+/// Tecla 14 = Gravar em TODAS as páginas (a página 3 usa o mesmo ícone das outras).
+const ICON_GRAVAR: &[u8] = ulib::icon!("cadeia/k13");
 const ICONS_P2: [(usize, &[u8]); 13] = [
     (0, ulib::icon!("cadeia/q0")),
     (1, ulib::icon!("cadeia/q1")),
@@ -510,7 +512,8 @@ const P_DIGITAR: &[u8] = ulib::icon!("cadeia/p_digitar");
 const M_IRITEM: &[u8] = ulib::icon!("cadeia/m_iritem");
 /// Tecla sem função (preta): o envio por diferença troca só as teclas que mudaram, sem apagar o D6 inteiro.
 const ICON_VAZIO: &[u8] = ulib::icon!("cadeia/vazio");
-/// Tecla 14 (Gravar) quando há erros: "Ver erros" com o número (1..9, 9+).
+/// Tecla 14 (Gravar) quando há erros: continua "Gravar" (disco), em vermelho com o número de erros (1..9, 9+);
+/// apertar tenta gravar e, com erro, abre a lista que diz como corrigir cada um.
 const E_ICONS: [&[u8]; 10] = [
     ulib::icon!("cadeia/e1"),
     ulib::icon!("cadeia/e2"),
@@ -1178,8 +1181,8 @@ impl Cadeia {
         }
         let mut l = self.legenda_paginas();
         let ne = self.n_erros();
-        if ne > 0 && self.pagina != 3 {
-            l[13] = t("Ver", E_TXT[(ne - 1).min(9)], Base::Nada, Sym::Nada, TIRA);
+        if ne > 0 {
+            l[13] = t("Gravar", E_TXT[(ne - 1).min(9)], Base::Disco, Sym::Nada, TIRA);
         }
         l
     }
@@ -1206,6 +1209,7 @@ impl Cadeia {
                     l[9] = t("Grupo", "seguinte", Base::Nada, Sym::Dir, NAV);
                     l[10] = t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO);
                     l[11] = PAG1[11];
+                    l[13] = PAG1[13];
                     l[14] = PAG1[14];
                     l
                 } else if self.pagina == 2 {
@@ -2224,6 +2228,7 @@ impl Cadeia {
                 self.icons3.push((9, ICON_GRUPO_SEG));
                 self.icons3.push((10, ICON_VOLTA));
                 self.icons3.push((11, ICON_ANTERIOR));
+                self.icons3.push((13, ICON_GRAVAR));
             }
             2 => self.icons3.extend_from_slice(&ICONS_P2),
             4 => {
@@ -2251,7 +2256,7 @@ impl Cadeia {
                 _ => ICON_VISTA_CAIXAS,
             }));
             let ne = self.n_erros();
-            if ne > 0 && self.pagina != 3 {
+            if ne > 0 {
                 self.icons3.push((13, E_ICONS[(ne - 1).min(9)]));
             }
         }
@@ -3173,6 +3178,7 @@ impl Cadeia {
                 }
                 10 => self.on_char(b'p'),
                 11 => self.on_char(b'P'),
+                13 => self.on_char(b's'),
                 _ => {
                     if let Some(j) = SLOTS3.iter().position(|&x| x == pos) {
                         let n = self.grupo * N3 + j;
