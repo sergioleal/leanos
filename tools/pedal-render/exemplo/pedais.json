@@ -1,0 +1,22 @@
+{
+  "pedais": [
+    {
+      "id": "nevoa",
+      "nome": "NEVOA",
+      "categoria": "MODULAÇÃO",
+      "cor": "#0A2629",
+      "tinta": "creme",
+      "estilo": "arredondado",
+      "botoes": ["RATE", "DEPTH", "MIX"]
+    },
+    {
+      "id": "cronos",
+      "nome": "CRONOS",
+      "categoria": "TEMPO",
+      "cor": "#3A3550",
+      "estilo": "chanfrado",
+      "botoes": ["TIME", "FDBK", "MIX", "TONE", "MOD", "LEVEL"],
+      "display": true
+    }
+  ]
+}

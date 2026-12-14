@@ -847,6 +847,17 @@ def qoi(img):
 
 
 # ---- peças do render físico (Blender)
+def _lista_palco(nome):
+    """Lê uma lista do blender-palco.py (sem importar o bpy)."""
+    import ast
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender-palco.py"), encoding="utf-8").read()
+    for no in ast.parse(src).body:
+        if isinstance(no, ast.Assign) and getattr(no.targets[0], "id", "") == nome:
+            return ast.literal_eval(no.value)
+    return []
+
+
+GENERICOS = _lista_palco("GENERICOS")
 R_PAD, R_FRENTE, R_INCL = 20, int(math.ceil(30e-3 * math.sin(math.radians(14.0)) / 0.0003)) + 4, math.radians(14.0)
 
 
@@ -983,6 +994,14 @@ def main():
 
     for tam in ("x", "g", "p"):
         e = TAM[tam]["esc"]
+        # pedais genéricos (arte neutra, iguais nas duas paletas): só com o render físico; o app usa um deles
+        # quando o plugin não tem pedal próprio e cai no 13 (PLUGIN) se o pacote não os tiver
+        if args.render and tam != "g":
+            for (gix, nb, disp, est, gcor) in GENERICOS:
+                if os.path.exists(arq_corpo(args.render, "N", gix)):
+                    im, (ox, oy) = corpo_render(args.render, "N", gix, tam)
+                    add(f"pedal{gix}{tam}", im, ox, oy)
+                    print("pedal genérico", gix, tam, im.size)
         for (ix, idc, nome, cat, cor, acab, ct) in PEDAIS:
             if args.render and tam == "g":
                 continue  # o app deriva do tamanho x (redução por área na 1a vez)

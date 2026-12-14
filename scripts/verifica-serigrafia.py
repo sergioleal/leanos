@@ -5,7 +5,11 @@ nenhum desses elementos pode encostar em outro. Também confere que nenhum texto
 Entrada: as máscaras de serigrafia do blender-palco.py --mascara (uma cor de ID por objeto, em pixels de projeto,
 com a margem R_PAD), e a geometria do make-pedaleira.py (a mesma que o app usa).
 
-    python scripts/verifica-serigrafia.py --mascara C:/tmp/cad_ref/mascara [--png pasta]
+    python scripts/verifica-serigrafia.py --mascara C:/tmp/cad_ref/mascara [--png pasta] [--desc pedais.json]
+
+Também confere os pedais genéricos (GENERICOS do blender-palco.py): as faixas reservadas aos textos que o app
+escreve (marca `faixa:*` na máscara) contam como texto. Com --desc, confere os pedais descritos no JSON
+(tools/pedal-render) em vez dos do app.
 
 Sai com código 1 se algum pedal falhar. Folga exigida entre elementos: --folga (padrão 2 px de projeto).
 """
@@ -26,17 +30,18 @@ spec.loader.exec_module(mp)
 PAD = mp.R_PAD
 
 
-def plugins_palco():
-    """Lista PLUGINS do blender-palco.py (o número de botões de cada pedal), lida sem importar o bpy."""
+def lista_palco(nome):
+    """Lê uma lista (PLUGINS, GENERICOS) do blender-palco.py sem importar o bpy."""
     import ast
     src = open(os.path.join(AQUI, "blender-palco.py"), encoding="utf-8").read()
     for no in ast.parse(src).body:
-        if isinstance(no, ast.Assign) and getattr(no.targets[0], "id", "") == "PLUGINS":
-            return {p[0]: p for p in ast.literal_eval(no.value)}
-    raise SystemExit("PLUGINS não achado no blender-palco.py")
+        if isinstance(no, ast.Assign) and getattr(no.targets[0], "id", "") == nome:
+            return ast.literal_eval(no.value)
+    raise SystemExit(f"{nome} não achado no blender-palco.py")
 
 
-PLUGINS = plugins_palco()
+PLUGINS = {p[0]: p for p in lista_palco("PLUGINS")}
+GENERICOS = lista_palco("GENERICOS")
 
 
 def disco(h, w, cx, cy, rx, ry):
@@ -68,7 +73,16 @@ def principal():
     ap.add_argument("--mascara", required=True)
     ap.add_argument("--png", default="")
     ap.add_argument("--folga", type=int, default=2)
+    ap.add_argument("--desc", default="")
     a = ap.parse_args()
+    # (arquivo da máscara, rótulo, número de botões)
+    if a.desc:
+        import json
+        d = json.load(open(a.desc, encoding="utf-8"))
+        alvos = [(p["id"], str(p.get("nome", p["id"]))[:10], min(6, len(p.get("botoes", [])))) for p in d["pedais"]]
+    else:
+        alvos = [(ix, nome, min(6, len(PLUGINS[ix][4]))) for (ix, idc, nome, cat, cor, acab, ct) in mp.PEDAIS]
+        alvos += [(ix, f"GENÉRICO{nb}{'D' if disp else ''}", nb) for (ix, nb, disp, est, cor) in GENERICOS]
     fol = a.folga
     def dil(m):
         """Dilatação por um disco de raio `fol` (só numpy)."""
@@ -93,10 +107,10 @@ def principal():
     falhas_tot = 0
     linhas = []
     for chave in ("boss",):
-        for (ix, idc, nome, cat, cor, acab, ct) in mp.PEDAIS:
+        for (ix, nome, n) in alvos:
             arq = os.path.join(a.mascara, f"mascara{ix}.png")
             if not os.path.exists(arq):
-                linhas.append(f"{chave:8s} {ix:2d} {nome:10s} SEM MÁSCARA")
+                linhas.append(f"{chave:8s} {ix!s:>2} {nome:10s} SEM MÁSCARA")
                 falhas_tot += 1
                 continue
             im = np.asarray(Image.open(arq).convert("RGBA")).astype(int)
@@ -115,7 +129,6 @@ def principal():
             placa = grupos.pop("peca:placa", None)
             pecas = {t[5:]: grupos.pop(t) for t in [t for t in grupos if t.startswith("peca:")]}
             # elementos desenhados por cima
-            n = min(6, len(PLUGINS[ix][4]))
             elem = {}
             for j, (kx, ky) in enumerate(mp.pos_botoes(n)):
                 elem[f"botão{j + 1}"] = botao(h, w, kx, ky)
@@ -159,7 +172,7 @@ def principal():
             # 4) placa pisável (boss): só o nome dela pode estar em cima; botões/LED não entram nela
             if placa is not None:
                 for tn, tm in grupos.items():
-                    if tn != "placa:nome" and (dil(placa) & tm).any():
+                    if tn not in ("placa:nome", "faixa:nome") and (dil(placa) & tm).any():
                         falhas.append(f"placa cobre {tn}")
                 for en, em in elem.items():
                     if en not in ("desligado",) and (dil(placa) & em).any():
@@ -174,7 +187,7 @@ def principal():
                     bot |= em
             folga_min = dist_min(bot, todo)
             st = "PASSA" if not falhas else "FALHA"
-            linhas.append(f"{chave:8s} {ix:2d} {nome:10s} {n} botões  folga mín. botão-serigrafia {folga_min:4.1f} px  {st}"
+            linhas.append(f"{chave:8s} {ix!s:>2} {nome:10s} {n} botões  folga mín. botão-serigrafia {folga_min:4.1f} px  {st}"
                           + ("".join("\n      - " + f for f in falhas)))
             falhas_tot += bool(falhas)
             if a.png:

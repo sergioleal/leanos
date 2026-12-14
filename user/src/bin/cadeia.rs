@@ -460,7 +460,7 @@ struct Cadeia {
     row: usize,
     modo: Modo,
     pick: usize,
-    buf: Text<40>,
+    buf: Text<128>,
     msg: Text<120>,
     msg_ate: u64,
     ver: u64,
@@ -639,6 +639,36 @@ impl Cadeia {
         }
         if c == "midi" {
             self.abre_midi();
+            return;
+        }
+        if let Some(r) = c.strip_prefix("plugin ") {
+            // plugin por id (de terceiros, fora do catálogo): `:plugin com.exemplo.coro rate=0.3 mix=0.5`
+            let mut it = r.split_whitespace();
+            let Some(id) = it.next().filter(|id| id.chars().all(|ch| ch.is_ascii_alphanumeric() || "._-".contains(ch))) else {
+                self.avisa("Use :plugin <id> [nome=valor ...]");
+                return;
+            };
+            let mut p = PluginStage::new(id);
+            for kv in it {
+                match kv.split_once('=') {
+                    Some((k, v)) if !k.is_empty() => p.args.push((k.to_string(), v.to_string())),
+                    _ => {
+                        self.avisa(&format!("Argumento sem nome=valor: {kv}"));
+                        return;
+                    }
+                }
+            }
+            let id = id.to_string();
+            self.aplica(move |me| {
+                let pos = if me.cur >= 2 { (me.cur - 1).min(me.items_len()) } else { 0 };
+                me.boards[me.b].items.insert(pos, Item::St(Stage::Plugin(p), false));
+                me.cur = pos + 2;
+                me.row = 0;
+                me.revalida();
+            });
+            if rigpkg::known(&id).is_none() {
+                self.avisa(&format!("{id} acrescentado; fora do catálogo LOPS: o rig não aceita este pacote até o plugin existir"));
+            }
             return;
         }
         if c == "hist" {
@@ -848,7 +878,15 @@ impl Cadeia {
                     }
                     (v, k.assets.len())
                 }
-                None => (v, 0),
+                None => {
+                    // plugin fora do catálogo (de terceiros): os argumentos numéricos da linha viram botões; sem a
+                    // faixa do parâmetro, o botão fica no valor (se estiver entre 0 e 1) ou no meio
+                    for (nome, val) in p.args.iter().filter(|(_, v)| parse_f(v).is_some()).take(max) {
+                        let x = parse_f(val).unwrap_or(0.5);
+                        v.push((nome.clone(), if (0.0..=1.0).contains(&x) { x } else { 0.5 }));
+                    }
+                    (v, 0)
+                }
             },
         }
     }
@@ -857,7 +895,7 @@ impl Cadeia {
     /// Vista 2 com acabamento realista: displays de LED, carpete, caixas de entrada/saída, pedais (sprites com o
     /// corpo, os botões no ângulo do valor, o LED e a etiqueta, compostos uma vez e guardados), cabos curvos.
     /// Se as fileiras não cabem nem com os pedais pequenos, cai na pedaleira simples.
-    fn pedaleira(&mut self, g: &mut Gfx, w: i32, h: i32) {
+    fn pedaleira(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
         let n = self.items_len();
         let cads = self.cadeias();
         let ncad = cads.len();
@@ -1049,8 +1087,22 @@ impl Cadeia {
                 x_ult = x;
                 let Item::St(st, off) = &self.boards[self.b].items[i] else { continue };
                 let off = *off;
-                let pi = plug_idx(st);
                 let (ks, off_row) = self.knobs(st, 6);
+                // plugin sem pedal próprio: um dos genéricos (pelo número de botões e pela categoria), se o pacote
+                // tiver; o nome, a categoria, os rótulos e o display são escritos depois, nas faixas reservadas
+                let mut pi = plug_idx(st);
+                let mut generico_de = None;
+                if let (13, Stage::Plugin(p)) = (pi, &*st) {
+                    let (cat, disp) = categoria(&p.id);
+                    if let Some(k) = generico(ks.len(), disp) {
+                        let mut nm = Text::<16>::new();
+                        let _ = write!(nm, "pedal{}{}", GENERICOS[k].0, tam);
+                        if at.garante(nm.as_str()).is_some() {
+                            pi = GENERICOS[k].0;
+                            generico_de = Some((k, cat, disp));
+                        }
+                    }
+                }
                 let sel = self.cur == i + 2;
                 let selk = if sel && self.row >= off_row { Some(self.row - off_row) } else { None };
                 let quadros: Vec<u8> = ks.iter().map(|(_, f)| (f.clamp(0.0, 1.0) * 63.0 + 0.5) as u8).collect();
@@ -1071,6 +1123,9 @@ impl Cadeia {
                 }
                 if let Some((_, sp)) = self.cache_p.iter().find(|(k2, _)| *k2 == hsh) {
                     poe(g, sp, x, ty);
+                }
+                if let (Some((k, cat, disp)), Stage::Plugin(p)) = (generico_de, &*st) {
+                    textos_generico(g, ui, w, h, x, ty, e, k, p, cat, disp, &ks, selk, off);
                 }
                 if sel {
                     halo_em = Some((x, ty));
@@ -2377,7 +2432,7 @@ impl Cadeia {
         self.topo = ui.px(160);
         match self.vista {
             2 => self.pedaleira_simples(&mut g, w, h),
-            3 => self.pedaleira(&mut g, w, h),
+            3 => self.pedaleira(&mut g, &mut ui, w, h),
             _ => self.vista_caixas(&mut g, &mut ui, w, h),
         }
         let t2 = us();
@@ -3010,7 +3065,7 @@ impl Cadeia {
         let alta = ui.alta;
         let p = move |v: i32| if alta { v * 3 / 2 } else { v };
         let mut s = ui::Sup { b: g.buffer(), w, h };
-        const AJ: [(&str, &str); 19] = [
+        const AJ: [(&str, &str); 20] = [
             ("↑  ↓", "parâmetro acima / abaixo"),
             ("←  →", "plugin anterior / seguinte"),
             ("Espaço", "liga / desliga o plugin selecionado"),
@@ -3026,6 +3081,7 @@ impl Cadeia {
             ("b   x   r", "novo board / tirar board / renomear"),
             ("u  Ctrl+Z", "desfazer  (Ctrl+R ou Ctrl+Y refaz)"),
             (":w  ZZ  Ctrl+S", "gravar versão nova (:hist, :diff N); :q sai"),
+            (":plugin id k=v", "acrescentar plugin pelo id (de terceiros)"),
             ("v  Tab", "vista: caixas, pedaleira, realista"),
             ("m  :midi", "mapeamentos MIDI  (:aprender = novo)"),
             ("Enter  Esc", "OK / voltar ou cancelar  (p = página do D6)"),
@@ -3471,6 +3527,129 @@ fn painel_led(g: &mut Gfx, at: &mut Atlas, x: i32, y: i32, rotulos: &[(&str, &st
 
 /// Pedal pronto (posição-independente): corpo (cinza e escuro se desligado), botões no quadro do valor, anel do
 /// botão escolhido, lente do LED e etiqueta DESLIGADO. Composto uma vez por mudança e guardado no cache.
+/// Pedais genéricos do pedaleira.pak (GENERICOS do scripts/blender-palco.py): (sprite, botões, display, esmalte,
+/// tinta). Arte neutra; o app escreve nome, categoria, rótulos e o valor do display nas faixas reservadas.
+const GENERICOS: [(usize, usize, bool, u32, u32); 8] = [
+    // esmalte = cor MEDIDA no render (mediana nas faixas); tinta = a de maior contraste medido (p5 >= 3,7:1)
+    (20, 1, false, 0xB9C0D2, 0x14110D),
+    (21, 2, false, 0xECE2CF, 0x14110D),
+    (22, 3, false, 0x8E988E, 0x14110D),
+    (23, 4, false, 0x585859, 0xF4ECD8),
+    (24, 6, false, 0xD0B79B, 0x14110D),
+    (25, 1, true, 0x535251, 0xF4ECD8),
+    (26, 3, true, 0xA8B0BA, 0x14110D),
+    (27, 6, true, 0xF6EDD7, 0x14110D),
+];
+/// Faixas reservadas (centro x, centro y, largura, altura; pixels de projeto), as mesmas do blender-palco.py.
+const FAIXA_NOME: (i32, i32, i32, i32) = (120, 262, 190, 24);
+const FAIXA_CAT: (i32, i32, i32, i32) = (120, 48, 150, 12);
+const FAIXA_ROT: (i32, i32) = (62, 12);
+const FAIXA_DISPLAY: (i32, i32, i32, i32) = (120, 72, 144, 20);
+
+/// Categoria de um plugin sem pedal próprio, pelo nome (id), e se o pedal dele tem display (medição e tempo).
+fn categoria(id: &str) -> (&'static str, bool) {
+    let n = id.rsplit('.').next().unwrap_or(id).to_ascii_lowercase();
+    let tem = |ps: &[&str]| ps.iter().any(|p| n.contains(p));
+    if tem(&["tuner", "afina"]) {
+        ("AFINADOR", true)
+    } else if tem(&["meter", "scope", "analy", "medid"]) {
+        ("MEDIDOR", true)
+    } else if tem(&["metro", "clock", "bpm", "tempo", "loop"]) {
+        ("TEMPO", true)
+    } else if tem(&["delay", "echo", "eco"]) {
+        ("ECO", false)
+    } else if tem(&["reverb", "verb", "hall", "room", "plate"]) {
+        ("AMBIÊNCIA", false)
+    } else if tem(&["chorus", "flang", "phas", "trem", "vibr", "rotary"]) {
+        ("MODULAÇÃO", false)
+    } else if tem(&["comp", "limit", "gate", "dyn", "expan"]) {
+        ("DINÂMICA", false)
+    } else if tem(&["dist", "fuzz", "drive", "satur", "boost", "crush"]) {
+        ("SATURAÇÃO", false)
+    } else if tem(&["eq", "filt", "wah", "tone"]) {
+        ("FILTRO", false)
+    } else if tem(&["pitch", "octa", "harm", "shift"]) {
+        ("TOM", false)
+    } else {
+        ("LOPS", false)
+    }
+}
+
+/// Genérico para `n` parâmetros: o menor com botões suficientes (até 6), com ou sem display; nenhum para 0.
+fn generico(n: usize, disp: bool) -> Option<usize> {
+    if n == 0 {
+        return None;
+    }
+    let n = n.min(6);
+    (0..GENERICOS.len()).filter(|&k| GENERICOS[k].2 == disp && GENERICOS[k].1 >= n).min_by_key(|&k| GENERICOS[k].1)
+}
+
+/// Escreve `s` centrado na faixa (cx, cy, largura, altura em pixels de tela): tenta os estilos na ordem e, se nem o
+/// último couber na largura, corta com "…" (no mínimo 3 letras; senão não escreve). Nunca sai da faixa.
+fn na_faixa(g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32, f: (f32, f32, f32, f32), s: &str, ests: &[(ui::Est, i32)], cor: u32) {
+    let (cx, cy, fw, fh) = f;
+    let mut esc = None;
+    for &(e, trk) in ests {
+        let (_, asc) = ui.metricas(e);
+        let cap = asc as f32 * 0.75; // altura das maiúsculas (Inter)
+        if cap > fh {
+            continue;
+        }
+        esc = Some((e, trk, asc, cap));
+        if ui.largura(e, s, trk) as f32 <= fw {
+            break;
+        }
+    }
+    let Some((e, trk, asc, cap)) = esc else { return };
+    let mut t = String::from(s);
+    if ui.largura(e, &t, trk) as f32 > fw {
+        let cs: Vec<char> = s.chars().collect();
+        let mut k = cs.len();
+        loop {
+            if k < 3 {
+                return;
+            }
+            k -= 1;
+            t = cs[..k].iter().collect::<String>();
+            t.push('…');
+            if ui.largura(e, &t, trk) as f32 <= fw {
+                break;
+            }
+        }
+    }
+    let lw = ui.largura(e, &t, trk);
+    let x = (cx - lw as f32 / 2.0 + 0.5) as i32;
+    let y = (cy + cap / 2.0 - asc as f32 + 0.5) as i32; // maiúsculas centradas na faixa
+    ui.texto(g.buffer(), w, h, x, y, e, &t, cor, trk);
+}
+
+/// Textos do pedal genérico: nome na placa, categoria, rótulos embaixo dos botões e, se houver, o display com o
+/// parâmetro do botão selecionado (ou o primeiro). (x, ty) = canto do pedal na tela; `e` = escala do tamanho.
+#[allow(clippy::too_many_arguments)]
+fn textos_generico(g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32, x: i32, ty: i32, e: f32, k: usize, p: &PluginStage, cat: &str, disp: bool, ks: &[(String, f32)], selk: Option<usize>, off: bool) {
+    let (_, nb, _, esmalte, tinta) = GENERICOS[k];
+    let cor = if off { ui::mistura(apaga(esmalte), apaga(tinta), 150) } else { tinta };
+    let tela = |c: (i32, i32, i32, i32)| (x as f32 + c.0 as f32 * e, ty as f32 + c.1 as f32 * e, c.2 as f32 * e, c.3 as f32 * e);
+    let nome = p.id.rsplit('.').next().unwrap_or(&p.id).to_uppercase();
+    na_faixa(g, ui, w, h, tela(FAIXA_NOME), &nome, &[(ui::Est::Titulo, 2), (ui::Est::Valor, 1), (ui::Est::Corpo, 1)], cor);
+    na_faixa(g, ui, w, h, tela(FAIXA_CAT), cat, &[(ui::Est::Rotulo, 2), (ui::Est::Mini, 1)], cor);
+    for (j, (rot, _)) in ks.iter().enumerate().take(nb) {
+        let (cols, r, c) = if nb <= 3 { (nb, 0, j) } else if j < 3 { (3, 0, j) } else { (nb - 3, 1, j - 3) };
+        let kx = 120.0 + (c as f32 - (cols as f32 - 1.0) / 2.0) * 70.0;
+        let ky = [116.0, 188.0][r] + 23.0 + 12.0;
+        let f = (x as f32 + kx * e, ty as f32 + ky * e, FAIXA_ROT.0 as f32 * e, FAIXA_ROT.1 as f32 * e);
+        na_faixa(g, ui, w, h, f, &rot.to_uppercase(), &[(ui::Est::Rotulo, 1), (ui::Est::Mini, 0)], cor);
+    }
+    if disp {
+        if let Some((nm, _)) = ks.get(selk.unwrap_or(0)) {
+            let val = p.get(nm).map(String::from).unwrap_or_else(|| String::from("-"));
+            let s = format!("{} {}", nm.to_uppercase(), val);
+            let c = if off { 0x1E5A3C } else { ui::ON };
+            na_faixa(g, ui, w, h, tela(FAIXA_DISPLAY), &s, &[(ui::Est::Valor, 1), (ui::Est::Corpo, 0), (ui::Est::Mini, 0)], c);
+        }
+    }
+}
+
 fn monta_pedal(at: &mut Atlas, tam: &str, pi: usize, off: bool, e: f32, quadros: &[u8], selk: Option<usize>) -> Option<Img> {
     let mut nm = Text::<16>::new();
     let _ = write!(nm, "pedal{}{}", pi, tam);
@@ -3953,7 +4132,8 @@ impl App for Cadeia {
                             self.volta_do_cmd();
                         }
                     }
-                    32..=126 if self.buf.len() < 30 => {
+                    32..=126 if self.buf.len() < 120 => {
+                        // até 120 caracteres: cabe um :plugin de terceiros com os argumentos
                         let mut b = [0u8; 4];
                         self.buf.push_str((c as char).encode_utf8(&mut b));
                     }

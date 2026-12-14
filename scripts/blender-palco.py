@@ -4,7 +4,8 @@
 # compõe o ponteiro dos botões em 64 ângulos e empacota no pedaleira.pak.
 #
 #   blender -b --factory-startup --python scripts/blender-palco.py -- --saida <pasta> --fonte <Inter-SemiBold.ttf>
-#           [--paleta A|B] [--so 3,6,botao,led] [--amostras 128] [--ss 2]
+#           [--paleta A|B] [--so 3,6,botao,led] [--amostras 128] [--ss 2] [--motor cycles|eevee]
+#           [--desc pedais.json]   (pedais descritos em JSON, em vez dos do app: tools/pedal-render)
 #
 # Sistema de coordenadas: o mesmo "pixel de projeto" do make-pedaleira.py (pedal = 240 x 330, 1 px = 0,3 mm).
 # A câmera é ortográfica, inclinada INCL graus (mostra a face da frente do pedal), e enquadrada de modo que o plano
@@ -35,6 +36,10 @@ SS = float(arg("--ss", "2"))  # pixels do render por pixel de projeto
 # --mascara: em vez do pedal fotográfico, renderiza só a serigrafia (cada texto/traço numa cor de ID, o resto
 # escondido) para o teste de pixels de sobreposição (scripts/verifica-serigrafia.py)
 MASCARA = "--mascara" in argv
+# --motor eevee: prévia rápida (sem sombra de contato nem caminhos de luz); cycles (padrão) = render final
+MOTOR = arg("--motor", "cycles")
+# --desc: arquivo JSON com os pedais a renderizar (formato em tools/pedal-render/README.md); sem ele, os do app
+DESC = arg("--desc", "")
 os.makedirs(SAIDA, exist_ok=True)
 
 U = 0.0003  # 1 pixel de projeto = 0,3 mm (em metros)
@@ -67,6 +72,28 @@ PLUGINS = [
     (13, "PLUGIN", "LOPS", "classico", []),
 ]
 
+# ---- pedais genéricos (sprite, botões, display, estilo, esmalte): o app usa um deles quando o plugin não tem
+# pedal próprio (escolhe pelo número de parâmetros e pela categoria). A arte é neutra: nada serigrafado; o nome,
+# a categoria e os rótulos são escritos pelo app nas faixas reservadas (marcadas só na máscara do teste de pixels).
+# Esmaltes neutros (iguais nas paletas A e B); o app usa a mesma tabela (GENERICOS no cadeia.rs), com a tinta
+# escolhida pelo contraste MEDIDO no render (a luz clareia os cinzas: o esmalte nominal não serve para escolher).
+GENERICOS = [
+    (20, 1, False, "classico", "#7C8496"),     # ardósia
+    (21, 2, False, "classico", "#A39E93"),     # pedra
+    (22, 3, False, "arredondado", "#55605A"),  # musgo acinzentado
+    (23, 4, False, "classico", "#16191F"),     # grafite azulado
+    (24, 6, False, "chanfrado", "#8C7A66"),    # areia escura
+    (25, 1, True, "classico", "#101114"),      # carvão, com display
+    (26, 3, True, "arredondado", "#6B7480"),   # aço, com display
+    (27, 6, True, "chanfrado", "#A9A498"),     # marfim, com display
+]
+# faixas reservadas aos textos do app (centro x, centro y, largura, altura em pixels de projeto). O nome fica na
+# placa (o y é corrigido pela altura da placa); os rótulos ficam embaixo de cada botão.
+FAIXA_NOME = (120, 262, 190, 24)
+FAIXA_CAT = (120, 48, 150, 12)
+FAIXA_ROT = (62, 12)  # largura, altura; centro em (x do botão, y do botão + KNOB_D / 2 + 12)
+DISPLAY = (120, 72, 150, 24)  # janela do display (vidro escuro); o app escreve o valor dentro
+
 # ---- paletas (cor do esmalte por plugin, sRGB). A = joias vivas; B = neon/quente.
 PALETAS = {
     "A": ["#C9932E", "#1B1B20", "#0B9C8E", "#C8102E", "#12A05C", "#6A2FD0", "#1747D9", "#E39000", "#B0127A",
@@ -76,6 +103,7 @@ PALETAS = {
 }
 CREME = "#F4ECD8"
 TINTA_ESCURA = "#14110D"
+TINTA_FORCADA = [None]  # tinta escolhida na descrição JSON ("creme", "escura" ou #RRGGBB); None = pelo contraste
 
 
 def lin(h):
@@ -108,7 +136,9 @@ def mundo(dx, dy):
 def cena():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
+    sc.render.engine = "BLENDER_EEVEE_NEXT" if MOTOR == "eevee" and not MASCARA else "CYCLES"
+    if sc.render.engine != "CYCLES":
+        sc.eevee.taa_render_samples = max(4, min(AMOSTRAS, 32))
     sc.cycles.device = "CPU"
     sc.cycles.samples = AMOSTRAS
     sc.cycles.use_denoising = True
@@ -194,6 +224,8 @@ def camera(cx_d, cy_d, larg_d, alt_d, z_plano, incl=None):
 
 
 def chao(z=0.0):
+    if MOTOR == "eevee" and not MASCARA:
+        return  # o EEVEE não tem shadow catcher: na prévia o pedal sai sem a sombra de contato
     bpy.ops.mesh.primitive_plane_add(size=1.2, location=(0, 0, z))
     bpy.context.object.is_shadow_catcher = True
 
@@ -340,7 +372,7 @@ def materiais(cor, acab="esmalte"):
         "aluminio_esc": metal("aluminio_esc", (0.30, 0.31, 0.33, 1), 0.32, aniso=0.7, escovado=4000),
         "ouro": metal("ouro", (0.95, 0.70, 0.32, 1), 0.22, aniso=0.6, escovado=3000),
         "borracha": fosco("borracha", (0.010, 0.010, 0.011, 1), 0.7),
-        "tinta": fosco("tinta", rgba(tinta_para(cor)), 0.4, coat=0.6),
+        "tinta": fosco("tinta", rgba(TINTA_FORCADA[0] or tinta_para(cor)), 0.4, coat=0.6),
         "tinta_escura": fosco("tinta_escura", rgba(TINTA_ESCURA), 0.45, coat=0.4),
         "lente": fosco("lente", (0.03, 0.06, 0.04, 1), 0.06, coat=1.0),
         "tolex": tolex(),
@@ -501,8 +533,20 @@ def grafico(ix, z, mat, y0=76.0):
         traco([mundo(px, py) for px, py in pts], z, 1.7 * U, mat, serig="pictograma")
 
 
-def pedal(ix, nome, cat, estilo, params, cor):
-    M = materiais(cor, "flocos" if ix in (0, 5, 10) else "esmalte")
+def faixa(nome, cx, cy, w, h, z):
+    """Faixa reservada a um texto do app: só existe na máscara (um retângulo plano com a marca), para o teste de
+    pixels conferir que nada do que o app desenha a cobre e que ela não encosta em outro texto."""
+    if not MASCARA:
+        return
+    x, y = mundo(cx, cy)
+    o = prisma("faixa", ret_arred(w * U, h * U / math.cos(INCL), 1 * U, seg=2), z, z + 0.01e-3, None, x=x, y=y)
+    o["serig"] = "faixa:" + nome
+
+
+def pedal(ix, nome, cat, estilo, params, cor, n_faixas=None, display=False, acab=None):
+    """Corpo de um pedal. `params` = rótulos serigrafados embaixo dos botões. Genéricos: `n_faixas` = número de
+    botões cujos rótulos o app escreve (nome e categoria também: faixas reservadas, nada serigrafado)."""
+    M = materiais(cor, acab or ("flocos" if ix in (0, 5, 10) else "esmalte"))
     tinta = M["tinta"]
     hw = W * U
     hh = H * U / math.cos(INCL)  # compensa a inclinação: o topo cai na grade de projeto
@@ -556,16 +600,34 @@ def pedal(ix, nome, cat, estilo, params, cor):
     dy = (pz1 - ALT) * math.sin(INCL) / U
     nx, ny = mundo(120, 262 + dy)
     cor_nome = M["cromo"] if estilo == "cabecote" else (M["ouro"] if estilo == "gabinete" else tinta)
-    texto(nome, nx, ny, pz1 + 0.02e-3, tam_nome * 0.9, cor_nome, esp=0.36, extr=0.3e-3 if escura else 0.00008, serig="placa:nome")
-    x, y = mundo(120, 48)
-    texto(cat, x, y, zs, 9.5 * U, M["cromo"] if escura else tinta, esp=0.5, serig="categoria")
-    if not escura:
+    if nome:
+        texto(nome, nx, ny, pz1 + 0.02e-3, tam_nome * 0.9, cor_nome, esp=0.36, extr=0.3e-3 if escura else 0.00008, serig="placa:nome")
+    if n_faixas is not None:
+        fx, fy, fw, fh = FAIXA_NOME
+        faixa("nome", fx, fy + dy, fw, fh, pz1 + 0.05e-3)
+        faixa("categoria", *FAIXA_CAT, zs)
+    if cat:
+        x, y = mundo(120, 48)
+        texto(cat, x, y, zs, 9.5 * U, M["cromo"] if escura else tinta, esp=0.5, serig="categoria")
+    if display:
+        # janela do display: moldura de alumínio escuro e vidro fumê; o app escreve o valor dentro
+        cx, cy, dw, dh = DISPLAY
+        x, y = mundo(cx, cy)
+        prisma("moldura", ret_arred((dw + 8) * U, (dh + 8) * U / math.cos(INCL), 5 * U), sup - 0.3e-3, sup + 0.7e-3, M["aluminio_esc"], bevel=0.3e-3, x=x, y=y)
+        vidro = fosco("vidro_display", (0.008, 0.014, 0.012, 1), 0.05, coat=1.0)
+        prisma("vidro", ret_arred(dw * U, dh * U / math.cos(INCL), 3 * U), sup + 0.5e-3, sup + 0.9e-3, vidro, bevel=0.15e-3, x=x, y=y)
+        faixa("display", cx, cy, dw - 6, dh - 4, sup + 1.0e-3)
+    elif not escura and n_faixas is None:
         grafico(ix, zs, tinta, y0=66.0)
-    for (kx, ky), rot in zip(pos_botoes(len(params)), params):
+    nb = n_faixas if n_faixas is not None else len(params)
+    for j, (kx, ky) in enumerate(pos_botoes(nb)):
         x, y = mundo(kx, ky)
         cilindro("porca", 17 * U, sup, sup + 1.0e-3, M["cromo"], x=x, y=y, lados=6, bevel=0.25e-3)
-        x, y = mundo(kx, ky + KNOB_D / 2 + 12)
-        texto(rot, x, y, zs, 9.0 * U, tinta_lab, esp=0.28, serig="rotulo:" + rot)
+        if n_faixas is not None:
+            faixa(f"rotulo{j + 1}", kx, ky + KNOB_D / 2 + 12, *FAIXA_ROT, zs)
+        elif j < len(params):
+            x, y = mundo(kx, ky + KNOB_D / 2 + 12)
+            texto(params[j], x, y, zs, 9.0 * U, tinta_lab, esp=0.28, serig="rotulo:" + params[j])
     x, y = mundo(*LED_C)
     cilindro("aro_led", 11 * U, sup, sup + 0.8e-3, M["cromo"], x=x, y=y, lados=48, bevel=0.3e-3)
 
@@ -640,9 +702,46 @@ def render(nome):
     bpy.ops.render.render(write_still=True)
 
 
+def um_pedal(nome_arq, ix, nome, cat, estilo, params, cor, **kw):
+    cena()
+    chao(0.0)
+    pedal(ix, nome, cat, estilo, params, cor, **kw)
+    camera(W / 2, (H + FRENTE) / 2, W + 2 * PAD, H + 2 * PAD + FRENTE, ALT)
+    if MASCARA:
+        mascara(f"mascara{nome_arq}")
+    else:
+        render(f"pedal{nome_arq}_boss")
+
+
+def main_desc():
+    """Pedais de terceiros descritos em JSON (tools/pedal-render): um corpo por entrada, mesma câmera e grade."""
+    import json
+    d = json.load(open(DESC, encoding="utf-8"))
+    for p in d["pedais"]:
+        if SO and p["id"] not in SO:
+            continue
+        rot = [str(r).upper() for r in p.get("botoes", [])][:6]
+        tf = p.get("tinta")
+        TINTA_FORCADA[0] = {"creme": CREME, "escura": TINTA_ESCURA}.get(tf, tf)
+        um_pedal(p["id"], -1, str(p.get("nome", "")).upper(), str(p.get("categoria", "")).upper(), p.get("estilo", "classico"),
+                 rot, p.get("cor", "#7C8496"), n_faixas=None if p.get("serigrafia", True) else len(rot),
+                 display=bool(p.get("display", False)), acab=p.get("acabamento", "esmalte"))
+        print("pedal", p["id"], "ok")
+
+
 def main():
+    if DESC:
+        main_desc()
+        return
     cores = PALETAS[PALETA]
     rel = []
+    # genéricos: neutros, iguais nas duas paletas (arquivo pedal{ix}_N_boss.png); --so g renderiza só eles
+    for ix, nb, disp, estilo, cor in GENERICOS:
+        if SO and str(ix) not in SO and "g" not in SO:
+            continue
+        um_pedal(ix if MASCARA else f"{ix}_N", ix, "", "", estilo, [], cor, n_faixas=nb, display=disp)
+    if SO and "g" in SO:
+        return
     for ix, nome, cat, estilo, params in PLUGINS:
         cor = cores[ix]
         t = tinta_para(cor)
