@@ -216,3 +216,64 @@ Tardios e underruns: contagens da rodada inteira (c2 x c0), mais as voltas do la
 **QEMU (indicativo; `rig memmidi ab`, 5 s por condição, gravação a cada 1 s):** chamada de `save_presets` média 8,2–9,2 ms e pior 9,3–11,3 ms (N=5–6
 chamadas), maior volta do laço 9 819–12 156 µs com gravação contra 1 569–2 140 µs sem; blocos da janela de 100 ms sem violação de prazo. Não vale para o Pi:
 o QEMU emula o cartão por software.
+
+## 9. Colheita do draw_ab (pacote #0268, Pi real, Quantum, 2026-12-13/14; colheita `out/testes/20261213-214807`)
+
+**Dado, não interpretação.** O plano deu `FALHA 8/17` (bloco 64) e `FALHA 9/17` (bloco 6). Os resultados do bloco 6 **não se perderam**: o
+`um.sh` move a pasta da linha anterior para `<sessao>.ant` ao começar a seguinte, então estão em `draw_ab.ant/` (bloco 6) e `draw_ab/`
+(bloco 64). 48 kHz, passa-direto, 60 s por rodada; N = rodadas que terminaram.
+
+| bloco | condição | rodadas que rodaram (de 4) | custo/bloco P99,9 (µs) | máximo (µs) | voltas > 700 µs | acúmulo de entrada (µs) | perdas de entrada | gap do áudio (µs) |
+|---|---|---|---|---|---|---|---|---|
+| 6 (125 µs) | c0 tela=0, sem save | 3 | 0,25 | 0,98–2,02 | nenhuma | 250 | 0 | 45–46 |
+| 6 | c1 tela=1, sem save | 3 | 0,25 | 0,91–2,24 | nenhuma | 250 | 0 | 46–48 |
+| 6 | c2 tela=0, save 5 s | 1 | 0,25 | 0,94 | 12 voltas de 94,9–96,2 ms | 8 000 | 46 051 | 48 |
+| 6 | c3 tela=1, save 5 s | 1 | 0,25 | 0,37 | 13 voltas de 45,6–128,4 ms | 8 000 | 60 673 | 46 |
+| 64 (1 333 µs) | c0 | 2 | 0,75 | 1,04–1,28 | nenhuma (r2: 7 voltas de 45,6 ms entre 459 e 789 ms do início) | 1 458 e 46 229 | 0 | 45–46 |
+| 64 | c1 | 2 | 0,75 | 1,17–1,76 | nenhuma | 1 437–1 458 | 0 | 46–48 |
+| 64 | c2 | 2 | 0,75 | 0,59–1,02 | 12 voltas de 88,6–95,1 ms | 85 333 | 4 595–4 745 | 47 e 10 847 |
+| 64 | c3 | 1 | 0,75 | 0,59 | (ver arquivo) | 85 333 | 14 762 | 16 317 |
+
+`save_presets` (cada chamada bloqueia o laço): bloco 6 média 92,7 ms (pior 95,7) e 110,0 ms (pior 127,9); bloco 64 média 90,6–107,1 ms
+(pior 94,2–130,3). 13 chamadas por rodada (N = 5 rodadas com save, **todas** com perdas de entrada). A janela de 100 ms depois de cada
+gravação teve custo por bloco igual ao das rodadas sem save (0,09 µs no bloco 6; 0,56 µs no bloco 64; 0 violações): o atraso é a própria
+chamada, que prende o laço por 90–130 ms (≈ 720–1 020 blocos de 125 µs, ou 68–98 blocos de 1,33 ms). Qualquer escrita em `/dados` custou
+≈ 67–70 ms mesmo com 163 bytes (`gravacoes_dados`, o resultado do próprio rig), no Pi; no QEMU a mesma chamada levou 8–11 ms.
+
+**H-save (save_presets prejudica o áudio): SUSTENTADA nesta amostra.** Sustenta: 5 de 5 rodadas com save tiveram perdas de entrada
+(4 595–60 673 amostras) e acúmulo ≥ 8 000 µs; 0 de 10 rodadas sem save (c0/c1) tiveram. Refutaria: uma rodada com save sem perda. Ressalva:
+N pequeno (1–2 por célula); o dado independe de ordem porque c2/c3 vieram em posições variadas.
+
+**H-draw (draw() a cada 500 ms prejudica): NÃO SUSTENTADA nesta amostra, amostra pequena.** c1 x c0: mesmo P99,9, mesmo máximo (dentro de
+0,9–2,2 µs), 0 voltas > 700 µs, mesmo acúmulo e 0 perdas em 5 rodadas (3 + 2). Refutaria: volta > 700 µs ligada à tela ou perda só com tela.
+Falta repetir com N maior, depois de resolvida a trava abaixo.
+
+### 9.1 A trava do laço (`vivo_travou`): 9 de 16 rodadas por bloco, também sem tela e sem save
+
+Dado: 17 de 32 rodadas travaram (a rodada em que o vigia corta aos 68 s). Das travadas, cada uma está numa de duas famílias:
+
+| família | rodadas (bloco 6 + 64) | o que o vigia viu |
+|---|---|---|
+| A: laço visto no **núcleo 3** (`nucleos vistos 0b1000`), voltas 17–18 em 68 s, bloco 0–20 | 2 + 5 = 7 | a thread do laço andou na CPU 3 e quase não avançou |
+| B: **nenhuma volta** (voltas 0, fase 2 = rig ligado, `local 21`) | 6 + 5 = 11 | o rig não chegou ao laço; o núcleo nunca foi amostrado |
+
+Todas as 15 rodadas que terminaram mostram o laço no **núcleo 2** (`0b0100`), nenhuma no 3. `erros 6807` no kernel é **o mesmo número em todas** as
+travadas (acumulado do boot; veja o `[1780663 ms]` do `dmesg.txt`, remoção e reconexão do USB da Quantum, antes do teste começar): não cresceu
+durante o plano, então não explica as travas. Distribuição no tempo: as 5 últimas rodadas do bloco 64 travaram em sequência (ver ordem
+no `autorun.log`).
+
+Hipóteses (nenhuma testada; o núcleo e o escalonador estão fora do meu escopo, só proponho o teste):
+- **HT1: a thread do rig cai no núcleo 3, reservado à thread de áudio pinada (`AUDIO_CORE`), e fica sem CPU.** Sustenta: família A (núcleo 3,
+  17–18 voltas em 68 s); 15/15 rodadas OK no núcleo 2. `src/task/mod.rs:269-286`: com a thread de áudio pinada viva só ela usa o núcleo 3; antes
+  de pinar, uma thread `rt` pode ser colocada nos núcleos 2–3 e a pinada depois ocupa o 3 em laço ocupado. Refutaria: rodada travada que o vigia vê
+  no núcleo 2, ou rodada OK vista no 3. Teste que decide: registrar `ulib::cpu()` no início de cada rodada e a cada volta (+3 linhas, sem custo) e
+  repetir 16 rodadas; se as travadas coincidirem com `cpu()==3`, o problema é de afinidade (escalonador).
+- **HT2: a rodada seguinte começa antes de a anterior soltar o aparelho** (o processo morre por vigia/kill e a thread de áudio pinada, ainda viva, ocupa o
+  núcleo 3). Sustenta: depois de uma travada, a próxima trava com mais frequência (B nas rodadas 3-4 do bloco 64, 4 seguidas). Refutaria: uma travada
+  logo depois de uma rodada que terminou sozinha com pausa. Teste: pausa de 10 s entre rodadas e registro do estado (`audio_info`) no início.
+- **HT3: limite de 68 s contra 60 s da rodada.** Refutada pelos dados: as travadas têm 17–18 voltas ou 0 em 68 s, não "quase terminou".
+- **HT4: estado do xHCI depois da rodada anterior (erros 6807, gaps).** Refutada em parte: `erros` não varia entre rodadas e `thread USB: maior
+  intervalo 44–63 ms` aparece só em uma rodada B (c3-r4); os gaps grandes (40–895 ms) aparecem no fim das rodadas B, quando o vigia grava e
+  imprime o resultado, e não durante a trava.
+
+O plano `draw_ab` fica **OBSOLETO** pela decisão do usuário de remover `draw`/`save_presets` do rig (seção 10); o dado acima fica como registro.
