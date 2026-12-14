@@ -63,7 +63,7 @@ PAG4 = [
     ("card", "esq", "Board", "anterior", "board"),
     ("", "desfaz", "Desfazer", "", "neutro"),
     ("card", "mais", "Novo", "board", "board"),
-    None,
+    None,  # tecla 9: digitar valor (p_digitar)
     ("card", "dir", "Board", "seguinte", "board"),
     ("pag", "", "Próxima", "página", "neutro"),
     ("pag", "esq", "Página", "anterior", "neutro"),
@@ -260,6 +260,8 @@ MODAIS = [
     ("p_fino", "ctrl", "menos", "Passo", "fino", "valor"),
     ("p_normal", "ctrl", "mais", "Passo", "normal", "valor"),
     ("p_digitar", "ctrl", "", "Digitar", "valor", "valor"),
+    ("p_troca_m", "quad", "dir", "Trocar", "modelo", "arq"),
+    ("p_troca_ir", "quad", "dir", "Trocar", "IR", "arq"),
     ("m_iritem", "", "dir", "Ir ao", "item", "arq"),
 ]
 # teclado numérico do diálogo "digitar valor": (arquivo, texto grande, grupo)

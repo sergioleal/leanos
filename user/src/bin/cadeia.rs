@@ -393,7 +393,7 @@ const PAG4: [Tecla; 15] = [
     t("Board", "anterior", Base::Cartao, Sym::Esq, BOARD),
     t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO),
     t("Novo", "board", Base::Cartao, Sym::Mais, BOARD),
-    VAZIA,
+    t("Digitar", "valor", Base::Controle, Sym::Nada, VALOR), // tecla 9: digitar sempre alcançável (na pág. 1 a 10 vira Trocar com NAM/IR)
     t("Board", "seguinte", Base::Cartao, Sym::Dir, BOARD),
     t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO),
@@ -509,6 +509,9 @@ const M_APAGAR_C: &[u8] = ulib::icon!("cadeia/m_apagar_c");
 const P_FINO: &[u8] = ulib::icon!("cadeia/p_fino");
 const P_NORMAL: &[u8] = ulib::icon!("cadeia/p_normal");
 const P_DIGITAR: &[u8] = ulib::icon!("cadeia/p_digitar");
+/// Página 1, tecla 10 com NAM/IR selecionado: abre a lista dos arquivos da pasta (models/ ou ir/).
+const P_TROCA_M: &[u8] = ulib::icon!("cadeia/p_troca_m");
+const P_TROCA_IR: &[u8] = ulib::icon!("cadeia/p_troca_ir");
 const M_IRITEM: &[u8] = ulib::icon!("cadeia/m_iritem");
 /// Tecla sem função (preta): o envio por diferença troca só as teclas que mudaram, sem apagar o D6 inteiro.
 const ICON_VAZIO: &[u8] = ulib::icon!("cadeia/vazio");
@@ -680,6 +683,8 @@ struct Cadeia {
     row: usize,
     modo: Modo,
     pick: usize,
+    /// Seletor aberto para trocar o arquivo do NAM/IR selecionado (Modo::Escolhe com a lista da pasta).
+    troca: bool,
     buf: Text<128>,
     msg: Text<120>,
     msg_ate: u64,
@@ -1042,6 +1047,7 @@ impl Cadeia {
             10 => "ajuda",
             11 => "texto (histórico/diff)",
             14 => "lista de erros",
+            15 => "trocar arquivo",
             12 => "digitar valor",
             13 => "digitar valor (valor atual intacto)",
             _ => match self.pagina {
@@ -1056,7 +1062,9 @@ impl Cadeia {
     fn tela_d6(&self) -> u8 {
         match self.modo {
             Modo::Escolhe => {
-                if self.cadeia_nova {
+                if self.troca {
+                    15
+                } else if self.cadeia_nova {
                     2
                 } else {
                     1
@@ -1103,10 +1111,10 @@ impl Cadeia {
         let mut v: Vec<TeclaModal> = Vec::new();
         let sai = |v: &mut Vec<TeclaModal>, tk: Tecla, ic: &'static [u8]| v.push((4, tk, ic, ESCC));
         match tela {
-            1 | 2 | 7 => {
+            1 | 2 | 7 | 15 => {
                 v.push((2, t("Item", "acima", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
                 v.push((12, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
-                let (ok, ic) = if tela == 7 { (t("Escolher", "", Base::Nada, Sym::Visto, ARQ), M_ESCOLHER) } else { (t("Acrescentar", "plugin", Base::Quadrado, Sym::Mais, EDIT), M_ACRESCENTAR) };
+                let (ok, ic) = if tela == 7 || tela == 15 { (t("Escolher", "", Base::Nada, Sym::Visto, ARQ), M_ESCOLHER) } else { (t("Acrescentar", "plugin", Base::Quadrado, Sym::Mais, EDIT), M_ACRESCENTAR) };
                 v.push((9, ok, ic, OKC));
                 sai(&mut v, cancelar, M_CANCELAR);
             }
@@ -1236,6 +1244,9 @@ impl Cadeia {
                         }
                         None => t("Selecione", "um plugin", Base::Desliga, Sym::Nada, 0x606878),
                     };
+                    if let Some((_, _, ext)) = self.arquivo_sel() {
+                        l[9] = t("Trocar", if ext == "nbi" { "IR" } else { "modelo" }, Base::Controle, Sym::Nada, ARQ);
+                    }
                     l
                 }
             }
@@ -2233,11 +2244,16 @@ impl Cadeia {
             2 => self.icons3.extend_from_slice(&ICONS_P2),
             4 => {
                 self.icons3.extend_from_slice(&ICONS_P4);
+                self.icons3.push((8, P_DIGITAR));
                 self.icons3.push((3, if self.fino { P_NORMAL } else { P_FINO }));
             }
             _ => {
                 self.icons3.extend_from_slice(&ICONS_P1);
-                self.icons3.push((9, P_DIGITAR));
+                self.icons3.push((9, match self.arquivo_sel() {
+                    Some((_, _, "nbi")) => P_TROCA_IR,
+                    Some(_) => P_TROCA_M,
+                    None => P_DIGITAR,
+                }));
                 self.centro = self.centro_atual();
                 let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
                 self.icons3.push((7, ic));
@@ -2591,7 +2607,7 @@ impl Cadeia {
                 let m = if qtd == 0 {
                     format!("Falta escolher o {nome}: a pasta {pasta}/ do pacote não tem arquivos .{ext} (copie-os para lá)")
                 } else {
-                    format!("Falta escolher o {nome}: use + / - nesta linha ({qtd} arquivo(s) .{ext} em {pasta}/)")
+                    format!("Falta escolher o {nome}: tecla 10 Trocar {} (F10 ou o) abre a lista ({qtd} arquivo(s) .{ext} em {pasta}/)", if *ext == "nbi" { "IR" } else { "modelo" })
                 };
                 self.avisa(&m);
             }
@@ -2676,6 +2692,61 @@ impl Cadeia {
             self.modo = Modo::Escolhe;
             self.pick = 0;
         }
+    }
+    /// Arquivo do plugin selecionado (NAM = model .nbn, IR = ir .nbi): (linha, nome do argumento, extensão).
+    fn arquivo_sel(&self) -> Option<(usize, &'static str, &'static str)> {
+        let b = self.boards.get(self.b)?;
+        if self.cur >= 2 && self.cur < b.items.len() + 2 {
+            if let Item::St(Stage::Plugin(p), _) = &b.items[self.cur - 2] {
+                let k = rigpkg::known(&p.id)?;
+                let (nome, ext) = *k.assets.first()?;
+                return Some((0, nome, ext));
+            }
+        }
+        None
+    }
+    fn arquivos_sel(&self) -> &[String] {
+        match self.arquivo_sel() {
+            Some((_, _, "nbi")) => &self.irs,
+            _ => &self.modelos,
+        }
+    }
+    fn valor_arquivo(&self) -> String {
+        if let Some((_, nome, _)) = self.arquivo_sel() {
+            if let Item::St(Stage::Plugin(p), _) = &self.boards[self.b].items[self.cur - 2] {
+                return p.get(nome).unwrap_or("").to_string();
+            }
+        }
+        String::new()
+    }
+    fn poe_arquivo(&mut self, novo: &str) {
+        if let Some((_, nome, _)) = self.arquivo_sel() {
+            let cur = self.cur;
+            if let Item::St(Stage::Plugin(p), _) = &mut self.boards[self.b].items[cur - 2] {
+                set_arg(p, nome, novo);
+            }
+            self.revalida();
+        }
+    }
+    /// Trocar o modelo do NAM / a resposta do IR: lista dos arquivos da pasta do pacote, o atual já marcado.
+    /// D6 página 1 tecla 10 (aparece como "Trocar modelo" / "Trocar IR"), teclado `o`, ou Enter na linha do arquivo.
+    fn abre_troca(&mut self) {
+        let Some((_, nome, ext)) = self.arquivo_sel() else {
+            self.avisa("Selecione um NAM ou IR para trocar o arquivo");
+            return;
+        };
+        let pasta = if ext == "nbi" { "ir" } else { "models" };
+        let lista = self.arquivos_sel().to_vec();
+        if lista.is_empty() {
+            self.avisa(&format!("A pasta {pasta}/ do pacote não tem arquivos .{ext}: copie-os para lá"));
+            return;
+        }
+        let atual = self.valor_arquivo();
+        self.pick = lista.iter().position(|f| *f == atual).unwrap_or(0);
+        self.troca = true;
+        self.modo = Modo::Escolhe;
+        self.ev(&format!("trocar {nome}: {} arquivo(s) em {pasta}/, atual \"{atual}\"", lista.len()));
+        self.envia_icones();
     }
     /// Linha selecionada ao entrar num nó: num plugin com arquivo (NAM, IR), o 1º botão, não o arquivo.
     fn row_inicial(&self) -> usize {
@@ -2838,7 +2909,7 @@ impl Cadeia {
                     if let Some(k) = rigpkg::known(&p.id) {
                         for (nome, _) in k.assets {
                             let s = p.get(nome).unwrap_or("");
-                            v.push(((*nome).into(), if s.is_empty() { "(escolha com + / -)".into() } else { s.into() }));
+                            v.push(((*nome).into(), if s.is_empty() { "(escolha: tecla 10 Trocar)".into() } else { s.into() }));
                         }
                         for (nome, _, _, def) in k.params {
                             v.push(((*nome).into(), fnum(valor_arg(p, nome, *def))));
@@ -3080,6 +3151,10 @@ impl Cadeia {
     }
     /// Abre o diálogo de valor com o valor atual (intacto: o 1º dígito o substitui); `pri` = tecla que o abriu.
     fn abre_numero(&mut self, pri: Option<u8>) {
+        if self.arquivo_sel().is_some_and(|a| a.0 == self.row) {
+            self.abre_troca();
+            return;
+        }
         let Some(v) = self.valor_num(self.row).filter(|_| self.faixa(self.row).is_some()) else {
             self.avisa("Esta linha não é numérica: escolha com + / -");
             return;
@@ -3193,7 +3268,7 @@ impl Cadeia {
         let c = {
             let tab: [u8; 14] = match self.pagina {
                 2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', b'u', b'p', b'P', b'j', b's'],
-                4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0, b'.', b'p', b'P', 0, b's'],
+                4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'p', b'P', 0, b's'],
                 _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'p', b'P', KEY_DOWN, b's'],
             };
             if pos >= 14 {
@@ -3201,6 +3276,10 @@ impl Cadeia {
             }
             if self.pagina == 1 && pos == 7 {
                 self.liga_desliga_sel();
+                return;
+            }
+            if self.pagina == 1 && pos == 9 && self.arquivo_sel().is_some() {
+                self.abre_troca();
                 return;
             }
             let c = tab[pos];
@@ -3215,7 +3294,7 @@ impl Cadeia {
     fn dica(msg: &str) -> String {
         let m = msg;
         let arquivo = |k: &str, ext: &str, pasta: &str| {
-            format!("Escolha o arquivo: selecione o plugin, vá à linha {k} (Parâmetro acima) e use + / - para escolher um .{ext} da pasta {pasta}/ do pacote")
+            format!("Escolha o arquivo: Ir ao item (F10) e, na página 1, a tecla 10 Trocar (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
         };
         if (m.contains("model=") || m.contains("falta model")) && (m.contains("invalido") || m.contains("falta")) {
             return arquivo("model", "nbn", "models");
@@ -3958,6 +4037,9 @@ impl Cadeia {
                     ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, &format!("{pt} · Enter digita"), if self.fino { ui::AC2 } else { ui::T3 }, 0);
                 }
             }
+            if self.arquivo_sel().is_some_and(|a| a.0 == i) {
+                ui.texto_d(s.b, w, h, w - p(36), ty, Est::Corpo, "Trocar: tecla 10 (F10 ou o)", ui::AC2, 0);
+            }
         }
     }
 
@@ -4066,6 +4148,9 @@ impl Cadeia {
             if falta {
                 lab.push_str(" · FALTA");
             }
+            if self.arquivo_sel().is_some_and(|a| a.0 == i) {
+                lab.push_str(" · F10 TROCA");
+            }
             let lab = corta(ui, Est::Rotulo, &lab, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(7), Est::Rotulo, &lab, if sel { OURO } else { ui::T2 }, 1);
             if sel {
@@ -4135,6 +4220,10 @@ impl Cadeia {
     }
 
     fn dlg_escolhe(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
+        if self.troca {
+            self.dlg_troca(g, ui, w, h);
+            return;
+        }
         use ui::Est;
         let alta = ui.alta;
         let p = move |v: i32| if alta { v * 3 / 2 } else { v };
@@ -4159,6 +4248,41 @@ impl Cadeia {
                 s.caixa(px + p(12), y + p(6), p(3), rowh - p(14), ui::AC, 255);
             }
             let nm = self.nome_novo(i);
+            ui.texto(s.b, w, h, px + p(28), y + p(5), Est::Corpo, &nm, if sel { ui::T1 } else { ui::T2 }, 0);
+        }
+    }
+
+    /// Trocar arquivo: os .nbn (models/) ou .nbi (ir/) da pasta do pacote, com o atual marcado; rola com a seleção.
+    fn dlg_troca(&mut self, g: &mut Gfx, ui: &mut ui::Ui, w: i32, h: i32) {
+        use ui::Est;
+        let alta = ui.alta;
+        let p = move |v: i32| if alta { v * 3 / 2 } else { v };
+        let mut s = ui::Sup { b: g.buffer(), w, h };
+        let lista = self.arquivos_sel().to_vec();
+        let atual = self.valor_arquivo();
+        let ext = self.arquivo_sel().map(|x| x.2).unwrap_or("nbn");
+        let rowh = p(30);
+        let cabem = (((h - p(150)) / rowh).max(1) as usize).min(lista.len().max(1));
+        let ini = if self.pick >= cabem { self.pick + 1 - cabem } else { 0 };
+        let ph = cabem as i32 * rowh + p(86);
+        let pw = (w - p(40)).min(p(760));
+        let (px, py) = Self::modal(&mut s, w, h, pw, ph, p(14));
+        let tit = if ext == "nbi" {
+            format!("Trocar IR ({} arquivo(s) em ir/)", lista.len())
+        } else {
+            format!("Trocar modelo do NAM ({} arquivo(s) em models/)", lista.len())
+        };
+        ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, &tit, ui::T1, 0);
+        ui.texto(s.b, w, h, px + p(22), py + p(48), Est::Mini, "↑ ↓ escolhe · Enter ou Escolher (F10) troca · Esc ou Cancelar (F5) desiste", ui::T3, 0);
+        for i in ini..(ini + cabem).min(lista.len()) {
+            let y = py + p(70) + (i - ini) as i32 * rowh;
+            let sel = i == self.pick;
+            if sel {
+                s.painel(px + p(12), y, pw - p(24), rowh - p(2), p(7), 0x24375C, 0x1B2B4A, 255);
+                s.caixa(px + p(12), y + p(6), p(3), rowh - p(14), ui::AC, 255);
+            }
+            let nm = if lista[i] == atual { format!("{}   · atual", lista[i]) } else { lista[i].clone() };
+            let nm = corta(ui, Est::Corpo, &nm, pw - p(60));
             ui.texto(s.b, w, h, px + p(28), y + p(5), Est::Corpo, &nm, if sel { ui::T1 } else { ui::T2 }, 0);
         }
     }
@@ -4328,7 +4452,7 @@ impl Cadeia {
         let alta = ui.alta;
         let p = move |v: i32| if alta { v * 3 / 2 } else { v };
         let mut s = ui::Sup { b: g.buffer(), w, h };
-        const AJ: [(&str, &str); 23] = [
+        const AJ: [(&str, &str); 24] = [
             ("↑  ↓", "parâmetro acima / abaixo"),
             ("←  →", "plugin anterior / seguinte"),
             ("Espaço", "liga / desliga o plugin selecionado"),
@@ -4337,6 +4461,7 @@ impl Cadeia {
             ("Enter  0-9", "digitar o valor (Esc cancela)"),
             ("f", "passo fino / normal"),
             ("e", "lista de erros: como corrigir e ir ao item"),
+            ("o", "trocar o modelo do NAM / a resposta do IR (lista)"),
             (",   .", "board anterior / seguinte"),
             ("[   ]", "mover o plugin para trás / frente"),
             ("{   }", "plugin para a cadeia acima / abaixo"),
@@ -5408,6 +5533,36 @@ impl App for Cadeia {
                 }
                 return;
             }
+            Modo::Escolhe if self.troca => {
+                let q = self.arquivos_sel().len().max(1);
+                match c {
+                    0x1B => {
+                        self.troca = false;
+                        self.modo = Modo::Normal;
+                        self.avisa("Trocar arquivo cancelado: nada mudou");
+                    }
+                    KEY_LEFT => self.pick = self.pick.saturating_sub(5),
+                    KEY_RIGHT => self.pick = (self.pick + 5).min(q - 1),
+                    KEY_UP => self.pick = (self.pick + q - 1) % q,
+                    KEY_DOWN => self.pick = (self.pick + 1) % q,
+                    b'\n' | b'\r' => {
+                        self.troca = false;
+                        self.modo = Modo::Normal;
+                        if let Some(f) = self.arquivos_sel().get(self.pick).cloned() {
+                            let antes = self.valor_arquivo();
+                            if antes == f {
+                                self.avisa(&format!("{f} já era o arquivo: nada mudou"));
+                            } else {
+                                self.aplica(|me| me.poe_arquivo(&f));
+                                let a = if antes.is_empty() { "(nenhum)".to_string() } else { antes };
+                                self.avisa(&format!("Arquivo trocado: {a} → {f}"));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
             Modo::Escolhe => {
                 let q = self.lista_novos();
                 match c {
@@ -5523,6 +5678,7 @@ impl App for Cadeia {
             }
             0x05 => self.abre_numero(None),
             b'e' => self.abre_erros(),
+            b'o' => self.abre_troca(),
             b'0'..=b'9' => self.abre_numero(Some(c)),
             b' ' => self.liga_desliga_sel(),
             0x1B => {
@@ -5692,6 +5848,7 @@ fn main() {
         row: 0,
         modo: Modo::Normal,
         pick: 0,
+        troca: false,
         buf: Text::new(),
         msg: Text::new(),
         msg_ate: 0,
