@@ -180,3 +180,29 @@ Ordem de suspeitas do usuário (é **ordem de investigação, não resultado**):
 
 ## 7. Limites do que este plano prova
 Mede o efeito sobre o laço **neste Pi, com esta Quantum**; não mede a causa dentro do kernel (K1–K3 só pelo efeito); QEMU só valida sintaxe e custo relativo. Teclado/D6 reais só existem no Pi.
+
+## 8. Boot 5 (#0280 colhido): GH2, H1 x H2 da perda de entrada do b6 (2026-12-15, aprovado pelo usuario)
+**Dado (colhido `20261214-175137`, b6 = 125 us)**: com o laco no nucleo 3 depois de `rt(true)` houve perda de entrada em 48 de 51 rodadas; com o laco no nucleo 2, em 5 de 49 (4 delas com o mesmo degrau nos primeiros 4 a 33 ms; 1 so aos 47 s). Nas 48 o padrao e um evento unico no inicio: uma volta longa do laco (2,4 a 6,5 ms sem ler a captura) 6 a 46 ms depois do inicio, o acumulo sobe a 8000 us (a fila toda: 64 blocos x 125 us) e a fila de entrada transborda; depois o laco sai do nucleo 3 e o resto da rodada (20 a 60 s) fica limpo. Em b64 nao houve perda de entrada (0 de 42). O rotulo "acumulo >= 1 bloco" NAO compara b6 com b64 (o bloco vale 125 us em b6 e 1333 us em b64).
+
+**Hipoteses.** H1: a thread de audio USB, ao se fixar no nucleo 3, tira o laco dali (ou disputa o nucleo com ele) nos primeiros ms, e a parada e a troca de nucleo. H2: o laco perde o prazo dos primeiros blocos por atraso de inicio, qualquer que seja o nucleo.
+
+**Teste GH2** (so o rig; escalonador, afinidade e USB intactos; kernel padrao com a correcao `leaving[core]`): sessoes `bloq_gh2` (repeticoes 1 a 10) e `bloq_gh2b` (11 a 20; duas sessoes porque o script do sh tem teto de 12 288 B), plano `bloqueio5` (611 B, limite 4200 s por sessao = 4x os 17,5 min esperados; boot esperado 35 min). Rodada: v0, 48 kHz, bloco 6, ctrl=thread, 20 s, instr=2. Tres bracos, N = 20 cada, a ordem dos bracos gira a cada repeticao:
+
+| Braco | Argumentos do `rig vivo` | O que isola |
+|---|---|---|
+| A | padrao (`rt(true)` e depois `audio_latency`), `nucleo=livre` | referencia: o laco nasce no nucleo 2 ou 3 (~50/50) |
+| B | `ordem=lat_antes`, `nucleo=livre` | a thread de audio ja esta fixada no nucleo 3 quando o laco sobe: o laco nao nasce no nucleo 3 |
+| C | padrao com `nucleo=guarda` | guarda do nucleo 2 (no #0280 caiu no 3 em 10 de 20) |
+
+**Medicao nova (rig, em toda rodada)**: `vivo_log100ms` no `resultado.txt` de cada rodada: voltas do laco nos primeiros 100 ms; entram so as voltas em que algo muda (nucleo, volta > 300 us, maior acumulo, perda de entrada); cada entrada e `us desde o inicio:nucleo:volta us:maior acumulo us:perdas de entrada` (ate 48), mais o numero de voltas e de trocas de nucleo. Custo: uma leitura do nucleo por volta so nos 100 ms iniciais.
+
+**Criterios (sustenta / refutaria):**
+| Resultado | Sustenta | Refutaria |
+|---|---|---|
+| B com perda de entrada em <= 2 de 20 rodadas e A com >= 15 de 20 (A no nucleo 3 depois de `rt(true)`: contar so as rodadas em que caiu no 3) | H1 | H2 |
+| B com perda em >= 10 de 20 rodadas, com degrau nos primeiros 60 ms | H2 | H1 |
+| Em A, a volta longa seguida de troca de nucleo 3 -> x em >= 90% das rodadas com perda | H1 | H2 (parada sem troca de nucleo) |
+| Em A e B, perda sem volta longa do laco no `vivo_log100ms` | nenhuma das duas: investigar a fila de entrada | H1 e H2 |
+Se B ficar entre 3 e 9 de 20, nao decide: so se registra o numero, e o log de 100 ms diz de qual das duas e cada rodada. Cada rodada e contada pelo nucleo visto no log (e em `vivo_nucleo_por_s`), nao pelo braco.
+
+**Prova em QEMU (sem Pi)**: so o encanamento e o formato do log (`qemu-bloqueio-test.ps1` com gh2 e gh2b; `qemu-nucleo3-test.ps1 -Mais "nucleo=livre ordem=lat_antes"`). Os numeros do QEMU nao dizem nada sobre o Pi.

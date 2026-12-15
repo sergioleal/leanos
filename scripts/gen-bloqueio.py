@@ -286,6 +286,28 @@ for r in range(1, NH + 1):
 t += TAIL.format(g='gh1')
 w(f'{T}/bloq_gh1/teste.sh', t); w(f'{T}/bloq_gh1/apps.txt', APPS); planos['gh1'] = NH * 2 * (DH + OV)
 
+# ======================= GH2: a perda de entrada do b6 com o laco no nucleo 3 (#0280): H1 x H2 =======================
+# 3 bracos, N = 20 cada, alternados (a ordem dos bracos gira a cada repeticao); 2 sessoes de 10 repeticoes (o script do sh cabe em 12 288 B):
+#  A = padrao (rt(true) e depois audio_latency), sem guarda  (referencia: ~90% das rodadas com o laco no nucleo 3 perderam entrada no #0280)
+#  B = ordem=lat_antes, sem guarda (a thread de audio ja esta fixada no nucleo 3 quando o laco sobe: o laco nao nasce no nucleo 3)
+#  C = padrao com guarda do nucleo 2 (nucleo=guarda)
+# Todas levam o log das voltas dos 100 ms (`vivo_log100ms`, ja no rig) em cada resultado.txt de rodada.
+DG = 20
+conds_g = [('A', 'nucleo=livre', 'x=0'), ('B', 'nucleo=livre', 'ordem=lat_antes'), ('C', 'nucleo=guarda', 'x=0')]
+for nome, rs in (('gh2', range(1, 11)), ('gh2b', range(11, 21))):
+    t = head(nome, 'H1 x H2 da perda de entrada do b6 (#0280): A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; v0, 48 kHz, bloco 6; N = 10 por braco nesta sessao (20 no total com gh2 + gh2b)', 30, DG + OV + 8)
+    t = t.replace('DS=60\n', f'DS={DG}\n')
+    t += CK
+    for r in rs:
+        k = r % 3
+        ordem = conds_g[k:] + conds_g[:k]
+        for c in ordem:
+            t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+        for c in reversed(ordem):
+            t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+    t += TAIL.format(g=nome)
+    w(f'{T}/bloq_{nome}/teste.sh', t); w(f'{T}/bloq_{nome}/apps.txt', APPS); planos[nome] = 30 * (DG + OV)
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -311,9 +333,10 @@ def linha(g, extra, tmin):
     return f'bloq_{g} {extra} limite={int(tmin * LIM)}'.replace('  ', ' ')
 b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
 b2 = [('gh1', 'ab', planos['gh1']), ('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
+b5 = [('gh2', 'ab', planos['gh2']), ('gh2b', 'ab', planos['gh2b'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

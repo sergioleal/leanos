@@ -5230,6 +5230,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let mut voltas: Vec<(u64, u64)> = Vec::new(); // (us desde o inicio, duracao us)
     let tk0 = ticks();
     let mut prox_s = 0u64; // proximo segundo de laco a amostrar o nucleo
+    // log das voltas dos primeiros 100 ms (GH2: a perda de entrada do b6 nasce aqui): so entram as voltas em que algo muda (nucleo, volta > 300 us,
+    // acumulo, perda). (us desde o inicio, nucleo, duracao us, maior acumulo us, perdas de entrada)
+    let mut log100: Vec<(u64, u8, u64, u64, u64)> = Vec::new();
+    let mut nv100 = 0u64;
+    let mut ult100 = (9u8, 0u64, 0u64);
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
@@ -5238,6 +5243,16 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         let dv = (ticks() - va) * 1_000_000 / fq;
         if dv > 700 && voltas.len() < 24 {
             voltas.push(((va - tk0) * 1_000_000 / fq, dv));
+        }
+        let tu = (va - tk0) * 1_000_000 / fq;
+        if tu < 100_000 {
+            nv100 += 1;
+            let c = ulib::cpu() as u8;
+            let (iq, pl) = (rig.inq_max as u64 * 1_000_000 / hz() as u64, rig.lost_in as u64);
+            if log100.len() < 48 && (c != ult100.0 || dv > 300 || iq != ult100.1 || pl != ult100.2) {
+                log100.push((tu, c, dv, iq, pl));
+            }
+            ult100 = (c, iq, pl);
         }
         if trava && ulib::uptime_ms() - t0 > 3000 {
             loop {
@@ -5362,6 +5377,21 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.info("fila_saida", &format!("audio a frente do ultimo pacote concluido (anel) e esperando na fila PCM entre o rig e o anel, amostrado a cada volta da thread de audio: {fila_saida}; dreno da entrada antes do laco: {}", if DRENO.load(Ordering::Relaxed) == 0 { "DESLIGADO (dreno=0)" } else { "ligado" }));
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
     res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
+    {
+        let l: Vec<String> = log100.iter().map(|&(t, c, d, q, p)| format!("{t}:{c}:{d}:{q}:{p}")).collect();
+        let trocas = log100.windows(2).filter(|w| w[0].1 != w[1].1).count();
+        let maior = log100.iter().map(|x| x.2).max().unwrap_or(0);
+        res.info(
+            "vivo_log100ms",
+            &format!(
+                "{} voltas nos primeiros 100 ms do laco; {} trocas de nucleo; maior volta {} us; entradas (us desde o inicio:nucleo:volta us:maior acumulo us:perdas de entrada; so as voltas em que algo muda, ate 48): {}",
+                nv100,
+                trocas,
+                maior,
+                if l.is_empty() { String::from("nenhuma") } else { l.join(" ") }
+            ),
+        );
+    }
     res.info(
         "vivo_nucleo_por_s",
         &format!(
