@@ -90,7 +90,7 @@ static ALLOC: Pool = Pool;
 #[derive(Clone)]
 enum Item {
     St(Stage, bool), // (estagio, desligado no rascunho: fica fora do rig.txt ao gravar)
-    Ramo,
+    Ramo(u8), // início de cadeia paralela; u8 = cor (índice em CORES_CADEIA), fixa enquanto a cadeia existir
 }
 
 #[derive(Clone)]
@@ -108,9 +108,11 @@ impl BoardEd {
     }
     fn de(b: &Board) -> BoardEd {
         let mut items = Vec::new();
+        let mut nr = 0usize;
         for (i, s) in b.stages.iter().enumerate() {
             if b.ramos.contains(&i) {
-                items.push(Item::Ramo);
+                nr += 1;
+                items.push(Item::Ramo(cor_paralela(nr)));
             }
             items.push(Item::St(s.clone(), false));
         }
@@ -123,7 +125,7 @@ impl BoardEd {
         o.volume = self.volume;
         for it in &self.items {
             match it {
-                Item::Ramo => o.ramos.push(o.stages.len()),
+                Item::Ramo(_) => o.ramos.push(o.stages.len()),
                 Item::St(s, off) => {
                     if !*off {
                         o.stages.push(s.clone());
@@ -602,6 +604,38 @@ impl Dbg {
         dt
     }
 }
+/// Cor de cada cadeia (fundo na tela e teclas de cadeia no D6): a principal é a 0; cada paralela guarda o seu índice
+/// (1..7) ao nascer e não muda quando outra cadeia entra ou sai. Nenhuma é o vermelho de erro, o âmbar de "não
+/// gravado"/aviso nem o verde de ligado (cores reservadas). Igual a CORES de scripts/make-cadeia-icons.py.
+const CORES_CADEIA: [(u32, &str); 8] = [
+    (0x8A9BB8, "ardósia"),
+    (0xA678F0, "violeta"),
+    (0x2EC4D6, "ciano"),
+    (0xE36BC8, "magenta"),
+    (0x5B7CFF, "azul"),
+    (0xC9B28A, "areia"),
+    (0xF2A7D4, "rosa"),
+    (0xE6ECF5, "gelo"),
+];
+/// Teclas de cadeia no D6, no fundo da cor da cadeia (scripts/make-cadeia-icons.py, gera_cores): liga/desliga tecla 9
+/// (cadeia atual; aperte = próxima) e cadeias teclas 3/5 (anterior/seguinte, na cor da cadeia de destino).
+const ICONS_COR: [&[u8]; 8] = [
+    ulib::icon!("cadeia/cor0"), ulib::icon!("cadeia/cor1"), ulib::icon!("cadeia/cor2"), ulib::icon!("cadeia/cor3"),
+    ulib::icon!("cadeia/cor4"), ulib::icon!("cadeia/cor5"), ulib::icon!("cadeia/cor6"), ulib::icon!("cadeia/cor7"),
+];
+const ICONS_CA: [&[u8]; 8] = [
+    ulib::icon!("cadeia/ca0"), ulib::icon!("cadeia/ca1"), ulib::icon!("cadeia/ca2"), ulib::icon!("cadeia/ca3"),
+    ulib::icon!("cadeia/ca4"), ulib::icon!("cadeia/ca5"), ulib::icon!("cadeia/ca6"), ulib::icon!("cadeia/ca7"),
+];
+const ICONS_CS: [&[u8]; 8] = [
+    ulib::icon!("cadeia/cs0"), ulib::icon!("cadeia/cs1"), ulib::icon!("cadeia/cs2"), ulib::icon!("cadeia/cs3"),
+    ulib::icon!("cadeia/cs4"), ulib::icon!("cadeia/cs5"), ulib::icon!("cadeia/cs6"), ulib::icon!("cadeia/cs7"),
+];
+const CAD_TXT: [&str; 9] = ["Cadeia 1", "Cadeia 2", "Cadeia 3", "Cadeia 4", "Cadeia 5", "Cadeia 6", "Cadeia 7", "Cadeia 8", "Cadeia 9+"];
+/// Cor da n-ésima cadeia paralela ao carregar (1, 2, ...): 1..7, e recomeça se houver mais de 7.
+fn cor_paralela(n: usize) -> u8 {
+    ((n.max(1) - 1) % (CORES_CADEIA.len() - 1) + 1) as u8
+}
 /// Ordem das páginas na tela (códigos internos): liga/desliga é a primeira (a que abre), depois editar, cadeias,
 /// boards. Página anterior = tecla 11, próxima = tecla 12, circular (a 15 é o Menu do sistema).
 const ORDEM_PAG: [u8; 4] = [3, 1, 2, 4];
@@ -806,7 +840,7 @@ impl Cadeia {
                 }
                 n += 1;
             }
-            let est: Vec<String> = self.boards.iter().map(|b| format!("{} itens/{} ramos", b.items.len(), b.items.iter().filter(|x| matches!(x, Item::Ramo)).count())).collect();
+            let est: Vec<String> = self.boards.iter().map(|b| format!("{} itens/{} ramos", b.items.len(), b.items.iter().filter(|x| matches!(x, Item::Ramo(_))).count())).collect();
             self.ev(&format!("edição ({} linha(s)): boards [{}]{}", n, est.join(", "), dif));
         } else {
             self.ev("edição sem efeito");
@@ -1276,6 +1310,8 @@ impl Cadeia {
                             }
                         }
                     }
+                    let k = self.cadeia_do_no(self.cur);
+                    l[8] = t(CAD_TXT[k.min(8)], CORES_CADEIA[self.cor_idx(k)].1, Base::Nada, Sym::Nada, self.cor_cadeia(k));
                     l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
@@ -1284,6 +1320,14 @@ impl Cadeia {
                 } else if self.pagina == 2 {
                     let mut l = PAG2;
                     l[4] = PAG2[12]; // Cadeia seguinte (saiu da tecla 13)
+                    // anterior/seguinte com o nome (e no D6 a cor) da cadeia de destino
+                    let k = self.cadeia_do_no(self.cur);
+                    if k > 0 {
+                        l[2] = t(CAD_TXT[(k - 1).min(8)], "anterior", Base::Barras, Sym::Cima, self.cor_cadeia(k - 1));
+                    }
+                    if k + 1 < self.cadeias().len() {
+                        l[4] = t(CAD_TXT[(k + 1).min(8)], "seguinte", Base::Barras, Sym::Baixo, self.cor_cadeia(k + 1));
+                    }
                     l[9] = self.tecla10();
                     l
                 } else if self.pagina == 4 {
@@ -1536,6 +1580,14 @@ impl Cadeia {
         let mut setas: Vec<(i32, i32, bool)> = Vec::new();
         let pb = (if tam != "p" { 9.0 * e } else { 4.0 }) as f32; // saída do cabo abaixo do centro do plugue
 
+        {
+            // fundo de cada cadeia na cor dela, atrás da fileira (rótulo + pedais)
+            let mut sb = ui::Sup { b: g.buffer(), w, h };
+            for k in 0..ncad {
+                let ck = self.cor_cadeia(k);
+                sb.painel(12, topo(k) - marca - 2, w - 24, marca + ph + 6, 12, ck, ck, if k == kcur { 52 } else { 30 });
+            }
+        }
         for (k, &(a, bfim)) in cads.iter().enumerate() {
             let ty = topo(k);
             let jy = jy_de(k) as f32;
@@ -1761,12 +1813,12 @@ impl Cadeia {
             let ry = y0 + 6 + k as i32 * (rowh + gapv);
             let ty = ry + 4;
             let jy = ty + ph * 30 / 100;
-            g.fill_rect(xa - 12, ry, xb - xa + 24, ph + 14, trilho);
+            g.fill_rect(xa - 12, ry, xb - xa + 24, ph + 14, mistura(trilho, self.cor_cadeia(k), if k == kcur { 90 } else { 60 }));
             g.line(xa - 12, ry, xb + 11, ry, 0x40454E);
             if ncad > 1 {
                 let mut lt = Text::<24>::new();
                 let _ = write!(lt, "CADEIA {}", k + 1);
-                g.text(20, jy + 22, 1, lt.as_str(), if k == kcur { 0xFFD54A } else { DIM }, TRANSPARENT);
+                g.text(20, jy + 22, 1, lt.as_str(), self.cor_cadeia(k), TRANSPARENT);
                 if k == kcur {
                     g.rect(xa - 13, ry - 1, xb - xa + 26, ph + 16, 0xFFD54A);
                 }
@@ -2301,11 +2353,19 @@ impl Cadeia {
                         }
                     }
                 }
+                self.icons3.push((8, ICONS_COR[self.cor_idx(self.cadeia_do_no(self.cur))]));
             }
             2 => {
                 // a "Cadeia seguinte" (q12) saiu da tecla 13 para a 5
                 self.icons3.extend(ICONS_P2.iter().map(|&(p, j)| (if p == 12 { 4 } else { p }, j)));
                 self.icons3.push((9, self.icone10()));
+                let k = self.cadeia_do_no(self.cur);
+                if k > 0 {
+                    self.icons3.push((2, ICONS_CA[self.cor_idx(k - 1)]));
+                }
+                if k + 1 < self.cadeias().len() {
+                    self.icons3.push((4, ICONS_CS[self.cor_idx(k + 1)]));
+                }
             }
             4 => {
                 self.icons3.extend_from_slice(&ICONS_P4);
@@ -2674,7 +2734,7 @@ impl Cadeia {
     }
     fn tira(&mut self) {
         let n = self.items_len();
-        if self.cur >= 2 && self.cur < 2 + n && matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo) {
+        if self.cur >= 2 && self.cur < 2 + n && matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo(_)) {
             self.tira_cadeia();
             return;
         }
@@ -2704,13 +2764,24 @@ impl Cadeia {
         let mut v = Vec::new();
         let mut ini = 0;
         for (i, x) in self.boards[self.b].items.iter().enumerate() {
-            if matches!(x, Item::Ramo) {
+            if matches!(x, Item::Ramo(_)) {
                 v.push((ini, i));
                 ini = i + 1;
             }
         }
         v.push((ini, self.items_len()));
         v
+    }
+    /// Índice da cor da cadeia k (0 = principal) do board atual.
+    fn cor_idx(&self, k: usize) -> usize {
+        if k == 0 {
+            return 0;
+        }
+        let it = &self.boards[self.b].items;
+        it.iter().filter_map(|x| if let Item::Ramo(c) = x { Some(*c as usize) } else { None }).nth(k - 1).unwrap_or(0).min(CORES_CADEIA.len() - 1)
+    }
+    fn cor_cadeia(&self, k: usize) -> u32 {
+        CORES_CADEIA[self.cor_idx(k)].0
     }
     fn cadeia_do_no(&self, no: usize) -> usize {
         let c = self.cadeias();
@@ -2882,7 +2953,10 @@ impl Cadeia {
             self.avisa("Limite de cadeias paralelas atingido (cada cadeia precisa de um estágio; máximo 64 por board)");
             return;
         }
-        self.boards[self.b].items.push(Item::Ramo);
+        // cor nova: a primeira da paleta que nenhuma outra cadeia paralela usa (as outras não mudam de cor)
+        let usadas: Vec<u8> = self.boards[self.b].items.iter().filter_map(|x| if let Item::Ramo(c) = x { Some(*c) } else { None }).collect();
+        let cor = (1..CORES_CADEIA.len() as u8).find(|c| !usadas.contains(c)).unwrap_or(cor_paralela(usadas.len() + 1));
+        self.boards[self.b].items.push(Item::Ramo(cor));
         self.cur = self.items_len() + 1;
         self.row = self.row_inicial();
         self.revalida();
@@ -2918,7 +2992,7 @@ impl Cadeia {
     /// Leva o plugin selecionado ao fim da cadeia de cima (d = -1) ou de baixo (d = +1).
     fn leva_plugin(&mut self, d: i32) {
         let n = self.items_len();
-        if self.cur < 2 || self.cur >= 2 + n || matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo) {
+        if self.cur < 2 || self.cur >= 2 + n || matches!(self.boards[self.b].items[self.cur - 2], Item::Ramo(_)) {
             self.avisa("Selecione um plugin para levá-lo a outra cadeia");
             return;
         }
@@ -2944,9 +3018,9 @@ impl Cadeia {
                 return;
             }
             let cu = c as usize;
-            if cu >= 2 && cu < self.nos() - 1 && matches!(self.boards[self.b].items[cu - 2], Item::Ramo) {
+            if cu >= 2 && cu < self.nos() - 1 && matches!(self.boards[self.b].items[cu - 2], Item::Ramo(_)) {
                 let it = &self.boards[self.b].items;
-                if cu - 1 < it.len() && !matches!(it[cu - 1], Item::Ramo) {
+                if cu - 1 < it.len() && !matches!(it[cu - 1], Item::Ramo(_)) {
                     continue;
                 }
             }
@@ -3008,7 +3082,7 @@ impl Cadeia {
             v.push(("volume (dB)".into(), fnum(self.boards[self.b].volume)));
         } else {
             match &self.boards[self.b].items[self.cur - 2] {
-                Item::Ramo => v.push(("ramo".into(), "cadeia paralela (ramo): mesma entrada, saidas somadas e divididas por K".into())),
+                Item::Ramo(_) => v.push(("ramo".into(), "cadeia paralela (ramo): mesma entrada, saidas somadas e divididas por K".into())),
                 Item::St(Stage::Eq(e), _) => {
                     v.push(("tipo".into(), EQ_NOMES[eq_idx(e.kind)].into()));
                     v.push(("freq (Hz)".into(), fnum(e.freq)));
@@ -3092,7 +3166,7 @@ impl Cadeia {
             let vazia_i = if irs.is_empty() { self.onde_por("nbi")[0].clone() } else { String::new() };
             let it = &mut self.boards[self.b].items[self.cur - 2];
             match it {
-                Item::Ramo => {}
+                Item::Ramo(_) => {}
                 Item::St(Stage::Eq(e), _) => match row {
                     0 => e.kind = EQ_KINDS[(eq_idx(e.kind) as i32 + dir).rem_euclid(5) as usize],
                     1 => e.freq = clamp(arred(e.freq + d * passo("freq", 10.0, 20000.0, e.freq) * mult), 10.0, 20000.0),
@@ -3429,6 +3503,20 @@ impl Cadeia {
         }
         if self.modo == Modo::Normal && self.pagina == 3 {
             match pos {
+                8 => {
+                    // próxima cadeia (circular): o D6 passa a mostrar os pedais dela
+                    let n = self.cadeias().len();
+                    if n > 1 {
+                        let k = (self.cadeia_do_no(self.cur) + 1) % n;
+                        self.cur = self.no_da_cadeia(k);
+                        self.row = self.row_inicial();
+                        let m = format!("Cadeia {} ({})", k + 1, CORES_CADEIA[self.cor_idx(k)].1);
+                        self.avisa(&m);
+                    } else {
+                        self.avisa("Só há a cadeia 1 (crie uma paralela na página 3, tecla 8)");
+                    }
+                    self.envia_icones();
+                }
                 _ => {
                     if let Some(j) = SLOTS3.iter().position(|&x| x == pos) {
                         let n = self.grupo * N3 + j;
@@ -3522,7 +3610,7 @@ impl Cadeia {
         let b = self.boards.get(bi)?;
         if msg.contains("ramo vazio") {
             let it = &b.items;
-            let i = (0..it.len()).find(|&i| matches!(it[i], Item::Ramo) && (i + 1 >= it.len() || matches!(it[i + 1], Item::Ramo)))?;
+            let i = (0..it.len()).find(|&i| matches!(it[i], Item::Ramo(_)) && (i + 1 >= it.len() || matches!(it[i + 1], Item::Ramo(_))))?;
             return Some((bi, i + 2, 0));
         }
         if msg.starts_with("eq ") {
@@ -3631,7 +3719,7 @@ impl Cadeia {
             let _ = write!(t, "{} dB", arred(b.volume));
         } else {
             match &b.items[i - 2] {
-                Item::Ramo => {}
+                Item::Ramo(_) => {}
                 Item::St(Stage::Eq(e), _) => {
                     let _ = write!(t, "{} {}", EQ_NOMES[eq_idx(e.kind)], arred(e.freq));
                 }
@@ -3919,12 +4007,17 @@ impl Cadeia {
         } else {
             c2.push_str("–");
         }
-        let est = self.boards[self.b].items.iter().filter(|x| !matches!(x, Item::Ramo)).count();
+        let est = self.boards[self.b].items.iter().filter(|x| !matches!(x, Item::Ramo(_))).count();
         let mut c3 = Text::<16>::new();
         let _ = write!(c3, "{}/{}", est, rigpkg::MAX_STAGES);
+        let cor_k = self.cor_cadeia(kcur);
         for (l, v) in [("CADEIA", c1.as_str()), ("PLUGIN", c2.as_str()), ("ESTÁGIOS", c3.as_str())] {
-            ui.texto(s.b, w, h, x, yb + p(6), Est::Rotulo, l, ui::T3, 1);
-            let a = ui.texto(s.b, w, h, x, yb + p(22), Est::Valor, v, ui::T1, 0);
+            ui.texto(s.b, w, h, x, yb + p(6), Est::Rotulo, l, if l == "CADEIA" { cor_k } else { ui::T3 }, 1);
+            if l == "CADEIA" {
+                // faixa da cor da cadeia atual sob o número
+                s.painel(x, yb + p(46), ui.largura(Est::Rotulo, l, 1), p(4), p(2), cor_k, cor_k, 255);
+            }
+            let a = ui.texto(s.b, w, h, x, yb + p(22), Est::Valor, v, if l == "CADEIA" { cor_k } else { ui::T1 }, 0);
             x += a.max(ui.largura(Est::Rotulo, l, 1)) + p(20);
         }
         sep(&mut s, x);
@@ -3964,7 +4057,7 @@ impl Cadeia {
                         let nome = match &self.boards[self.b].items[no - 2] {
                             Item::St(Stage::Plugin(p), _) => curto(&p.id).to_ascii_uppercase(),
                             Item::St(Stage::Eq(_), _) => "EQ".to_string(),
-                            Item::Ramo => "ramo".to_string(),
+                            Item::Ramo(_) => "ramo".to_string(),
                         };
                         let _ = write!(st, "cadeia {}, {}: ", self.cadeia_do_no(no) + 1, nome);
                     }
@@ -4072,6 +4165,9 @@ impl Cadeia {
         for (k, &(a, bfim)) in cads.iter().enumerate() {
             let y = y0 + k as i32 * rh;
             fim_y = y + bh;
+            // fundo da cadeia na cor dela (mais forte na cadeia atual)
+            let ck = self.cor_cadeia(k);
+            s.painel(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), ck, ck, if k == kcur { 52 } else { 30 });
             let mut slots: Vec<usize> = Vec::new();
             slots.push(if k == 0 { 1 } else { a + 1 });
             for i in a..bfim {
@@ -4097,7 +4193,7 @@ impl Cadeia {
                     ("SAÍDA".to_string(), ui::AC)
                 } else {
                     match &self.boards[self.b].items[no - 2] {
-                        Item::Ramo => (format!("CADEIA {}", k + 1), ui::AVISO),
+                        Item::Ramo(_) => (format!("CADEIA {}", k + 1), self.cor_cadeia(k)),
                         Item::St(Stage::Eq(_), _) => ("EQ".to_string(), 0x3BE0C0),
                         Item::St(Stage::Plugin(pl), _) => {
                             let c = match curto(&pl.id) {
@@ -4182,7 +4278,7 @@ impl Cadeia {
             "Saída".to_string()
         } else {
             match &self.boards[self.b].items[self.cur - 2] {
-                Item::Ramo => format!("Cadeia {}", kcur + 1),
+                Item::Ramo(_) => format!("Cadeia {}", kcur + 1),
                 Item::St(Stage::Eq(_), _) => "EQ".to_string(),
                 Item::St(Stage::Plugin(pl), _) => curto(&pl.id).to_ascii_uppercase(),
             }
@@ -4260,7 +4356,7 @@ impl Cadeia {
             ("Saída".into(), "VOLUME".into(), ui::AC, false)
         } else {
             match &self.boards[self.b].items[self.cur - 2] {
-                Item::Ramo => (format!("Cadeia {}", self.cadeia_do_no(self.cur) + 1), "CADEIA PARALELA".into(), ui::AVISO, false),
+                Item::Ramo(_) => (format!("Cadeia {}", self.cadeia_do_no(self.cur) + 1), "CADEIA PARALELA".into(), ui::AVISO, false),
                 Item::St(st, off) => {
                     let nm = match st {
                         Stage::Eq(_) => "EQ".to_string(),

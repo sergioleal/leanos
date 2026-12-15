@@ -155,12 +155,40 @@ def pictograma(d, base, sim, cx, cy, cor):
         d.polygon([(cx - 21, cy - 4), (cx - 4, cy - 4), (cx - 12, cy - 18)], fill=c)
 
 
-def linha(d, texto, y, tam):
+def linha(d, texto, y, tam, cor=None):
     f = font(tam)
     while d.textlength(texto, font=f) > 92 and tam > 9:
         tam -= 1
         f = font(tam)
-    d.text(((100 - d.textlength(texto, font=f)) / 2, y), texto, font=f, fill=BRANCO)
+    d.text(((100 - d.textlength(texto, font=f)) / 2, y), texto, font=f, fill=cor or BRANCO)
+
+
+# Cor de cada cadeia (igual a CORES_CADEIA de cadeia.rs): fundo das teclas de cadeia no D6.
+CORES = [0x8A9BB8, 0xA678F0, 0x2EC4D6, 0xE36BC8, 0x5B7CFF, 0xC9B28A, 0xF2A7D4, 0xE6ECF5]
+
+
+def gera_cores():
+    # cor{i}: página liga/desliga, tecla 9 = "Cadeia" atual (aperte: próxima); ca{i}/cs{i}: página cadeias,
+    # tecla 3 / 5 = cadeia anterior / seguinte, no fundo da cor da cadeia de destino. Texto escuro (contraste).
+    for i, hx in enumerate(CORES):
+        cor = ((hx >> 16) & 255, (hx >> 8) & 255, hx & 255)
+        for nome, sim, l1, l2 in ((f"cor{i}", "dir", "Cadeia", "próxima"), (f"ca{i}", "cima", "Cadeia", "anterior"),
+                                  (f"cs{i}", "baixo", "Cadeia", "seguinte")):
+            im = Image.new("RGB", (100, 100), cor)
+            d = ImageDraw.Draw(im)
+            d.rectangle([2, 2, 97, 97], outline=ESC, width=3)
+            if nome.startswith("cor"):
+                d.rectangle([10, 10, 89, 44], fill=ESC)
+                linha(d, "ESTA COR", 18, 15, cor)
+            else:
+                # seta escura (na imagem já girada: para cima = anterior, para baixo = seguinte)
+                if sim == "cima":
+                    d.polygon([(50, 14), (34, 40), (66, 40)], fill=ESC)
+                else:
+                    d.polygon([(50, 40), (34, 14), (66, 14)], fill=ESC)
+            linha(d, l1, 52, 18, ESC)
+            linha(d, l2, 73, 18, ESC)
+            im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
 
 
 def gera(tabela, prefixo):
@@ -322,6 +350,7 @@ def main():
     gera(PAG2, "q")
     gera(PAG4, "r")
     gera_plugins()
+    gera_cores()
     gera_modais()
     gera_numeros()
     gera_erros()
