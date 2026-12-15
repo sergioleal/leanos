@@ -52,3 +52,10 @@ Por sessão: limite ≥ 4× o esperado (35 min esperados por boot de 60 rodadas 
 
 ## 6. O que NÃO muda
 Afinidade e driver USB; o tick (`tick_off` da thread de áudio); `kpin_audio`; o ramo `Some(pin)` de `eligible()`; qualquer plugin/NAM/IR; as sessões GH2/GH3 já montadas (só ganham o log por segundo). Fora da reserva (nenhuma thread `rt` viva) o escalonador é o de sempre. Risco conhecido do G1: com `rt` vivo e sem thread de áudio fixada, o núcleo 3 fica ocioso e as threads `rt` ficam só no 2 (usos de `rt` sem áudio, ex. `rig spin` com carga `rt`); decidir antes do merge.
+
+## 7. Pacotes entregues (2026-12-15) e decisoes do G1
+| Pacote | Branch / commit | Plano | Braços (N=20 cada, 48 kHz, b6, v0, 20 s, alternados) |
+|---|---|---|---|
+| G2 (kernel PADRAO, so o rig) | `claude/rig-minimo` | `bloqueio7` (`bloq_gh4` + `bloq_gh4b`, 556 B, limite 2800 s por sessao, ~23 min no boot) | A antes (padrao) x R `recupera=1` |
+| G1 (kernel com o patch) | `claude/g1-isolamento` (rig-minimo + o patch aplicado em `src/task/mod.rs`) | `bloqueio8` (`bloq_gh5` + `bloq_gh5b`, 565 B, mesmos limites) | A so G1 x R G1+G2 (`recupera=1`) |
+Decisoes de G1 (padrao mais conservador, pedido pela gestora): (1) a thread auxiliar do fork-join e nao-`rt`, portanto roda so em 0/1; so o laco principal (`rt`) vai para o 2; (2) com thread `rt` viva e sem thread de audio fixada, o nucleo 3 fica ocioso e as `rt` ficam so no 2; (3) sem thread `rt` viva nada muda. As sessoes de bloqueio sem `rt` no laco (nenhuma) nao existem; o G3 (cadeias com `threads 2`) NAO esta nestes planos: o efeito do isolamento sobre o fork-join so sera medido depois, num plano proprio.
