@@ -48,7 +48,7 @@ PAG2 = [
     ("quad", "esq", "Mover plugin", "para trás", "edit"),
     ("barras", "mais", "Nova cadeia", "paralela", "cadeia"),
     ("quad", "dir", "Mover plugin", "para frente", "edit"),
-    ("", "desfaz", "Desfazer", "", "neutro"),  # tecla 10 (Refazer fica na página 4)
+    None,  # tecla 10: a mesma da página 1 (p_digitar / p_troca_m / p_troca_ir), escolhida pelo app
     ("pag", "esq", "Página", "anterior", "neutro"),
     ("pag", "", "Próxima", "página", "neutro"),
     ("barras", "baixo", "Cadeia", "seguinte", "cadeia"),

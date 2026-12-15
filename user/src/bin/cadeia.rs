@@ -376,7 +376,7 @@ const PAG2: [Tecla; 15] = [
     t("Mover plugin", "para trás", Base::Quadrado, Sym::Esq, EDIT),
     t("Nova cadeia", "paralela", Base::Barras, Sym::Mais, CADEIA),
     t("Mover plugin", "para frente", Base::Quadrado, Sym::Dir, EDIT),
-    t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO), // tecla 10 (Refazer fica na página 4)
+    VAZIA, // tecla 10: a mesma da página 1 (Trocar modelo/IR ou Digitar valor), montada em legenda_paginas
     t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO),
     t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO),
     t("Cadeia", "seguinte", Base::Barras, Sym::Baixo, CADEIA),
@@ -460,7 +460,7 @@ const ICON_VOLTA: &[u8] = ulib::icon!("cadeia/v0");
 const ICON_ANTERIOR: &[u8] = ulib::icon!("cadeia/v1");
 /// Tecla 14 = Gravar em TODAS as páginas (a página 3 usa o mesmo ícone das outras).
 const ICON_GRAVAR: &[u8] = ulib::icon!("cadeia/k13");
-const ICONS_P2: [(usize, &[u8]); 13] = [
+const ICONS_P2: [(usize, &[u8]); 12] = [
     (0, ulib::icon!("cadeia/q0")),
     (1, ulib::icon!("cadeia/q1")),
     (2, ulib::icon!("cadeia/q2")),
@@ -469,7 +469,6 @@ const ICONS_P2: [(usize, &[u8]); 13] = [
     (6, ulib::icon!("cadeia/q6")),
     (7, ulib::icon!("cadeia/q7")),
     (8, ulib::icon!("cadeia/q8")),
-    (9, ulib::icon!("cadeia/q9")),
     (10, ulib::icon!("cadeia/q10")),
     (11, ulib::icon!("cadeia/q11")),
     (12, ulib::icon!("cadeia/q12")),
@@ -509,7 +508,7 @@ const M_APAGAR_C: &[u8] = ulib::icon!("cadeia/m_apagar_c");
 const P_FINO: &[u8] = ulib::icon!("cadeia/p_fino");
 const P_NORMAL: &[u8] = ulib::icon!("cadeia/p_normal");
 const P_DIGITAR: &[u8] = ulib::icon!("cadeia/p_digitar");
-/// Página 1, tecla 10 com NAM/IR selecionado: abre a lista dos arquivos da pasta (models/ ou ir/).
+/// Páginas 1 e 2, tecla 10 com NAM/IR selecionado: abre a lista dos arquivos da pasta (models/ ou ir/).
 const P_TROCA_M: &[u8] = ulib::icon!("cadeia/p_troca_m");
 const P_TROCA_IR: &[u8] = ulib::icon!("cadeia/p_troca_ir");
 const M_IRITEM: &[u8] = ulib::icon!("cadeia/m_iritem");
@@ -1098,8 +1097,9 @@ impl Cadeia {
     }
     /// Teclas do diálogo aberto (None = páginas de edição). Fonte única da legenda, dos ícones e do que cada
     /// tecla faz: tecla sem entrada aqui não faz nada (e fica sem ícone). UMA tecla por ação, sempre no mesmo
-    /// lugar (a coluna da direita, como no teclado numérico): tecla 5 = Cancelar/Voltar/Fechar (Esc), tecla 10 =
-    /// OK/Acrescentar/Escolher (Enter); item acima/abaixo nas teclas 3/13.
+    /// lugar: tecla 5 = Cancelar/Voltar/Fechar (Esc); nas listas (plugin novo, nova cadeia paralela, trocar
+    /// arquivo, escolha, lista de erros) Acrescentar/Escolher/Ir ao item é a tecla 8 (centro, entre item acima 3 e
+    /// abaixo 13) e a tecla 10 fica vazia; nos outros diálogos OK segue na tecla 10.
     fn teclas_modal(&self) -> Option<Vec<TeclaModal>> {
         const OKC: u8 = b'\n';
         const ESCC: u8 = 0x1B;
@@ -1115,7 +1115,7 @@ impl Cadeia {
                 v.push((2, t("Item", "acima", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
                 v.push((12, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
                 let (ok, ic) = if tela == 7 || tela == 15 { (t("Escolher", "", Base::Nada, Sym::Visto, ARQ), M_ESCOLHER) } else { (t("Acrescentar", "plugin", Base::Quadrado, Sym::Mais, EDIT), M_ACRESCENTAR) };
-                v.push((9, ok, ic, OKC));
+                v.push((7, ok, ic, OKC));
                 sai(&mut v, cancelar, M_CANCELAR);
             }
             3 | 4 | 5 => {
@@ -1141,7 +1141,7 @@ impl Cadeia {
             14 => {
                 v.push((2, t("Erro", "anterior", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
                 v.push((12, t("Erro", "seguinte", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
-                v.push((9, t("Ir ao", "item", Base::Nada, Sym::Dir, ARQ), M_IRITEM, OKC));
+                v.push((7, t("Ir ao", "item", Base::Nada, Sym::Dir, ARQ), M_IRITEM, OKC));
                 sai(&mut v, t("Fechar", "", Base::Nada, Sym::Nada, NEUTRO), M_FECHAR);
             }
             12 | 13 => {
@@ -1194,6 +1194,13 @@ impl Cadeia {
         }
         l
     }
+    /// Tecla 10 das páginas 1 e 2: "Trocar modelo"/"Trocar IR" com NAM/IR selecionado, senão Digitar valor.
+    fn tecla10(&self) -> Tecla {
+        match self.arquivo_sel() {
+            Some((_, _, ext)) => t("Trocar", if ext == "nbi" { "IR" } else { "modelo" }, Base::Controle, Sym::Nada, ARQ),
+            None => PAG1[9],
+        }
+    }
     fn legenda_paginas(&self) -> [Tecla; 15] {
         match self.modo {
             Modo::Normal => {
@@ -1223,6 +1230,7 @@ impl Cadeia {
                 } else if self.pagina == 2 {
                     let mut l = PAG2;
                     l[4] = self.tecla_vista();
+                    l[9] = self.tecla10();
                     l
                 } else if self.pagina == 4 {
                     let mut l = PAG4;
@@ -1244,9 +1252,7 @@ impl Cadeia {
                         }
                         None => t("Selecione", "um plugin", Base::Desliga, Sym::Nada, 0x606878),
                     };
-                    if let Some((_, _, ext)) = self.arquivo_sel() {
-                        l[9] = t("Trocar", if ext == "nbi" { "IR" } else { "modelo" }, Base::Controle, Sym::Nada, ARQ);
-                    }
+                    l[9] = self.tecla10();
                     l
                 }
             }
@@ -2217,6 +2223,13 @@ impl Cadeia {
             _ => -1,
         }
     }
+    fn icone10(&self) -> &'static [u8] {
+        match self.arquivo_sel() {
+            Some((_, _, "nbi")) => P_TROCA_IR,
+            Some(_) => P_TROCA_M,
+            None => P_DIGITAR,
+        }
+    }
     fn monta_icones(&mut self) {
         self.icons3.clear();
         if let Some(tab) = self.teclas_modal() {
@@ -2241,7 +2254,10 @@ impl Cadeia {
                 self.icons3.push((11, ICON_VOLTA));
                 self.icons3.push((13, ICON_GRAVAR));
             }
-            2 => self.icons3.extend_from_slice(&ICONS_P2),
+            2 => {
+                self.icons3.extend_from_slice(&ICONS_P2);
+                self.icons3.push((9, self.icone10()));
+            }
             4 => {
                 self.icons3.extend_from_slice(&ICONS_P4);
                 self.icons3.push((8, P_DIGITAR));
@@ -2249,11 +2265,7 @@ impl Cadeia {
             }
             _ => {
                 self.icons3.extend_from_slice(&ICONS_P1);
-                self.icons3.push((9, match self.arquivo_sel() {
-                    Some((_, _, "nbi")) => P_TROCA_IR,
-                    Some(_) => P_TROCA_M,
-                    None => P_DIGITAR,
-                }));
+                self.icons3.push((9, self.icone10()));
                 self.centro = self.centro_atual();
                 let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
                 self.icons3.push((7, ic));
@@ -2769,11 +2781,11 @@ impl Cadeia {
         ]
     }
     /// Trocar o modelo do NAM / a resposta do IR: lista dos arquivos da pasta do pacote, o atual já marcado.
-    /// Como trocar o arquivo daqui, com o nome que o D6 mostra: só a página 1 tem "Trocar" na tecla 10 (nas
-    /// outras a tecla 10 é outra coisa, por exemplo Desfazer na página 2); o teclado `o` vale em qualquer página.
+    /// Como trocar o arquivo daqui, com o nome que o D6 mostra: as páginas 1 e 2 têm "Trocar" na tecla 10 (nas
+    /// 3 e 4 a tecla 10 é outra coisa); o teclado `o` vale em qualquer página.
     fn tecla_troca(&self, ext: &str) -> String {
         let t = if ext == "nbi" { "IR" } else { "modelo" };
-        if self.pagina == 1 {
+        if self.pagina == 1 || self.pagina == 2 {
             format!("tecla 10 \"Trocar {t}\" (F10 ou o)")
         } else {
             format!("página 1, tecla 10 \"Trocar {t}\" (ou o, daqui)")
@@ -3288,6 +3300,55 @@ impl Cadeia {
         }
     }
 
+    /// Caractere de cada tecla (posição 0..13) das páginas 1, 2 e 4 (a 3 tem tratamento próprio).
+    fn tab_pagina(&self) -> [u8; 14] {
+        match self.pagina {
+            2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', 0x05, b'P', b'p', b'j', b's'],
+            4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'P', b'p', 0, b's'],
+            _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'p', KEY_DOWN, b's'],
+        }
+    }
+    /// Ação que um caractere do teclado faz na tela atual (para o log): o rótulo da tecla do D6 que manda o mesmo
+    /// caractere, ou o nome da ação das letras sem tecla.
+    fn acao_char(&self, c: u8) -> String {
+        let rot = |tk: &Tecla| format!("{}{}{}", tk.l1, if tk.l2.is_empty() { "" } else { " " }, tk.l2);
+        if let Some(tab) = self.teclas_modal() {
+            return match tab.iter().find(|x| x.3 == c || (c == b'\r' && x.3 == b'\n')) {
+                Some((_, tk, _, _)) => rot(tk),
+                None => String::from("(sem tecla neste diálogo)"),
+            };
+        }
+        if self.modo != Modo::Normal {
+            return String::new();
+        }
+        if c == b'o' {
+            return match self.arquivo_sel() {
+                Some((_, _, ext)) => format!("Trocar {}", if ext == "nbi" { "IR" } else { "modelo" }),
+                None => String::from("Trocar (nenhum NAM/IR selecionado)"),
+            };
+        }
+        if self.pagina != 3 {
+            let leg = self.legenda();
+            if let Some(pos) = self.tab_pagina().iter().position(|&x| x == c && x != 0) {
+                return rot(&leg[pos]);
+            }
+        }
+        String::from(match c {
+            b'e' => "Lista de erros",
+            b'u' | 0x1A => "Desfazer",
+            0x12 | 0x19 => "Refazer",
+            0x13 => "Gravar",
+            b':' => "Linha de comando",
+            b'?' => "Ajuda",
+            b'm' => "MIDI",
+            b' ' => "Liga/desliga o plugin",
+            0x1B => "Página 1",
+            KEY_LEFT => "Plugin anterior",
+            KEY_RIGHT => "Plugin seguinte",
+            b'0'..=b'9' => "Digitar valor",
+            _ => "",
+        })
+    }
     fn on_press_d6(&mut self, pos: usize) {
         if let Some(tab) = self.teclas_modal() {
             // num diálogo só valem as teclas que o D6 está mostrando
@@ -3324,11 +3385,7 @@ impl Cadeia {
         }
         // cruz central: 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (posições 2, 6, 7, 8, 12)
         let c = {
-            let tab: [u8; 14] = match self.pagina {
-                2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', b'u', b'P', b'p', b'j', b's'],
-                4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'P', b'p', 0, b's'],
-                _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'p', KEY_DOWN, b's'],
-            };
+            let tab = self.tab_pagina();
             if pos >= 14 {
                 return;
             }
@@ -3336,7 +3393,7 @@ impl Cadeia {
                 self.liga_desliga_sel();
                 return;
             }
-            if self.pagina == 1 && pos == 9 && self.arquivo_sel().is_some() {
+            if (self.pagina == 1 || self.pagina == 2) && pos == 9 && self.arquivo_sel().is_some() {
                 self.abre_troca();
                 return;
             }
@@ -3353,7 +3410,7 @@ impl Cadeia {
         let m = msg;
         let arquivo = |k: &str, ext: &str, pasta: &str| {
             let t = if ext == "nbi" { "IR" } else { "modelo" };
-            format!("Escolha o arquivo: Ir ao item (F10) e, na página 1, a tecla 10 \"Trocar {t}\" (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
+            format!("Escolha o arquivo: Ir ao item (F8) e, na página 1 ou 2, a tecla 10 \"Trocar {t}\" (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
         };
         if (m.contains("model=") || m.contains("falta model")) && (m.contains("invalido") || m.contains("falta")) {
             return arquivo("model", "nbn", "models");
@@ -4221,7 +4278,7 @@ impl Cadeia {
                 lab.push_str(" · FALTA");
             }
             if self.arquivo_sel().is_some_and(|a| a.0 == i) {
-                lab.push_str(if self.pagina == 1 { " · TECLA 10 TROCAR" } else { " · TROCAR: PÁG. 1 TECLA 10 OU O" });
+                lab.push_str(if self.pagina <= 2 { " · TECLA 10 TROCAR" } else { " · TROCAR: PÁG. 1 TECLA 10 OU O" });
             }
             let lab = corta(ui, Est::Rotulo, &lab, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(7), Est::Rotulo, &lab, if sel { OURO } else { ui::T2 }, 1);
@@ -4306,9 +4363,9 @@ impl Cadeia {
         let pw = p(460);
         let (px, py) = Self::modal(&mut s, w, h, pw, ph, p(14));
         let (tit, dica) = if self.cadeia_nova {
-            ("Nova cadeia paralela: primeiro plugin", "↑ ↓ escolhe · Enter ou Acrescentar (F10) · Esc ou Cancelar (F5): não cria a cadeia")
+            ("Nova cadeia paralela: primeiro plugin", "↑ ↓ escolhe · Enter ou Acrescentar (F8) · Esc ou Cancelar (F5): não cria a cadeia")
         } else {
-            ("Plugin novo", "↑ ↓ escolhe · Enter ou Acrescentar (F10) · Esc ou Cancelar (F5) desiste")
+            ("Plugin novo", "↑ ↓ escolhe · Enter ou Acrescentar (F8) · Esc ou Cancelar (F5) desiste")
         };
         ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, tit, ui::T1, 0);
         ui.texto(s.b, w, h, px + p(22), py + p(48), Est::Mini, dica, ui::T3, 0);
@@ -4358,7 +4415,7 @@ impl Cadeia {
             format!("Trocar modelo do NAM ({} arquivo(s) em models/)", lista.len())
         };
         ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, &tit, ui::T1, 0);
-        ui.texto(s.b, w, h, px + p(22), py + p(48), Est::Mini, "↑ ↓ escolhe · Enter ou Escolher (F10) troca · Esc ou Cancelar (F5) desiste", ui::T3, 0);
+        ui.texto(s.b, w, h, px + p(22), py + p(48), Est::Mini, "↑ ↓ escolhe · Enter ou Escolher (F8) troca · Esc ou Cancelar (F5) desiste", ui::T3, 0);
         for i in ini..(ini + cabem).min(lista.len()) {
             let y = py + p(70) + (i - ini) as i32 * rowh;
             let sel = i == self.pick;
@@ -4405,7 +4462,7 @@ impl Cadeia {
         let (px, py) = Self::modal(&mut s, w, h, pw, ph, p(14));
         let tit = format!("{} erro{} · {} aviso{}", ne, if ne == 1 { "" } else { "s" }, l.len() - ne, if l.len() - ne == 1 { "" } else { "s" });
         ui.texto(s.b, w, h, px + p(22), py + p(16), Est::Titulo, &tit, if ne > 0 { ui::ERRO } else { ui::T1 }, 0);
-        ui.texto_d(s.b, w, h, px + pw - p(22), py + p(24), Est::Mini, "↑ ↓ escolhe · Enter ou Ir ao item (F10) · Esc ou Fechar (F5)", ui::T3, 0);
+        ui.texto_d(s.b, w, h, px + pw - p(22), py + p(24), Est::Mini, "↑ ↓ escolhe · Enter ou Ir ao item (F8) · Esc ou Fechar (F5)", ui::T3, 0);
         let sel = self.err_sel.min(l.len().saturating_sub(1));
         let ini = if sel >= cabem { sel + 1 - cabem } else { 0 };
         for (k, (er, bi, m, d, onde)) in l.iter().enumerate().skip(ini).take(cabem) {
@@ -5579,7 +5636,12 @@ impl App for Cadeia {
         self.redesenha = true;
         self.msg.clear();
         if !self.dbg_d6 {
-            self.ev(&format!("tecla teclado {}", nome_tecla(c)));
+            let a = self.acao_char(c);
+            if a.is_empty() {
+                self.ev(&format!("tecla teclado/{}", nome_tecla(c)));
+            } else {
+                self.ev(&format!("tecla teclado/{} = {a}", nome_tecla(c)));
+            }
         }
         match self.modo {
             Modo::Numero => {
