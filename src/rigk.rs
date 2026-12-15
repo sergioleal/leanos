@@ -387,6 +387,9 @@ impl Fake {
                 ua::cap_push(out[2 * f], out[2 * f + 1]);
             }
             ua::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
+            if ua::SYNC_MODE.load(Relaxed) != 0 {
+                ua::sync_pronto_in(); // QEMU: a captura "valida" do aparelho falso (o on_cap real nao roda aqui)
+            }
             crate::drivers::traco::rec(1, mf, 6, ua::cap_wr_pos() as u64, 0);
         }
     }

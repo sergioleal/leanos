@@ -1415,6 +1415,10 @@ fn parse_fila_x(t: &str) -> (u64, u64, u64, u64, u64) {
     if v.len() < 12 { (0, 0, 0, 0, 0) } else { (v[7], v[8], v[9], v[10], v[11]) }
 }
 static ESPERA: AtomicUsize = AtomicUsize::new(0);
+/// SINCRONIA de partida (bracos H1/H2/H do bloqueio12, `sync=N`): bit 0 = 3->2 (o rig espera PRONTO_IN do kernel antes de comecar), bit 1 = 2->3 (o kernel aplica o
+/// pedido na propria thread, o rig espera PRONTO_OUT e declara PRIME). SYNC_RES = (us esperados pelo estado, 1 se chegou / 0 se esgotou os 500 ms de guarda-corpo, epoca).
+static SYNC_MASK: AtomicUsize = AtomicUsize::new(0);
+static SYNC_RES: [core::sync::atomic::AtomicU64; 3] = [const { core::sync::atomic::AtomicU64::new(0) }; 3];
 static ESPERA_RES: [core::sync::atomic::AtomicU64; 2] = [const { core::sync::atomic::AtomicU64::new(0) }; 2];
 fn marco_k(txt: &str, i: usize) -> (u64, u64, u64) {
     let chave = format!("p{i}=");
@@ -1524,10 +1528,33 @@ impl Rig {
         }
         let fila = FILA.load(Ordering::Relaxed);
         ulib::audio_soak_ctl(16, if fila == 0 { 32 } else { fila as u64 });
+        let sm = SYNC_MASK.load(Ordering::Relaxed);
+        if sm != 0 {
+            // SINCRONIA: espera o ESTADO (flag atomico do kernel), sem tempo fixo; o limite de 500 ms so DETECTA falha (a rodada falha, nao mascara). Espera ativa no
+            // nucleo 2 (so na inicializacao: o laco ainda nao comecou). 3->2: PRONTO_IN (captura valida ja na CAP_RING); 2->3: PRONTO_OUT (1a volta completa fixada no 3).
+            let t0 = ticks();
+            let ep = ulib::audio_soak_val(29, 0) & 0xFFFF;
+            let mut ok = 0u64;
+            loop {
+                let st = ulib::audio_soak_val(29, 0);
+                let (po, pi) = ((st >> 32) & 0xFFFF, (st >> 48) & 0x7FFF);
+                if (if sm & 1 != 0 { pi == ep } else { po == ep }) {
+                    ok = 1;
+                    break;
+                }
+                if ticks().wrapping_sub(t0) > self.f / 2 {
+                    break;
+                }
+                core::hint::spin_loop();
+            }
+            SYNC_RES[0].store(ticks().wrapping_sub(t0) * 1_000_000 / self.f.max(1), Ordering::Relaxed);
+            SYNC_RES[1].store(ok, Ordering::Relaxed);
+            SYNC_RES[2].store(ep, Ordering::Relaxed);
+        }
         if ESPERA.load(Ordering::Relaxed) == 1 {
             // H-S1 por intervencao (antes de QUALQUER escrita do rig; so aqui, fora do laco): espera o marco 4 do kernel (1a volta tardia da thread de audio)
             let te = ulib::uptime_ms();
-            let mut eb = vec![0u8; 512];
+            let mut eb = vec![0u8; 2048];
             let mut ok = 0u64;
             while ulib::uptime_ms() - te < 500 {
                 if marco_k(ulib::audio_soak_text(26, &mut eb), 4).0 != 0 {
@@ -1547,6 +1574,9 @@ impl Rig {
         marca_init(4);
         self.drena_entrada();
         marca_init(5);
+        if SYNC_MASK.load(Ordering::Relaxed) & 2 != 0 {
+            ulib::audio_soak_ctl(30, 0); // PRIME: silencio escrito e dreno feito; a thread USB passa a consumir a PCM
+        }
         println!("rig: pronto, {} boards", self.boards.len());
         if let Some(t) = self.aviso_midi() {
             println!("{t}");
@@ -2267,6 +2297,52 @@ fn taxas(limpa: bool) {
     println!("OK taxas_plano: {pend:?} Hz gravado em {TAXAS_DIR}/taxas.go (primeira taxa: {} Hz)", pend[0]);
     println!("MANUAL taxas: ligue o KERNEL-RIG (config-rig.txt) com a Quantum e o cabo Main 1 -> entrada 1; ele mede cada taxa sozinho e reinicia ate acabar");
     println!("MANUAL taxas: depois colha {TAXAS_DIR}/taxas.txt e volte o config-normal.txt (o kernel normal ignora a taxa pedida e fica em 48 kHz)");
+}
+
+// ---- PING entre nucleos (bloqueio12): custo e jitter de acordar a thread USB ----------------------
+
+/// `rig ping <pasta> [pings=2000] [lead=1000]`: com a thread USB fixada no nucleo 3 (modo tardio) e o rig em rt (nucleo 2), mede em ns o ida e volta de um aviso do
+/// nucleo 2 ao 3 e de volta, de 3 jeitos: volta real da thread (o polling de hoje: a resposta sai na proxima volta de `audio_service`), espera ativa por flag e flag +
+/// SEV/WFE. So mede (nao muda a partida nem o regime de nenhuma rodada); IPI nao esta medido (exigiria SGI do GIC e tratador).
+fn ping_run(out: &str, extra: &[String]) {
+    let n: u64 = extra.iter().find_map(|a| a.strip_prefix("pings=")).and_then(|v| v.parse().ok()).unwrap_or(2000u64).clamp(100, 4096);
+    let lead: u32 = extra.iter().find_map(|a| a.strip_prefix("lead=")).and_then(|v| v.parse().ok()).unwrap_or(1000u32);
+    let _ = ulib::fs::mkdir("/dados/testes");
+    let _ = ulib::fs::mkdir(out);
+    let mut res = Res { lines: Vec::new(), pass: 0, total: 0 };
+    topo_info(&mut res);
+    let mut ib = vec![0u8; 4096];
+    let info = ulib::audio_info(&mut ib).to_string();
+    if info.contains("nenhuma interface") {
+        res.info("ping", "sem aparelho de audio USB ativo: nada medido");
+    } else {
+        ulib::rt(true);
+        let cpu = ulib::cpu();
+        ulib::audio_latency(lead | ulib::audio::LATE_FLAG);
+        ulib::sleep(500);
+        let mut ok_all = true;
+        for modo in [1u64, 2, 3] {
+            let r = ulib::audio_soak_val(31, modo << 32 | n);
+            ok_all &= r == 0;
+            ulib::sleep(50);
+        }
+        let mut tb = vec![0u8; 1024];
+        let txt = ulib::audio_soak_text(32, &mut tb).to_string();
+        ulib::audio_latency(0);
+        ulib::rt(false);
+        res.info("ping_config", &format!("{n} pings por modo (os 16 primeiros descartados), rig em rt no nucleo {cpu}, thread USB fixada no nucleo 3 em modo tardio com guarda {lead} us; so medida, fora das rodadas; nenhuma rodada de teste roda durante o ping"));
+        res.info("ping_resultado", &format!("ida e volta nucleo 2 -> 3 -> 2 em ns (min, p50, p99, p999, max, media): {txt}"));
+        res.info("ping_modos", "volta_real = a thread responde na proxima volta de audio_service (polling de hoje); flag_espera_ativa = a thread se dedica e gira lendo o flag; flag_sev_wfe = a thread dorme em WFE e o nucleo 2 faz SEV");
+        res.check("ping_respondeu", ok_all, "a thread USB respondeu nos 3 modos (se nao, o modo ficou 'sem_resposta' e o resto nao vale)");
+    }
+    let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
+    let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
+    for l in &res.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let _ = grava(&join(out, "resultado.txt"), text.as_bytes());
+    println!("{}", text.trim_end());
 }
 
 // ---- S1 INLINE: cadeia vazia DENTRO da thread de audio do kernel (docs/RIG.md 13.9) ---------------
@@ -5253,6 +5329,11 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let recupera: u64 = extra.iter().find_map(|a| a.strip_prefix("recupera=")).and_then(|v| v.parse().ok()).unwrap_or(0);
     RECUP_US.store(if recupera == 1 { 2000 } else { recupera }, Ordering::Relaxed);
     ESPERA.store(extra.iter().any(|a| a == "partida=espera") as usize, Ordering::Relaxed);
+    let sync_mask: u64 = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse().ok()).unwrap_or(0) & 3; // 1 = H1 (3->2), 2 = H2 (2->3), 3 = H (os dois)
+    SYNC_MASK.store(sync_mask as usize, Ordering::Relaxed);
+    SYNC_RES[0].store(0, Ordering::Relaxed);
+    SYNC_RES[1].store(0, Ordering::Relaxed);
+    ulib::audio_soak_ctl(28, sync_mask); // sempre explicito (como a op 27): uma rodada sem `sync=` desliga a sincronia da anterior
     let trava_mede = extra.iter().any(|a| a == "trava=mede"); // mede espera e posse da trava da fila PCM nos 2 lados (kernel: audio_soak_ctl op 27); so mede, nao muda nada
     ulib::audio_soak_ctl(27, trava_mede as u64); // sempre explicito: uma rodada sem `trava=mede` zera e desliga a medida da rodada anterior
     let fora3 = extra.iter().any(|a| a == "nucleo=fora3"); // GH3: sai do nucleo 3 depois de ligar tudo (guarda_fora3)
@@ -5419,7 +5500,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let mut marcos_txt: Option<String> = None;
     let mut fim_txt: Option<String> = None; // op 26 de novo ao fim da rodada (a trava da rodada inteira)
     let mut estagio_txt: Option<String> = None; // op 10 (carimbos do fluxo no boot), lida junto com os marcos // marcos do kernel (op 26), lidos UMA vez aos ~600 ms (antes de qualquer set_latency de saida)
-    let mut mb26 = vec![0u8; 512];
+    let mut mb26 = vec![0u8; 2048];
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
@@ -5684,6 +5765,32 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 .collect();
             let esp = if ESPERA.load(Ordering::Relaxed) == 1 { format!("; partida=espera: rig esperou {} ms pelo 1o fill_late ({})", ESPERA_RES[0].load(Ordering::Relaxed), if ESPERA_RES[1].load(Ordering::Relaxed) == 1 { "apareceu" } else { "ESGOTOU 500 ms" }) } else { String::new() };
             res.info("vivo_marcos_kernel", &format!("marcos de kernel da partida (cntpct, sem trava; v: 1 = us desde o ultimo sono, 4 = quadros na fila PCM, 5 = pacotes no anel, 6 = quadros levados, 7 = us na fila PCM, 8 = 1 se fez algo): {}{esp}", l.join("; ")));
+        }
+        // bloqueio12: sincronia de partida entre os nucleos 3 e 2 (so aparece com `sync=`; instantes relativos ao 1o instante do laco)
+        if SYNC_MASK.load(Ordering::Relaxed) != 0 {
+            let mt = fim_txt.clone().or_else(|| marcos_txt.clone()).unwrap_or_default();
+            let nm = ["PRONTO_OUT (1a volta completa fixada no nucleo 3)", "PRONTO_IN (1a captura valida depois do PRONTO_OUT)", "PRIME (rig: silencio escrito e dreno feito)"];
+            let l: Vec<String> = (0..3)
+                .map(|i| {
+                    let (t, c, v) = marco_k(&mt, 12 + i);
+                    let _ = v;
+                    if t == 0 { format!("{}: nao ocorreu", nm[i]) } else { format!("{} {:+} us [nucleo {c}]", nm[i], (t as i64 - tk0 as i64) * 1_000_000 / fq as i64) }
+                })
+                .collect();
+            let m = SYNC_MASK.load(Ordering::Relaxed);
+            res.info(
+                "vivo_sincronia",
+                &format!(
+                    "sincronia sync={m} ({}): o rig esperou o estado {} us, epoca {} ({}; guarda-corpo de 500 ms so detecta falha, nao ha espera fixa); {}; a thread USB so consome a PCM depois do PRIME: {}; descarte do dreno antes do laco e o de sempre (so amostras anteriores ao laco)",
+                    match m { 1 => "H1: so 3->2, o rig espera PRONTO_IN", 2 => "H2: so 2->3, o pedido e aplicado pela thread, o rig espera PRONTO_OUT e declara PRIME", _ => "H: nos dois sentidos" },
+                    SYNC_RES[0].load(Ordering::Relaxed),
+                    SYNC_RES[2].load(Ordering::Relaxed),
+                    if SYNC_RES[1].load(Ordering::Relaxed) == 1 { "estado chegou" } else { "ESGOTOU" },
+                    l.join("; "),
+                    if m & 2 != 0 { "sim" } else { "nao (H1)" }
+                ),
+            );
+            res.check("vivo_sincronia_estado", SYNC_RES[1].load(Ordering::Relaxed) == 1, "o estado de sincronia chegou antes do guarda-corpo de 500 ms");
         }
         // bloqueio11 (diretriz do usuario): os 14 eventos da sequencia de partida com o MESMO contador, o estado IN/DSP/OUT Ready e a evolucao das filas
         {
@@ -6323,6 +6430,14 @@ fn soak(out: &str, extra: &[String]) {
         }
         // `so=preverif` (E-prod, gestora: verificacao inicial "retorno do clique"): so a pre-verificacao (~6 s), sem o soak nem os spins
         if extra.iter().any(|a| a == "so=preverif") {
+            // `minimo=N` (bloqueio12): o loopback so vale com >= N cliques de volta e 0 perdidos (o plano pede 33); senao FALHA e o teste nao roda
+            let minimo: u64 = extra.iter().find_map(|a| a.strip_prefix("minimo=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+            if minimo > 0 && !(pn >= minimo && plost == 0) {
+                res.check("soak_preverif_minimo", false, &format!("{pn} cliques voltaram e {plost} perdidos: o plano exige >= {minimo} e 0 perdidos no loopback (cabo Main 1 -> entrada 1)"));
+                ulib::audio_latency(0);
+                finish(res);
+                return;
+            }
             res.ok("soak_retorno");
             ulib::audio_latency(0);
             finish(res);
@@ -7694,6 +7809,7 @@ fn main() {
     let mut selftest_mode = false;
     let mut lead_mode = false;
     let mut inline_mode = false;
+    let mut ping_mode = false;
     let mut sentinela_mode = false;
     let mut n46_mode = false;
     let mut taxa_mode = false;
@@ -7794,6 +7910,8 @@ fn main() {
             n46_mode = true; // `rig n46 <saida> <pacote> board= cond= obs= secs= ...`: blocos longos x condicao (lab NUCLEO46)
         } else if t == "sentinela" {
             sentinela_mode = true; // `rig sentinela <pasta> [janelas=10]`: fase do dado IN na RAM (R1b, docs/transport)
+        } else if t == "ping" {
+            ping_mode = true; // `rig ping <pasta> [pings=2000]`: custo e jitter de acordar a thread USB (nucleo 3) a partir do nucleo 2 (bloqueio12)
         } else if t == "inline" {
             inline_mode = true; // `rig inline <pasta> [secs=5] [leads=...]`: cadeia vazia na thread de audio (docs/RIG.md 13.9)
         } else if t == "lead" {
@@ -7955,6 +8073,11 @@ fn main() {
     if sentinela_mode {
         let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
         sentinela_run(&out, &positional[1.min(positional.len())..]);
+        return;
+    }
+    if ping_mode {
+        let out = positional.first().cloned().unwrap_or_else(|| String::from("/dados/testes/rig"));
+        ping_run(&out, &positional[1.min(positional.len())..]);
         return;
     }
     if inline_mode {

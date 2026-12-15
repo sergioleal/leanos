@@ -264,6 +264,22 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let k = crate::drivers::transport_exp::copia(&mut tmp, a[3]);
                 f.x[0] = copy_out(f, &tmp[..k], a[1], a[2]);
             }
+            // sincronia de partida entre os nucleos 3 e 2 (bloqueio12): 28 = modo (bit 0: 3->2, bit 1: 2->3; antes de `set_latency`), 29 = estado, 30 = PRIME do rig
+            28 => {
+                crate::drivers::usb_audio::SYNC_MODE.store(a[1] as u32 & 3, core::sync::atomic::Ordering::Relaxed);
+                f.x[0] = 0;
+            }
+            29 => f.x[0] = crate::drivers::usb_audio::sync_estado(),
+            30 => {
+                crate::drivers::usb_audio::sync_prime();
+                f.x[0] = 0;
+            }
+            // ping entre nucleos (`rig ping`): 31 = roda (arg = modo << 32 | n), 32 = texto
+            31 => f.x[0] = crate::drivers::usb_audio::ping_roda((a[1] >> 32) as u32, a[1] as u32),
+            32 => {
+                let t = crate::drivers::usb_audio::ping_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             27 => {
                 crate::drivers::usb_audio::trava_liga(a[1] != 0); // medida da trava da fila PCM (zera os histogramas)
                 f.x[0] = 0;

@@ -411,6 +411,12 @@ struct AudioStream {
 impl AudioStream {
     /// Uma volta: processa os eventos do anel de audio e mantem a saida alimentada.
     fn service(&mut self) -> bool {
+        if usb_audio::CURSOR_RESET.swap(0, core::sync::atomic::Ordering::Relaxed) != 0 {
+            // sincronia 2->3: a thread acabou de aplicar o pedido; o cursor do `fill_late` recomeca na guarda
+            self.cur_slot = 0;
+            self.cur_off = 0;
+            self.cur_active = false;
+        }
         self.lead_max = usb_audio::lead_packets() as u64;
         let mut did = false;
         if super::transport_exp::on() {
@@ -640,7 +646,7 @@ impl AudioStream {
             safe,
             self.pushed,
             &|s| slot_n[(s % (AUDIO_OUT_RING as u64 - 1)) as usize] as usize,
-            &mut usb_audio::pcm_frames,
+            &mut || if usb_audio::sync_pcm_fechada() { 0 } else { usb_audio::pcm_frames() },
             &mut |s, off, take| {
                 let idx = (s % (AUDIO_OUT_RING as u64 - 1)) as usize;
                 let mut pcm = [0i32; 64];
@@ -785,6 +791,9 @@ impl AudioStream {
                 let at = |k: usize| unsafe { read_volatile((base + (f * ch + k) * 4) as *const i32) } >> 8;
                 let l = at(0);
                 usb_audio::cap_push(l, if ch > 1 { at(1) } else { l });
+            }
+            if got > 0 && usb_audio::SYNC_MODE.load(Relaxed) != 0 {
+                usb_audio::sync_pronto_in(); // sincronia 3->2: a captura valida ja esta na CAP_RING
             }
             if crate::drivers::traco::on() {
                 crate::drivers::traco::rec(1, usb_audio::mfindex(), (got / 4 / ch) as u32, usb_audio::cap_wr_pos() as u64, pos);

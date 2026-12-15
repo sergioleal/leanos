@@ -528,3 +528,65 @@ Critérios gerais de aceitação: 0 perdas e 0 G2 nas rodadas válidas; nenhum r
 
 Arquivos: `src/drivers/audio_soak.rs` (carimbo de saída da PCM, janela 150 ms, classe tardio), `src/drivers/usb_audio.rs` (marcador em `pcm_take`, `descr` na sonda), `src/drivers/xhci.rs` (exportar `descr`), `user/src/bin/rig.rs` (contador do dreno, tabela por rodada, P99/max do direto), `scripts/gen-bloqueio.py`, `scripts/check-bloqueio.py`, `scripts/qemu-bloqueio-test.ps1`, `scripts/analisa-bloqueio12.py`, `sdcard/planos/bloqueio12.txt`, `sdcard/files/testes/bloq_gh9/`, `sdcard/files/testes/bloqueio/r.sh`. Fora de escopo (mantido): handshake definitivo, spinlock, driver além da instrumentação, buffer/guarda, DSP, investigação paralela, descarte para reduzir latência.
 Dry-run: (a) `check-bloqueio.py` (tamanho do plano < 1024 B, duração); (b) `qemu-bloqueio-test.ps1` (só encanamento: sem loopback físico no QEMU a malha pode não devolver cliques); (c) `sd-stage.ps1` só com a liberação da gestora; o teste NÃO roda se a pré-verificação do loopback não der N >= 33 e 0 perdidos.
+
+
+## 15. SINCRONIA de consumo entre os nucleos 3 e 2 (diretriz do usuário via gestora): o que existe, o que foi implementado (versão mínima), o desenho do fluxo e como entra no bloqueio12
+
+Branch `claude/sincronia-3-2` (a partir de `claude/g1-isolamento`). Nenhuma hipótese confirmada; o que está medido é só o QEMU (encanamento).
+
+### 15.1 O que existe hoje em cada sentido (leitura do código antes desta branch)
+
+| Sentido | Mecanismo | Sinalização / handshake? |
+|---|---|---|
+| 3 -> 2 (thread USB -> rig): captura | `CAP_RING` por atômicos (`CAP_WR` Release do produtor, `CAP_RD` do consumidor), sem trava | Nenhuma. O rig não é avisado: ele GIRA ~0,5 ms por volta lendo a ocupação por syscall (polling). Não existe estado "a captura está pronta/válida" |
+| 2 -> 3 (rig -> thread USB): saída | `PCM`: `SpinLock<Pcm>` (também desliga IRQ); a thread USB leva quadros a cada volta (`pcm_take` em `queue_out`/`fill_late`) | Nenhuma. A thread USB consome o que existir na PCM no instante em que roda; não sabe se o rig já começou nem se terminou a folga/dreno |
+| Partida (`set_latency`) | três `store` (LEAD, LOW, LATE) lidos em pontos diferentes da volta da thread (`lead_max` no início de `service`, `late()` em `feed`, `low` no topo da thread) | Nenhuma: a corrida do regime C (§13.2) vem daqui |
+| `partida=espera` (#0294) | o rig lê o texto do kernel em laço com `sleep(1)` até o marco 4 (1º `fill_late`), no máximo 500 ms | É só ESPERA por um marco de MEDIDA (que também é produzido pela volta da corrida); não há estado, não há aplicação atômica, passos de 3 a 10 ms |
+
+### 15.2 Implementado nesta branch (versão mínima: sincronia de PARTIDA nos dois sentidos, por flags atômicos, sem espera fixa, sem buffer/guarda maior, sem descarte novo, sem mexer no escalonador)
+
+Estados por época (cada `set_latency` abre uma época): **INIT** (rig: `rt(true)`) -> **PREPARE** (`set_latency` só ANOTA o pedido, época+modo+guarda numa palavra atômica) -> **APLICADO** (a PRÓPRIA thread de áudio aplica LEAD/LOW/LATE de uma vez no topo da volta, entre duas voltas, e zera o cursor do `fill_late`) -> **PRONTO_OUT** (1ª volta COMPLETA fixada no núcleo 3 na época aplicada) -> **PRONTO_IN** (1ª captura válida já na CAP_RING depois do PRONTO_OUT) -> **PRIME** (o rig escreveu a folga de silêncio e fez o dreno) -> **RUN** (laço). Só `store(Release)`/`load(Acquire)`; o rig espera o estado por espera ativa no núcleo 2 (só na inicialização, nenhum tempo fixo; o limite de 500 ms só DETECTA falha e a rodada falha, não mascara nem repete).
+
+| Braço | `sync=` | 3 -> 2 (captura -> rig) | 2 -> 3 (rig -> USB) |
+|---|---|---|---|
+| C | (nenhum) | o rig começa sem esperar nada | `set_latency` aplica direto (corrida possível) |
+| E | `partida=espera` | — | espera o marco 4 (medida), como no #0294 |
+| H1 | 1 | o rig só começa em PRONTO_IN | `set_latency` aplica direto (corrida possível) |
+| H2 | 2 | o rig começa em PRONTO_OUT | pedido aplicado pela thread; a thread USB só consome a PCM depois do PRIME |
+| H | 3 | o rig só começa em PRONTO_IN | os dois acima |
+
+Arquivos: `src/drivers/usb_audio.rs` (estado, `sync_aplica`, `sync_pronto_out`, `sync_pronto_in`, `sync_prime`, `sync_pcm_fechada`, ping), `src/drivers/usb.rs` (aplica no topo da volta; publica PRONTO_OUT; responde ao ping), `src/drivers/xhci.rs` (reset do cursor; PRONTO_IN em `on_cap`; portão da PCM em `fill_late`), `src/syscall.rs` (ops 28 a 32), `src/rigk.rs` (QEMU), `user/src/lib.rs` (`audio_soak_val`), `user/src/bin/rig.rs` (`sync=`, espera do estado, PRIME, `vivo_sincronia`, `rig ping`, `minimo=` na pré-verificação), scripts de teste. O que NÃO muda: escalonador, spinlock da PCM, buffers, guarda, DSP, afinidade dos núcleos, tick.
+
+### 15.3 Desenho do fluxo por lote/evento (princípio do usuário) e os 3 pontos de disparo
+
+```
+  núcleo 3 (thread USB)                    núcleo 2 (rig)                          xHCI / DAC
+  -------------------------------          --------------------------------        -------------------
+  evento IN (controlador) ---------------> [ESPERA dados novos na CAP_RING]
+  on_cap: empilha o lote na CAP_RING
+  (1) DISPARO 3->2: CAP_WR (Release) + SEV  --->  acorda, lê o lote, processa
+                                           (2) DISPARO 2->3: PCM.write do lote + flag/SEV
+  [LIVRE: espera o próximo evento]  <------------------------------------------
+  fill_late: leva o lote da PCM e o escreve no slot
+  (3) DISPARO da saída: o slot está pronto (modo tardio: sem campainha nova;      controlador lê o slot
+      só há campainha quando entra pacote novo)  ------------------------------->  na sua agenda
+```
+- (1) 3 -> 2: hoje não existe (o rig gira). Variantes a comparar: espera ativa por flag; flag + SEV/WFE; IPI (não medido: exigiria SGI do GIC e tratador).
+- (2) 2 -> 3: hoje a thread USB já gira e vê a PCM na volta seguinte (custo = a volta). Variantes: igual às acima.
+- (3) saída: em modo tardio o disparo à saída é a escrita no slot (o controlador busca na agenda dele); a campainha só existe para pacote novo.
+- O núcleo 3 NÃO pode dormir esperando "o próximo lote": o evento do controlador chega por DMA/IRQ, não por SEV; ele continua em espera ativa sobre o anel de eventos (como hoje). Quem ganha com o disparo é o núcleo 2 (deixa de martelar a syscall de leitura) e a passagem 2 -> 3.
+- **Não implementado nesta branch:** o regime por lote/evento (pontos 1 e 2 em regime). Só a sincronia de PARTIDA e a MEDIDA do custo/jitter do aviso (abaixo). A decisão de pôr o disparo no regime é por dado.
+
+### 15.4 Custo e jitter de acordar (`rig ping`; passo final do bloqueio12)
+
+Mede, com a thread USB fixada no núcleo 3 e o rig em rt no núcleo 2, o ida e volta 2 -> 3 -> 2 em ns (2000 pings por modo, os 16 primeiros descartados; min, p50, p99, p999, max, média): **volta_real** (a resposta sai na próxima volta de `audio_service`: o polling de hoje), **flag_espera_ativa** (a thread se dedica e gira lendo o flag), **flag_sev_wfe** (a thread dorme em WFE; o núcleo 2 dá SEV). WFE só nos primeiros ~100 us de cada espera (depois gira) para nenhum lado dormir sem fim. Critério de decisão (escrito antes): o disparo por flag vale para o regime só se o p99 e o max da espera ativa ou do WFE forem MENORES que os da volta real e o max < 1 volta de bloco (125 us); WFE só se p99(WFE) < p99(espera ativa) + 0,5 us e max(WFE) < 125 us; senão fica a espera ativa. Os números do QEMU não valem.
+
+### 15.5 Como entra no bloqueio12 (validação física, um pacote só)
+
+Plano `bloqueio12` (grupo `bloq_gh9`): **C, E, H, H1, H2** com o loopback físico (`malha` + `saida_db=20`, que compensa o volume -20 dB do v0; clique do kernel a cada 200 ms), Quantum ES 2, 48 kHz, bloco 6, cadeia vazia (v0), G1 + G2 (`recupera=1`), guarda 1,000 ms, 20 rodadas de 20 s por braço (100 rodadas, ordem alternada: rotação por 5 e inversão nas rodadas pares), pré-verificação do loopback ANTES e DEPOIS (`rig soak so=preverif minimo=33`: >= 33 cliques e 0 perdidos; sem isso o plano PARA e diz o porquê), `rig ping` no fim. Duração esperada **59 min (3560 s)**, limite 14240 s, plano de 711 B. Por rodada saem: `vivo_sincronia` (estado e instantes), `malha_tabela`/`malha_direto`/`malha_cadeia` (RTL físico P50/P99/max), `vivo_fila_abs`/`vivo_evolucao` (CAP_RING, PCM, anel), `vivo_marcos_kernel`, perdas e G2. Hipóteses e critérios do §14.5 valem (H1..H5 daquele texto: acúmulo real, artefato, espera deslocada, preenchimento inicial, redução real) e ganham a pergunta nova: **a sincronia de partida (H) torna o nível determinístico no menor patamar sem a corrida do C e sem o custo do E?** Critério: H com 0 de 20 rodadas no regime C e nível em 1,125 ms (+-1 pacote) em 20/20; H1 e H2 isolam qual fase pesa (H2 deve remover a corrida; H1, a rajada da captura).
+
+Pendente do §14.2 (instrumentação só de medida que o plano pedia): carimbo "1º quadro do clique saiu da PCM", `descr` na sonda, contador do dreno e janela de 150 ms com classe `tardio`. Não implementados nesta etapa (a gestora priorizou a sincronia); sem eles a tabela por rodada usa o que já existe (RTL direto e pela cadeia, ocupações, `vivo_sincronia`); a residência do clique na PCM (Pres) e o descarte do dreno ficam para a próxima etapa.
+
+### 15.6 Prova no QEMU (só encanamento; aparelho falso)
+
+`sync=3`, `sync=1` e `sync=2`: o estado chegou nos três (espera de 7 a 29 ms no QEMU), PRONTO_OUT no núcleo 3, PRONTO_IN, PRIME no núcleo 2 (H e H2), a thread só consome a PCM depois do PRIME (portão), rodada terminou sem travar. `check-bloqueio.py` ok (plano de 711 B, 59 min).

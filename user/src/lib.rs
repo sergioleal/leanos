@@ -455,6 +455,11 @@ pub fn audio_soak_ctl(op: u64, arg: u64) {
     syscall(sys::AUDIO_SOAK, op, arg);
 }
 
+/// Como `audio_soak_ctl`, mas devolve o valor (op 29 = estado da sincronia de partida entre os nucleos 3 e 2; op 31 = ping entre nucleos).
+pub fn audio_soak_val(op: u64, arg: u64) -> u64 {
+    syscall(sys::AUDIO_SOAK, op, arg)
+}
+
 /// Texto da medida dentro da thread de audio: `op` 2 = janela desde a ultima leitura (zera), 3 = tudo, 4 = rastreio dos ultimos cliques.
 pub fn audio_soak_text<'a>(op: u64, buf: &'a mut [u8]) -> &'a str {
     let r = syscall4(sys::AUDIO_SOAK, op, buf.as_mut_ptr() as u64, buf.len() as u64, 0);

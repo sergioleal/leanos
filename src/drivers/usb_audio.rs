@@ -629,7 +629,7 @@ pub fn find_playback(cfg: &[u8]) -> Option<Playback> {
 // ---------------------------------------------------------------------------------------------
 
 use crate::sync::SpinLock;
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::{Acquire, Relaxed, Release}};
 
 const PCM_FRAMES: usize = 9600; // 200 ms a 48 kHz
 
@@ -800,7 +800,8 @@ pub fn q_text() -> String {
 //  6 1o pcm_take que levou quadros (v = quadros)          7 1a volta do fill_late com fila PCM > 0 (v = quadros)
 //  8 1a volta de audio_service concluida (v = 1 se fez algo) 9 o ultimo ksleep do modo normal da thread de audio (instante)
 //  10 1o pacote de captura valido depois de set_latency (v = quadros)   11 1a conclusao de transferencia de SAIDA depois de set_latency (v = pacotes concluidos; NAO e reproducao pelo DAC)
-pub const PARTIDA_N: usize = 12;
+//  12 sincronia: PRONTO_OUT (1a volta COMPLETA fixada no nucleo 3 na epoca aplicada)   13 sincronia: PRONTO_IN (1a captura valida depois de PRONTO_OUT)   14 sincronia: PRIME (o rig declarou silencio escrito e dreno feito)
+pub const PARTIDA_N: usize = 15;
 pub static PARTIDA_T: [core::sync::atomic::AtomicU64; PARTIDA_N] = [const { core::sync::atomic::AtomicU64::new(0) }; PARTIDA_N];
 pub static PARTIDA_V: [AtomicU32; PARTIDA_N] = [const { AtomicU32::new(0) }; PARTIDA_N];
 pub static PARTIDA_C: [AtomicU32; PARTIDA_N] = [const { AtomicU32::new(9) }; PARTIDA_N];
@@ -927,7 +928,6 @@ pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
 /// Liga (`lead_us` > 0: adiantamento da saida em microssegundos, de 1 a 58 ms) ou desliga (0) o modo
 /// de baixa latencia.
 pub fn set_latency(arg: u32) {
-    let lead_us = arg & !(LATE_FLAG | KEEP_TICK_FLAG);
     partida_zera();
     partida_marca(0, arg);
     KEEP_TICK.store((arg & KEEP_TICK_FLAG != 0) as u32, Relaxed);
@@ -936,6 +936,22 @@ pub fn set_latency(arg: u32) {
     BIG_GAPS.store(0, Relaxed);
     GAPS_5MS.store(0, Relaxed);
     GAP_SKIP.store(1, Relaxed);
+    let desliga = (arg & !(LATE_FLAG | KEEP_TICK_FLAG)) == 0 && arg & LATE_FLAG == 0;
+    let epoca = SYNC_EPOCA.fetch_add(1, Relaxed).wrapping_add(1).max(1);
+    if SYNC_MODE.load(Relaxed) & 2 != 0 && !desliga {
+        // SINCRONIA 2->3 (fase H2): quem chama so ANOTA o pedido; a PROPRIA thread de audio aplica LEAD/LOW/LATE de uma vez, entre duas voltas
+        // (`sync_aplica`), de modo que `lead_max`, `late()` e `low` de uma volta vem sempre do mesmo pedido (sem a corrida do `set_latency`).
+        SYNC_REQ.store(((epoca as u64) << 32) | arg as u64, Release);
+    } else {
+        SYNC_REQ.store(0, Relaxed);
+        set_latency_aplica(arg);
+        SYNC_APLICADO.store(epoca, Release);
+    }
+}
+
+/// Aplica de uma vez (LEAD, LOW, LATE e os contadores do modo tardio) o pedido de `set_latency`.
+fn set_latency_aplica(arg: u32) {
+    let lead_us = arg & !(LATE_FLAG | KEEP_TICK_FLAG);
     // `LATE_FLAG` com lead 0 = modo tardio com GUARDA 0 (o audio pode ir no 1o pacote ainda nao concluido, que o xHC talvez ja esteja
     // lendo); so `arg == 0` (sem a flag) desliga o modo de baixa latencia.
     if lead_us == 0 && arg & LATE_FLAG == 0 {
@@ -961,6 +977,79 @@ pub fn set_latency(arg: u32) {
         LOW_LAT.store(1, Relaxed);
         LATE.store(0, Relaxed);
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// SINCRONIA de partida entre os nucleos 3 (thread USB) e 2 (rig) por FLAGS ATOMICOS (bloqueio12, bracos H1/H2/H; docs/PLANO_DETERMINISMO_PROXIMO_CICLO.md 15).
+// Estados por EPOCA (cada `set_latency` abre uma epoca): INIT (rig: rt(true)) -> PREPARE (`set_latency` anota o pedido) -> APLICADO (a thread aplica o
+// pedido entre duas voltas e zera o cursor do `fill_late`) -> PRONTO_OUT (1a volta COMPLETA fixada no nucleo 3) -> PRONTO_IN (1a captura valida depois
+// disso) -> PRIME (o rig escreveu a folga de silencio e fez o dreno) -> RUN (laco). So `store(Release)` / `load(Acquire)`: nada de trava, de espera
+// fixa ou de descarte no caminho critico; o rig e que ESPERA (so na inicializacao) pelo estado, e a thread USB so consome a PCM depois do PRIME.
+// ---------------------------------------------------------------------------------------------
+/// Bit 0 = 3->2 (o rig espera PRONTO_IN antes de comecar); bit 1 = 2->3 (pedido aplicado pela thread, PRONTO_OUT e PRIME). Posto pelo rig (op 28) antes de `set_latency`.
+pub static SYNC_MODE: AtomicU32 = AtomicU32::new(0);
+static SYNC_EPOCA: AtomicU32 = AtomicU32::new(0);
+static SYNC_REQ: AtomicU64 = AtomicU64::new(0);
+pub static SYNC_APLICADO: AtomicU32 = AtomicU32::new(0);
+pub static SYNC_PRONTO_OUT: AtomicU32 = AtomicU32::new(0);
+pub static SYNC_PRONTO_IN: AtomicU32 = AtomicU32::new(0);
+pub static SYNC_PRIME: AtomicU32 = AtomicU32::new(0);
+/// Pedido da thread ao `service()` do xHCI: zerar o cursor do `fill_late` (o cursor da rodada anterior ou de uma volta da corrida nao vale).
+pub static CURSOR_RESET: AtomicU32 = AtomicU32::new(0);
+
+/// Chamada pela thread de audio no TOPO de cada volta (so ela): aplica o pedido pendente de uma vez.
+#[inline]
+pub fn sync_aplica() {
+    let r = SYNC_REQ.load(Relaxed);
+    if r == 0 {
+        return;
+    }
+    SYNC_REQ.store(0, Relaxed);
+    set_latency_aplica(r as u32);
+    CURSOR_RESET.store(1, Relaxed);
+    SYNC_APLICADO.store((r >> 32) as u32, Release);
+}
+
+/// Chamada pela thread de audio depois de uma volta de `audio_service` ja FIXADA (modo de baixa latencia): publica PRONTO_OUT se o nucleo e o 3.
+#[inline]
+pub fn sync_pronto_out() {
+    let ep = SYNC_APLICADO.load(Acquire);
+    if ep != 0 && SYNC_PRONTO_OUT.load(Relaxed) != ep && crate::arch::core_id() == 3 {
+        SYNC_PRONTO_OUT.store(ep, Release);
+        partida_marca(12, 0);
+    }
+}
+
+/// Chamada por `on_cap` a cada pacote de captura valido: publica PRONTO_IN na 1a captura depois de PRONTO_OUT.
+#[inline]
+pub fn sync_pronto_in() {
+    let ep = SYNC_APLICADO.load(Relaxed);
+    if SYNC_PRONTO_OUT.load(Acquire) == ep && SYNC_PRONTO_IN.load(Relaxed) != ep && ep != 0 {
+        SYNC_PRONTO_IN.store(ep, Release);
+        partida_marca(13, 0);
+    }
+}
+
+/// O rig declara PRIME (silencio escrito e dreno feito): a thread USB passa a consumir a PCM.
+pub fn sync_prime() {
+    let ep = SYNC_APLICADO.load(Acquire);
+    SYNC_PRIME.store(ep, Release);
+    partida_marca(14, 0);
+}
+
+/// A thread USB deve ignorar a PCM (nao levar quadros) enquanto a sincronia 2->3 esta ligada e o PRIME desta epoca ainda nao veio.
+#[inline]
+pub fn sync_pcm_fechada() -> bool {
+    SYNC_MODE.load(Relaxed) & 2 != 0 && SYNC_PRIME.load(Acquire) != SYNC_APLICADO.load(Relaxed)
+}
+
+/// Estado para o rig (op 29): epoca | aplicado << 16 | pronto_out << 32 | pronto_in << 48 | prime (bit 63 e prime == aplicado).
+pub fn sync_estado() -> u64 {
+    let ep = SYNC_EPOCA.load(Relaxed) as u64 & 0xFFFF;
+    let ap = SYNC_APLICADO.load(Acquire) as u64 & 0xFFFF;
+    let po = SYNC_PRONTO_OUT.load(Acquire) as u64 & 0xFFFF;
+    let pi = SYNC_PRONTO_IN.load(Acquire) as u64 & 0x7FFF;
+    ep | ap << 16 | po << 32 | pi << 48 | ((SYNC_PRIME.load(Relaxed) == SYNC_APLICADO.load(Relaxed)) as u64) << 63
 }
 pub static MAX_GAP_US: AtomicU32 = AtomicU32::new(0);
 pub static BIG_GAPS: AtomicU32 = AtomicU32::new(0);
@@ -1527,7 +1616,7 @@ pub fn capture_status() -> String {
 // Amostras da captura para os programas (osciloscópio, analisador de espectro, afinador).
 // ---------------------------------------------------------------------------------------------
 
-use core::sync::atomic::{AtomicI32, Ordering::{Acquire, Release}};
+use core::sync::atomic::AtomicI32;
 
 /// Quadros (L, R) guardados: ~340 ms a 48 kHz. Quem lê devagar perde as amostras mais antigas.
 pub const CAP_FRAMES: usize = 16384;
@@ -1641,4 +1730,156 @@ pub fn cap_read(dst: &mut [i32]) -> usize {
     }
     CAP_RD.store(r.wrapping_add(n as u32), Relaxed);
     n
+}
+
+// ---------------------------------------------------------------------------------------------
+// PING entre nucleos (`rig ping`, bloqueio12): custo e jitter de ACORDAR a thread USB (nucleo 3) a partir do nucleo 2 e de ser respondido, para decidir com
+// dado entre os 3 jeitos de disparar/esperar: volta (1: a resposta sai na proxima volta REAL da thread, o polling de hoje), espera ativa por flag (2) e flag +
+// SEV/WFE (3). Roda FORA das rodadas do rig (comando proprio, fluxo sem medida); so a thread de audio fixada responde. IPI nao esta medido (exigiria SGI do GIC
+// e tratador, e mexeria no que o escalonador usa).
+// ---------------------------------------------------------------------------------------------
+pub static PING_MODO: AtomicU32 = AtomicU32::new(0);
+static PING_REQ: AtomicU64 = AtomicU64::new(0);
+static PING_ACK: AtomicU64 = AtomicU64::new(0);
+const PING_MAX: usize = 4096;
+static PING_AMOSTRA: [AtomicU32; PING_MAX] = [const { AtomicU32::new(0) }; PING_MAX];
+/// Por modo (1..3): n, min, p50, p99, p999, max, media, em ns; 0 = nao rodou; `PING_RES[m][0] == u64::MAX` = sem resposta.
+static PING_RES: [[AtomicU64; 7]; 4] = [const { [const { AtomicU64::new(0) }; 7] }; 4];
+
+/// Espera 1 passo. WFE so nos primeiros ~100 us desde `desde` (cntpct): depois disso gira (spin), para que nenhum lado fique dormindo
+/// sem fim se um SEV se perder (o SEV nao tem limite de tempo; a rodada nao pode travar por isso).
+#[inline]
+fn ping_espera(modo: u32, desde: u64) {
+    if modo == 3 && crate::arch::timer::counter().wrapping_sub(desde) < crate::arch::timer::frequency() / 10_000 {
+        unsafe { core::arch::asm!("wfe", options(nomem, nostack)) };
+    } else {
+        core::hint::spin_loop();
+    }
+}
+#[inline]
+fn ping_avisa(modo: u32) {
+    if modo == 3 {
+        unsafe { core::arch::asm!("dsb ish", "sev", options(nomem, nostack)) };
+    }
+}
+
+/// Chamada pela thread de audio fixada depois de cada volta: responde ao ping.
+#[inline]
+pub fn ping_resp() {
+    let m = PING_MODO.load(Relaxed);
+    if m == 0 {
+        return;
+    }
+    let mut last = PING_ACK.load(Relaxed);
+    let mut desde = crate::arch::timer::counter();
+    if m == 1 {
+        let r = PING_REQ.load(Acquire);
+        if r != last {
+            PING_ACK.store(r, Release);
+        }
+        return;
+    }
+    // modos 2 e 3: a thread se dedica ao ping ate o chamador terminar (curto: o chamador roda no maximo ~PING_MAX pings; nao e a partida de uma rodada)
+    while PING_MODO.load(Relaxed) == m {
+        let r = PING_REQ.load(Acquire);
+        if r != last {
+            PING_ACK.store(r, Release);
+            ping_avisa(m);
+            last = r;
+            desde = crate::arch::timer::counter();
+        } else {
+            ping_espera(m, desde);
+        }
+    }
+}
+
+/// Roda `n` pings no modo `modo` (1..3) no nucleo de quem chama (o rig em rt = nucleo 2). Devolve 0 se ok, 1 se a thread nao respondeu.
+pub fn ping_roda(modo: u32, n: u32) -> u64 {
+    let modo = modo.clamp(1, 3);
+    let n = (n as usize).clamp(1, PING_MAX);
+    let f = crate::arch::timer::frequency().max(1);
+    // so com a thread fixada e em baixa latencia (e a unica que responde)
+    if !low_latency() || ACTIVE.load(Relaxed) == 0 {
+        PING_RES[modo as usize][0].store(u64::MAX, Relaxed);
+        return 1;
+    }
+    PING_ACK.store(0, Relaxed);
+    PING_REQ.store(0, Relaxed);
+    // aperto de mao com limite (so detecta que a thread nao responde): 1 ping em modo volta (1) antes de dedicar a thread
+    PING_MODO.store(1, Release);
+    PING_REQ.store(u64::MAX / 2, Release);
+    let t0 = crate::arch::timer::counter();
+    while PING_ACK.load(Acquire) != u64::MAX / 2 {
+        if crate::arch::timer::counter().wrapping_sub(t0) > f / 5 {
+            PING_MODO.store(0, Release);
+            PING_RES[modo as usize][0].store(u64::MAX, Relaxed);
+            return 1;
+        }
+        core::hint::spin_loop();
+    }
+    PING_ACK.store(0, Relaxed);
+    PING_REQ.store(0, Relaxed);
+    PING_MODO.store(modo, Release);
+    if modo != 1 {
+        // da a vez a thread entrar no laco dedicado
+        let t1 = crate::arch::timer::counter();
+        while crate::arch::timer::counter().wrapping_sub(t1) < f / 2000 {
+            core::hint::spin_loop();
+        }
+    }
+    let mut ok = true;
+    for i in 1..=n {
+        let a = crate::arch::timer::counter();
+        PING_REQ.store(i as u64, Release);
+        ping_avisa(modo);
+        loop {
+            if PING_ACK.load(Acquire) == i as u64 {
+                break;
+            }
+            if crate::arch::timer::counter().wrapping_sub(a) > f / 5 {
+                ok = false;
+                break;
+            }
+            ping_espera(modo, a);
+        }
+        let b = crate::arch::timer::counter();
+        PING_AMOSTRA[i - 1].store(b.wrapping_sub(a) as u32, Relaxed);
+        if !ok {
+            break;
+        }
+    }
+    PING_MODO.store(0, Release);
+    ping_avisa(3); // acorda a thread se ela dorme em WFE
+    ping_avisa(3);
+    let skip = if n > 64 { 16 } else { 0 }; // os primeiros pings pagam a entrada da thread no laco dedicado
+    let mut v: alloc::vec::Vec<u32> = (skip..n).map(|i| PING_AMOSTRA[i].load(Relaxed)).collect();
+    v.sort_unstable();
+    let ns = |x: u64| x * 1_000_000_000 / f;
+    let pct = |p: u64| v[(((v.len() as u64 * p + 999) / 1000).max(1) as usize - 1).min(v.len() - 1)] as u64;
+    let soma: u64 = v.iter().map(|&x| x as u64).sum();
+    let r = &PING_RES[modo as usize];
+    r[0].store(v.len() as u64, Relaxed);
+    r[1].store(ns(v[0] as u64), Relaxed);
+    r[2].store(ns(pct(500)), Relaxed);
+    r[3].store(ns(pct(990)), Relaxed);
+    r[4].store(ns(pct(999)), Relaxed);
+    r[5].store(ns(*v.last().unwrap() as u64), Relaxed);
+    r[6].store(ns(soma / v.len() as u64), Relaxed);
+    if ok { 0 } else { 1 }
+}
+
+pub fn ping_text() -> String {
+    let mut s = String::new();
+    for (m, nome) in [(1usize, "volta_real"), (2, "flag_espera_ativa"), (3, "flag_sev_wfe")] {
+        let r = &PING_RES[m];
+        let n = r[0].load(Relaxed);
+        if n == 0 {
+            s.push_str(&format!("{nome}=nao_rodou "));
+        } else if n == u64::MAX {
+            s.push_str(&format!("{nome}=sem_resposta "));
+        } else {
+            s.push_str(&format!("{nome}=n{n},min{},p50{},p99{},p999{},max{},media{} ", r[1].load(Relaxed), r[2].load(Relaxed), r[3].load(Relaxed), r[4].load(Relaxed), r[5].load(Relaxed), r[6].load(Relaxed)));
+        }
+    }
+    s
 }

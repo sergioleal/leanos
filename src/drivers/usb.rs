@@ -217,6 +217,8 @@ pub extern "C" fn audio_thread(_: usize) {
     #[cfg(feature = "rigk_fake")]
     let mut fake = crate::rigk::Fake::new();
     loop {
+        // sincronia 2->3 (bracos H/H2): o pedido de `set_latency` e aplicado AQUI, entre duas voltas, de uma vez
+        super::usb_audio::sync_aplica();
         // So gira se ha um fluxo de audio ativo: sem Quantum nao ha o que servir e o core fica livre.
         let low = super::usb_audio::low_latency() && super::usb_audio::ACTIVE.load(core::sync::atomic::Ordering::Relaxed) != 0;
         if low != pinned {
@@ -256,6 +258,10 @@ pub extern "C" fn audio_thread(_: usize) {
         fake.tick();
         if low {
             super::usb_audio::partida_marca(8, did as u32);
+            if pinned {
+                super::usb_audio::sync_pronto_out();
+            }
+            super::usb_audio::ping_resp();
             soak.tick();
             if !did {
                 core::hint::spin_loop();
