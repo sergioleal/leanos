@@ -277,6 +277,10 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             // ping entre nucleos (`rig ping`): 31 = roda (arg = modo << 32 | n), 32 = texto
             31 => f.x[0] = crate::drivers::usb_audio::ping_roda((a[1] >> 32) as u32, a[1] as u32),
             33 => f.x[0] = crate::drivers::usb_audio::esp_espera(),
+            36 => {
+                let t = crate::drivers::audio_soak::text(3); // CSV por clique (bloqueio13)
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             34 => {
                 crate::drivers::usb_audio::esp_liga(a[1] as u32); // 0 = polling (o de hoje), 1 = WFE+SEV, 2 = LDAXR+WFE sem SEV; zera as estatisticas
                 f.x[0] = 0;
@@ -359,6 +363,7 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             // so leituras com dados: o app fica girando no `read` vazio e encheria o anel
             if n > 0 {
                 crate::drivers::traco::rec(4, 0, n as u32, crate::drivers::usb_audio::cap_rd_pos() as u64, crate::drivers::usb_audio::cap_wr_pos() as u64);
+                crate::drivers::usb_audio::esp_leitura(); // 1a leitura com dado por lote (bloqueio13: o mesmo carimbo em todos os bracos)
             }
             unsafe { core::ptr::copy_nonoverlapping(tmp.as_ptr(), a[0] as *mut i32, n * 2) };
             f.x[0] = n as u64;

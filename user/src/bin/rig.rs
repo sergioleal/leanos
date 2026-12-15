@@ -5318,6 +5318,14 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     };
     WD_PHASE.store(1, Ordering::Relaxed);
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
+    // GUARDA do braco de guarda (bloqueio13, e): `sync=N` com N>>4 = 1/2/3 -> guarda 500/250/125 us (so REDUZ a guarda de 1000 us; 0 = a de sempre)
+    let guarda_cod = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) >> 4 & 3;
+    let lat_us = match guarda_cod {
+        1 => 500 | ulib::audio::LATE_FLAG,
+        2 => 250 | ulib::audio::LATE_FLAG,
+        3 => 125 | ulib::audio::LATE_FLAG,
+        _ => lat_us,
+    };
     let mut rig = Rig::new(&dir, l, lat_us);
     if let Some(t) = rig.aviso_midi() {
         res.info("midi_ignorado", &t);
@@ -5342,7 +5350,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let sync_mask = sync_raw & 3;
     let esp_modo: u64 = if sync_raw & 4 != 0 { 1 } else if sync_raw & 8 != 0 { 2 } else { 0 };
     ESPERA_MODO.store(esp_modo as usize, Ordering::Relaxed);
-    ulib::audio_soak_ctl(34, esp_modo); // sempre explicito: liga/desliga o modo e o evento do timer no nucleo do rig e zera as estatisticas
+    // sempre explicito: modo do kernel (1 WFE+SEV, 2 LDAXR+WFE, 3 = polling, SO MEDIDA: o carimbo da 1a leitura com dado vale para TODOS os bracos) e zera as estatisticas
+    ulib::audio_soak_ctl(34, if esp_modo == 0 { 3 } else { esp_modo });
     SYNC_MASK.store(sync_mask as usize, Ordering::Relaxed);
     SYNC_RES[0].store(0, Ordering::Relaxed);
     SYNC_RES[1].store(0, Ordering::Relaxed);
@@ -5779,11 +5788,18 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             let esp = if ESPERA.load(Ordering::Relaxed) == 1 { format!("; partida=espera: rig esperou {} ms pelo 1o fill_late ({})", ESPERA_RES[0].load(Ordering::Relaxed), if ESPERA_RES[1].load(Ordering::Relaxed) == 1 { "apareceu" } else { "ESGOTOU 500 ms" }) } else { String::new() };
             res.info("vivo_marcos_kernel", &format!("marcos de kernel da partida (cntpct, sem trava; v: 1 = us desde o ultimo sono, 4 = quadros na fila PCM, 5 = pacotes no anel, 6 = quadros levados, 7 = us na fila PCM, 8 = 1 se fez algo): {}{esp}", l.join("; ")));
         }
-        if ESPERA_MODO.load(Ordering::Relaxed) != 0 {
-            let mut eb2 = vec![0u8; 1024];
+        {
+            let mut eb2 = vec![0u8; 2048];
             let t = ulib::audio_soak_text(35, &mut eb2).to_string();
-            ulib::audio_soak_ctl(34, 0); // desliga o evento do timer no nucleo do rig
-            res.info("vivo_espera", &format!("disparo 3->2 no regime: {t}; (despertar = do inicio da publicacao do lote pela thread USB ate o rig ver CAP_WR mudado; faixas em us; por_prazo = a espera acabou por prazo de ~50 us, sem dado)"));
+            ulib::audio_soak_ctl(34, 0); // desliga o evento do timer (no nucleo de quem chama) e o carimbo
+            res.info("vivo_espera", &format!("disparo 3->2 no regime: {t}; (despertar = do inicio da publicacao do lote pela thread USB ate o rig ter o 1o dado na mao, medido na leitura da captura em TODOS os bracos; por_prazo = a espera acabou por prazo de ~50 us, sem dado; H-EVSTREAM-HW: se o intervalo entre acordadas for ~4,7 us o timer acorda; se so 1 acordada por lote, so o SEV acorda)"));
+            // CSV por clique (bloqueio13, H-USB-FASE / onde estao os ~1,5 ms): escrita -> saida submetida -> captura -> deteccao
+            let mut cb = vec![0u8; 24 * 1024];
+            let csv = ulib::audio_soak_text(36, &mut cb).to_string();
+            if csv.lines().count() > 1 {
+                let _ = grava0(&join(out, "cliques.csv"), csv.as_bytes());
+                res.info("vivo_cliques_csv", &format!("{} cliques exportados em cliques.csv (seq,res,tw_us,tw_ts_us,tw_tc_us,tw_td_us)", csv.lines().count() - 1));
+            }
         }
         // bloqueio12: sincronia de partida entre os nucleos 3 e 2 (so aparece com `sync=`; instantes relativos ao 1o instante do laco)
         if SYNC_MASK.load(Ordering::Relaxed) != 0 {
@@ -6451,8 +6467,13 @@ fn soak(out: &str, extra: &[String]) {
         if extra.iter().any(|a| a == "so=preverif") {
             // `minimo=N` (bloqueio12): o loopback so vale com >= N cliques de volta e 0 perdidos (o plano pede 33); senao FALHA e o teste nao roda
             let minimo: u64 = extra.iter().find_map(|a| a.strip_prefix("minimo=")).and_then(|v| v.parse().ok()).unwrap_or(0);
-            if minimo > 0 && !(pn >= minimo && plost == 0) {
-                res.check("soak_preverif_minimo", false, &format!("{pn} cliques voltaram e {plost} perdidos: o plano exige >= {minimo} e 0 perdidos no loopback (cabo Main 1 -> entrada 1)"));
+            // taxa comparavel (bloqueio13): o clique sai a cada 100 ms (10/s); 34 em 3,7 s e 85 em 8,7 s sao a MESMA taxa (9,2 e 9,8/s) e a contagem sozinha nao distingue cabo ruim
+            let dur_s = pk1.saturating_sub(pk0) as f64 * 125e-6;
+            let taxa = if dur_s > 0.0 { pn as f64 / dur_s } else { 0.0 };
+            let margem_ok = pn > 0 && db(pkmin) - db(thr) >= 6.0;
+            res.info("soak_taxa", &format!("{pn} cliques em {dur_s:.2} s de captura = {taxa:.2} cliques/s (esperado ~10/s, 1 a cada 100 ms; criterio >= 9,0/s, 0 perdidos, margem do mais fraco >= 6 dB sobre o limiar; o minimo de contagem {minimo} sozinho nao distingue cabo ruim)"));
+            if minimo > 0 && !(pn >= minimo && plost == 0 && taxa >= 9.0 && margem_ok) {
+                res.check("soak_preverif_minimo", false, &format!("{pn} cliques voltaram ({taxa:.2}/s) e {plost} perdidos: o plano exige >= {minimo}, >= 9,0/s, 0 perdidos e margem >= 6 dB no loopback (cabo Main 1 -> entrada 1)"));
                 ulib::audio_latency(0);
                 finish(res);
                 return;

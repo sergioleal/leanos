@@ -1,0 +1,6 @@
+# Plano bloqueio13 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): bloqueio13 (cadeia medida saida_db=38 + carimbo da 1a leitura em todos os bracos + cliques CSV + guarda 1000/500/250/125 us; E, H, HW, HL, C(4); loopback; kernel da branch claude/sincronia-3-2; N=20 por braco, HL 10). Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio13); o usuario grava e roda.
+semente limite=60
+bloq_gh10 ab limite=19140
+# duracao esperada do boot: 79 min (4785 s)

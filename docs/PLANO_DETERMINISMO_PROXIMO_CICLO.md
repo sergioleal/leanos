@@ -623,3 +623,28 @@ Pendente do §14.2 (instrumentação só de medida que o plano pedia): carimbo "
 **Não implementado:** (i) o disparo 2→3 no regime (a thread USB já gira; custo = a volta; só se medirá o ida e volta no ping); (ii) IPI; (iii) WFE no núcleo 3; (iv) a instrumentação do §14.2.
 
 **QEMU (só encanamento):** `sync=7` e `sync=11` rodaram sem travar: `vivo_espera` mostra chamadas, acordadas com dado, prazos e faixas (HW: 32.145 chamadas, 32.028 com dado; HL: 55.289 chamadas, 23.010 com dado, 32.279 por prazo); `rig ping` respondeu nos 4 modos. Esses números não valem (tempo do TCG).
+
+## 16. Análise do #0296 (bloqueio12) e plano do bloqueio13
+
+Dados do #0296 (`out\testes\20261215-203401\bloq_gh9`, 100 rodadas + 2 pré-verificações + ping; harvest da gestora). Dado é dado; o resto é hipótese.
+
+### 16.1 Achados do #0296
+
+| # | Dado (N, configuração) | Hipótese | Sustenta | Refuta | Teste que decide |
+|---|---|---|---|---|---|
+| 1 | malha pela cadeia 0 de 97 em 100/100 rodadas; 1º retorno 97/97; pico da cadeia 0,054 (−25,3 dBFS); limiar −42,9 dBFS | H-GANHO: com `saida_db=20` e volume −20 dB do v0 o ganho líquido é 0 dB; o 2º retorno ficaria em ~−48 dBFS < limiar | com `saida_db=38` (líquido +18 dB) o pico da cadeia sobe para ~0,43 (−7 dBFS, abaixo do teto de −3,1) e a malha pela cadeia mede 97/97 | continua 0/97 com o pico da cadeia ≥ 0,3 | rodada CHK antes do pacote (bloqueio13) |
+| 2 | E: 19/20 em 1,12 ms e 1/20 em 40,1 ms (E-r15: 1º `fill_late` no núcleo 0 a −50,4 ms, `kpin_audio` +46 ms, gap do kernel 98 ms) | H-CORRIDA: o marco que o E espera (1º `fill_late`) é o da volta ainda não fixada | 1º `fill_late` em núcleo ≠ 3 antes do `kpin` | 1º `fill_late` no núcleo 3 numa rodada a 40 ms | marcos por rodada (já existem); H/HW/HL 60/60 em 1,124–1,125 ms |
+| 3 | RTL direto p50 − nível(anel+pcm a ~100 ms): mediana 1,52 (E), 1,59 (H), 1,48 (HL), 1,58 (HW) ms; min 1,36, max 1,84; dentro da rodada max−min ≈ 0,22 ms | H-CONSTANTE-USB: a constante de ~1,5 ms é USB + hardware (histórico: lead + 1,4 a 1,65 ms), igual em todos os braços | `ts→tc` ≈ nível + 1,5 ms por clique | `ts→tc` muito menor que isso (o resto seria fila) | `cliques.csv` por rodada (bloqueio13) |
+| 4 | leitura da captura 0,48 µs (média), 224 leituras por bloco no H-r3; HW despertar média 255 ns, max 2,05 µs; HL 198 ns / 1,09 µs | H-WFE-SEM-GANHO: no regime o WFE não reduz latência (polling já vê o lote em ≤ 0,5 µs); o ganho possível é de CPU | despertar do polling medido igual ao do HW | despertar do polling > 10 µs | carimbo da 1ª leitura com dado em TODOS os braços (bloqueio13) |
+| 5 | HW-r3: 2 WFEs por chamada, por_prazo 0; HL-r3: ~11 por chamada, por_prazo 50% | H-EVSTREAM-HW: no HW o evento do timer não acordava o WFE (causa provável: ligado em `esp_liga`, antes de o rig migrar para o núcleo 2, ou seja, no núcleo errado) | intervalos entre acordadas do HW ≈ 4,7 µs depois da correção (ligado no 1º `esp_espera`, no núcleo certo) | continuar com 1 acordada por lote | histograma de intervalos + `cntkctl_el1` no relatório (`vivo_espera`) |
+| 6 | pré-verificação 34 cliques em 3,7 s (9,2/s) antes e 85 em 8,7 s (9,8/s) depois, 0 perdidos, margem 17,5 dB | a contagem sozinha não distingue cabo ruim; a duração da captura difere | — | — | critério novo: taxa ≥ 9,0 cliques/s, 0 perdidos, margem ≥ 6 dB |
+
+### 16.2 Implementado (branch `claude/sincronia-3-2`)
+
+(a) `saida_db=38` no `rm.sh` e rodada CHK antes do pacote (o plano PARA se `malha_cliques` falhar); (b) carimbo da 1ª leitura com dado por lote em TODOS os braços (kernel em modo 3 = só medida; WFE só nos modos 1/2); (c) `cliques.csv` por rodada (seq, res, tw, tw→ts, tw→tc, tw→td em µs; últimos 400 cliques); (d) histograma do intervalo entre acordadas do WFE, `cntkctl_el1` lido no núcleo que espera e máscara dos núcleos com o evento ligado; o evento do timer agora é ligado no 1º `esp_espera` por núcleo (antes: em `esp_liga`, núcleo possivelmente errado); não afirmar que a rede de segurança do HW funciona até a medida; (e) braço de guarda no H: `sync=19/35/51` = guarda 500/250/125 µs (só REDUZ; a de 1000 µs é o próprio H); integridade eliminatória (0 perdas, 0 G2, 0 gaps > 5 ms) a conferir na análise.
+
+### 16.3 Plano bloqueio13 (`bloq_gh10`)
+
+Braços: E, H, HW (20 rodadas cada), HL (10), C (4, controle), guarda 500/250/125 µs no H (20 cada) = 134 rodadas + 1 CHK; ordem alternada (rotação + inversão nas pares); mesmo loopback, 48 kHz, bloco 6, v0, G1+G2, 20 s por rodada. Duração esperada **79 min (4725 s)**, limite 19140 s (4x o plano com folga), plano de 681 B. Antes: pré-verificação com taxa; CHK; depois: pré-verificação e `rig ping`.
+
+Não implementado: script `analisa-bloqueio13.py` (tabela por braço com RTL, nível, perdas, G2, gaps, despertar), IPI, disparo 2→3 no regime, instrumentação do §14.2 (a do `cliques.csv` cobre parte: tw→ts).

@@ -1648,13 +1648,24 @@ static ESP_T_PUSH: AtomicU64 = AtomicU64::new(0);
 /// Despertar (us entre o instante em que a thread USB comecou a publicar o lote e o instante em que a espera viu o dado): 8 faixas
 /// (<1, <2, <5, <10, <20, <50, <100, >=100 us); mais: chamadas, acordadas com dado, saidas por prazo, WFEs executados, maior (ns), soma (ns).
 static ESP_H: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
-static ESP_N: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+static ESP_N: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
+/// Intervalo entre duas acordadas consecutivas do WFE dentro de uma chamada (mesmas 8 faixas), para H-EVSTREAM-HW (o timer acorda ou so o SEV?).
+static ESP_W: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+/// Ultimo carimbo de publicacao ja contado pela leitura (so a 1a leitura com dado depois de cada publicacao entra no histograma).
+static ESP_ULT: AtomicU64 = AtomicU64::new(0);
+/// Mascara dos nucleos em que o evento do timer foi ligado por `esp_espera`.
+static ESP_EVT: AtomicU32 = AtomicU32::new(0);
 static ESP_MAX_NS: AtomicU64 = AtomicU64::new(0);
 static ESP_SOMA_NS: AtomicU64 = AtomicU64::new(0);
 
 /// Liga/desliga o modo e o evento do timer GENERICO no nucleo de quem chama (registrador por nucleo; o boot nao o liga). Zera as estatisticas.
 pub fn esp_liga(modo: u32) {
-    ESP_MODO.store(modo.min(2), Release);
+    ESP_MODO.store(modo.min(3), Release);
+    ESP_ULT.store(0, Relaxed);
+    ESP_EVT.store(0, Relaxed);
+    for h in ESP_W.iter() {
+        h.store(0, Relaxed);
+    }
     for h in ESP_H.iter() {
         h.store(0, Relaxed);
     }
@@ -1663,7 +1674,11 @@ pub fn esp_liga(modo: u32) {
     }
     ESP_MAX_NS.store(0, Relaxed);
     ESP_SOMA_NS.store(0, Relaxed);
-    evento_timer(modo != 0);
+    // o evento do timer e ligado POR NUCLEO, no nucleo que de fato espera (o 1o `esp_espera`): esta funcao pode rodar antes de o rig migrar para o nucleo 2
+    // (H-EVSTREAM-HW: ligado no nucleo errado). Aqui so se desliga no nucleo de quem chama.
+    if modo == 0 || modo == 3 {
+        evento_timer(false);
+    }
 }
 
 /// Evento periodico do timer generico no nucleo de quem chama (rede de seguranca do WFE: nunca dorme mais que ~4,7 us sem acordar).
@@ -1694,14 +1709,29 @@ pub fn esp_pub_fim() {
     }
 }
 
+#[inline]
+fn faixa_us(us: u64) -> usize {
+    match us { 0 => 0, 1 => 1, 2..=4 => 2, 5..=9 => 3, 10..=19 => 4, 20..=49 => 5, 50..=99 => 6, _ => 7 }
+}
+
 /// Espera (no nucleo de quem chama, o rig em rt = 2) por dado novo na captura, no maximo ~50 us. Devolve 1 = ha dado, 0 = prazo.
 pub fn esp_espera() -> u64 {
     let modo = ESP_MODO.load(Relaxed);
+    if modo != 1 && modo != 2 {
+        return 0;
+    }
     let f = crate::arch::timer::frequency().max(1);
+    // evento periodico do timer no nucleo que de fato espera (so uma vez por nucleo; o disparo e por NUCLEO)
+    let me = crate::arch::core_id() as u32;
+    if ESP_EVT.load(Relaxed) & (1 << me) == 0 {
+        evento_timer(true);
+        ESP_EVT.fetch_or(1 << me, Relaxed);
+    }
     let t0 = crate::arch::timer::counter();
     let prazo = f / 20_000;
     ESP_N[0].fetch_add(1, Relaxed);
     let mut wfes = 0u64;
+    let mut prev = t0;
     let achou;
     loop {
         let wr: u32;
@@ -1721,23 +1751,13 @@ pub fn esp_espera() -> u64 {
         }
         unsafe { core::arch::asm!("wfe", options(nomem, nostack)) };
         wfes += 1;
+        let agora = crate::arch::timer::counter();
+        ESP_W[faixa_us(agora.wrapping_sub(prev) * 1_000_000 / f)].fetch_add(1, Relaxed);
+        prev = agora;
     }
-    let agora = crate::arch::timer::counter();
     ESP_N[3].fetch_add(wfes, Relaxed);
     if achou {
         ESP_N[1].fetch_add(1, Relaxed);
-        let ts = ESP_T_PUSH.load(Acquire);
-        let d = agora.wrapping_sub(ts);
-        if d < f / 100 {
-            // so latencias plausiveis (< 10 ms): o carimbo e o do ULTIMO lote publicado
-            let ns = d * 1_000_000_000 / f;
-            let us = ns / 1000;
-            let b = match us { 0 => 0, 1 => 1, 2..=4 => 2, 5..=9 => 3, 10..=19 => 4, 20..=49 => 5, 50..=99 => 6, _ => 7 };
-            ESP_H[b].fetch_add(1, Relaxed);
-            ESP_SOMA_NS.fetch_add(ns, Relaxed);
-            ESP_MAX_NS.fetch_max(ns, Relaxed);
-            ESP_N[4].fetch_add(1, Relaxed);
-        }
         1
     } else {
         ESP_N[2].fetch_add(1, Relaxed);
@@ -1745,13 +1765,42 @@ pub fn esp_espera() -> u64 {
     }
 }
 
+/// Chamada pela syscall de leitura da captura quando a leitura trouxe dado (TODOS os bracos, polling ou WFE): a 1a leitura com dado depois de cada
+/// publicacao entra no histograma do despertar (do inicio da publicacao do lote pela thread USB ate o rig ter o dado na mao).
+#[inline]
+pub fn esp_leitura() {
+    if ESP_MODO.load(Relaxed) == 0 {
+        return;
+    }
+    let ts = ESP_T_PUSH.load(Acquire);
+    if ts == ESP_ULT.load(Relaxed) {
+        return;
+    }
+    ESP_ULT.store(ts, Relaxed);
+    let f = crate::arch::timer::frequency().max(1);
+    let d = crate::arch::timer::counter().wrapping_sub(ts);
+    if d < f / 100 {
+        let ns = d * 1_000_000_000 / f;
+        ESP_H[faixa_us(ns / 1000)].fetch_add(1, Relaxed);
+        ESP_SOMA_NS.fetch_add(ns, Relaxed);
+        ESP_MAX_NS.fetch_max(ns, Relaxed);
+        ESP_N[4].fetch_add(1, Relaxed);
+    }
+}
+
 pub fn esp_text() -> String {
     let n = |i: usize| ESP_N[i].load(Relaxed);
     let h: alloc::vec::Vec<u32> = ESP_H.iter().map(|x| x.load(Relaxed)).collect();
+    let w: alloc::vec::Vec<u32> = ESP_W.iter().map(|x| x.load(Relaxed)).collect();
     let m = n(4).max(1);
+    let k: u64;
+    unsafe { core::arch::asm!("mrs {k}, cntkctl_el1", k = out(reg) k, options(nomem, nostack)) };
     format!(
-        "modo={} chamadas={} com_dado={} por_prazo={} wfes={} medidas={} despertar_us(<1,<2,<5,<10,<20,<50,<100,>=100)={:?} media_ns={} max_ns={}",
-        ESP_MODO.load(Relaxed), n(0), n(1), n(2), n(3), n(4), h, ESP_SOMA_NS.load(Relaxed) / m, ESP_MAX_NS.load(Relaxed)
+        "modo={} ({}) chamadas_espera={} com_dado={} por_prazo={} wfes={} | 1a leitura com dado por lote: medidas={} despertar_us(<1,<2,<5,<10,<20,<50,<100,>=100)={:?} media_ns={} max_ns={} | intervalo entre acordadas do WFE (us, mesmas faixas)={:?} | cntkctl_el1 no nucleo {} = {:#x} (EVNTEN bit 2 = {}); nucleos com o evento ligado pela espera = {:#x}",
+        ESP_MODO.load(Relaxed),
+        match ESP_MODO.load(Relaxed) { 1 => "WFE+SEV", 2 => "LDAXR+WFE sem SEV", 3 => "polling, so medida", _ => "desligado" },
+        n(0), n(1), n(2), n(3), n(4), h, ESP_SOMA_NS.load(Relaxed) / m, ESP_MAX_NS.load(Relaxed), w,
+        crate::arch::core_id(), k, (k >> 2) & 1, ESP_EVT.load(Relaxed)
     )
 }
 

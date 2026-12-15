@@ -353,6 +353,22 @@ pub fn text(op: u32) -> alloc::string::String {
             }
             out
         }
+        3 => {
+            // CSV por clique (bloqueio13): seq, resultado, tw (us desde o boot), escrita->saida_submetida, escrita->captura, escrita->deteccao (us)
+            let f = timer::frequency().max(1);
+            let us = |a: u64, b: u64| (b.saturating_sub(a)) * 1_000_000 / f;
+            let total = SEQ.load(Relaxed) as usize;
+            let mut out = alloc::string::String::from("seq,res,tw_us,tw_ts_us,tw_tc_us,tw_td_us\n");
+            for k in total.saturating_sub(400)..total {
+                let r = &RECS[k % REC];
+                if r.seq.load(Relaxed) as usize != k {
+                    continue;
+                }
+                let (tw, ts, tc, td) = (r.tw.load(Relaxed), r.ts.load(Relaxed), r.tc.load(Relaxed), r.td.load(Relaxed));
+                out.push_str(&format!("{k},{},{},{},{},{}\n", r.res.load(Relaxed), tw * 1_000_000 / f, us(tw, ts), us(tw, tc), us(tw, td)));
+            }
+            out
+        }
         _ => {
             let f = timer::frequency().max(1);
             let us = |a: u64, b: u64| (b.saturating_sub(a)) * 1_000_000 / f;
