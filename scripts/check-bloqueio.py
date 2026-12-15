@@ -8,7 +8,7 @@ bad = []
 def need(c, msg):
     if not c: bad.append(msg)
 
-for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
+for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio9', ['gh6']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
     txt = open(f'{P}/{nome}.txt', encoding='utf-8').read()
     need(len(txt.encode()) < 1024, f'{nome}.txt: {len(txt.encode())} B (>= 1024: o eachline nao roda)')
     linhas = [l for l in txt.splitlines() if l and not l.startswith('#')]
