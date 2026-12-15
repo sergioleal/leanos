@@ -602,6 +602,13 @@ impl Dbg {
         dt
     }
 }
+/// Ordem das páginas na tela (códigos internos): liga/desliga é a primeira (a que abre), depois editar, cadeias,
+/// boards. Página anterior = tecla 11, próxima = tecla 12, circular (a 15 é o Menu do sistema).
+const ORDEM_PAG: [u8; 4] = [3, 1, 2, 4];
+/// Número que a tela mostra para o código interno da página (1 a 4).
+fn num_pag(p: u8) -> usize {
+    ORDEM_PAG.iter().position(|&x| x == p).unwrap_or(0) + 1
+}
 fn nome_tecla(c: u8) -> String {
     match c {
         KEY_UP => "↑".into(),
@@ -694,7 +701,7 @@ struct Cadeia {
     redo: Vec<Snap>,
     quit: bool,
     z_pend: bool,
-    pagina: u8, // teclas do D6: 1 = editar, 2 = cadeias paralelas e boards, 3 = liga/desliga os plugins
+    pagina: u8, // código interno da página do D6: 1 = editar, 2 = cadeias, 3 = liga/desliga, 4 = boards (a ordem na tela é ORDEM_PAG)
     grupo: usize, // página 3: grupo de 12 plugins
     icons3: Vec<(usize, &'static [u8])>,
     vista: u8,             // 1 = caixas, 2 = pedaleira, 3 = pedaleira realista
@@ -1050,10 +1057,10 @@ impl Cadeia {
             12 => "digitar valor",
             13 => "digitar valor (valor atual intacto)",
             _ => match self.pagina {
-                2 => "editar, página 2 (cadeias)",
-                3 => "editar, página 3 (liga/desliga)",
+                3 => "editar, página 1 (liga/desliga)",
+                2 => "editar, página 3 (cadeias)",
                 4 => "editar, página 4 (boards)",
-                _ => "editar, página 1",
+                _ => "editar, página 2",
             },
         }
     }
@@ -2781,14 +2788,14 @@ impl Cadeia {
         ]
     }
     /// Trocar o modelo do NAM / a resposta do IR: lista dos arquivos da pasta do pacote, o atual já marcado.
-    /// Como trocar o arquivo daqui, com o nome que o D6 mostra: as páginas 1 e 2 têm "Trocar" na tecla 10 (nas
-    /// 3 e 4 a tecla 10 é outra coisa); o teclado `o` vale em qualquer página.
+    /// Como trocar o arquivo daqui, com o nome que o D6 mostra: as páginas 2 (editar) e 3 (cadeias) têm "Trocar"
+    /// na tecla 10 (na 1, liga/desliga, e na 4, boards, a tecla 10 é outra coisa); o teclado `o` vale em qualquer página.
     fn tecla_troca(&self, ext: &str) -> String {
         let t = if ext == "nbi" { "IR" } else { "modelo" };
         if self.pagina == 1 || self.pagina == 2 {
             format!("tecla 10 \"Trocar {t}\" (F10 ou o)")
         } else {
-            format!("página 1, tecla 10 \"Trocar {t}\" (ou o, daqui)")
+            format!("página 2, tecla 10 \"Trocar {t}\" (ou o, daqui)")
         }
     }
     /// D6 página 1 tecla 10 (aparece como "Trocar modelo" / "Trocar IR"), teclado `o`, ou Enter na linha do arquivo.
@@ -3342,7 +3349,7 @@ impl Cadeia {
             b'?' => "Ajuda",
             b'm' => "MIDI",
             b' ' => "Liga/desliga o plugin",
-            0x1B => "Página 1",
+            0x1B => "Página 1 (liga/desliga)",
             KEY_LEFT => "Plugin anterior",
             KEY_RIGHT => "Plugin seguinte",
             b'0'..=b'9' => "Digitar valor",
@@ -3410,7 +3417,7 @@ impl Cadeia {
         let m = msg;
         let arquivo = |k: &str, ext: &str, pasta: &str| {
             let t = if ext == "nbi" { "IR" } else { "modelo" };
-            format!("Escolha o arquivo: Ir ao item (F8) e, na página 1 ou 2, a tecla 10 \"Trocar {t}\" (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
+            format!("Escolha o arquivo: Ir ao item (F8) e, na página 2 ou 3, a tecla 10 \"Trocar {t}\" (F10 ou o) abre a lista dos .{ext} da pasta {pasta}/ do pacote ({k})")
         };
         if (m.contains("model=") || m.contains("falta model")) && (m.contains("invalido") || m.contains("falta")) {
             return arquivo("model", "nbn", "models");
@@ -3419,22 +3426,22 @@ impl Cadeia {
             return arquivo("ir", "nbi", "ir");
         }
         if m.contains("ramo vazio") {
-            return "Acrescente um plugin à cadeia paralela vazia (Plugin novo) ou tire-a (página 2, tecla 1 Tirar cadeia paralela)".into();
+            return "Acrescente um plugin à cadeia paralela vazia (página 2, tecla 1 Plugin novo) ou tire-a (página 3, tecla 1 Tirar cadeia paralela)".into();
         }
         if m.contains("nao e um numero") || m.contains("fora de ") {
             return "Ponha o valor dentro da faixa: Digitar valor (tecla 10) ou + / -".into();
         }
         if m.contains("desconhecido") {
-            return "Plugin fora do catálogo LOPS: tire-o (página 2, tecla 6 Tirar plugin)".into();
+            return "Plugin fora do catálogo LOPS: tire-o (página 3, tecla 6 Tirar plugin)".into();
         }
         if m.contains("chave desconhecida") {
             return "O plugin não tem esse argumento: tire o plugin e acrescente de novo".into();
         }
         if m.contains("custo estimado") {
-            return "Board pesado demais: desligue (página 3) ou tire plugins até o custo ficar abaixo do limite".into();
+            return "Board pesado demais: desligue (página 1) ou tire plugins até o custo ficar abaixo do limite".into();
         }
         if m.contains("sem nenhum estagio") {
-            return "Acrescente ao menos um plugin (tecla 1 Plugin novo)".into();
+            return "Acrescente ao menos um plugin (página 2, tecla 1 Plugin novo)".into();
         }
         if m.starts_with("eq ") {
             return "Ajuste freq, ganho e Q do EQ para dentro da faixa".into();
@@ -3947,7 +3954,7 @@ impl Cadeia {
         let mi2 = corta(ui, Est::Mini, mi.as_str(), livre);
         ui.texto(s.b, w, h, x, yb + p(26), Est::Mini, &mi2, ui::T3, 0);
         let mut dk = Text::<96>::new();
-        let _ = write!(dk, "? ajuda · m MIDI · página {} de 4", self.pagina);
+        let _ = write!(dk, "? ajuda · m MIDI · página {} de 4", num_pag(self.pagina));
         let dk2 = corta(ui, Est::Mini, dk.as_str(), livre);
         ui.texto(s.b, w, h, x, yb + p(40), Est::Mini, &dk2, ui::T3, 0);
 
@@ -4278,7 +4285,7 @@ impl Cadeia {
                 lab.push_str(" · FALTA");
             }
             if self.arquivo_sel().is_some_and(|a| a.0 == i) {
-                lab.push_str(if self.pagina <= 2 { " · TECLA 10 TROCAR" } else { " · TROCAR: PÁG. 1 TECLA 10 OU O" });
+                lab.push_str(if self.pagina <= 2 { " · TECLA 10 TROCAR" } else { " · TROCAR: PÁG. 2 TECLA 10 OU O" });
             }
             let lab = corta(ui, Est::Rotulo, &lab, iw - p(20));
             ui.texto(s.b, w, h, x + p(10), iy + p(7), Est::Rotulo, &lab, if sel { OURO } else { ui::T2 }, 1);
@@ -5833,8 +5840,8 @@ impl App for Cadeia {
             b'0'..=b'9' => self.abre_numero(Some(c)),
             b' ' => self.liga_desliga_sel(),
             0x1B => {
-                if self.pagina != 1 {
-                    self.pagina = 1;
+                if self.pagina != ORDEM_PAG[0] {
+                    self.pagina = ORDEM_PAG[0]; // Esc volta à primeira página (liga/desliga)
                     self.grupo = 0;
                     self.envia_icones();
                 }
@@ -5843,8 +5850,9 @@ impl App for Cadeia {
             KEY_LEFT => self.passo_no(-1),
             KEY_RIGHT => self.passo_no(1),
             b'p' | b'P' => {
-                // próxima / anterior, circular nos dois sentidos (1 -> 2 -> 3 -> 4 -> 1)
-                self.pagina = if c == b'p' { self.pagina % 4 + 1 } else { (self.pagina + 2) % 4 + 1 };
+                // próxima / anterior, circular nos dois sentidos, na ordem da tela (liga/desliga, editar, cadeias, boards)
+                let i = num_pag(self.pagina) - 1;
+                self.pagina = ORDEM_PAG[if c == b'p' { (i + 1) % 4 } else { (i + 3) % 4 }];
                 self.grupo = 0;
                 self.envia_icones();
             }
@@ -5921,7 +5929,7 @@ impl App for Cadeia {
             let fila = if ulib::deck_present() { ulib::deck_pending() } else { 0 };
             let txt = format!(
                 "vivo: página {} vista {} board {}/{} nó {} linha {} erros {} fila D6 {} · último desenho {} ms · pior descarga do log {} ms",
-                self.pagina,
+                num_pag(self.pagina),
                 self.vista,
                 self.b + 1,
                 self.boards.len(),
@@ -6010,7 +6018,7 @@ fn main() {
         redo: Vec::new(),
         quit: false,
         z_pend: false,
-        pagina: 1,
+        pagina: ORDEM_PAG[0], // abre na página de liga/desliga
         grupo: 0,
         icons3: {
             let mut v = ICONS_P1.to_vec();
