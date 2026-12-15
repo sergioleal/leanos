@@ -1373,6 +1373,15 @@ impl Rig {
 
 }
 
+/// G2, recuperacao da baixa latencia (docs/PLANO_ISOLAMENTO_E_RECUPERACAO.md). `recupera=1` (ou `recupera=<us>`): se, depois de ler a captura, o rig tem mais
+/// de `RECUP_US` (padrao 2000 us, no minimo 2 blocos) de entrada acumulada, DESCARTA a mais velha e fica com 1 bloco. Sem isso uma rajada de captura
+/// (ex.: o laco que dividiu o nucleo com a thread de audio) e processada de uma vez e vira audio a mais na fila de saida, que o hardware so esvazia em
+/// tempo real: o atraso fica fixo ate reiniciar. Custa um corte unico no audio (as amostras ja perdidas pelo atraso); sem o argumento, nada muda.
+static RECUP_US: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static RECUP_EV: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static RECUP_Q: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static RECUP_T: [core::sync::atomic::AtomicU64; 8] = [const { core::sync::atomic::AtomicU64::new(0) }; 8]; // instantes (ms desde o inicio do laco) dos 1os eventos
+
 /// Resultado da guarda do nucleo (`nucleo=guarda`): tentativas, nucleo visto a cada uma e se terminou no nucleo 2.
 static GUARDA_TENT: AtomicUsize = AtomicUsize::new(0);
 static GUARDA_OK: AtomicUsize = AtomicUsize::new(2); // 2 = guarda nao usada, 1 = caiu no nucleo 2, 0 = esgotou as tentativas
@@ -1609,6 +1618,19 @@ impl Rig {
             self.inq_max = self.inq.len();
             if self.t_laco != 0 && self.inq_max > 2 * blk() && self.degraus.len() < 32 {
                 self.degraus.push(((ulib::uptime_ms() - self.t_laco) as u32, self.inq_max as u32));
+            }
+        }
+        let rl = RECUP_US.load(Ordering::Relaxed);
+        if rl != 0 && !self.inject {
+            let lim = (rl as usize * hz() / 1_000_000).max(2 * blk());
+            if self.inq.len() > lim {
+                let corta = self.inq.len() - blk();
+                self.inq.drain(..corta);
+                let n = RECUP_EV.fetch_add(1, Ordering::Relaxed) as usize;
+                RECUP_Q.fetch_add(corta as u64, Ordering::Relaxed);
+                if n < RECUP_T.len() {
+                    RECUP_T[n].store(if self.t_laco != 0 { ulib::uptime_ms() - self.t_laco } else { 0 }, Ordering::Relaxed);
+                }
             }
         }
         // Blocos: cadeia -> saida. S1 (fixo): so blocos completos de `blk()` quadros. S2 (variavel, `bloco=var`): processa o que chegou
@@ -5119,6 +5141,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     // rodadas); `ordem=lat_antes`: teste de H1 (audio_latency antes de rt(true)). Sem os argumentos, o de sempre (docs/PLANO_MEDIDA_BLOQUEIO.md).
     let guarda: u8 = (extra.iter().any(|a| a == "nucleo=guarda")) as u8;
     let lat_antes = extra.iter().any(|a| a == "ordem=lat_antes");
+    let recupera: u64 = extra.iter().find_map(|a| a.strip_prefix("recupera=")).and_then(|v| v.parse().ok()).unwrap_or(0);
+    RECUP_US.store(if recupera == 1 { 2000 } else { recupera }, Ordering::Relaxed);
     let fora3 = extra.iter().any(|a| a == "nucleo=fora3"); // GH3: sai do nucleo 3 depois de ligar tudo (guarda_fora3)
     rig.on_start_modo(guarda, lat_antes, fora3); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
     WD_CPU_POS.store(ulib::cpu() as usize, Ordering::Relaxed);
@@ -5265,6 +5289,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let mut nv100 = 0u64;
     let mut ult100 = (9u8, 0u64, 0u64);
     let mut rd_ant = RD_N.load(Ordering::Relaxed);
+    // atraso na saida ao longo da rodada: audio escrito pelo rig e ainda nao tocado, RELATIVO ao inicio do laco (um salto fixo = latencia que nao se recupera)
+    let mut ib2 = vec![0u8; 2048];
+    let esc0 = rig.ig.escritos as i64;
+    let toc0 = num_after_s(&ulib::audio_info(&mut ib2).to_string(), "quadros tocados ") as i64;
+    let mut prox_a = 50u64;
+    let mut a_frente: Vec<(u64, i64)> = Vec::new();
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
@@ -5299,6 +5329,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             WD_CORES.fetch_or(1 << (ulib::cpu().min(7) as usize), Ordering::Relaxed);
         }
         amostra_cpu_s(&mut prox_s, t0);
+        let el = ulib::uptime_ms() - t0;
+        if el >= prox_a && a_frente.len() < 128 {
+            let toc = num_after_s(&ulib::audio_info(&mut ib2).to_string(), "quadros tocados ") as i64;
+            let d = (rig.ig.escritos as i64 - esc0) - (toc - toc0);
+            a_frente.push((el, d * 1_000_000 / hz() as i64));
+            prox_a = if el < 1000 { el / 100 * 100 + 100 } else { el / 1000 * 1000 + 1000 };
+        }
     }
     WD_PHASE.store(4, Ordering::Relaxed);
     let cpu_fim = ulib::cpu();
@@ -5421,6 +5458,23 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 trocas,
                 maior,
                 if l.is_empty() { String::from("nenhuma") } else { l.join(" ") }
+            ),
+        );
+    }
+    {
+        let l: Vec<String> = a_frente.iter().map(|&(t, d)| format!("{}.{:02}s:{:+}", t / 1000, t % 1000 / 10, d)).collect();
+        let (ev, q) = (RECUP_EV.load(Ordering::Relaxed), RECUP_Q.load(Ordering::Relaxed));
+        let t1: Vec<String> = (0..(ev as usize).min(RECUP_T.len())).map(|i| format!("{} ms", RECUP_T[i].load(Ordering::Relaxed))).collect();
+        res.info(
+            "vivo_atraso_por_s",
+            &format!(
+                "atraso da saida em us (escrito e ainda nao tocado, relativo ao inicio do laco; instante:valor, a cada 100 ms no 1o segundo e depois a cada 1 s): {} | recuperacao (G2): {}; {} evento(s), {} quadros descartados ({} us); instantes: {}",
+                l.join(" "),
+                if RECUP_US.load(Ordering::Relaxed) == 0 { String::from("desligada") } else { format!("ligada, limiar {} us", RECUP_US.load(Ordering::Relaxed)) },
+                ev,
+                q,
+                q * 1_000_000 / hz() as u64,
+                if t1.is_empty() { String::from("nenhum") } else { t1.join(", ") }
             ),
         );
     }

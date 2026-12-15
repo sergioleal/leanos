@@ -1,0 +1,31 @@
+diff --git a/src/task/mod.rs b/src/task/mod.rs
+index 3ff6148..16711c1 100644
+--- a/src/task/mod.rs
++++ b/src/task/mod.rs
+@@ -270,9 +270,7 @@ impl Scheduler {
+         let reserve = crate::smp::online() > RT_FIRST_CORE
+             && self.threads.iter().any(|t| t.rt && !matches!(t.state, State::Dead { .. }));
+         let leaving = self.leaving;
+-        // Core de audio exclusivo: ativo enquanto houver uma thread fixada nele (e o core existir).
+         let online = crate::smp::online();
+-        let pin_live = online > AUDIO_CORE && self.threads.iter().any(|t| t.pin == Some(AUDIO_CORE) && !matches!(t.state, State::Dead { .. }));
+         let eligible = |i: usize| {
+             let t = &self.threads[i];
+             t.state == State::Ready
+@@ -280,10 +278,12 @@ impl Scheduler {
+                 && !leaving.contains(&t.id)
+                 && match t.pin.filter(|&c| online > c) {
+                     Some(c) => core == c,
+-                    // core de audio ativo: o resto (rt ou nao) roda nos cores 0..=2; so o core 3 e exclusivo.
+-                    // sem ele: reserva antiga (cores 2 e 3 so para rt)
+-                    None if pin_live => core != AUDIO_CORE,
+-                    None => !reserve || t.rt == (core >= RT_FIRST_CORE),
++                    // ISOLAMENTO (docs/PLANO_ISOLAMENTO_E_RECUPERACAO.md, G1): com a reserva ativa (ha thread rt viva) o core 3 e SO da thread
++                    // fixada nele (a de audio USB), o core 2 e SO das threads rt NAO fixadas (o laco do rig) e as demais (shell, controle, cadeia,
++                    // carga) rodam so nos cores 0 e 1. Antes, o rig rt caia no 3 (ou, depois da fixacao, migrava para 0/1 e se misturava ao resto)
++                    // e a thread de audio, fixada no 3, esperava o proximo tick (6 a 16 ms) para ter o core: a captura chegava em rajada.
++                    // Sem thread rt viva, nada muda (todos os cores para todos).
++                    None => !reserve || if t.rt { core == RT_FIRST_CORE } else { core < RT_FIRST_CORE },
+                 }
+         };
+         // Afinidade suave: prefere uma thread que já rodou neste core (menos migração e cache quente);

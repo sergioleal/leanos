@@ -2,7 +2,7 @@
 # escalonador (leaving[core]). Roda N rodadas curtas de `rig vivo` (v0 passa-direto) SEM guarda (nucleo=livre) e diz em que nucleo o laco caiu e se travou.
 # No QEMU os ticks dos nucleos 2 e 3 sao sincronos e o 3 ganha sempre: o rig cai no nucleo 3 em toda rodada, entao a falha e reproduzivel.
 #   .\scripts\qemu-nucleo3-test.ps1 [-Rodadas 6] [-Secs 4] [-Esperado travar|passar] [-SemBuild]
-param([int]$Rodadas = 6, [int]$Secs = 4, [ValidateSet('travar', 'passar')][string]$Esperado = 'passar', [switch]$SemBuild, [int]$Seconds = 420, [string]$Mais = 'nucleo=livre')
+param([int]$Rodadas = 6, [int]$Secs = 4, [ValidateSet('travar', 'passar')][string]$Esperado = 'passar', [switch]$SemBuild, [int]$Seconds = 420, [string]$Mais = 'nucleo=livre', [switch]$Exclusivo)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -61,6 +61,14 @@ foreach ($l in $ls) {
     if ($l -match '^RESULTADO rig (OK|PARCIAL)') { $ok++ }  # no QEMU o rig fica PARCIAL por outros motivos (sem aparelho real); o que importa aqui e terminar
 }
 $ls | Where-Object { $_ -match '==RODADA|vivo_travou|vivo_nucleo_por_s|^RESULTADO rig|FIM-TESTE' } | ForEach-Object { Write-Host ('  | ' + $_.Substring(0, [Math]::Min(220, $_.Length))) }
+# -Exclusivo (G1, docs/PLANO_ISOLAMENTO_E_RECUPERACAO.md): o laco do rig fica no nucleo 2 a rodada TODA e as threads comuns (ctrl) nunca sao vistas nos nucleos 2 e 3
+$fora2 = 0; $comum23 = 0; $linhasNuc = 0; $linhasCtrl = 0
+foreach ($l in $ls) {
+    if ($l -match 'vivo_nucleo_por_s.*por segundo de laco: (.*)$') { $linhasNuc++; if ($Matches[1] -match '\ds:[013]') { $fora2++ } }
+    if ($l -match 'vivo_ctrl:.*nucleos vistos 0b([01]+)') { $linhasCtrl++; $m = $Matches[1].PadLeft(4, '0'); if ($m[1] -eq '1' -or $m[0] -eq '1') { $comum23++ } }
+}
+Write-Host "exclusivo: rodadas com o laco fora do nucleo 2 em algum segundo = $fora2 de $linhasNuc; thread de controle (comum) vista nos nucleos 2/3 = $comum23 de $linhasCtrl"
+if ($Exclusivo -and ($fora2 -gt 0 -or $comum23 -gt 0 -or $linhasNuc -lt $Rodadas)) { Write-Host 'FALHOU: isolamento (G1) violado'; exit 1 }
 Write-Host "nucleo3: rodadas com o laco no nucleo 3 = $n3, no nucleo 2 = $n2; travadas = $trav; terminaram (OK ou PARCIAL) = $ok de $Rodadas"
 if ($text -notmatch 'FIM-TESTE') { Write-Host 'FALHOU: o teste nao terminou'; exit 1 }
 if ($Esperado -eq 'travar') { if ($trav -gt 0) { Write-Host 'CONFIRMADO: o kernel sem correcao trava o rig no nucleo 3 (reproduzido no QEMU)'; exit 0 } Write-Host 'NAO reproduziu o travamento'; exit 1 }
