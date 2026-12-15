@@ -369,13 +369,13 @@ Classificação usada (dos marcos, não do nível): **C** = o 1º `fill_late` ve
 | Atraso `kpin` -> 1º `fill_late` | 0,59 a 1,90 ms, cresce com `kpin - low` (0,6 ms com 0,8 ms de espera; 1,9 ms com 52 ms) | marcos 2 e 4 |
 | 1ª campainha com pacotes novos (marco 5) menos 1º `fill_late` | 32 a 45 ms em 55/60; 0 nas B longas | marcos 4 e 5 |
 | OUT submissão menos IN válida (H-INOUT) | +24 a +53 ms | `vivo_assimetria` |
-| OUT conclusão menos IN válida | +50 a +280 µs (A); IN e OUT concluem na mesma volta | idem |
+| OUT conclusão menos IN válida | +5 a +228 µs nas 56 rodadas sem corrida (IN e OUT concluem na mesma volta); +16,0 e +17,4 ms em 2 das rodadas C (T6, T1: thread ainda não fixada) | idem |
 | Rodadas C (4): 1º consumo da fila PCM com quadros (marco 6) | +50,8 a +53,3 ms (nas demais = fl) | marco 6 |
 | Rodadas C (4): anel(t) nas janelas de 10 ms | 41,9 / 34,3 / 24,7 / 13,6 / 4,6 ms em 20/30/40/50/60 ms, depois 4,0 ms; PCM sobe 20,9 -> 56,9 ms | `vivo_evolucao` C11 |
 | Rodadas C (4): intervalo engolido pelo GAP_SKIP | 10,03 a 10,13 ms (1 volta normal); o gap CONTADO de 14,7 / 16,6 / 18,2 ms é o 2º (racing -> 1ª fixada) | `vivo_assimetria`, `vivo_gap_audio` |
 | Rodadas B: quadros lidos pelo rig até a thread voltar | 0 (o rig só lê o que a thread entrega); ao voltar, rajada de 1296 a 1926 quadros (27 a 40 ms) | `vivo_evolucao` |
 | Rodadas A (N=36, C+T, fl > 1 ms e nível < 40 ms) | nível = 12,4 ms + 0,25 x fl(relativo ao laço); r = 0,85 | regressão |
-| Trava PCM (T, N=20 rodadas, 0 a 600 ms e rodada inteira) | espera máx 0,33 a 1,09 µs, p99 <= 0,30 µs; posse máx 0,20 a 0,39 µs, p99 <= 0,30 µs, nos 3 lados | `vivo_trava_pcm` |
+| Trava PCM (T, 20 rodadas x 2 janelas x 3 lados, rodada inteira) | espera máx 0,44 a 1,80 µs (a maior é a leitura de ocupação, lado 2), p99 <= 0,15 µs; posse máx 0,19 a 0,59 µs, p99 <= 0,30 µs | `vivo_trava_pcm` |
 | Medida da trava mudou o controle? | não (C: 9,0-60,9 ms; T: 9,4-60,4 ms; medianas 16,2 e 16,8) | |
 | E: espera do rig | 7, 10, 17, 20 ms (19 rodadas) e 120 ms (E15, atraso de 82 ms da thread); passos de ~3 a 10 ms | `partida=espera` |
 | E: instante do 1º `fill_late` relativo ao início do laço do rig | -0,9 a -9,7 ms (E15 -38,5 ms): o rig começa 0,9 a 9,7 ms DEPOIS do marco (sobra de granularidade de `ulib::sleep(1)`; E15: 38 ms) | marco 4 |
@@ -396,9 +396,9 @@ Classificação usada (dos marcos, não do nível): **C** = o 1º `fill_late` ve
 - Teste que decide: registrar no kernel quantos eventos de captura a 1ª volta fixada processa (`n` de on_cap) em B; esperado ~240.
 - Origem do atraso da thread em B (hipótese separada, H-ATRASO-KPIN, ABERTA): `kpin_audio(true)` levou 51,7 a 53,3 ms em 4 de 5 rodadas B (valor quase constante); em A é ~uniforme entre 0 e 10 ms (compatível com esperar o próximo tick do núcleo 3). Nenhum dado desta rodada diz o que acontece nos 52 ms; falta marcar DENTRO de `kpin_audio` (quando entra na fila do núcleo 3 e quando o núcleo 3 a escolhe).
 
-**H-INOUT (assimetria dentro do núcleo 3): REFUTADA como causa de B e C, com ressalva.** IN e OUT são servidos na MESMA volta (conclusão OUT - IN válida +50 a +280 µs em A); o OUT só começa (1º `fill_late`) 0,59 a 1,90 ms depois da 1ª captura válida, tempo que cresce com o acúmulo de eventos de captura (1,9 ms com ~240) porque a volta processa os eventos ANTES de `feed()`. A "submissão OUT" a +24..+53 ms não mede o início do OUT: o áudio é escrito sobre pacotes que o modo normal já deixou no anel (464 pacotes), e só há campainha nova quando `done` os consome. Ressalva: a assimetria de 0,6 a 1,9 ms é determinística e não aparece no nível.
+**H-INOUT (assimetria dentro do núcleo 3): REFUTADA como causa de B e C, com ressalva.** IN e OUT são servidos na MESMA volta (conclusão OUT - IN válida +5 a +228 µs nas rodadas sem corrida); o OUT só começa (1º `fill_late`) 0,59 a 1,90 ms depois da 1ª captura válida, tempo que cresce com o acúmulo de eventos de captura (1,9 ms com ~240) porque a volta processa os eventos ANTES de `feed()`. A "submissão OUT" a +24..+53 ms não mede o início do OUT: o áudio é escrito sobre pacotes que o modo normal já deixou no anel (464 pacotes), e só há campainha nova quando `done` os consome. Ressalva: a assimetria de 0,6 a 1,9 ms é determinística e não aparece no nível.
 
-**H-QUEUE (fila PCM com trava): REFUTADA como contribuinte de B/C e do nível:** espera máx 1,09 µs, posse máx 0,39 µs (N = 160 mil escritas, 160 mil leituras, 40 milhões de leituras de ocupação por rodada); a medida não alterou o controle. A fila PCM sem espera (opção completa da §12.5) não tem hoje o que justificar.
+**H-QUEUE (fila PCM com trava): REFUTADA como contribuinte de B/C e do nível:** espera máx 1,80 µs, posse máx 0,59 µs (N = 160 mil escritas, 160 mil leituras, 40 milhões de leituras de ocupação por rodada); a medida não alterou o controle. A fila PCM sem espera (opção completa da §12.5) não tem hoje o que justificar.
 
 **H-MODO / GAP_SKIP:** o GAP_SKIP engole uma volta; em A ela é sono + migração (10 a 20 ms), em C engole a volta NORMAL (10,0 ms) e deixa contar a migração real (14,7 a 18,2 ms): ele não esconde o gap de C, ele o expõe. Não alterar (é o que torna o `vivo_sem_gaps_5ms` um detector da corrida).
 
@@ -434,7 +434,7 @@ Estados do kernel (um `AtomicU32` de estado + um de "época" que `set_latency` i
 
 ### 13.5 O nível de 1,125 ms é o mínimo estável?
 
-Dado: 1,124 a 1,125 ms em 20/20 a ~100 ms; durante a rodada de 20 s o anel fica em 1,000 a 1,250 ms (mínimo 1,000, máximo 5,000 ms em 1 rodada de 20, que é a janela de partida), PCM 0 a 125 µs. A guarda configurada é 1,000 ms (`vivo_config`: adiantamento 1.000 ms tardio, 8 pacotes) e o anel mede `cur.slot - done` + fração do pacote: **1,125 ms = guarda 1,000 ms + 1 pacote de 125 µs, ou seja, é a guarda configurada, não um mínimo físico medido.** Não houve variação da guarda nesta campanha; portanto "mínimo estável" NÃO está medido. Hipótese H-GUARDA: o nível estável = guarda + 1 pacote para qualquer guarda; sustenta: 1,125 = 8 x 125 + 125; refutaria: nível != guarda + 125 µs com guarda 0,5 ms ou 0. Teste que decide: braço E repetido com a guarda variando (1000, 500, 250, 0 µs; "tardio guarda 0" já existe em `set_latency` com `LATE_FLAG` e lead 0), contando perdas, `late_done` e `LATE_JUMPS` por guarda; só é "mínimo estável" o menor valor com 0 perdas e 0 `late_done` em rodadas longas (4 x 1000 s), não em 20 s.
+Dado: 1,124 a 1,125 ms em 20/20 a ~100 ms; durante a rodada de 20 s o anel médio fica em ~1,17 ms (mínimo 1,000); o MÁXIMO da rodada inteira é 5,000 ms em 19 de 20 rodadas E (1,250 ms só em E15, a de partida mais antiga) e o instante não foi registrado; PCM 0 a 125 µs. Nas outras 19, o anel médio a 10 ms é 2,8 a 3,0 ms e só cai a 1,125 ms em ~40 a 50 ms (em E15 já está em 1,124 ms aos 10 ms). A guarda configurada é 1,000 ms (`vivo_config`: adiantamento 1.000 ms tardio, 8 pacotes) e o anel mede `cur.slot - done` + fração do pacote: **1,125 ms = guarda 1,000 ms + 1 pacote de 125 µs, ou seja, é a guarda configurada, não um mínimo físico medido.** Não houve variação da guarda nesta campanha; portanto "mínimo estável" NÃO está medido. Hipótese H-GUARDA: o nível estável = guarda + 1 pacote para qualquer guarda; sustenta: 1,125 = 8 x 125 + 125; refutaria: nível != guarda + 125 µs com guarda 0,5 ms ou 0. Teste que decide: braço E repetido com a guarda variando (1000, 500, 250, 0 µs; "tardio guarda 0" já existe em `set_latency` com `LATE_FLAG` e lead 0), contando perdas, `late_done` e `LATE_JUMPS` por guarda; só é "mínimo estável" o menor valor com 0 perdas e 0 `late_done` em rodadas longas (4 x 1000 s), não em 20 s.
 
 ### 13.6 Critérios para o próximo experimento (se autorizado; hoje só proposta)
 
@@ -445,3 +445,8 @@ Dado: 1,124 a 1,125 ms em 20/20 a ~100 ms; durante a rodada de 20 s o anel fica 
 | H-ATRASO-KPIN | marcas dentro de `kpin_audio` (enfileirou, núcleo 3 escolheu) | onde ficam os ~52 ms |
 | Handshake | implementar §13.4 (kernel + rig) e repetir 3 braços x 40 rodadas: controle / E / handshake | C: 0 de 40 com margem (P(0/40 | 10%) = 1,5%); nível 1,125 ms em 40/40; sem aumentar gap |
 | H-GUARDA | E (ou handshake) com guarda 1000/500/250/0 | nível = guarda + 125 µs; perdas por guarda |
+
+**H-TRANSIENTE (E, anel de ~3 ms que cai a 1,125 ms em ~40 a 50 ms): o anel (`cur.slot - done`) fica inflado porque `done` está atrasado enquanto os pacotes pré-empurrados pelo modo normal (IOC a cada 2 a 32 pacotes) são consumidos; acaba quando a conclusão passa a vir de pacotes tardios (IOC a cada 1).**
+- Sustenta: o fim do transitório (40 a 50 ms) coincide com a 1ª campainha com pacotes novos (marco 5 = 1º `fill_late` + 32 a 45 ms); em E15 (1º `fill_late` 38 ms antes do laço) o transitório já passou aos 10 ms; `done` atrasado até 32 pacotes (4 ms) bate com os ~1,7 a 1,9 ms de excesso (2,8 a 3,0 menos 1,125) mais a granularidade da janela.
+- Refutaria: transitório que não acompanha o marco 5, ou anel inflado em E15.
+- Consequência: nos primeiros ~40 ms o `anel` SUPERESTIMA o adiantamento real (o nível real pode já ser 1,125 ms); só o `vivo_partida` de ~100 ms é confiável. Sem efeito no critério de nível.
