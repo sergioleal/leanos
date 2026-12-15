@@ -348,3 +348,100 @@ Critério sobre a trava (decide a opção da §12.5): se a espera máxima e o P9
 **Recomendação (hipótese de trabalho, a confirmar com o resultado do bloqueio11): a opção MÍNIMA primeiro.** Razões: (i) os regimes A/B/C são fenômeno da PARTIDA (nível constante na rodada, definido nos primeiros ~100 ms), e a partida se resolve antes do laço, sem tocar o RT; (ii) a opção completa mexe no caminho crítico para tratar um acoplamento cuja contribuição ainda não foi medida; (iii) é a de menor alteração e menor risco, coerente com «sem sincronização complexa se uma máquina de estados simples bastar». A completa só é recomendada se `vivo_trava_pcm` mostrar espera/posse relevante coincidindo com B/C, ou se a mínima não zerar a imprevisibilidade.
 
 Proibições mantidas: sem espera fixa (só eventos; 500 ms apenas detecta falha), sem aumento de buffer ou guarda, sem acúmulo preventivo, sem descarte silencioso, sem reinício repetido, sem bloqueio no RT, e o critério «determinismo no menor patamar».
+
+
+## 13. Análise do bloqueio11 (#0294, `out\testes\20261215-165410\bloq_gh8`, 60 rodadas, N=20 por braço, 48 kHz, bloco 6, adiantamento tardio 1,000 ms, usb0 porta 2): DADOS primeiro, hipóteses depois
+
+### 13.1 Dados (nível = anel + fila PCM a ~100 ms; marcos relativos ao 1º instante do laço, mesmo cntpct)
+
+| Braço | N | Nível a ~100 ms | Regimes (A/B/C) | PARCIAL | Maior gap da thread de audio |
+|---|---|---|---|---|---|
+| C (controle) | 20 | 9,0 a 60,9 ms (mediana 16,2) | 17 / 2 / 1 | 1 | 14,7 ms na rodada C |
+| E (`partida=espera`) | 20 | 1,124 a 1,125 ms em 20/20 (anel 1,125 + PCM 0) | 20 / 0 / 0 | 0 | 71 µs |
+| T (controle + `trava=mede`) | 20 | 9,4 a 60,4 ms (mediana 16,8) | 14 / 3 / 3 | 3 | 18,2 ms na rodada C |
+
+Classificação usada (dos marcos, não do nível): **C** = o 1º `fill_late` veio ANTES de a thread ver `low` (fl menos set_latency = 147 a 259 µs nas 4 rodadas C/T: C11, T1, T6, T20; nas outras 56 rodadas é >= 2,7 ms); **B** = a thread só rodou fixada >= 41 ms depois de `set_latency` (C12, T10, T12, T13, E15; C6 32 ms é A longa); **A** = o resto.
+
+| Dado | Valor | Onde |
+|---|---|---|
+| Atraso `set_latency` -> thread viu `low` | 0,1 a 9,7 ms (A); 28 a 36 ms (B) | marcos 0 e 1 |
+| Atraso `low` -> `kpin_audio` retornou | 0,2 a 9,7 ms, distribuição ~uniforme (A); **51,7 / 52,3 / 53,2 / 53,3 ms em 4 das 5 rodadas B** (C12, T10, T12, E15); T13 2,7 ms | marcos 1 e 2 |
+| Atraso `kpin` -> 1º `fill_late` | 0,59 a 1,90 ms, cresce com `kpin - low` (0,6 ms com 0,8 ms de espera; 1,9 ms com 52 ms) | marcos 2 e 4 |
+| 1ª campainha com pacotes novos (marco 5) menos 1º `fill_late` | 32 a 45 ms em 55/60; 0 nas B longas | marcos 4 e 5 |
+| OUT submissão menos IN válida (H-INOUT) | +24 a +53 ms | `vivo_assimetria` |
+| OUT conclusão menos IN válida | +50 a +280 µs (A); IN e OUT concluem na mesma volta | idem |
+| Rodadas C (4): 1º consumo da fila PCM com quadros (marco 6) | +50,8 a +53,3 ms (nas demais = fl) | marco 6 |
+| Rodadas C (4): anel(t) nas janelas de 10 ms | 41,9 / 34,3 / 24,7 / 13,6 / 4,6 ms em 20/30/40/50/60 ms, depois 4,0 ms; PCM sobe 20,9 -> 56,9 ms | `vivo_evolucao` C11 |
+| Rodadas C (4): intervalo engolido pelo GAP_SKIP | 10,03 a 10,13 ms (1 volta normal); o gap CONTADO de 14,7 / 16,6 / 18,2 ms é o 2º (racing -> 1ª fixada) | `vivo_assimetria`, `vivo_gap_audio` |
+| Rodadas B: quadros lidos pelo rig até a thread voltar | 0 (o rig só lê o que a thread entrega); ao voltar, rajada de 1296 a 1926 quadros (27 a 40 ms) | `vivo_evolucao` |
+| Rodadas A (N=36, C+T, fl > 1 ms e nível < 40 ms) | nível = 12,4 ms + 0,25 x fl(relativo ao laço); r = 0,85 | regressão |
+| Trava PCM (T, N=20 rodadas, 0 a 600 ms e rodada inteira) | espera máx 0,33 a 1,09 µs, p99 <= 0,30 µs; posse máx 0,20 a 0,39 µs, p99 <= 0,30 µs, nos 3 lados | `vivo_trava_pcm` |
+| Medida da trava mudou o controle? | não (C: 9,0-60,9 ms; T: 9,4-60,4 ms; medianas 16,2 e 16,8) | |
+| E: espera do rig | 7, 10, 17, 20 ms (19 rodadas) e 120 ms (E15, atraso de 82 ms da thread); passos de ~3 a 10 ms | `partida=espera` |
+| E: instante do 1º `fill_late` relativo ao início do laço do rig | -0,9 a -9,7 ms (E15 -38,5 ms): o rig começa 0,9 a 9,7 ms DEPOIS do marco (sobra de granularidade de `ulib::sleep(1)`; E15: 38 ms) | marco 4 |
+| E: gap max, perdas, G2, núcleo do laço | 43 a 71 µs; 0; 0; núcleo 2 em tudo | |
+
+### 13.2 Hipóteses (nenhuma "confirmada"; cada uma com o que a sustenta, o que refutaria e o teste que decide)
+
+**H-CORRIDA (regime C, ~50 ms): uma volta da thread NÃO fixada roda `fill_late` com `late()` já verdadeiro e `lead_max` ainda do modo normal (464 pacotes = 58 ms), e posiciona o cursor do `fill_late` 58 ms à frente de `done`.**
+- Mecanismo no código: `service()` lê `lead_max = lead_packets()` no INÍCIO da volta; `feed()` lê `late()` depois. Se `set_latency` cai entre as duas leituras, `safe = done + 464`. O cursor (`cur_slot`) fica ~58 ms à frente; as voltas seguintes só o reposicionam se `slot < safe` (o cursor à frente não é corrigido). O áudio só é escrito quando `done` avança o bastante para o cursor entrar em `pushed` (`pushed - done` cai abaixo de LATE_DEPTH=32: (464-32) x 125 µs = 54,0 ms depois).
+- Sustenta (dados): (1) as 4 rodadas C são exatamente as 4 com 1º `fill_late` 147 a 259 µs depois de `set_latency` e ANTES de a thread ver `low`; (2) marco 6 em +50,8 a +53,3 ms ≈ 54,0 ms - 0,3 ms; (3) anel(t) cai 1 ms por ms a partir de ~58 ms (41,9 / 34,3 / 24,7 / 13,6 ms nas janelas de 15/25/35/45 ms: esperado 43/33/23/13); (4) nível final 56,5 a 60,9 ms = 58 ms + ~(0 a 3) ms; (5) o gap contado de 14,7 a 18,2 ms é do 2º intervalo (o GAP_SKIP já engoliu o 1º), por isso `vivo_sem_gaps_5ms` falha SÓ nessas rodadas.
+- Refutaria: uma rodada C com `fill_late` DEPOIS de `low`, ou marco 6 em ~(fl + 5 ms); ou anel(t) plano em vez de cair 1 ms/ms.
+- Teste que decide (sem mudar o comportamento): registrar `lead_max` e o núcleo no 1º `fill_late` (hoje não são gravados) e comparar com `lead_packets()` na hora; em 4 de 4 rodadas C esperado lead_max = 464 e núcleo != 3.
+- Taxa: 4/40 (10%; IC95% de Wilson ~4 a 23%) nos braços sem espera; 0/20 em E. P(0/20 | p = 10%) = 12%: **E 0/20 NÃO é evidência de que a espera elimina o regime C.**
+
+**H-RAJADA (regime B): enquanto a thread de audio não roda fixada o rig não recebe entrada; a captura só guarda ~30 ms no anel do controlador (CAP_FILL = 240 pacotes); ao voltar, a thread entrega uma rajada (27 a 40 ms) que o rig processa de uma vez e deixa como atraso fixo (sem recuperação, e relativo a t0 o `vivo_atraso_por_s` não vê).**
+- Sustenta: quadros lidos 0 até a thread voltar, depois 1296 a 1926; nível B 26 a 31 ms ≈ 240 x 125 µs = 30 ms; o dreno da entrada do rig acontece ANTES do laço (em C a rajada chega depois dele).
+- Refutaria: nível B muito diferente de ~30 ms, ou rajada que não depende de `CAP_FILL`.
+- Teste que decide: registrar no kernel quantos eventos de captura a 1ª volta fixada processa (`n` de on_cap) em B; esperado ~240.
+- Origem do atraso da thread em B (hipótese separada, H-ATRASO-KPIN, ABERTA): `kpin_audio(true)` levou 51,7 a 53,3 ms em 4 de 5 rodadas B (valor quase constante); em A é ~uniforme entre 0 e 10 ms (compatível com esperar o próximo tick do núcleo 3). Nenhum dado desta rodada diz o que acontece nos 52 ms; falta marcar DENTRO de `kpin_audio` (quando entra na fila do núcleo 3 e quando o núcleo 3 a escolhe).
+
+**H-INOUT (assimetria dentro do núcleo 3): REFUTADA como causa de B e C, com ressalva.** IN e OUT são servidos na MESMA volta (conclusão OUT - IN válida +50 a +280 µs em A); o OUT só começa (1º `fill_late`) 0,59 a 1,90 ms depois da 1ª captura válida, tempo que cresce com o acúmulo de eventos de captura (1,9 ms com ~240) porque a volta processa os eventos ANTES de `feed()`. A "submissão OUT" a +24..+53 ms não mede o início do OUT: o áudio é escrito sobre pacotes que o modo normal já deixou no anel (464 pacotes), e só há campainha nova quando `done` os consome. Ressalva: a assimetria de 0,6 a 1,9 ms é determinística e não aparece no nível.
+
+**H-QUEUE (fila PCM com trava): REFUTADA como contribuinte de B/C e do nível:** espera máx 1,09 µs, posse máx 0,39 µs (N = 160 mil escritas, 160 mil leituras, 40 milhões de leituras de ocupação por rodada); a medida não alterou o controle. A fila PCM sem espera (opção completa da §12.5) não tem hoje o que justificar.
+
+**H-MODO / GAP_SKIP:** o GAP_SKIP engole uma volta; em A ela é sono + migração (10 a 20 ms), em C engole a volta NORMAL (10,0 ms) e deixa contar a migração real (14,7 a 18,2 ms): ele não esconde o gap de C, ele o expõe. Não alterar (é o que torna o `vivo_sem_gaps_5ms` um detector da corrida).
+
+### 13.3 O que `partida=espera` resolve e o que não resolve
+
+| Característica | Resolve? | Por quê (dado ou hipótese) |
+|---|---|---|
+| Nível A (9 a 20 ms) | SIM em 20/20: 1,125 ms | o rig só escreve depois de o `fill_late` existir: o excedente na fila PCM não se forma (dado: PCM 0 em 20/20) |
+| Regime B (rajada de ~30 ms) | SIM em E15 (thread 82 ms atrasada): 1,125 ms | a espera vem ANTES do dreno da entrada; a rajada é descartada pelo dreno (H-RAJADA) |
+| Regime C (corrida do `lead_max`) | NÃO garantido | o marco 4 também é produzido pela volta da corrida (147 a 259 µs depois de `set_latency`); o rig sairia da espera com a thread ainda não fixada e o cursor 58 ms à frente. 0/20 em E é compatível com sorte (12%) |
+| Espera sem tempo fixo | sim, mas sem garantia de limite | evento (marco 4), não atraso; o limite de 500 ms só detecta falha; a espera real vai a 120 ms |
+| Resolução da espera | grosseira | `ulib::sleep(1)` + leitura de texto: passos de 3 a 10 ms e sobra de até 38 ms (E15); atrasa o início do laço do rig mas não mexeu no nível |
+| Garante estar no núcleo 3 e fixada | NÃO | o marco 4 não diz o núcleo nem se `kpin_audio` já retornou |
+
+### 13.4 O que falta para um handshake por flag atômico (PROPOSTA; nada implementado)
+
+Estados do kernel (um `AtomicU32` de estado + um de "época" que `set_latency` incrementa; só `store(Release)` / `load(Acquire)`, sem trava, só na inicialização):
+
+| Etapa | Quem | Condição para avançar | Flag |
+|---|---|---|---|
+| INIT | rig | `rt(true)` concluído | - |
+| PREPARE | rig -> kernel | `audio_latency(arg)`: o kernel só ANOTA o pedido (época+1, modo, guarda) em UMA palavra atômica; NÃO muda LEAD/LOW/LATE por si | PEDIDO(época) |
+| APLICA | thread de audio | no TOPO da volta, lê o pedido UMA vez (snapshot: modo, guarda, época), aplica `lead_max`/`late`/`low` de uma vez; se o modo muda: `kpin_audio`, reinicia o cursor (`cur_slot` = `safe`, `active` = falso) e zera `GAP_SKIP`/contadores; só então publica | APLICADO(época) com núcleo = 3 |
+| READY | thread de audio | 1ª volta COMPLETA fixada no núcleo 3 na época certa (events + `feed` + `fill_late`) | PRONTO(época) |
+| PRIME | rig | `load(Acquire)` de PRONTO(época atual) e núcleo = 3; só então folga de silêncio, dreno da entrada, laço | - |
+| RUN | rig | laço; nada de espera | - |
+
+- A corrida C some por construção: o `set_latency` deixa de mudar o estado "no meio" de uma volta; há um instante único em que a thread troca (snapshot). Hoje são três stores (LEAD, LOW, LATE) lidos em pontos diferentes da volta (`lead_max` no início de `service`, `late()` em `feed`, `low` no topo da thread).
+- A espera do rig vira `spin` sobre um atômico no núcleo 2 (só na inicialização; o núcleo 2 é do rig; não afeta o caminho crítico): resolução de µs em vez dos 3 a 10 ms do `sleep(1)`. Sem WFE/SEV nem IPI: nenhum dado mostra atraso de descoberta que o spin não resolva (o atraso de 0 a 52 ms vem da thread de audio, não da detecção pelo rig).
+- Limite do guarda-corpo: 500 ms só DETECTA falha (a rodada falha e é registrada; não mascara, não repete).
+- Proibições mantidas: sem espera fixa, sem aumento de buffer/guarda, sem acúmulo preventivo, sem descarte silencioso (o dreno da entrada já existia), sem reinício sucessivo.
+- O que NÃO resolve: o atraso de 0 a 10 ms (tick) e de ~52 ms (B) até a thread rodar fixada. Com o handshake ele deixa de virar nível (o rig espera), mas continua sendo tempo de partida. Para reduzi-lo, outra proposta depois de H-ATRASO-KPIN.
+
+### 13.5 O nível de 1,125 ms é o mínimo estável?
+
+Dado: 1,124 a 1,125 ms em 20/20 a ~100 ms; durante a rodada de 20 s o anel fica em 1,000 a 1,250 ms (mínimo 1,000, máximo 5,000 ms em 1 rodada de 20, que é a janela de partida), PCM 0 a 125 µs. A guarda configurada é 1,000 ms (`vivo_config`: adiantamento 1.000 ms tardio, 8 pacotes) e o anel mede `cur.slot - done` + fração do pacote: **1,125 ms = guarda 1,000 ms + 1 pacote de 125 µs, ou seja, é a guarda configurada, não um mínimo físico medido.** Não houve variação da guarda nesta campanha; portanto "mínimo estável" NÃO está medido. Hipótese H-GUARDA: o nível estável = guarda + 1 pacote para qualquer guarda; sustenta: 1,125 = 8 x 125 + 125; refutaria: nível != guarda + 125 µs com guarda 0,5 ms ou 0. Teste que decide: braço E repetido com a guarda variando (1000, 500, 250, 0 µs; "tardio guarda 0" já existe em `set_latency` com `LATE_FLAG` e lead 0), contando perdas, `late_done` e `LATE_JUMPS` por guarda; só é "mínimo estável" o menor valor com 0 perdas e 0 `late_done` em rodadas longas (4 x 1000 s), não em 20 s.
+
+### 13.6 Critérios para o próximo experimento (se autorizado; hoje só proposta)
+
+| Pergunta | Instrumento mínimo (já existe + o que falta) | Decide |
+|---|---|---|
+| H-CORRIDA | marcar `lead_max` e núcleo no 1º `fill_late` (+2 campos); NÃO muda comportamento | 4/4 rodadas C com `lead_max` = 464 e núcleo != 3 |
+| H-RAJADA | contar eventos de captura da 1ª volta fixada | ~240 em B |
+| H-ATRASO-KPIN | marcas dentro de `kpin_audio` (enfileirou, núcleo 3 escolheu) | onde ficam os ~52 ms |
+| Handshake | implementar §13.4 (kernel + rig) e repetir 3 braços x 40 rodadas: controle / E / handshake | C: 0 de 40 com margem (P(0/40 | 10%) = 1,5%); nível 1,125 ms em 40/40; sem aumentar gap |
+| H-GUARDA | E (ou handshake) com guarda 1000/500/250/0 | nível = guarda + 125 µs; perdas por guarda |
