@@ -13,6 +13,7 @@ test x$E2 = x && E2=x=0
 GN=nucleo=guarda
 test x$E1 = xnucleo=livre && GN=x=0
 test x$E2 = xnucleo=livre && GN=x=0
+test x$E1 = xnucleo=fora3 && GN=x=0
 rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2 $GN
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
 tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I extra $E1 $E2 secs $6 | $(date)"

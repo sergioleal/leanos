@@ -54,7 +54,7 @@ Copy-Item (Join-Path $files 'testes\bloqueio\r.sh') (Join-Path $extra 'x_r.sh')
 
 $cp = @(); $mk = @()
 
-$grupos = @('g0','g1','g2','g3','g4','g5','g6','g7','gh1','gh2','gh2b','ga1','ga5','gb0','gb1','gb2','gb3')
+$grupos = @('g0','g1','g2','g3','g4','g5','g6','g7','gh1','gh2','gh2b','gh3','gh3b','ga1','ga5','gb0','gb1','gb2','gb3')
 
 foreach ($g in $grupos) {
 
@@ -76,7 +76,7 @@ foreach ($k in 'v0','n1','n2','n2t','n4','n4t') {
 
 }
 
-$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_gh1 ab curto limite=1500`nbloq_gh2 ab curto limite=1500`nbloq_gh2b ba curto limite=1500`nbloq_g6 ba curto limite=1200`nbloq_ga1 ab curto limite=900`nbloq_ga5 ab curto limite=900`nbloq_gb0 ab curto limite=900`nbloq_gb1 ab curto limite=900`nbloq_gb2 ba curto limite=900`nbloq_gb3 ab curto limite=900`n"
+$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_gh1 ab curto limite=1500`nbloq_gh2 ab curto limite=1500`nbloq_gh2b ba curto limite=1500`nbloq_gh3 ab curto limite=1500`nbloq_gh3b ba curto limite=1500`nbloq_g6 ba curto limite=1200`nbloq_ga1 ab curto limite=900`nbloq_ga5 ab curto limite=900`nbloq_gb0 ab curto limite=900`nbloq_gb1 ab curto limite=900`nbloq_gb2 ba curto limite=900`nbloq_gb3 ab curto limite=900`n"
 
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), $lista)
 

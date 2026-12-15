@@ -1406,12 +1406,37 @@ fn guarda_nucleo() {
     GUARDA_TENT.store(n, Ordering::Relaxed);
 }
 
+/// `nucleo=fora3` (GH3): DEPOIS de ligar `rt` e a baixa latencia, se o laco esta no nucleo 3 (onde o #0280 achou perda de entrada em 23 de 26 rodadas),
+/// repete `rt(false)`, 1 ms de sono, `rt(true)` ate sair do 3 (no maximo `GUARDA_MAX`). So chamadas de usuario; o escalonador nao muda.
+fn guarda_fora3() {
+    let mut n = 0usize;
+    loop {
+        let c = ulib::cpu();
+        if n < GUARDA_TRILHA.len() {
+            GUARDA_TRILHA[n].store(c as u8, Ordering::Relaxed);
+        }
+        n += 1;
+        if c != 3 {
+            GUARDA_OK.store(1, Ordering::Relaxed);
+            break;
+        }
+        if n >= GUARDA_MAX {
+            GUARDA_OK.store(0, Ordering::Relaxed);
+            break;
+        }
+        ulib::rt(false);
+        ulib::sleep(1);
+        ulib::rt(true);
+    }
+    GUARDA_TENT.store(n, Ordering::Relaxed);
+}
+
 impl Rig {
     /// Liga o modo de tempo real e o de baixa latencia. `ordem_lat_antes` (EXPERIMENTAL, teste de H1 do achado do #0276): chama
     /// `audio_latency` ANTES de `rt(true)`. `guarda` (0 = padrao; 1 = guarda do nucleo): repete `rt(false)`/`rt(true)` ate o laco cair no nucleo 2
     /// ANTES de ligar a baixa latencia (a thread de audio fixa no nucleo 3 e desliga o tick dele: um rig que estava no nucleo 3 ficava em `leaving`
     /// para sempre). So chamadas de usuario (`rt`, `cpu`); escalonador e afinidade nao mudam.
-    fn on_start_modo(&mut self, guarda: u8, ordem_lat_antes: bool) {
+    fn on_start_modo(&mut self, guarda: u8, ordem_lat_antes: bool, fora3: bool) {
         if ordem_lat_antes {
             ulib::audio_latency(self.lat_us);
             ulib::rt(true);
@@ -1421,6 +1446,9 @@ impl Rig {
                 guarda_nucleo();
             }
             ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
+        }
+        if fora3 {
+            guarda_fora3();
         }
         self.pos_start();
     }
@@ -1452,7 +1480,7 @@ impl App for Rig {
     }
 
     fn on_start(&mut self) {
-        self.on_start_modo(0, false);
+        self.on_start_modo(0, false, false);
     }
 
 
@@ -5091,13 +5119,14 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     // rodadas); `ordem=lat_antes`: teste de H1 (audio_latency antes de rt(true)). Sem os argumentos, o de sempre (docs/PLANO_MEDIDA_BLOQUEIO.md).
     let guarda: u8 = (extra.iter().any(|a| a == "nucleo=guarda")) as u8;
     let lat_antes = extra.iter().any(|a| a == "ordem=lat_antes");
-    rig.on_start_modo(guarda, lat_antes); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
+    let fora3 = extra.iter().any(|a| a == "nucleo=fora3"); // GH3: sai do nucleo 3 depois de ligar tudo (guarda_fora3)
+    rig.on_start_modo(guarda, lat_antes, fora3); // aqui o rig vira rt (cores 2 e 3 reservados): a carga, se pedida, nasce DEPOIS
     WD_CPU_POS.store(ulib::cpu() as usize, Ordering::Relaxed);
     {
-        let modo = if lat_antes { "ordem=lat_antes (audio_latency ANTES de rt(true))" } else if guarda == 1 { "nucleo=guarda" } else { "padrao (rt(true) e depois audio_latency, sem guarda)" };
+        let modo = if fora3 { if lat_antes { "ordem=lat_antes + nucleo=fora3" } else { "padrao + nucleo=fora3" } } else if lat_antes { "ordem=lat_antes (audio_latency ANTES de rt(true))" } else if guarda == 1 { "nucleo=guarda" } else { "padrao (rt(true) e depois audio_latency, sem guarda)" };
         let n = GUARDA_TENT.load(Ordering::Relaxed);
         let trilha: Vec<String> = (0..n.min(GUARDA_TRILHA.len())).map(|i| format!("{}", GUARDA_TRILHA[i].load(Ordering::Relaxed))).collect();
-        let fim = match GUARDA_OK.load(Ordering::Relaxed) { 1 => "caiu no nucleo 2", 0 => "ESGOTOU as tentativas (segue no nucleo atual)", _ => "guarda nao usada" };
+        let fim = match GUARDA_OK.load(Ordering::Relaxed) { 1 => if fora3 { "saiu do nucleo 3 (ou ja nao estava nele)" } else { "caiu no nucleo 2" }, 0 => "ESGOTOU as tentativas (segue no nucleo atual)", _ => "guarda nao usada" };
         res.info("vivo_guarda", &format!("{} | modo {modo}; tentativas {n} (nucleo visto a cada uma: {}); {fim}; nucleo depois de ligar tudo {}", hms(ulib::uptime_ms()), trilha.join(","), ulib::cpu()));
         if guarda == 1 && !lat_antes {
             res.check("vivo_guarda_nucleo2", GUARDA_OK.load(Ordering::Relaxed) == 1, &format!("a guarda nao conseguiu o nucleo 2 em {GUARDA_MAX} tentativas"));
@@ -5227,14 +5256,15 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let trava = extra.iter().any(|a| a == "trava=teste"); // so para testar o vigia: o laco prende depois de 3 s
     // maiores voltas do laco (sonda do degrau: quanto tempo o rig ficou sem ler a captura, e quando)
     let fq = tick_freq().max(1);
-    let mut voltas: Vec<(u64, u64)> = Vec::new(); // (us desde o inicio, duracao us)
+    let mut voltas: Vec<(u64, u64, u8)> = Vec::new(); // (us desde o inicio, duracao us, nucleo ao fim da volta)
     let tk0 = ticks();
     let mut prox_s = 0u64; // proximo segundo de laco a amostrar o nucleo
     // log das voltas dos primeiros 100 ms (GH2: a perda de entrada do b6 nasce aqui): so entram as voltas em que algo muda (nucleo, volta > 300 us,
     // acumulo, perda). (us desde o inicio, nucleo, duracao us, maior acumulo us, perdas de entrada)
-    let mut log100: Vec<(u64, u8, u64, u64, u64)> = Vec::new();
+    let mut log100: Vec<(u64, u8, u64, u64, u64, u64)> = Vec::new();
     let mut nv100 = 0u64;
     let mut ult100 = (9u8, 0u64, 0u64);
+    let mut rd_ant = RD_N.load(Ordering::Relaxed);
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
@@ -5242,18 +5272,20 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         laco_ctrl_voltas += ctrl_laco(&mut deck_laco) as u64;
         let dv = (ticks() - va) * 1_000_000 / fq;
         if dv > 700 && voltas.len() < 24 {
-            voltas.push(((va - tk0) * 1_000_000 / fq, dv));
+            voltas.push(((va - tk0) * 1_000_000 / fq, dv, ulib::cpu() as u8));
         }
         let tu = (va - tk0) * 1_000_000 / fq;
         if tu < 100_000 {
             nv100 += 1;
             let c = ulib::cpu() as u8;
             let (iq, pl) = (rig.inq_max as u64 * 1_000_000 / hz() as u64, rig.lost_in as u64);
-            if log100.len() < 48 && (c != ult100.0 || dv > 300 || iq != ult100.1 || pl != ult100.2) {
-                log100.push((tu, c, dv, iq, pl));
+            let q = RD_N.load(Ordering::Relaxed).wrapping_sub(rd_ant); // quadros lidos da captura nesta volta (normal: ~24 a 48 kHz)
+            if log100.len() < 96 && (c != ult100.0 || dv > 700 || iq != ult100.1 || pl != ult100.2 || q > 100) {
+                log100.push((tu, c, dv, iq, pl, q));
             }
             ult100 = (c, iq, pl);
         }
+        rd_ant = RD_N.load(Ordering::Relaxed);
         if trava && ulib::uptime_ms() - t0 > 3000 {
             loop {
                 core::hint::spin_loop();
@@ -5277,7 +5309,7 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
         "tela no laco: nao (a tela foi removida do rig; `tela=` e ignorado)",
         aquece_us
     );
-    let voltas_txt: Vec<String> = voltas.iter().map(|&(t, d)| format!("{} ms: {} us", t / 1000, d)).collect();
+    let voltas_txt: Vec<String> = voltas.iter().map(|&(t, d, c)| format!("{} ms: {} us [nucleo {}]", t / 1000, d, c)).collect();
     let mut pares = String::new();
     if malha {
         ulib::audio_soak_ctl(1, 0);
@@ -5378,13 +5410,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     res.info("vivo_tempos", &format!("antes do laco {} ms (carga do pacote, settle do fluxo, ligar o rig); laco {} ms", (WD_T3.load(Ordering::Relaxed) as u64).saturating_sub(WD_T0.load(Ordering::Relaxed) as u64), ulib::uptime_ms().saturating_sub(WD_T3.load(Ordering::Relaxed) as u64)));
     res.info("vivo_nucleos", &format!("laco do vivo visto nos nucleos (mascara, bit 0 = nucleo 0) {:#06b}; o core 3 e exclusivo da thread de audio", WD_CORES.load(Ordering::Relaxed)));
     {
-        let l: Vec<String> = log100.iter().map(|&(t, c, d, q, p)| format!("{t}:{c}:{d}:{q}:{p}")).collect();
+        let l: Vec<String> = log100.iter().map(|&(t, c, d, q, p, r)| format!("{t}:{c}:{d}:{q}:{p}:{r}")).collect();
         let trocas = log100.windows(2).filter(|w| w[0].1 != w[1].1).count();
         let maior = log100.iter().map(|x| x.2).max().unwrap_or(0);
         res.info(
             "vivo_log100ms",
             &format!(
-                "{} voltas nos primeiros 100 ms do laco; {} trocas de nucleo; maior volta {} us; entradas (us desde o inicio:nucleo:volta us:maior acumulo us:perdas de entrada; so as voltas em que algo muda, ate 48): {}",
+                "{} voltas nos primeiros 100 ms do laco; {} trocas de nucleo; maior volta {} us; entradas (us desde o inicio:nucleo:volta us:maior acumulo us:perdas de entrada:quadros lidos na volta; so as voltas em que algo muda [nucleo, volta > 700 us, acumulo, perda, leitura > 100 quadros], ate 96): {}",
                 nv100,
                 trocas,
                 maior,

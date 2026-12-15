@@ -31,6 +31,7 @@ test x$E2 = x && E2=x=0
 GN=nucleo=guarda
 test x$E1 = xnucleo=livre && GN=x=0
 test x$E2 = xnucleo=livre && GN=x=0
+test x$E1 = xnucleo=fora3 && GN=x=0
 rig vivo $1/$2 pacote=$3 assentar=off block=$4 secs=$6 ctrl=$5 instr=$I $E1 $E2 $GN
 test x$QU = x1 || ck rodou-$2 "grep vivo_custo_dist $1/$2/resultado.txt"
 tinfo $2-config "pacote $3 bloco $4 ctrl $5 instr $I extra $E1 $E2 secs $6 | $(date)"
@@ -308,6 +309,24 @@ for nome, rs in (('gh2', range(1, 11)), ('gh2b', range(11, 21))):
     t += TAIL.format(g=nome)
     w(f'{T}/bloq_{nome}/teste.sh', t); w(f'{T}/bloq_{nome}/apps.txt', APPS); planos[nome] = 30 * (DG + OV)
 
+# ======================= GH3: #0285 (GH2): o laco que nasce no nucleo 3 perde entrada; sair do 3 antes de medir =======================
+# 3 bracos, N = 20 cada (2 sessoes de 10 repeticoes, ordem girando): A = padrao/livre (referencia); D = ordem=lat_antes + nucleo=fora3; E = padrao + nucleo=fora3.
+# `nucleo=fora3` (rig): depois de ligar rt e a baixa latencia, se o laco esta no nucleo 3 repete rt(false)/1 ms/rt(true) ate sair (<= 40 tentativas).
+conds_3 = [('A', 'nucleo=livre', 'x=0'), ('D', 'nucleo=fora3', 'ordem=lat_antes'), ('E', 'nucleo=fora3', 'x=0')]
+for nome, rs in (('gh3', range(1, 11)), ('gh3b', range(11, 21))):
+    t = head(nome, 'GH3 (#0285): sair do nucleo 3 antes de medir; A padrao/livre, D lat_antes+fora3, E padrao+fora3; v0, 48 kHz, bloco 6; N = 10 por braco nesta sessao (20 com gh3 + gh3b); log por volta com quadros lidos', 30, DG + OV + 8)
+    t = t.replace('DS=60\n', f'DS={DG}\n')
+    t += CK
+    for r in rs:
+        k = r % 3
+        ordem = conds_3[k:] + conds_3[:k]
+        for c in ordem:
+            t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+        for c in reversed(ordem):
+            t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+    t += TAIL.format(g=nome)
+    w(f'{T}/bloq_{nome}/teste.sh', t); w(f'{T}/bloq_{nome}/apps.txt', APPS); planos[nome] = 30 * (DG + OV)
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -334,9 +353,10 @@ def linha(g, extra, tmin):
 b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', planos['g5']), ('g1', 'ab', planos['g1']), ('g2', 'ab', planos['g2'])]
 b2 = [('gh1', 'ab', planos['gh1']), ('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
 b5 = [('gh2', 'ab', planos['gh2']), ('gh2b', 'ab', planos['gh2b'])]
+b6 = [('gh3', 'ab', planos['gh3']), ('gh3b', 'ab', planos['gh3b'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'
