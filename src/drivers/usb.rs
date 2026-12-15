@@ -211,6 +211,7 @@ pub extern "C" fn poll_thread(_: usize) {
 /// (cores 2 e 3 so rodam threads "rt"), cedendo a vez a cada volta ociosa.
 pub extern "C" fn audio_thread(_: usize) {
     let mut pinned = false;
+    super::usb_audio::THREAD_T0.store(crate::arch::timer::counter().max(1), core::sync::atomic::Ordering::Relaxed);
     // medida do round trip dentro desta thread (docs/AUDIO.md §16); so age quando `audio_soak::start` a liga
     let mut soak = super::audio_soak::SoakEngine::new();
     #[cfg(feature = "rigk_fake")]
@@ -222,7 +223,19 @@ pub extern "C" fn audio_thread(_: usize) {
             // Baixa latencia: a thread e FIXADA no core 3, exclusivo dela (nada mais e escalonado la), e gira em laco ocupado SEM
             // entrar no escalonador (sem kyield: o laco antigo martelava a trava global do escalonador). docs/AUDIO.md §15.
             if low {
+                {
+                    // marco 1: a thread viu `low`; marco 9: o ultimo sono do modo normal (para medir quanto o ksleep atrasou a partida)
+                    let sono = super::usb_audio::SONO_T.load(core::sync::atomic::Ordering::Relaxed);
+                    super::usb_audio::partida_marca(9, 0);
+                    if sono != 0 {
+                        super::usb_audio::PARTIDA_T[9].store(sono, core::sync::atomic::Ordering::Relaxed);
+                    }
+                    let agora = crate::arch::timer::counter();
+                    let f = crate::arch::timer::frequency().max(1);
+                    super::usb_audio::partida_marca(1, (agora.saturating_sub(sono) as u128 * 1_000_000 / f as u128) as u32);
+                }
                 task::kpin_audio(true);
+                super::usb_audio::partida_marca(2, 0);
                 // ja no core 3 (a thread so e escalonada la): sem tick, o core nao entra mais no tratador de IRQ nem espera a trava do escalonador
                 if crate::arch::core_id() == 3 && !super::usb_audio::keep_tick() {
                     crate::arch::timer::tick_off();
@@ -235,15 +248,20 @@ pub extern "C" fn audio_thread(_: usize) {
             }
             pinned = low;
         }
+        if low {
+            super::usb_audio::partida_marca(3, 0);
+        }
         let did = super::xhci::audio_service();
         #[cfg(feature = "rigk_fake")]
         fake.tick();
         if low {
+            super::usb_audio::partida_marca(8, did as u32);
             soak.tick();
             if !did {
                 core::hint::spin_loop();
             }
         } else {
+            super::usb_audio::SONO_T.store(crate::arch::timer::counter(), core::sync::atomic::Ordering::Relaxed);
             task::ksleep(5);
         }
     }

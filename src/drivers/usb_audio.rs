@@ -753,6 +753,10 @@ pub static Q_N: AtomicU32 = AtomicU32::new(0);
 pub static P_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
 pub static P_MAX: AtomicU32 = AtomicU32::new(0);
 pub static P_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Fila de ENTRADA do kernel (anel da captura: quadros escritos pelo xHCI e ainda nao lidos pelo rig), mesma janela da sonda (bloqueio11).
+pub static C_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
+pub static C_MAX: AtomicU32 = AtomicU32::new(0);
+pub static C_SUM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// `anel` = us ja no anel de saida a frente do ultimo pacote concluido; `pcm` = us esperando na fila PCM (entre o rig e o anel).
 pub fn q_probe(anel: u32, pcm: u32) {
@@ -766,6 +770,10 @@ pub fn q_probe(anel: u32, pcm: u32) {
     P_MIN.fetch_min(pcm, Relaxed);
     P_MAX.fetch_max(pcm, Relaxed);
     P_SUM.fetch_add(pcm as u64, Relaxed);
+    let cap = cap_wr_pos().wrapping_sub(cap_rd_pos()).min(CAP_FRAMES as u32);
+    C_MIN.fetch_min(cap, Relaxed);
+    C_MAX.fetch_max(cap, Relaxed);
+    C_SUM.fetch_add(cap as u64, Relaxed);
     Q_N.fetch_add(1, Relaxed);
 }
 
@@ -774,10 +782,129 @@ pub fn q_text() -> String {
     let n = Q_N.swap(0, Relaxed);
     let (mn, mx, sum) = (Q_MIN.swap(u32::MAX, Relaxed), Q_MAX.swap(0, Relaxed), Q_SUM.swap(0, Relaxed));
     let (pmn, pmx, psum) = (P_MIN.swap(u32::MAX, Relaxed), P_MAX.swap(0, Relaxed), P_SUM.swap(0, Relaxed));
+    let (cmn, cmx, csum) = (C_MIN.swap(u32::MAX, Relaxed), C_MAX.swap(0, Relaxed), C_SUM.swap(0, Relaxed));
+    // depois de `n N (us)` vem o que o bloqueio11 acrescentou (o leitor do rig le so os 7 primeiros numeros): entrada do kernel e acumulados de quadros tocados/silencio
+    let (tocados, silencio) = (PLAYED.load(Relaxed), SILENT.load(Relaxed));
     if n == 0 {
-        return String::from("anel min 0 media 0 max 0 | fila_pcm min 0 media 0 max 0 | n 0");
+        return format!("anel min 0 media 0 max 0 | fila_pcm min 0 media 0 max 0 | n 0 (us) | entrada_k min 0 media 0 max 0 (quadros) | tocados {tocados} silencio {silencio} (quadros acumulados)");
     }
-    format!("anel min {mn} media {} max {mx} | fila_pcm min {pmn} media {} max {pmx} | n {n} (us)", sum / n as u64, psum / n as u64)
+    format!("anel min {mn} media {} max {mx} | fila_pcm min {pmn} media {} max {pmx} | n {n} (us) | entrada_k min {cmn} media {} max {cmx} (quadros) | tocados {tocados} silencio {silencio} (quadros acumulados)", sum / n as u64, psum / n as u64, csum / n as u64)
+}
+
+// Marcos da PARTIDA da baixa latencia (P0 do determinismo, docs/PLANO_DETERMINISMO_PROXIMO_CICLO.md, bloqueio11). Cada marco guarda UMA vez (o 1o instante em que
+// acontece) o contador `cntpct` (o MESMO relogio que o rig le com `ticks()`), o nucleo e um valor. So `store` atomico: sem trava, sem espera, sem alocacao no caminho
+// critico (a leitura e o texto ficam no syscall `audio_soak_text` op 26, fora dele). `set_latency` zera tudo: os marcos valem para a rodada que comeca ali.
+//  0 set_latency chamado (nucleo = o de quem chamou)      1 a thread de audio viu `low` (v = us desde o ultimo sono do modo normal)
+//  2 kpin_audio(true) retornou                            3 1a volta do laco ja fixada (antes de audio_service)
+//  4 1o fill_late (v = quadros na fila PCM)               5 1a campainha com pacotes novos (v = pacotes no anel)
+//  6 1o pcm_take que levou quadros (v = quadros)          7 1a volta do fill_late com fila PCM > 0 (v = quadros)
+//  8 1a volta de audio_service concluida (v = 1 se fez algo) 9 o ultimo ksleep do modo normal da thread de audio (instante)
+//  10 1o pacote de captura valido depois de set_latency (v = quadros)   11 1a conclusao de transferencia de SAIDA depois de set_latency (v = pacotes concluidos; NAO e reproducao pelo DAC)
+pub const PARTIDA_N: usize = 12;
+pub static PARTIDA_T: [core::sync::atomic::AtomicU64; PARTIDA_N] = [const { core::sync::atomic::AtomicU64::new(0) }; PARTIDA_N];
+pub static PARTIDA_V: [AtomicU32; PARTIDA_N] = [const { AtomicU32::new(0) }; PARTIDA_N];
+pub static PARTIDA_C: [AtomicU32; PARTIDA_N] = [const { AtomicU32::new(9) }; PARTIDA_N];
+/// Instante do ultimo `ksleep` do modo normal da thread de audio (so escreve no modo normal; nao toca o laco de baixa latencia).
+/// Voltas da thread de audio em que `audio_service` nao rodou porque `AUDIO_HOLD` estava ligado (motivo de a thread nao progredir); zera em `set_latency`.
+pub static HOLD_VOLTAS: AtomicU32 = AtomicU32::new(0);
+/// Instante (cntpct) em que a thread de audio entrou pela 1a vez no laco (nao zera em `set_latency`: e o do boot).
+pub static THREAD_T0: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static SONO_T: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+#[inline]
+pub fn partida_marca(i: usize, v: u32) {
+    if PARTIDA_T[i].load(Relaxed) == 0 {
+        PARTIDA_V[i].store(v, Relaxed);
+        PARTIDA_C[i].store(crate::arch::core_id() as u32, Relaxed);
+        PARTIDA_T[i].store(crate::arch::timer::counter().max(1), Relaxed);
+    }
+}
+
+/// O intervalo que o `GAP_SKIP` engole (a 1a volta de `feed` depois de `set_latency`): fica registrado para ver se ele esconde o gap do regime C (us; 0 = nenhum).
+pub static GAP_PULADO_US: AtomicU32 = AtomicU32::new(0);
+
+// Medida da TRAVA da fila PCM (SpinLock<Pcm>), ligada so por `audio_soak_ctl(27, 1)` (rig `trava=mede`): espera para obter a trava e tempo de posse, em ticks do contador
+// (1 tick = 1/cntfrq s), por lado: 0 = rig escrevendo (nucleo 2), 1 = thread USB levando quadros (`pcm_take`, nucleo 3), 2 = thread USB lendo `pcm_frames` (nucleo 3).
+// Histograma em potencias de 2 (bucket b = [2^(b-1), 2^b) ticks) e maximo; sem alocacao, so `fetch_add`/`fetch_max`. Desligada: um `load` por chamada.
+pub static TRAVA_ON: AtomicU32 = AtomicU32::new(0);
+static TRAVA_H: [[AtomicU32; 16]; 6] = [const { [const { AtomicU32::new(0) }; 16] }; 6]; // indice lado*2 + (0 espera, 1 posse)
+static TRAVA_MAX: [AtomicU32; 6] = [const { AtomicU32::new(0) }; 6];
+pub fn trava_liga(on: bool) {
+    for i in 0..6 {
+        TRAVA_MAX[i].store(0, Relaxed);
+        for b in TRAVA_H[i].iter() {
+            b.store(0, Relaxed);
+        }
+    }
+    TRAVA_ON.store(on as u32, Relaxed);
+}
+fn trava_reg(i: usize, t: u64) {
+    let b = (64 - t.leading_zeros() as usize).min(15);
+    TRAVA_H[i][b].fetch_add(1, Relaxed);
+    TRAVA_MAX[i].fetch_max(t.min(u32::MAX as u64) as u32, Relaxed);
+}
+/// `PCM.lock` com a medida opcional da espera e da posse.
+fn pcm_lock<R>(lado: usize, f: impl FnOnce(&mut Pcm) -> R) -> R {
+    if TRAVA_ON.load(Relaxed) == 0 {
+        return PCM.lock(f);
+    }
+    let t0 = crate::arch::timer::counter();
+    let (mut t1, mut t2) = (0u64, 0u64);
+    let r = PCM.lock(|p| {
+        t1 = crate::arch::timer::counter();
+        let r = f(p);
+        t2 = crate::arch::timer::counter();
+        r
+    });
+    trava_reg(lado * 2, t1.wrapping_sub(t0));
+    trava_reg(lado * 2 + 1, t2.wrapping_sub(t1));
+    r
+}
+fn trava_texto() -> String {
+    let fq = crate::arch::timer::frequency().max(1);
+    let ns = |t: u64| t * 1_000_000_000 / fq;
+    let mut s = String::new();
+    for lado in 0..3 {
+        let mut part = format!(" trava_lado{lado}:");
+        for (k, nome) in ["espera", "posse"].iter().enumerate() {
+            let h = &TRAVA_H[lado * 2 + k];
+            let n: u64 = h.iter().map(|x| x.load(Relaxed) as u64).sum();
+            let mut acc = 0u64;
+            let mut p99 = 0u64;
+            for (b, x) in h.iter().enumerate() {
+                acc += x.load(Relaxed) as u64;
+                if n > 0 && acc * 100 >= n * 99 {
+                    p99 = if b == 0 { 0 } else { 1u64 << b };
+                    break;
+                }
+            }
+            part.push_str(&format!(" {nome} n={n} max={}ns p99<={}ns", ns(TRAVA_MAX[lado * 2 + k].load(Relaxed) as u64), ns(p99)));
+        }
+        s.push_str(&part);
+    }
+    s
+}
+
+pub fn partida_zera() {
+    GAP_PULADO_US.store(0, Relaxed);
+    HOLD_VOLTAS.store(0, Relaxed);
+    for i in 0..PARTIDA_N {
+        PARTIDA_T[i].store(0, Relaxed);
+        PARTIDA_V[i].store(0, Relaxed);
+        PARTIDA_C[i].store(9, Relaxed);
+    }
+}
+
+/// Texto `chave=valor` dos marcos (nao zera): `pN=cntpct,nucleo,valor` (cntpct 0 = o marco nao aconteceu) e `freq`.
+pub fn partida_text() -> String {
+    let mut s = format!("freq={} thread_t0={} hold_voltas={} gap_pulado_us={}", crate::arch::timer::frequency(), THREAD_T0.load(Relaxed), HOLD_VOLTAS.load(Relaxed), GAP_PULADO_US.load(Relaxed));
+    for i in 0..PARTIDA_N {
+        s.push_str(&format!(" p{i}={},{},{}", PARTIDA_T[i].load(Relaxed), PARTIDA_C[i].load(Relaxed), PARTIDA_V[i].load(Relaxed)));
+    }
+    if TRAVA_ON.load(Relaxed) != 0 {
+        s.push_str(&trava_texto());
+    }
+    s
 }
 
 pub fn lead_packets() -> u32 {
@@ -801,6 +928,8 @@ pub fn lead_packets_for(lead_us: u32, late: bool) -> u32 {
 /// de baixa latencia.
 pub fn set_latency(arg: u32) {
     let lead_us = arg & !(LATE_FLAG | KEEP_TICK_FLAG);
+    partida_zera();
+    partida_marca(0, arg);
     KEEP_TICK.store((arg & KEEP_TICK_FLAG != 0) as u32, Relaxed);
     // as estatisticas de intervalo da thread de audio valem para a rodada que comeca agora (o `audio info` as mostra)
     MAX_GAP_US.store(0, Relaxed);
@@ -959,7 +1088,7 @@ pub fn pcm_write(src: &[i32]) -> usize {
         PCM_IN_TOT.fetch_add((n / 2) as u64, Relaxed);
         return n / 2;
     }
-    PCM.lock(|p| {
+    pcm_lock(0, |p| {
         let cap = PCM_FRAMES * 2;
         if p.buf.is_empty() {
             p.buf = alloc::vec![0; cap];
@@ -1051,7 +1180,7 @@ pub fn pcm_take(dst: &mut [i32]) {
         PCM_SIL_TOT.fetch_add(((dst.len() - n) / 2) as u64, Relaxed);
         return;
     }
-    PCM.lock(|p| {
+    pcm_lock(1, |p| {
         let cap = PCM_FRAMES * 2;
         let n = dst.len().min(p.fill);
         for d in dst[..n].iter_mut() {
@@ -1061,6 +1190,9 @@ pub fn pcm_take(dst: &mut [i32]) {
         p.fill -= n;
         for d in dst[n..].iter_mut() {
             *d = 0;
+        }
+        if n > 0 {
+            partida_marca(6, (n / 2) as u32); // so um load quando o marco ja foi tomado
         }
         PLAYED.fetch_add((n / 2) as u32, Relaxed);
         SILENT.fetch_add(((dst.len() - n) / 2) as u32, Relaxed);
@@ -1075,7 +1207,7 @@ pub fn pcm_frames() -> usize {
     if EXP_SPSC.load(Relaxed) != 0 {
         return EXP_Q.fill() / 2;
     }
-    PCM.lock(|p| p.fill / 2)
+    pcm_lock(2, |p| p.fill / 2)
 }
 
 /// Quadros que ainda cabem na fila.

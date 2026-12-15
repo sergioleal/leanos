@@ -122,3 +122,229 @@ Prova em QEMU (encanamento, branch G1): `qemu-bloqueio-test` OK (`bloq_gh7` 1/1,
 | P4 | **Baseline 2 pós-determinismo** | Comparar com a histórica nas mesmas condições; reavaliar taxas, multitaxa, S1/S2, guarda, capacidade por núcleo e multicore. | P0 a P3. |
 | P5 | **Inscenity Extreme Benchmark (FUTURO, NÃO EXECUTAR)** | Metas aspiracionais de round-trip: 1 NAM+IR < 1 ms; 4+4 em série < 1,5 ms; 8+8 < 2 ms; 16+16 < 2,5 ms; 32+32 < 3 ms. Sem confundir capacidade agregada com serial; sem paralelismo artificial. | Só depois de P4; não iniciar. |
 | P6 | **Recalibração do AutoCfg na Baseline 2** | Sem compensar imprevisibilidade evitável com conservadorismo. | P4. |
+
+## 6. Resultado do bloqueio10 (#0293) e o bloqueio11 (P0 continua; 2026-12-15)
+
+Dados abaixo = os que a gestora colheu em `out\testes\20261215-142504\bloq_gh7` (N = 40 rodadas de 20 s, 20 L + 20 G, G1+G2, kernel G1; 37 OK, 3 PARCIAL). Interpretações = hipóteses.
+
+### 6.1 O que o #0293 respondeu (dado)
+
+| Pergunta do §1.3 | Resposta medida (N = 40) |
+|---|---|
+| O atraso inicial é real ou artefato do baseline? | **Real**: adiantamento absoluto (anel + fila PCM) em 100 ms = 9,5 a 63,3 ms, constante na rodada (= nível relativo + ~4 ms de anel). H-I1 sustentada, H-I2 refutada. |
+| Três regimes | **A** 29/40: anel já cheio aos 20 ms, total 9,5 a 20,5 ms, estável desde ~70 ms. **B** 8/40 (L-r10, 12, 14, 18, 20; G-r11, 13, 17): a thread de áudio não dá nenhuma volta nas janelas 10 a 80 ms (n = 0, anel 0) e só começa por volta de 85 a 90 ms, com a fila PCM já em ~27 ms; nível 27 a 31 ms (4 rodadas em exatamente 31 000 us). **C** 3/40 (G-r2, 7, 8): nível 56 a 63 ms, anel já com 38 a 44 ms aos 20 ms e UM gap da thread de áudio de 13,0 / 18,6 / 13,0 ms nos primeiros 100 ms; as 3 falham `vivo_sem_gaps_5ms`. |
+| Núcleo antes do `rt(true)` explica? | **Não**: com núcleo 2 antes (12 rodadas dos 2 braços) o nível vai de 11,7 a 61,7 ms; no braço L, medianas 13,9 / 16,0 / 14,9 ms (n = 7 / 6 / 7, sem ordem). A correlação do #0290 não se repetiu. |
+| Instante do `rt(true)` ordena o nível? | Não (−0,6 a −44,6 ms antes do laço, sem ordem). |
+| Resolução de 10 ms bastou? | Sim; `vivo_eventos` mostra gap só nos 3 do regime C; 0 recuperações G2; 0 perdas; laço no núcleo 2 em 40/40. |
+| Resíduo ~50 ms | **Reproduzido**: regime C, 0/20 no braço L e 3/20 no G (20 rodadas não separam os braços). |
+
+**Limite do braço G (dado):** `nucleo=guarda` não controlou o núcleo antes do `rt(true)` (G: antes = 0:2, 1:7, 2:6, 3:5), só garante o laço no 2 depois. O braço G não testou a causa direta; a conclusão sobre o núcleo vem do cruzamento.
+
+**Dado novo, do `vivo_init_instantes` (L-r10, regime B):** `audio_latency` leva ~1 us (−576 → −575 us); ela só levanta bandeiras do kernel (`set_latency`). Quem executa a partida é a thread de áudio, que estava dormindo no modo normal (`ksleep(5)`) e só reage à bandeira na volta seguinte. Portanto "o instante da ativação" não é o da chamada: é o instante em que a thread de áudio acorda, se fixa (`kpin_audio`) e dá a 1ª volta tardia. Esse intervalo não estava medido.
+
+### 6.2 Hipóteses refinadas (abertas; a numeração H-S1..H-S3 é a da gestora)
+
+| H | Enunciado | Sustenta | Refutaria | Teste que decide |
+|---|---|---|---|---|
+| H-S1 | nível = (instante em que a thread de áudio começa a consumir) − (instante em que o rig começa a escrever); o regime B começa a consumir ~80 ms depois | no regime B o marco 6 (1º consumo da fila PCM) cai ≥ 60 ms depois do 1º instante do laço, e no regime A, ≤ 20 ms; no braço E (rig espera) o regime B some e o nível cai | no regime B o marco 6 cai cedo (< 20 ms) e a fila PCM já chega a 27 ms por outro caminho; ou o braço E mantém o regime B | marcos de kernel + braço E |
+| H-S1a | o atraso do regime B está no sono da thread: `ksleep(5)` acordando tarde (a thread, não fixada, só roda nos núcleos 0/1 com G1) | marco 1 (a thread viu `low`), com valor "us desde o último sono" alto (≥ 50 ms), e o marco 2 logo depois | o marco 1 cai cedo e o atraso está depois (`kpin_audio` ou a 1ª volta) | marcos 9, 1, 2, 3 |
+| H-S1b | o atraso está na migração para o núcleo 3 (`kpin_audio`) | marcos 1 → 2 com intervalo grande | marcos 1 → 2 curtos | marcos 1, 2 |
+| H-S1c | o atraso está em `audio_service` (trava `AUDIO` / `AUDIO_HOLD`) ou na 1ª volta tardia | marcos 3 → 4 (ou 3 → 8) com intervalo grande | marcos 3, 4 e 8 juntos | marcos 3, 4, 8 |
+| H-S2 | o regime C vem de uma parada de 13 a 18 ms da thread de áudio logo após o início (anel pré-cheio de 38 a 44 ms), talvez a mesma causa do gap de 10 a 13 ms dos resíduos antigos | no regime C o marco 6 cai cedo e há um intervalo ≥ 13 ms entre os marcos de início e o 1º consumo ou um gap em `vivo_eventos`; mesma duração nas rodadas antigas | regime C sem gap e com os marcos cedo | marcos + `vivo_eventos` |
+| H-S3 | a fase de partida do fluxo USB de saída (1º envio isócrono, folga, assentamento) não é determinística, independente da thread | marco 5 (1ª campainha) tarde ou variável com o marco 4 estável; anel inicial ≠ do esperado | marco 5 colado ao marco 4 em todas as rodadas | marcos 4, 5, 7 |
+
+### 6.3 Instrumentação de kernel (bloqueio11; só `store` atômico, sem trava, sem alocação, sem espera no caminho crítico)
+
+Doze marcos (0 a 11), cada um guardando UMA vez (o 1º instante) o `cntpct` (o MESMO contador que o rig lê com `ticks()`, então tudo cai na mesma linha do tempo do 1º instante do laço), o núcleo e um valor. `set_latency` zera todos: os marcos valem para a rodada que começa nela. A leitura é o `audio_soak_text` op 26, feita UMA vez pelo rig aos ~600 ms de laço (fora do caminho crítico).
+
+| # | Marco | Valor | Decide |
+|---|---|---|---|
+| 0 | `set_latency` chamado (núcleo de quem chamou) | argumento | referência |
+| 9 | último `ksleep` do modo normal da thread de áudio | instante | H-S1a (sono) |
+| 1 | a thread de áudio viu `low` | us desde o último sono | H-S1a |
+| 2 | `kpin_audio(true)` retornou | – | H-S1b |
+| 3 | 1ª volta já fixada (antes de `audio_service`) | – | H-S1c |
+| 4 | 1º `fill_late` | quadros na fila PCM | H-S1, H-S1c |
+| 5 | 1ª campainha com pacotes novos | pacotes no anel | H-S3 |
+| 6 | 1º `pcm_take` que levou quadros (1º consumo) | quadros | H-S1 |
+| 7 | 1ª volta que vê a fila PCM não vazia | us | H-S1 |
+| 8 | 1ª `audio_service` concluída | 1 se fez algo | H-S1c |
+| 10 | 1º pacote de captura válido (quadros > 0) depois de `set_latency` | quadros | IN Ready |
+| 11 | 1ª conclusão de transferência de SAÍDA depois de `set_latency` (controlador; NÃO é reprodução pelo DAC) | – | OUT Ready |
+
+Custo no caminho crítico: um `load` atômico por volta da thread de áudio (marcos 3, 4, 5, 8) e um no `pcm_take`; depois do marco tomado nada mais é escrito. Não muda buffer, guarda, limiar, afinidade, tique nem driver. No rig sai a linha `vivo_marcos_kernel` (cada marco em us relativos ao 1º instante do laço, com núcleo e valor).
+
+### 6.4 Braço que ordena a partida (intervenção para H-S1; sem folga extra)
+
+`partida=espera`: antes de QUALQUER escrita do rig (folga de silêncio, laço), o rig espera, fora do laço, o marco 4 (1º `fill_late`), até 500 ms (`vivo_marcos_kernel` registra quanto esperou e se o marco apareceu). Nada é acrescentado à fila: o que muda é só a ordem relativa entre "thread de áudio começa a consumir" e "rig começa a escrever". Efeito esperado, a verificar: se H-S1 vale, o regime B (nível 27 a 31 ms) some; se o rig esperar demais e a thread consumir uma fila vazia no início, aparecem silêncio inventado ou underrun no começo (seria dado, não ajuste). A variante inversa (o áudio só consumir depois da folga escrita) exige mexer na thread do kernel e fica para o bloqueio12, só se o resultado pedir.
+
+### 6.5 Matriz mínima
+
+| Sessão | Braços | N | Duração | Config comum |
+|---|---|---|---|---|
+| `bloq_gh8` (plano `bloqueio11`, ~35 min, limite 4 x = 8400 s) | C = controle (`nucleo=guarda recupera=1`, como o #0293) x E = `partida=espera` x T = controle + `trava=mede` (só mede a trava da fila PCM) | 20 por braço, ordem rotativa por rodada | 20 s | kernel G1 + marcos, G2 ligado, v0, 48 kHz, bloco 6, Quantum pos3 (usb0 p2), pos1 vazia |
+
+Por que N = 20 por braço: o regime B apareceu em 8/40 (20 %); se o braço E o eliminar, 0/20 contra ~4/20 esperadas no controle (probabilidade de 0/20 sob p = 0,2 ≈ 1 %). O regime C (3/40) não será decidido por 20 rodadas: serve para ver o marco do atraso, não para separar braços.
+
+### 6.6 Critérios
+
+| Resultado | Leitura (hipótese) | Decisão |
+|---|---|---|
+| Marco 1 (ou 9→1) tarde no regime B, cedo no A | atraso no sono da thread (H-S1a) | próximo: por que a thread acorda tarde (tique, núcleos 0/1, concorrência); não mexer no escalonador sem OK |
+| Marcos 1→2 grandes | migração (H-S1b) | idem, olhar `kpin_audio` |
+| Marcos 3→4/8 grandes | trava `AUDIO` ou 1ª volta (H-S1c) | idem, olhar quem segura `AUDIO` |
+| Braço E sem regime B e nível menor | H-S1 sustentada | decidir o desenho da partida determinística com o dono do kernel |
+| Braço E mantém regime B | H-S1 refutada: o nível não é só ordem rig x thread | olhar H-S3 (partida do fluxo) |
+| Regime C com intervalo ≥ 13 ms entre marcos | H-S2 | cruzar com o gap de 10 a 13 ms dos resíduos antigos |
+| Marcos variam sem relação com o regime | nível vem de outra fonte | bloqueio12 por decisão |
+
+### 6.7 Manifesto do pacote bloqueio11
+
+| Item | Valor |
+|---|---|
+| Branch | `claude/g1-isolamento` |
+| Plano | `-Plano bloqueio11` (`sdcard/planos/bloqueio11.txt`) |
+| Sessão | `sdcard/files/testes/bloq_gh8/` (teste.sh + apps.txt); `sdcard/files/testes/bloqueio/r.sh` com a linha `marcos` |
+| Kernel | G1 + marcos (`usb_audio.rs`, `xhci.rs`, `usb.rs`, `syscall.rs` op 26) + sonda estendida (op 15: entrada do kernel, tocados, silêncio inventado) + contador de voltas bloqueadas por `AUDIO_HOLD` |
+| Rig | `partida=espera`, `trava=mede`, linhas `vivo_marcos_kernel`, `vivo_sequencia`, `vivo_assimetria`, `vivo_prontidao`, `vivo_evolucao`, `vivo_trava_pcm` |
+| Duração esperada / limite | 35 min / 8 400 s (4 x) |
+| Não montado | a gestora monta e grava |
+
+## 7. Diretriz do usuário para o bloqueio11 (registrada em 2026-12-15, via gestora)
+
+> **REVISÃO DA ARQUITETURA.** Caminho = Quantum → USB IN (núcleo 3) → fila de ENTRADA → DSP/rig (núcleo 2) → fila PCM → USB OUT (núcleo 3) → ANEL USB → Quantum. Entrada: produtor 3, consumidor 2. PCM: produtor 2, consumidor 3. Anel: produtor 3, consumidor controlador USB. O 3 é produtor da entrada E consumidor da saída; o 2 é consumidor da entrada E produtor da saída: são TRÊS estágios (IN, DSP, OUT), não dois núcleos.
+>
+> **PERGUNTA CENTRAL.** Por que o 3 produz entrada que deixa o 2 processar e escrever na fila PCM, mas não consome essa fila na cadência certa durante a inicialização? Hipótese de assimetria IN × OUT na partida, investigada primeiro, sem dá-la como confirmada.
+>
+> **P0 — MAPEAR A SEQUÊNCIA** com referência temporal COMUM entre núcleos (mesmo contador): init da thread USB (3); prep USB IN (3); prep USB OUT (3); 1ª captura válida (3); 1ª escrita na fila de entrada (3); init do rig (2); rt(true) (2); 1ª leitura da fila de entrada (2); 1º processamento (2); 1ª escrita na fila PCM (2); 1ª leitura da fila PCM (3); 1ª submissão USB OUT (3); 1ª conclusão USB OUT (controlador/kernel); entrada no regime estável (ambos). Registrar também: ocupação inicial de cada fila; evolução nos 500 ms; amostras produzidas e consumidas; adiantamento efetivo; intervalos entre voltas da thread USB; MOTIVOS pelos quais uma etapa deixa de progredir. Distinguir dado real de áudio, silêncio de preenchimento inicial e transferências já submetidas; NÃO confundir conclusão de transferência USB com reprodução física pelo DAC.
+>
+> **HIPÓTESES** (sempre com sustenta/refuta): **H-INOUT** (USB IN operacional antes do OUT, rig acumula na PCM; sustenta: produção de entrada e escrita PCM antes de consumo efetivo da saída; refuta: IN e OUT operacionais desde o início com consumo regular); **H-START** (acúmulo depende da ordem e do intervalo entre ativação dos 3 estágios; sustenta: associação reproduzível entre sequência e regimes A/B/C; refuta: sequências equivalentes com ocupações bem diferentes); **H-STOP** (parada de 13–18 ms da thread USB contribui para os níveis altos; determinar se afeta IN, OUT ou ambos; EXPLICAR como o núcleo 2 continua produzindo nesse intervalo, considerando dados já acumulados na entrada); **H-PRIME** (anel USB OUT preenchido acima do mínimo antes do regime; medir SEPARADAMENTE a contribuição do anel e da fila PCM); **H-QUEUE** (por que o nível inicial não converge para a menor ocupação sustentável).
+>
+> **P1 — ESTADOS DE PRONTIDÃO.** IN Ready (captura operacional, amostras válidas, fila de entrada preparada, cadência de produção estabelecida); DSP Ready (G1 aplicado, afinidade, memória, plugins inicializados, filas acessíveis, sem init tardia); OUT Ready (transporte de saída preparado, recursos e buffers inicializados, anel em condição conhecida, capacidade efetiva de consumir a fila PCM na cadência). A 1ª volta da thread USB NÃO equivale automaticamente a OUT Ready: identifique quais condições realmente demonstram OUT Ready e instrumente IN Ready, DSP Ready e OUT Ready.
+>
+> **P2 — PARTIDA DETERMINÍSTICA** (só PROPOR a menor alteração, NÃO implementar antes de apresentar análise, hipóteses, manifesto e a proposta): máquina de estados simples INIT → PREPARE → READY → PRIME → RUN; fluxo normal só começa quando todos os estágios necessários estiverem prontos; se o USB OUT depender de dados para iniciar, mecanismo explícito de preenchimento inicial MÍNIMO sem dependência circular produtor-consumidor. PROIBIDO: esperas fixas arbitrárias, aumento de buffers, aumento de guarda, acúmulo preventivo excessivo, descarte silencioso de amostras, reinicializações sucessivas para escolher um resultado favorável. A sincronização ocorre na inicialização e não pode introduzir bloqueio no caminho crítico em regime RT.
+>
+> **P3 — VALIDAR:** comparar a inicialização atual × ordenada, preservando Quantum ES 2, 48 kHz, bloco 6, cadeia vazia, G1, G2 como recuperação excepcional, mesmos parâmetros de transporte. Medir ocupação inicial da entrada, da PCM e do anel, adiantamento absoluto, variabilidade entre inicializações, tempo até o regime estável, perdas, underruns, erros, violações de deadline, acionamentos do G2; depois, latência física absoluta por loopback.
+>
+> **CRITÉRIOS:** zero perdas/erros/underruns/migrações/violações de deadline/G2 em operação normal; ocupação inicial MÍNIMA, CONHECIDA e REPRODUZÍVEL; sem crescimento persistente das filas; sem diferenças injustificadas entre inicializações; sem bloqueio adicional na execução; menor latência sustentável. «Não basta transformar 9–63 ms imprevisível em 10 ms previsível: queremos determinismo no MENOR patamar possível.»
+>
+> **ESCOPO:** não modificar o DSP; não reabrir a afinidade (G1 resolvido); não alterar driver nem escalonador antes de identificar a causa; sem sincronização complexa se uma máquina de estados simples bastar; não iniciar novos benchmarks enquanto a imprevisibilidade da inicialização não estiver explicada; aproveitar o bloqueio11 já planejado acrescentando só a instrumentação para distinguir IN Ready, DSP Ready e OUT Ready; apresentar análise, hipóteses, manifesto e a menor alteração proposta ANTES de implementar a solução. Princípio: isolamento = onde executar; sincronização = quando; controle das filas = quanto acumular; determinismo exige controlar os três.
+
+## 8. Mapa dos 14 eventos: o que já havia, o que o bloqueio11 acrescenta
+
+Todos no MESMO contador (`cntpct`, o `ticks()` do rig e o `counter()` do kernel), em us relativos ao 1º instante do laço; linha `vivo_sequencia` do resultado. «boot» = evento do início do fluxo, anterior à rodada (carimbos `t_*` do `audio info`, já existentes); os demais valem para a rodada (zerados por `set_latency`).
+
+| # | Evento (estágio) | Fonte | Observação |
+|---|---|---|---|
+| 1 | init da thread USB (3) | `THREAD_T0` (novo, boot) | núcleo não registrado: a thread só se fixa no 3 depois de `low` |
+| 2 | prep USB IN (3) | `t_cap_db` (existente, boot) | 1ª campainha da captura |
+| 3 | prep USB OUT (3) | `t_out_db` (existente, boot) | 1ª campainha da saída do fluxo |
+| 4 e 5 | 1ª captura válida / 1ª escrita na fila de entrada (3) | marco 10 (novo) | a escrita no anel da captura é feita na mesma volta de `on_cap`; um único instante |
+| 6 | init do rig (2) | `INIT_T[0]` | início de `on_start_modo` |
+| 7 | `rt(true)` (2) | `INIT_T[1]` | concluído |
+| 8 | 1ª leitura da fila de entrada (2) | `RIG_T[0]` (novo) | `capture::read` com quadros, no laço |
+| 9 | 1º processamento (2) | `RIG_T[1]` (novo), com o núcleo | 1º bloco em `process_block` |
+| 10 | 1ª escrita na fila PCM (2) | `INIT_T[4]` (silêncio de folga) e `RIG_T[2]` (1ª real, no laço) | separa silêncio de preenchimento de dado real |
+| 11 | 1ª leitura da fila PCM (3) | marco 6 | 1º `pcm_take` que levou quadros |
+| 12 | 1ª submissão USB OUT (3) | marco 5 | 1ª campainha com pacotes novos |
+| 13 | 1ª conclusão USB OUT | marco 11 (novo) | evento do controlador; NÃO é reprodução pelo DAC |
+| 14 | regime estável | derivado de `vivo_fila_abs` | 1ª janela a partir da qual anel + PCM ficam a < 1000 us do valor final |
+
+**Ocupação das 3 filas e anel × PCM separados** (`vivo_evolucao`, a cada 10 ms até 100 ms e a cada 50 ms até 500 ms): `anel` (us, já posto no anel USB à frente do último pacote concluído) e `pcm` (us, fila PCM) separados; `ek` (fila de entrada do kernel, quadros do anel da captura ainda não lidos); `er` (fila de entrada do rig, quadros); acumulados `lidos` (da captura), `esc` (escritos pelo rig), `toc` (tocados = quadros reais tirados da fila PCM, incluindo o silêncio de folga que o rig escreveu), `sil` (silêncio INVENTADO pelo kernel por falta de dado). Assim se distingue dado real, silêncio de preenchimento (entra em `toc`) e silêncio inventado (`sil`); as transferências já submetidas são o `anel`. Intervalos entre voltas da thread USB: `n` de voltas por janela e o gap máximo (`vivo_eventos`). Motivos de uma etapa não progredir: `hold_voltas` (voltas sem `audio_service` por `AUDIO_HOLD`), `n = 0` (thread parada), `pcm 0` com anel (nada a consumir), `er`/`ek` crescendo (consumidor parado).
+
+## 9. Estados de prontidão (instrumentados em `vivo_prontidao`; condições são hipóteses de trabalho)
+
+| Estado | Condição medida | Por que esta condição | O que ela NÃO demonstra |
+|---|---|---|---|
+| IN Ready | 1º pacote de captura válido no kernel (marco 10) E 1ª leitura pelo rig (`RIG_T[0]`) | captura operacional entregando quadros e rig consumindo; a cadência se vê em `lidos` e `ek` de `vivo_evolucao` | que a cadência já é estável (ver `ek` ao longo dos 500 ms) |
+| DSP Ready | 1º bloco processado (`RIG_T[1]`) no núcleo 2 (G1 aplicado) | cadeia, memória e plugins já inicializados (a cadeia é montada antes do laço) | custo por bloco estável (é outra medida) |
+| OUT Ready | thread em modo tardio (marco 4) E campainha com pacotes (5) E conclusão OUT (11) E 1º consumo da fila PCM com quadros (6) | mostra que o transporte de saída recebe e o controlador conclui; a 1ª volta da thread (marco 3) NÃO é usada | reprodução pelo DAC (não observável por software) nem que o consumo já seja regular (ver `toc` e `sil`) |
+
+A linha informa também em que ordem os três ficaram prontos.
+
+## 10. Hipóteses da diretriz (abertas) e como o bloqueio11 as decide
+
+Dado de partida (§6.1, N = 40): a thread de áudio só começou a consumir ~85 a 90 ms depois do início do laço em 8/40 rodadas (regime B); em 3/40 houve um gap de 13 a 18 ms logo no início (regime C).
+
+| H | Sustenta | Refutaria | Medida que decide |
+|---|---|---|---|
+| H-INOUT: IN operacional antes do OUT; o rig acumula na PCM | `lidos` e `esc` crescem antes de o marco 6 (1º consumo) e de o 11 (1ª conclusão OUT); no regime B o marco 6 vem ≥ 60 ms depois do 1º instante do laço | IN e OUT operacionais desde o início: marcos 10 e 6/11 juntos e `toc` crescendo desde a 1ª janela | `vivo_sequencia` + `vivo_evolucao` (`esc` x `toc`) |
+| H-START: o acúmulo depende da ordem e do intervalo entre a ativação dos 3 estágios | associação reproduzível entre a ordem/intervalos dos marcos e os regimes A/B/C (N = 40 do braço C + braço E) | sequências equivalentes (mesmos intervalos) com ocupações bem diferentes | cruzar `vivo_sequencia`/`vivo_prontidao` com o nível por rodada |
+| H-STOP: a parada de 13 a 18 ms da thread USB contribui para os níveis altos; afeta IN, OUT ou ambos | no regime C, `n = 0` ou gap numa janela e, nela, `ek`/`er` crescendo (IN parado) e/ou `pcm` crescendo sem `toc` (OUT parado); `ek` e `er` ajudam a explicar por que o núcleo 2 continua produzindo: o rig consome dados já acumulados na entrada (`ek` cai) e escreve na PCM enquanto o OUT está parado | gap sem relação com `ek`, `pcm` e `toc` | `vivo_evolucao` por janela de 10 ms |
+| H-PRIME: o anel USB OUT é preenchido acima do mínimo antes do regime | `anel` > o lead pedido (`audio_latency`) em ~20 ms (regime C: 38 a 44 ms) | `anel` ≈ lead em todas as rodadas e o excesso está na PCM | `anel` e `pcm` separados em `vivo_evolucao` e `vivo_partida` |
+| H-QUEUE: o nível inicial não converge para a menor ocupação sustentável | o total (anel + pcm) fica fixo no valor do regime até o fim, sem descer; nada na rodada o recupera (G2 só age sobre a entrada) | o total desce sozinho para um piso comum | `vivo_fila_abs` ao longo de 20 s |
+
+## 11. PROPOSTA da menor alteração (SÓ PROPOSTA: nada implementado; depende do resultado do bloqueio11; refinada em duas opções na §12.5)
+
+**Princípio** (do usuário): isolamento = onde executar (G1, já resolvido); sincronização = quando; controle das filas = quanto acumular.
+
+**Máquina de estados simples, no rig (sem mexer em DSP, driver, escalonador nem afinidade):**
+
+| Estado | O que faz | Condição de saída (evento, não espera fixa) |
+|---|---|---|
+| INIT | `rt(true)`, `audio_latency` (já feitos hoje) | concluídos |
+| PREPARE | aguarda OUT Ready e IN Ready: lê o op 26 (marcos 4, 5, 10, 11 e 6 do kernel) com sono curto de 1 ms (já é o que o `partida=espera` faz, hoje só pelo marco 4) | OUT Ready E IN Ready; o limite de tempo (500 ms) é só detector de falha: se estourar, a rodada FALHA e registra o motivo (sem prosseguir em silêncio) |
+| READY | DSP já pronto (cadeia montada antes do laço) | imediata |
+| PRIME | escreve o MÍNIMO de silêncio de preenchimento, K blocos (K = o menor valor sustentável que o bloqueio11 mostrar em regime A, sem acrescentar folga), depois drena a entrada acumulada (`drena_entrada`, já existe) | K blocos escritos e entrada drenada |
+| RUN | laço normal | fim do teste |
+
+**Por que não há dependência circular:** o consumidor (thread USB) já está rodando e inventa silêncio (`sil`) enquanto não há dado; o produtor (rig) só começa depois de ver o consumidor pronto; o preenchimento é silêncio escrito sem esperar a entrada. A sincronização acontece antes do laço (INIT → RUN) e o laço de RT não ganha bloqueio nenhum.
+
+**Mudança no kernel só se o resultado exigir:** se o OUT Ready não puder ser deduzido dos marcos (por exemplo, a thread nunca chegar ao marco 11 sem dado), o menor acréscimo seria um indicador de leitura `out_ready` no op 26 (já derivável hoje dos marcos 4, 5, 11), sem mudar nenhum comportamento. Mudança de comportamento do kernel (o consumo só começar depois do PRIME) fica FORA desta proposta: só entra por decisão, depois de o bloqueio11 dizer se a ordem rig x thread explica os regimes.
+
+**Proibido e respeitado:** nenhuma espera fixa (só eventos; o limite de 500 ms detecta falha), nenhum aumento de buffer ou guarda, nenhum acúmulo preventivo (K é o mínimo medido), nenhum descarte silencioso (o `drena_entrada` existente descarta só a captura anterior ao laço e já é contabilizado), nenhum reinício sucessivo para escolher resultado.
+
+**Validação (P3) depois da implementação, se decidida:** comparar a partida atual (braço C) x ordenada (braço E evoluído) com Quantum ES 2, 48 kHz, bloco 6, cadeia vazia, G1, G2: ocupação inicial da entrada, da PCM e do anel, adiantamento absoluto, variabilidade entre inicializações, tempo até o regime estável, perdas, underruns, erros, violações de deadline e acionamentos do G2; depois, a latência física absoluta por loopback (P1 do §5, que exige o cabo).
+
+**Critério de sucesso (do usuário):** ocupação inicial mínima, conhecida e reprodutível, no menor patamar possível: não basta trocar 9–63 ms imprevisíveis por 10 ms previsíveis.
+
+## 12. Complementos do usuário (17:2x a 17:5x): H-INOUT primeiro, trava, sinal, duas opções
+
+### 12.1 Ordem das hipóteses (muda em relação ao §10)
+
+A assimetria entre USB IN e USB OUT **dentro do próprio núcleo 3** é hipótese, não causa demonstrada, e vem PRIMEIRO. A sincronização entre núcleos (3 x 2) só entra se a H-INOUT for refutada.
+
+| Ordem | Hipótese | Sustenta | Refutaria | Medida (mesmo contador, linha `vivo_assimetria`) |
+|---|---|---|---|---|
+| 1 | **H-INOUT dentro do 3**: a thread USB ativa/serve o IN e o OUT em instantes ou cadências diferentes na partida, e o 1º consumo da PCM vem depois de a captura já estar entregando | IN 1ª captura válida bem antes de OUT 1ª submissão / 1ª conclusão / 1º consumo da PCM, e a diferença acompanha o regime (B: grande) | OUT submissão, conclusão e consumo colados à captura válida em todos os regimes | fluxo: IN prep, OUT prep, feedback prep, IN/OUT/feedback 1ª conclusão (carimbos do início do fluxo); rodada: marcos 10 (IN válida), 5 (OUT submissão), 11 (OUT conclusão), 6 (1º consumo), 3 e 8 (1ª volta no modo novo); diferenças OUT − IN |
+| 2 | **H-MODO** (achado de leitura de código da gestora, confirmado abaixo): a thread dormia no modo normal e só reage depois de acordar do `ksleep` | marco 1 (viu `low`) tarde no B/C, cedo no A; `gap_pulado_us` alto | 1ª volta no modo novo logo depois do `audio_latency` em todos os regimes | marcos 0 → 9 → 1 → 2 → 3 → 8 e `gap_pulado_us` |
+| 3 | H-STOP, H-PRIME, H-QUEUE, H-START (§10) | como no §10 | como no §10 | `vivo_evolucao`, `vivo_sequencia` |
+| 4 | Sincronização 3 x 2 (só se a 1 for refutada): ordem de ativação dos estágios e coupling pela trava | atraso do consumo explicado pela ordem rig x thread (braço E) ou pela espera na trava | braço E mantém o regime e a trava não tem espera relevante | braço E e `vivo_trava_pcm` |
+
+### 12.2 Achados de leitura de código (fato, a gestora pediu confirmar ou refutar)
+
+| # | Afirmação | Veredito | Observação |
+|---|---|---|---|
+| 1 | Entrada = `CAP_RING` com `CAP_WR`/`CAP_RD` atômicos, sem trava | **Confirmado** (`usb_audio.rs`: `cap_push` grava e publica `CAP_WR` com `Release`; um escritor, um leitor) | capacidade 16384 quadros (~340 ms) |
+| 1 | PCM = `static PCM: SpinLock<Pcm>` (r/w/fill; 9600 quadros = 200 ms) entre o núcleo 2 (`pcm_write`) e o 3 (`pcm_take`) | **Confirmado** | o `SpinLock` (`sync.rs`) também DESLIGA as interrupções do núcleo que a segura; o consumidor (3) toma a trava mais de uma vez por volta: `pcm_take`, `pcm_frames` do cursor do `fill_late` e `pcm_frames` da sonda `q_probe`; o rig (2) toma uma vez por bloco. Tempo de posse e de espera não estavam medidos |
+| 2 | `GAP_SKIP` engole a 1ª volta depois de `set_latency` | **Confirmado**, com um detalhe: o laço da thread calcula `low` no topo, fixa (`kpin_audio`) e só então chama `audio_service`; a 1ª volta de `feed` depois da troca já roda no modo novo e o intervalo desde o último `feed` do modo normal (sono + migração) é justamente o que o `GAP_SKIP` descarta | por isso o gap de partida NÃO aparece nas estatísticas; o regime C tem um gap CONTADO (> 5 ms), portanto um 2º intervalo longo, depois da 1ª volta. O valor engolido agora é registrado (`gap_pulado_us`) |
+
+### 12.3 Instrumentação acrescentada (só medida)
+
+* `vivo_assimetria`: o H-INOUT dentro do núcleo 3 (acima) e o `GAP_SKIP`.
+* `vivo_trava_pcm` (só no braço T, `trava=mede`): espera para obter a trava e tempo de posse da fila PCM, por lado (0 = rig no núcleo 2, 1 = `pcm_take` no 3, 2 = `pcm_frames` no 3), com n, máximo e P99 (limite superior de balde de potência de 2, resolução 1 tick do contador = ~18,5 ns a 54 MHz), nos 600 ms da partida e na rodada inteira. A própria medida soma 2 leituras do contador por chamada: por isso só no braço T, e a comparação C x T mostra se a medida mexe nos regimes. `audio_soak_ctl(27)`; sempre explícito no início da rodada.
+* `vivo_marcos_kernel` ganha `hold_voltas`, `gap_pulado_us` e, no T, a trava.
+
+Critério sobre a trava (decide a opção da §12.5): se a espera máxima e o P99 ficam muito abaixo do intervalo de uma volta da thread (125 us) e do bloco do rig (~0,75 ms) e não coincidem com B/C, a trava NÃO contribui; se a espera chega a centenas de us ou coincide com a partida tardia/gap, contribui.
+
+### 12.4 Sinal entre núcleos: para quê, e se vale no regime
+
+| Onde | Proposta | Avaliação (hipótese a validar pelos dados) |
+|---|---|---|
+| Partida | estados IN/DSP/OUT Ready e handshake INIT → PREPARE → READY → PRIME → RUN por **flags atômicas** (wait-free, `Release`/`Acquire`); o rig consulta as flags (sem esperar com timeout arbitrário: o limite só detecta falha) | custo nulo no regime (corre antes do laço); é o que o `partida=espera` já ensaia pelo marco 4 |
+| Regime | sinal real (SEV/WFE ou IPI) entre a thread USB (roda a cada 125 us) e o laço do rig (~0,5 ms) | **não propor** sem dados: o sinal acrescenta latência de acordar e jitter; as duas partes já giram sem dormir; só se `vivo_evolucao`/`vivo_trava_pcm` mostrarem espera ou atraso de descoberta (o consumidor ver o dado tarde) é que se reavalia |
+
+### 12.5 PROPOSTA (só proposta, nada implementado): duas opções
+
+| | **Opção mínima**: handshake de partida por flags | **Opção completa**: handshake + fila PCM wait-free |
+|---|---|---|
+| O que muda | rig: máquina INIT → PREPARE → READY → PRIME → RUN, lendo OUT Ready/IN Ready (flags/marcos já existentes, `out_ready` só de leitura no kernel se preciso); PRIME = o mínimo de silêncio, sem folga extra | a mínima + trocar `SpinLock<Pcm>` por anel SPSC wait-free (contadores atômicos `Acquire`/`Release`, como o `CAP_RING`): produtor núcleo 2, consumidor núcleo 3 |
+| Toca o kernel? | quase nada (no máximo leitura de flag) | sim: `pcm_write`, `pcm_take`, `pcm_frames`; o SPSC já existe sob `exp_ablacao` (`EXP_Q`, `EXP_SELFTEST`), então o código e o teste parcial já existem |
+| Toca o caminho crítico? | não (só antes do laço) | sim: troca a primitiva do RT; remove a posse da trava e o desligamento de IRQ nela |
+| Risco | baixo | médio (mudança no RT; exige revalidar perdas, underruns e latência) |
+| Benefício esperado | determinismo da PARTIDA se H-INOUT/H-MODO/H-START forem sustentadas | tira um acoplamento por trava do regime; só vale se `vivo_trava_pcm` mostrar espera/posse relevante (§12.3) |
+| Critério para escolher | os regimes B/C são explicados pela ordem/intervalos da partida | a trava contribui (espera relevante) |
+
+**Recomendação (hipótese de trabalho, a confirmar com o resultado do bloqueio11): a opção MÍNIMA primeiro.** Razões: (i) os regimes A/B/C são fenômeno da PARTIDA (nível constante na rodada, definido nos primeiros ~100 ms), e a partida se resolve antes do laço, sem tocar o RT; (ii) a opção completa mexe no caminho crítico para tratar um acoplamento cuja contribuição ainda não foi medida; (iii) é a de menor alteração e menor risco, coerente com «sem sincronização complexa se uma máquina de estados simples bastar». A completa só é recomendada se `vivo_trava_pcm` mostrar espera/posse relevante coincidindo com B/C, ou se a mínima não zerar a imprevisibilidade.
+
+Proibições mantidas: sem espera fixa (só eventos; 500 ms apenas detecta falha), sem aumento de buffer ou guarda, sem acúmulo preventivo, sem descarte silencioso, sem reinício repetido, sem bloqueio no RT, e o critério «determinismo no menor patamar».

@@ -299,6 +299,7 @@ pub fn audio_hold(on: bool) {
 
 pub fn audio_service() -> bool {
     if AUDIO_HOLD.load(core::sync::atomic::Ordering::SeqCst) {
+        usb_audio::HOLD_VOLTAS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         return false;
     }
     AUDIO.lock(|a| a.as_mut().is_some_and(|s| s.service()))
@@ -574,7 +575,11 @@ impl AudioStream {
         if self.last_feed_us != 0 {
             let gap = (now - self.last_feed_us) as u32;
             // a primeira volta depois de trocar o modo nao conta (a thread acabara de acordar do sono do modo normal)
-            if usb_audio::GAP_SKIP.swap(0, Relaxed) == 0 {
+            let pulado = usb_audio::GAP_SKIP.swap(0, Relaxed);
+            if pulado != 0 {
+                usb_audio::GAP_PULADO_US.store(gap as u32, Relaxed); // o gap que o GAP_SKIP engole (visto em `vivo_marcos_kernel`)
+            }
+            if pulado == 0 {
                 if gap > usb_audio::MAX_GAP_US.load(Relaxed) {
                     usb_audio::MAX_GAP_US.store(gap, Relaxed);
                 }
@@ -600,11 +605,15 @@ impl AudioStream {
             added = true;
         }
         if late {
+            if usb_audio::PARTIDA_T[4].load(Relaxed) == 0 {
+                usb_audio::partida_marca(4, usb_audio::pcm_frames() as u32); // so ate o 1o marco: depois nao toca a trava da fila PCM
+            }
             self.fill_late();
         }
         usb_audio::LEAD.store((self.pushed - self.done) as u32, core::sync::atomic::Ordering::Relaxed);
         if added {
             ring_doorbell(self.db, self.slot, self.out_dci);
+            usb_audio::partida_marca(5, (self.pushed - self.done) as u32);
             usb_audio::st_once(1, usb_audio::ST_MF_OUT_DB, usb_audio::mfindex());
             usb_audio::st_t_once(2);
             if usb_audio::START_INFO[usb_audio::ST_OUT_Q].load(Relaxed) == 0 {
@@ -662,6 +671,9 @@ impl AudioStream {
             let anel = pk * 125 + cur.off as u64 * 1_000_000 / rate;
             let pcm = usb_audio::pcm_frames() as u64 * 1_000_000 / rate;
             usb_audio::q_probe(anel as u32, pcm as u32);
+            if pcm > 0 {
+                usb_audio::partida_marca(7, pcm as u32); // v = us na fila PCM na 1a volta que a ve nao vazia
+            }
         }
         self.cur_slot = cur.slot;
         self.cur_off = cur.off;
@@ -692,6 +704,7 @@ impl AudioStream {
         }
         if dci == self.out_dci {
             let done0 = self.done;
+            usb_audio::partida_marca(11, 0);
             usb_audio::st_once(2, usb_audio::ST_MF_OUT_EV1, usb_audio::mfindex());
             usb_audio::st_t_once(5);
             let n = AUDIO_OUT_RING as u64 - 1;
@@ -748,6 +761,9 @@ impl AudioStream {
             let got = c.mps.saturating_sub((ev.status & 0xFF_FFFF) as usize);
             if super::transport_exp::on() {
                 super::transport_exp::event(pos as usize, timer::counter(), usb_audio::mfindex(), (got / (4 * c.channels.max(1))) as u32, AUDIO_CAP_RING - 1);
+            }
+            if got > 0 {
+                usb_audio::partida_marca(10, (got / (4 * c.channels.max(1))) as u32);
             }
             usb_audio::CAP_PACKETS.fetch_add(1, Relaxed);
             usb_audio::CAP_LAST_PUSH.store(timer::counter(), Relaxed);

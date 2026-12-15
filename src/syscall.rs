@@ -264,6 +264,15 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 let k = crate::drivers::transport_exp::copia(&mut tmp, a[3]);
                 f.x[0] = copy_out(f, &tmp[..k], a[1], a[2]);
             }
+            27 => {
+                crate::drivers::usb_audio::trava_liga(a[1] != 0); // medida da trava da fila PCM (zera os histogramas)
+                f.x[0] = 0;
+            }
+            // marcos da partida da baixa latencia (bloqueio11): cntpct, nucleo e valor de cada um (nao zera; `set_latency` zera)
+            26 => {
+                let t = crate::drivers::usb_audio::partida_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             25 => {
                 let t = crate::drivers::transport_exp::texto();
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
