@@ -234,14 +234,6 @@ def gera_plugins():
         else:
             linha(d, l1, 66, 22)
         im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
-    # página liga/desliga com mais pedais que teclas: "Pedais 9 a 16" = o bloco que o D6 passa a mostrar
-    for i in range(8):
-        im = Image.new("RGB", (100, 100), COR["nav"])
-        d = ImageDraw.Draw(im)
-        d.rectangle([2, 2, 97, 97], outline=BRANCO, width=2)
-        linha(d, "Pedais", 34, 22)
-        linha(d, f"{i * 8 + 1} a {i * 8 + 8}", 64, 22)
-        im.rotate(180).save(OUT / f"ped{i + 1}.jpg", quality=92)
 
 
 # Teclas dos diálogos (o D6 sempre mostra os comandos da tela atual): (arquivo, base, símbolo, linha1, linha2, grupo).

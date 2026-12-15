@@ -402,7 +402,7 @@ const PAG4: [Tecla; 15] = [
     t("Menu", "", Base::Nada, Sym::Nada, NEUTRO),
 ];
 /// Página 3: teclas dos plugins (ordem de leitura, sem as fixas: 5 vista, 6/10 grupo, 11 página anterior / 12 próxima, 14 Gravar, 15 menu).
-const SLOTS3: [usize; 8] = [0, 1, 2, 3, 6, 7, 8, 12];
+const SLOTS3: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7]; // teclas 1 a 8 (a fileira de baixo é fixa)
 const N3: usize = SLOTS3.len();
 /// Ícones do D6 (scripts/make-cadeia-icons.py): página 1 = k0..k13, página 2 = q0..q13.
 const ICONS_P1: [(usize, &[u8]); 11] = [
@@ -649,18 +649,6 @@ type TeclaModal = (usize, Tecla, &'static [u8], u8);
 const ICON_VISTA_CAIXAS: &[u8] = ulib::icon!("cadeia/w1");
 const ICON_VISTA_PEDAL: &[u8] = ulib::icon!("cadeia/w2");
 const ICON_VISTA_REAL: &[u8] = ulib::icon!("cadeia/w3");
-/// Página 1 (liga/desliga) com mais pedais que as 8 teclas: a tecla diz quais pedais o D6 passa a mostrar.
-const ICONS_PEDAIS: [&[u8]; 8] = [
-    ulib::icon!("cadeia/ped1"),
-    ulib::icon!("cadeia/ped2"),
-    ulib::icon!("cadeia/ped3"),
-    ulib::icon!("cadeia/ped4"),
-    ulib::icon!("cadeia/ped5"),
-    ulib::icon!("cadeia/ped6"),
-    ulib::icon!("cadeia/ped7"),
-    ulib::icon!("cadeia/ped8"),
-];
-const PEDAIS_TXT: [&str; 8] = ["1 a 8", "9 a 16", "17 a 24", "25 a 32", "33 a 40", "41 a 48", "49 a 56", "57 a 64"];
 /// Cor de cada plugin (mesma ordem de PLUG_NOMES; a mesma dos ícones do D6).
 const PLUG_COR: [u32; 14] = [0x8246C8, 0xC8781E, 0x1E78A0, 0x288250, 0xA03C6E, 0x465ABE, 0x1E8282, 0x968214, 0x646496, 0x8C503C, 0x3C783C, 0x783232, 0xA03C6E, 0x5A5A6E];
 /// Pedal já desenhado (vista pedaleira): só é redesenhado quando o plugin, o estado ou os valores mudam.
@@ -1130,7 +1118,7 @@ impl Cadeia {
         match tela {
             1 | 2 | 7 | 15 => {
                 v.push((2, t("Item", "acima", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
-                v.push((12, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
+                v.push((3, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
                 let (ok, ic) = if tela == 7 || tela == 15 { (t("Escolher", "", Base::Nada, Sym::Visto, ARQ), M_ESCOLHER) } else { (t("Acrescentar", "plugin", Base::Quadrado, Sym::Mais, EDIT), M_ACRESCENTAR) };
                 v.push((7, ok, ic, OKC));
                 sai(&mut v, cancelar, M_CANCELAR);
@@ -1142,10 +1130,10 @@ impl Cadeia {
             6 => {
                 v.push((0, t("Aprender", "", Base::Controle, Sym::Nada, BOARD), M_APRENDER, b'a'));
                 v.push((2, t("Item", "acima", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
-                v.push((12, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
+                v.push((3, t("Item", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
                 v.push((5, t("Apagar", "", Base::Nada, Sym::Menos, TIRA), M_APAGAR, b'd'));
                 v.push((9, t("Escolher", "", Base::Nada, Sym::Visto, ARQ), M_ESCOLHER, OKC));
-                v.push((11, t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO), M_DESFAZER, b'u'));
+                v.push((1, t("Desfazer", "", Base::Nada, Sym::Desfaz, NEUTRO), M_DESFAZER, b'u'));
                 sai(&mut v, t("Voltar", "", Base::Nada, Sym::Esq, NEUTRO), M_VOLTAR);
             }
             8 => sai(&mut v, cancelar, M_CANCELAR),
@@ -1157,7 +1145,7 @@ impl Cadeia {
             10 => sai(&mut v, t("Fechar", "", Base::Nada, Sym::Nada, NEUTRO), M_FECHAR),
             14 => {
                 v.push((2, t("Erro", "anterior", Base::Nada, Sym::Cima, PARAM), M_CIMA, KEY_UP));
-                v.push((12, t("Erro", "seguinte", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
+                v.push((3, t("Erro", "seguinte", Base::Nada, Sym::Baixo, PARAM), M_BAIXO, KEY_DOWN));
                 v.push((7, t("Ir ao", "item", Base::Nada, Sym::Dir, ARQ), M_IRITEM, OKC));
                 sai(&mut v, t("Fechar", "", Base::Nada, Sym::Nada, NEUTRO), M_FECHAR);
             }
@@ -1179,9 +1167,9 @@ impl Cadeia {
             }
             _ => {
                 v.push((2, t("Rolar", "acima", Base::Nada, Sym::Cima, PARAM), M_RCIMA, KEY_UP));
-                v.push((12, t("Rolar", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_RBAIXO, KEY_DOWN));
+                v.push((3, t("Rolar", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_RBAIXO, KEY_DOWN));
                 v.push((1, t("Página", "acima", Base::Nada, Sym::Cima, PARAM), M_PCIMA, KEY_PGUP));
-                v.push((3, t("Página", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_PBAIXO, KEY_PGDN));
+                v.push((5, t("Página", "abaixo", Base::Nada, Sym::Baixo, PARAM), M_PBAIXO, KEY_PGDN));
                 sai(&mut v, t("Fechar", "", Base::Nada, Sym::Nada, NEUTRO), M_FECHAR);
             }
         }
@@ -1201,45 +1189,67 @@ impl Cadeia {
             for (pos, tk, _, _) in tab {
                 l[pos] = tk;
             }
-            l[14] = PAG1[14];
+            self.poe_fixas(&mut l);
             return l;
         }
         let mut l = self.legenda_paginas();
-        let ne = self.n_erros();
-        if ne > 0 {
-            l[13] = t("Gravar", E_TXT[(ne - 1).min(9)], Base::Disco, Sym::Nada, TIRA);
-        }
+        self.poe_fixas(&mut l);
         l
     }
-    /// Blocos de 8 pedais da cadeia atual (página liga/desliga): 1 = cabe tudo nas teclas.
-    fn n_blocos(&self) -> usize {
-        self.plugins_da_cadeia().len().div_ceil(N3).clamp(1, PEDAIS_TXT.len())
+    /// Teclado numérico do diálogo de valor: ocupa as teclas 11 a 14 (exceção à fileira fixa; só a 15 fica fixa).
+    fn tela_numerica(&self) -> bool {
+        matches!(self.tela_d6(), 12 | 13)
     }
-    /// Teclas de trocar o bloco de pedais (posição, bloco de destino): nenhuma com 1 bloco; com 2, só a tecla 10
-    /// (o outro bloco); com 3 ou mais, tecla 6 = bloco anterior e tecla 10 = bloco seguinte (circular).
-    fn teclas_blocos(&self) -> Vec<(usize, usize)> {
-        let n = self.n_blocos();
-        let g = self.grupo.min(n - 1);
-        match n {
-            1 => Vec::new(),
-            2 => [(9usize, 1 - g)].iter().copied().collect(),
-            _ => [(5usize, (g + n - 1) % n), (9, (g + 1) % n)].iter().copied().collect(),
+    /// Fileira de baixo, igual em todas as telas: 11 Página anterior, 12 Vista (só na página 2, editar), 13 Gravar
+    /// (todas; "Gravar N erros" se houver erro), 14 Menu (só na página 2), 15 Próxima página. Nos diálogos, página
+    /// anterior/próxima e Gravar fecham o diálogo (como Cancelar) antes de agir.
+    fn fixas(&self) -> Vec<(usize, Tecla, &'static [u8])> {
+        let mut v: Vec<(usize, Tecla, &'static [u8])> = Vec::new();
+        let proxima = (14, t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO), ICON_VOLTA);
+        if self.tela_numerica() {
+            v.push(proxima);
+            return v;
         }
-    }
-    /// "pedais 9 a 16 de 20" ou "pedal 17 de 17" (vazio se a cadeia cabe nas teclas).
-    fn txt_bloco(&self) -> String {
-        let n = self.n_blocos();
-        if n <= 1 {
-            return String::new();
+        let editar = self.tela_d6() == 0 && self.pagina == 1;
+        v.push((10, t("Página", "anterior", Base::Pagina, Sym::Esq, NEUTRO), ICON_ANTERIOR));
+        if editar {
+            let ic = match self.vista {
+                1 => ICON_VISTA_PEDAL,
+                2 => ICON_VISTA_REAL,
+                _ => ICON_VISTA_CAIXAS,
+            };
+            v.push((11, self.tecla_vista(), ic));
         }
-        let tot = self.plugins_da_cadeia().len();
-        let g = self.grupo.min(n - 1);
-        let (a, b) = (g * N3 + 1, ((g + 1) * N3).min(tot));
-        if a == b {
-            format!("pedal {a} de {tot}")
+        let ne = self.n_erros();
+        if ne > 0 {
+            v.push((12, t("Gravar", E_TXT[(ne - 1).min(9)], Base::Disco, Sym::Nada, TIRA), E_ICONS[(ne - 1).min(9)]));
         } else {
-            format!("pedais {a} a {b} de {tot}")
+            v.push((12, t("Gravar", "", Base::Disco, Sym::Nada, ARQ), ICON_GRAVAR));
         }
+        if editar {
+            v.push((13, t("Menu", "", Base::Nada, Sym::Nada, NEUTRO), app::ICON_MENU));
+        }
+        v.push(proxima);
+        v
+    }
+    fn poe_fixas(&self, l: &mut [Tecla; 15]) {
+        let de = if self.tela_numerica() { 14 } else { 10 };
+        for x in l.iter_mut().skip(de) {
+            *x = VAZIA;
+        }
+        for (pos, tk, _) in self.fixas() {
+            l[pos] = tk;
+        }
+    }
+    /// Fecha o diálogo aberto (Esc, até 4 níveis); true se voltou às páginas.
+    fn fecha_dialogos(&mut self) -> bool {
+        for _ in 0..4 {
+            if self.tela_d6() == 0 {
+                return true;
+            }
+            self.on_char(0x1B);
+        }
+        self.tela_d6() == 0
     }
     /// Tecla 10 das páginas 1 e 2: "Trocar modelo"/"Trocar IR" com NAM/IR selecionado, senão Digitar valor.
     fn tecla10(&self) -> Tecla {
@@ -1266,10 +1276,6 @@ impl Cadeia {
                             }
                         }
                     }
-                    l[4] = self.tecla_vista();
-                    for (pos, g) in self.teclas_blocos() {
-                        l[pos] = t("Pedais", PEDAIS_TXT[g], Base::Nada, Sym::Nada, NAV);
-                    }
                     l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
@@ -1277,19 +1283,18 @@ impl Cadeia {
                     l
                 } else if self.pagina == 2 {
                     let mut l = PAG2;
-                    l[4] = self.tecla_vista();
+                    l[4] = PAG2[12]; // Cadeia seguinte (saiu da tecla 13)
                     l[9] = self.tecla10();
                     l
                 } else if self.pagina == 4 {
                     let mut l = PAG4;
-                    l[4] = self.tecla_vista();
                     if self.fino {
                         l[3] = t("Passo", "normal", Base::Controle, Sym::Mais, VALOR);
                     }
                     l
                 } else {
                     let mut l = PAG1;
-                    l[4] = self.tecla_vista();
+                    l[4] = PAG1[12]; // Parâmetro abaixo (saiu da tecla 13)
                     l[7] = match self.plugin_selecionado() {
                         Some((nome, off)) => {
                             if off {
@@ -2296,15 +2301,10 @@ impl Cadeia {
                         }
                     }
                 }
-                for (pos, g) in self.teclas_blocos() {
-                    self.icons3.push((pos, ICONS_PEDAIS[g]));
-                }
-                self.icons3.push((10, ICON_ANTERIOR));
-                self.icons3.push((11, ICON_VOLTA));
-                self.icons3.push((13, ICON_GRAVAR));
             }
             2 => {
-                self.icons3.extend_from_slice(&ICONS_P2);
+                // a "Cadeia seguinte" (q12) saiu da tecla 13 para a 5
+                self.icons3.extend(ICONS_P2.iter().map(|&(p, j)| (if p == 12 { 4 } else { p }, j)));
                 self.icons3.push((9, self.icone10()));
             }
             4 => {
@@ -2313,7 +2313,8 @@ impl Cadeia {
                 self.icons3.push((3, if self.fino { P_NORMAL } else { P_FINO }));
             }
             _ => {
-                self.icons3.extend_from_slice(&ICONS_P1);
+                // o "Parâmetro abaixo" (k12) saiu da tecla 13 para a 5
+                self.icons3.extend(ICONS_P1.iter().map(|&(p, j)| (if p == 12 { 4 } else { p }, j)));
                 self.icons3.push((9, self.icone10()));
                 self.centro = self.centro_atual();
                 let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
@@ -2326,21 +2327,16 @@ impl Cadeia {
     fn envia_icones(&mut self) {
         self.monta_icones();
         self.d6_tela = self.tela_d6();
-        if self.d6_tela == 0 {
-            self.icons3.push((4, match self.vista {
-                1 => ICON_VISTA_PEDAL,
-                2 => ICON_VISTA_REAL,
-                _ => ICON_VISTA_CAIXAS,
-            }));
-            let ne = self.n_erros();
-            if ne > 0 {
-                self.icons3.push((13, E_ICONS[(ne - 1).min(9)]));
-            }
+        // fileira de baixo fixa (ver `fixas`): tira o que as páginas/diálogos tinham nela e põe a fixa
+        let de = if self.tela_numerica() { 14 } else { 10 };
+        self.icons3.retain(|x| x.0 < de);
+        for (pos, _, ic) in self.fixas() {
+            self.icons3.push((pos, ic));
         }
         self.d6_quer = true;
         self.d6_envia();
     }
-    /// O layout desejado, tecla a tecla (tecla sem ícone = preta; a 15 é o Menu).
+    /// O layout desejado, tecla a tecla (tecla sem ícone = preta; o Menu vem de `fixas`, só na página 2).
     fn d6_desejado(&self) -> [&'static [u8]; 15] {
         let mut q: [&'static [u8]; 15] = [ICON_VAZIO; 15];
         for &(p, j) in &self.icons3 {
@@ -2348,7 +2344,6 @@ impl Cadeia {
                 q[p] = j;
             }
         }
-        q[14] = app::ICON_MENU;
         q
     }
     fn d6_envia(&mut self) {
@@ -3349,12 +3344,12 @@ impl Cadeia {
         }
     }
 
-    /// Caractere de cada tecla (posição 0..13) das páginas 1, 2 e 4 (a 3 tem tratamento próprio).
-    fn tab_pagina(&self) -> [u8; 14] {
+    /// Caractere de cada tecla (posição 0..14) dos códigos de página 1, 2 e 4 (a 3, liga/desliga, tem tratamento próprio).
+    fn tab_pagina(&self) -> [u8; 15] {
         match self.pagina {
-            2 => [b'N', b'{', b'k', b'}', b'v', KEY_DEL, b'[', b'n', b']', 0x05, b'P', b'p', b'j', b's'],
-            4 => [b'x', 0x12, b'm', b'f', b'v', b',', b'u', b'b', 0x05, b'.', b'P', b'p', 0, b's'],
-            _ => [b'a', b'-', KEY_UP, b'+', b'v', b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'p', KEY_DOWN, b's'],
+            2 => [b'N', b'{', b'k', b'}', b'j', KEY_DEL, b'[', b'n', b']', 0x05, b'P', 0, b's', 0, b'p'],
+            4 => [b'x', 0x12, b'm', b'f', 0, b',', b'u', b'b', 0x05, b'.', b'P', 0, b's', 0, b'p'],
+            _ => [b'a', b'-', KEY_UP, b'+', KEY_DOWN, b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'v', b's', 0, b'p'],
         }
     }
     /// Ação que um caractere do teclado faz na tela atual (para o log): o rótulo da tecla do D6 que manda o mesmo
@@ -3389,6 +3384,7 @@ impl Cadeia {
             0x13 => "Gravar",
             b':' => "Linha de comando",
             b'?' => "Ajuda",
+            b'v' | 0x09 => "Vista",
             b'm' => "MIDI",
             b' ' => "Liga/desliga o plugin",
             0x1B => "Página 1 (liga/desliga)",
@@ -3399,6 +3395,31 @@ impl Cadeia {
         })
     }
     fn on_press_d6(&mut self, pos: usize) {
+        if pos >= 10 && !(self.tela_numerica() && pos < 14) {
+            if !self.fixas().iter().any(|x| x.0 == pos) {
+                return; // tecla vazia nesta tela
+            }
+            match pos {
+                10 => {
+                    if self.fecha_dialogos() {
+                        self.on_char(b'P');
+                    }
+                }
+                11 => self.troca_vista(0),
+                12 => {
+                    if self.fecha_dialogos() {
+                        self.on_char(b's');
+                    }
+                }
+                14 => {
+                    if self.fecha_dialogos() {
+                        self.on_char(b'p');
+                    }
+                }
+                _ => {} // 13 = Menu: o framework trata (menu_pos)
+            }
+            return;
+        }
         if let Some(tab) = self.teclas_modal() {
             // num diálogo só valem as teclas que o D6 está mostrando
             if let Some(&(_, _, _, c)) = tab.iter().find(|x| x.0 == pos) {
@@ -3407,19 +3428,7 @@ impl Cadeia {
             return;
         }
         if self.modo == Modo::Normal && self.pagina == 3 {
-            if let Some(&(_, g)) = self.teclas_blocos().iter().find(|x| x.0 == pos) {
-                // troca o bloco de 8 pedais que o D6 mostra
-                self.grupo = g;
-                self.envia_icones();
-                let m = format!("D6 mostra: {}", self.txt_bloco());
-                self.avisa(&m);
-                return;
-            }
             match pos {
-                4 => self.troca_vista(0),
-                10 => self.on_char(b'P'),
-                11 => self.on_char(b'p'),
-                13 => self.on_char(b's'),
                 _ => {
                     if let Some(j) = SLOTS3.iter().position(|&x| x == pos) {
                         let n = self.grupo * N3 + j;
@@ -3433,8 +3442,8 @@ impl Cadeia {
         // cruz central: 3 acima, 7 esquerda, 8 centro, 9 direita, 13 abaixo (posições 2, 6, 7, 8, 12)
         let c = {
             let tab = self.tab_pagina();
-            if pos >= 14 {
-                return;
+            if pos >= 10 {
+                return; // fileira de baixo: tratada no começo de on_press_d6
             }
             if self.pagina == 1 && pos == 7 {
                 self.liga_desliga_sel();
@@ -3995,12 +4004,6 @@ impl Cadeia {
         ui.texto(s.b, w, h, x, yb + p(26), Est::Mini, &mi2, ui::T3, 0);
         let mut dk = Text::<96>::new();
         let _ = write!(dk, "? ajuda · m MIDI · página {} de 4", num_pag(self.pagina));
-        if self.pagina == 3 && self.modo == Modo::Normal {
-            let b = self.txt_bloco();
-            if !b.is_empty() {
-                let _ = write!(dk, " · {b}");
-            }
-        }
         let dk2 = corta(ui, Est::Mini, dk.as_str(), livre);
         ui.texto(s.b, w, h, x, yb + p(40), Est::Mini, &dk2, ui::T3, 0);
 
@@ -5656,6 +5659,19 @@ impl App for Cadeia {
     }
     fn idle_ms(&self) -> u64 {
         20
+    }
+    /// Menu na tecla 14, só na página 2 (editar) sem diálogo aberto (decisão do usuário, exceção do app cadeia à regra
+    /// "Menu = tecla F"); nas outras telas a tecla 14 fica vazia e não sai do app.
+    fn menu_pos(&self) -> usize {
+        if self.tela_d6() == 0 && self.pagina == 1 {
+            13
+        } else {
+            usize::MAX
+        }
+    }
+    /// O ícone do Menu já vai em `icons` (ver `fixas`).
+    fn menu_icon(&self) -> Option<&'static [u8]> {
+        None
     }
     fn text_input(&self) -> bool {
         true // o `q` não sai: como no vi, sai-se com :q (ou :wq, :q!); o Menu (S-F3) volta sem perguntar
