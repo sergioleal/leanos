@@ -1634,6 +1634,127 @@ pub fn cap_push(l: i32, r: i32) {
     CAP_WR.store(w.wrapping_add(1), Release);
 }
 
+// ---------------------------------------------------------------------------------------------
+// DISPARO 3->2 no REGIME (bloqueio12, bracos HW/HL; PRIMEIRA implementacao experimental, polling mantido como controle nos outros bracos).
+// `ESP_MODO`: 0 = o rig gira lendo (hoje); 1 = WFE + SEV (a thread USB publica o lote -> `dsb ish` -> `sev`; o rig dorme em WFE no nucleo 2);
+// 2 = LDAXR + WFE sem SEV (a escrita da thread em CAP_WR limpa o monitor exclusivo do nucleo 2 e gera o evento). Regras: (a) publicar antes de sinalizar
+// (CAP_WR Release + dsb ish antes do sev); (b) o evento NUNCA substitui o contador: a espera sempre confere CAP_WR != CAP_RD (evento perdido ou espurio nao
+// muda a corretude); (c) rede de seguranca: o evento do TIMER GENERICO (CNTKCTL_EL1.EVNTEN, 1 evento a cada ~4,7 us a 54 MHz) acorda o WFE mesmo sem SEV e a
+// espera ainda tem prazo (50 us) em ticks do contador: nunca dorme indefinidamente. O nucleo 3 (thread USB) NAO usa WFE: continua em espera ativa sobre o
+// anel de eventos do xHCI. WFE em EL0 e interceptado (SCTLR_EL1.nTWE = 0 no boot.s): so aqui, no kernel (EL1); o rig espera por syscall.
+// ---------------------------------------------------------------------------------------------
+pub static ESP_MODO: AtomicU32 = AtomicU32::new(0);
+static ESP_T_PUSH: AtomicU64 = AtomicU64::new(0);
+/// Despertar (us entre o instante em que a thread USB comecou a publicar o lote e o instante em que a espera viu o dado): 8 faixas
+/// (<1, <2, <5, <10, <20, <50, <100, >=100 us); mais: chamadas, acordadas com dado, saidas por prazo, WFEs executados, maior (ns), soma (ns).
+static ESP_H: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+static ESP_N: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+static ESP_MAX_NS: AtomicU64 = AtomicU64::new(0);
+static ESP_SOMA_NS: AtomicU64 = AtomicU64::new(0);
+
+/// Liga/desliga o modo e o evento do timer GENERICO no nucleo de quem chama (registrador por nucleo; o boot nao o liga). Zera as estatisticas.
+pub fn esp_liga(modo: u32) {
+    ESP_MODO.store(modo.min(2), Release);
+    for h in ESP_H.iter() {
+        h.store(0, Relaxed);
+    }
+    for n in ESP_N.iter() {
+        n.store(0, Relaxed);
+    }
+    ESP_MAX_NS.store(0, Relaxed);
+    ESP_SOMA_NS.store(0, Relaxed);
+    evento_timer(modo != 0);
+}
+
+/// Evento periodico do timer generico no nucleo de quem chama (rede de seguranca do WFE: nunca dorme mais que ~4,7 us sem acordar).
+pub fn evento_timer(liga: bool) {
+    unsafe {
+        let mut k: u64;
+        core::arch::asm!("mrs {k}, cntkctl_el1", k = out(reg) k, options(nomem, nostack));
+        if liga {
+            k = (k & !0xFC) | (7 << 4) | 4; // EVNTI = 7 (bit 7 do contador: meia-volta de 128 ticks ~ 2,4 us; periodo 4,7 us a 54 MHz), EVNTDIR = 0, EVNTEN = 1
+        } else {
+            k &= !4u64;
+        }
+        core::arch::asm!("msr cntkctl_el1, {k}", "isb", k = in(reg) k, options(nomem, nostack));
+    }
+}
+
+/// Publicado pela thread USB (nucleo 3) depois do lote: sinaliza so no modo 1 (no 2 a propria escrita em CAP_WR acorda).
+#[inline]
+pub fn esp_pub_inicio() {
+    if ESP_MODO.load(Relaxed) != 0 {
+        ESP_T_PUSH.store(crate::arch::timer::counter(), Release);
+    }
+}
+#[inline]
+pub fn esp_pub_fim() {
+    if ESP_MODO.load(Relaxed) == 1 {
+        unsafe { core::arch::asm!("dsb ish", "sev", options(nomem, nostack)) };
+    }
+}
+
+/// Espera (no nucleo de quem chama, o rig em rt = 2) por dado novo na captura, no maximo ~50 us. Devolve 1 = ha dado, 0 = prazo.
+pub fn esp_espera() -> u64 {
+    let modo = ESP_MODO.load(Relaxed);
+    let f = crate::arch::timer::frequency().max(1);
+    let t0 = crate::arch::timer::counter();
+    let prazo = f / 20_000;
+    ESP_N[0].fetch_add(1, Relaxed);
+    let mut wfes = 0u64;
+    let achou;
+    loop {
+        let wr: u32;
+        if modo == 2 {
+            // LDAXR: arma o monitor exclusivo no endereco de CAP_WR; uma escrita dali o limpa e gera o evento que acorda o WFE
+            unsafe { core::arch::asm!("ldaxr {w:w}, [{p}]", w = out(reg) wr, p = in(reg) CAP_WR.as_ptr(), options(nostack)) };
+        } else {
+            wr = CAP_WR.load(Acquire);
+        }
+        if wr != CAP_RD.load(Relaxed) {
+            achou = true;
+            break;
+        }
+        if crate::arch::timer::counter().wrapping_sub(t0) > prazo {
+            achou = false;
+            break;
+        }
+        unsafe { core::arch::asm!("wfe", options(nomem, nostack)) };
+        wfes += 1;
+    }
+    let agora = crate::arch::timer::counter();
+    ESP_N[3].fetch_add(wfes, Relaxed);
+    if achou {
+        ESP_N[1].fetch_add(1, Relaxed);
+        let ts = ESP_T_PUSH.load(Acquire);
+        let d = agora.wrapping_sub(ts);
+        if d < f / 100 {
+            // so latencias plausiveis (< 10 ms): o carimbo e o do ULTIMO lote publicado
+            let ns = d * 1_000_000_000 / f;
+            let us = ns / 1000;
+            let b = match us { 0 => 0, 1 => 1, 2..=4 => 2, 5..=9 => 3, 10..=19 => 4, 20..=49 => 5, 50..=99 => 6, _ => 7 };
+            ESP_H[b].fetch_add(1, Relaxed);
+            ESP_SOMA_NS.fetch_add(ns, Relaxed);
+            ESP_MAX_NS.fetch_max(ns, Relaxed);
+            ESP_N[4].fetch_add(1, Relaxed);
+        }
+        1
+    } else {
+        ESP_N[2].fetch_add(1, Relaxed);
+        0
+    }
+}
+
+pub fn esp_text() -> String {
+    let n = |i: usize| ESP_N[i].load(Relaxed);
+    let h: alloc::vec::Vec<u32> = ESP_H.iter().map(|x| x.load(Relaxed)).collect();
+    let m = n(4).max(1);
+    format!(
+        "modo={} chamadas={} com_dado={} por_prazo={} wfes={} medidas={} despertar_us(<1,<2,<5,<10,<20,<50,<100,>=100)={:?} media_ns={} max_ns={}",
+        ESP_MODO.load(Relaxed), n(0), n(1), n(2), n(3), n(4), h, ESP_SOMA_NS.load(Relaxed) / m, ESP_MAX_NS.load(Relaxed)
+    )
+}
+
 /// Posicoes absolutas (quadros, modulo 2^32) do escritor e do leitor do app no anel da captura.
 pub fn cap_wr_pos() -> u32 {
     CAP_WR.load(Relaxed)
@@ -1744,16 +1865,25 @@ static PING_ACK: AtomicU64 = AtomicU64::new(0);
 const PING_MAX: usize = 4096;
 static PING_AMOSTRA: [AtomicU32; PING_MAX] = [const { AtomicU32::new(0) }; PING_MAX];
 /// Por modo (1..3): n, min, p50, p99, p999, max, media, em ns; 0 = nao rodou; `PING_RES[m][0] == u64::MAX` = sem resposta.
-static PING_RES: [[AtomicU64; 7]; 4] = [const { [const { AtomicU64::new(0) }; 7] }; 4];
+static PING_RES: [[AtomicU64; 7]; 5] = [const { [const { AtomicU64::new(0) }; 7] }; 5];
 
 /// Espera 1 passo. WFE so nos primeiros ~100 us desde `desde` (cntpct): depois disso gira (spin), para que nenhum lado fique dormindo
 /// sem fim se um SEV se perder (o SEV nao tem limite de tempo; a rodada nao pode travar por isso).
 #[inline]
 fn ping_espera(modo: u32, desde: u64) {
-    if modo == 3 && crate::arch::timer::counter().wrapping_sub(desde) < crate::arch::timer::frequency() / 10_000 {
+    // WFE tem rede de seguranca (evento do timer generico a cada ~4,7 us, ligado em `evento_timer`); modos 3 (SEV) e 4 (LDAXR sem SEV)
+    if modo >= 3 && crate::arch::timer::counter().wrapping_sub(desde) < crate::arch::timer::frequency() / 10_000 {
         unsafe { core::arch::asm!("wfe", options(nomem, nostack)) };
     } else {
         core::hint::spin_loop();
+    }
+}
+/// Modo 4: arma o monitor exclusivo no endereco ANTES de conferir o valor (a escrita do outro nucleo o limpa e acorda o WFE sem SEV).
+#[inline]
+fn ping_arma(modo: u32, p: &AtomicU64) {
+    if modo == 4 {
+        let _v: u64;
+        unsafe { core::arch::asm!("ldaxr {v}, [{p}]", v = out(reg) _v, p = in(reg) p.as_ptr(), options(nostack)) };
     }
 }
 #[inline]
@@ -1779,8 +1909,12 @@ pub fn ping_resp() {
         }
         return;
     }
-    // modos 2 e 3: a thread se dedica ao ping ate o chamador terminar (curto: o chamador roda no maximo ~PING_MAX pings; nao e a partida de uma rodada)
+    // modos 2, 3 e 4: a thread se dedica ao ping ate o chamador terminar (curto: o chamador roda no maximo ~PING_MAX pings; nao e a partida de uma rodada)
+    if m >= 3 {
+        evento_timer(true);
+    }
     while PING_MODO.load(Relaxed) == m {
+        ping_arma(m, &PING_REQ);
         let r = PING_REQ.load(Acquire);
         if r != last {
             PING_ACK.store(r, Release);
@@ -1791,11 +1925,14 @@ pub fn ping_resp() {
             ping_espera(m, desde);
         }
     }
+    if m >= 3 {
+        evento_timer(false);
+    }
 }
 
 /// Roda `n` pings no modo `modo` (1..3) no nucleo de quem chama (o rig em rt = nucleo 2). Devolve 0 se ok, 1 se a thread nao respondeu.
 pub fn ping_roda(modo: u32, n: u32) -> u64 {
-    let modo = modo.clamp(1, 3);
+    let modo = modo.clamp(1, 4);
     let n = (n as usize).clamp(1, PING_MAX);
     let f = crate::arch::timer::frequency().max(1);
     // so com a thread fixada e em baixa latencia (e a unica que responde)
@@ -1819,6 +1956,9 @@ pub fn ping_roda(modo: u32, n: u32) -> u64 {
     }
     PING_ACK.store(0, Relaxed);
     PING_REQ.store(0, Relaxed);
+    if modo >= 3 {
+        evento_timer(true); // nucleo de quem chama (2); a thread USB liga o dela ao entrar no laco dedicado
+    }
     PING_MODO.store(modo, Release);
     if modo != 1 {
         // da a vez a thread entrar no laco dedicado
@@ -1833,6 +1973,7 @@ pub fn ping_roda(modo: u32, n: u32) -> u64 {
         PING_REQ.store(i as u64, Release);
         ping_avisa(modo);
         loop {
+            ping_arma(modo, &PING_ACK);
             if PING_ACK.load(Acquire) == i as u64 {
                 break;
             }
@@ -1849,6 +1990,9 @@ pub fn ping_roda(modo: u32, n: u32) -> u64 {
         }
     }
     PING_MODO.store(0, Release);
+    if modo >= 3 {
+        evento_timer(false);
+    }
     ping_avisa(3); // acorda a thread se ela dorme em WFE
     ping_avisa(3);
     let skip = if n > 64 { 16 } else { 0 }; // os primeiros pings pagam a entrada da thread no laco dedicado
@@ -1870,7 +2014,7 @@ pub fn ping_roda(modo: u32, n: u32) -> u64 {
 
 pub fn ping_text() -> String {
     let mut s = String::new();
-    for (m, nome) in [(1usize, "volta_real"), (2, "flag_espera_ativa"), (3, "flag_sev_wfe")] {
+    for (m, nome) in [(1usize, "volta_real"), (2, "flag_espera_ativa"), (3, "flag_sev_wfe"), (4, "flag_ldaxr_wfe")] {
         let r = &PING_RES[m];
         let n = r[0].load(Relaxed);
         if n == 0 {

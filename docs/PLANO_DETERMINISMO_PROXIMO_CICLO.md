@@ -590,3 +590,36 @@ Pendente do §14.2 (instrumentação só de medida que o plano pedia): carimbo "
 ### 15.6 Prova no QEMU (só encanamento; aparelho falso)
 
 `sync=3`, `sync=1` e `sync=2`: o estado chegou nos três (espera de 7 a 29 ms no QEMU), PRONTO_OUT no núcleo 3, PRONTO_IN, PRIME no núcleo 2 (H e H2), a thread só consome a PCM depois do PRIME (portão), rodada terminou sem travar. `check-bloqueio.py` ok (plano de 711 B, 59 min).
+
+### 15.7 Revisão (gestora, análise endossada pelo usuário): WFE+SEV como 1ª implementação experimental do braço H; polling mantido como controle
+
+**O que foi implementado (branch `claude/sincronia-3-2`):** disparo 3→2 **no regime** (não só na partida), em dois mecanismos, ligados por `sync=N` (bit 2 = WFE+SEV; bit 3 = LDAXR+WFE sem SEV; os bits 0-1 seguem sendo a sincronia de partida):
+- **HW (WFE+SEV):** a thread USB (núcleo 3) carimba o início da publicação do lote, publica (`CAP_WR` Release), executa `dsb ish; sev`; o rig (núcleo 2), quando a leitura da captura volta vazia, chama a syscall `espera` (op 33) que dorme em `wfe`.
+- **HL (LDAXR+WFE, sem SEV):** o kernel arma o monitor exclusivo em `CAP_WR` (`ldaxr`) antes de conferir; a escrita da thread em `CAP_WR` limpa o monitor e gera o evento. Diferença esperada: acorda já no 1º quadro do lote (o `CAP_WR` é publicado por quadro; o SEV do HW só sai depois dos 6), então pode ler lote parcial.
+- **H (controle):** sincronia de partida com o rig girando (polling), como hoje. **C** e **E** como antes.
+
+**Pontos da análise e como foram atendidos**
+
+| Ponto | Tratamento |
+|---|---|
+| (1) publicar antes de sinalizar | `CAP_WR.store(Release)` por quadro; `dsb ish` imediatamente antes do `sev` (`esp_pub_fim`) |
+| (2) SEV não é direcionado; evento nunca substitui contador | a espera confere SEMPRE `CAP_WR != CAP_RD` em cada acordar; evento perdido ou espúrio só custa uma volta; `wfes` e `por_prazo` são contados |
+| (3) ninguém dorme indefinidamente | o núcleo 3 **não usa WFE** (continua em espera ativa sobre o anel de eventos do xHCI: o evento do controlador vem por DMA, não por SEV). O núcleo 2 tem 2 redes de segurança: prazo de 50 µs em ticks do contador (conferido a cada acordar) e **evento periódico do timer genérico** (`CNTKCTL_EL1.EVNTEN`, EVNTI=7, 1 evento a cada ~4,7 µs a 54 MHz) ligado só durante a rodada, no núcleo do rig, e desligado no fim; um WFE nunca passa de ~5 µs sem acordar nem por SEV perdido. Nenhuma espera fixa arbitrária (o prazo só limita a espera por dado) |
+| (4) custo | medido por rodada (`vivo_espera`): chamadas, acordadas com dado, saídas por prazo, WFEs executados e **latência de despertar** (do início da publicação do lote até o rig ver `CAP_WR` mudado) em 8 faixas (<1, <2, <5, <10, <20, <50, <100, ≥100 µs) + média e máximo; mais `rig ping` (agora 4 modos, n = 2000 por modo): volta_real, flag_espera_ativa, flag_sev_wfe, **flag_ldaxr_wfe**. Orçamento escrito antes (hipótese, não medida): 8.000 lotes/s a 48 kHz bloco 6 = 16.000 sinalizações/s (3→2 e 2→3); 1 µs por lote nas duas transições = 16.000 µs/s = 1,6% de um núcleo (0,8% por transição); só valem os números do Pi |
+
+**WFE é interceptado?** Lido no código (não medido): (a) EL2: `boot.s` põe `HCR_EL2 = RW` só (TWE = 0) e desce para o EL1; não há hypervisor, então nenhum WFE do EL1 é interceptado no EL2; (b) EL1: `SCTLR_EL1 = 0x30D00800` (nTWE, bit 18 = 0) e `mmu.rs` só liga M/C/I: **um WFE em EL0 é interceptado para o EL1** (`exception.rs` reconhece a classe 0x01 “WFI/WFE interceptado”). Por isso a espera é uma **syscall** (WFE em EL1). O kernel já usa `wfe` em EL1 (`arch/mod.rs`, ocioso). Não limitar nem mexer em `nTWE`/escalonador. (c) No QEMU (TCG) o WFE existe e o SEV acorda, mas o tempo não vale nada. **Hipótese a testar no Pi:** a memória do anel é Normal Inner-Shareable cacheável, condição para o monitor exclusivo global do LDAXR funcionar entre núcleos; se o HL tiver `por_prazo` alto e `com_dado` baixo com despertar na casa de 5 µs (só o timer acordando), o monitor não está gerando o evento.
+
+**Critérios escritos antes (cada um vale como hipótese, com N e configuração: Quantum ES 2, 48 kHz, bloco 6, cadeia vazia, G1+G2, 20 rodadas de 20 s por braço):**
+
+| Hipótese | Sustenta | Refuta | Teste que decide |
+|---|---|---|---|
+| H-WFE-DESPERTAR: acordar o rig por WFE+SEV é mais rápido e menos variável que girar | despertar p99 e máximo (`vivo_espera`) menores que a latência de percepção do dado no polling (volta ~0,5 ms do `on_tick`; no `rig ping`, `volta_real` p99/max) e max < 125 µs em 20/20 rodadas | p99 do HW maior que o p99 do polling no `rig ping`, ou max ≥ 125 µs em alguma rodada | `rig ping` + `vivo_espera` (HW) |
+| H-WFE-CUSTO: o custo de sinalizar não aparece no RTL físico | mediana do RTL físico de HW dentro de ±1 pacote (125 µs) da de H nas 20 rodadas, e sem aumento de laços lentos (voltas do rig ≥ 2 ms: 0) | RTL de HW acima da de H por mais de 1 pacote em mais de 3 de 20 rodadas | `malha_tabela` de H x HW |
+| H-LDAXR: o monitor exclusivo basta (sem SEV) | HL: `com_dado` ≥ 95% das chamadas e despertar p50 ≤ o do HW | HL com `por_prazo` > 20% e faixas concentradas em 2-5 µs (só o timer) | `vivo_espera` (HL) x (HW) |
+| H-DETERMINISMO (do §15.5, mantida) | H/HW/HL com 0 de 20 rodadas no regime C e nível em 1,125 ms (±1 pacote) em 20/20 | alguma rodada no regime C ou nível fora disso | `malha_tabela` + `vivo_sincronia` |
+
+**Duração esperada do pacote:** 5 braços x 20 rodadas x (20 s + ~15 s de abertura) = **59 min** (3560 s), limite 14240 s, mais pré/pós-verificação do loopback (~12 s) e `rig ping` (4 modos). Plano `bloqueio12` (717 B), braços **C, E, H, HW, HL** (H1/H2 ficam para depois, se H ou HW mostrarem efeito).
+
+**Não implementado:** (i) o disparo 2→3 no regime (a thread USB já gira; custo = a volta; só se medirá o ida e volta no ping); (ii) IPI; (iii) WFE no núcleo 3; (iv) a instrumentação do §14.2.
+
+**QEMU (só encanamento):** `sync=7` e `sync=11` rodaram sem travar: `vivo_espera` mostra chamadas, acordadas com dado, prazos e faixas (HW: 32.145 chamadas, 32.028 com dado; HL: 55.289 chamadas, 23.010 com dado, 32.279 por prazo); `rig ping` respondeu nos 4 modos. Esses números não valem (tempo do TCG).

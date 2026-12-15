@@ -1418,6 +1418,9 @@ static ESPERA: AtomicUsize = AtomicUsize::new(0);
 /// SINCRONIA de partida (bracos H1/H2/H do bloqueio12, `sync=N`): bit 0 = 3->2 (o rig espera PRONTO_IN do kernel antes de comecar), bit 1 = 2->3 (o kernel aplica o
 /// pedido na propria thread, o rig espera PRONTO_OUT e declara PRIME). SYNC_RES = (us esperados pelo estado, 1 se chegou / 0 se esgotou os 500 ms de guarda-corpo, epoca).
 static SYNC_MASK: AtomicUsize = AtomicUsize::new(0);
+/// DISPARO 3->2 no regime (bracos HW/HL do bloqueio12): 0 = o rig gira lendo a captura (hoje); 1 = quando nao ha dado dorme em WFE ate a thread USB dar SEV;
+/// 2 = LDAXR+WFE sem SEV. A espera e uma syscall do kernel (WFE em EL0 e interceptado) com prazo de ~50 us e evento do timer como rede de seguranca.
+static ESPERA_MODO: AtomicUsize = AtomicUsize::new(0);
 static SYNC_RES: [core::sync::atomic::AtomicU64; 3] = [const { core::sync::atomic::AtomicU64::new(0) }; 3];
 static ESPERA_RES: [core::sync::atomic::AtomicU64; 2] = [const { core::sync::atomic::AtomicU64::new(0) }; 2];
 fn marco_k(txt: &str, i: usize) -> (u64, u64, u64) {
@@ -1612,7 +1615,11 @@ impl App for Rig {
         let spin = self.f / 2000;
         loop {
             if !self.pump() {
-                core::hint::spin_loop(); // sem syscall: o yield martelava a trava do escalonador
+                if ESPERA_MODO.load(Ordering::Relaxed) != 0 {
+                    ulib::audio_soak_val(33, 0); // dorme em WFE ate chegar dado (o evento nunca substitui o contador: o kernel confere CAP_WR != CAP_RD)
+                } else {
+                    core::hint::spin_loop(); // sem syscall: o yield martelava a trava do escalonador
+                }
             }
             if ticks().wrapping_sub(t0) > spin {
                 break;
@@ -2321,7 +2328,7 @@ fn ping_run(out: &str, extra: &[String]) {
         ulib::audio_latency(lead | ulib::audio::LATE_FLAG);
         ulib::sleep(500);
         let mut ok_all = true;
-        for modo in [1u64, 2, 3] {
+        for modo in [1u64, 2, 3, 4] {
             let r = ulib::audio_soak_val(31, modo << 32 | n);
             ok_all &= r == 0;
             ulib::sleep(50);
@@ -2332,8 +2339,8 @@ fn ping_run(out: &str, extra: &[String]) {
         ulib::rt(false);
         res.info("ping_config", &format!("{n} pings por modo (os 16 primeiros descartados), rig em rt no nucleo {cpu}, thread USB fixada no nucleo 3 em modo tardio com guarda {lead} us; so medida, fora das rodadas; nenhuma rodada de teste roda durante o ping"));
         res.info("ping_resultado", &format!("ida e volta nucleo 2 -> 3 -> 2 em ns (min, p50, p99, p999, max, media): {txt}"));
-        res.info("ping_modos", "volta_real = a thread responde na proxima volta de audio_service (polling de hoje); flag_espera_ativa = a thread se dedica e gira lendo o flag; flag_sev_wfe = a thread dorme em WFE e o nucleo 2 faz SEV");
-        res.check("ping_respondeu", ok_all, "a thread USB respondeu nos 3 modos (se nao, o modo ficou 'sem_resposta' e o resto nao vale)");
+        res.info("ping_modos", "volta_real = a thread responde na proxima volta de audio_service (polling de hoje); flag_espera_ativa = a thread se dedica e gira lendo o flag; flag_ldaxr_wfe = como o anterior mas SEM SEV (a escrita no flag limpa o monitor exclusivo do LDAXR e acorda o WFE); flag_sev_wfe = a thread dorme em WFE e o nucleo 2 faz SEV");
+        res.check("ping_respondeu", ok_all, "a thread USB respondeu nos 4 modos (se nao, o modo ficou 'sem_resposta' e o resto nao vale)");
     }
     let verdict = if res.total == res.pass { "OK" } else if res.pass == 0 { "FALHA" } else { "PARCIAL" };
     let mut text = format!("RESULTADO rig {verdict} {}/{}\n", res.pass, res.total);
@@ -5329,7 +5336,13 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let recupera: u64 = extra.iter().find_map(|a| a.strip_prefix("recupera=")).and_then(|v| v.parse().ok()).unwrap_or(0);
     RECUP_US.store(if recupera == 1 { 2000 } else { recupera }, Ordering::Relaxed);
     ESPERA.store(extra.iter().any(|a| a == "partida=espera") as usize, Ordering::Relaxed);
-    let sync_mask: u64 = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse().ok()).unwrap_or(0) & 3; // 1 = H1 (3->2), 2 = H2 (2->3), 3 = H (os dois)
+    // `sync=N`: bits 0-1 = sincronia de partida (1 = H1 so 3->2, 2 = H2 so 2->3, 3 = H os dois); bit 2 (4) = disparo 3->2 no regime por WFE+SEV (HW);
+    // bit 3 (8) = por LDAXR+WFE sem SEV (HL). (O r.sh so repassa 2 argumentos extras, por isso tudo vai num numero.)
+    let sync_raw: u64 = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse().ok()).unwrap_or(0) & 15;
+    let sync_mask = sync_raw & 3;
+    let esp_modo: u64 = if sync_raw & 4 != 0 { 1 } else if sync_raw & 8 != 0 { 2 } else { 0 };
+    ESPERA_MODO.store(esp_modo as usize, Ordering::Relaxed);
+    ulib::audio_soak_ctl(34, esp_modo); // sempre explicito: liga/desliga o modo e o evento do timer no nucleo do rig e zera as estatisticas
     SYNC_MASK.store(sync_mask as usize, Ordering::Relaxed);
     SYNC_RES[0].store(0, Ordering::Relaxed);
     SYNC_RES[1].store(0, Ordering::Relaxed);
@@ -5765,6 +5778,12 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 .collect();
             let esp = if ESPERA.load(Ordering::Relaxed) == 1 { format!("; partida=espera: rig esperou {} ms pelo 1o fill_late ({})", ESPERA_RES[0].load(Ordering::Relaxed), if ESPERA_RES[1].load(Ordering::Relaxed) == 1 { "apareceu" } else { "ESGOTOU 500 ms" }) } else { String::new() };
             res.info("vivo_marcos_kernel", &format!("marcos de kernel da partida (cntpct, sem trava; v: 1 = us desde o ultimo sono, 4 = quadros na fila PCM, 5 = pacotes no anel, 6 = quadros levados, 7 = us na fila PCM, 8 = 1 se fez algo): {}{esp}", l.join("; ")));
+        }
+        if ESPERA_MODO.load(Ordering::Relaxed) != 0 {
+            let mut eb2 = vec![0u8; 1024];
+            let t = ulib::audio_soak_text(35, &mut eb2).to_string();
+            ulib::audio_soak_ctl(34, 0); // desliga o evento do timer no nucleo do rig
+            res.info("vivo_espera", &format!("disparo 3->2 no regime: {t}; (despertar = do inicio da publicacao do lote pela thread USB ate o rig ver CAP_WR mudado; faixas em us; por_prazo = a espera acabou por prazo de ~50 us, sem dado)"));
         }
         // bloqueio12: sincronia de partida entre os nucleos 3 e 2 (so aparece com `sync=`; instantes relativos ao 1o instante do laco)
         if SYNC_MASK.load(Ordering::Relaxed) != 0 {

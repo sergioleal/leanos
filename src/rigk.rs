@@ -383,9 +383,11 @@ impl Fake {
             let out = self.delay[self.k % 3];
             self.delay[self.k % 3] = now;
             self.k += 1;
+            ua::esp_pub_inicio();
             for f in 0..6 {
                 ua::cap_push(out[2 * f], out[2 * f + 1]);
             }
+            ua::esp_pub_fim();
             ua::CAP_LAST_PUSH.store(timer::counter(), Relaxed);
             if ua::SYNC_MODE.load(Relaxed) != 0 {
                 ua::sync_pronto_in(); // QEMU: a captura "valida" do aparelho falso (o on_cap real nao roda aqui)

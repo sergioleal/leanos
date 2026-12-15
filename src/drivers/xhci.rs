@@ -787,10 +787,14 @@ impl AudioStream {
             }
             // Amostras dos dois primeiros canais para os programas (osciloscópio/espectro/afinador).
             let ch = c.channels.max(1);
+            usb_audio::esp_pub_inicio(); // so com o modo de espera por WFE ligado (bloqueio12 HW/HL): carimbo do inicio da publicacao do lote
             for f in 0..(got / 4 / ch).min(c.mps / 4 / ch) {
                 let at = |k: usize| unsafe { read_volatile((base + (f * ch + k) * 4) as *const i32) } >> 8;
                 let l = at(0);
                 usb_audio::cap_push(l, if ch > 1 { at(1) } else { l });
+            }
+            if got > 0 {
+                usb_audio::esp_pub_fim(); // publicou (CAP_WR Release) -> dsb ish -> sev (so no modo 1)
             }
             if got > 0 && usb_audio::SYNC_MODE.load(Relaxed) != 0 {
                 usb_audio::sync_pronto_in(); // sincronia 3->2: a captura valida ja esta na CAP_RING

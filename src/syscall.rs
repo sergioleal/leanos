@@ -276,6 +276,15 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
             }
             // ping entre nucleos (`rig ping`): 31 = roda (arg = modo << 32 | n), 32 = texto
             31 => f.x[0] = crate::drivers::usb_audio::ping_roda((a[1] >> 32) as u32, a[1] as u32),
+            33 => f.x[0] = crate::drivers::usb_audio::esp_espera(),
+            34 => {
+                crate::drivers::usb_audio::esp_liga(a[1] as u32); // 0 = polling (o de hoje), 1 = WFE+SEV, 2 = LDAXR+WFE sem SEV; zera as estatisticas
+                f.x[0] = 0;
+            }
+            35 => {
+                let t = crate::drivers::usb_audio::esp_text();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
             32 => {
                 let t = crate::drivers::usb_audio::ping_text();
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);

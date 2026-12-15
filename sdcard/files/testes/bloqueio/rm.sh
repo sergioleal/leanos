@@ -43,6 +43,7 @@ test x$QU = x1 || tinfo $2-kexp "$(grep 'vivo_kexp\|vivo_aquece_k1' $1/$2/result
 test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\|vigia_laco\|vigia_nucleos' $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-sincronia "$(grep vivo_sincronia $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-espera "$(grep vivo_espera $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-malha-tabela "$(grep malha_tabela $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-malha-direto "$(grep malha_direto $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-malha-cadeia "$(grep malha_cadeia $1/$2/resultado.txt)"
