@@ -6,7 +6,7 @@
 //   cabecalho  x-sig: HMAC-SHA256 hex, chave = segredo WRITE_KEY, mensagem = "<pacote>/<rodada>/<nome>\n<sha256 hex do corpo>"
 //   (sem relogio no Pi: nao ha timestamp; reenviar o mesmo arquivo so regrava o mesmo conteudo.)
 //   pacote = 4 digitos; rodada = 1..2 digitos; nome = [a-z0-9_.-]{1,48} com extensao .txt/.log
-//   Limites: 64 KiB por arquivo, 256 KiB por pacote, CAP_DIA gravacoes por dia (o plano gratis do KV: 1000 gravacoes/dia).
+//   Limites: 64 KiB por arquivo, 3 MiB por pacote (rodada de coleta: ate 40 arquivos colheita-NN.txt), CAP_DIA gravacoes por dia (o plano gratis do KV: 1000 gravacoes/dia).
 //   Retomada: GET /r/<pacote>/<rodada>/<nome>/tam (sem autenticacao nao; usa o mesmo x-sig sobre "<caminho>\n") devolve o tamanho
 //   ja guardado, para o Pi nao reenviar o que ja chegou.
 // Ler (PC):     GET /r/<pacote>            lista "<rodada>/<nome> <bytes>" por linha
@@ -16,7 +16,7 @@
 const RE = /^\/r\/(\d{4})(?:\/(\d{1,2})\/([a-z0-9_.-]{1,48}\.(?:txt|log))(\/tam)?)?$/;
 const TTL = 30 * 86400;
 const MAX_ARQ = 64 * 1024;
-const MAX_PACOTE = 256 * 1024;
+const MAX_PACOTE = 3 * 1024 * 1024;   // era 256 KiB; a coleta de `testes` (update coletar, ate 40 pacotes colheita-NN.txt de 60 KiB) passa disso
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function hmac(chave, msg) {

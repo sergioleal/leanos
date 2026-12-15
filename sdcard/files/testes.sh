@@ -14,4 +14,7 @@ source /testes/resumo.sh
 eachline TS_N /testes/lista.txt source /testes/um.sh $TS_N $TS_N_ARGS
 unset TS_N TS_N_ARGS
 tfim
+# Coleta SEM cartao (docs/UPDATE.md): manda os resultados ao Worker de retorno; o PC traz com scripts\coletar-remoto.ps1. So no cartao de testes
+# (sem /retorno.key nao faz nada). Nunca derruba a rodada: o resultado ja esta em /dados/testes.
+test -f /bin/update && test -f /retorno.key && update coletar
 exit 0
