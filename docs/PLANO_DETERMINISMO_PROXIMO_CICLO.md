@@ -450,3 +450,81 @@ Dado: 1,124 a 1,125 ms em 20/20 a ~100 ms; durante a rodada de 20 s o anel médi
 - Sustenta: o fim do transitório (40 a 50 ms) coincide com a 1ª campainha com pacotes novos (marco 5 = 1º `fill_late` + 32 a 45 ms); em E15 (1º `fill_late` 38 ms antes do laço) o transitório já passou aos 10 ms; `done` atrasado até 32 pacotes (4 ms) bate com os ~1,7 a 1,9 ms de excesso (2,8 a 3,0 menos 1,125) mais a granularidade da janela.
 - Refutaria: transitório que não acompanha o marco 5, ou anel inflado em E15.
 - Consequência: nos primeiros ~40 ms o `anel` SUPERESTIMA o adiantamento real (o nível real pode já ser 1,125 ms); só o `vivo_partida` de ~100 ms é confiável. Sem efeito no critério de nível.
+
+
+## 14. PLANO do bloqueio12: validação FÍSICA do adiantamento e da partida sincronizada (diretriz do usuário via gestora; SÓ PLANO: nada implementado, nada montado)
+
+Nenhuma hipótese abaixo está confirmada. Dado = medido (arquivo/linha); hipótese = H com critério numérico escrito ANTES de rodar.
+
+### 14.1 A contradição, com o que já está escrito no repositório (dados, não interpretação)
+
+| Fonte | Configuração | O que mediu | Resultado |
+|---|---|---|---|
+| `docs/AUDIO.md` §6 (varredura do lead, `audio lat`, cabo Main 1 -> entrada 1, 20 cliques por rodada) | 48 kHz, UAC2 high-speed, pacote de 125 µs, IOC a cada 2, modo NORMAL com lead 2,3 a 6,0 ms | escrita -> 1º retorno (físico) | total - lead = 1,44 a 1,65 ms; reta de inclinação ~1 (cada ms de lead soma 1 ms); extrapolado a lead 0: ~1,5 ms (1,4 a 1,65) |
+| `docs/LATENCIA_32_AMOSTRAS.md` | 48 e 192 kHz, S1 N=1 mf guarda 0 (#0201) e S2 (#0200), cadeia | 1º -> 2º retorno (round trip pela cadeia, `lat2`) | p50 1875..1999 µs (48 kHz) e 1375..1500 µs (192 kHz); piso 1500 a 1750 µs |
+| #0294 (`out\testes\20261215-165410\bloq_gh8`) | 48 kHz, bloco 6, modo TARDIO, guarda 1,000 ms, `vivo` sem malha | anel + fila PCM a ~100 ms (SEM round trip físico) | C 9,0 a 60,9 ms; E 1,124 a 1,125 ms |
+
+Leitura (hipótese, não conclusão): o benchmark de ~1,3 a 2,0 ms é "hardware + o que a fila já tinha à frente"; o próprio `AUDIO.md` mostra que o round trip físico CRESCE 1 ms por ms de lead. Se o #0294 deixou 9 a 61 ms de áudio válido à frente, a mesma conta dá um round trip físico de ~10 a ~63 ms, e a contradição não existe; se o round trip físico for ~1,3 ms COM 61 ms na fila, então o número 61 ms é artefato (H2). **Não havia round trip físico no #0293 nem no #0294**, então o que falta é medir os dois NA MESMA rodada. As configurações diferem (modo normal x tardio, guarda 0 x 1,000 ms, S1/S2 x parâmetros do pacote `bloqueio`, bloco 32/64 x 6, versão do driver e do rig), por isso a comparação é por inclinação e intercepto, não por igualdade de números.
+
+### 14.2 O que já existe e responde a cada pedido (reutilizar) x o que falta (só o indispensável)
+
+| Pedido | Já existe | Falta |
+|---|---|---|
+| LOOPBACK físico + pré-verificação | `rig soak <pasta> so=preverif` (1 clique a cada 100 ms por 3,5 s, ~6 s; usado no `eprod`; imprime `soak_preverif`: "N cliques voltaram, M perdidos"). Cabo analógico Main 1 -> entrada 1 da própria Quantum (sem porta USB do Pi), ganho da entrada no mínimo, 48 V e Inst desligados (`docs/AUDIO.md` §6.3). Quantum em usb0 porta 2 (posição 3), posição 1 vazia | o texto "33/33" NÃO existe no repositório; 3,5 s a 100 ms dá 33 a 35 cliques. Critério explícito proposto: N >= 33 e 0 perdidos, antes E depois da série; sem isso o teste não roda |
+| RTL físico P50/P99/max na mesma rodada | `rig vivo ... malha` (já usa o loopback; o rig escreve o clique na PRÓPRIA fila de saída; `malha_tabela`: direto_p50, cadeia p50/p99/p999/max; `malha_direto`/`malha_cadeia` com a série) | só falta P99/max do DIRETO na tabela (mudança só no rig) |
+| CAP_RING, PCM, anel, adiantamento | sonda do kernel (op 15): `entrada_k` min/média/máx (quadros), anel e PCM (µs), `vivo_evolucao`, `vivo_fila_abs` | converter quadros em µs na tabela (rig) |
+| Descritores submetidos x áudio válido | `anel` = áudio JÁ ESCRITO a frente de `done`; descritores = `pushed - done` (atômico `LEAD`, não exportado na sonda) | exportar `descr` (min/média/máx) na sonda (1 campo) |
+| Idade das amostras na entrada do DSP | `ek` + `er` (quadros na CAP_RING e na fila do rig) | nenhuma: em fila FIFO contínua a idade da amostra mais antiga = ocupação / taxa; para o clique a idade é exata (`tc` -> `open_us` do log do rig) |
+| Idade na entrega ao USB | PCM em µs (idem), `ts` do clique | carimbo do instante em que o 1º quadro do clique SAI da fila PCM (hoje `ts` só existe se a PCM zerar, o que nunca acontece com excedente constante) |
+| Passageiro com sequência | `RECS` por clique (seq, `tw`, `ts`, `tc`, `td`) + `click_log` do rig + `decompor` | o carimbo acima (marcador por índice cumulativo de quadros: 2 atômicos e 1 comparação em `pcm_take` só enquanto há marcador) |
+| Descartes | `perdas`, G2, `sil` inventado, `tocados` | contador do DRENO da entrada (quadros descartados antes do laço; hoje não é gravado) |
+| Janela do detector > 61 ms | 1º retorno espera até 500 ms; 2º retorno (cadeia) espera 80 ms depois do 1º (`audio_soak.rs`, `f*80/1000`) | 80 ms deixa ~15 ms de folga sobre 61 ms + 1,5 ms + cadeia: insuficiente para "retorno tardio não vira perda". Proposta: 2º retorno até 150 ms e CLASSE separada `tardio` (> 61 ms) x `perdido` (nenhum retorno). Intervalo entre cliques 200 ms (> 61 + 62 = 123 ms) |
+
+Instrumentação nova indispensável (4 itens, todos só medida, sem lock, sem espera, sem mudar o comportamento): (1) carimbo "1º quadro do clique saiu da PCM"; (2) `descr` na sonda; (3) contador de quadros descartados pelo dreno + ek imediatamente antes do dreno; (4) janela do 2º retorno 80 -> 150 ms com classe `tardio`. Mais, no rig: tabela por rodada e P99/max do direto.
+
+### 14.3 Matriz
+
+| Item | Valor |
+|---|---|
+| Braços | C = partida convencional (`recupera=1`, como no #0294); E = `partida=espera` (idem). Os dois com `malha` (clique físico) |
+| Rodadas | 20 por braço x 20 s, ordem ALTERNADA C,E,C,E,... (não a rotação de 3 do #0294) |
+| Hardware | Quantum ES 2, usb0 porta 2 (posição 3), 48 kHz, bloco 6, cadeia vazia (`pk/v0`), G1 (núcleo 3 só da thread de áudio, núcleo 2 só do rig) + G2 (`recupera=1`), mesmos parâmetros de transporte do #0294 (guarda 1,000 ms tardio, `ctrl=thread`) |
+| Pré-condição | `rig soak so=preverif` com N >= 33 e 0 perdidos ANTES; se falhar o plano para (como o `eprod`), sem rodadas; repete DEPOIS e registra |
+| Cliques | 1 a cada 200 ms (~100 por rodada; o 1º cai no 1º instante do laço: dá a latência da 1ª amostra); marcação do instante de cada clique relativo ao início do laço |
+| Duração esperada | 40 rodadas x ~35 s (20 s + partida/gravação, como no #0294) ~ 24 min + 2 x 6 s de pré-verificação; limite generoso 4x (`limite=` ~ 5700 s) |
+| Plano de teste | grupo `gh9` no `gen-bloqueio.py`, plano `bloqueio12` (< 1024 B), sessão `bloq_gh9`; `check-bloqueio.py` e `qemu-bloqueio-test.ps1` estendidos |
+| Saída por rodada | uma linha: rodada, braço, espera inicial (ms), CAP_RING (quadros e µs; min/média/máx), PCM (µs), anel (µs), descritores (µs), adiantamento a ~100 ms e no fim (µs), RTL direto P50/P99/max, RTL cadeia P50/P99/max, cliques (n, perdidos, tardios), perdas, descartes (dreno, G2, silêncio inventado), tempo de inicialização, RTL do 1º clique |
+| Análise no PC | `scripts/analisa-bloqueio12.py`: CSV de 40 linhas + gráfico adiantamento (X) x RTL direto P50 (Y) por braço, com reta ajustada e o intercepto |
+| Cuidado do cabo | o usuário precisa deixar o cabo Main 1 -> entrada 1 LIGADO antes da gravação do cartão; o gate da malha mantém a saída da cadeia muda (sem realimentação) |
+
+### 14.4 A espera inicial do E (perguntas do usuário) com o que o código diz e o que a rodada vai provar
+
+| Pergunta | Hoje (leitura de código; hipótese) | Como a rodada decide |
+|---|---|---|
+| O USB IN continua capturando? | Sim: a captura é do controlador (240 TRBs pré-enfileirados) e a thread de áudio (modo normal, uma volta a cada ~10 ms, depois fixada) trata os eventos | `ek` (CAP_RING) crescendo durante a espera |
+| A CAP_RING recebe? | Sim, até 16384 quadros (341 ms); a espera máxima vista foi 120 ms (5760 quadros), sem estouro | `ek` máx no fim da espera; `perdas de entrada` = 0 |
+| O núcleo 2 lê? Processa mas segura a entrega? | Não: o rig está no laço de espera (`sleep(1)` + leitura do texto do kernel), antes da folga de silêncio e do dreno; não lê nem processa; a PCM fica em 0 | `lidos`/`esc` = 0 e PCM = 0 durante a espera; marca do 1º `pump` |
+| Amostras antigas acumuladas? Descarte? | Ficam na CAP_RING e o DRENO da entrada as DESCARTA antes do laço (comportamento existente, não novo). É descarte de amostras VELHAS antes de qualquer saída, mas é descarte: precisa aparecer | contador novo do dreno (quadros e µs) por rodada |
+| Reinício de contadores? | `set_latency` zera marcos e `GAP_PULADO`; o rig zera seus contadores no início do laço | `lidos`, `esc`, `toc`, `sil` relativos ao início (já no `vivo_evolucao`) |
+| O USB OUT manda silêncio? | Sim: pacotes de silêncio do modo normal (anel de 464 pacotes) e depois os de silêncio do modo tardio | `sil` (kernel) e `tocados` = 0 antes da 1ª escrita real |
+| Idade da 1ª amostra válida entregue | depois do dreno a CAP_RING está vazia: idade ~ 1 pacote (125 µs) | RTL do 1º clique e `ek` logo depois do dreno |
+| Inicialização x 1ª amostra x regime | três números distintos por rodada | T_init (`set_latency` -> 1º instante do laço), RTL do 1º clique, RTL P50 depois de 500 ms |
+
+### 14.5 Hipóteses e critérios (escritos antes de rodar; N = 40 rodadas, ~60 a 100 cliques por rodada; R = RTL direto P50 da rodada; A = anel + PCM a ~100 ms; Pres = residência do clique na PCM, clique a clique)
+
+| H | Afirma | SUSTENTA se | REFUTA se |
+|---|---|---|---|
+| H1 acúmulo real | o RTL físico cresce com o adiantamento | regressão R = a + b x A sobre as 40 rodadas com b em [0,8; 1,2] (IC95% dentro de [0,7; 1,3]) e R - Pres com IQR <= 0,5 ms (o resto do caminho é constante); a em [0,8; 2,2] ms (compatível com 1,4 a 1,65 ms do `AUDIO.md`) | IC95% de b abaixo de 0,5 |
+| H2 artefato da métrica | A mede outra coisa (reserva/capacidade): A de 9 a 61 ms e R ~ 1,3 ms | b < 0,3 e R <= 2,5 ms em >= 10 rodadas C com A >= 9 ms | b >= 0,8 |
+| H3 espera deslocada | no E a PCM cai a ~0 mas a espera aparece na entrada | no E, idade na entrada ((ek + er) / taxa) média >= 1 ms ACIMA da média dos C, ou R_E nao cai pelo menos 0,5 x (mediana A_C - A_E) | no E, ek + er <= 0,5 ms e R_E cai >= 0,9 x (mediana A_C - A_E) |
+| H4 preenchimento inicial | parte do A é silêncio/reserva, não áudio válido | (prime + silêncio inventado + descritores de silêncio) > 20% de A em rodadas C com A >= 9 ms, ou R acompanha A - reserva melhor que A | essa fração < 5% e R acompanha A |
+| H5 redução real | o E reduz a latência física sem deslocar a espera nem descartar áudio válido | R_E <= mediana R_C - 0,9 x (mediana A_C - A_E) +- 1 ms, E ek + er <= C, 0 perdas, 0 G2, e o descarte do dreno só de amostras anteriores ao 1º `fill_late` | R_E >= mediana R_C - 0,5 x (mediana A_C - A_E) |
+
+Respostas do ENCERRAMENTO (a escrever só com o resultado): (1) "os 60,9 ms são latência real": sim se, em rodada C com A >= 50 ms, R >= A - 1 ms (R - Pres constante); valor interno mal interpretado se R ~ 1,3 ms. (2) "a partida sincronizada reduz a latência física ou só muda onde o áudio espera": reduz se H5; só desloca se H3; a rodada informa ainda o CUSTO no tempo de inicialização (T_init do E: 7 a 120 ms a mais no #0294).
+
+Critérios gerais de aceitação: 0 perdas e 0 G2 nas rodadas válidas; nenhum retorno tardio (> 61 ms) contado como perdido; sem descarte nenhum para fabricar latência menor (o dreno entra na tabela); resultados registrados como dados, hipóteses com a regra de sustenta/refuta acima.
+
+### 14.6 Escopo e manifesto previsto (NADA disso foi feito)
+
+Arquivos: `src/drivers/audio_soak.rs` (carimbo de saída da PCM, janela 150 ms, classe tardio), `src/drivers/usb_audio.rs` (marcador em `pcm_take`, `descr` na sonda), `src/drivers/xhci.rs` (exportar `descr`), `user/src/bin/rig.rs` (contador do dreno, tabela por rodada, P99/max do direto), `scripts/gen-bloqueio.py`, `scripts/check-bloqueio.py`, `scripts/qemu-bloqueio-test.ps1`, `scripts/analisa-bloqueio12.py`, `sdcard/planos/bloqueio12.txt`, `sdcard/files/testes/bloq_gh9/`, `sdcard/files/testes/bloqueio/r.sh`. Fora de escopo (mantido): handshake definitivo, spinlock, driver além da instrumentação, buffer/guarda, DSP, investigação paralela, descarte para reduzir latência.
+Dry-run: (a) `check-bloqueio.py` (tamanho do plano < 1024 B, duração); (b) `qemu-bloqueio-test.ps1` (só encanamento: sem loopback físico no QEMU a malha pode não devolver cliques); (c) `sd-stage.ps1` só com a liberação da gestora; o teste NÃO roda se a pré-verificação do loopback não der N >= 33 e 0 perdidos.
