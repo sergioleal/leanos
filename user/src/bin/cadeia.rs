@@ -649,8 +649,18 @@ type TeclaModal = (usize, Tecla, &'static [u8], u8);
 const ICON_VISTA_CAIXAS: &[u8] = ulib::icon!("cadeia/w1");
 const ICON_VISTA_PEDAL: &[u8] = ulib::icon!("cadeia/w2");
 const ICON_VISTA_REAL: &[u8] = ulib::icon!("cadeia/w3");
-const ICON_GRUPO_ANT: &[u8] = ulib::icon!("cadeia/v3");
-const ICON_GRUPO_SEG: &[u8] = ulib::icon!("cadeia/v4");
+/// Página 1 (liga/desliga) com mais pedais que as 8 teclas: a tecla diz quais pedais o D6 passa a mostrar.
+const ICONS_PEDAIS: [&[u8]; 8] = [
+    ulib::icon!("cadeia/ped1"),
+    ulib::icon!("cadeia/ped2"),
+    ulib::icon!("cadeia/ped3"),
+    ulib::icon!("cadeia/ped4"),
+    ulib::icon!("cadeia/ped5"),
+    ulib::icon!("cadeia/ped6"),
+    ulib::icon!("cadeia/ped7"),
+    ulib::icon!("cadeia/ped8"),
+];
+const PEDAIS_TXT: [&str; 8] = ["1 a 8", "9 a 16", "17 a 24", "25 a 32", "33 a 40", "41 a 48", "49 a 56", "57 a 64"];
 /// Cor de cada plugin (mesma ordem de PLUG_NOMES; a mesma dos ícones do D6).
 const PLUG_COR: [u32; 14] = [0x8246C8, 0xC8781E, 0x1E78A0, 0x288250, 0xA03C6E, 0x465ABE, 0x1E8282, 0x968214, 0x646496, 0x8C503C, 0x3C783C, 0x783232, 0xA03C6E, 0x5A5A6E];
 /// Pedal já desenhado (vista pedaleira): só é redesenhado quando o plugin, o estado ou os valores mudam.
@@ -702,7 +712,7 @@ struct Cadeia {
     quit: bool,
     z_pend: bool,
     pagina: u8, // código interno da página do D6: 1 = editar, 2 = cadeias, 3 = liga/desliga, 4 = boards (a ordem na tela é ORDEM_PAG)
-    grupo: usize, // página 3: grupo de 12 plugins
+    grupo: usize, // página liga/desliga: qual bloco de 8 pedais o D6 mostra (0 = pedais 1 a 8, 1 = 9 a 16...)
     icons3: Vec<(usize, &'static [u8])>,
     vista: u8,             // 1 = caixas, 2 = pedaleira, 3 = pedaleira realista
     ajuda: bool,           // tabela de atalhos do teclado aberta (? ou :ajuda)
@@ -1201,6 +1211,36 @@ impl Cadeia {
         }
         l
     }
+    /// Blocos de 8 pedais da cadeia atual (página liga/desliga): 1 = cabe tudo nas teclas.
+    fn n_blocos(&self) -> usize {
+        self.plugins_da_cadeia().len().div_ceil(N3).clamp(1, PEDAIS_TXT.len())
+    }
+    /// Teclas de trocar o bloco de pedais (posição, bloco de destino): nenhuma com 1 bloco; com 2, só a tecla 10
+    /// (o outro bloco); com 3 ou mais, tecla 6 = bloco anterior e tecla 10 = bloco seguinte (circular).
+    fn teclas_blocos(&self) -> Vec<(usize, usize)> {
+        let n = self.n_blocos();
+        let g = self.grupo.min(n - 1);
+        match n {
+            1 => Vec::new(),
+            2 => [(9usize, 1 - g)].iter().copied().collect(),
+            _ => [(5usize, (g + n - 1) % n), (9, (g + 1) % n)].iter().copied().collect(),
+        }
+    }
+    /// "pedais 9 a 16 de 20" ou "pedal 17 de 17" (vazio se a cadeia cabe nas teclas).
+    fn txt_bloco(&self) -> String {
+        let n = self.n_blocos();
+        if n <= 1 {
+            return String::new();
+        }
+        let tot = self.plugins_da_cadeia().len();
+        let g = self.grupo.min(n - 1);
+        let (a, b) = (g * N3 + 1, ((g + 1) * N3).min(tot));
+        if a == b {
+            format!("pedal {a} de {tot}")
+        } else {
+            format!("pedais {a} a {b} de {tot}")
+        }
+    }
     /// Tecla 10 das páginas 1 e 2: "Trocar modelo"/"Trocar IR" com NAM/IR selecionado, senão Digitar valor.
     fn tecla10(&self) -> Tecla {
         match self.arquivo_sel() {
@@ -1227,8 +1267,9 @@ impl Cadeia {
                         }
                     }
                     l[4] = self.tecla_vista();
-                    l[5] = t("Grupo", "anterior", Base::Nada, Sym::Esq, NAV);
-                    l[9] = t("Grupo", "seguinte", Base::Nada, Sym::Dir, NAV);
+                    for (pos, g) in self.teclas_blocos() {
+                        l[pos] = t("Pedais", PEDAIS_TXT[g], Base::Nada, Sym::Nada, NAV);
+                    }
                     l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
@@ -2255,8 +2296,9 @@ impl Cadeia {
                         }
                     }
                 }
-                self.icons3.push((5, ICON_GRUPO_ANT));
-                self.icons3.push((9, ICON_GRUPO_SEG));
+                for (pos, g) in self.teclas_blocos() {
+                    self.icons3.push((pos, ICONS_PEDAIS[g]));
+                }
                 self.icons3.push((10, ICON_ANTERIOR));
                 self.icons3.push((11, ICON_VOLTA));
                 self.icons3.push((13, ICON_GRAVAR));
@@ -3365,18 +3407,16 @@ impl Cadeia {
             return;
         }
         if self.modo == Modo::Normal && self.pagina == 3 {
-            let tot = self.plugins_da_cadeia().len();
-            let ngr = tot.div_ceil(N3).max(1);
+            if let Some(&(_, g)) = self.teclas_blocos().iter().find(|x| x.0 == pos) {
+                // troca o bloco de 8 pedais que o D6 mostra
+                self.grupo = g;
+                self.envia_icones();
+                let m = format!("D6 mostra: {}", self.txt_bloco());
+                self.avisa(&m);
+                return;
+            }
             match pos {
                 4 => self.troca_vista(0),
-                5 => {
-                    self.grupo = (self.grupo + ngr - 1) % ngr;
-                    self.envia_icones();
-                }
-                9 => {
-                    self.grupo = (self.grupo + 1) % ngr;
-                    self.envia_icones();
-                }
                 10 => self.on_char(b'P'),
                 11 => self.on_char(b'p'),
                 13 => self.on_char(b's'),
@@ -3955,6 +3995,12 @@ impl Cadeia {
         ui.texto(s.b, w, h, x, yb + p(26), Est::Mini, &mi2, ui::T3, 0);
         let mut dk = Text::<96>::new();
         let _ = write!(dk, "? ajuda · m MIDI · página {} de 4", num_pag(self.pagina));
+        if self.pagina == 3 && self.modo == Modo::Normal {
+            let b = self.txt_bloco();
+            if !b.is_empty() {
+                let _ = write!(dk, " · {b}");
+            }
+        }
         let dk2 = corta(ui, Est::Mini, dk.as_str(), livre);
         ui.texto(s.b, w, h, x, yb + p(40), Est::Mini, &dk2, ui::T3, 0);
 
