@@ -41,6 +41,9 @@ test x$QU = x1 || tinfo $2-gap "$(grep vivo_gap_audio $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-voltas "$(grep laco_voltas_longas $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-nucleos "$(grep vivo_nucleo_por_s $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-ctrl "$(grep vivo_ctrl $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-partida "$(grep vivo_partida $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-eventos "$(grep vivo_eventos $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-init "$(grep vivo_init_instantes $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-primeira "$(grep vivo_primeira_escrita $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-perdas "$(grep vivo_sem_perdas $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-acumulo "$(grep acumulo_entrada $1/$2/resultado.txt)"
@@ -358,6 +361,23 @@ for r in range(1, 21):
 t += TAIL.format(g='gh6')
 w(f'{T}/bloq_gh6/teste.sh', t); w(f'{T}/bloq_gh6/apps.txt', APPS); planos['gh6'] = 20 * (60 + OV)
 
+# ======================= GH7: P0 do plano docs/PLANO_DETERMINISMO_PROXIMO_CICLO.md (nivel de partida e residuos) =======================
+# Kernel da branch do G1, G1+G2 (recupera=1), v0, 48 kHz, bloco 6, N = 20 rodadas de 20 s POR BRACO: L = nucleo=livre (como o #0290) x G = nucleo=guarda (o laco
+# so liga a baixa latencia depois de cair no nucleo 2; intervencao que decide se o nucleo antes do rt(true) influencia o nivel). O rig escreve em cada
+# resultado.txt: vivo_fila_abs (fila de saida absoluta, 10 ms nos 500 ms e 1 s depois), vivo_partida (HB), vivo_eventos (M4) e vivo_init_instantes.
+conds_p = [('L', 'nucleo=livre', 'recupera=1'), ('G', 'nucleo=guarda', 'recupera=1')]
+t = head('gh7', 'P0 (nivel de partida e residuos): kernel G1, recupera=1; L livre x G guarda; v0, 48 kHz, bloco 6; N = 20 por braco, rodadas de 20 s', 40, 20 + OV + 8)
+t = t.replace('DS=60\n', f'DS={DG}\n')
+t += CK
+for r in range(1, 21):
+    ordem = conds_p[r % 2:] + conds_p[:r % 2]
+    for c in ordem:
+        t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+    for c in reversed(ordem):
+        t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+t += TAIL.format(g='gh7')
+w(f'{T}/bloq_gh7/teste.sh', t); w(f'{T}/bloq_gh7/apps.txt', APPS); planos['gh7'] = 40 * (20 + OV)
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -388,9 +408,10 @@ b6 = [('gh3', 'ab', planos['gh3']), ('gh3b', 'ab', planos['gh3b'])]
 b7 = [('gh4', 'ab', planos['gh4']), ('gh4b', 'ab', planos['gh4b'])]
 b8 = [('gh5', 'ab', planos['gh5']), ('gh5b', 'ab', planos['gh5b'])]
 b9 = [('gh6', 'ab', planos['gh6'])]
+b10 = [('gh7', 'ab', planos['gh7'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio10', b10, 'P0 (nivel de partida e residuos; kernel da branch G1, recupera=1; L livre x G guarda, N=20 rodadas de 20 s por braco)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

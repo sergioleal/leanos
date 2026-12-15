@@ -8,7 +8,7 @@ bad = []
 def need(c, msg):
     if not c: bad.append(msg)
 
-for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio9', ['gh6']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
+for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio9', ['gh6']), ('bloqueio10', ['gh7']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
     txt = open(f'{P}/{nome}.txt', encoding='utf-8').read()
     need(len(txt.encode()) < 1024, f'{nome}.txt: {len(txt.encode())} B (>= 1024: o eachline nao roda)')
     linhas = [l for l in txt.splitlines() if l and not l.startswith('#')]
@@ -43,7 +43,7 @@ for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2',
 for f in ('r.sh',):
     need(os.path.exists(f'{T}/bloqueio/{f}'), f'falta {f}')
 r = open(f'{T}/bloqueio/r.sh', encoding='utf-8').read()
-for k in ('instr=$I', 'vivo_efetivo_decorrido', 'vivo_picos', 'vivo_escrita_espera', 'vivo_instr', 'pasta_nova_', 'vivo_custo_dist', 'vivo_syscalls_dist', 'vivo_nucleo_por_s', 'vivo_primeira_escrita', 'vivo_ctrl', 'vivo_travou', 'ctrl=$5'):
+for k in ('instr=$I', 'vivo_efetivo_decorrido', 'vivo_picos', 'vivo_escrita_espera', 'vivo_instr', 'pasta_nova_', 'vivo_custo_dist', 'vivo_syscalls_dist', 'vivo_nucleo_por_s', 'vivo_partida', 'vivo_eventos', 'vivo_init_instantes', 'vivo_primeira_escrita', 'vivo_ctrl', 'vivo_travou', 'ctrl=$5'):
     need(k in r, f'r.sh sem {k}')
 g4 = open(f'{T}/bloq_g4/teste.sh', encoding='utf-8').read()
 need(g4.index('primeira-b6') < g4.index('rig taxa'), 'g4: a 1a escrita do boot tem que ser a 1a rodada (antes de qualquer rig taxa)')

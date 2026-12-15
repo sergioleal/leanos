@@ -1380,6 +1380,16 @@ impl Rig {
 static RECUP_US: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static RECUP_EV: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static RECUP_Q: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+// Instantes (ticks do contador) e nucleo de cada etapa da inicializacao do vivo, para o P0 do plano de determinismo (docs/PLANO_DETERMINISMO_PROXIMO_CICLO.md):
+// 0 rt(true) ini, 1 rt(true) fim, 2 audio_latency ini, 3 audio_latency fim, 4 folga de silencio escrita, 5 dreno da entrada feito, 6 esc0/toc0 lidos. So le o contador e o
+// nucleo (sem espera, sem trava); o 7o (inicio do laco) e o tk0 do vivo. INIT_FILA = a sonda da fila de saida lida no inicio de pos_start (antes da folga).
+static INIT_T: [core::sync::atomic::AtomicU64; 8] = [const { core::sync::atomic::AtomicU64::new(0) }; 8];
+static INIT_C: [AtomicUsize; 8] = [const { AtomicUsize::new(9) }; 8];
+static INIT_FILA: [core::sync::atomic::AtomicU64; 3] = [const { core::sync::atomic::AtomicU64::new(0) }; 3]; // n voltas, anel media, pcm media (us)
+fn marca_init(i: usize) {
+    INIT_T[i].store(ticks(), Ordering::Relaxed);
+    INIT_C[i].store(ulib::cpu() as usize, Ordering::Relaxed);
+}
 static RECUP_T: [core::sync::atomic::AtomicU64; 8] = [const { core::sync::atomic::AtomicU64::new(0) }; 8]; // instantes (ms desde o inicio do laco) dos 1os eventos
 
 /// Resultado da guarda do nucleo (`nucleo=guarda`): tentativas, nucleo visto a cada uma e se terminou no nucleo 2.
@@ -1447,14 +1457,22 @@ impl Rig {
     /// para sempre). So chamadas de usuario (`rt`, `cpu`); escalonador e afinidade nao mudam.
     fn on_start_modo(&mut self, guarda: u8, ordem_lat_antes: bool, fora3: bool) {
         if ordem_lat_antes {
+            marca_init(2);
             ulib::audio_latency(self.lat_us);
+            marca_init(3);
+            marca_init(0);
             ulib::rt(true);
+            marca_init(1);
         } else {
+            marca_init(0);
             ulib::rt(true); // cores 2 e 3 reservados ao audio
+            marca_init(1);
             if guarda == 1 {
                 guarda_nucleo();
             }
+            marca_init(2);
             ulib::audio_latency(self.lat_us); // baixa latencia: a thread de audio do kernel roda sem dormir
+            marca_init(3);
         }
         if fora3 {
             guarda_fora3();
@@ -1464,6 +1482,14 @@ impl Rig {
 
     /// O que vem depois de ligar `rt` e a baixa latencia: fila da sonda, folga inicial de silencio, dreno da entrada.
     fn pos_start(&mut self) {
+        {
+            let mut qb0 = vec![0u8; 256];
+            if let Some(q) = parse_fila_q(ulib::audio_soak_text(15, &mut qb0)) {
+                INIT_FILA[0].store(q.0, Ordering::Relaxed);
+                INIT_FILA[1].store(q.2, Ordering::Relaxed);
+                INIT_FILA[2].store(q.5, Ordering::Relaxed);
+            }
+        }
         let fila = FILA.load(Ordering::Relaxed);
         ulib::audio_soak_ctl(16, if fila == 0 { 32 } else { fila as u64 });
         // Folga inicial: silencio suficiente para o primeiro bloco nao chegar atrasado.
@@ -1471,7 +1497,9 @@ impl Rig {
         for _ in 0..PRIME.load(Ordering::Relaxed) {
             ulib::audio_write(&self.wr[..2 * blk()]);
         }
+        marca_init(4);
         self.drena_entrada();
+        marca_init(5);
         println!("rig: pronto, {} boards", self.boards.len());
         if let Some(t) = self.aviso_midi() {
             println!("{t}");
@@ -3194,6 +3222,38 @@ fn ctrl_txt(ctrl: &str, th: bool, laco_voltas: u64) -> String {
 }
 
 /// A cada segundo de laco (`t0` = inicio), guarda o nucleo em `WD_CPU_S`. `prox` = proximo segundo a amostrar.
+/// Le o texto da sonda da fila de saida (op 15 do soak): "anel min A media B max C | fila_pcm min D media E max F | n N (us)".
+/// Devolve (n, anel min, anel media, anel max, pcm min, pcm media, pcm max) em us; None se nao der para ler.
+fn parse_fila_q(t: &str) -> Option<(u64, u64, u64, u64, u64, u64, u64)> {
+    let v: Vec<u64> = t.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).filter_map(|x| x.parse().ok()).collect();
+    if v.len() < 7 {
+        return None;
+    }
+    Some((v[6], v[0], v[1], v[2], v[3], v[4], v[5]))
+}
+
+/// Soma uma janela da sonda ao agregado da rodada (n, anel min, anel soma ponderada por n, anel max, pcm min, pcm soma, pcm max).
+fn q_agrega(a: &mut (u64, u64, u64, u64, u64, u64, u64), q: (u64, u64, u64, u64, u64, u64, u64)) {
+    if q.0 == 0 {
+        return;
+    }
+    a.0 += q.0;
+    a.1 = a.1.min(q.1);
+    a.2 += q.2 * q.0;
+    a.3 = a.3.max(q.3);
+    a.4 = a.4.min(q.4);
+    a.5 += q.5 * q.0;
+    a.6 = a.6.max(q.6);
+}
+
+/// O agregado da rodada no mesmo formato do texto do kernel.
+fn fila_q_texto(a: &(u64, u64, u64, u64, u64, u64, u64)) -> String {
+    if a.0 == 0 {
+        return String::from("anel min 0 media 0 max 0 | fila_pcm min 0 media 0 max 0 | n 0 (us)");
+    }
+    format!("anel min {} media {} max {} | fila_pcm min {} media {} max {} | n {} (us)", a.1, a.2 / a.0, a.3, a.4, a.5 / a.0, a.6, a.0)
+}
+
 fn amostra_cpu_s(prox: &mut u64, t0: u64) {
     if *prox < 130 && ulib::uptime_ms() - t0 >= *prox * 1000 {
         let k = WD_CPU_N.load(Ordering::Relaxed);
@@ -5293,8 +5353,15 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let mut ib2 = vec![0u8; 2048];
     let esc0 = rig.ig.escritos as i64;
     let toc0 = num_after_s(&ulib::audio_info(&mut ib2).to_string(), "quadros tocados ") as i64;
+    marca_init(6);
     let mut prox_a = 50u64;
     let mut a_frente: Vec<(u64, i64)> = Vec::new();
+    // fila de saida ABSOLUTA (HB, bloqueio10): a sonda do kernel (op 15: audio a frente do ultimo pacote concluido `anel` + esperando na fila PCM)
+    // lida a cada 10 ms nos primeiros 500 ms e a cada 1 s depois; cada leitura zera a sonda, entao o agregado da rodada e refeito aqui.
+    // (t ms, n voltas da thread de audio na janela, anel min, anel media, anel max, pcm min, pcm media, pcm max) em us
+    let mut prox_q = 10u64;
+    let mut q_amostras: Vec<(u64, u64, u64, u64, u64, u64, u64, u64)> = Vec::new();
+    let mut q_agg = (0u64, u64::MAX, 0u64, 0u64, u64::MAX, 0u64, 0u64); // (n, anel min, anel soma, anel max, pcm min, pcm soma, pcm max)
     while ulib::uptime_ms() - t0 < secs * 1000 {
         let va = ticks();
         rig.on_tick();
@@ -5336,11 +5403,21 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
             a_frente.push((el, d * 1_000_000 / hz() as i64));
             prox_a = if el < 1000 { el / 100 * 100 + 100 } else { el / 1000 * 1000 + 1000 };
         }
+        if el >= prox_q && q_amostras.len() < 170 {
+            if let Some(q) = parse_fila_q(ulib::audio_soak_text(15, &mut qb)) {
+                q_agrega(&mut q_agg, q);
+                q_amostras.push((el, q.0, q.1, q.2, q.3, q.4, q.5, q.6));
+            }
+            prox_q = if el < 500 { el / 10 * 10 + 10 } else { el / 1000 * 1000 + 1000 };
+        }
     }
     WD_PHASE.store(4, Ordering::Relaxed);
     let cpu_fim = ulib::cpu();
     ctrl_encerra(ctrl_thread, deck_laco.take());
-    let fila_saida = ulib::audio_soak_text(15, &mut qb).to_string();
+    if let Some(q) = parse_fila_q(ulib::audio_soak_text(15, &mut qb)) {
+        q_agrega(&mut q_agg, q);
+    }
+    let fila_saida = fila_q_texto(&q_agg);
     let tela_txt = format!(
         "{}; volta de aquecimento antes do dreno {} us",
         "tela no laco: nao (a tela foi removida do rig; `tela=` e ignorado)",
@@ -5475,6 +5552,76 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
                 q,
                 q * 1_000_000 / hz() as u64,
                 if t1.is_empty() { String::from("nenhum") } else { t1.join(", ") }
+            ),
+        );
+    }
+    {
+        // M2/M3 (bloqueio10): fila de saida absoluta, janelas de 10 ms ate 500 ms e de 1 s depois (t ms:n voltas do audio:anel min:anel media:pcm media, us)
+        let l: Vec<String> = q_amostras.iter().map(|&(t, n, amn, amd, _, _, pmd, _)| format!("{t}:{n}:{amn}:{amd}:{pmd}")).collect();
+        res.info(
+            "vivo_fila_abs",
+            &format!(
+                "fila de saida ABSOLUTA (audio a frente do ultimo pacote concluido `anel` + esperando na fila PCM; sonda do kernel lida pelo rig; entrada = instante ms:n voltas da thread de audio na janela:anel min:anel media:pcm media, em us; janelas de 10 ms ate 500 ms e de 1 s depois; a leitura do rig a cada 10 ms e a unica intrusao): {}",
+                if l.is_empty() { String::from("nenhuma") } else { l.join(" ") }
+            ),
+        );
+        // HB: o nivel de partida e real? (anel + pcm medios na janela de 0 a 10 ms, 90 a 100 ms, 490 a 500 ms e a ultima; o nivel relativo vem de vivo_atraso_por_s)
+        let tot = |x: &(u64, u64, u64, u64, u64, u64, u64, u64)| x.3 + x.6;
+        let em = |ms: u64| q_amostras.iter().find(|x| x.0 >= ms).map(|x| format!("{}", tot(x))).unwrap_or_else(|| String::from("N/A"));
+        let ult = q_amostras.last().map(|x| format!("{}", tot(x))).unwrap_or_else(|| String::from("N/A"));
+        let rel100 = a_frente.iter().find(|x| x.0 >= 100).map(|x| format!("{:+}", x.1)).unwrap_or_else(|| String::from("N/A"));
+        let rel_fim = a_frente.last().map(|x| format!("{:+}", x.1)).unwrap_or_else(|| String::from("N/A"));
+        let nuc0 = log100.first().map(|x| x.1 as i64).unwrap_or(-1);
+        res.info(
+            "vivo_partida",
+            &format!(
+                "HB nivel de partida: nucleo antes de rt(true) {}, depois {}, no 1o instante do laco {}; adiantamento efetivo (anel+pcm medios, us) em ~10 ms {}, ~100 ms {}, ~500 ms {}, ultima janela {}; nivel relativo a t0 (vivo_atraso_por_s) em 0,1 s {} us e no fim {} us",
+                WD_CPU_PRE.load(Ordering::Relaxed),
+                WD_CPU_POS.load(Ordering::Relaxed),
+                nuc0,
+                em(10),
+                em(100),
+                em(490),
+                ult,
+                rel100,
+                rel_fim
+            ),
+        );
+        // P0 (inicializacao): instantes das etapas relativos ao 1o instante do laco (tk0; negativo = antes), com o nucleo em cada uma
+        let etapas = ["rt(true) ini", "rt(true) fim", "audio_latency ini", "audio_latency fim", "folga escrita", "dreno feito", "esc0/toc0 lidos"];
+        let it: Vec<String> = etapas
+            .iter()
+            .enumerate()
+            .map(|(i, n)| format!("{n} {:+} us [nucleo {}]", (INIT_T[i].load(Ordering::Relaxed) as i64 - tk0 as i64) * 1_000_000 / fq as i64, INIT_C[i].load(Ordering::Relaxed)))
+            .collect();
+        let prim2 = log100.iter().find(|x| x.1 == 2).map(|x| format!("{} us", x.0)).unwrap_or_else(|| String::from("N/A (nao no 2 nos 100 ms)"));
+        res.info(
+            "vivo_init_instantes",
+            &format!(
+                "etapas da inicializacao relativas ao 1o instante do laco (ticks do contador; sem espera nem trava): {}; 1a volta do laco no nucleo 2 em {prim2}; sonda da fila de saida ANTES da folga (n {}, anel media {} us, pcm media {} us)",
+                it.join("; "),
+                INIT_FILA[0].load(Ordering::Relaxed),
+                INIT_FILA[1].load(Ordering::Relaxed),
+                INIT_FILA[2].load(Ordering::Relaxed)
+            ),
+        );
+        // M1/M4: os eventos conhecidos com instante e duracao; o instante do gap do kernel e aproximado pelas janelas de 10 ms em que a thread de audio quase nao deu voltas
+        let mut ns: Vec<u64> = q_amostras.iter().filter(|x| x.0 <= 500 && x.0 >= 20).map(|x| x.1).collect();
+        ns.sort_unstable();
+        let med = if ns.is_empty() { 0 } else { ns[ns.len() / 2] };
+        let janelas: Vec<String> = q_amostras.iter().filter(|x| x.0 <= 500 && x.0 >= 20 && x.1 * 2 < med).map(|x| format!("{} ms (n {} contra mediana {med})", x.0, x.1)).collect();
+        let trocas: Vec<String> = log100.windows(2).filter(|w| w[0].1 != w[1].1).map(|w| format!("{}->{} em {} us", w[0].1, w[1].1, w[1].0)).collect();
+        let grandes: Vec<String> = voltas.iter().filter(|v| v.1 >= 2000).map(|&(t, d, c)| format!("{} ms: {} us [nucleo {}]", t / 1000, d, c)).collect();
+        let rec: Vec<String> = (0..(RECUP_EV.load(Ordering::Relaxed) as usize).min(RECUP_T.len())).map(|i| format!("{} ms", RECUP_T[i].load(Ordering::Relaxed))).collect();
+        res.info(
+            "vivo_eventos",
+            &format!(
+                "M4 eventos da rodada (instante desde o inicio do laco): inicio no nucleo {nuc0}{}; trocas de nucleo nos 100 ms: {}; voltas do rig >= 2 ms: {}; gap do kernel: maior {gap} us (acima de 5 ms {gaps5}), janelas de 10 ms ate 500 ms sem voltas do audio: {}; recuperacoes (G2): {}",
+                if nuc0 == 3 { " (troca do nucleo 3: padrao do evento de perda)" } else { "" },
+                if trocas.is_empty() { String::from("nenhuma") } else { trocas.join(", ") },
+                if grandes.is_empty() { String::from("nenhuma") } else { grandes.join(", ") },
+                if janelas.is_empty() { String::from("nenhuma") } else { janelas.join(", ") },
+                if rec.is_empty() { String::from("nenhuma") } else { rec.join(", ") }
             ),
         );
     }
