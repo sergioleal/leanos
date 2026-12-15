@@ -327,6 +327,25 @@ for nome, rs in (('gh3', range(1, 11)), ('gh3b', range(11, 21))):
     t += TAIL.format(g=nome)
     w(f'{T}/bloq_{nome}/teste.sh', t); w(f'{T}/bloq_{nome}/apps.txt', APPS); planos[nome] = 30 * (DG + OV)
 
+# ======================= GH4 / GH5: G2 (recuperacao) e G1 (isolamento), docs/PLANO_ISOLAMENTO_E_RECUPERACAO.md =======================
+# GH4 (kernel PADRAO, so o rig; plano bloqueio7): A = antes (padrao, nucleo=livre) x R = G2 (recupera=1). GH5 (kernel com o patch G1, branch claude/g1-isolamento;
+# plano bloqueio8): A = so G1 x R = G1 + G2 (recupera=1). Mesmas condicoes: v0, 48 kHz, bloco 6, 20 s, N = 20 por braco (2 sessoes de 10 repeticoes), alternados.
+# Cada resultado.txt de rodada leva `vivo_atraso_por_s` (atraso da saida por segundo, eventos de recuperacao) e `vivo_log100ms`.
+conds_r = [('A', 'nucleo=livre', 'x=0'), ('R', 'nucleo=livre', 'recupera=1')]
+for nome, rs, tit in (('gh4', range(1, 11), 'G2: A antes (padrao) x R recupera=1, kernel PADRAO'), ('gh4b', range(11, 21), 'G2: A antes (padrao) x R recupera=1, kernel PADRAO'),
+                      ('gh5', range(1, 11), 'G1 (kernel com isolamento de nucleos): A so G1 x R G1+G2 (recupera=1)'), ('gh5b', range(11, 21), 'G1 (kernel com isolamento de nucleos): A so G1 x R G1+G2 (recupera=1)')):
+    t = head(nome, tit + '; v0, 48 kHz, bloco 6; N = 10 por braco nesta sessao (20 com a sessao b)', 20, DG + OV + 8)
+    t = t.replace('DS=60\n', f'DS={DG}\n')
+    t += CK
+    for r in rs:
+        ordem = conds_r[r % 2:] + conds_r[:r % 2]
+        for c in ordem:
+            t += f'test x$2 = xba || source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+        for c in reversed(ordem):
+            t += f'test x$2 = xba && source $S $1 {c[0]}-r{r} $V 6 thread $DS 1 {c[1]} {c[2]}\n'
+    t += TAIL.format(g=nome)
+    w(f'{T}/bloq_{nome}/teste.sh', t); w(f'{T}/bloq_{nome}/apps.txt', APPS); planos[nome] = 20 * (DG + OV)
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 BASE = '''lops-rig 1
@@ -354,9 +373,11 @@ b1 = [('g4', 'ab', planos['g4']), ('g0', 'ab', planos['g0']), ('g5', 'ab', plano
 b2 = [('gh1', 'ab', planos['gh1']), ('g3', 'ba', planos['g3']), ('g7', 'ba', planos['g7']), ('g6', 'ba', planos['g6'])]
 b5 = [('gh2', 'ab', planos['gh2']), ('gh2b', 'ab', planos['gh2b'])]
 b6 = [('gh3', 'ab', planos['gh3']), ('gh3b', 'ab', planos['gh3b'])]
+b7 = [('gh4', 'ab', planos['gh4']), ('gh4b', 'ab', planos['gh4b'])]
+b8 = [('gh5', 'ab', planos['gh5']), ('gh5b', 'ab', planos['gh5b'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

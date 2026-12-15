@@ -1,0 +1,7 @@
+# Plano bloqueio7 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio7); o usuario grava e roda.
+semente limite=60
+bloq_gh4 ab limite=2800
+bloq_gh4b ab limite=2800
+# duracao esperada do boot: 23 min (1400 s)
