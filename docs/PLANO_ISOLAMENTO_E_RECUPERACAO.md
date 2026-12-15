@@ -52,3 +52,34 @@ Por sessão: limite ≥ 4× o esperado (35 min esperados por boot de 60 rodadas 
 
 ## 6. O que NÃO muda
 Afinidade e driver USB; o tick (`tick_off` da thread de áudio); `kpin_audio`; o ramo `Some(pin)` de `eligible()`; qualquer plugin/NAM/IR; as sessões GH2/GH3 já montadas (só ganham o log por segundo). Fora da reserva (nenhuma thread `rt` viva) o escalonador é o de sempre. Risco conhecido do G1: com `rt` vivo e sem thread de áudio fixada, o núcleo 3 fica ocioso e as threads `rt` ficam só no 2 (usos de `rt` sem áudio, ex. `rig spin` com carga `rt`); decidir antes do merge.
+
+## 8. Diretriz "Determinismo primeiro" (usuario, 2026-12-15) e o resultado do G2 (#0287, `out\testes\20261215-104717`)
+**Classificacao.** G2 (`recupera=1`) e um **mecanismo de recuperacao excepcional**, nao a solucao: o objetivo e **prevenir** o evento (G1). Quem decide G1 e o **braco A (so G1) do #0288** (`bloqueio8`, commit `4438a4c`); o braco R (G1+G2) do mesmo boot so e registrado. Nenhum buffer, guarda ou folga e aumentado para esconder uma ocorrencia; o escopo experimental nao cresce antes do resultado do G1.
+**#0287 (kernel padrao, b6, 48 kHz, N=20 por braco, 20 s):**
+| Item | A antes | R `recupera=1` |
+|---|---|---|
+| Rodadas com perda de entrada | 13/20 | 10/20 |
+| Comecaram no nucleo 3 / perda quando comecam no 3 | 14 / 13 | 10 / 10 |
+| Perda quando comecam fora do 3 | 0/6 | 0/10 |
+| Eventos de recuperacao por rodada | - | 0 em 10 de 10 que comecaram no 2; 1 a 2 nas 10 que comecaram no 3 (7x1, 3x2) |
+| Atraso da saida no fim, relativo ao inicio (rodadas do 3) | +1,1 a +4,7 ms (12 de 14; 2 casos de +50 ms abaixo) | -0,125 ms em 9 de 10 (voltou ao inicio); R-r19: +4,0 ms com 1 evento |
+G2 nao evitou a perda (R: 10 de 10 rodadas do nucleo 3 ainda perderam 54 a 546 quadros) e nao acionou sem necessidade (0 eventos em 10 rodadas sem o evento do nucleo 3): so recuperou o atraso. Criterios do #0287 atendidos (recupera sem acionar a toa).
+**Ocorrencias NAO EXPLICADAS (registradas como tais; nao ha causa assumida):**
+| Ocorrencia | Dado | Estado |
+|---|---|---|
+| ~50 ms fixos de atraso da saida | A-r6 (+50,4 ms desde o 1o ponto, 156 quadros perdidos, volta de 2058 us a 9 ms, laco no 3 -> 2) e A-r7 (+51,1 ms desde 0,05 s, 0 perdas); o G2 nao as tocou (so estao no braco A); GH2 (#0285) teve 3 voltas de ~45,5 ms em 60 rodadas (A-r13, A-r17, B-r20) | NAO EXPLICADA. Magnitude parecida (45 a 51 ms), relacao nao testada |
+| ~4 ms residuais | A-r4 e A-r12-like (+4,5 ms ate o fim, A-r12 com laco no 2 e sem perda), R-r19 (+4,0 ms depois de 1 evento) | NAO EXPLICADA |
+| Nivel absoluto do atraso | rodadas SEM evento (laco no 2) acabam entre +4,5 e +14,4 ms (A, N=6) e +3,2 e +16,4 ms (R, N=10) em relacao ao inicio | Limite do instrumento: `vivo_atraso_por_s` e relativo a t0 (escrito - tocado desde t0; o silencio de partida escrito antes de t0 nao entra) e nao e a latencia absoluta. So variacoes dentro da rodada valem (salto, recuperacao). A latencia absoluta (fila PCM + anel) tem que ser medida a parte antes de se afirmar um valor |
+
+## 9. A MENOR validacao integrada G1+G2 (preparada, NAO montada; so depois do #0288)
+**Pre-condicao:** braco A do #0288 sustenta G1 (secao 4: laco no 2 em todos os segundos, ctrl so em 0/1, perda de entrada 0 de 20). Se refutar, esta validacao nao roda: volta-se ao G1.
+**Pacote:** kernel da branch do G1 (apos trazer para ela o commit desta validacao), plano `bloqueio9` (559 B, 1 linha `bloq_gh6`, limite 6000 s = 4 x 1500 s esperados), 1 sessao, so o braco G1+G2: 20 rodadas de 60 s (mais longas que as de 20 s para ver crescimento), b6, 48 kHz, v0, `recupera=1`. Nao adiciona braco, kernel nem argumento novo. Provada no encanamento (QEMU).
+**Metas (todas por rodada, em 20 de 20):**
+| Meta | Como se le | Sustenta (G1+G2 integrado) | Refutaria |
+|---|---|---|---|
+| Zero perdas | `vivo_sem_perdas`: perdas entrada 0, saida 0, erros 0, underruns 0 | 20 de 20 sem perda | qualquer perda: investigar sem tocar em G2 |
+| Zero migracoes inesperadas | `vivo_nucleo_por_s` = `2` em todos os segundos; `vivo_ctrl` com mascara so 0b0011; `vivo_guarda` nao usada | 20 de 20 | laco fora do 2 em algum segundo |
+| Zero crescimento persistente das filas | `vivo_atraso_por_s`: variacao do atraso entre 1 s e o fim <= 0,5 ms; `acumulo_entrada` <= 2 blocos (250 us) | 20 de 20 | atraso subindo > 0,5 ms ou acumulo > 2 blocos |
+| Zero acionamentos desnecessarios da recuperacao | `vivo_atraso_por_s`: 0 eventos | 20 de 20 com 0 eventos | 1 evento ja e achado (o G1 devia ter prevenido): registrar quando e em que nucleo |
+| Menor latencia sustentavel | do mesmo log: `fila_saida` (anel e fila PCM, minimo e media) e underruns, com a folga de partida de hoje (nao se muda) | 0 underruns e o minimo da fila PCM > 0 em 20 de 20, valores registrados como a referencia para uma futura reducao | underrun ou minimo = 0: a folga atual ja nao sustenta |
+**Resultado:** so sustenta o integrado se todas as metas passam; qualquer falha e dado, nao motivo para alargar limiar, buffer ou guarda. Fora do que esta escrito: registrar o numero e nao concluir. Nada disto e rodado no Pi pela sessao.
