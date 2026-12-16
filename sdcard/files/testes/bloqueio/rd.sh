@@ -44,5 +44,12 @@ test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\|vigia_laco\|vigia_nucleos' $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-direto "$(grep 'malha_direto\|vivo_config\|vivo_espera\|vivo_sincronia:\|vivo_fila_abs\|vivo_guarda:' $1/$2/resultado.txt)"
 test x$QU = x1 && write $1/ok_$2.txt qemu
+test x$QU = x1 && write $1/c_$2.txt qemu
+grep -q 'bloco 6 amostras' $1/$2/resultado.txt && grep -q 'adiantamento 0.000 ms' $1/$2/resultado.txt && grep -q 'sincronia sync=3' $1/$2/resultado.txt && write $1/c_$2.txt ok
+test -f $1/c_$2.txt || write $1/PARADA.txt $2 config_errada_bloco_guarda_ou_sync
+test x$QU = x1 && write $1/w_$2.txt qemu
+test x$8 = xsync=199 && grep -q 'modo=1 (WFE+SEV)' $1/$2/resultado.txt && grep -q 'wfes=[1-9]' $1/$2/resultado.txt && write $1/w_$2.txt hw
+test x$8 = xsync=67 && grep -q 'modo=3' $1/$2/resultado.txt && write $1/w_$2.txt h
+test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
 grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2

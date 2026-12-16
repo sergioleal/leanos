@@ -31,7 +31,7 @@ cp /x_v0.txt /testes/bloqueio/pk/v0/rig.txt
 mkdir /dados
 mkdir /dados/testes
 mkdir /dados/testes/n3
-for x in $lista do mkdir /dados/testes/n3/r`$x ; rig vivo /dados/testes/n3/r`$x pacote=/testes/bloqueio/pk/v0 assentar=off block=6 secs=$Secs ctrl=thread instr=1 $Mais ; echo ==RODADA-`$x ; grep 'vivo_travou\|vivo_nucleo_por_s\|vivo_partida\|vivo_eventos\|vivo_init_instantes\|vivo_marcos_kernel\|vivo_sequencia\|vivo_prontidao\|vivo_evolucao\|vivo_fila_abs\|vivo_sincronia\|vivo_espera\|FALHA vivo_sincronia\|^RESULTADO rig' /dados/testes/n3/r`$x/resultado.txt
+for x in $lista do mkdir /dados/testes/n3/r`$x ; rig vivo /dados/testes/n3/r`$x pacote=/testes/bloqueio/pk/v0 assentar=off block=6 secs=$Secs ctrl=thread instr=1 $Mais ; echo ==RODADA-`$x ; grep 'vivo_travou\|vivo_nucleo_por_s\|vivo_partida\|vivo_eventos\|vivo_init_instantes\|vivo_marcos_kernel\|vivo_sequencia\|vivo_prontidao\|vivo_evolucao\|vivo_fila_abs\|vivo_sincronia\|vivo_espera\|vivo_config\|FALHA vivo_sincronia\|^RESULTADO rig' /dados/testes/n3/r`$x/resultado.txt
 $PINGCMD
 echo FIM-TESTE
 "@ | Set-Content (Join-Path $extra 'init.sh') -Encoding ASCII
@@ -62,7 +62,7 @@ foreach ($l in $ls) {
     if ($l -match 'vivo_travou') { $trav++ }
     if ($l -match '^RESULTADO rig (OK|PARCIAL)') { $ok++ }  # no QEMU o rig fica PARCIAL por outros motivos (sem aparelho real); o que importa aqui e terminar
 }
-$ls | Where-Object { $_ -match '==RODADA|vivo_travou|vivo_nucleo_por_s|vivo_partida|vivo_eventos|vivo_init_instantes|vivo_marcos_kernel|vivo_sequencia|vivo_prontidao|vivo_evolucao|vivo_fila_abs|vivo_sincronia|vivo_espera|ping_|^RESULTADO rig|FIM-TESTE' } | ForEach-Object { Write-Host ('  | ' + $_.Substring(0, [Math]::Min(2600, $_.Length))) }
+$ls | Where-Object { $_ -match '==RODADA|vivo_travou|vivo_nucleo_por_s|vivo_partida|vivo_eventos|vivo_init_instantes|vivo_marcos_kernel|vivo_sequencia|vivo_prontidao|vivo_evolucao|vivo_fila_abs|vivo_sincronia|vivo_espera|vivo_config|ping_|^RESULTADO rig|FIM-TESTE' } | ForEach-Object { Write-Host ('  | ' + $_.Substring(0, [Math]::Min(2600, $_.Length))) }
 # -Exclusivo (G1, docs/PLANO_ISOLAMENTO_E_RECUPERACAO.md): o laco do rig fica no nucleo 2 a rodada TODA e as threads comuns (ctrl) nunca sao vistas nos nucleos 2 e 3
 $fora2 = 0; $comum23 = 0; $linhasNuc = 0; $linhasCtrl = 0
 foreach ($l in $ls) {

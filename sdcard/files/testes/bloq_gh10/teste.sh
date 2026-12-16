@@ -11,7 +11,6 @@ QU=0
 test x$3 = xcurto && QU=1
 S=/testes/bloqueio/rm.sh
 V=/testes/bloqueio/pk/v0
-P="$V 6 thread $DS 1"
 ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"
 tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"
 mkdir $1/preverif_antes
@@ -23,147 +22,147 @@ test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_an
 test -f $1/preverif_antes/ok.txt || tend bloq_gh10 $1/resultado.txt
 test -f $1/preverif_antes/ok.txt || exit 0
 tstep "CHK: malha PELA CADEIA com saida_db=38 (H-GANHO)"
-source $S $1 CHK-r0 $P recupera=1 sync=3
+source $S $1 CHK-r0 $V 6 thread $DS 1 recupera=1 sync=3
 tinfo chk "$(grep 'malha_cliques\|vivo_clip\|malha_tabela' $1/CHK-r0/resultado.txt)"
 test x$QU = x1 && write $1/chk_ok.txt qemu
 test x$QU = x1 || grep -q 'FALHA malha_cliques' $1/CHK-r0/resultado.txt || write $1/chk_ok.txt cadeia mediu
 test -f $1/chk_ok.txt || ck malha_cadeia_mediu "test -f $1/chk_ok.txt"
 test -f $1/chk_ok.txt || tend bloq_gh10 $1/resultado.txt
 test -f $1/chk_ok.txt || exit 0
-source $S $1 E-r1 $P recupera=1 partida=espera
-source $S $1 H-r1 $P recupera=1 sync=3
-source $S $1 HW-r1 $P recupera=1 sync=7
-source $S $1 HL-r1 $P recupera=1 sync=11
-source $S $1 G500-r1 $P recupera=1 sync=19
-source $S $1 G250-r1 $P recupera=1 sync=35
-source $S $1 G125-r1 $P recupera=1 sync=51
-source $S $1 C-r1 $P recupera=1 x=0
-test x$3 = xcurto || source $S $1 E-r2 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 C-r2 $P recupera=1 x=0
-test x$3 = xcurto || source $S $1 G125-r2 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r2 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r2 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HL-r2 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 HW-r2 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r2 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r3 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 HL-r3 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G500-r3 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r3 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r3 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 C-r3 $P recupera=1 x=0
-test x$3 = xcurto || source $S $1 E-r3 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r3 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r4 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r4 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r4 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 C-r4 $P recupera=1 x=0
-test x$3 = xcurto || source $S $1 G125-r4 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r4 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r4 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HL-r4 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G250-r5 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r5 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r5 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r5 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r5 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 HL-r5 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G500-r5 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r6 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r6 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HL-r6 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 HW-r6 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r6 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r6 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r6 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r7 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r7 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r7 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 HL-r7 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G500-r7 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r7 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r7 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r8 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r8 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r8 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r8 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HL-r8 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 HW-r8 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r8 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r9 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 HL-r9 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G500-r9 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r9 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r9 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r9 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r9 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r10 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r10 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r10 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r10 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r10 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r10 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HL-r10 $P recupera=1 sync=11
-test x$3 = xcurto || source $S $1 G125-r11 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r11 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r11 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r11 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r11 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r11 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r12 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r12 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r12 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HW-r12 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r12 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r12 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r13 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r13 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r13 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r13 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r13 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r13 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r14 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r14 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r14 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r14 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r14 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HW-r14 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r15 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r15 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r15 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r15 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r15 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r15 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r16 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HW-r16 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r16 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r16 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r16 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r16 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r17 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r17 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r17 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r17 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r17 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r17 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r18 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r18 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r18 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HW-r18 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 H-r18 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r18 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r19 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 HW-r19 $P recupera=1 sync=7
-test x$3 = xcurto || source $S $1 G500-r19 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 G250-r19 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G125-r19 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 E-r19 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 H-r20 $P recupera=1 sync=3
-test x$3 = xcurto || source $S $1 E-r20 $P recupera=1 partida=espera
-test x$3 = xcurto || source $S $1 G125-r20 $P recupera=1 sync=51
-test x$3 = xcurto || source $S $1 G250-r20 $P recupera=1 sync=35
-test x$3 = xcurto || source $S $1 G500-r20 $P recupera=1 sync=19
-test x$3 = xcurto || source $S $1 HW-r20 $P recupera=1 sync=7
+source $S $1 E-r1 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r1 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r1 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 HL-r1 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G500-r1 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r1 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r1 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 C-r1 $V 6 thread $DS 1 recupera=1 x=0
+source $S $1 E-r2 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 C-r2 $V 6 thread $DS 1 recupera=1 x=0
+source $S $1 G125-r2 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r2 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r2 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HL-r2 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 HW-r2 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r2 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r3 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 HL-r3 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G500-r3 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r3 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r3 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 C-r3 $V 6 thread $DS 1 recupera=1 x=0
+source $S $1 E-r3 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r3 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r4 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r4 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r4 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 C-r4 $V 6 thread $DS 1 recupera=1 x=0
+source $S $1 G125-r4 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r4 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r4 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HL-r4 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G250-r5 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r5 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r5 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r5 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r5 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 HL-r5 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G500-r5 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r6 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r6 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HL-r6 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 HW-r6 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r6 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r6 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r6 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r7 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r7 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r7 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 HL-r7 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G500-r7 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r7 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r7 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r8 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r8 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r8 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r8 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HL-r8 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 HW-r8 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r8 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r9 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 HL-r9 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G500-r9 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r9 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r9 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r9 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r9 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r10 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r10 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r10 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r10 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r10 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r10 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HL-r10 $V 6 thread $DS 1 recupera=1 sync=11
+source $S $1 G125-r11 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r11 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r11 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r11 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r11 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r11 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r12 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r12 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r12 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HW-r12 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r12 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r12 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r13 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r13 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r13 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r13 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r13 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r13 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r14 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r14 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r14 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r14 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r14 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HW-r14 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r15 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r15 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r15 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r15 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r15 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r15 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r16 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HW-r16 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r16 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r16 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r16 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r16 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r17 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r17 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r17 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r17 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r17 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r17 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r18 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r18 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r18 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HW-r18 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 H-r18 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r18 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r19 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 HW-r19 $V 6 thread $DS 1 recupera=1 sync=7
+source $S $1 G500-r19 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 G250-r19 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G125-r19 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 E-r19 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 H-r20 $V 6 thread $DS 1 recupera=1 sync=3
+source $S $1 E-r20 $V 6 thread $DS 1 recupera=1 partida=espera
+source $S $1 G125-r20 $V 6 thread $DS 1 recupera=1 sync=51
+source $S $1 G250-r20 $V 6 thread $DS 1 recupera=1 sync=35
+source $S $1 G500-r20 $V 6 thread $DS 1 recupera=1 sync=19
+source $S $1 HW-r20 $V 6 thread $DS 1 recupera=1 sync=7
 tstep "retorno do clique DEPOIS"
 mkdir $1/preverif_depois
 test x$QU = x1 || rig soak $1/preverif_depois so=preverif minimo=33

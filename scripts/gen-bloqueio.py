@@ -443,7 +443,6 @@ nrod = sum(NREP.values())
 t = head('gh10', 'bloqueio13 (cadeia medida com saida_db=38; carimbo da 1a leitura em todos os bracos; cliques por CSV; guarda 1000/500/250/125 us no H): E, H, HW, HL, C(4), G500, G250, G125; loopback; 48 kHz, bloco 6, v0, G1+G2', nrod + 4, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rm.sh')
-t = t.replace('V=/testes/bloqueio/pk/v0\n', 'V=/testes/bloqueio/pk/v0\nP="$V 6 thread $DS 1"\n')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco (HL 10, C 4), 20 s por rodada; so o ramo ab (limite de 12 KB do script).')
 t += CK
 t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
@@ -452,7 +451,7 @@ t += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/prev
 t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
 t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
 t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh10 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
-t += 'tstep "CHK: malha PELA CADEIA com saida_db=38 (H-GANHO)"\nsource $S $1 CHK-r0 $P recupera=1 sync=3\n'
+t += 'tstep "CHK: malha PELA CADEIA com saida_db=38 (H-GANHO)"\nsource $S $1 CHK-r0 $V 6 thread $DS 1 recupera=1 sync=3\n'
 t += 'tinfo chk "$(grep \'malha_cliques\\|vivo_clip\\|malha_tabela\' $1/CHK-r0/resultado.txt)"\n'
 t += 'test x$QU = x1 && write $1/chk_ok.txt qemu\n'
 t += "test x$QU = x1 || grep -q 'FALHA malha_cliques' $1/CHK-r0/resultado.txt || write $1/chk_ok.txt cadeia mediu\n"
@@ -466,7 +465,7 @@ for r in range(1, 21):
     if r % 2 == 0:
         ordem = ordem[::-1]  # ordem alternada a cada repeticao (so o `ab`)
     for a in ordem:
-        t += ('test x$3 = xcurto || ' if r > 1 else '') + f'source $S $1 {a}-r{r} $P recupera=1 {ARMS[a]}\n'
+        t += f'source $S $1 {a}-r{r} $V 6 thread $DS 1 recupera=1 {ARMS[a]}\n'
 t += 'tstep "retorno do clique DEPOIS"\nmkdir $1/preverif_depois\n'
 t += 'test x$QU = x1 || rig soak $1/preverif_depois so=preverif minimo=33\n'
 t += 'tinfo preverif_depois "$(grep \'soak_preverif\\|soak_taxa\\|FALHA\' $1/preverif_depois/resultado.txt)"\n'
@@ -484,6 +483,13 @@ RD_SH = R_SH.replace('/testes/bloqueio/r.sh', '/testes/bloqueio/rd.sh').replace(
 assert RD_SH != R_SH
 RD_SH += '''test x$QU = x1 || tinfo $2-direto "$(grep 'malha_direto\\|vivo_config\\|vivo_espera\\|vivo_sincronia:\\|vivo_fila_abs\\|vivo_guarda:' $1/$2/resultado.txt)"
 test x$QU = x1 && write $1/ok_$2.txt qemu
+test x$QU = x1 && write $1/c_$2.txt qemu
+grep -q 'bloco 6 amostras' $1/$2/resultado.txt && grep -q 'adiantamento 0.000 ms' $1/$2/resultado.txt && grep -q 'sincronia sync=3' $1/$2/resultado.txt && write $1/c_$2.txt ok
+test -f $1/c_$2.txt || write $1/PARADA.txt $2 config_errada_bloco_guarda_ou_sync
+test x$QU = x1 && write $1/w_$2.txt qemu
+test x$8 = xsync=199 && grep -q 'modo=1 (WFE+SEV)' $1/$2/resultado.txt && grep -q 'wfes=[1-9]' $1/$2/resultado.txt && write $1/w_$2.txt hw
+test x$8 = xsync=67 && grep -q 'modo=3' $1/$2/resultado.txt && write $1/w_$2.txt h
+test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
 grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 '''
@@ -491,8 +497,7 @@ w(f'{T}/bloqueio/rd.sh', RD_SH)
 t = head('gh11', 'bloqueio14 (A/B minimo, UMA variavel: espera por polling H x SEV+WFE HW; ambos com GUARDA ZERO e a mesma sincronia de partida; loopback; 48 kHz, bloco 6, cadeia vazia, G1+G2; N=20 por braco)', 41, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd.sh')
-t = t.replace('V=/testes/bloqueio/pk/v0\n', 'V=/testes/bloqueio/pk/v0\nP="$V 6 off $DS 0"\n')
-t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco, 20 s por rodada; so o ramo ab.')
+t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco, 20 s por rodada; so o ramo ab. Argumentos INLINE (o shell nao separa palavras de variavel).')
 t += CK
 t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
 t += 'test x$QU = x1 && write $1/preverif_antes/ok.txt qemu\ntest x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33\n'
@@ -505,7 +510,7 @@ for r in range(1, 21):
     if r % 2 == 0:
         ordem = ordem[::-1]
     for a, s in ordem:
-        t += ('test x$3 = xcurto || ' if r > 1 else '') + f'test -f $1/PARADA.txt || source $S $1 {a}0-r{r} $P {s}\n'
+        t += ('test x$3 = xcurto || ' if r > 1 else '') + f'test -f $1/PARADA.txt || source $S $1 {a}0-r{r} $V 6 off $DS 0 {s}\n'
 t += 'test -f $1/PARADA.txt && tinfo PARADA "integridade perdida na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"\n'
 t += 'test -f $1/PARADA.txt && ck integridade_guarda_zero "false"\n'
 t += TAIL.format(g='gh11')
