@@ -186,7 +186,15 @@ impl<D: BlockDevice> Fat32<D> {
 
     /// Lê uma corrente de clusters inteira (até `limit` bytes).
     fn read_chain(&mut self, first: u32, limit: usize) -> Result<Vec<u8>, &'static str> {
+        // Reserva o tamanho EXATO (em setores) de uma vez: com `Vec::new()` + extend a capacidade dobrava e um arquivo de
+        // 9,1 MB pedia 16 MiB contiguos no heap de 32 MiB (panico "memory allocation of 16777216 bytes failed", #0306).
+        // Diretorios (limit 1 MiB) reservam so 64 KiB; arquivos pequenos tambem; o resto cresce normalmente.
         let mut out = Vec::new();
+        let reserva = if limit == usize::MAX { 0 } else { limit.div_ceil(SECTOR) * SECTOR };
+        let reserva = if reserva > (1 << 20) { reserva } else { reserva.min(64 * 1024) };
+        if out.try_reserve_exact(reserva).is_err() {
+            return Err("memoria insuficiente para ler o arquivo");
+        }
         let mut cluster = Some(first);
         let mut s = [0u8; SECTOR];
         let mut hops = 0u32;
@@ -210,6 +218,9 @@ impl<D: BlockDevice> Fat32<D> {
                     return Ok(out);
                 }
                 self.dev.read(lba + i, &mut s).map_err(|_| "erro lendo dados")?;
+                if out.try_reserve(SECTOR).is_err() {
+                    return Err("memoria insuficiente para ler o arquivo");
+                }
                 out.extend_from_slice(&s);
             }
             cluster = self.next_cluster(c)?;
