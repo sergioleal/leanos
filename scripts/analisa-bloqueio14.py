@@ -105,19 +105,22 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__); return 1
     pasta = sys.argv[1]; saida = sys.argv[sys.argv.index('-o') + 1] if '-o' in sys.argv else None
+    # -a ARM1,ARM2: nomes dos dois bracos (padrao H0,HW0; bloqueio15: F125,F0). Internamente o 1o vira 'H0' e o 2o 'HW0' nas tabelas (e o 2o menos o 1o e a diferenca).
+    A1, A2 = (sys.argv[sys.argv.index('-a') + 1].split(',') if '-a' in sys.argv else ['H0', 'HW0'])
     bracos = {'H0': [], 'HW0': []}
     for d in os.listdir(pasta):
-        m = re.fullmatch(r'(H0|HW0)-r(\d+)', d)
+        m = re.fullmatch(r'(' + re.escape(A1) + '|' + re.escape(A2) + r')-r(\d+)', d)
         if m:
             r = rodada(os.path.join(pasta, d))
             if r is not None:
-                r['id'] = d; r['ordem'] = int(m.group(2)); bracos[m.group(1)].append(r)
+                r['id'] = d; r['ordem'] = int(m.group(2)); bracos['H0' if m.group(1) == A1 else 'HW0'].append(r)
     for b in bracos.values():
         b.sort(key=lambda r: r['ordem'])
     out = []; P = out.append
     parada = os.path.join(pasta, 'PARADA.txt')
     P('# Analise bloqueio14 (A/B H0 polling x HW0 SEV+WFE, guarda 0, 3->2->3)\n')
     P(f'Pasta: {pasta}  |  rodadas lidas: H0 {len(bracos["H0"])}, HW0 {len(bracos["HW0"])}')
+    P(f'Bracos: "H0" nas tabelas = {A1}; "HW0" nas tabelas = {A2} (diferenca = {A2} menos {A1})')
     P('PARADA.txt: ' + (open(parada, encoding="utf-8", errors="replace").read().strip() if os.path.isfile(parada) else 'nao existe (nenhuma parada por integridade/configuracao)') + '\n')
     # 1. tabela por rodada
     P('## 1. Por rodada (RTL direto em us; nivel = anel+pcm medios em us; despertar da 1a leitura com dado)\n')
@@ -125,7 +128,7 @@ def main():
     P('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
     def f(x, d=0):
         return '-' if x is None or x != x else f'{x:.{d}f}'
-    todas = sorted(bracos['H0'] + bracos['HW0'], key=lambda r: r['ordem'] * 10 + (0 if r['id'].startswith('H0') else 1))
+    todas = sorted(bracos['H0'] + bracos['HW0'], key=lambda r: r['ordem'] * 10 + (0 if r['id'].startswith(A1) else 1))
     for r in todas:
         fx = r.get('faixas'); tot = sum(fx) if fx else 0
         P(f"| {r['id']} | {f(r.get('n'))} | {f(r.get('min'))} | {f(r.get('p50'))} | {f(r.get('p99'))} | {f(r.get('p999'))} | {f(r.get('max'))} | {f(r.get('jit_pior'))} | {f(r.get('trans'))} | {f(r.get('nivel500'))} | {f(r.get('gap'))} | {'ok' if r['perdas_ok'] else 'FALHA'} | {'ok' if r['gaps_ok'] else 'FALHA'} | {'ok' if r['direto_ok'] else 'FALHA'} | {r['g2']} | {r.get('modo','-')} | {f(r.get('wfes_por_chamada'),1)} | {f(r['prazo']/r['chamadas'],2) if r.get('chamadas') else '-'} | {f(r.get('media_ns'))} | {f(r.get('max_ns'))} | {f(fx[0]/tot*100,1)+'%' if tot else '-'} |")

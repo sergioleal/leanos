@@ -8,7 +8,7 @@ bad = []
 def need(c, msg):
     if not c: bad.append(msg)
 
-for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio9', ['gh6']), ('bloqueio10', ['gh7']), ('bloqueio11', ['gh8']), ('bloqueio12', ['gh9']), ('bloqueio13', ['gh10']), ('bloqueio14', ['gh11']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
+for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2', ['gh1', 'g3', 'g7', 'g6']), ('bloqueio5', ['gh2', 'gh2b']), ('bloqueio6', ['gh3', 'gh3b']), ('bloqueio7', ['gh4', 'gh4b']), ('bloqueio8', ['gh5', 'gh5b']), ('bloqueio9', ['gh6']), ('bloqueio10', ['gh7']), ('bloqueio11', ['gh8']), ('bloqueio12', ['gh9']), ('bloqueio13', ['gh10']), ('bloqueio14', ['gh11']), ('bloqueio15', ['gh12']), ('bloqueio3', ['ga1', 'ga5']), ('bloqueio4', ['gb0', 'gb1', 'gb2', 'gb3'])):
     txt = open(f'{P}/{nome}.txt', encoding='utf-8').read()
     need(len(txt.encode()) < 1024, f'{nome}.txt: {len(txt.encode())} B (>= 1024: o eachline nao roda)')
     linhas = [l for l in txt.splitlines() if l and not l.startswith('#')]
@@ -24,7 +24,7 @@ for nome, grupos in (('bloqueio', ['g4', 'g0', 'g5', 'g1', 'g2']), ('bloqueio2',
         need(m and int(m.group(1)) >= 4 * ps * pss * 0.5, f'{l}: limite abaixo de 4x o esperado')   # esperado = passos x passo_s (as reps ab/ba contam 1x)
         # cada id de rodada aparece exatamente 2 vezes (ordem ab e ordem ba) e as duas linhas sao complementares
         ids = collections.Counter(re.findall(r'source \$S \$1 (\S+) ', sh))
-        need(ids and all(c == (1 if gg in ('gh9', 'gh10', 'gh11') else 2) for c in ids.values()) or gg in ('g4', 'g5', 'ga1', 'gb0'), f'{g}: id de rodada repetido ou ausente nos dois ramos: {[i for i, c in ids.items() if c != 2][:3]}')
+        need(ids and all(c == (1 if gg in ('gh9', 'gh10', 'gh11', 'gh12') else 2) for c in ids.values()) or gg in ('g4', 'g5', 'ga1', 'gb0'), f'{g}: id de rodada repetido ou ausente nos dois ramos: {[i for i, c in ids.items() if c != 2][:3]}')
         need(sh.startswith('# bloq_') and 'tstart' in sh and sh.rstrip().endswith('exit 0') and f'tend {g} $1/resultado.txt' in sh, f'{g}: cabecalho/tend')
         need(len(set(re.findall(r'^#passos', sh, re.M))) == 1, f'{g}: #passos')
         need(len(sh.encode()) <= 11000, f'{g}: {len(sh.encode())} B (SCRIPT_MAX do sh = 12288 B)')
