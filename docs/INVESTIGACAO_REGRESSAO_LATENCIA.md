@@ -144,3 +144,12 @@ Duração estimada: 9 degraus x 10 rodadas x ~35 s ≈ 52 min (+ CHK, pré/pós,
 1. Rodar o sweep da §8 (nenhum código novo além do já na branch, exceto a tabela T0–T7 e o carimbo T3/T4/T5/T7 se aprovados).
 2. Manter ou não o WFE/SEV no pacote (HW só se barato).
 3. A definição do "nível" (H-DEF-NIVEL) — mudar a sonda só depois do sweep.
+
+## Registro do #0299 (bloqueio14, N=1 por braco; nao e comparacao) — hipoteses a investigar com os dados do N=20
+
+Dado (colheita da gestora): config certa (bloco 6, adiantamento 0.000 ms tardio, ctrl off, instr 0, sync=67/199, sem G2); H0-r1 RTL direto p50 1648 us (min 1522, max 1752), nivel ~124 us, despertar media 499 ns; HW0-r1 RTL p50 1605 us (min 1481, max 1710), nivel 124 us, despertar media 812 ns, chamadas_espera=479972, por_prazo=319979, wfes=287783876 (~600 por chamada), intervalos entre acordadas todos < 1 us; 0 perdas, 0 gaps > 5 ms nas duas.
+
+Causa da PARADA (dado do codigo, `user/src/bin/sh.rs:2246`): o `grep` do LeanOS e busca de TEXTO LITERAL (`line.contains`), nao regex. H-GREP (metacaracteres de 'modo=1 (WFE+SEV)') foi REFUTADA: esse padrao casa no resultado.txt do HW. O que falhou foi o padrao `wfes=[1-9]`, que o grep procura literalmente. Corrigido: HW exige 'modo=1 (WFE+SEV)' e NAO 'wfes=0 '. Conferido sobre os resultado.txt reais (H0-r1/HW0-r1) com a mesma semantica literal.
+
+- H-WFE-NAO-DORME: ~600 wfes por chamada com todos os intervalos < 1 us = cada WFE retorna na hora (registrador de evento sempre rearmado, SEV do nucleo 3 em volta rapida, ou outro evento), logo o WFE degenera em polling com overhead (despertar medio 812 ns x 499 ns). Sustenta: wfes/chamada, intervalos < 1 us, media maior. Refutaria: intervalos entre acordadas de microsegundos a dezenas de us no N=20. Teste que decide: contar SEVs enviados por lote x wfes por lote; WFE sem SEV (modo 2) como controle.
+- H-GUARDA0-OK: guarda 0 funcionou nas 2 rodadas (nivel 124 us, RTL ~1,6 ms, melhor que o 1,71 ms historico, 0 perdas). Sustenta: 2 rodadas; falta N=20 e integridade em 20 s repetidos.
