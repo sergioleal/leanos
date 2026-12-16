@@ -297,7 +297,10 @@ impl<D: BlockDev> ExFat<D> {
     /// Lê `len` bytes a partir do cluster `primeiro`.
     fn le_cadeia(&mut self, primeiro: u32, sem_fat: bool, len: u64) -> Result<Vec<u8>, Error> {
         let cb = self.bytes_por_cluster();
-        let mut out = alloc::vec![0u8; len as usize];
+        // Alocacao que falha vira erro (nao panico do kernel): o heap e fragmentavel.
+        let mut out: Vec<u8> = Vec::new();
+        out.try_reserve_exact(len as usize).map_err(|_| Error::Cheio)?;
+        out.resize(len as usize, 0);
         let (mut c, mut pos) = (primeiro, 0usize);
         while pos < out.len() {
             let n = (cb as usize).min(out.len() - pos);
