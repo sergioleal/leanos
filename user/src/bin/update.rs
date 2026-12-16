@@ -1515,7 +1515,7 @@ fn rlog(a: core::fmt::Arguments) {
 
 /// PUT de um arquivo no Worker de retorno, com HMAC. Ate 3 tentativas (1,5 s entre elas) quando a resposta nao chega; o 200 e aceito assim
 /// que cabecalho + Content-Length chegam (sem esperar o servidor fechar: ver http_req).
-fn retorno_put(net: &mut Net, s: &Server, chave: &[u8], id: &str, corpo: &[u8]) -> Res<()> {
+fn retorno_put_id(net: &mut Net, s: &Server, chave: &[u8], id: &str, corpo: &[u8]) -> Res<()> {
     let mut hs = [0u8; 64];
     let shah = updcore::hex_encode(&updcore::sha256(corpo), &mut hs);
     let msg = path(format_args!("{id}\n{shah}"));
@@ -1910,7 +1910,7 @@ fn retorno_enviar_lista(lista: &Text<32000>, pacote: u32, rod: u64, limite_ms: u
             let corpo = &sai[..tam];
             let id = path(format_args!("{pacote:04}/{rod}/{nome}"));
             prog(format_args!("retorno: PUT {nome} ({tam} bytes)"));
-            retorno_put(&mut net, &s, chave, id.as_str(), corpo)?;
+            retorno_put_id(&mut net, &s, chave, id.as_str(), corpo)?;
             enviados += 1;
         }
         Ok(enviados)
@@ -2077,7 +2077,7 @@ fn coletar(args: &str) {
                 if wn + cab.as_str().len() + fnn + 1 > COLETA_PACOTE && no_pacote > 0 {
                     pacotes += 1;
                     let id = path(format_args!("{pacote:04}/{rod}/colheita-{pacotes:02}.txt"));
-                    retorno_put(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
+                    retorno_put_id(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
                     bytes += wn;
                     println!("coleta: {pacotes} pacote(s) enviado(s), {enviados}/{total} arquivos");
                     if pacotes >= 40 || ulib::uptime_ms() - t0 > 600_000 {
@@ -2112,7 +2112,7 @@ fn coletar(args: &str) {
         if no_pacote > 0 {
             pacotes += 1;
             let id = path(format_args!("{pacote:04}/{rod}/colheita-{pacotes:02}.txt"));
-            retorno_put(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
+            retorno_put_id(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
             bytes += wn;
         }
         Ok((enviados, pacotes, bytes))
