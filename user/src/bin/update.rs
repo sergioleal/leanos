@@ -35,6 +35,8 @@ static SEM_RETORNO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicB
 static EM_DIA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 /// So para teste (QEMU, `instalado=N`): finge o numero do pacote instalado.
 static INSTALADO_TESTE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+/// `update auto`/`autoboot`: as mensagens de etapa vao tambem para a TELA, com o uptime (a pessoa ve que o update comecou e onde esta).
+static TELA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static VERBOSO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 macro_rules! eco {
     ($($a:tt)*) => {
@@ -109,12 +111,13 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
 fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let (host, port, prefix) = parse_url(url)?;
     let t_rede = uptime_ms();
+    tela(format_args!("rede: aguardando DHCP (ate 60 s) para falar com {}", host.as_str()));
     prog(format_args!("rede: iniciando; dhcp: iniciando (espera ate 60 s) para falar com {}", host.as_str()));
     if !wait(net, 60_000, |n| n.configured()) {
         prog(format_args!("dhcp: FALHOU, sem endereco em 60 s"));
         return Err("sem rede: o DHCP nao configurou em 60 s");
     }
-    prog(format_args!("dhcp: ok em {} ms", uptime_ms() - t_rede));
+    tela(format_args!("rede: DHCP ok em {} ms", uptime_ms() - t_rede));
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
         None => {
@@ -541,7 +544,11 @@ fn run(cmd: &str, o: &Opts) -> Res<()> {
     if !ulib::net::nic_present() {
         return Err("este sistema nao tem placa de rede");
     }
+    let t_open = uptime_ms();
+    // A init da Ethernet RP1 e do PHY acontece no KERNEL, antes de qualquer app: o uptime em que o app comeca e o teto do tempo ate o link.
+    prog(format_args!("rede: app update comecou com uptime {} ms (o kernel ja tinha inicializado a Ethernet/PHY: ver 'link' no dmesg_boot)", t_open));
     let mut net = Net::open()?;
+    prog(format_args!("rede: placa aberta pelo app em {} ms", uptime_ms() - t_open));
     run_net(cmd, o, &mut net)
 }
 
@@ -589,7 +596,9 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     stats().pacote = m.pacote;
     stats().arquivos = m.count as u32;
     eco!("INFO instalado: #{:04}", atual);
+    tela(format_args!("servidor: pacote #{:04} (instalado #{:04})", m.pacote, atual));
     if m.pacote <= atual {
+        tela(format_args!("update: em dia, seguindo"));
         resultado(o, format_args!("em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual));
         EM_DIA.store(true, core::sync::atomic::Ordering::Relaxed);
         return Ok(());
@@ -600,6 +609,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         resultado(o, format_args!("ha o pacote #{:04}; rode `update apply` para baixar", m.pacote));
         return Ok(());
     }
+    tela(format_args!("update: baixando o pacote #{:04} ({} arquivos no manifesto; so baixa o que mudou)", m.pacote, m.count));
     // apply: staging em o.stage (NAO mexe no cartao)
     let blobs = path(format_args!("{}/blobs", o.stage));
     let grava = o.stage != "-";
@@ -982,6 +992,15 @@ static mut PROG_DIR: Text<300> = Text::new();
 static mut PBUF: [u8; 12288] = [0; 12288];
 /// Tempo total gasto em hashes de arquivo grande da FAT neste processo (vai para a linha `duracao` do resultado).
 static HASH_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// Mensagem de etapa: no diario (`prog`, com o uptime em ms) e, no `auto`/`autoboot`, na tela como `[hh:mm:ss] ...`.
+fn tela(a: core::fmt::Arguments) {
+    if TELA.load(core::sync::atomic::Ordering::Relaxed) {
+        let s = ulib::uptime_ms() / 1000;
+        println!("[{:02}:{:02}:{:02}] {}", s / 3600, (s / 60) % 60, s % 60, a);
+    }
+    prog(a);
+}
 
 #[allow(static_mut_refs)]
 fn prog(a: core::fmt::Arguments) {
@@ -1403,6 +1422,7 @@ fn instalar(o: &Opts) -> Res<()> {
     let ativo = updcore::ab::slot_ativo(&CartaoFs);
     let igual = kernel.is_none_or(|k| local_hash(ativo.kernel(), k.size) == Some(k.sha));
     if igual {
+        tela(format_args!("update: instalando o pacote #{:04} (kernel igual; sem reiniciar)", m.pacote));
         let n = instalar_pacote(o, &m)?;
         resultado(o, format_args!("pacote #{:04} INSTALADO no cartao (kernel igual ao que roda; {} arquivos trocados; sem reiniciar)", m.pacote, n));
         report_auto(m.pacote, "OK");
@@ -1415,6 +1435,7 @@ fn instalar(o: &Opts) -> Res<()> {
         updcore::ab::Erro::CopiaFalhou => "nao consegui gravar/conferir o kernel novo no slot inativo (cartao intacto)",
         updcore::ab::Erro::GravarFalhou(_) => "falha ao gravar um arquivo de controle (pendente/tryboot); cartao intacto",
     })?;
+    tela(format_args!("update: instalando e reiniciando (kernel do pacote #{:04} no slot {}; tryboot em 5 s)", m.pacote, alvo.letra()));
     eco!("OK kernel do pacote #{:04} gravado e conferido no slot {} ({} bytes); reiniciando em 5 s com tryboot", m.pacote, alvo.letra(), k.size);
     resultado(o, format_args!("pacote #{:04}: kernel novo no slot {}; reiniciando em tryboot (se nao confirmar, volta sozinho ao anterior)", m.pacote, alvo.letra()));
     ulib::sleep(5000);
@@ -2802,6 +2823,13 @@ fn main() {
         if cmd == "autoboot" && cfg_valor("auto").as_str() != "on" {
             return;
         }
+        TELA.store(true, core::sync::atomic::Ordering::Relaxed);
+        #[allow(static_mut_refs)]
+        unsafe {
+            PROG_DIR.clear();
+            PROG_DIR.push_str("/dados/update");
+        }
+        tela(format_args!("update: iniciando ({})", if o.url.as_str().contains('/') { "canal teste" } else { "canal publico" }));
         let r = run("apply", &o).and_then(|_| {
             if EM_DIA.load(core::sync::atomic::Ordering::Relaxed) {
                 return Ok(()); // em dia: termina com sucesso (codigo 0), sem verificar nem instalar o staging
