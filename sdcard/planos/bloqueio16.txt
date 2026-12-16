@@ -1,0 +1,6 @@
+# Plano bloqueio16 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): bloqueio16 (P2 H-WFE-07: A WFE atual, B laco enxuto, C B+contador em registrador, D polling; guarda 0; N=20 por braco; kernel/rig da branch claude/sincronia-3-2 com a variante de laco so de medida). Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio16); o usuario grava e roda.
+semente limite=60
+bloq_gh13 ab limite=11440
+# duracao esperada do boot: 47 min (2860 s)

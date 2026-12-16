@@ -40,7 +40,7 @@ def rodada(pasta):
     if e:
         r['modo'] = pega(e, r'modo=(\d)')
         for k, rx in [('chamadas', r'chamadas_espera=(\d+)'), ('com_dado', r'com_dado=(\d+)'), ('prazo', r'por_prazo=(\d+)'), ('wfes', r'wfes=(\d+)'),
-                      ('medidas', r'medidas=(\d+)'), ('media_ns', r'media_ns=(\d+)'), ('max_ns', r'max_ns=(\d+)')]:
+                      ('medidas', r'medidas=(\d+)'), ('tesp_us', r'tempo_em_espera_us=(\d+)'), ('variante', r'variante=(\d)'), ('media_ns', r'media_ns=(\d+)'), ('max_ns', r'max_ns=(\d+)')]:
             v = pega(e, rx)
             r[k] = float(v) if v is not None else None
         fx = pega(e, r'despertar_us\([^)]*\)=\[([^\]]*)\]')
@@ -138,7 +138,7 @@ def main():
     P('|---|---|---|---|---|---|---|---|---|')
     metr = [('p50', 'RTL direto p50 (us)'), ('p99', 'RTL direto p99 (us)'), ('p999', 'RTL direto p99,9 (us)'), ('max', 'RTL direto max (us)'), ('min', 'RTL direto min (us)'),
             ('jit_pior', 'jitter dentro do patamar, pior (us)'), ('nivel500', 'nivel anel+pcm ~500 ms (us)'), ('gap', 'maior gap da thread de audio (us)'),
-            ('media_ns', 'despertar medio (ns)'), ('max_ns', 'despertar maximo (ns)'), ('wfes_por_chamada', 'wfes por chamada'), ('prazo', 'saidas por prazo (por rodada)')]
+            ('media_ns', 'despertar medio (ns)'), ('max_ns', 'despertar maximo (ns)'), ('wfes_por_chamada', 'wfes por chamada'), ('tesp_us', 'tempo dentro de esp_espera (us por rodada)'), ('prazo', 'saidas por prazo (por rodada)')]
     for k, nome in metr:
         for b in ('H0', 'HW0'):
             s = resumo([r.get(k) for r in bracos[b]])
