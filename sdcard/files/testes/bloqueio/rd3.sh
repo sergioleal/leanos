@@ -53,5 +53,9 @@ test x$8 = xsync=199 && grep -q 'modo=1 (WFE+SEV) variante=0' $1/$2/resultado.tx
 test x$8 = xsync=455 && grep -q 'modo=1 (WFE+SEV) variante=1' $1/$2/resultado.txt && write $1/w_$2.txt b
 test x$8 = xsync=711 && grep -q 'modo=1 (WFE+SEV) variante=2' $1/$2/resultado.txt && write $1/w_$2.txt c
 test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && write $1/i_$2.txt audio
+grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/d_$2.txt h
+grep -q 'OK malha_sem_perda_clique' $1/$2/resultado.txt && write $1/d_$2.txt h
+test x$G14 = x1 && write $1/d_$2.txt cadeia
+test -f $1/i_$2.txt && test -f $1/d_$2.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2

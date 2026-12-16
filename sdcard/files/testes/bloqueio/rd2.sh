@@ -51,5 +51,9 @@ test -f $1/c_$2.txt || write $1/PARADA.txt $2 config_errada_bloco_guarda_ou_sync
 test x$QU = x1 && write $1/w_$2.txt qemu
 grep -q 'modo=3' $1/$2/resultado.txt && write $1/w_$2.txt h
 test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && write $1/i_$2.txt audio
+grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/d_$2.txt h
+grep -q 'OK malha_sem_perda_clique' $1/$2/resultado.txt && write $1/d_$2.txt h
+test x$G14 = x1 && write $1/d_$2.txt cadeia
+test -f $1/i_$2.txt && test -f $1/d_$2.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2

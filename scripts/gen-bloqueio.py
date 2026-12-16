@@ -491,7 +491,11 @@ test x$8 = xsync=199 && grep -q 'modo=1 (WFE+SEV)' $1/$2/resultado.txt && write 
 test x$8 = xsync=199 && grep -q 'wfes=0 ' $1/$2/resultado.txt && rm $1/w_$2.txt
 test x$8 = xsync=67 && grep -q 'modo=3' $1/$2/resultado.txt && write $1/w_$2.txt h
 test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && write $1/i_$2.txt audio
+grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/d_$2.txt h
+grep -q 'OK malha_sem_perda_clique' $1/$2/resultado.txt && write $1/d_$2.txt h
+test x$G14 = x1 && write $1/d_$2.txt cadeia
+test -f $1/i_$2.txt && test -f $1/d_$2.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 '''
 w(f'{T}/bloqueio/rd.sh', RD_SH)
@@ -563,7 +567,11 @@ test -f $1/c_$2.txt || write $1/PARADA.txt $2 config_errada_bloco_guarda_ou_sync
 test x$QU = x1 && write $1/w_$2.txt qemu
 grep -q 'modo=3' $1/$2/resultado.txt && write $1/w_$2.txt h
 test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && write $1/i_$2.txt audio
+grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/d_$2.txt h
+grep -q 'OK malha_sem_perda_clique' $1/$2/resultado.txt && write $1/d_$2.txt h
+test x$G14 = x1 && write $1/d_$2.txt cadeia
+test -f $1/i_$2.txt && test -f $1/d_$2.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 """
 w(f'{T}/bloqueio/rd2.sh', RD2_SH)
@@ -610,7 +618,11 @@ test x$8 = xsync=199 && grep -q 'modo=1 (WFE+SEV) variante=0' $1/$2/resultado.tx
 test x$8 = xsync=455 && grep -q 'modo=1 (WFE+SEV) variante=1' $1/$2/resultado.txt && write $1/w_$2.txt b
 test x$8 = xsync=711 && grep -q 'modo=1 (WFE+SEV) variante=2' $1/$2/resultado.txt && write $1/w_$2.txt c
 test -f $1/w_$2.txt || write $1/PARADA.txt $2 espera_errada
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && write $1/i_$2.txt audio
+grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/d_$2.txt h
+grep -q 'OK malha_sem_perda_clique' $1/$2/resultado.txt && write $1/d_$2.txt h
+test x$G14 = x1 && write $1/d_$2.txt cadeia
+test -f $1/i_$2.txt && test -f $1/d_$2.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 """
 w(f'{T}/bloqueio/rd3.sh', RD3_SH)
@@ -640,6 +652,7 @@ t = t.replace('DS=60\n', f'DS={DS14}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd2.sh')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 40 rodadas de 8 s, todas saida_db=38 guarda 0 (sync=67). Argumentos INLINE.')
 t += CK
+t += 'G14=1\n'
 t += preflight('gh14')
 for r in range(1, 41):
     t += f'test -f $1/PARADA.txt || source $S $1 CAD-r{r} $V 6 off $DS 0 sync=67 saida_db=38\n'

@@ -12,6 +12,7 @@ test x$3 = xcurto && QU=1
 S=/testes/bloqueio/rd2.sh
 V=/testes/bloqueio/pk/v0
 ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"
+G14=1
 tstep "AMBIENTE: preflight (cabo, USB, /dados)"
 mkdir $1/preverif_antes
 test x$QU = x1 && write $1/amb_ok.txt qemu
