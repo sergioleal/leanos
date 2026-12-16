@@ -27,9 +27,9 @@ while True:
 '@ | Set-Content -Encoding ASCII $lento
 $bad = 0
 $casos = @(
-    @{ t = 'servidor lento (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $true; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede') },
-    @{ t = 'servidor lento (coletar prazo=10)'; f = 'demo_update_coletar_lento'; net = $true; srv = $true; ok = @('update: coleta iniciando (ate', 'FALHOU (', 'seguindo sem rede') },
-    @{ t = 'servidor ausente (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $false; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede') },
+    @{ t = 'servidor lento (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $true; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt') },
+    @{ t = 'servidor lento (coletar prazo=10)'; f = 'demo_update_coletar_lento'; net = $true; srv = $true; ok = @('update: coleta iniciando (ate', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:') },
+    @{ t = 'servidor ausente (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $false; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt') },
     @{ t = 'sem placa de rede (auto gracioso)'; f = 'demo_update_lento'; net = $false; srv = $false; ok = @('update: iniciando', 'update: abrir a rede FALHOU (este sistema nao tem placa de rede), seguindo sem rede') })
 foreach ($c in $casos) {
     $server = $null

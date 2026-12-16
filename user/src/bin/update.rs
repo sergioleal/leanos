@@ -101,6 +101,97 @@ static PRAZO_FIM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64:
 static mut PASSO: &str = "iniciando";
 fn passo(p: &'static str) {
     unsafe { PASSO = p };
+    // Etapas grossas deixam um marcador no cartao ANTES de comecar: se o init da Ethernet travar sem retorno, o proximo boot diz onde parou.
+    if RASTRO.load(core::sync::atomic::Ordering::Relaxed) && matches!(p, "abrir a rede" | "DHCP" | "DNS" | "manifesto" | "download" | "instalacao" | "envio (PUT)") {
+        #[allow(static_mut_refs)]
+        let ult = unsafe { &mut ETAPA_ULT };
+        if *ult != p {
+            *ult = p;
+            let t = path(format_args!("{} ms (uptime) etapa: {p}\n", uptime_ms()));
+            ulib::fs::mkdir("/dados/testes");
+            ulib::fs::write(ETAPA_ARQ, t.as_str().as_bytes());
+        }
+    }
+}
+/// Diagnostico de rede (decisao do usuario 2026-12-16: "se a eth falhar precisamos diagnosticar"): ligado em `autoboot`/`coletar prazo=`.
+static RASTRO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static mut ETAPA_ULT: &str = "";
+static mut T_INI: u64 = 0;
+static mut IPINFO: Text<300> = Text::new();
+const ETAPA_ARQ: &str = "/dados/testes/rede_etapa.txt";
+const DIAG_ARQ: &str = "/dados/testes/rede_diag.txt";
+static mut DBUF: [u8; 12000] = [0; 12000];
+static mut KBUF: [u8; 16384] = [0; 16384];
+
+/// Liga o rastro e, se o boot anterior parou no meio de uma etapa (marcador sem `fim`), registra no diagnostico onde foi.
+fn rastro_inicio() {
+    RASTRO.store(true, core::sync::atomic::Ordering::Relaxed);
+    unsafe { T_INI = uptime_ms() };
+    let mut b = [0u8; 160];
+    if let Some(n) = ulib::read_file(ETAPA_ARQ, &mut b) {
+        let t = core::str::from_utf8(&b[..n]).unwrap_or("").trim();
+        if !t.is_empty() && !t.starts_with("fim") {
+            let l = path(format_args!("BOOT ANTERIOR NAO TERMINOU: o ultimo marcador gravado foi [{t}] (a rede/o app travou ou o boot foi interrompido nessa etapa)\n"));
+            diag_anexa(l.as_str());
+        }
+    }
+}
+fn rastro_fim(ok: bool) {
+    if RASTRO.load(core::sync::atomic::Ordering::Relaxed) {
+        let t = path(format_args!("fim {} ({} ms de app)\n", if ok { "ok" } else { "falhou" }, uptime_ms() - unsafe { T_INI }));
+        ulib::fs::write(ETAPA_ARQ, t.as_str().as_bytes());
+    }
+}
+fn diag_anexa(novo: &str) {
+    #[allow(static_mut_refs)]
+    let b = unsafe { &mut DBUF };
+    ulib::fs::mkdir("/dados/testes");
+    let mut n = ulib::read_file(DIAG_ARQ, &mut b[..8000]).unwrap_or(0);
+    if n > 7000 {
+        let ini = b[..n].iter().enumerate().skip(n - 3000).find(|p| *p.1 == b'\n').map(|p| p.0 + 1).unwrap_or(n - 3000);
+        b.copy_within(ini..n, 0);
+        n -= ini;
+    }
+    let nb = novo.as_bytes();
+    let k = nb.len().min(b.len() - n);
+    b[n..n + k].copy_from_slice(&nb[..k]);
+    ulib::fs::write(DIAG_ARQ, &b[..n + k]);
+}
+/// Registra em /dados/testes/rede_diag.txt: hora/uptime, passo, tempo gasto, causa, estado da placa (link, velocidade/PHY, MAC, trafego,
+/// erros), IP/gateway/DNS do DHCP e as linhas do dmesg sobre Ethernet/RP1/relogio. Coletado como os outros logs; na tela so 1 linha.
+fn rede_diag(passo: &str, causa: &str) {
+    #[allow(static_mut_refs)]
+    let (k, ip) = unsafe { (&mut KBUF, &IPINFO) };
+    let t0 = unsafe { T_INI };
+    let up = uptime_ms();
+    let mut t = Text::<3000>::new();
+    let _ = write!(t, "=== uptime {} ms ({:02}:{:02}:{:02}); passo: {passo}; gasto no app: {} ms; causa: {causa}\n", up, up / 3_600_000, (up / 60_000) % 60, (up / 1000) % 60, up - t0);
+    let mut raw = [0u8; 700];
+    match ulib::net::sys_info(&mut raw) {
+        Some(n) => {
+            let _ = write!(t, "placa:\n{}", core::str::from_utf8(&raw[..n]).unwrap_or("(texto invalido)"));
+        }
+        None => t.push_str("placa: nenhuma (sys_info falhou)\n"),
+    }
+    if ip.as_str().is_empty() {
+        t.push_str("dhcp: sem endereco ate a falha\n");
+    } else {
+        let _ = write!(t, "dhcp ok:\n{}", ip.as_str());
+    }
+    let dm = ulib::dmesg(&mut k[..], 400);
+    let mut n = 0;
+    for l in dm.lines() {
+        let tem = |w: &str| l.as_bytes().windows(w.len()).any(|x| x.eq_ignore_ascii_case(w.as_bytes()));
+        if (tem("rede") || tem("eth") || tem("rp1") || tem("phy") || tem("link") || tem("rel") || tem("clock") || tem("gem")) && n < 14 {
+            if t.len() + l.len() + 8 < 2900 {
+                let _ = write!(t, "dmesg: {l}\n");
+                n += 1;
+            }
+        }
+    }
+    t.push_str("\n");
+    eco!("{}", t.as_str()); // com `verbose` (QEMU, sem disco) o diagnostico tambem vai ao console
+    diag_anexa(t.as_str());
 }
 fn passo_atual() -> &'static str {
     unsafe { PASSO }
@@ -121,8 +212,10 @@ const PRAZO_ESGOTADO: &str = "prazo total de rede esgotado";
 /// Modo gracioso: a falha vira uma linha curta e o app sai com 0 (o /testes.sh segue); fora dele, o codigo 1 de sempre.
 fn sai_falha(gracioso: bool, passo: &str, causa: &str) -> ! {
     if gracioso {
+        rede_diag(passo, causa);
+        rastro_fim(false);
         let t = uptime_ms() / 1000;
-        println!("[{:02}:{:02}:{:02}] update: {passo} FALHOU ({causa}), seguindo sem rede", t / 3600, (t / 60) % 60, t % 60);
+        println!("[{:02}:{:02}:{:02}] update: {passo} FALHOU ({causa}), seguindo sem rede (diagnostico em /dados/testes/rede_diag.txt)", t / 3600, (t / 60) % 60, t % 60);
         prog(format_args!("update: {passo} FALHOU ({causa}), seguindo sem rede"));
         ulib::exit(0);
     }
@@ -161,6 +254,17 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
         return Err("sem rede: o DHCP nao configurou em 60 s");
     }
     tela(format_args!("rede: DHCP ok em {} ms", uptime_ms() - t_rede));
+    {
+        let mut ib = [0u8; 1400];
+        let txt = net.info(&mut ib);
+        #[allow(static_mut_refs)]
+        let ipi = unsafe { &mut IPINFO };
+        ipi.clear();
+        for l in txt.lines().filter(|l| l.starts_with("ip=") || l.starts_with("gw=") || l.starts_with("dns=") || l.starts_with("eth.trafego")) {
+            ipi.push_str(l);
+            ipi.push_str("\n");
+        }
+    }
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
         None => {
@@ -2091,6 +2195,7 @@ fn coletar(args: &str) {
     for t in args.split(' ').filter(|t| !t.is_empty()) {
         if let Some(v) = t.strip_prefix("prazo=") {
             gracioso = true;
+            rastro_inicio();
             prazo_define(v.parse::<u64>().unwrap_or(60).clamp(5, 600));
         } else if t == "demo" {
             demo = true;
@@ -2225,7 +2330,7 @@ fn coletar(args: &str) {
     });
     let seg = (ulib::uptime_ms() - t0) / 1000;
     match r {
-        Ok((n, p, b)) => println!("RESULTADO coleta OK: {n}/{total} arquivos em {p} pacote(s), {b} bytes, {seg} s (pacote #{pacote:04}, rodada {rod})"),
+        Ok((n, p, b)) => { rastro_fim(true); println!("RESULTADO coleta OK: {n}/{total} arquivos em {p} pacote(s), {b} bytes, {seg} s (pacote #{pacote:04}, rodada {rod})"); }
         Err(e) => {
             println!("RESULTADO coleta FALHA: {e} ({seg} s; pode repetir `update coletar`: reenviar so regrava os mesmos nomes)");
             sai_falha(gracioso, passo_atual(), e);
@@ -2909,6 +3014,7 @@ fn main() {
         // falha) o teste segue com o kernel atual e o app sai com codigo 0. A instalacao local (hash/copia/A/B) fica fora do prazo.
         let gracioso = cmd == "autoboot" || args.split(' ').any(|t| t == "gracioso");
         if gracioso {
+            rastro_inicio();
             prazo_define(args.split(' ').find_map(|t| t.strip_prefix("prazo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(60).clamp(5, 600));
         }
         passo("abrir a rede");
@@ -2942,6 +3048,7 @@ fn main() {
             guarda_ultimo(&o, "FALHA update: ", e);
             sai_falha(gracioso, passo_atual(), e);
         }
+        rastro_fim(true);
         return;
     }
     if cmd == "selftest" {
