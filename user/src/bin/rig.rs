@@ -5319,7 +5319,10 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     WD_PHASE.store(1, Ordering::Relaxed);
     let (e0, u0) = (num_after_s(&before, "erros "), num_after_s(&before, "underruns "));
     // GUARDA do braco de guarda (bloqueio13, e): `sync=N` com N>>4 = 1/2/3 -> guarda 500/250/125 us (so REDUZ a guarda de 1000 us; 0 = a de sempre)
-    let guarda_cod = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) >> 4 & 3;
+    let sync_v = extra.iter().find_map(|a| a.strip_prefix("sync=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+    let guarda_cod = sync_v >> 4 & 3;
+    // bit 6 (64) = GUARDA ZERO (bloqueio14): tardio com lead 0 (`LEAD_PACKETS` = 0, `lead_max` = 0: o audio vai ao 1o pacote depois do `done`)
+    let lat_us = if sync_v & 64 != 0 { ulib::audio::LATE_FLAG } else { lat_us };
     let lat_us = match guarda_cod {
         1 => 500 | ulib::audio::LATE_FLAG,
         2 => 250 | ulib::audio::LATE_FLAG,

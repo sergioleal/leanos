@@ -475,6 +475,42 @@ t += 'tinfo ping "$(grep \'ping_\' $1/ping/resultado.txt)"\n'
 t += TAIL.format(g='gh10')
 w(f'{T}/bloq_gh10/teste.sh', t); w(f'{T}/bloq_gh10/apps.txt', APPS); planos['gh10'] = (nrod + 1) * (20 + OV) + 60
 
+# ======================= GH11: bloqueio14 (A/B minimo: polling H x SEV+WFE HW, ambos com GUARDA ZERO; decisao do usuario 2026-12-15) =======================
+# UMA variavel: a espera do rig pela captura (H = polling; HW = WFE+SEV). Guarda ZERO (`sync=64`: tardio com lead 0), mesma sincronia de partida (sync=3),
+# mesmo kernel/rig, loopback, 48 kHz, bloco 6, cadeia vazia, G1+G2, N=20 por braco, 20 s por rodada, ordem alternada, 1 boot. Sem malha pela cadeia (saida_db=20
+# como no bloqueio12: so o retorno DIRETO vale), sem sweep, sem T0-T7. Integridade eliminatoria: a 1a rodada que perder (clique direto, erro/underrun, gap > 5 ms,
+# G2) grava PARADA.txt e as seguintes nao rodam (nao aumenta guarda, nao mascara).
+RD_SH = R_SH.replace('/testes/bloqueio/r.sh', '/testes/bloqueio/rd.sh').replace(' $E1 $E2 $GN\n', ' $E1 $E2 $GN malha saida_db=20\n')
+assert RD_SH != R_SH
+RD_SH += '''test x$QU = x1 || tinfo $2-direto "$(grep 'malha_direto\\|vivo_config\\|vivo_espera\\|vivo_sincronia:\\|vivo_fila_abs\\|vivo_guarda:' $1/$2/resultado.txt)"
+test x$QU = x1 && write $1/ok_$2.txt qemu
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'G2): nenhuma' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+test -f $1/ok_$2.txt || write $1/PARADA.txt $2
+'''
+w(f'{T}/bloqueio/rd.sh', RD_SH)
+t = head('gh11', 'bloqueio14 (A/B minimo, UMA variavel: espera por polling H x SEV+WFE HW; ambos com GUARDA ZERO e a mesma sincronia de partida; loopback; 48 kHz, bloco 6, cadeia vazia, G1+G2; N=20 por braco)', 41, 20 + OV)
+t = t.replace('DS=60\n', f'DS={DG}\n')
+t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd.sh')
+t = t.replace('V=/testes/bloqueio/pk/v0\n', 'V=/testes/bloqueio/pk/v0\nP="$V 6 thread $DS 1 recupera=1"\n')
+t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco, 20 s por rodada; so o ramo ab.')
+t += CK
+t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
+t += 'test x$QU = x1 && write $1/preverif_antes/ok.txt qemu\ntest x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33\n'
+t += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/preverif_antes/ok.txt loopback ok\n"
+t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
+t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
+t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh11 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
+for r in range(1, 21):
+    ordem = [('H', 'sync=67'), ('HW', 'sync=71')]
+    if r % 2 == 0:
+        ordem = ordem[::-1]
+    for a, s in ordem:
+        t += ('test x$3 = xcurto || ' if r > 1 else '') + f'test -f $1/PARADA.txt || source $S $1 {a}0-r{r} $P {s}\n'
+t += 'test -f $1/PARADA.txt && tinfo PARADA "integridade perdida na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"\n'
+t += 'test -f $1/PARADA.txt && ck integridade_guarda_zero "false"\n'
+t += TAIL.format(g='gh11')
+w(f'{T}/bloq_gh11/teste.sh', t); w(f'{T}/bloq_gh11/apps.txt', APPS); planos['gh11'] = 40 * (20 + OV) + 60
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 # rm.sh = r.sh + loopback (`malha`, ganho de medida de 20 dB que compensa o volume -20 dB do v0) + as linhas da sincronia e da malha
@@ -520,9 +556,10 @@ b10 = [('gh7', 'ab', planos['gh7'])]
 b11 = [('gh8', 'ab', planos['gh8'])]
 b12 = [('gh9', 'ab', planos['gh9'])]
 b13 = [('gh10', 'ab', planos['gh10'])]
+b14 = [('gh11', 'ab', planos['gh11'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio10', b10, 'P0 (nivel de partida e residuos; kernel da branch G1, recupera=1; L livre x G guarda, N=20 rodadas de 20 s por braco)'), ('bloqueio11', b11, 'P0 bloqueio11 (marcos de kernel da partida; H-S1 por intervencao: C controle x E partida=espera; kernel da branch G1 com marcos, recupera=1; N=20 rodadas de 20 s por braco)'), ('bloqueio12', b12, 'bloqueio12 (validacao FISICA da sincronia nucleo 3<->2 com loopback: C controle x E espera x H sincronia (polling) x HW WFE+SEV x HL LDAXR+WFE; kernel da branch claude/sincronia-3-2; N=20 por braco; pre-verificacao do loopback antes e depois + rig ping)'), ('bloqueio13', b13, 'bloqueio13 (cadeia medida saida_db=38 + carimbo da 1a leitura em todos os bracos + cliques CSV + guarda 1000/500/250/125 us; E, H, HW, HL, C(4); loopback; kernel da branch claude/sincronia-3-2; N=20 por braco, HL 10)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio10', b10, 'P0 (nivel de partida e residuos; kernel da branch G1, recupera=1; L livre x G guarda, N=20 rodadas de 20 s por braco)'), ('bloqueio11', b11, 'P0 bloqueio11 (marcos de kernel da partida; H-S1 por intervencao: C controle x E partida=espera; kernel da branch G1 com marcos, recupera=1; N=20 rodadas de 20 s por braco)'), ('bloqueio12', b12, 'bloqueio12 (validacao FISICA da sincronia nucleo 3<->2 com loopback: C controle x E espera x H sincronia (polling) x HW WFE+SEV x HL LDAXR+WFE; kernel da branch claude/sincronia-3-2; N=20 por braco; pre-verificacao do loopback antes e depois + rig ping)'), ('bloqueio14', b14, 'bloqueio14 (A/B minimo: polling H x SEV+WFE HW, GUARDA ZERO, mesma sincronia; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2)'), ('bloqueio13', b13, 'bloqueio13 (cadeia medida saida_db=38 + carimbo da 1a leitura em todos os bracos + cliques CSV + guarda 1000/500/250/125 us; E, H, HW, HL, C(4); loopback; kernel da branch claude/sincronia-3-2; N=20 por braco, HL 10)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

@@ -1,0 +1,6 @@
+# Plano bloqueio14 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): bloqueio14 (A/B minimo: polling H x SEV+WFE HW, GUARDA ZERO, mesma sincronia; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2). Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio14); o usuario grava e roda.
+semente limite=60
+bloq_gh11 ab limite=5840
+# duracao esperada do boot: 24 min (1460 s)
