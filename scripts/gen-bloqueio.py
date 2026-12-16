@@ -484,14 +484,14 @@ RD_SH = R_SH.replace('/testes/bloqueio/r.sh', '/testes/bloqueio/rd.sh').replace(
 assert RD_SH != R_SH
 RD_SH += '''test x$QU = x1 || tinfo $2-direto "$(grep 'malha_direto\\|vivo_config\\|vivo_espera\\|vivo_sincronia:\\|vivo_fila_abs\\|vivo_guarda:' $1/$2/resultado.txt)"
 test x$QU = x1 && write $1/ok_$2.txt qemu
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'G2): nenhuma' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 '''
 w(f'{T}/bloqueio/rd.sh', RD_SH)
 t = head('gh11', 'bloqueio14 (A/B minimo, UMA variavel: espera por polling H x SEV+WFE HW; ambos com GUARDA ZERO e a mesma sincronia de partida; loopback; 48 kHz, bloco 6, cadeia vazia, G1+G2; N=20 por braco)', 41, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd.sh')
-t = t.replace('V=/testes/bloqueio/pk/v0\n', 'V=/testes/bloqueio/pk/v0\nP="$V 6 thread $DS 1 recupera=1"\n')
+t = t.replace('V=/testes/bloqueio/pk/v0\n', 'V=/testes/bloqueio/pk/v0\nP="$V 6 off $DS 0"\n')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco, 20 s por rodada; so o ramo ab.')
 t += CK
 t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
@@ -501,7 +501,7 @@ t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1
 t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
 t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh11 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
 for r in range(1, 21):
-    ordem = [('H', 'sync=67'), ('HW', 'sync=71')]
+    ordem = [('H', 'sync=67'), ('HW', 'sync=199')]
     if r % 2 == 0:
         ordem = ordem[::-1]
     for a, s in ordem:

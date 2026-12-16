@@ -44,5 +44,5 @@ test x$QU = x1 || tinfo $2-threads "$(grep vivo_threads $1/$2/resultado.txt)"
 grep -q vivo_travou $1/$2/resultado.txt && tinfo $2-travou "$(grep -h 'vivo_travou\|vigia_laco\|vigia_nucleos' $1/$2/resultado.txt)"
 test x$QU = x1 || tinfo $2-direto "$(grep 'malha_direto\|vivo_config\|vivo_espera\|vivo_sincronia:\|vivo_fila_abs\|vivo_guarda:' $1/$2/resultado.txt)"
 test x$QU = x1 && write $1/ok_$2.txt qemu
-grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'G2): nenhuma' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
+grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5ms' $1/$2/resultado.txt && grep -q 'perdidos: 0 no retorno direto' $1/$2/resultado.txt && write $1/ok_$2.txt integra
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2

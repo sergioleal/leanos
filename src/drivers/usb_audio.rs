@@ -1644,6 +1644,7 @@ pub fn cap_push(l: i32, r: i32) {
 // anel de eventos do xHCI. WFE em EL0 e interceptado (SCTLR_EL1.nTWE = 0 no boot.s): so aqui, no kernel (EL1); o rig espera por syscall.
 // ---------------------------------------------------------------------------------------------
 pub static ESP_MODO: AtomicU32 = AtomicU32::new(0);
+static ESP_SEM_EVT: AtomicU32 = AtomicU32::new(0);
 static ESP_T_PUSH: AtomicU64 = AtomicU64::new(0);
 /// Despertar (us entre o instante em que a thread USB comecou a publicar o lote e o instante em que a espera viu o dado): 8 faixas
 /// (<1, <2, <5, <10, <20, <50, <100, >=100 us); mais: chamadas, acordadas com dado, saidas por prazo, WFEs executados, maior (ns), soma (ns).
@@ -1659,7 +1660,10 @@ static ESP_MAX_NS: AtomicU64 = AtomicU64::new(0);
 static ESP_SOMA_NS: AtomicU64 = AtomicU64::new(0);
 
 /// Liga/desliga o modo e o evento do timer GENERICO no nucleo de quem chama (registrador por nucleo; o boot nao o liga). Zera as estatisticas.
-pub fn esp_liga(modo: u32) {
+pub fn esp_liga(arg: u32) {
+    // bit 8 do argumento = SEM o evento periodico do timer (so o SEV/monitor acorda o WFE; a volta do tick de 10 ms do nucleo ainda o acorda)
+    ESP_SEM_EVT.store((arg >> 8) & 1, Relaxed);
+    let modo = arg & 0xFF;
     ESP_MODO.store(modo.min(3), Release);
     ESP_ULT.store(0, Relaxed);
     ESP_EVT.store(0, Relaxed);
@@ -1723,7 +1727,7 @@ pub fn esp_espera() -> u64 {
     let f = crate::arch::timer::frequency().max(1);
     // evento periodico do timer no nucleo que de fato espera (so uma vez por nucleo; o disparo e por NUCLEO)
     let me = crate::arch::core_id() as u32;
-    if ESP_EVT.load(Relaxed) & (1 << me) == 0 {
+    if ESP_SEM_EVT.load(Relaxed) == 0 && ESP_EVT.load(Relaxed) & (1 << me) == 0 {
         evento_timer(true);
         ESP_EVT.fetch_or(1 << me, Relaxed);
     }

@@ -5354,7 +5354,8 @@ fn vivo(out: &str, extra: &[String], lat_us: u32) {
     let esp_modo: u64 = if sync_raw & 4 != 0 { 1 } else if sync_raw & 8 != 0 { 2 } else { 0 };
     ESPERA_MODO.store(esp_modo as usize, Ordering::Relaxed);
     // sempre explicito: modo do kernel (1 WFE+SEV, 2 LDAXR+WFE, 3 = polling, SO MEDIDA: o carimbo da 1a leitura com dado vale para TODOS os bracos) e zera as estatisticas
-    ulib::audio_soak_ctl(34, if esp_modo == 0 { 3 } else { esp_modo });
+    // bit 7 (128) do sync= = WFE SEM o evento periodico do timer (rede de seguranca nao essencial: o SEV fica no registrador de evento do nucleo, entao nao ha acordada perdida)
+    ulib::audio_soak_ctl(34, (if esp_modo == 0 { 3 } else { esp_modo }) | if sync_v & 128 != 0 { 1 << 8 } else { 0 });
     SYNC_MASK.store(sync_mask as usize, Ordering::Relaxed);
     SYNC_RES[0].store(0, Ordering::Relaxed);
     SYNC_RES[1].store(0, Ordering::Relaxed);

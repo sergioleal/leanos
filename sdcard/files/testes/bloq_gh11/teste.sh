@@ -11,7 +11,7 @@ QU=0
 test x$3 = xcurto && QU=1
 S=/testes/bloqueio/rd.sh
 V=/testes/bloqueio/pk/v0
-P="$V 6 thread $DS 1 recupera=1"
+P="$V 6 off $DS 0"
 ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"
 tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"
 mkdir $1/preverif_antes
@@ -23,44 +23,44 @@ test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_an
 test -f $1/preverif_antes/ok.txt || tend bloq_gh11 $1/resultado.txt
 test -f $1/preverif_antes/ok.txt || exit 0
 test -f $1/PARADA.txt || source $S $1 H0-r1 $P sync=67
-test -f $1/PARADA.txt || source $S $1 HW0-r1 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r2 $P sync=71
+test -f $1/PARADA.txt || source $S $1 HW0-r1 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r2 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r2 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r3 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r3 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r4 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r3 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r4 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r4 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r5 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r5 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r6 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r5 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r6 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r6 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r7 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r7 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r8 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r7 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r8 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r8 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r9 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r9 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r10 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r9 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r10 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r10 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r11 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r11 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r12 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r11 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r12 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r12 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r13 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r13 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r14 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r13 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r14 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r14 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r15 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r15 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r16 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r15 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r16 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r16 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r17 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r17 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r18 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r17 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r18 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r18 $P sync=67
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r19 $P sync=67
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r19 $P sync=71
-test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r20 $P sync=71
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r19 $P sync=199
+test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 HW0-r20 $P sync=199
 test x$3 = xcurto || test -f $1/PARADA.txt || source $S $1 H0-r20 $P sync=67
 test -f $1/PARADA.txt && tinfo PARADA "integridade perdida na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"
 test -f $1/PARADA.txt && ck integridade_guarda_zero "false"
