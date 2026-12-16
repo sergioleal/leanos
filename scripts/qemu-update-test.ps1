@@ -104,6 +104,10 @@ try {
     $gets = [regex]::Matches($depois, 'GET /s/[^ ]*')
     if ($gets.Count -eq 1 -and $gets[0].Value -eq 'GET /s/1/0900/OK') { Write-Host '  ok     o servidor recebeu exatamente GET /s/1/0900/OK (nada mais)' } else { Write-Host ('  FALHA  GETs /s/ no servidor: ' + ($gets | ForEach-Object { $_.Value }) -join ' '); $bad++ }
 
+    # coleta remota (update coletar) contra um Worker de retorno falso: script proprio (porta 8091, mesmo QEMU virt)
+    & (Join-Path $PSScriptRoot 'qemu-coleta-test.ps1') -Seconds 60
+    if ($LASTEXITCODE -ne 0) { $bad++ }
+
     # manifesto adulterado: troca o commit; a assinatura nao pode bater
     $m = Join-Path $www 'latest\manifest.txt'
     [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($m) -replace 'commit teste1', 'commit hackeado'))

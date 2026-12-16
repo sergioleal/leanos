@@ -17,6 +17,7 @@ demo_update_nuvem = []  # roda `update apply stage=-` contra o site REAL de paco
 demo_update_relatorio = []  # roda `update report-problema salvar` no lugar do menu (QEMU virt; scripts/qemu-update-test.ps1)
 demo_update_report_on = []  # roda `update report report=on ...` (QEMU virt: tem de chegar ao servidor do PC um GET s/1/0900/OK)
 demo_update_report_off = []  # roda `update report` sem report=on: nao pode abrir rede nem conectar
+demo_update_coletar = []  # roda `update coletar demo` (QEMU virt: manda a coleta sintetica a um Worker falso do PC, scripts/qemu-update-test.ps1)
 demo_update_tryboot = []  # roda `update tryboot-teste` (QEMU virt: sem FAT/DADOS tem de falhar limpo, sem reiniciar)
 demo_update_selftest = []  # roda `update selftest` (o plano `update` do /testes) contra um servidor do PC (QEMU virt)
 demo_update = []  # roda `update apply` no lugar do menu, contra um servidor do PC (QEMU virt; scripts/qemu-update-test.ps1)

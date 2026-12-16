@@ -262,3 +262,38 @@ Limite conhecido: sem TLS o report trafega em claro (o HMAC impede forjar/altera
   desligar e ligar o Pi, mesmo comando de novo. Todo resultado e decisão vão para `/dados/update/progresso-acum.txt` e `<pasta>/progresso.txt`.
 - Canal de retorno de logs (`cloud/retorno`, `scripts\cf-log.ps1`): `retorno=on` + `retorno_url=` no `/update.cfg` e a chave de escrita em
   `/retorno.key` (só no cartão dos pacotes de teste, fora do git e fora do pacote publicado). Envia só `.txt`/`.log` filtrados, por HTTP com HMAC.
+
+## Atualizar e coletar sem cartão (2026-12-15)
+Objetivo: parar de levar o cartão SD entre o Pi e o PC. Nada de serviço novo: só o app `update` (dois comandos) e os scripts do PC.
+O escopo do SO não muda (IO → cadeia LOPS → IO); isto é só o caminho de entrega do pacote de teste e do retorno dos resultados.
+
+| Passo | Onde | Comando | O que faz |
+|---|---|---|---|
+| 1. Atualizar | PC | `.\scripts\pkg-atualizar.ps1 -Build [-Plano x]` | `sd-stage -Build` (monta `out\sdroot`) → recusa número ≤ ao já publicado → assina e confere (`-DryRun`, `-Verify`, sem modelo/IR/chave/state) → `pkg-publish -Site` (wrangler) → confere no site o manifesto e o kernel publicados. `-DryRun` para antes de publicar |
+| 2. Aplicar | Pi | `update auto` | `apply` + `install`: baixa só o que mudou, confere assinatura Ed25519 e SHA-256, grava o kernel no slot B e reinicia em tryboot; o boot novo confirma (ou volta sozinho). Sem pacote mais novo: "em dia", sem reiniciar |
+| 3. Testar | Pi | (automático) | o `/init.sh` roda o plano uma vez por pacote; ao fim o `/testes.sh` chama `update coletar` (só com `/retorno.key`) |
+| 4. Coletar | PC | `.\scripts\coletar-remoto.ps1 -Esperar 3600` | espera o Pi mandar, baixa e desfaz em `out\testes\AAAAMMDD-HHMMSS\<sessão>\resultado.txt…` (mesmo layout do `testes-colher.ps1`, mais `update_dados\`), com `coleta-remota.txt` (pacotes, arquivos, o que faltou) |
+
+### `update coletar [dir=/dados/testes] [retorno_url=host[/prefixo]]`
+- Varre `dir` (até 4 níveis; pastas `.ant` ficam fora) e `/dados/update` (vai como `update_dados/`). Só `.txt`/`.log` em minúsculas (`retorno_nome_ok`), pelo mesmo filtro do retorno de logs
+  (sem SSID/senha/modelo/IR; IP e MAC trocados; byte de controle vira `?`, senão o Worker recusa o pacote inteiro). Nenhum `.nbn`, `.wav`, chave ou `/state`.
+- Empacota em `colheita-NN.txt` de até 60 KiB (linha `@@@ <caminho> <bytes>` + exatamente esses bytes). **Os vereditos vão primeiro** (`resultado.txt`, `quando.txt`, `parcial.txt`, `resumo.txt`, `colheita.txt`): se o Worker cortar por limite, o que falta é só detalhe.
+  Arquivo maior que 48 KiB manda o FINAL (é onde está o veredito). Até 40 pacotes e 10 min por coleta.
+- Comando explícito: não exige `retorno=on`, exige `/retorno.key` (só no cartão de testes). URL: `retorno_url=` no comando ou no `/update.cfg`; padrão `leanos-retorno.sergio-leal.workers.dev`.
+- Chave só em `/retorno.key`. O modo `demo chave=<teste>` existe só para o QEMU (sem disco) e usa arquivos sintéticos.
+- Worker de retorno: o limite por pacote subiu de 256 KiB para 3 MiB (`cloud/retorno/src/index.js`) — **precisa de `cd cloud\retorno; npx wrangler deploy`** (com o limite antigo a coleta chega até 256 KiB, vereditos primeiro).
+
+### O "nao enviado (15 s)" do retorno de logs
+Hipóteses (dado medido é dado; o resto é hipótese):
+
+| | Sustenta | Refutaria | Teste |
+|---|---|---|---|
+| **H1** o laço de resposta do `http_req` só saía quando o servidor fechava a conexão; um `200` já recebido, com a conexão aberta, virava erro e o arquivo já estava no Worker | no QEMU, contra um Worker falso que responde `200 Content-Length` e mantém a conexão: código antigo `FALHOU apos 15030 ms: o servidor nao respondeu (15 s)` com o arquivo gravado; código novo `HTTP 200 em 9–43 ms` | o Worker real fechar sempre a conexão (então H1 não explica o Pi) | `scripts\qemu-coleta-test.ps1`; no Pi: `[retorno] ... HTTP 200 em N ms` no `progresso-acum.txt` |
+| **H2** depois de uma conexão fechada pelo servidor, o PRÓXIMO pedido pode não receber resposta | no QEMU, um `GET /tam` logo após o servidor fechar sem responder ficou 15 s sem resposta (o servidor registrou o `200`) | o mesmo pedido responder em < 1 s | por isso o envio **reenvia o mesmo PUT** (idempotente, até 3 vezes, 1,5 s entre elas) em vez de consultar `/tam` |
+
+Correção no app: a resposta é aceita assim que cabeçalho + `Content-Length` completam; sem `Content-Length` e sem fechamento, vale o cabeçalho válido já recebido; falha de rede reenvia. A causa exata no Pi real fica em aberto até uma coleta de verdade (o `progresso-acum.txt` agora diz cada PUT, o status e o tempo).
+
+### Prova (2026-12-15)
+- QEMU: `scripts\qemu-coleta-test.ps1` (chamado por `qemu-update-test.ps1`): 5/5 arquivos em 2 pacotes, `200` com conexão aberta aceito em ms, resposta perdida (Worker grava e fecha sem responder) → reenvio e `OK`, byte de controle e IP/MAC tratados, arquivo de 120 000 B limitado a 48 KiB, volta ao PC pelo `coletar-remoto.ps1` no layout do `testes-colher.ps1`, segunda chamada = "nada novo".
+- `pkg-atualizar.ps1 -SemStage -DryRun` com um `out\sdroot` sintético: monta/assina/confere e para antes de publicar (a publicação e a conferência no site não foram executadas).
+- **Não provado no Pi real**: `update auto` (compõe `apply` + `install`, ambos já provados no Pi em 2026-12-11), o `update coletar` com disco exFAT e a rede real, e a chamada no fim do `/testes.sh`.

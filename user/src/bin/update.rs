@@ -1454,13 +1454,28 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
             Some(n) if n > 0 => {
                 tot += n;
                 last = uptime_ms();
+                // Resposta completa (cabecalho + Content-Length bytes de corpo): nao espera o servidor fechar a conexao.
+                // Antes (ate #0288) o laco so saia no fechamento e, se o Worker deixava a conexao aberta, um 200 ja recebido
+                // virava "o servidor nao respondeu (15 s)" mesmo com o arquivo gravado no Worker (hipotese H1, docs/UPDATE.md).
+                if let Some(h) = updcore::parse_head(&resp[..tot]) {
+                    if h.content_length.is_some_and(|cl| (tot - h.body_at) as u64 >= cl) {
+                        break;
+                    }
+                }
             }
             _ => {
                 let st = tcp.state();
                 if !st.may_recv() && !st.can_recv() {
                     break;
                 }
+                if tot >= resp.len() && updcore::parse_head(&resp[..tot]).is_some() {
+                    break; // buffer cheio com cabecalho valido: o status ja esta lido (nao espera 15 s)
+                }
                 if uptime_ms() - last > 15_000 {
+                    // cabecalho valido ja recebido (sem Content-Length e sem fechamento): vale o que chegou
+                    if updcore::parse_head(&resp[..tot]).is_some() {
+                        break;
+                    }
                     return Err("o servidor nao respondeu (15 s)");
                 }
                 ulib::yield_now();
@@ -1471,6 +1486,66 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
     let n = tot - h.body_at;
     resp.copy_within(h.body_at..tot, 0);
     Ok((h.status, n))
+}
+
+/// Rodada do retorno = numero do boot (o contador avanca quando o uptime volta atras; no mesmo boot regrava os mesmos nomes).
+fn retorno_rodada() -> u64 {
+    let mut rb = [0u8; 32];
+    let (mut rod, ult) = ulib::read_file("/dados/update/retorno-n.txt", &mut rb)
+        .and_then(|n| core::str::from_utf8(&rb[..n]).ok())
+        .map(|t| {
+            let mut it = t.split_whitespace().filter_map(|x| x.parse::<u64>().ok());
+            (it.next().unwrap_or(0), it.next().unwrap_or(0))
+        })
+        .unwrap_or((0, 0));
+    let agora = ulib::uptime_ms();
+    if rod == 0 || agora < ult {
+        rod = rod % 99 + 1;
+    }
+    ulib::fs::mkdir("/dados/update");
+    ulib::fs::write("/dados/update/retorno-n.txt", path(format_args!("{rod} {agora}")).as_str().as_bytes());
+    rod
+}
+
+/// Linha do diario do retorno: na tela so com `verbose` (tela minima) e sempre no diario acumulado (`prog`).
+fn rlog(a: core::fmt::Arguments) {
+    eco!("[retorno] {}", a);
+    prog(a);
+}
+
+/// PUT de um arquivo no Worker de retorno, com HMAC. Ate 3 tentativas (1,5 s entre elas) quando a resposta nao chega; o 200 e aceito assim
+/// que cabecalho + Content-Length chegam (sem esperar o servidor fechar: ver http_req).
+fn retorno_put(net: &mut Net, s: &Server, chave: &[u8], id: &str, corpo: &[u8]) -> Res<()> {
+    let mut hs = [0u8; 64];
+    let shah = updcore::hex_encode(&updcore::sha256(corpo), &mut hs);
+    let msg = path(format_args!("{id}\n{shah}"));
+    let mut sg = [0u8; 64];
+    let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
+    let rel = path(format_args!("r/{id}"));
+    let mut ult_erro: &'static str = "retorno: falha de rede";
+    for tent in 1..=3 {
+        // os cabecalhos de resposta da Cloudflare passam de 256 B (achado da sessao do rig, #0253): buffer maior
+        let mut resp = [0u8; 2048];
+        let t_put = ulib::uptime_ms();
+        match http_req(net, s, "PUT", rel.as_str(), sig, corpo, &mut resp) {
+            Ok((200, _)) => {
+                rlog(format_args!("retorno: PUT {id} -> HTTP 200 em {} ms", ulib::uptime_ms() - t_put));
+                return Ok(());
+            }
+            Ok((st, _)) => {
+                rlog(format_args!("retorno: PUT {id} -> HTTP {st} em {} ms", ulib::uptime_ms() - t_put));
+                return Err(if st == 401 { "retorno: assinatura recusada (HTTP 401)" } else if st == 429 { "retorno: limite diario do Worker (HTTP 429)" } else if st == 413 { "retorno: o Worker recusou por tamanho (HTTP 413: limite do pacote ou do arquivo)" } else { "retorno: o Worker recusou o arquivo" });
+            }
+            Err(e) => {
+                rlog(format_args!("retorno: PUT {id} FALHOU apos {} ms (tentativa {tent}): {e}", ulib::uptime_ms() - t_put));
+                ult_erro = e;
+            }
+        }
+        // a resposta nao chegou (o arquivo pode ate ter sido gravado): reenviar e seguro, o Worker regrava os mesmos bytes no mesmo nome.
+        // (Perguntar o tamanho guardado em outra conexao travou 15 s no QEMU logo depois de uma conexao fechada pelo servidor: nao vale o risco.)
+        ulib::sleep(1500);
+    }
+    Err(ult_erro)
 }
 
 /// Envia ao Worker de retorno os arquivos de resultado de `dir` (e o diario acumulado), filtrados. So com `retorno=on` no /update.cfg
@@ -1801,20 +1876,7 @@ fn retorno_prepara(falar: bool) -> Option<(u32, u64)> {
         return None;
     }
     let pacote = installed().min(9999);
-    let mut rb = [0u8; 32];
-    let (mut rod, ult) = ulib::read_file("/dados/update/retorno-n.txt", &mut rb)
-        .and_then(|n| core::str::from_utf8(&rb[..n]).ok())
-        .map(|t| {
-            let mut it = t.split_whitespace().filter_map(|x| x.parse::<u64>().ok());
-            (it.next().unwrap_or(0), it.next().unwrap_or(0))
-        })
-        .unwrap_or((0, 0));
-    let agora = ulib::uptime_ms();
-    if rod == 0 || agora < ult {
-        rod = rod % 99 + 1;
-    }
-    ulib::fs::mkdir("/dados/update");
-    ulib::fs::write("/dados/update/retorno-n.txt", path(format_args!("{rod} {agora}")).as_str().as_bytes());
+    let rod = retorno_rodada();
     Some((pacote, rod))
 }
 
@@ -1847,26 +1909,8 @@ fn retorno_enviar_lista(lista: &Text<32000>, pacote: u32, rod: u64, limite_ms: u
             let tam = w.n;
             let corpo = &sai[..tam];
             let id = path(format_args!("{pacote:04}/{rod}/{nome}"));
-            let mut hs = [0u8; 64];
-            let shah = updcore::hex_encode(&updcore::sha256(corpo), &mut hs);
-            let msg = path(format_args!("{}\n{}", id.as_str(), shah));
-            let mut sg = [0u8; 64];
-            let sig = updcore::hex_encode(&updcore::hmac_sha256(chave, msg.as_str().as_bytes()), &mut sg);
-            let rel = path(format_args!("r/{}", id.as_str()));
-            // Os cabecalhos de resposta da Cloudflare passam de 256 B: com o buffer cheio o laco de leitura de `http_req` para de ler,
-            // espera 15 s e acusa "o servidor nao respondeu" mesmo com o PUT gravado (visto no Pi, #0253: o arquivo chegava ao PC).
-            let mut resp = [0u8; 2048];
-            let t_put = ulib::uptime_ms();
             prog(format_args!("retorno: PUT {nome} ({tam} bytes)"));
-            let res = http_req(&mut net, &s, "PUT", rel.as_str(), sig, corpo, &mut resp);
-            match &res {
-                Ok((st, _)) => prog(format_args!("retorno: PUT {nome} -> HTTP {st} em {} ms", ulib::uptime_ms() - t_put)),
-                Err(e) => prog(format_args!("retorno: PUT {nome} FALHOU apos {} ms: {e}", ulib::uptime_ms() - t_put)),
-            }
-            let (st, _) = res?;
-            if st != 200 {
-                return Err(if st == 401 { "retorno: assinatura recusada (HTTP 401)" } else if st == 429 { "retorno: limite diario do Worker (HTTP 429)" } else { "retorno: o Worker recusou o arquivo" });
-            }
+            retorno_put(&mut net, &s, chave, id.as_str(), corpo)?;
             enviados += 1;
         }
         Ok(enviados)
@@ -1874,6 +1918,212 @@ fn retorno_enviar_lista(lista: &Text<32000>, pacote: u32, rod: u64, limite_ms: u
     match r {
         Ok(n) => eco!("[retorno] {n} arquivo(s) enviados (pacote #{pacote:04}, rodada {rod})"),
         Err(e) => eco!("[retorno] nao enviado: {e} (o teste nao depende disso)"),
+    }
+}
+
+// ------------------------------------------------------------------ coleta remota dos resultados de `testes` (sem cartao)
+const RETORNO_URL_PADRAO: &str = "leanos-retorno.sergio-leal.workers.dev";
+/// Tamanho maximo de um pacote de coleta enviado (o Worker aceita ate 64 KiB por arquivo).
+const COLETA_PACOTE: usize = 60 * 1024;
+/// Maximo de bytes de cada arquivo de teste na coleta (de um arquivo maior vai o FINAL, que e onde esta o veredito).
+const COLETA_ARQ: usize = 48 * 1024;
+static mut COLETA_LISTA: [u8; 65536] = [0; 65536];
+
+/// Poe na lista (`rel\tcaminho\ttamanho\n`) os `.txt`/`.log` de `dir`, ate 4 niveis; pastas `.ant` ficam de fora.
+fn coleta_varre(dir: &str, rel: &str, nivel: u32, lista: &mut updcore::BufW) {
+    let mut b = [0u8; 8192];
+    let Some(t) = ulib::fs::list(dir, &mut b) else { return };
+    for l in t.lines() {
+        let (nome, tam) = l.split_once('\t').unwrap_or((l, "0"));
+        if let Some(sub) = nome.strip_suffix('/') {
+            if nivel < 4 && !sub.ends_with(".ant") && !sub.starts_with('.') && sub.len() <= 60 {
+                let d = path(format_args!("{dir}/{sub}"));
+                let r = if rel.is_empty() { path(format_args!("{sub}")) } else { path(format_args!("{rel}/{sub}")) };
+                coleta_varre(d.as_str(), r.as_str(), nivel + 1, lista);
+            }
+        } else if updcore::retorno_nome_ok(nome) {
+            let _ = if rel.is_empty() {
+                writeln!(lista, "{nome}\t{dir}/{nome}\t{}", tam.trim())
+            } else {
+                writeln!(lista, "{rel}/{nome}\t{dir}/{nome}\t{}", tam.trim())
+            };
+        }
+    }
+}
+
+/// Conteudo sintetico do modo `demo` (linhas de 64 bytes, deterministicas pela posicao; a linha 0 de cada `resultado.txt` leva um byte
+/// de controle para provar a sanitizacao; as linhas pares citam IP e MAC para provar o filtro).
+fn coleta_demo(rel: &str, off: usize, tam: usize, buf: &mut [u8]) -> usize {
+    const W: usize = 64;
+    let fim = tam.min(off + buf.len());
+    let mut lin_cache = usize::MAX;
+    let mut l = [b'.'; W];
+    for (i, b) in buf[..fim - off].iter_mut().enumerate() {
+        let p = off + i;
+        let (lin, col) = (p / W, p % W);
+        if lin != lin_cache {
+            lin_cache = lin;
+            l = [b'.'; W];
+            let t = path(format_args!("{lin:06} {}", if lin % 2 == 0 { "ip 10.1.2.3 mac dc:a6:32:01:02:03" } else { "linha de teste" }));
+            let tb = t.as_str().as_bytes();
+            let n = tb.len().min(W - 1);
+            l[..n].copy_from_slice(&tb[..n]);
+            if lin == 0 && rel.ends_with("resultado.txt") {
+                l[1] = 0x1b;
+            }
+        }
+        *b = if col == W - 1 { b'\n' } else { l[col] };
+    }
+    fim - off
+}
+
+/// `update coletar [dir=/dados/testes] [retorno_url=host[/prefixo]]`: manda ao Worker de retorno os resultados de `testes` (cada
+/// `.txt`/`.log` de `dir` e de `/dados/update`, filtrados como o retorno de logs) em pacotes `colheita-NN.txt` de ate 60 KiB, que o
+/// PC desfaz em pastas com `scripts\coletar-remoto.ps1` (mesmo layout de `testes-colher.ps1`). Os veredictos (`resultado.txt`,
+/// `quando.txt`, `parcial.txt`, `resumo.txt`, `colheita.txt`) vao primeiro: se o limite do Worker cortar, o que falta e so detalhe.
+/// Comando explicito: nao exige `retorno=on`, mas exige `/retorno.key` (so no cartao de testes). Nao grava nada no cartao.
+fn coletar(args: &str) {
+    let mut raiz = "/dados/testes";
+    let mut url = cfg_valor("retorno_url");
+    // `demo chave=<teste>`: so para o QEMU (scripts\qemu-update-test.ps1), que nao tem disco nem /retorno.key: arquivos sinteticos
+    // e chave de TESTE na linha de comando (a chave de verdade nunca vai em argumento: so /retorno.key).
+    let (mut demo, mut chave_demo) = (false, "");
+    for t in args.split(' ').filter(|t| !t.is_empty()) {
+        if t == "demo" {
+            demo = true;
+        } else if let Some(v) = t.strip_prefix("chave=") {
+            chave_demo = v;
+        } else if let Some(v) = t.strip_prefix("dir=") {
+            raiz = v;
+        } else if let Some(v) = t.strip_prefix("retorno_url=") {
+            url.clear();
+            url.push_str(v);
+        }
+    }
+    if url.as_str().is_empty() {
+        url.push_str(RETORNO_URL_PADRAO);
+    }
+    let mut kb = [0u8; 80];
+    let kn = if demo { 0 } else { ulib::read_file("/retorno.key", &mut kb).unwrap_or(0) };
+    let chave = if demo { chave_demo.as_bytes() } else { core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes() };
+    if chave.is_empty() {
+        println!("coleta: sem /retorno.key neste cartao: nada foi enviado (a chave de escrita so fica no cartao de testes)");
+        ulib::exit(1);
+    }
+    if !ulib::net::nic_present() {
+        println!("coleta: sem placa de rede: nada foi enviado");
+        ulib::exit(1);
+    }
+    let t0 = ulib::uptime_ms();
+    let pacote = installed().min(9999);
+    let rod = retorno_rodada();
+    #[allow(static_mut_refs)]
+    let (lista_buf, lote) = unsafe { (&mut COLETA_LISTA, &mut LOTE) };
+    let mut lista = updcore::BufW::new(&mut lista_buf[..]);
+    if demo {
+        let _ = write!(lista, "sessao_a/resultado.txt\t-\t300\nsessao_a/saida.log\t-\t120000\nsessao_b_hist/r-1/resultado.txt\t-\t200\nsessao_c/saida.log\t-\t70000\nupdate_dados/progresso-acum.txt\t-\t900\n");
+    } else {
+        coleta_varre(raiz, "", 0, &mut lista);
+        coleta_varre("/dados/update", "update_dados", 0, &mut lista);
+    }
+    let lista = lista.as_str();
+    let total = lista.lines().count();
+    if total == 0 {
+        println!("coleta: nenhum .txt/.log em {raiz}: nada foi enviado (rode `testes` antes)");
+        ulib::exit(1);
+    }
+    let (ent, resto) = lote.split_at_mut(65536);
+    let (filt, resto) = resto.split_at_mut(65536);
+    let pac = &mut resto[..COLETA_PACOTE + 1024];
+    let r = Net::open().and_then(|mut net| {
+        let s = connect(&mut net, url.as_str())?;
+        let (mut enviados, mut pacotes, mut bytes) = (0u32, 0u32, 0usize);
+        let cab0 = path(format_args!("# leanos-colheita 1 pacote #{pacote:04} rodada {rod}\n"));
+        let mut wn = cab0.as_str().len();
+        pac[..wn].copy_from_slice(cab0.as_str().as_bytes());
+        let mut no_pacote = 0u32;
+        for passo in 0..2 {
+            for l in lista.lines() {
+                let mut c = l.split('\t');
+                let (rel, cam, tam) = (c.next().unwrap_or(""), c.next().unwrap_or(""), c.next().and_then(|x| x.parse::<usize>().ok()).unwrap_or(0));
+                let leaf = rel.rsplit('/').next().unwrap_or("");
+                let veredito = matches!(leaf, "resultado.txt" | "quando.txt" | "parcial.txt" | "resumo.txt" | "colheita.txt");
+                if veredito != (passo == 0) || tam == 0 {
+                    continue;
+                }
+                let off = tam.saturating_sub(COLETA_ARQ);
+                let lido = if demo { Some(coleta_demo(rel, off, tam, &mut ent[..COLETA_ARQ])) } else { ulib::fs::read_at(cam, off as u64, &mut ent[..COLETA_ARQ]) };
+                let Some(n) = lido else { continue };
+                let mut dados = &ent[..n];
+                if off > 0 {
+                    // comeca na primeira linha inteira (nunca no meio de um caractere UTF-8)
+                    if let Some(i) = dados.iter().position(|&b| b == b'\n') {
+                        dados = &dados[i + 1..];
+                    }
+                }
+                let texto = match core::str::from_utf8(dados) {
+                    Ok(t) => t,
+                    Err(e) => core::str::from_utf8(&dados[..e.valid_up_to()]).unwrap_or(""),
+                };
+                let mut fw = updcore::BufW::new(&mut filt[..]);
+                updcore::filtrar_retorno(texto, &mut fw);
+                let fnn = fw.n;
+                for b in filt[..fnn].iter_mut() {
+                    if *b < 0x20 && !matches!(*b, b'\n' | b'\t' | b'\r') {
+                        *b = b'?'; // o Worker recusa o pacote inteiro se houver byte de controle
+                    }
+                }
+                let cab = path(format_args!("@@@ {rel} {fnn}\n"));
+                if wn + cab.as_str().len() + fnn + 1 > COLETA_PACOTE && no_pacote > 0 {
+                    pacotes += 1;
+                    let id = path(format_args!("{pacote:04}/{rod}/colheita-{pacotes:02}.txt"));
+                    retorno_put(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
+                    bytes += wn;
+                    println!("coleta: {pacotes} pacote(s) enviado(s), {enviados}/{total} arquivos");
+                    if pacotes >= 40 || ulib::uptime_ms() - t0 > 600_000 {
+                        return Err("coleta: limite de 40 pacotes ou 10 min: o resto fica para outra rodada");
+                    }
+                    wn = cab0.as_str().len();
+                    pac[..wn].copy_from_slice(cab0.as_str().as_bytes());
+                    no_pacote = 0;
+                }
+                // o cabecalho declara os bytes que de fato seguem (o PC usa a contagem, nao as linhas)
+                let cab = if wn + cab.as_str().len() + fnn + 1 > COLETA_PACOTE {
+                    let max = COLETA_PACOTE - wn - 24;
+                    let mut cut = max.min(fnn);
+                    while cut > 0 && (filt[cut] & 0xC0) == 0x80 {
+                        cut -= 1;
+                    }
+                    path(format_args!("@@@ {rel} {cut}\n"))
+                } else {
+                    cab
+                };
+                let declarado: usize = cab.as_str().trim_end().rsplit(' ').next().and_then(|x| x.parse().ok()).unwrap_or(0);
+                pac[wn..wn + cab.as_str().len()].copy_from_slice(cab.as_str().as_bytes());
+                wn += cab.as_str().len();
+                pac[wn..wn + declarado].copy_from_slice(&filt[..declarado]);
+                wn += declarado;
+                pac[wn] = b'\n';
+                wn += 1;
+                no_pacote += 1;
+                enviados += 1;
+            }
+        }
+        if no_pacote > 0 {
+            pacotes += 1;
+            let id = path(format_args!("{pacote:04}/{rod}/colheita-{pacotes:02}.txt"));
+            retorno_put(&mut net, &s, chave, id.as_str(), &pac[..wn])?;
+            bytes += wn;
+        }
+        Ok((enviados, pacotes, bytes))
+    });
+    let seg = (ulib::uptime_ms() - t0) / 1000;
+    match r {
+        Ok((n, p, b)) => println!("RESULTADO coleta OK: {n}/{total} arquivos em {p} pacote(s), {b} bytes, {seg} s (pacote #{pacote:04}, rodada {rod})"),
+        Err(e) => {
+            println!("RESULTADO coleta FALHA: {e} ({seg} s; pode repetir `update coletar`: reenviar so regrava os mesmos nomes)");
+            ulib::exit(1);
+        }
     }
 }
 
@@ -2451,6 +2701,10 @@ fn main() {
             o.forcar = true;
         }
     }
+    if cmd == "coletar" {
+        coletar(args);
+        return;
+    }
     if cmd == "report-problema" {
         let salvar = args.split(' ').any(|t| t == "salvar");
         if let Err(e) = relatorio_problema(&o, salvar, nota) {
@@ -2502,8 +2756,10 @@ fn main() {
         }
         return;
     }
-    if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" {
+    if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" && cmd != "auto" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
+        println!("     update auto [url=...]   baixa o pacote mais novo do servidor, confere e instala (apply + install; reinicia em tryboot se o kernel mudou)");
+        println!("     update coletar [dir=/dados/testes]   manda os resultados de `testes` ao Worker de retorno (precisa de /retorno.key); o PC traz com coletar-remoto.ps1");
         println!("     update install [stage=/dados/update]   (apelido: instalar) aplica o pacote ja baixado e verificado: kernel pelo A/B (tryboot) e depois bin/lib");
         println!("     update ab-boot   (chamado pelo kernel quando ha /pendente.txt) confirma o kernel novo ou registra que voltou");
         println!("     update report-problema [salvar] [nota=texto livre]   mostra (e com `salvar` grava em /dados/relatorios) um relatorio; nao envia nada");
@@ -2525,6 +2781,22 @@ fn main() {
     if cmd == "real" {
         let marca = args.split(' ').find_map(|t| t.strip_prefix("marca=")).unwrap_or("real1");
         real(selftest_dir.unwrap_or("/dados/testes/update_real"), marca, &o);
+        return;
+    }
+    if cmd == "auto" {
+        // um comando so para quem esta no Pi: baixa (apply) e instala (install). Sem pacote mais novo: "em dia", sem staging e sem reiniciar.
+        let r = run("apply", &o).and_then(|_| {
+            if ulib::fs::stat(path(format_args!("{}/manifest.txt", o.stage)).as_str()).is_none() {
+                Ok(())
+            } else {
+                instalar(&o)
+            }
+        });
+        if let Err(e) = r {
+            println!("FALHA update: {e}");
+            guarda_ultimo(&o, "FALHA update: ", e);
+            ulib::exit(1);
+        }
         return;
     }
     if cmd == "selftest" {
