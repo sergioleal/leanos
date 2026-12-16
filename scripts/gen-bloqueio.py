@@ -536,9 +536,15 @@ grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5m
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 """
 w(f'{T}/bloqueio/rd2.sh', RD2_SH)
-t = head('gh12', 'bloqueio15 (P1 CHK da cadeia saida_db=38 + P6 A/B de folga 125 us (sync=51) x 0 (sync=67), polling nos dois; loopback; 48 kHz, bloco 6, cadeia vazia, G1, sem G2; N=20 por braco)', 42, 20 + OV)
+# rd2c.sh: rodada de CHK da cadeia (series de ganho): SO REGISTRA, nunca escreve PARADA (decisao 2026-12-16: o CHK nao pode parar o A/B).
+RD2C_SH = RD2_SH.split('test x$QU = x1 && write $1/ok_$2.txt qemu')[0]
+RD2C_SH += """test x$QU = x1 || tinfo $2-chk "$(grep 'malha_direto\\|malha_cadeia\\|malha_acrescimo\\|malha_decomposicao\\|malha_tabela\\|vivo_clip\\|malha_sem_perda_clique\\|OK vivo_sem\\|FALHA vivo_sem' $1/$2/resultado.txt)"
+test x$QU = x1 || tinfo $2-csv "$(head 16 $1/$2/cliques.csv)"
+"""
+w(f'{T}/bloqueio/rd2c.sh', RD2C_SH)
+t = head('gh12', 'bloqueio15 (P1 serie de CHK da cadeia saida_db=26/30/34/38 (so registra, nunca para) + P6 A/B de folga 125 us (sync=51) x 0 (sync=67), polling nos dois; loopback; 48 kHz, bloco 6, cadeia vazia, G1, sem G2; N=20 por braco)', 45, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
-t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd2.sh')
+t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd2.sh\nSC=/testes/bloqueio/rd2c.sh')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# CHK + 20 repeticoes por braco, 20 s por rodada; so o ramo ab. Argumentos INLINE.')
 t += CK
 t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
@@ -547,8 +553,8 @@ t += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/prev
 t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
 t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
 t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh12 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
-t += 'source $S $1 CHK-r0 $V 6 off $DS 0 sync=67 saida_db=38\n'
-t += 'test x$QU = x1 || tinfo chk "$(grep \'malha_cliques\\|malha_cadeia\\|malha_acrescimo\\|malha_decomposicao\\|vivo_clip\\|malha_sem_perda_clique\' $1/CHK-r0/resultado.txt)"\n'
+for g in (26, 30, 34, 38):
+    t += f'source $SC $1 CHK{g} $V 6 off $DS 0 sync=67 saida_db={g}\n'
 for r in range(1, 21):
     ordem = [('F125', 'sync=51'), ('F0', 'sync=67')]
     if r % 2 == 0:
@@ -558,7 +564,7 @@ for r in range(1, 21):
 t += 'test -f $1/PARADA.txt && tinfo PARADA "parada na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"\n'
 t += 'test -f $1/PARADA.txt && ck integridade_folga "false"\n'
 t += TAIL.format(g='gh12')
-w(f'{T}/bloq_gh12/teste.sh', t); w(f'{T}/bloq_gh12/apps.txt', APPS); planos['gh12'] = 41 * (20 + OV) + 60
+w(f'{T}/bloq_gh12/teste.sh', t); w(f'{T}/bloq_gh12/apps.txt', APPS); planos['gh12'] = 45 * (20 + OV) + 60
 
 # ======================= GH13: bloqueio16 (P2: H-WFE-07, 4 bracos isolados A-D; decisao do usuario 2026-12-16; MUDANCA SO DE MEDIDA no kernel) =======================
 # UMA variavel: o conteudo do laco de espera do nucleo 2. Todos: guarda 0, sync de partida 3->2->3, 48 kHz, bloco 6, G1, sem G2/ctrl/instr, saida_db=20, loopback.

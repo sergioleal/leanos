@@ -2,5 +2,5 @@
 # Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
 # NAO montado ate a gestora liberar (sd-stage -Plano bloqueio15); o usuario grava e roda.
 semente limite=60
-bloq_gh12 ab limite=5980
-# duracao esperada do boot: 24 min (1495 s)
+bloq_gh12 ab limite=6540
+# duracao esperada do boot: 27 min (1635 s)
