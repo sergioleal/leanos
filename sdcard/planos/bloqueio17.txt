@@ -1,0 +1,6 @@
+# Plano bloqueio17 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): bloqueio17 (cadeia pareada: 40 rodadas de 8 s, saida_db=38, guarda 0, polling; loopback; so parametro; kernel/rig do #0306). Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio17); o usuario grava e roda.
+semente limite=60
+bloq_gh14 ab limite=3920
+# duracao esperada do boot: 16 min (980 s)
