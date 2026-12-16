@@ -16,11 +16,26 @@ param(
     [switch]$SemStage,
     [switch]$DryRun,
     [switch]$Forcar,
-    [string]$Site = 'http://leanos-pkg.sergio-leal.workers.dev'
+    [string]$Raiz = '',
+    [ValidateSet('teste', 'publico')][string]$Canal = 'teste',
+    [string]$Site = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+# -Raiz <worktree>: empurra o pacote JA montado em <worktree>\out\sdroot (ex.: os-pkgteste, montado pela gestora com sd-stage); nao remonta.
+# -Canal teste (padrao): site PRIVADO leanos-pkgteste, sob um prefixo secreto (~\.leanos\pkgteste.token, fora do git); o pacote de teste NAO vai ao site
+#   publico. O manifesto e assinado (a integridade nao depende do segredo); sem TLS o prefixo e so obscuridade, nao confidencialidade. -Canal publico = site leanos-pkg.
+$sd = if ($Raiz) { Join-Path $Raiz 'out\sdroot' } else { Join-Path $root 'out\sdroot' }
+if ($Raiz) { $SemStage = $true }
+$py = Join-Path $PSScriptRoot 'pkg_publish.py'
+$token = ''
+if ($Canal -eq 'teste') {
+    $tf = Join-Path $env:USERPROFILE '.leanos\pkgteste.token'
+    if (-not (Test-Path $tf)) { $b = New-Object byte[] 12; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Set-Content -Path $tf -Value (([BitConverter]::ToString($b) -replace '-', '').ToLower()) -Encoding ascii }
+    $token = (Get-Content $tf -TotalCount 1).Trim()
+    if (-not $Site) { $Site = "http://leanos-pkgteste.sergio-leal.workers.dev/$token" }
+} elseif (-not $Site) { $Site = 'http://leanos-pkg.sergio-leal.workers.dev' }
 function Hhmm { Get-Date -Format 'HH:mm' }
 function Passo($t) { Write-Host "[$(Hhmm)] $t" -ForegroundColor Cyan }
 function Texto($url) {
@@ -36,8 +51,8 @@ if (-not $SemStage) {
     & powershell -NoProfile -File (Join-Path $PSScriptRoot 'sd-stage.ps1') @a
     if ($LASTEXITCODE -ne 0) { throw 'sd-stage falhou: nada foi publicado' }
 }
-$ptxt = Join-Path $root 'out\sdroot\pacote.txt'
-if (-not (Test-Path $ptxt)) { throw 'out\sdroot\pacote.txt nao existe: rode com -Build (ou sd-stage.ps1 -Build)' }
+$ptxt = Join-Path $sd 'pacote.txt'
+if (-not (Test-Path $ptxt)) { throw "$ptxt nao existe: rode com -Build (ou sd-stage.ps1 -Build)" }
 $linha = (Get-Content $ptxt -TotalCount 1)
 $m = [regex]::Match($linha, '#(\d+)'); if (-not $m.Success) { throw "pacote.txt sem numero: $linha" }
 $N = [int]$m.Groups[1].Value
@@ -51,8 +66,8 @@ if ($N -le $M -and -not $Forcar) { throw "o pacote #$N nao e mais novo que o pub
 
 # 3. assinar e conferir localmente (nada enviado)
 Passo 'assinando e conferindo (dry-run + verify)'
-& powershell -NoProfile -File (Join-Path $PSScriptRoot 'pkg-publish.ps1') -DryRun; if ($LASTEXITCODE -ne 0) { throw 'pkg-publish -DryRun falhou' }
-& powershell -NoProfile -File (Join-Path $PSScriptRoot 'pkg-publish.ps1') -Verify; if ($LASTEXITCODE -ne 0) { throw 'pkg-publish -Verify falhou' }
+& python $py --sdroot $sd publish --dry-run; if ($LASTEXITCODE -ne 0) { throw 'pkg_publish dry-run falhou' }
+& python $py --sdroot $sd verify (Join-Path $root 'out\pkg'); if ($LASTEXITCODE -ne 0) { throw 'pkg_publish verify falhou' }
 $man = Join-Path $root 'out\pkg\manifest.txt'
 $ruins = @(Select-String -Path $man -Pattern '\.nbn|\.nbi|\.nam|\.wav|\.key|/state|retorno' -CaseSensitive:$false)
 if ($ruins.Count -gt 0) { throw "o manifesto tem arquivo proibido (modelo/IR/chave/state): $($ruins[0].Line)" }
@@ -61,8 +76,13 @@ Write-Host "  manifesto: $($meu.Count) arquivos, sem modelo/IR/chave/state"
 if ($DryRun) { Write-Host "[$(Hhmm)] -DryRun: nada foi publicado. Para publicar: .\scripts\pkg-atualizar.ps1 -SemStage"; return }
 
 # 4. publicar
-Passo 'publicando no site de pacotes (wrangler deploy)'
-& powershell -NoProfile -File (Join-Path $PSScriptRoot 'pkg-publish.ps1') -Site
+Passo "publicando no canal $Canal (wrangler deploy)"
+if ($Canal -eq 'teste') {
+    $www = Join-Path $root "cloud\pkgteste\public\$token"
+    & python $py --sdroot $sd export --www $www
+    if ($LASTEXITCODE -eq 0) { Push-Location (Join-Path $root 'cloud\pkgteste'); try { & npx --yes wrangler@4 deploy } finally { Pop-Location } }
+} elseif ($Raiz) { throw '-Raiz so com o canal teste (o site publico sai do repo desta sessao)' }
+else { & powershell -NoProfile -File (Join-Path $PSScriptRoot 'pkg-publish.ps1') -Site }
 if ($LASTEXITCODE -ne 0) { throw 'publicacao falhou (wrangler login feito? veja a mensagem acima); o site continua com o pacote anterior' }
 
 # 5. conferir o que ficou publicado (a propagacao leva alguns segundos)
@@ -87,7 +107,7 @@ if (Test-Path $hist) { Add-Content -Path $hist -Value ("`n### publicado #{0:D4} 
 Write-Host ''
 Write-Host "[$(Hhmm)] PUBLICADO e conferido: pacote #$('{0:D4}' -f $N) em $Site ($($meu.Count) arquivos)." -ForegroundColor Green
 Write-Host 'No Pi (cabo de rede ligado, cartao de testes com /retorno.key), UMA linha:'
-Write-Host '    update auto'
+if ($Canal -eq 'teste') { Write-Host "    update auto url=leanos-pkgteste.sergio-leal.workers.dev/$token" } else { Write-Host '    update auto' }
 Write-Host '  (baixa, confere a assinatura, grava o kernel no slot B e reinicia em tryboot; no boot novo o autorun roda o plano e, ao fim, manda a coleta)'
 Write-Host 'No PC, para trazer os resultados sem cartao:'
 Write-Host "    .\scripts\coletar-remoto.ps1 -Pacote $N -Esperar 3600"

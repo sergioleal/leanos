@@ -1,0 +1,7 @@
+# Canal PRIVADO dos pacotes de TESTE (docs/UPDATE.md): Worker so de arquivos estaticos, separado do site publico leanos-pkg.
+# public/<token>/ e gerado por `scripts\pkg-atualizar.ps1` (token em ~\.leanos\pkgteste.token, fora do git). Sem modelos NAM/IR.
+name = "leanos-pkgteste"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
