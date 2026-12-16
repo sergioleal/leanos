@@ -113,6 +113,41 @@ static PAIR2: [AtomicU32; PAIRN] = [Z32; PAIRN];
 static PAIR_T: [AtomicU64; PAIRN] = [Z64; PAIRN];
 static PAIR_N: AtomicU32 = AtomicU32::new(0);
 
+// LOG POR CLIQUE (SO MEDIDA, #0311; H-PAREAMENTO-TRAVA): para os primeiros LGN cliques de cada rodada guarda, sem formatar e sem alterar o
+// caminho do audio, o que o motor viu: o instante de cada marca e do consumo dela, o que o dreno anterior ao clique descartou da captura
+// (frames e pico), o pico descartado enquanto ocioso (sem marca), os quadros acima do limiar ANTES de t0, o instante e o valor da deteccao,
+// do 2o retorno e do fim e o motivo do fim. Instantes em us do contador (como PAIR_T). Texto: anexo do `text(3)` (cliques.csv).
+const LGN: usize = 48;
+static LG_M: [AtomicU64; LGN] = [Z64; LGN];
+static LG_NOW: [AtomicU64; LGN] = [Z64; LGN];
+static LG_DET: [AtomicU64; LGN] = [Z64; LGN];
+static LG_DET2: [AtomicU64; LGN] = [Z64; LGN];
+static LG_END: [AtomicU64; LGN] = [Z64; LGN];
+static LG_IDT: [AtomicU64; LGN] = [Z64; LGN];
+static LG_DRN: [AtomicU32; LGN] = [Z32; LGN];
+static LG_DRPK: [AtomicU32; LGN] = [Z32; LGN];
+static LG_IDK: [AtomicU32; LGN] = [Z32; LGN];
+static LG_IDC: [AtomicU32; LGN] = [Z32; LGN];
+static LG_PRE: [AtomicU32; LGN] = [Z32; LGN];
+static LG_FRM: [AtomicU32; LGN] = [Z32; LGN];
+static LG_DETV: [AtomicU32; LGN] = [Z32; LGN];
+static LG_WHY: [AtomicU32; LGN] = [Z32; LGN];
+static LG_MN: [AtomicU32; LGN] = [Z32; LGN];
+static LG_CP: [AtomicU32; LGN] = [Z32; LGN];
+/// Marcas guardadas pelo rig (`mark`): instante da chamada, t0 pedido e se havia outra marca ainda nao consumida (foi sobrescrita).
+static MK_N: AtomicU32 = AtomicU32::new(0);
+static MK_DISC: AtomicU32 = AtomicU32::new(0);
+static MK_CALL: [AtomicU64; LGN] = [Z64; LGN];
+static MK_T0S: [AtomicU64; LGN] = [Z64; LGN];
+static MK_OVR: [AtomicU32; LGN] = [Z32; LGN];
+/// Pico (>limiar) descartado pelo dreno OCIOSO (sem marca): maior valor, instante do ultimo e quantas voltas; zerado a cada clique.
+static IDL_PK: AtomicU32 = AtomicU32::new(0);
+static IDL_T: AtomicU64 = AtomicU64::new(0);
+static IDL_C: AtomicU32 = AtomicU32::new(0);
+fn us_c(c: u64) -> u64 {
+    c * 1_000_000 / timer::frequency().max(1)
+}
+
 /// Instante (contador) em que o rig terminou de escrever o clique na saida; o motor o consome (0 = nenhum).
 static MARK_T0: AtomicU64 = AtomicU64::new(0);
 
@@ -121,7 +156,15 @@ static MARK_T0: AtomicU64 = AtomicU64::new(0);
 pub fn mark(off: u32) {
     if MALHA.load(Relaxed) != 0 {
         let add = off.min(4096) as u64 * timer::frequency().max(1) / taxa();
-        MARK_T0.store((timer::counter() + add).max(1), Relaxed);
+        let c = timer::counter();
+        let t0 = (c + add).max(1);
+        let n = MK_N.fetch_add(1, Relaxed) as usize;
+        if n < LGN {
+            MK_CALL[n].store(us_c(c), Relaxed);
+            MK_T0S[n].store(us_c(t0), Relaxed);
+            MK_OVR[n].store((MARK_T0.load(Relaxed) != 0) as u32, Relaxed);
+        }
+        MARK_T0.store(t0, Relaxed);
     }
 }
 
@@ -137,6 +180,10 @@ pub fn set_malha_modo(m: u32) {
         ua::cap_sync_p();
         PAIR_N.store(0, Relaxed);
         MARK_T0.store(0, Relaxed);
+        MK_N.store(0, Relaxed);
+        MK_DISC.store(0, Relaxed);
+        IDL_PK.store(0, Relaxed);
+        IDL_C.store(0, Relaxed);
     }
     MALHA.store(m, Relaxed);
 }
@@ -351,6 +398,7 @@ pub fn text(op: u32) -> alloc::string::String {
                     BIG_GAP[i].load(Relaxed)
                 ));
             }
+            out.push_str(&log_clique_text());
             out
         }
         3 => {
@@ -394,6 +442,43 @@ pub fn text(op: u32) -> alloc::string::String {
     }
 }
 
+/// Texto do log por clique (anexo do cliques.csv): `mk` = marcas do rig, `clq` = um registro por clique do motor (tempos em us do contador;
+/// `consumo_menos_marca` = consumo - marca (negativo: a marca esta no futuro); `det_dt` = deteccao - marca; `why`: 1 = 2o retorno + 3 ms, 2 = 80 ms sem 2o retorno, 3 = sem deteccao em 500 ms).
+fn log_clique_text() -> alloc::string::String {
+    use alloc::format;
+    let mut out = alloc::string::String::new();
+    let nm = (MK_N.load(Relaxed) as usize).min(LGN);
+    out.push_str(&format!("mk_total={} descartadas_marca_velha={} registradas={}\n", MK_N.load(Relaxed), MK_DISC.load(Relaxed), nm));
+    out.push_str("mk,i,chamada_us,t0_us,sobrescreveu_pendente\n");
+    for i in 0..nm {
+        out.push_str(&format!("mk,{i},{},{},{}\n", MK_CALL[i].load(Relaxed), MK_T0S[i].load(Relaxed), MK_OVR[i].load(Relaxed)));
+    }
+    let nc = (SEQ.load(Relaxed) as usize).min(LGN);
+    out.push_str("clq,k,marca_us,consumo_us,consumo_menos_marca_us,dreno_quadros,dreno_pico,ocioso_pico,ocioso_t_us,ocioso_voltas,pre_t0,quadros_ate_det,det_us,det_dt_us,det_valor,det2_us,lat2_us,fim_us,why,marcas_ate_aqui,cap_pos\n");
+    for k in 0..nc {
+        let (m, now, d, d2) = (LG_M[k].load(Relaxed), LG_NOW[k].load(Relaxed), LG_DET[k].load(Relaxed), LG_DET2[k].load(Relaxed));
+        out.push_str(&format!(
+            "clq,{k},{m},{now},{},{},{},{},{},{},{},{},{d},{},{},{d2},{},{},{},{},{}\n",
+            now as i64 - m as i64,
+            LG_DRN[k].load(Relaxed),
+            LG_DRPK[k].load(Relaxed),
+            LG_IDK[k].load(Relaxed),
+            LG_IDT[k].load(Relaxed),
+            LG_IDC[k].load(Relaxed),
+            LG_PRE[k].load(Relaxed),
+            LG_FRM[k].load(Relaxed),
+            if d != 0 { d.saturating_sub(m) } else { 0 },
+            LG_DETV[k].load(Relaxed),
+            if d2 != 0 && d != 0 { d2.saturating_sub(d) } else { 0 },
+            LG_END[k].load(Relaxed),
+            LG_WHY[k].load(Relaxed),
+            LG_MN[k].load(Relaxed),
+            LG_CP[k].load(Relaxed)
+        ));
+    }
+    out
+}
+
 /// Estado do motor, mantido na thread de audio (pilha dela: nada compartilhado fora dos atomicos acima).
 pub struct SoakEngine {
     phase: u8,
@@ -422,11 +507,15 @@ pub struct SoakEngine {
     lat2: u32,
     quiet_run: u32,
     armed2: bool,
+    /// Log por clique: indice do registro (seq) e contadores do clique em curso.
+    lg_i: usize,
+    lg_pre: u32,
+    lg_frm: u32,
 }
 
 impl SoakEngine {
     pub const fn new() -> Self {
-        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX, det2: false, det2_at: 0, lat2: 0, quiet_run: 0, armed2: false, click_left: 0, det_pos: 0 }
+        SoakEngine { phase: 0, next: 0, t0: 0, cur: 0, submitted: false, peak: 0, noise_acc: 0, noise_last: 0, quiet_from: 0, det: false, det_at: 0, lat_us: 0, last_mf: u32::MAX, det2: false, det2_at: 0, lat2: 0, quiet_run: 0, armed2: false, click_left: 0, det_pos: 0, lg_i: LGN, lg_pre: 0, lg_frm: 0 }
     }
 
     /// Uma volta do motor. Sem alocar, sem travar, sem formatar.
@@ -513,10 +602,26 @@ impl SoakEngine {
                 m = MARK_T0.swap(0, Relaxed);
                 if m == 0 {
                     let mut rd = [0i32; 256];
-                    while crd(&mut rd) > 0 {}
+                    let thr = THR.load(Relaxed) as i32;
+                    loop {
+                        let n = crd(&mut rd);
+                        if n == 0 {
+                            break;
+                        }
+                        // so medida: pico acima do limiar descartado aqui (um retorno de clique comido pelo dreno ocioso)
+                        let mx = (0..n).map(|i| rd[2 * i].abs()).max().unwrap_or(0);
+                        if mx > thr {
+                            IDL_C.fetch_add(1, Relaxed);
+                            if mx as u32 > IDL_PK.load(Relaxed) {
+                                IDL_PK.store(mx as u32, Relaxed);
+                            }
+                            IDL_T.store(us_c(timer::counter()), Relaxed);
+                        }
+                    }
                     return;
                 }
                 if now > m && now - m > f / 20 {
+                    MK_DISC.fetch_add(1, Relaxed);
                     return; // marca velha (o motor estava ocupado): descarta
                 }
             }
@@ -542,7 +647,18 @@ impl SoakEngine {
                 return;
             }
             let mut rd = [0i32; 256];
-            while crd(&mut rd) > 0 {} // drena a captura antes do clique (como o audio lat)
+            let (mut drn, mut drpk) = (0u32, 0i32);
+            loop {
+                // drena a captura antes do clique (como o audio lat); so medida: conta quadros e pico descartados
+                let n = crd(&mut rd);
+                if n == 0 {
+                    break;
+                }
+                drn += n as u32;
+                for i in 0..n {
+                    drpk = drpk.max(rd[2 * i].abs());
+                }
+            }
             self.noise_last = self.noise_acc;
             self.noise_acc = 0;
             let click = [6_000_000i32; 96];
@@ -564,6 +680,30 @@ impl SoakEngine {
             self.lat2 = 0;
             self.quiet_run = 0;
             self.armed2 = false;
+            self.lg_i = seq as usize;
+            self.lg_pre = 0;
+            self.lg_frm = 0;
+            if self.lg_i < LGN {
+                let i = self.lg_i;
+                LG_M[i].store(if marca { us_c(m) } else { 0 }, Relaxed);
+                LG_NOW[i].store(us_c(now), Relaxed);
+                LG_DRN[i].store(drn, Relaxed);
+                LG_DRPK[i].store(drpk as u32, Relaxed);
+                LG_IDK[i].store(IDL_PK.load(Relaxed), Relaxed);
+                LG_IDT[i].store(IDL_T.load(Relaxed), Relaxed);
+                LG_IDC[i].store(IDL_C.load(Relaxed), Relaxed);
+                for a in [&LG_PRE, &LG_FRM, &LG_DETV, &LG_WHY] {
+                    a[i].store(0, Relaxed);
+                }
+                for a in [&LG_DET, &LG_DET2, &LG_END] {
+                    a[i].store(0, Relaxed);
+                }
+                LG_MN[i].store(MK_N.load(Relaxed), Relaxed);
+                LG_CP[i].store(ua::cap_pos_s(), Relaxed);
+            }
+            IDL_PK.store(0, Relaxed);
+            IDL_C.store(0, Relaxed);
+            IDL_T.store(0, Relaxed);
             if marca {
                 r.ts.store(m, Relaxed);
                 self.submitted = true;
@@ -595,9 +735,17 @@ impl SoakEngine {
                 self.peak = self.peak.max(v);
             }
             if !self.det {
+                self.lg_frm += 1;
                 // a marca t0 pode estar no futuro (o clique ainda na fila); acima do limiar antes dela nao e o clique
+                if v > thr && timer::counter() < self.t0 {
+                    self.lg_pre += 1;
+                }
                 if v > thr && timer::counter() >= self.t0 {
                     let td = timer::counter();
+                    if self.lg_i < LGN {
+                        LG_DET[self.lg_i].store(us_c(td), Relaxed);
+                        LG_DETV[self.lg_i].store(v as u32, Relaxed);
+                    }
                     r.tc.store(ua::CAP_LAST_PUSH.load(Relaxed), Relaxed);
                     r.td.store(td, Relaxed);
                     self.det = true;
@@ -612,6 +760,9 @@ impl SoakEngine {
                         let td = timer::counter();
                         self.det2 = true;
                         self.det2_at = td;
+                        if self.lg_i < LGN {
+                            LG_DET2[self.lg_i].store(us_c(td), Relaxed);
+                        }
                         self.lat2 = ((td - self.det_at) * 1_000_000 / f).max(1) as u32;
                     } else {
                         self.quiet_run = 0;
@@ -724,6 +875,13 @@ impl SoakEngine {
     }
 
     fn finish(&mut self, ok: bool, us: u32) {
+        if self.lg_i < LGN {
+            let i = self.lg_i;
+            LG_END[i].store(us_c(timer::counter()), Relaxed);
+            LG_WHY[i].store(if !self.det { 3 } else if self.det2 { 1 } else { 2 }, Relaxed);
+            LG_PRE[i].store(self.lg_pre, Relaxed);
+            LG_FRM[i].store(self.lg_frm, Relaxed);
+        }
         RECS[self.cur].res.store(if ok { 1 } else { 2 }, Relaxed);
         // AQUECIMENTO: as primeiras medidas depois de ligar (clique #0 do minuto 1: 1713 e 1629 us contra 1635 e 1510 no resto) NAO entram
         // nas estatisticas; ficam em WARM_US para serem mostradas
