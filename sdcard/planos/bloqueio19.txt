@@ -1,0 +1,6 @@
+# Plano bloqueio19 (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): bloqueio19 (etapa 1 do WFE no rig: A polling x W WFE so no nucleo 2 sem LL/SC e sem evento do timer; cadeia saida_db=38, guarda 0, N=30 por braco; kernel/rig do 9d46e90 com registro por clique; so a espera do nucleo 2). Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).
+# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio19); o usuario grava e roda.
+semente limite=60
+bloq_gh15 ab limite=5760
+# duracao esperada do boot: 24 min (1440 s)

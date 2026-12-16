@@ -661,6 +661,32 @@ t += 'test -f $1/PARADA.txt && ck integridade_cadeia "false"\n'
 t += TAIL.format(g='gh14')
 w(f'{T}/bloq_gh14/teste.sh', t); w(f'{T}/bloq_gh14/apps.txt', APPS); planos['gh14'] = 40 * (DS14 + OV) + 60
 
+
+# ======================= GH15: bloqueio19 (ETAPA 1 da integracao do WFE no rig; decisao de 2026-12-16 apos o #0312/bloq_wfe1; UMA variavel: a espera do nucleo 2) =======================
+# A = polling (sync=67, a base do #0310/#0311); W = WFE SO NO NUCLEO 2 (sync=711: modo 1 WFE+SEV, variante 2 = laco enxuto SEM LL/SC/fetch_add/histograma entre dois wfe, contador de WFEs em REGISTRADOR
+# publicado depois do laco, SEM evento periodico do timer (bit 7), prazo de 50 us so conferido DEPOIS de uma acordada) com o nucleo 3 em polling sincronizado como hoje (sem WFE no nucleo 3).
+# Todo o resto igual: guarda 0, sync de partida 3->2->3, 48 kHz, bloco 6, cadeia vazia, G1, sem G2, saida_db=38 (a cadeia do #0310), loopback, rodadas de 8 s, registro por clique do 9d46e90 nos DOIS bracos
+# (so medida). Ordem intercalada AB,BA,AB,... (rep impar A depois W; par W depois A). N=30 por braco. O rig registra em `vivo_espera` (modo, variante, chamadas, wfes, tempo em espera, por prazo) se o WFE dormiu.
+DS15 = 8
+REPS15 = 30
+t = head('gh15', 'bloqueio19 (etapa 1 do WFE: A polling sync=67 x W WFE so no nucleo 2 sync=711 (sem LL/SC, sem evento do timer); cadeia saida_db=38, guarda 0, 8 s, N=30 por braco; loopback; 48 kHz, bloco 6, cadeia vazia, G1, sem G2; so a espera do nucleo 2)', 2 + 2 * REPS15, DS15 + OV)
+t = t.replace('DS=60\n', f'DS={DS15}\n')
+t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd3.sh')
+t = t.replace('# 3 repeticoes, 60 s por rodada.', f'# {REPS15} repeticoes por braco (AB, BA alternando), {DS15} s por rodada. Argumentos INLINE.')
+t += CK
+t += 'G14=1\n'
+t += preflight('gh15')
+for r in range(1, REPS15 + 1):
+    ordem = [('A', 'sync=67'), ('W', 'sync=711')]
+    if r % 2 == 0:
+        ordem.reverse()
+    for a, sy in ordem:
+        t += f'test -f $1/PARADA.txt || source $S $1 {a}-r{r} $V 6 off $DS 0 {sy} saida_db=38\n'
+t += 'test -f $1/PARADA.txt && tinfo PARADA "parada na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"\n'
+t += 'test -f $1/PARADA.txt && ck integridade_wfe_nucleo2 "false"\n'
+t += TAIL.format(g='gh15')
+w(f'{T}/bloq_gh15/teste.sh', t); w(f'{T}/bloq_gh15/apps.txt', APPS); planos['gh15'] = 2 * REPS15 * (DS15 + OV) + 60
+
 # ---- r.sh e pacotes
 w(f'{T}/bloqueio/r.sh', R_SH)
 # rm.sh = r.sh + loopback (`malha`, ganho de medida de 20 dB que compensa o volume -20 dB do v0) + as linhas da sincronia e da malha
@@ -710,9 +736,10 @@ b14 = [('gh11', 'ab', planos['gh11'])]
 b15 = [('gh12', 'ab', planos['gh12'])]
 b16 = [('gh13', 'ab', planos['gh13'])]
 b17 = [('gh14', 'ab', planos['gh14'])]
+b19 = [('gh15', 'ab', planos['gh15'])]
 b3 = [('ga1', 'ab', planos['ga1']), ('ga5', 'ab', planos['ga5'])]
 b4 = [('gb0', 'ab', planos['gb0']), ('gb1', 'ab', planos['gb1']), ('gb2', 'ab', planos['gb2']), ('gb3', 'ab', planos['gb3'])]
-for nome, lst, titulo in (('bloqueio17', b17, 'bloqueio17 (cadeia pareada: 40 rodadas de 8 s, saida_db=38, guarda 0, polling; loopback; so parametro; kernel/rig do #0306)'), ('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio10', b10, 'P0 (nivel de partida e residuos; kernel da branch G1, recupera=1; L livre x G guarda, N=20 rodadas de 20 s por braco)'), ('bloqueio11', b11, 'P0 bloqueio11 (marcos de kernel da partida; H-S1 por intervencao: C controle x E partida=espera; kernel da branch G1 com marcos, recupera=1; N=20 rodadas de 20 s por braco)'), ('bloqueio12', b12, 'bloqueio12 (validacao FISICA da sincronia nucleo 3<->2 com loopback: C controle x E espera x H sincronia (polling) x HW WFE+SEV x HL LDAXR+WFE; kernel da branch claude/sincronia-3-2; N=20 por braco; pre-verificacao do loopback antes e depois + rig ping)'), ('bloqueio16', b16, 'bloqueio16 (P2 H-WFE-07: A WFE atual, B laco enxuto, C B+contador em registrador, D polling; guarda 0; N=20 por braco; kernel/rig da branch claude/sincronia-3-2 com a variante de laco so de medida)'), ('bloqueio15', b15, 'bloqueio15 (P1 CHK da cadeia saida_db=38 + P6 A/B de folga 125 us x 0, polling nos dois; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2)'), ('bloqueio14', b14, 'bloqueio14 (A/B minimo: polling H x SEV+WFE HW, GUARDA ZERO, mesma sincronia; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2)'), ('bloqueio13', b13, 'bloqueio13 (cadeia medida saida_db=38 + carimbo da 1a leitura em todos os bracos + cliques CSV + guarda 1000/500/250/125 us; E, H, HW, HL, C(4); loopback; kernel da branch claude/sincronia-3-2; N=20 por braco, HL 10)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
+for nome, lst, titulo in (('bloqueio19', b19, 'bloqueio19 (etapa 1 do WFE no rig: A polling x W WFE so no nucleo 2 sem LL/SC e sem evento do timer; cadeia saida_db=38, guarda 0, N=30 por braco; kernel/rig do 9d46e90 com registro por clique; so a espera do nucleo 2)'), ('bloqueio17', b17, 'bloqueio17 (cadeia pareada: 40 rodadas de 8 s, saida_db=38, guarda 0, polling; loopback; so parametro; kernel/rig do #0306)'), ('bloqueio5', b5, 'boot 5 (GH2: A padrao/livre, B ordem=lat_antes/livre, C padrao/guarda; N=20 cada; kernel PADRAO com a correcao leaving[core])'), ('bloqueio6', b6, 'boot 6 (GH3: A padrao/livre, D ordem=lat_antes+fora3, E padrao+fora3; N=20 cada; kernel PADRAO)'), ('bloqueio7', b7, 'pacote G2 (kernel PADRAO, so o rig): A antes x R recupera=1, N=20 cada'), ('bloqueio8', b8, 'pacote G1 (kernel da branch claude/g1-isolamento): A so G1 x R G1+G2, N=20 cada'), ('bloqueio9', b9, 'validacao integrada G1+G2 (kernel da branch G1): so apos o veredito do #0288; N=20 rodadas de 60 s'), ('bloqueio10', b10, 'P0 (nivel de partida e residuos; kernel da branch G1, recupera=1; L livre x G guarda, N=20 rodadas de 20 s por braco)'), ('bloqueio11', b11, 'P0 bloqueio11 (marcos de kernel da partida; H-S1 por intervencao: C controle x E partida=espera; kernel da branch G1 com marcos, recupera=1; N=20 rodadas de 20 s por braco)'), ('bloqueio12', b12, 'bloqueio12 (validacao FISICA da sincronia nucleo 3<->2 com loopback: C controle x E espera x H sincronia (polling) x HW WFE+SEV x HL LDAXR+WFE; kernel da branch claude/sincronia-3-2; N=20 por braco; pre-verificacao do loopback antes e depois + rig ping)'), ('bloqueio16', b16, 'bloqueio16 (P2 H-WFE-07: A WFE atual, B laco enxuto, C B+contador em registrador, D polling; guarda 0; N=20 por braco; kernel/rig da branch claude/sincronia-3-2 com a variante de laco so de medida)'), ('bloqueio15', b15, 'bloqueio15 (P1 CHK da cadeia saida_db=38 + P6 A/B de folga 125 us x 0, polling nos dois; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2)'), ('bloqueio14', b14, 'bloqueio14 (A/B minimo: polling H x SEV+WFE HW, GUARDA ZERO, mesma sincronia; loopback; N=20 por braco; kernel da branch claude/sincronia-3-2)'), ('bloqueio13', b13, 'bloqueio13 (cadeia medida saida_db=38 + carimbo da 1a leitura em todos os bracos + cliques CSV + guarda 1000/500/250/125 us; E, H, HW, HL, C(4); loopback; kernel da branch claude/sincronia-3-2; N=20 por braco, HL 10)'), ('bloqueio3', b3, 'FASE 2, boot 3 (kernel PADRAO; variantes so do rig: K1 aquecido, DSP aquecido)'), ('bloqueio4', b4, 'FASE 2, boot 4 (kernel EXPERIMENTAL exp_ablacao: K1, q_probe off, fila SPSC, melhor caso)'), ('bloqueio', b1, 'boot 1 (G4 primeiro: 1a escrita do boot; G0, G5, G1, G2), ordem ab'), ('bloqueio2', b2, 'boot 2 (G3, G7 e G6), ordem ba (invertida)')):
     s = f'# Plano {nome} (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado 2026-12-14): {titulo}. Quantum pos3 (usb0 p2), pos1 vazia. Vira /testes/lista.txt (< 1024 B).\n'
     s += '# Limite por linha = 4 x a duracao esperada (rodadas x (segundos + abertura)). Cada rodada tem pasta propria em /dados/testes/bloq_gN/<id>/.\n'
     s += '# NAO montado ate a gestora liberar (sd-stage -Plano ' + nome + '); o usuario grava e roda.\nsemente limite=60\n'

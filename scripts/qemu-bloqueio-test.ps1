@@ -54,7 +54,7 @@ Copy-Item (Join-Path $files 'testes\bloqueio\r.sh') (Join-Path $extra 'x_r.sh')
 
 $cp = @(); $mk = @()
 
-$grupos = @('g0','g1','g2','g3','g4','g5','g6','g7','gh1','gh2','gh2b','gh3','gh3b','gh4','gh4b','gh5','gh5b','gh6','gh7','gh8','gh9','gh10','gh11','gh12','gh13','gh14','ga1','ga5','gb0','gb1','gb2','gb3')
+$grupos = @('g0','g1','g2','g3','g4','g5','g6','g7','gh1','gh2','gh2b','gh3','gh3b','gh4','gh4b','gh5','gh5b','gh6','gh7','gh8','gh9','gh10','gh11','gh12','gh13','gh14','gh15','ga1','ga5','gb0','gb1','gb2','gb3')
 
 foreach ($g in $grupos) {
 
@@ -76,9 +76,9 @@ foreach ($k in 'v0','n1','n2','n2t','n4','n4t') {
 
 }
 
-$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_gh1 ab curto limite=1500`nbloq_gh2 ab curto limite=1500`nbloq_gh2b ba curto limite=1500`nbloq_gh3 ab curto limite=1500`nbloq_gh3b ba curto limite=1500`nbloq_gh4 ab curto limite=1500`nbloq_gh4b ba curto limite=1500`nbloq_gh5 ab curto limite=1500`nbloq_gh5b ba curto limite=1500`nbloq_gh6 ab curto limite=1500`nbloq_gh7 ab curto limite=1500`nbloq_gh8 ab curto limite=1500`nbloq_gh9 ab curto limite=3000`nbloq_gh10 ab curto limite=3500`nbloq_gh11 ab curto limite=1500`nbloq_gh12 ab curto limite=1500`nbloq_gh13 ab curto limite=1500`nbloq_gh14 ab curto limite=1500`nbloq_g6 ba curto limite=1200`nbloq_ga1 ab curto limite=900`nbloq_ga5 ab curto limite=900`nbloq_gb0 ab curto limite=900`nbloq_gb1 ab curto limite=900`nbloq_gb2 ba curto limite=900`nbloq_gb3 ab curto limite=900`n"
+$lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_gh1 ab curto limite=1500`nbloq_gh2 ab curto limite=1500`nbloq_gh2b ba curto limite=1500`nbloq_gh3 ab curto limite=1500`nbloq_gh3b ba curto limite=1500`nbloq_gh4 ab curto limite=1500`nbloq_gh4b ba curto limite=1500`nbloq_gh5 ab curto limite=1500`nbloq_gh5b ba curto limite=1500`nbloq_gh6 ab curto limite=1500`nbloq_gh7 ab curto limite=1500`nbloq_gh8 ab curto limite=1500`nbloq_gh9 ab curto limite=3000`nbloq_gh10 ab curto limite=3500`nbloq_gh11 ab curto limite=1500`nbloq_gh12 ab curto limite=1500`nbloq_gh13 ab curto limite=1500`nbloq_gh14 ab curto limite=1500`nbloq_gh15 ab curto limite=2500`nbloq_g6 ba curto limite=1200`nbloq_ga1 ab curto limite=900`nbloq_ga5 ab curto limite=900`nbloq_gb0 ab curto limite=900`nbloq_gb1 ab curto limite=900`nbloq_gb2 ba curto limite=900`nbloq_gb3 ab curto limite=900`n"
 
-if ($Falha) { $lista = (($lista -split "`n") | ForEach-Object { if ($_ -match 'gh12|gh13|gh14') { $_ -replace ' limite=', ' ambfalha limite=' } else { $_ } }) -join "`n" }
+if ($Falha) { $lista = (($lista -split "`n") | ForEach-Object { if ($_ -match 'gh12|gh13|gh14|gh15') { $_ -replace ' limite=', ' ambfalha limite=' } else { $_ } }) -join "`n" }
 if ($So) { $lista = (($lista -split "`n") | Where-Object { $_ -match $So }) -join "`n" }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), $lista)
 
@@ -174,6 +174,10 @@ cat /dados/testes/bloq_gh12/AMBIENTE.txt
 cat /dados/testes/bloq_gh13/AMBIENTE.txt
 
 cat /dados/testes/bloq_gh14/AMBIENTE.txt
+
+cat /dados/testes/bloq_gh15/AMBIENTE.txt
+
+cat /dados/testes/bloq_gh15/resultado.txt
 
 cat /dados/testes/bloq_gh12/resultado.txt
 
