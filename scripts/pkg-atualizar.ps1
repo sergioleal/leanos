@@ -100,7 +100,12 @@ if (-not $ok) { throw "o site nao serve o pacote #$N com a mesma lista de arquiv
 $kernel = $meu | Where-Object { $_ -match ' leanos\.img$' } | Select-Object -First 1
 if ($kernel) {
     $c = $kernel -split ' '
-    try { $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/blobs/$($c[1])" -Method Head -TimeoutSec 30; if ([int]$r.Headers['Content-Length'] -ne [int]$c[2]) { throw "tamanho do kernel publicado difere ($($r.Headers['Content-Length']) x $($c[2]))" } } catch { throw "kernel do pacote nao baixavel no site: $($_.Exception.Message)" }
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/blobs/$($c[1])" -TimeoutSec 120
+        $b = $r.Content; if ($b -isnot [byte[]]) { $ms = New-Object IO.MemoryStream; $r.RawContentStream.Position = 0; $r.RawContentStream.CopyTo($ms); $b = $ms.ToArray() }
+        $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$b)).Replace('-', '').ToLower()
+        if ($h -ne $c[1]) { throw "SHA-256 do kernel publicado difere do manifesto" }
+    } catch { throw "kernel do pacote nao baixavel/conferivel no site: $($_.Exception.Message)" }
 }
 $hist = Join-Path $root 'historico\HISTORICO.md'
 if (Test-Path $hist) { Add-Content -Path $hist -Value ("`n### publicado #{0:D4} em {1} - {2}`n" -f $N, $Site, (Get-Date -Format 'yyyy-MM-dd HH:mm')) -Encoding utf8 }
