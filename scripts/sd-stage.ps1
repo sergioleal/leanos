@@ -154,6 +154,10 @@ if ($plgs.Count -gt 0) {
 # Arquivos extras para o cartao (dados de teste, etc.): tudo de sdcard\files\ vai para a raiz.
 $extra = Join-Path $root 'sdcard\files'
 if (Test-Path $extra) { Copy-Item (Join-Path $extra '*') $stage -Recurse -Force }
+# ~\.leanos\update.cfg.cartao (FORA de qualquer repo): o update.cfg do CARTAO com o canal privado de teste (url= com prefixo secreto, auto=on,
+# retorno=on). Vira /update.cfg na imagem; nunca entra no git nem no manifesto do pacote (update.cfg esta fora da lista do sistema).
+$cfgCartao = Join-Path $env:USERPROFILE '.leanos\update.cfg.cartao'
+if (Test-Path $cfgCartao) { Copy-Item $cfgCartao (Join-Path $stage 'update.cfg') -Force; Write-Host 'update.cfg do cartao: ~\.leanos\update.cfg.cartao (canal privado de teste, auto=on)' }
 # Pacote proprio de uma sessao (-Plano nome): troca so o plano da rodada; o resto da imagem e o de sempre.
 if ($Plano) {
     $planoSrc = Join-Path $root ('sdcard\planos\' + $Plano + '.txt')

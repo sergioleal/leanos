@@ -6,6 +6,9 @@ test x$TS_LIMITE = x && TS_LIMITE=60
 test -d /dados || echo "ERRO: /dados nao esta montado (particao DADOS)"
 test -d /dados || exit 1
 test -d /dados/testes || mkdir /dados/testes
+# Atualizacao remota automatica (docs/UPDATE.md): so com `auto=on` no /update.cfg do cartao. Se o canal de teste tem pacote MAIOR, instala e
+# REINICIA (o boot novo roda o autorun do pacote novo); sem pacote novo segue o plano. Pacote ja tentado e nao confirmado nao se repete.
+test -f /bin/update && update autoboot
 # Tela: so "n/N descricao" por passo e a linha final (docs/TESTES.md, "Tela"). O resto vai para os arquivos em /dados/testes.
 tconta
 tquiet on

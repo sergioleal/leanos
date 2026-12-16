@@ -2756,7 +2756,7 @@ fn main() {
         }
         return;
     }
-    if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" && cmd != "auto" {
+    if cmd != "check" && cmd != "apply" && cmd != "selftest" && cmd != "real" && cmd != "auto" && cmd != "autoboot" {
         println!("uso: update check|apply [url=host[:porta]/prefixo] [stage=/dados/update] [verbose]   (sem verbose: so FALHA e RESULTADO na tela)");
         println!("     update auto [url=...]   baixa o pacote mais novo do servidor, confere e instala (apply + install; reinicia em tryboot se o kernel mudou)");
         println!("     update coletar [dir=/dados/testes]   manda os resultados de `testes` ao Worker de retorno (precisa de /retorno.key); o PC traz com coletar-remoto.ps1");
@@ -2783,14 +2783,32 @@ fn main() {
         real(selftest_dir.unwrap_or("/dados/testes/update_real"), marca, &o);
         return;
     }
-    if cmd == "auto" {
+    if cmd == "auto" || cmd == "autoboot" {
         // um comando so para quem esta no Pi: baixa (apply) e instala (install). Sem pacote mais novo: "em dia", sem staging e sem reiniciar.
+        // `autoboot` (chamado no INICIO do /testes.sh) so age com a linha `auto=on` no /update.cfg e NUNCA repete um pacote que ja
+        // tentou e que nao confirmou (o A/B volta ao kernel antigo, que rodaria o autorun e tentaria o mesmo pacote para sempre).
+        if cmd == "autoboot" && cfg_valor("auto").as_str() != "on" {
+            return;
+        }
         let r = run("apply", &o).and_then(|_| {
             if ulib::fs::stat(path(format_args!("{}/manifest.txt", o.stage)).as_str()).is_none() {
-                Ok(())
-            } else {
-                instalar(&o)
+                return Ok(());
             }
+            let n = staging_manifesto(&o)?.pacote;
+            if n > installed() || o.forcar {
+                const TENTADO: &str = "/dados/update/auto-tentado.txt";
+                let mut tb = [0u8; 64];
+                let ja = ulib::read_file(TENTADO, &mut tb)
+                    .and_then(|k| core::str::from_utf8(&tb[..k]).ok())
+                    .is_some_and(|t| t.split_whitespace().any(|x| x.parse::<u32>().ok() == Some(n)));
+                if ja && cmd == "autoboot" && !o.forcar {
+                    println!("RESULTADO update: pacote #{n:04} ja foi tentado e nao confirmou; nao repito (para tentar de novo: apague /dados/update/auto-tentado.txt)");
+                    return Ok(());
+                }
+                ulib::fs::mkdir("/dados/update");
+                ulib::fs::write(TENTADO, path(format_args!("{n}\n")).as_str().as_bytes());
+            }
+            instalar(&o)
         });
         if let Err(e) = r {
             println!("FALHA update: {e}");
