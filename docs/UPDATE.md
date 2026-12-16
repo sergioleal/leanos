@@ -297,3 +297,15 @@ Correção no app: a resposta é aceita assim que cabeçalho + `Content-Length` 
 - QEMU: `scripts\qemu-coleta-test.ps1` (chamado por `qemu-update-test.ps1`): 5/5 arquivos em 2 pacotes, `200` com conexão aberta aceito em ms, resposta perdida (Worker grava e fecha sem responder) → reenvio e `OK`, byte de controle e IP/MAC tratados, arquivo de 120 000 B limitado a 48 KiB, volta ao PC pelo `coletar-remoto.ps1` no layout do `testes-colher.ps1`, segunda chamada = "nada novo".
 - `pkg-atualizar.ps1 -SemStage -DryRun` com um `out\sdroot` sintético: monta/assina/confere e para antes de publicar (a publicação e a conferência no site não foram executadas).
 - **Não provado no Pi real**: `update auto` (compõe `apply` + `install`, ambos já provados no Pi em 2026-12-11), o `update coletar` com disco exFAT e a rede real, e a chamada no fim do `/testes.sh`.
+
+## Autoboot, canal de teste e rede graciosa (2026-12-16)
+
+- **`update autoboot`** (primeira linha de rede do `/testes.sh`): só age com `auto=on` no `/update.cfg`; baixa e instala o pacote mais novo do canal (privado de teste, URL no `/update.cfg` que o `sd-stage` copia de `~\.leanos\update.cfg.cartao`, fora do git). "Em dia" termina com código 0 sem olhar o staging. Pacote já tentado e não confirmado não se repete (`/dados/update/auto-tentado.txt`). Instalação do kernel continua A/B (`tryboot`) e só de staging verificado (Ed25519 + SHA-256).
+- **Rede graciosa (decisão do usuário, 2026-12-16):** com `auto=on` e `retorno=on`, nenhuma falha de rede/update pode impedir o `/testes.sh` nem derrubar o kernel.
+  - `autoboot` tem orçamento TOTAL de rede de **60 s** (`prazo=N` muda): Ethernet/DHCP/DNS, conexão, manifesto e download. Estourou ou falhou: linha `update: <passo> FALHOU (<causa>), seguindo sem rede` e **código 0**. O que já foi baixado fica no staging (retomada no próximo boot). A instalação local (hash, cópia, A/B) não conta no prazo.
+  - `update coletar prazo=60` (fim do `/testes.sh`): mesmo orçamento e mesma linha; código 0.
+  - Rede de segurança no shell: `timeout 150 update autoboot` e `timeout 90 update coletar prazo=60` cortam um app preso numa chamada do kernel.
+  - Cada passo imprime `[hh:mm:ss] ...` na tela; os tempos de rede vão para `/dados/update/progresso-acum.txt`.
+- **Falta de memória virou erro (#0306):** `read_chain` (FAT) e `le_cadeia` (exFAT) reservam o tamanho exato com `try_reserve_exact`. Antes a capacidade do `Vec` dobrava e um kernel de 9,1 MB pedia 16 MiB contíguos no heap de 32 MiB (pânico `memory allocation of 16777216 bytes failed`). Hipótese da causa; o Pi decide.
+- **Prova no QEMU** (`scripts\qemu-rede-graciosa-test.ps1`): servidor que aceita e não responde, servidor ausente e sem placa de rede, com `prazo=10`; os três terminam na linha `FALHOU ... seguindo sem rede` sem `codigo 1` nem pânico.
+- **Retorno em blocos** (ramo do rig): `scripts\coletar-blocos.ps1 -Pacote N -Rodada R` remonta `b0001..` como pasta datada com conferência de sha16.

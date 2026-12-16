@@ -8,7 +8,7 @@ test -d /dados || exit 1
 test -d /dados/testes || mkdir /dados/testes
 # Atualizacao remota automatica (docs/UPDATE.md): so com `auto=on` no /update.cfg do cartao. Se o canal de teste tem pacote MAIOR, instala e
 # REINICIA (o boot novo roda o autorun do pacote novo); sem pacote novo segue o plano. Pacote ja tentado e nao confirmado nao se repete.
-test -f /bin/update && update autoboot
+test -f /bin/update && timeout 150 update autoboot
 # Tela: so "n/N descricao" por passo e a linha final (docs/TESTES.md, "Tela"). O resto vai para os arquivos em /dados/testes.
 tconta
 tquiet on
@@ -29,5 +29,5 @@ unset TS_N TS_N_ARGS TS_ST
 tfim
 # Coleta SEM cartao (docs/UPDATE.md): manda os resultados ao Worker de retorno; o PC traz com scripts\coletar-remoto.ps1. So no cartao de testes
 # (sem /retorno.key nao faz nada). Nunca derruba a rodada: o resultado ja esta em /dados/testes.
-test -f /bin/update && test -f /retorno.key && update coletar
+test -f /bin/update && test -f /retorno.key && timeout 90 update coletar prazo=60
 exit 0

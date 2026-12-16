@@ -94,8 +94,50 @@ fn parse_url(url: &str) -> Res<(Text<64>, u16, Text<120>)> {
     Ok((h, port, p))
 }
 
+/// Orcamento TOTAL de rede do `autoboot`/`coletar` (instante de uptime em ms; 0 = sem orcamento). Estourou: o passo em curso
+/// falha com "prazo total esgotado" e o app sai com codigo 0 (o /testes.sh segue sem rede). Decisao do usuario 2026-12-16.
+static PRAZO_FIM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Passo em curso (para a linha "update: <passo> FALHOU (<causa>), seguindo sem rede").
+static mut PASSO: &str = "iniciando";
+fn passo(p: &'static str) {
+    unsafe { PASSO = p };
+}
+fn passo_atual() -> &'static str {
+    unsafe { PASSO }
+}
+fn prazo_define(seg: u64) {
+    PRAZO_FIM.store(uptime_ms() + seg * 1000, core::sync::atomic::Ordering::Relaxed);
+}
+fn prazo_estourou() -> bool {
+    let f = PRAZO_FIM.load(core::sync::atomic::Ordering::Relaxed);
+    f != 0 && uptime_ms() >= f
+}
+fn prazo_resta(max_ms: u64) -> u64 {
+    let f = PRAZO_FIM.load(core::sync::atomic::Ordering::Relaxed);
+    if f == 0 { max_ms } else { max_ms.min(f.saturating_sub(uptime_ms())) }
+}
+const PRAZO_ESGOTADO: &str = "prazo total de rede esgotado";
+
+/// Modo gracioso: a falha vira uma linha curta e o app sai com 0 (o /testes.sh segue); fora dele, o codigo 1 de sempre.
+fn sai_falha(gracioso: bool, passo: &str, causa: &str) -> ! {
+    if gracioso {
+        let t = uptime_ms() / 1000;
+        println!("[{:02}:{:02}:{:02}] update: {passo} FALHOU ({causa}), seguindo sem rede", t / 3600, (t / 60) % 60, t % 60);
+        prog(format_args!("update: {passo} FALHOU ({causa}), seguindo sem rede"));
+        ulib::exit(0);
+    }
+    ulib::exit(1)
+}
+fn tela_gracioso(gracioso: bool) {
+    if gracioso {
+        TELA.store(true, core::sync::atomic::Ordering::Relaxed);
+        tela(format_args!("update: coleta iniciando (ate {} s no total)", PRAZO_FIM.load(core::sync::atomic::Ordering::Relaxed).saturating_sub(uptime_ms()) / 1000));
+    }
+}
+
 fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> bool {
     let t0 = uptime_ms();
+    let max_ms = prazo_resta(max_ms);
     loop {
         net.poll();
         if done(net) {
@@ -111,6 +153,7 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
 fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let (host, port, prefix) = parse_url(url)?;
     let t_rede = uptime_ms();
+    passo("DHCP");
     tela(format_args!("rede: aguardando DHCP (ate 60 s) para falar com {}", host.as_str()));
     prog(format_args!("rede: iniciando; dhcp: iniciando (espera ate 60 s) para falar com {}", host.as_str()));
     if !wait(net, 60_000, |n| n.configured()) {
@@ -121,6 +164,7 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
         None => {
+            passo("DNS");
             let q = net.dns_start(host.as_str()).ok_or("nao foi possivel iniciar o DNS")?;
             let mut res = Dns::Pending;
             wait(net, 8000, |n| {
@@ -145,7 +189,7 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
     let mut tent = 0;
     loop {
         match get_uma_vez(net, s, rel, &mut body) {
-            Err("sem resposta HTTP do servidor") if tent < 2 => {
+            Err("sem resposta HTTP do servidor") if tent < 2 && !prazo_estourou() => {
                 tent += 1;
                 prog(format_args!("GET {rel}: conexao fechou sem cabecalho; tentativa {} de 3 em 2 s", tent + 1));
                 ulib::sleep(2000);
@@ -157,6 +201,10 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
 
 fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]) -> bool) -> Res<u64> {
     let t_ini = uptime_ms();
+    if prazo_estourou() {
+        return Err(PRAZO_ESGOTADO);
+    }
+    passo("conexao TCP");
     let tcp: Tcp = net.tcp_connect(s.ip, s.port).ok_or("sem socket TCP livre")?;
     if !wait(net, 8000, |_| {
         let st = tcp.state();
@@ -166,6 +214,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
         return Err("a conexao TCP nao abriu");
     }
     let t_conn = uptime_ms();
+    passo("download");
     let req = path(format_args!(
         "GET {}{}/{} HTTP/1.0\r\nHost: {}\r\nUser-Agent: LeanOS-update\r\nConnection: close\r\n\r\n",
         if s.prefix.as_str().is_empty() { "" } else { "/" },
@@ -182,6 +231,9 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
             _ => {
                 if tcp.state().is_closed() {
                     return Err("o servidor fechou antes do pedido");
+                }
+                if prazo_estourou() {
+                    return Err(PRAZO_ESGOTADO);
                 }
                 ulib::yield_now();
             }
@@ -233,6 +285,9 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 }
                 if uptime_ms() - last > 15_000 {
                     return Err("o servidor parou de enviar (15 s)");
+                }
+                if prazo_estourou() {
+                    return Err(PRAZO_ESGOTADO);
                 }
                 ulib::yield_now();
             }
@@ -584,6 +639,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     let t_conn = uptime_ms();
     let s = connect(net, o.url.as_str())?;
     stats().dns_ms = uptime_ms() - t_conn;
+    passo("manifesto");
     let mut sig = Text::<160>::new();
     let t_man = uptime_ms();
     let n = fetch_manifest(net, &s, o.pub_hex, &mut sig)?;
@@ -609,6 +665,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         resultado(o, format_args!("ha o pacote #{:04}; rode `update apply` para baixar", m.pacote));
         return Ok(());
     }
+    passo("download");
     tela(format_args!("update: baixando o pacote #{:04} ({} arquivos no manifesto; so baixa o que mudou)", m.pacote, m.count));
     // apply: staging em o.stage (NAO mexe no cartao)
     let blobs = path(format_args!("{}/blobs", o.stage));
@@ -1471,6 +1528,9 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                     if tcp.state().is_closed() || uptime_ms() - t0 > 15_000 {
                         return Err("o servidor fechou ou parou antes do fim do envio");
                     }
+                    if prazo_estourou() {
+                        return Err(PRAZO_ESGOTADO);
+                    }
                     ulib::yield_now();
                 }
             }
@@ -1508,6 +1568,9 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                         break;
                     }
                     return Err("o servidor nao respondeu (15 s)");
+                }
+                if prazo_estourou() {
+                    return Err(PRAZO_ESGOTADO);
                 }
                 ulib::yield_now();
             }
@@ -1574,6 +1637,9 @@ fn retorno_put_id(net: &mut Net, s: &Server, chave: &[u8], id: &str, corpo: &[u8
         }
         // a resposta nao chegou (o arquivo pode ate ter sido gravado): reenviar e seguro, o Worker regrava os mesmos bytes no mesmo nome.
         // (Perguntar o tamanho guardado em outra conexao travou 15 s no QEMU logo depois de uma conexao fechada pelo servidor: nao vale o risco.)
+        if prazo_estourou() {
+            return Err(PRAZO_ESGOTADO);
+        }
         ulib::sleep(1500);
     }
     Err(ult_erro)
@@ -2019,8 +2085,14 @@ fn coletar(args: &str) {
     // `demo chave=<teste>`: so para o QEMU (scripts\qemu-update-test.ps1), que nao tem disco nem /retorno.key: arquivos sinteticos
     // e chave de TESTE na linha de comando (a chave de verdade nunca vai em argumento: so /retorno.key).
     let (mut demo, mut chave_demo) = (false, "");
+    // `prazo=N`: orcamento TOTAL de rede em segundos e modo gracioso (usado pelo /testes.sh): qualquer falha vira uma linha
+    // "update: <passo> FALHOU (<causa>), seguindo sem rede" e o codigo de saida e 0 (o fim do teste nunca fica preso aqui).
+    let mut gracioso = false;
     for t in args.split(' ').filter(|t| !t.is_empty()) {
-        if t == "demo" {
+        if let Some(v) = t.strip_prefix("prazo=") {
+            gracioso = true;
+            prazo_define(v.parse::<u64>().unwrap_or(60).clamp(5, 600));
+        } else if t == "demo" {
             demo = true;
         } else if let Some(v) = t.strip_prefix("chave=") {
             chave_demo = v;
@@ -2039,11 +2111,11 @@ fn coletar(args: &str) {
     let chave = if demo { chave_demo.as_bytes() } else { core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes() };
     if chave.is_empty() {
         println!("coleta: sem /retorno.key neste cartao: nada foi enviado (a chave de escrita so fica no cartao de testes)");
-        ulib::exit(1);
+        sai_falha(gracioso, "coleta", "sem /retorno.key");
     }
     if !ulib::net::nic_present() {
         println!("coleta: sem placa de rede: nada foi enviado");
-        ulib::exit(1);
+        sai_falha(gracioso, "rede", "sem placa de rede");
     }
     let t0 = ulib::uptime_ms();
     let pacote = installed().min(9999);
@@ -2061,13 +2133,16 @@ fn coletar(args: &str) {
     let total = lista.lines().count();
     if total == 0 {
         println!("coleta: nenhum .txt/.log em {raiz}: nada foi enviado (rode `testes` antes)");
-        ulib::exit(1);
+        sai_falha(gracioso, "coleta", "nada a enviar");
     }
     let (ent, resto) = lote.split_at_mut(65536);
     let (filt, resto) = resto.split_at_mut(65536);
     let pac = &mut resto[..COLETA_PACOTE + 1024];
+    passo("abrir a rede");
+    tela_gracioso(gracioso);
     let r = Net::open().and_then(|mut net| {
         let s = connect(&mut net, url.as_str())?;
+        passo("envio (PUT)");
         let (mut enviados, mut pacotes, mut bytes) = (0u32, 0u32, 0usize);
         let cab0 = path(format_args!("# leanos-colheita 1 pacote #{pacote:04} rodada {rod}\n"));
         let mut wn = cab0.as_str().len();
@@ -2153,7 +2228,7 @@ fn coletar(args: &str) {
         Ok((n, p, b)) => println!("RESULTADO coleta OK: {n}/{total} arquivos em {p} pacote(s), {b} bytes, {seg} s (pacote #{pacote:04}, rodada {rod})"),
         Err(e) => {
             println!("RESULTADO coleta FALHA: {e} ({seg} s; pode repetir `update coletar`: reenviar so regrava os mesmos nomes)");
-            ulib::exit(1);
+            sai_falha(gracioso, passo_atual(), e);
         }
     }
 }
@@ -2830,7 +2905,16 @@ fn main() {
             PROG_DIR.push_str("/dados/update");
         }
         tela(format_args!("update: iniciando ({})", if o.url.as_str().contains('/') { "canal teste" } else { "canal publico" }));
+        // `autoboot` (testes.sh): ate 60 s de rede no total (rede, DHCP/DNS, conexao, manifesto, download); depois disso (ou em qualquer
+        // falha) o teste segue com o kernel atual e o app sai com codigo 0. A instalacao local (hash/copia/A/B) fica fora do prazo.
+        let gracioso = cmd == "autoboot" || args.split(' ').any(|t| t == "gracioso");
+        if gracioso {
+            prazo_define(args.split(' ').find_map(|t| t.strip_prefix("prazo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(60).clamp(5, 600));
+        }
+        passo("abrir a rede");
         let r = run("apply", &o).and_then(|_| {
+            PRAZO_FIM.store(0, core::sync::atomic::Ordering::Relaxed);
+            passo("instalacao");
             if EM_DIA.load(core::sync::atomic::Ordering::Relaxed) {
                 return Ok(()); // em dia: termina com sucesso (codigo 0), sem verificar nem instalar o staging
             }
@@ -2856,7 +2940,7 @@ fn main() {
         if let Err(e) = r {
             println!("FALHA update: {e}");
             guarda_ultimo(&o, "FALHA update: ", e);
-            ulib::exit(1);
+            sai_falha(gracioso, passo_atual(), e);
         }
         return;
     }
