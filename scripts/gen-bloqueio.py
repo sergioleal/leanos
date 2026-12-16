@@ -517,6 +517,37 @@ t += 'test -f $1/PARADA.txt && ck integridade_guarda_zero "false"\n'
 t += TAIL.format(g='gh11')
 w(f'{T}/bloq_gh11/teste.sh', t); w(f'{T}/bloq_gh11/apps.txt', APPS); planos['gh11'] = 40 * (20 + OV) + 60
 
+# ---- PREFLIGHT do ambiente (regra do usuario 2026-12-16: todo teste testa o ambiente antes). Falha do preflight = AMBIENTE NAO PRONTO (PARCIAL), nao falha do teste.
+# Ate 3 tentativas de loopback (o #0301 teve margem 2,9 dB na 1a e 15,2 dB na 2a sem mudar nada: 1 clique fraco por sorteio). Escreve AMBIENTE.txt e, na tela, o passo
+# "AMBIENTE PRONTO" ou "AMBIENTE NAO PRONTO: causa -> o que fazer". Itens: Quantum em usb0 porta 2 (posicao 3), loopback (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB),
+# /dados gravavel, /pacote.txt presente (copiado), /retorno.key (so registra). NAO verificado: espaco livre em /dados e rede/DHCP (sem comando que os leia no shell).
+def preflight(g):
+    s = 'tstep "AMBIENTE: preflight (cabo, USB, /dados)"\n'
+    s += 'mkdir $1/preverif_antes\n'
+    s += 'test x$QU = x1 && write $1/amb_ok.txt qemu\ntest x$QU = x1 && write $1/amb_usb.txt qemu\n'
+    s += 'test x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33\n'
+    s += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/amb_ok.txt tentativa 1\n"
+    for k in (2, 3):
+        s += f'test -f $1/amb_ok.txt || mkdir $1/preverif_{k}\n'
+        s += f'test -f $1/amb_ok.txt || rig soak $1/preverif_{k} so=preverif minimo=33\n'
+        s += f"grep -q 'OK soak_retorno' $1/preverif_{k}/resultado.txt && write $1/amb_ok.txt tentativa {k}\n"
+    for d in ('preverif_antes', 'preverif_2', 'preverif_3'):
+        s += f"grep -q 'usb0 xhci0@0x1f00200000 porta 2 = MIDI #0 Quantum' $1/{d}/resultado.txt && write $1/amb_usb.txt ok\n"
+    s += 'test x$4 = xambfalha && rm $1/amb_ok.txt\n'
+    s += 'write $1/amb_esc.txt ok\ntest -f /pacote.txt && cp /pacote.txt $1/amb_pacote.txt\ntest -f /retorno.key && write $1/amb_retorno.txt retorno remoto: chave presente\n'
+    s += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
+    s += 'test -f $1/amb_ok.txt && test -f $1/amb_usb.txt && test -f $1/amb_esc.txt && write $1/AMBIENTE.txt AMBIENTE PRONTO\n'
+    s += 'test -f $1/AMBIENTE.txt && tstep "AMBIENTE PRONTO"\n'
+    s += 'test -f $1/amb_usb.txt || write $1/AMBIENTE.txt AMBIENTE NAO PRONTO: Quantum fora de usb0 posicao 3. FACA: ligue-a na porta da ponta\n'
+    s += 'test -f $1/amb_usb.txt || tstep "AMBIENTE NAO PRONTO: Quantum fora de usb0 pos 3. FACA: ligar na ponta"\n'
+    s += 'test -f $1/amb_ok.txt || write $1/AMBIENTE.txt AMBIENTE NAO PRONTO: loopback (3 tentativas). FACA: confira o cabo Main 1 na entrada 1 da Quantum\n'
+    s += 'test -f $1/amb_ok.txt || tstep "AMBIENTE NAO PRONTO: loopback. FACA: cabo Main 1 na entrada 1"\n'
+    s += 'test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && tinfo AMBIENTE "$(cat $1/AMBIENTE.txt)"\n'
+    s += 'test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && write $1/resultado.txt RESULTADO bloq_%s AMBIENTE NAO PRONTO - ver AMBIENTE.txt - o teste nao rodou e o pacote nao foi gasto\n' % g
+    s += 'test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && exit 0\n'
+    return s
+
+
 # ======================= GH12: bloqueio15 (P1 + P6; decisao do usuario 2026-12-16; SO PARAMETRO, sem kernel/rig novos, sem WFE) =======================
 # P1: 1 rodada CHK da cadeia com saida_db=38 (polling, guarda 0): registra o 2o retorno/malha_cliques; NAO para o plano se a cadeia falhar.
 # P6: A/B de FOLGA, UMA variavel: guarda 125 us (sync=51) x guarda 0 (sync=67), polling nos dois, saida_db=20 como no #0300 (baseline preservado), N=20 por braco,
@@ -542,17 +573,12 @@ RD2C_SH += """test x$QU = x1 || tinfo $2-chk "$(grep 'malha_direto\\|malha_cadei
 test x$QU = x1 || tinfo $2-csv "$(head 16 $1/$2/cliques.csv)"
 """
 w(f'{T}/bloqueio/rd2c.sh', RD2C_SH)
-t = head('gh12', 'bloqueio15 (P1 serie de CHK da cadeia saida_db=26/30/34/38 (so registra, nunca para) + P6 A/B de folga 125 us (sync=51) x 0 (sync=67), polling nos dois; loopback; 48 kHz, bloco 6, cadeia vazia, G1, sem G2; N=20 por braco)', 45, 20 + OV)
+t = head('gh12', 'bloqueio15 (P1 serie de CHK da cadeia saida_db=26/30/34/38 (so registra, nunca para) + P6 A/B de folga 125 us (sync=51) x 0 (sync=67), polling nos dois; loopback; 48 kHz, bloco 6, cadeia vazia, G1, sem G2; N=20 por braco)', 46, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd2.sh\nSC=/testes/bloqueio/rd2c.sh')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# CHK + 20 repeticoes por braco, 20 s por rodada; so o ramo ab. Argumentos INLINE.')
 t += CK
-t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
-t += 'test x$QU = x1 && write $1/preverif_antes/ok.txt qemu\ntest x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33\n'
-t += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/preverif_antes/ok.txt loopback ok\n"
-t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
-t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
-t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh12 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
+t += preflight('gh12')
 for g in (26, 30, 34, 38):
     t += f'source $SC $1 CHK{g} $V 6 off $DS 0 sync=67 saida_db={g}\n'
 for r in range(1, 21):
@@ -588,22 +614,17 @@ grep -q 'OK vivo_sem_perdas' $1/$2/resultado.txt && grep -q 'OK vivo_sem_gaps_5m
 test -f $1/ok_$2.txt || write $1/PARADA.txt $2
 """
 w(f'{T}/bloqueio/rd3.sh', RD3_SH)
-t = head('gh13', 'bloqueio16 (P2 H-WFE-07: A WFE atual, B laco enxuto, C B+contador em registrador, D polling; guarda 0; loopback; 48 kHz, bloco 6, G1, sem G2; N=20 por braco)', 81, 20 + OV)
+t = head('gh13', 'bloqueio16 (P2 H-WFE-07: A WFE atual, B laco enxuto, C B+contador em registrador, D polling; guarda 0; loopback; 48 kHz, bloco 6, G1, sem G2; N=20 por braco)', 82, 20 + OV)
 t = t.replace('DS=60\n', f'DS={DG}\n')
 t = t.replace('S=/testes/bloqueio/r.sh', 'S=/testes/bloqueio/rd3.sh')
 t = t.replace('# 3 repeticoes, 60 s por rodada.', '# 20 repeticoes por braco (quadrado latino de Williams), 20 s por rodada. Argumentos INLINE.')
 t += CK
-t += 'tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"\nmkdir $1/preverif_antes\n'
-t += 'test x$QU = x1 && write $1/preverif_antes/ok.txt qemu\ntest x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33\n'
-t += "grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/preverif_antes/ok.txt loopback ok\n"
-t += 'tinfo preverif_antes "$(grep \'soak_preverif\\|soak_taxa\\|soak_nivel\' $1/preverif_antes/resultado.txt)"\n'
-t += 'test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"\n'
-t += 'test -f $1/preverif_antes/ok.txt || tend bloq_gh13 $1/resultado.txt\ntest -f $1/preverif_antes/ok.txt || exit 0\n'
+t += preflight('gh13')
 SYN13 = {'A': 'sync=199', 'B': 'sync=455', 'C': 'sync=711', 'D': 'sync=67'}
 WIL = ['ABDC', 'BCAD', 'CDBA', 'DACB']
 for r in range(1, 21):
     for a in WIL[(r - 1) % 4]:
-        t += ('test x$3 = xcurto || ' if r > 1 else '') + f'test -f $1/PARADA.txt || source $S $1 {a}-r{r} $V 6 off $DS 0 {SYN13[a]} saida_db=20\n'
+        t += f'test -f $1/PARADA.txt || source $S $1 {a}-r{r} $V 6 off $DS 0 {SYN13[a]} saida_db=20\n'
 t += 'test -f $1/PARADA.txt && tinfo PARADA "parada na rodada $(cat $1/PARADA.txt): registrado e PARADO; guarda NAO aumentada"\n'
 t += 'test -f $1/PARADA.txt && ck integridade_h_wfe_07 "false"\n'
 t += TAIL.format(g='gh13')

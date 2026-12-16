@@ -6,7 +6,7 @@
 
 # Os NUMEROS do QEMU nao representam o Pi 500. Nao grava no cartao.   .\scripts\qemu-bloqueio-test.ps1 [-Seconds 1500] [-SemBuild]
 
-param([int]$Seconds = 1800, [switch]$SemBuild, [switch]$Exp, [string]$So = '')
+param([int]$Seconds = 1800, [switch]$SemBuild, [switch]$Exp, [string]$So = '', [switch]$Falha)
 
 $ErrorActionPreference = 'Continue'
 
@@ -78,6 +78,7 @@ foreach ($k in 'v0','n1','n2','n2t','n4','n4t') {
 
 $lista = "bloq_g4 ab curto limite=600`nbloq_g0 ab curto limite=600`nbloq_g5 ab curto limite=600`nbloq_g1 ab curto limite=900`nbloq_g2 ba curto limite=900`nbloq_g3 ba curto limite=900`nbloq_g7 ba curto limite=900`nbloq_gh1 ab curto limite=1500`nbloq_gh2 ab curto limite=1500`nbloq_gh2b ba curto limite=1500`nbloq_gh3 ab curto limite=1500`nbloq_gh3b ba curto limite=1500`nbloq_gh4 ab curto limite=1500`nbloq_gh4b ba curto limite=1500`nbloq_gh5 ab curto limite=1500`nbloq_gh5b ba curto limite=1500`nbloq_gh6 ab curto limite=1500`nbloq_gh7 ab curto limite=1500`nbloq_gh8 ab curto limite=1500`nbloq_gh9 ab curto limite=3000`nbloq_gh10 ab curto limite=3500`nbloq_gh11 ab curto limite=1500`nbloq_gh12 ab curto limite=1500`nbloq_gh13 ab curto limite=1500`nbloq_g6 ba curto limite=1200`nbloq_ga1 ab curto limite=900`nbloq_ga5 ab curto limite=900`nbloq_gb0 ab curto limite=900`nbloq_gb1 ab curto limite=900`nbloq_gb2 ba curto limite=900`nbloq_gb3 ab curto limite=900`n"
 
+if ($Falha) { $lista = (($lista -split "`n") | ForEach-Object { if ($_ -match 'gh12|gh13') { $_ -replace ' limite=', ' ambfalha limite=' } else { $_ } }) -join "`n" }
 if ($So) { $lista = (($lista -split "`n") | Where-Object { $_ -match $So }) -join "`n" }
 [IO.File]::WriteAllText((Join-Path $extra 'x_lista.txt'), $lista)
 
@@ -165,6 +166,14 @@ echo ==TELA-FIM==
 echo ==INICIO-RESULTADO==
 
 cat /dados/testes/resumo.txt
+
+echo ==AMBIENTE==
+
+cat /dados/testes/bloq_gh12/AMBIENTE.txt
+
+cat /dados/testes/bloq_gh13/AMBIENTE.txt
+
+cat /dados/testes/bloq_gh12/resultado.txt
 
 echo ==PASTAS==
 

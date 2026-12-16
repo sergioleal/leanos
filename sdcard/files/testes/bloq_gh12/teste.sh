@@ -2,7 +2,7 @@
 # Plano de medida dos bloqueios na thread de audio (docs/PLANO_MEDIDA_BLOQUEIO.md, aprovado pelo usuario 2026-12-14). Uso: bloq_gh12 [ab|ba] [curto] (g4 e g5 ignoram ab/ba, mas o argumento fica para `curto` ser sempre o $3).
 # Pasta propria por rodada ($1/<id>, r.sh); ordem das condicoes alterna por repeticao (ab: rep impar na ordem da lista, par invertida; ba inverte);
 # CHK + 20 repeticoes por braco, 20 s por rodada; so o ramo ab. Argumentos INLINE. `curto` (QEMU, sem aparelho de audio): 5 s e so o encanamento.
-#passos 45
+#passos 46
 #passo_s 35
 tstart
 DS=20
@@ -13,15 +13,35 @@ S=/testes/bloqueio/rd2.sh
 SC=/testes/bloqueio/rd2c.sh
 V=/testes/bloqueio/pk/v0
 ck pacote_v0 "test -f /testes/bloqueio/pk/v0/rig.txt"
-tstep "retorno do clique ANTES (taxa >= 9,0/s, 0 perdidos, margem >= 6 dB)"
+tstep "AMBIENTE: preflight (cabo, USB, /dados)"
 mkdir $1/preverif_antes
-test x$QU = x1 && write $1/preverif_antes/ok.txt qemu
+test x$QU = x1 && write $1/amb_ok.txt qemu
+test x$QU = x1 && write $1/amb_usb.txt qemu
 test x$QU = x1 || rig soak $1/preverif_antes so=preverif minimo=33
-grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/preverif_antes/ok.txt loopback ok
+grep -q 'OK soak_retorno' $1/preverif_antes/resultado.txt && write $1/amb_ok.txt tentativa 1
+test -f $1/amb_ok.txt || mkdir $1/preverif_2
+test -f $1/amb_ok.txt || rig soak $1/preverif_2 so=preverif minimo=33
+grep -q 'OK soak_retorno' $1/preverif_2/resultado.txt && write $1/amb_ok.txt tentativa 2
+test -f $1/amb_ok.txt || mkdir $1/preverif_3
+test -f $1/amb_ok.txt || rig soak $1/preverif_3 so=preverif minimo=33
+grep -q 'OK soak_retorno' $1/preverif_3/resultado.txt && write $1/amb_ok.txt tentativa 3
+grep -q 'usb0 xhci0@0x1f00200000 porta 2 = MIDI #0 Quantum' $1/preverif_antes/resultado.txt && write $1/amb_usb.txt ok
+grep -q 'usb0 xhci0@0x1f00200000 porta 2 = MIDI #0 Quantum' $1/preverif_2/resultado.txt && write $1/amb_usb.txt ok
+grep -q 'usb0 xhci0@0x1f00200000 porta 2 = MIDI #0 Quantum' $1/preverif_3/resultado.txt && write $1/amb_usb.txt ok
+test x$4 = xambfalha && rm $1/amb_ok.txt
+write $1/amb_esc.txt ok
+test -f /pacote.txt && cp /pacote.txt $1/amb_pacote.txt
+test -f /retorno.key && write $1/amb_retorno.txt retorno remoto: chave presente
 tinfo preverif_antes "$(grep 'soak_preverif\|soak_taxa\|soak_nivel' $1/preverif_antes/resultado.txt)"
-test -f $1/preverif_antes/ok.txt || ck loopback_preverif "test -f $1/preverif_antes/ok.txt"
-test -f $1/preverif_antes/ok.txt || tend bloq_gh12 $1/resultado.txt
-test -f $1/preverif_antes/ok.txt || exit 0
+test -f $1/amb_ok.txt && test -f $1/amb_usb.txt && test -f $1/amb_esc.txt && write $1/AMBIENTE.txt AMBIENTE PRONTO
+test -f $1/AMBIENTE.txt && tstep "AMBIENTE PRONTO"
+test -f $1/amb_usb.txt || write $1/AMBIENTE.txt AMBIENTE NAO PRONTO: Quantum fora de usb0 posicao 3. FACA: ligue-a na porta da ponta
+test -f $1/amb_usb.txt || tstep "AMBIENTE NAO PRONTO: Quantum fora de usb0 pos 3. FACA: ligar na ponta"
+test -f $1/amb_ok.txt || write $1/AMBIENTE.txt AMBIENTE NAO PRONTO: loopback (3 tentativas). FACA: confira o cabo Main 1 na entrada 1 da Quantum
+test -f $1/amb_ok.txt || tstep "AMBIENTE NAO PRONTO: loopback. FACA: cabo Main 1 na entrada 1"
+test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && tinfo AMBIENTE "$(cat $1/AMBIENTE.txt)"
+test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && write $1/resultado.txt RESULTADO bloq_gh12 AMBIENTE NAO PRONTO - ver AMBIENTE.txt - o teste nao rodou e o pacote nao foi gasto
+test -f $1/AMBIENTE.txt && grep -q NAO $1/AMBIENTE.txt && exit 0
 source $SC $1 CHK26 $V 6 off $DS 0 sync=67 saida_db=26
 source $SC $1 CHK30 $V 6 off $DS 0 sync=67 saida_db=30
 source $SC $1 CHK34 $V 6 off $DS 0 sync=67 saida_db=34
