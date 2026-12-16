@@ -30,6 +30,11 @@ const DEFAULT_STAGE: &str = "/dados/update";
 /// arquivo, MANUAL) so aparece com `verbose` nos argumentos e fica nos arquivos (resultado.txt, progresso.txt, .log).
 /// Enquanto true, `fecha_teste` grava o resultado mas NAO envia o retorno (a troca de kernel vem antes; o retorno segue no boot seguinte).
 static SEM_RETORNO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// `run_net` marca true quando o servidor NAO tem pacote mais novo ("em dia"): `auto` para ali, com sucesso, sem olhar o staging (que pode
+/// guardar um pacote antigo e incompleto de outra rodada: foi o "FALHA staging ... codigo 13" do #0306).
+static EM_DIA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// So para teste (QEMU, `instalado=N`): finge o numero do pacote instalado.
+static INSTALADO_TESTE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 static VERBOSO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 macro_rules! eco {
     ($($a:tt)*) => {
@@ -388,6 +393,10 @@ fn plan(m: &Manifest, mut each: impl FnMut(&Entry) -> Res<()>) -> Res<Plan> {
 }
 
 fn installed() -> u32 {
+    let t = INSTALADO_TESTE.load(core::sync::atomic::Ordering::Relaxed);
+    if t != 0 {
+        return t;
+    }
     let mut b = [0u8; 256];
     match ulib::read_file("/pacote.txt", &mut b) {
         Some(n) => updcore::pacote_instalado(core::str::from_utf8(&b[..n]).unwrap_or("")),
@@ -582,6 +591,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     eco!("INFO instalado: #{:04}", atual);
     if m.pacote <= atual {
         resultado(o, format_args!("em dia (o pacote do servidor #{:04} nao e mais novo que o instalado #{:04})", m.pacote, atual));
+        EM_DIA.store(true, core::sync::atomic::Ordering::Relaxed);
         return Ok(());
     }
     if cmd == "check" {
@@ -2697,6 +2707,8 @@ fn main() {
             o.pub_hex = v;
         } else if t == "grava" {
             o.grava = true;
+        } else if let Some(v) = t.strip_prefix("instalado=") {
+            INSTALADO_TESTE.store(v.parse().unwrap_or(0), core::sync::atomic::Ordering::Relaxed);
         } else if t == "forcar" {
             o.forcar = true;
         }
@@ -2791,6 +2803,9 @@ fn main() {
             return;
         }
         let r = run("apply", &o).and_then(|_| {
+            if EM_DIA.load(core::sync::atomic::Ordering::Relaxed) {
+                return Ok(()); // em dia: termina com sucesso (codigo 0), sem verificar nem instalar o staging
+            }
             if ulib::fs::stat(path(format_args!("{}/manifest.txt", o.stage)).as_str()).is_none() {
                 return Ok(());
             }

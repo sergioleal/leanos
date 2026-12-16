@@ -225,7 +225,7 @@ enum Front {
 /// Le o `/autostart`: primeira linha util, "programa [argumentos]" (sem `/`, o programa e `/bin/<nome>`).
 /// Devolve (caminho, nome, argumentos).
 fn read_autostart() -> Option<(String, String, String)> {
-    if cfg!(any(feature = "demo_nambench", feature = "demo_net", feature = "demo_update", feature = "demo_update_relatorio", feature = "demo_update_nuvem", feature = "demo_update_selftest", feature = "demo_update_tryboot", feature = "demo_update_report_on", feature = "demo_update_report_off", feature = "demo_update_coletar")) {
+    if cfg!(any(feature = "demo_nambench", feature = "demo_net", feature = "demo_update", feature = "demo_update_relatorio", feature = "demo_update_nuvem", feature = "demo_update_selftest", feature = "demo_update_tryboot", feature = "demo_update_report_on", feature = "demo_update_report_off", feature = "demo_update_coletar", feature = "demo_update_auto", feature = "demo_update_auto_em_dia")) {
         return None;
     }
     // kernel-rig: sem /autostart o padrao e o rig (sempre liga nele).
@@ -266,7 +266,7 @@ impl Front {
             // demo_net: o app de rede roda sozinho no lugar do menu (testa a pilha no QEMU virt).
             Front::Menu if cfg!(feature = "demo_net") => ("/bin/netdemo", "netdemo"),
             // demo_update: o app de atualizacao roda sozinho no lugar do menu (QEMU virt, servidor no PC).
-            Front::Menu if cfg!(any(feature = "demo_update", feature = "demo_update_relatorio", feature = "demo_update_nuvem", feature = "demo_update_selftest", feature = "demo_update_tryboot", feature = "demo_update_report_on", feature = "demo_update_report_off", feature = "demo_update_coletar")) => ("/bin/update", "update"),
+            Front::Menu if cfg!(any(feature = "demo_update", feature = "demo_update_relatorio", feature = "demo_update_nuvem", feature = "demo_update_selftest", feature = "demo_update_tryboot", feature = "demo_update_report_on", feature = "demo_update_report_off", feature = "demo_update_coletar", feature = "demo_update_auto", feature = "demo_update_auto_em_dia")) => ("/bin/update", "update"),
             Front::Menu | Front::Auto => ("/bin/home", "home"),
             Front::Shell => ("/bin/sh", "sh"),
         }
@@ -297,6 +297,10 @@ fn start_front(front: &mut Front) -> Option<u64> {
             b"report verbose report=on report_url=10.0.2.2:8090 pacote=900 resultado=OK"
         } else if cfg!(feature = "demo_update_report_off") {
             b"report verbose report_url=10.0.2.2:8090 pacote=900 resultado=OK"
+        } else if cfg!(feature = "demo_update_auto_em_dia") {
+            b"auto verbose url=10.0.2.2:8090 stage=- instalado=900"
+        } else if cfg!(feature = "demo_update_auto") {
+            b"auto verbose url=10.0.2.2:8090 stage=-"
         } else if cfg!(feature = "demo_update_coletar") {
             b"coletar demo chave=chave-de-teste retorno_url=10.0.2.2:8091 verbose"
         } else if cfg!(feature = "demo_update_tryboot") {
