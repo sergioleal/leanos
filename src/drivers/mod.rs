@@ -24,4 +24,5 @@ pub mod traco;
 pub mod transport_exp;
 pub mod usb_hid;
 pub mod usb_midi;
+pub mod wfe_iso;
 pub mod xhci;

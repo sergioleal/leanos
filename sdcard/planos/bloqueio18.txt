@@ -1,0 +1,5 @@
+# Plano bloqueio18 (docs/PLANO_WFE_ISOLADO.md): microbenchmark do WFE isolado, nucleo 3 -> nucleo 2, sem rig/USB/audio; preflight no inicio. Vira /testes/lista.txt (< 1024 B).
+# NAO montado ate a gestora liberar (sd-stage -Plano bloqueio18); o usuario grava e roda.
+semente limite=60
+bloq_wfe1 ab limite=5440
+# duracao esperada do boot: 22 min (1360 s)

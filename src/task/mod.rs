@@ -638,6 +638,13 @@ pub fn kpin_audio(on: bool) {
     }
 }
 
+/// Fixa esta thread de kernel no core `core` (rt + pin), para os microbenchmarks isolados (`drivers::wfe_iso`); mesma correcao do `kpin_audio`.
+pub fn kpin_core(core: usize) {
+    let mode: u64 = 2 + core as u64;
+    unsafe { core::arch::asm!("svc #0", inout("x0") mode => _, in("x8") crate::syscall::SYS_RT) };
+    libera_leaving_deste_core();
+}
+
 /// Limpa a marca "largada" do core atual. So pode ser chamada por uma thread que ja esta rodando neste core (portanto na pilha dela): a pilha da
 /// thread que saiu daqui nao esta mais em uso e outro core pode retoma-la.
 fn libera_leaving_deste_core() {

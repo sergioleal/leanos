@@ -339,6 +339,13 @@ pub fn dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 );
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
             }
+            // microbenchmark do WFE isolado (docs/PLANO_WFE_ISOLADO.md): 60 inicia (arg empacotado), 61 texto, 62 estado
+            60 => f.x[0] = crate::drivers::wfe_iso::inicia(a[1] as u64),
+            61 => {
+                let t = crate::drivers::wfe_iso::texto();
+                f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
+            }
+            62 => f.x[0] = crate::drivers::wfe_iso::estado() as u64,
             op @ 2..=5 => {
                 let t = crate::drivers::audio_soak::text((op - 2) as u32);
                 f.x[0] = copy_out(f, t.as_bytes(), a[1], a[2]);
