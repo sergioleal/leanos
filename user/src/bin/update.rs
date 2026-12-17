@@ -47,7 +47,7 @@ macro_rules! eco {
 }
 
 static mut MANI: [u8; 65536] = [0; 65536];
-static mut CHUNK: [u8; 16384] = [0; 16384];
+static mut CHUNK: [u8; 65536] = [0; 65536];
 /// Pedaco grande so para ler arquivos da FAT de boot: la o kernel relê o PREFIXO do arquivo a cada `read_at` (custo quadratico no tamanho);
 /// com pedacos de 16 KiB o hash do kernel de 3,6 MB leva ~260 s (#0186/#0188: o ab-ciclo travava aqui), com 1 MiB leva ~6 s.
 static mut LISTA_RET: Text<32000> = Text::new();
@@ -58,7 +58,7 @@ fn mani_buf() -> &'static mut [u8; 65536] {
     unsafe { &mut MANI }
 }
 #[allow(static_mut_refs)]
-fn chunk_buf() -> &'static mut [u8; 16384] {
+fn chunk_buf() -> &'static mut [u8; 65536] {
     unsafe { &mut CHUNK }
 }
 
@@ -325,12 +325,19 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
     }
     let t_conn = uptime_ms();
     passo("download");
+    #[allow(static_mut_refs)]
+    let faixa = unsafe { RANGE_REQ };
     let req = path(format_args!(
-        "GET {}{}/{} HTTP/1.0\r\nHost: {}\r\nUser-Agent: LeanOS-update\r\nConnection: close\r\n\r\n",
+        "GET {}{}/{} HTTP/1.0\r\nHost: {}\r\nUser-Agent: LeanOS-update\r\n{}Connection: close\r\n\r\n",
         if s.prefix.as_str().is_empty() { "" } else { "/" },
         s.prefix.as_str(),
         rel,
-        s.host.as_str()
+        s.host.as_str(),
+        match faixa {
+            Some((a, b)) => path(format_args!("Range: bytes={a}-{b}\r\n")),
+            None => path(format_args!("")),
+        }
+        .as_str()
     ));
     let bytes = req.as_str().as_bytes();
     let mut sent = 0;
@@ -369,7 +376,10 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if head.is_none() {
                     filled += n;
                     if let Some(h) = parse_head(&chunk[..filled]) {
-                        if h.status != 200 {
+                        if faixa.is_some() && h.status == 200 {
+                            return Err(ERR_SEM_RANGE);
+                        }
+                        if h.status != if faixa.is_some() { 206 } else { 200 } {
                             return Err(if h.status == 404 { "HTTP 404: arquivo nao existe no servidor" } else { "HTTP diferente de 200" });
                         }
                         let first = &chunk[h.body_at..filled];
@@ -543,6 +553,144 @@ struct Plan {
 }
 
 /// Compara cada arquivo do manifesto com o que esta no cartao; chama `each` para o que precisa baixar.
+/// Download de arquivo grande em SEGMENTOS (HTTP Range, 1 MiB por padrao; `seg=N` muda): cada segmento vira um arquivo pequeno
+/// `<blob>.sNNN` gravado por inteiro; se o prazo estourar, a proxima tentativa continua do primeiro segmento que falta (o Writer do /dados
+/// descarta o arquivo todo se for interrompido). No fim os segmentos sao montados no blob, conferidos pelo SHA-256 e apagados.
+static SEG_TAM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(1 << 20);
+static SEM_RANGE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static mut RANGE_REQ: Option<(u64, u64)> = None;
+const ERR_SEM_RANGE: &str = "o servidor nao entende Range (respondeu 200)";
+/// Perfil por segundo do arquivo em curso: bytes recebidos e ms gastos gravando no /dados (uma linha no diario ao fim do arquivo).
+static mut PERFIL: [(u32, u32); 48] = [(0, 0); 48];
+static mut PERFIL_T0: u64 = 0;
+fn perfil_zera() {
+    unsafe {
+        PERFIL = [(0, 0); 48];
+        PERFIL_T0 = uptime_ms();
+    }
+}
+fn perfil_amostra(bytes: usize, wr_ms: u64) {
+    unsafe {
+        let i = (((uptime_ms() - PERFIL_T0) / 1000) as usize).min(47);
+        PERFIL[i].0 += bytes as u32;
+        PERFIL[i].1 += wr_ms as u32;
+    }
+}
+fn perfil_despeja(rotulo: &str) {
+    let mut t = Text::<700>::new();
+    let _ = write!(t, "perfil {rotulo} (s: KB recebidos/ms gravando):");
+    unsafe {
+        #[allow(static_mut_refs)]
+        let pf = &PERFIL;
+        let ult = pf.iter().rposition(|x| x.0 != 0).unwrap_or(0);
+        for (i, x) in pf.iter().enumerate().take(ult + 1).take(40) {
+            let _ = write!(t, " {i}:{}/{}", x.0 / 1024, x.1);
+        }
+    }
+    prog(format_args!("{}", t.as_str()));
+}
+
+fn baixar_segmentado(net: &mut Net, s: &Server, e: &Entry, rel: &str, dest: &str, grava: bool) -> Res<()> {
+    let seg = SEG_TAM.load(core::sync::atomic::Ordering::Relaxed).max(1024);
+    let n = e.size.div_ceil(seg);
+    let mut h = Sha256::new(); // so no dry-run (sem disco): confere a soma dos segmentos
+    perfil_zera();
+    let mut novos = 0u32;
+    for k in 0..n {
+        let (a, b) = (k * seg, ((k + 1) * seg).min(e.size) - 1);
+        let len = b - a + 1;
+        let sp = path(format_args!("{dest}.s{k:03}"));
+        if grava {
+            if ulib::fs::stat64(sp.as_str()).is_some_and(|(t, d)| !d && t == len) {
+                continue; // retomada: este segmento ja foi baixado numa tentativa anterior
+            }
+            ulib::fs::remove(sp.as_str());
+        }
+        let mut w = if grava { Some(ulib::fs::Writer::begin(sp.as_str(), len).ok_or("nao consegui criar o segmento (pasta/espaco?)")?) } else { None };
+        unsafe { RANGE_REQ = Some((a, b)) };
+        let got = get(net, s, rel, |c| {
+            if !grava {
+                h.update(c);
+            }
+            let t = uptime_ms();
+            let ok = w.as_mut().is_none_or(|w| w.write(c));
+            perfil_amostra(c.len(), uptime_ms() - t);
+            ok
+        });
+        unsafe { RANGE_REQ = None };
+        match got {
+            Ok(t) if t == len => {
+                if w.take().is_some_and(|w| !w.finish()) {
+                    return Err("falha ao concluir o segmento");
+                }
+            }
+            Ok(_) => {
+                if let Some(w) = w.take() {
+                    w.abort();
+                }
+                return Err("segmento com tamanho diferente do pedido");
+            }
+            Err(er) => {
+                if let Some(w) = w.take() {
+                    w.abort();
+                }
+                return Err(er);
+            }
+        }
+        novos += 1;
+        DL_FEITO_BYTES.fetch_add(len, core::sync::atomic::Ordering::Relaxed);
+        if GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed) != 0 {
+            prazo_define(GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed).min(120));
+        }
+    }
+    perfil_despeja(rel);
+    if !grava {
+        return if h.finish() == e.sha { Ok(()) } else { Err("arquivo baixado em segmentos nao confere com o manifesto: descartado") };
+    }
+    // montagem: segmentos -> blob (copia local), conferindo o SHA-256 do todo
+    let t_m = uptime_ms();
+    ulib::fs::remove(dest);
+    let mut w = ulib::fs::Writer::begin(dest, e.size).ok_or("nao consegui criar o blob montado")?;
+    let mut hh = Sha256::new();
+    let chunk = chunk_buf();
+    for k in 0..n {
+        let sp = path(format_args!("{dest}.s{k:03}"));
+        let Some(mut rd) = ulib::fs::Reader::open(sp.as_str()) else {
+            w.abort();
+            return Err("segmento sumiu antes da montagem");
+        };
+        loop {
+            match rd.read(&mut chunk[..]) {
+                Some(0) => break,
+                Some(m) => {
+                    hh.update(&chunk[..m]);
+                    if !w.write(&chunk[..m]) {
+                        w.abort();
+                        return Err("falha gravando o blob montado");
+                    }
+                }
+                None => {
+                    w.abort();
+                    return Err("falha lendo um segmento");
+                }
+            }
+        }
+    }
+    let ok = hh.finish() == e.sha;
+    for k in 0..n {
+        ulib::fs::remove(path(format_args!("{dest}.s{k:03}")).as_str());
+    }
+    if !ok {
+        w.abort();
+        return Err("arquivo montado dos segmentos nao confere com o manifesto: segmentos descartados");
+    }
+    if !w.finish() {
+        return Err("falha ao concluir o blob montado");
+    }
+    prog(format_args!("montagem de {} segmentos ({} novos nesta tentativa) em {} ms", n, novos, uptime_ms() - t_m));
+    Ok(())
+}
+
 /// Manifesto INSTALADO (/instalado.txt, assinatura conferida): o que ele diz de cada arquivo dispensa copiar e fazer o hash do arquivo
 /// local do cartao (no #0316 isso custava ~1,3 s por arquivo; so o que mudou entre pacotes precisa ser baixado).
 static mut INST: [u8; 98304] = [0; 98304];
@@ -898,6 +1046,27 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
             reusados += 1;
             return Ok(()); // ja baixado antes (retomada)
         }
+        if e.size > SEG_TAM.load(core::sync::atomic::Ordering::Relaxed) && !SEM_RANGE.load(core::sync::atomic::Ordering::Relaxed) {
+            let t_seg = uptime_ms();
+            let rel_g = path(format_args!("blobs/{}", hx.as_str()));
+            match baixar_segmentado(net, &s, e, rel_g.as_str(), dest.as_str(), grava) {
+                Ok(()) => {
+                    baixados += 1;
+                    bytes_baixados += e.size;
+                    DL_FEITO_ARQ.store(baixados, core::sync::atomic::Ordering::Relaxed);
+                    prog(format_args!("baixado {} em segmentos em {} ms ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_seg, baixados, bytes_baixados));
+                    return Ok(());
+                }
+                Err(ERR_SEM_RANGE) => {
+                    SEM_RANGE.store(true, core::sync::atomic::Ordering::Relaxed);
+                    prog(format_args!("servidor sem Range: baixando arquivos grandes de uma vez"));
+                }
+                Err(er) => {
+                    ulib::logln!("FALHA {}: {}", e.path, er);
+                    return Err(er);
+                }
+            }
+        }
         let mut w = if grava {
             ulib::fs::remove(dest.as_str());
             Some(ulib::fs::Writer::begin(dest.as_str(), e.size).ok_or("nao consegui criar o arquivo de staging (pasta/espaco?)")?)
@@ -911,10 +1080,17 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         let t_arq = uptime_ms();
         let st0 = *stats();
+        perfil_zera();
         let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
-            w.as_mut().is_none_or(|w| w.write(c))
+            let t = uptime_ms();
+            let ok = w.as_mut().is_none_or(|w| w.write(c));
+            perfil_amostra(c.len(), uptime_ms() - t);
+            ok
         });
+        if e.size >= 65536 {
+            perfil_despeja(e.path);
+        }
         match got {
             Ok(total) if total == e.size && h.finish() == e.sha => {
                 if w.take().is_some_and(|w| !w.finish()) {
@@ -3027,6 +3203,8 @@ fn main() {
         if let Some(v) = t.strip_prefix("url=") {
             o.url.clear();
             o.url.push_str(v);
+        } else if let Some(v) = t.strip_prefix("seg=") {
+            SEG_TAM.store(v.parse::<u64>().unwrap_or(1 << 20), core::sync::atomic::Ordering::Relaxed);
         } else if let Some(v) = t.strip_prefix("stage=") {
             o.stage = v;
         } else if let Some(v) = t.strip_prefix("pub=") {

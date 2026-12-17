@@ -18,6 +18,7 @@ demo_update_relatorio = []  # roda `update report-problema salvar` no lugar do m
 demo_update_report_on = []  # roda `update report report=on ...` (QEMU virt: tem de chegar ao servidor do PC um GET s/1/0900/OK)
 demo_update_report_off = []  # roda `update report` sem report=on: nao pode abrir rede nem conectar
 demo_update_auto = []  # roda `update auto stage=-` (QEMU virt: pacote maior, dry-run)
+demo_update_range = []  # `update auto stage=- seg=2048`: baixa em segmentos HTTP Range (servidor 8093) ou cai no download inteiro se o servidor nao tem Range
 demo_update_lento = []  # `update auto gracioso prazo=10` contra um servidor que aceita e nunca responde (8092): tem de terminar em ~10 s, codigo 0
 demo_update_coletar_lento = []  # idem com `coletar demo ... prazo=10`
 demo_update_auto_em_dia = []  # idem com instalado=900: tem de terminar "em dia", codigo 0
