@@ -96,6 +96,8 @@ fn parse_url(url: &str) -> Res<(Text<64>, u16, Text<120>)> {
 
 /// Orcamento TOTAL de rede do `autoboot`/`coletar` (instante de uptime em ms; 0 = sem orcamento). Estourou: o passo em curso
 /// falha com "prazo total esgotado" e o app sai com codigo 0 (o /testes.sh segue sem rede). Decisao do usuario 2026-12-16.
+/// Orcamento do DOWNLOAD (segundos; 0 = o geral): `autoboot`/`auto gracioso` com `prazo_dl=N` (padrao 480). Renovado a cada arquivo concluido.
+static GRACIOSO_DL: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static PRAZO_FIM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 /// Passo em curso (para a linha "update: <passo> FALHOU (<causa>), seguindo sem rede").
 static mut PASSO: &str = "iniciando";
@@ -172,6 +174,10 @@ fn rede_diag(passo: &str, causa: &str) {
             let _ = write!(t, "placa:\n{}", core::str::from_utf8(&raw[..n]).unwrap_or("(texto invalido)"));
         }
         None => t.push_str("placa: nenhuma (sys_info falhou)\n"),
+    }
+    if DL_ARQ.load(core::sync::atomic::Ordering::Relaxed) != 0 {
+        let (ta, tb, fa, fb) = (DL_ARQ.load(core::sync::atomic::Ordering::Relaxed), DL_BYTES.load(core::sync::atomic::Ordering::Relaxed), DL_FEITO_ARQ.load(core::sync::atomic::Ordering::Relaxed), DL_FEITO_BYTES.load(core::sync::atomic::Ordering::Relaxed));
+        let _ = write!(t, "download desta tentativa: {fa}/{ta} arquivos, {fb}/{tb} bytes (faltam {} arquivos, {} bytes; o que ja baixou fica no staging e a proxima tentativa continua)\n", ta - fa.min(ta), tb - fb.min(tb));
     }
     if ip.as_str().is_empty() {
         t.push_str("dhcp: sem endereco ate a falha\n");
@@ -537,17 +543,92 @@ struct Plan {
 }
 
 /// Compara cada arquivo do manifesto com o que esta no cartao; chama `each` para o que precisa baixar.
+/// Manifesto INSTALADO (/instalado.txt, assinatura conferida): o que ele diz de cada arquivo dispensa copiar e fazer o hash do arquivo
+/// local do cartao (no #0316 isso custava ~1,3 s por arquivo; so o que mudou entre pacotes precisa ser baixado).
+static mut INST: [u8; 98304] = [0; 98304];
+static mut INST_N: usize = 0;
+static mut INST_CARREGADO: bool = false;
+fn instalado_carrega(pub_hex: &str) {
+    unsafe {
+        if INST_CARREGADO {
+            return;
+        }
+        INST_CARREGADO = true;
+        #[allow(static_mut_refs)]
+        let b = &mut INST;
+        let Some(n) = ulib::read_file("/instalado.txt", &mut b[..]) else { return };
+        if n >= b.len() {
+            return; // truncado: nao confia
+        }
+        let mut sb = [0u8; 160];
+        let Some(k) = ulib::read_file("/instalado.sig", &mut sb) else { return };
+        let sig = core::str::from_utf8(&sb[..k]).unwrap_or("").trim();
+        if updcore::verify_manifest(&b[..n], sig, pub_hex) {
+            INST_N = n;
+        }
+    }
+}
+fn instalado_sha(rel: &str) -> Option<([u8; 32], u64)> {
+    let n = unsafe { INST_N };
+    if n == 0 {
+        return None;
+    }
+    #[allow(static_mut_refs)]
+    let t = core::str::from_utf8(unsafe { &INST[..n] }).ok()?;
+    let m = Manifest::parse(t).ok()?;
+    m.entries().flatten().find(|e| e.path == rel).map(|e| (e.sha, e.size))
+}
+/// Decisoes do `plan` por indice do manifesto (a 1a passada so conta; a 2a baixa sem refazer hashes): bit i de IGUAL / DIFERENTE.
+static mut PL_IGUAL: [u8; 256] = [0; 256];
+static mut PL_DIF: [u8; 256] = [0; 256];
+/// Totais do download desta tentativa (arquivos e bytes a baixar, e o que ja foi): entram na linha de progresso e no rede_diag.txt.
+static DL_ARQ: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static DL_BYTES: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static DL_FEITO_ARQ: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static DL_FEITO_BYTES: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
 fn plan(m: &Manifest, mut each: impl FnMut(&Entry) -> Res<()>) -> Res<Plan> {
     let mut p = Plan::default();
-    for e in m.entries() {
+    for (i, e) in m.entries().enumerate() {
         let e = e?;
+        let (byte, bit) = (i / 8, 1u8 << (i % 8));
+        #[allow(static_mut_refs)]
+        let (ig, di) = unsafe { (&mut PL_IGUAL, &mut PL_DIF) };
+        let ja_igual = i < 2048 && ig[byte] & bit != 0;
+        let ja_dif = i < 2048 && di[byte] & bit != 0;
         let local = path(format_args!("/{}", e.path));
-        let existe = ulib::fs::stat(local.as_str()).is_some_and(|(_, dir)| !dir);
-        if existe && local_hash(local.as_str(), e.size) == Some(e.sha) {
+        let st = ulib::fs::stat64(local.as_str());
+        let existe = st.is_some_and(|(_, dir)| !dir);
+        let tam_ok = st.is_some_and(|(t, dir)| !dir && t == e.size);
+        let mut changed = existe;
+        let igual = if ja_igual {
+            true
+        } else if ja_dif {
+            false
+        } else if !existe {
+            false
+        } else if !tam_ok {
+            false // tamanho diferente: o hash nunca bateria
+        } else if instalado_sha(e.path).is_some_and(|(sha, tam)| sha == e.sha && tam == e.size) {
+            true // o manifesto instalado (assinado) ja tinha este hash e o tamanho local confere
+        } else {
+            local_hash(local.as_str(), e.size) == Some(e.sha)
+        };
+        if i < 2048 {
+            if igual {
+                ig[byte] |= bit;
+            } else {
+                di[byte] |= bit;
+            }
+        }
+        if igual {
             p.same += 1;
             continue;
         }
-        if existe { p.changed += 1 } else { p.new += 1 }
+        if !existe {
+            changed = false;
+        }
+        if changed { p.changed += 1 } else { p.new += 1 }
         p.bytes += e.size;
         each(&e)?;
     }
@@ -780,7 +861,33 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         // pronto.txt some enquanto o staging nao esta completo
         ulib::fs::remove(path(format_args!("{}/pronto.txt", o.stage)).as_str());
     }
+    // 1a passada (sem baixar): quantos arquivos/bytes faltam de verdade. O download tem orcamento PROPRIO (o prazo de 60 s vale para
+    // rede/DHCP/DNS/manifesto): `prazo_dl=N` segundos (padrao 480), renovado a cada arquivo que termina.
+    instalado_carrega(o.pub_hex);
+    if GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed) != 0 {
+        prazo_define(GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed));
+    }
+    let t_plano = uptime_ms();
+    let pre = plan(&m, |e| {
+        if !grava || local_hash(&path(format_args!("{}/blobs/{}", o.stage, fmt_hash(&e.sha).as_str())).as_str(), e.size) != Some(e.sha) {
+            DL_ARQ.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            DL_BYTES.fetch_add(e.size, core::sync::atomic::Ordering::Relaxed);
+        }
+        Ok(())
+    })?;
+    tela(format_args!(
+        "update: pacote #{:04}: {} iguais ao instalado, {} a baixar ({} KB) (plano em {} ms)",
+        m.pacote,
+        pre.same,
+        DL_ARQ.load(core::sync::atomic::Ordering::Relaxed),
+        DL_BYTES.load(core::sync::atomic::Ordering::Relaxed) / 1024,
+        uptime_ms() - t_plano
+    ));
+    if GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed) != 0 {
+        prazo_define(GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed));
+    }
     let t0 = uptime_ms();
+    let mut t_prog = t0;
     let mut baixados = 0u32;
     let mut reusados = 0u32;
     let mut bytes_baixados = 0u64;
@@ -803,6 +910,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
             prog(format_args!("baixando {} ({} bytes)", e.path, e.size));
         }
         let t_arq = uptime_ms();
+        let st0 = *stats();
         let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
             w.as_mut().is_none_or(|w| w.write(c))
@@ -830,8 +938,25 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         baixados += 1;
         bytes_baixados += e.size;
-        if e.size >= 65536 {
-            prog(format_args!("baixado {} em {} ms ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_arq, baixados, bytes_baixados));
+        DL_FEITO_ARQ.store(baixados, core::sync::atomic::Ordering::Relaxed);
+        DL_FEITO_BYTES.store(bytes_baixados, core::sync::atomic::Ordering::Relaxed);
+        {
+            // vazao deste arquivo: conexao TCP, ate o 1o byte (servidor/Worker) e corpo (rede + gravacao no /dados)
+            let st1 = *stats();
+            let (cn, tt, cp) = (st1.conn_ms - st0.conn_ms, st1.ttfb_ms - st0.ttfb_ms, st1.corpo_ms - st0.corpo_ms);
+            if e.size >= 65536 {
+                prog(format_args!("baixado {} em {} ms: conexao {} ms, 1o byte {} ms, corpo {} ms = {} KB/s ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_arq, cn, tt, cp, e.size * 1000 / 1024 / cp.max(1), baixados, bytes_baixados));
+            }
+        }
+        // novo orcamento a cada arquivo concluido: o download so estoura se parar de AVANCAR (cada tentativa deixa o staging maior)
+        if GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed) != 0 {
+            prazo_define(GRACIOSO_DL.load(core::sync::atomic::Ordering::Relaxed).min(120));
+        }
+        if uptime_ms() - t_prog >= 10_000 {
+            t_prog = uptime_ms();
+            let tot = DL_BYTES.load(core::sync::atomic::Ordering::Relaxed).max(1);
+            let kbs = bytes_baixados * 1000 / 1024 / (uptime_ms() - t0).max(1);
+            tela(format_args!("update: baixando {}/{} arquivos, {}/{} KB ({} KB/s)", baixados, DL_ARQ.load(core::sync::atomic::Ordering::Relaxed), bytes_baixados / 1024, tot / 1024, kbs));
         }
         eco!("OK baixado {} ({} bytes)", e.path, e.size);
         Ok(())
@@ -3015,6 +3140,7 @@ fn main() {
         let gracioso = cmd == "autoboot" || args.split(' ').any(|t| t == "gracioso");
         if gracioso {
             rastro_inicio();
+            GRACIOSO_DL.store(args.split(' ').find_map(|t| t.strip_prefix("prazo_dl=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(480).clamp(10, 1800), core::sync::atomic::Ordering::Relaxed);
             prazo_define(args.split(' ').find_map(|t| t.strip_prefix("prazo=")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(60).clamp(5, 600));
         }
         passo("abrir a rede");

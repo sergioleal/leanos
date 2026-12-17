@@ -27,6 +27,9 @@ use ulib::util::{tick_freq, ticks};
 const N_TCP: usize = 4;
 const N_UDP: usize = 2;
 const TCP_BUF: usize = 8192;
+/// Buffer de RECEPCAO maior (janela TCP anunciada): com 8 KiB o download ficava limitado a ~janela/RTT (78-450 KB/s medidos no Pi, #0316).
+/// Abaixo de 64 KiB: sem precisar de window scale.
+const TCP_RX_BUF: usize = 60 * 1024;
 const UDP_BUF: usize = 2048;
 const UDP_PKTS: usize = 4;
 const ICMP_BUF: usize = 256;
@@ -37,7 +40,7 @@ const N_SOCKETS: usize = 3 + N_TCP + N_UDP;
 
 struct Storage {
     sockets: [SocketStorage<'static>; N_SOCKETS],
-    tcp_rx: [[u8; TCP_BUF]; N_TCP],
+    tcp_rx: [[u8; TCP_RX_BUF]; N_TCP],
     tcp_tx: [[u8; TCP_BUF]; N_TCP],
     udp_rx_meta: [[udp::PacketMetadata; UDP_PKTS]; N_UDP],
     udp_rx: [[u8; UDP_BUF]; N_UDP],
@@ -77,7 +80,7 @@ unsafe impl<T> Sync for Global<T> {}
 
 static STORAGE: Global<Storage> = Global(UnsafeCell::new(Storage {
     sockets: [SocketStorage::EMPTY; N_SOCKETS],
-    tcp_rx: [[0; TCP_BUF]; N_TCP],
+    tcp_rx: [[0; TCP_RX_BUF]; N_TCP],
     tcp_tx: [[0; TCP_BUF]; N_TCP],
     udp_rx_meta: [[udp::PacketMetadata::EMPTY; UDP_PKTS]; N_UDP],
     udp_rx: [[0; UDP_BUF]; N_UDP],

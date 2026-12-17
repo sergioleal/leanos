@@ -27,7 +27,7 @@ $bad = 0
 try {
     Start-Sleep -Seconds 1
     foreach ($c in @(
-        @{ f = 'demo_update_auto'; t = 'pacote maior'; ok = @('update: iniciando (canal publico)', 'rede: aguardando DHCP (ate 60 s)', 'rede: DHCP ok em', 'servidor: pacote #0900 (instalado #0000)', 'update: baixando o pacote #0900 (3 arquivos', 'OK assinatura: manifesto do pacote #0900', 'RESULTADO update: pacote #0900 baixado e conferido'); no = @('em dia', 'FALHA', 'codigo') },
+        @{ f = 'demo_update_auto'; t = 'pacote maior'; ok = @('update: iniciando (canal publico)', 'rede: aguardando DHCP (ate 60 s)', 'rede: DHCP ok em', 'servidor: pacote #0900 (instalado #0000)', 'update: pacote #0900: 0 iguais ao instalado, 3 a baixar', 'update: baixando o pacote #0900 (3 arquivos', 'OK assinatura: manifesto do pacote #0900', 'RESULTADO update: pacote #0900 baixado e conferido'); no = @('em dia', 'FALHA', 'codigo') },
         @{ f = 'demo_update_auto_em_dia'; t = 'em dia (instalado=900)'; ok = @('update: iniciando (canal publico)', 'servidor: pacote #0900 (instalado #0900)', 'update: em dia, seguindo', 'RESULTADO update: em dia (o pacote do servidor #0900 nao e mais novo que o instalado #0900)'); no = @('FALHA', 'staging', 'codigo 1', 'baixado') })) {
         Write-Host "== update auto: $($c.t)"
         & (Join-Path $PSScriptRoot 'qemu-test.ps1') -Board virt -Features $c.f -Net -Seconds $Seconds | Out-Null
