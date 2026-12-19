@@ -46,7 +46,10 @@ macro_rules! eco {
     };
 }
 
-static mut MANI: [u8; 65536] = [0; 65536];
+/// Manifesto do pacote. Era 64 KiB e um manifesto maior era recusado no GET ("recusou o corpo"): hipotese H-mani para o "download falhou" dos
+/// pacotes #0333/#0338 (552 arquivos ja ocupavam ~55 KB). Agora 256 KiB e o erro diz o tamanho.
+const MANI_MAX: usize = 262144;
+static mut MANI: [u8; MANI_MAX] = [0; MANI_MAX];
 static mut CHUNK: [u8; 65536] = [0; 65536];
 /// Pedaco grande so para ler arquivos da FAT de boot: la o kernel relê o PREFIXO do arquivo a cada `read_at` (custo quadratico no tamanho);
 /// com pedacos de 16 KiB o hash do kernel de 3,6 MB leva ~260 s (#0186/#0188: o ab-ciclo travava aqui), com 1 MiB leva ~6 s.
@@ -54,7 +57,7 @@ static mut LISTA_RET: Text<32000> = Text::new();
 static mut LOTE: [u8; 1 << 20] = [0; 1 << 20];
 
 #[allow(static_mut_refs)]
-fn mani_buf() -> &'static mut [u8; 65536] {
+fn mani_buf() -> &'static mut [u8; MANI_MAX] {
     unsafe { &mut MANI }
 }
 #[allow(static_mut_refs)]
@@ -92,6 +95,90 @@ fn parse_url(url: &str) -> Res<(Text<64>, u16, Text<120>)> {
     h.push_str(host);
     p.push_str(prefix.trim_end_matches('/'));
     Ok((h, port, p))
+}
+
+// ------------------------------------------------------------------ log de falha do update (update_falha.log)
+/// Diario curto em memoria (as ultimas ~12 KiB de eventos) gravado em /dados/testes/update_falha.log SO quando o update falha: etapa, arquivo
+/// n/N, erro exato, HTTP, bytes recebidos/esperados, tentativas e tempos. Nunca leva URL, prefixo/token nem chave (o servidor aparece como
+/// `<oculto>`). Termina em `fim`. Vai ao Pi-remoto pelo retorno (pasta /dados/testes) e ao cartao pela colheita.
+const FLOG_MAX: usize = 12288;
+static mut FLOG: [u8; FLOG_MAX] = [0; FLOG_MAX];
+static mut FLOG_N: usize = 0;
+static mut FOUT: [u8; 20480] = [0; 20480];
+const FALHA_ARQ: &str = "/dados/testes/update_falha.log";
+/// Fase do GET em curso e dados da ultima resposta (para a linha de erro).
+static mut GET_FASE: &str = "";
+static mut GET_STATUS: u16 = 0;
+static mut GET_RECV: u64 = 0;
+static mut GET_LEN: u64 = 0;
+fn flog(a: core::fmt::Arguments) {
+    let mut l = Text::<300>::new();
+    let _ = write!(l, "{} ms ", uptime_ms());
+    let _ = l.write_fmt(a);
+    l.push_str("\n");
+    unsafe {
+        #[allow(static_mut_refs)]
+        let b = &mut FLOG;
+        let nb = l.as_str().as_bytes();
+        if FLOG_N + nb.len() > FLOG_MAX {
+            // descarta as linhas mais antigas (ate caber)
+            let preciso = FLOG_N + nb.len() - FLOG_MAX;
+            let corte = b[..FLOG_N].iter().enumerate().skip(preciso.saturating_sub(1)).find(|p| *p.1 == b'\n').map(|p| p.0 + 1).unwrap_or(FLOG_N);
+            b.copy_within(corte..FLOG_N, 0);
+            FLOG_N -= corte;
+        }
+        let k = nb.len().min(FLOG_MAX - FLOG_N);
+        b[FLOG_N..FLOG_N + k].copy_from_slice(&nb[..k]);
+        FLOG_N += k;
+    }
+}
+/// Nome curto do arquivo pedido: `blobs/<12 primeiros hex>` (o prefixo/token do canal nunca entra).
+fn rel_curto(rel: &str) -> Text<40> {
+    let mut t = Text::<40>::new();
+    t.push_str(if rel.len() > 19 && rel.starts_with("blobs/") { &rel[..18] } else if rel.len() > 39 { &rel[..39] } else { rel });
+    t
+}
+/// Grava o diario no fim do /dados/testes/update_falha.log (guarda as ultimas ~16 KiB; cada falha e um bloco que termina em `fim`).
+fn falha_log(passo: &str, causa: &str) {
+    flog(format_args!("FALHA etapa={passo} causa={causa}"));
+    #[allow(static_mut_refs)]
+    let (o, f) = unsafe { (&mut FOUT, &FLOG[..FLOG_N]) };
+    ulib::fs::mkdir("/dados/testes");
+    let mut n = ulib::read_file(FALHA_ARQ, &mut o[..9000]).unwrap_or(0);
+    if n > 8000 {
+        let ini = o[..n].iter().enumerate().skip(n - 4000).find(|p| *p.1 == b'\n').map(|p| p.0 + 1).unwrap_or(n - 4000);
+        o.copy_within(ini..n, 0);
+        n -= ini;
+    }
+    #[allow(static_mut_refs)]
+    let ip = unsafe { &IPINFO };
+    let (y, mo, d, h, mi, se) = ulib::clock::civil(ulib::clock::now());
+    let mut cab = Text::<400>::new();
+    let _ = write!(cab, "=== update_falha v1: relogio {y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{se:02}, uptime {} ms, etapa {passo}, instalado #{:04}, servidor <oculto>\n", uptime_ms(), installed());
+    let _ = write!(cab, "rede: {}\n", uma_linha(ip.as_str()).as_str());
+    let blocos: [&[u8]; 3] = [cab.as_str().as_bytes(), f, b"fim\n"];
+    for b in blocos {
+        let k = b.len().min(o.len() - n);
+        o[n..n + k].copy_from_slice(&b[..k]);
+        n += k;
+    }
+    ulib::fs::write(FALHA_ARQ, &o[..n]);
+    // `verbose` (QEMU, sem disco): o bloco desta falha tambem vai ao console
+    let ini = n.saturating_sub(cab.len() + f.len() + 4);
+    eco!("{}", core::str::from_utf8(&o[ini..n]).unwrap_or("(log com bytes invalidos)"));
+}
+/// Texto de varias linhas em uma so (separador ` | `).
+fn uma_linha(t: &str) -> Text<320> {
+    let mut o = Text::<320>::new();
+    for l in t.lines() {
+        if o.len() + l.len() + 3 < 300 {
+            if !o.as_str().is_empty() {
+                o.push_str(" | ");
+            }
+            o.push_str(l);
+        }
+    }
+    o
 }
 
 /// Orcamento TOTAL de rede do `autoboot`/`coletar` (instante de uptime em ms; 0 = sem orcamento). Estourou: o passo em curso
@@ -217,6 +304,7 @@ const PRAZO_ESGOTADO: &str = "prazo total de rede esgotado";
 
 /// Modo gracioso: a falha vira uma linha curta e o app sai com 0 (o /testes.sh segue); fora dele, o codigo 1 de sempre.
 fn sai_falha(gracioso: bool, passo: &str, causa: &str) -> ! {
+    falha_log(passo, causa);
     if gracioso {
         rede_diag(passo, causa);
         rastro_fim(false);
@@ -257,9 +345,11 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
     prog(format_args!("rede: iniciando; dhcp: iniciando (espera ate 60 s) para falar com {}", host.as_str()));
     if !wait(net, 60_000, |n| n.configured()) {
         prog(format_args!("dhcp: FALHOU, sem endereco em 60 s"));
+        flog(format_args!("DHCP: sem endereco apos {} ms", uptime_ms() - t_rede));
         return Err("sem rede: o DHCP nao configurou em 60 s");
     }
     tela(format_args!("rede: DHCP ok em {} ms", uptime_ms() - t_rede));
+    flog(format_args!("DHCP: ok em {} ms", uptime_ms() - t_rede));
     {
         let mut ib = [0u8; 1400];
         let txt = net.info(&mut ib);
@@ -270,6 +360,7 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
             ipi.push_str(l);
             ipi.push_str("\n");
         }
+        flog(format_args!("rede: {}", uma_linha(ipi.as_str()).as_str()));
     }
     let ip = match parse_ipv4(host.as_str()) {
         Some(ip) => ip,
@@ -282,8 +373,14 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
                 res != Dns::Pending
             });
             match res {
-                Dns::Ip(ip) => ip,
-                _ => return Err("o DNS nao resolveu o servidor"),
+                Dns::Ip(ip) => {
+                    flog(format_args!("DNS: resolvido {}.{}.{}.{} em {} ms", ip[0], ip[1], ip[2], ip[3], uptime_ms() - t_rede));
+                    ip
+                }
+                _ => {
+                    flog(format_args!("DNS: NAO resolveu o servidor ({}) apos {} ms", if res == Dns::Failed { "falha do resolvedor" } else { "sem resposta no prazo" }, uptime_ms() - t_rede));
+                    return Err("o DNS nao resolveu o servidor");
+                }
             }
         }
     };
@@ -298,7 +395,19 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
     // subir: "sem resposta HTTP do servidor"). Nesse caso o `body` ainda nao foi chamado, entao repetir e seguro.
     let mut tent = 0;
     loop {
-        match get_uma_vez(net, s, rel, &mut body) {
+        let t_t = uptime_ms();
+        let r1 = get_uma_vez(net, s, rel, &mut body);
+        let (g_fase, g_st, g_rx, g_len) = unsafe { (GET_FASE, GET_STATUS, GET_RECV, GET_LEN) };
+        match &r1 {
+            Ok(n) => flog(format_args!("GET {} ok: {} B em {} ms, HTTP {}", rel_curto(rel).as_str(), n, uptime_ms() - t_t, g_st)),
+            Err(e) => flog(format_args!(
+                "GET {} tentativa {} ERRO: {e}; fase={g_fase}; HTTP={g_st}; recebidos {g_rx}/{g_len} B; {} ms",
+                rel_curto(rel).as_str(),
+                tent + 1,
+                uptime_ms() - t_t
+            )),
+        }
+        match r1 {
             Err("sem resposta HTTP do servidor") if tent < 2 && !prazo_estourou() => {
                 tent += 1;
                 prog(format_args!("GET {rel}: conexao fechou sem cabecalho; tentativa {} de 3 em 2 s", tent + 1));
@@ -311,6 +420,12 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
 
 fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]) -> bool) -> Res<u64> {
     let t_ini = uptime_ms();
+    unsafe {
+        GET_FASE = "conectar";
+        GET_STATUS = 0;
+        GET_RECV = 0;
+        GET_LEN = 0;
+    }
     if prazo_estourou() {
         return Err(PRAZO_ESGOTADO);
     }
@@ -324,7 +439,10 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
         return Err("a conexao TCP nao abriu");
     }
     let t_conn = uptime_ms();
-    passo("download");
+    unsafe { GET_FASE = "enviar pedido" };
+    if rel.starts_with("blobs/") {
+        passo("download");
+    }
     #[allow(static_mut_refs)]
     let faixa = unsafe { RANGE_REQ };
     let req = path(format_args!(
@@ -356,6 +474,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
             }
         }
     }
+    unsafe { GET_FASE = "aguardar cabecalho" };
     let chunk = chunk_buf();
     let mut filled = 0usize; // bytes do cabecalho acumulados em chunk
     let mut head = None;
@@ -376,6 +495,11 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if head.is_none() {
                     filled += n;
                     if let Some(h) = parse_head(&chunk[..filled]) {
+                        unsafe {
+                            GET_STATUS = h.status;
+                            GET_LEN = h.content_length.unwrap_or(0);
+                            GET_FASE = "corpo";
+                        }
                         if faixa.is_some() && h.status == 200 {
                             return Err(ERR_SEM_RANGE);
                         }
@@ -384,6 +508,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                         }
                         let first = &chunk[h.body_at..filled];
                         total += first.len() as u64;
+                        unsafe { GET_RECV = total };
                         if !first.is_empty() && !body(first) {
                             return Err("gravacao/conferencia recusou o corpo");
                         }
@@ -393,6 +518,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                     }
                 } else {
                     total += n as u64;
+                    unsafe { GET_RECV = total };
                     if !body(&chunk[..n]) {
                         return Err("gravacao/conferencia recusou o corpo");
                     }
@@ -445,12 +571,14 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
     let mut n = 0usize;
     get(net, s, "latest/manifest.txt", |c| {
         if n + c.len() > buf.len() {
+            flog(format_args!("MANIFESTO MAIOR QUE O BUFFER: {} bytes recebidos e ainda chegando (limite {})", n, buf.len()));
             return false;
         }
         buf[n..n + c.len()].copy_from_slice(c);
         n += c.len();
         true
     })?;
+    flog(format_args!("manifesto: {n} bytes"));
     sig_out.clear();
     let mut raw = [0u8; 160];
     let mut m = 0usize;
@@ -466,6 +594,7 @@ fn fetch_manifest(net: &mut Net, s: &Server, pub_hex: &str, sig_out: &mut Text<1
     let t_v = uptime_ms();
     let valida = updcore::verify_manifest(&buf[..n], sig_out.as_str(), pub_hex);
     stats().verif_ms = uptime_ms() - t_v;
+    flog(format_args!("verificar assinatura: {} ({} ms)", if valida { "OK" } else { "INVALIDA" }, stats().verif_ms));
     if !valida {
         return Err("ASSINATURA DO MANIFESTO INVALIDA: nada sera usado");
     }
@@ -693,7 +822,7 @@ fn baixar_segmentado(net: &mut Net, s: &Server, e: &Entry, rel: &str, dest: &str
 
 /// Manifesto INSTALADO (/instalado.txt, assinatura conferida): o que ele diz de cada arquivo dispensa copiar e fazer o hash do arquivo
 /// local do cartao (no #0316 isso custava ~1,3 s por arquivo; so o que mudou entre pacotes precisa ser baixado).
-static mut INST: [u8; 98304] = [0; 98304];
+static mut INST: [u8; MANI_MAX] = [0; MANI_MAX];
 static mut INST_N: usize = 0;
 static mut INST_CARREGADO: bool = false;
 fn instalado_carrega(pub_hex: &str) {
@@ -1067,9 +1196,14 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
                 }
             }
         }
+        let n_ind = DL_FEITO_ARQ.load(core::sync::atomic::Ordering::Relaxed) + 1;
+        let n_tot = DL_ARQ.load(core::sync::atomic::Ordering::Relaxed);
         let mut w = if grava {
             ulib::fs::remove(dest.as_str());
-            Some(ulib::fs::Writer::begin(dest.as_str(), e.size).ok_or("nao consegui criar o arquivo de staging (pasta/espaco?)")?)
+            Some(ulib::fs::Writer::begin(dest.as_str(), e.size).ok_or_else(|| {
+                flog(format_args!("blob {n_ind}/{n_tot} {}: gravar em staging FALHOU (nao criou o arquivo de {} B: pasta/espaco?)", e.path, e.size));
+                "nao consegui criar o arquivo de staging (pasta/espaco?)"
+            })?)
         } else {
             None
         };
@@ -1080,6 +1214,7 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         let t_arq = uptime_ms();
         let st0 = *stats();
+        flog(format_args!("blob {n_ind}/{n_tot} {} ({} B): baixando", e.path, e.size));
         perfil_zera();
         let got = get(net, &s, rel.as_str(), |c| {
             h.update(c);
@@ -1094,13 +1229,15 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         match got {
             Ok(total) if total == e.size && h.finish() == e.sha => {
                 if w.take().is_some_and(|w| !w.finish()) {
+                    flog(format_args!("blob {n_ind}/{n_tot} {}: gravar em staging FALHOU ao concluir", e.path));
                     return Err("falha ao concluir o arquivo de staging");
                 }
             }
-            Ok(_) => {
+            Ok(total) => {
                 if let Some(w) = w.take() {
                     w.abort();
                 }
+                flog(format_args!("blob {n_ind}/{n_tot} {}: verificar SHA/tamanho FALHOU (recebidos {total} B, esperados {} B; SHA {})", e.path, e.size, if total == e.size { "diferente" } else { "nao calculado" }));
                 ulib::logln!("FALHA {}: tamanho ou SHA-256 diferente do manifesto", e.path);
                 return Err("arquivo baixado nao confere com o manifesto: descartado");
             }
@@ -1108,10 +1245,12 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
                 if let Some(w) = w.take() {
                     w.abort();
                 }
+                flog(format_args!("blob {n_ind}/{n_tot} {}: FALHOU: {er}", e.path));
                 ulib::logln!("FALHA {}: {}", e.path, er);
                 return Err(er);
             }
         }
+        flog(format_args!("blob {n_ind}/{n_tot} {}: ok, verificado, gravado no staging", e.path));
         baixados += 1;
         bytes_baixados += e.size;
         DL_FEITO_ARQ.store(baixados, core::sync::atomic::Ordering::Relaxed);
@@ -1688,7 +1827,7 @@ fn instalar_pacote(o: &Opts, m: &Manifest) -> Res<u32> {
 }
 
 fn remover_obsoletos(o: &Opts, novo: &Manifest) {
-    static mut ANT: [u8; 32768] = [0; 32768];
+    static mut ANT: [u8; MANI_MAX] = [0; MANI_MAX];
     #[allow(static_mut_refs)]
     let ant = unsafe { &mut ANT };
     let Some(n) = ulib::read_file("/instalado.txt", &mut ant[..]) else { return };
@@ -1861,6 +2000,13 @@ fn ab_boot(o: &Opts) {
 /// tryboot (reinicia sozinho; o proximo boot confirma ou volta) e os demais arquivos depois da confirmacao. Se o kernel do
 /// pacote e o mesmo que ja roda, instala os arquivos direto, sem reiniciar.
 fn instalar(o: &Opts) -> Res<()> {
+    let r = instalar_i(o);
+    if let Err(e) = &r {
+        flog(format_args!("instalar FALHOU: {e}"));
+    }
+    r
+}
+fn instalar_i(o: &Opts) -> Res<()> {
     let m = staging_manifesto(o)?;
     staging_completo(o, &m)?;
     if m.pacote <= installed() && !o.forcar {
@@ -3268,6 +3414,7 @@ fn main() {
         if let Err(e) = instalar(&o) {
             ulib::logln!("FALHA update: {e}");
             guarda_ultimo(&o, "FALHA update: ", e);
+            falha_log("instalar", e);
             ulib::exit(1);
         }
         return;
@@ -3362,6 +3509,7 @@ fn main() {
     if let Err(e) = run(cmd, &o) {
         ulib::logln!("FALHA update: {e}");
         guarda_ultimo(&o, "FALHA update: ", e);
+        falha_log(passo_atual(), e);
         ulib::exit(1);
     }
 }

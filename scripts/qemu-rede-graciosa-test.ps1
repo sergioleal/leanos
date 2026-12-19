@@ -27,9 +27,9 @@ while True:
 '@ | Set-Content -Encoding ASCII $lento
 $bad = 0
 $casos = @(
-    @{ t = 'servidor lento (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $true; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt') },
+    @{ t = 'servidor lento (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $true; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt', '=== update_falha v1', 'servidor <oculto>', 'FALHA etapa=') },
     @{ t = 'servidor lento (coletar prazo=10)'; f = 'demo_update_coletar_lento'; net = $true; srv = $true; ok = @('update: coleta iniciando (ate', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:') },
-    @{ t = 'servidor ausente (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $false; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt') },
+    @{ t = 'servidor ausente (auto gracioso)'; f = 'demo_update_lento'; net = $true; srv = $false; ok = @('update: iniciando', 'FALHOU (', 'seguindo sem rede', '=== uptime', 'causa:', 'placa:', 'rede_diag.txt', '=== update_falha v1', 'servidor <oculto>', 'FALHA etapa=') },
     @{ t = 'sem placa de rede (auto gracioso)'; f = 'demo_update_lento'; net = $false; srv = $false; ok = @('update: iniciando', 'update: abrir a rede FALHOU (este sistema nao tem placa de rede), seguindo sem rede') })
 foreach ($c in $casos) {
     $server = $null
@@ -41,6 +41,9 @@ foreach ($c in $casos) {
         & (Join-Path $PSScriptRoot 'qemu-test.ps1') @a | Out-Null
         $serial = Get-Content (Join-Path $root 'out\test-serial.txt') -Raw
         foreach ($e in $c.ok) { if ($serial.Contains($e)) { Write-Host "  ok     $e" } else { Write-Host "  FALTA  $e"; $bad++ } }
+        # o bloco do update_falha.log nao pode levar URL/porta/token do servidor
+        $iF = $serial.IndexOf('=== update_falha v1')
+        if ($iF -ge 0) { $bl = $serial.Substring($iF); $iFim = $bl.IndexOf("`nfim"); if ($iFim -lt 0) { Write-Host '  FALTA  fim do update_falha.log'; $bad++ } elseif ($bl.Substring(0, $iFim).Contains('8092')) { Write-Host '  PROIBIDO  URL/porta no update_falha.log'; $bad++ } else { Write-Host '  ok     update_falha.log termina em fim, sem URL' } }
         foreach ($p in @('codigo 1', 'panic', 'PANIC')) { if ($serial.Contains($p)) { Write-Host "  PROIBIDO  $p"; $bad++ } }
         $m = [regex]::Match($serial, '\[(\d\d):(\d\d):(\d\d)\] update: iniciando')
         $f = [regex]::Match($serial, '\[(\d\d):(\d\d):(\d\d)\] update: [^\r\n]*FALHOU')
