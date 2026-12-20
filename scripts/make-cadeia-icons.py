@@ -178,8 +178,8 @@ def gera_cores():
             d = ImageDraw.Draw(im)
             d.rectangle([2, 2, 97, 97], outline=ESC, width=3)
             if nome.startswith("cor"):
-                d.rectangle([10, 10, 89, 44], fill=ESC)
-                linha(d, "ESTA COR", 18, 15, cor)
+                # fundo na cor da cadeia que vai ficar ativa ao apertar (a próxima); seta para a direita
+                d.polygon([(34, 14), (34, 40), (68, 27)], fill=ESC)
             else:
                 # seta escura (na imagem já girada: para cima = anterior, para baixo = seguinte)
                 if sim == "cima":
@@ -219,35 +219,42 @@ PLUGS = [("NAM", (130, 70, 200)), ("IR", (200, 120, 30)), ("Gate", (30, 120, 160
 
 
 def gera_plugins():
-    for i, (nome, cor) in enumerate(PLUGS):
-        for lig in (True, False):
-            c = cor if lig else (62, 66, 78)
-            im = Image.new("RGB", (100, 100), c)
-            d = ImageDraw.Draw(im)
-            d.rectangle([0, 0, 99, 99], outline=(47, 184, 99) if lig else (120, 126, 140), width=5 if lig else 2)
-            # monograma do plugin
-            d.rectangle([12, 10, 62, 36], fill=(235, 238, 245) if lig else (110, 116, 130))
-            mono = nome.upper() if len(nome) <= 4 else nome[:3].upper()
-            f = font(24 if len(mono) <= 2 else 18)
-            d.text((37 - d.textlength(mono, font=f) / 2, 12 if len(mono) <= 2 else 15), mono, font=f, fill=c if lig else (50, 54, 64))
-            # LED (aceso verde com anel / apagado cinza escuro)
-            if lig:
-                d.ellipse([70, 8, 92, 30], fill=(255, 255, 255))
-                d.ellipse([73, 11, 89, 27], fill=(64, 255, 128))
-            else:
-                d.ellipse([70, 8, 92, 30], fill=(80, 86, 106))
-                d.ellipse([73, 11, 89, 27], fill=(35, 38, 46))
-            linha(d, nome, 40, 15)
-            # chave liga/desliga: botao a direita (ligado) ou a esquerda (desligado)
-            d.rounded_rectangle([20, 58, 80, 76], radius=9, fill=(47, 184, 99) if lig else (58, 63, 76), outline=BRANCO if lig else (106, 112, 136), width=2)
-            if lig:
-                d.ellipse([62, 60, 78, 74], fill=BRANCO)
-            else:
-                d.ellipse([22, 60, 38, 74], fill=(150, 156, 168))
-            linha(d, "LIGADO" if lig else "DESLIGADO", 79, 15)
-            if not lig:
-                d.line([(6, 94), (93, 6)], fill=(255, 93, 93), width=3)
-            im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}.jpg", quality=92)
+    # Uma tecla por (plugin, ligado/desligado, cadeia): o FUNDO INTEIRO da tecla e a cor da cadeia (CORES, igual a
+    # CORES_CADEIA de cadeia.rs), para ver de longe a que cadeia o pedal pertence; a cor do TIPO de plugin fica so na
+    # plaquinha do monograma. Nome: g{plugin}{a|b}c{cadeia}.jpg (a = ligado, b = desligado).
+    for kc, hx in enumerate(CORES):
+        fundo = ((hx >> 16) & 255, (hx >> 8) & 255, hx & 255)
+        for i, (nome, cor) in enumerate(PLUGS):
+            for lig in (True, False):
+                # desligado: a mesma cor da cadeia, bem mais escura (ainda reconhecivel) e riscada
+                c = fundo if lig else tuple(int(v * 0.42) for v in fundo)
+                txt = ESC if lig else BRANCO
+                im = Image.new("RGB", (100, 100), c)
+                d = ImageDraw.Draw(im)
+                d.rectangle([0, 0, 99, 99], outline=ESC if lig else (200, 204, 214), width=3)
+                # plaquinha do monograma na cor do tipo de plugin
+                d.rectangle([10, 9, 64, 37], fill=cor if lig else (70, 74, 86), outline=ESC if lig else (200, 204, 214), width=2)
+                mono = nome.upper() if len(nome) <= 4 else nome[:3].upper()
+                f = font(24 if len(mono) <= 2 else 18)
+                d.text((37 - d.textlength(mono, font=f) / 2, 11 if len(mono) <= 2 else 14), mono, font=f, fill=BRANCO)
+                # LED (aceso verde com anel / apagado cinza escuro)
+                if lig:
+                    d.ellipse([70, 8, 92, 30], fill=(255, 255, 255))
+                    d.ellipse([73, 11, 89, 27], fill=(20, 170, 70))
+                else:
+                    d.ellipse([70, 8, 92, 30], fill=(80, 86, 106))
+                    d.ellipse([73, 11, 89, 27], fill=(35, 38, 46))
+                linha(d, nome, 41, 15, txt)
+                # chave liga/desliga: botao a direita (ligado) ou a esquerda (desligado)
+                d.rounded_rectangle([20, 59, 80, 77], radius=9, fill=(30, 140, 75) if lig else (58, 63, 76), outline=ESC if lig else (200, 204, 214), width=2)
+                if lig:
+                    d.ellipse([62, 61, 78, 75], fill=BRANCO)
+                else:
+                    d.ellipse([22, 61, 38, 75], fill=(150, 156, 168))
+                linha(d, "LIGADO" if lig else "DESLIGADO", 80, 15, txt)
+                if not lig:
+                    d.line([(6, 94), (93, 6)], fill=(255, 93, 93), width=3)
+                im.rotate(180).save(OUT / f"g{i}{'a' if lig else 'b'}c{kc}.jpg", quality=92)
     # Voltar e Mais plugins (S-F1 e S-F2 da pagina 3)
     for nome, sim, base, l1, l2 in (("v0", "", "pag", "Próxima", "página"), ("v1", "esq", "pag", "Página", "anterior"), ("v2", "", "", "Selecione", "um plugin"),
                                        ("w1", "", "caixas", "Vista", "caixas"), ("w2", "", "pedal", "Vista", "pedaleira"),

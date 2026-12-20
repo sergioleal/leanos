@@ -442,21 +442,137 @@ fn plug_idx(st: &Stage) -> usize {
         },
     }
 }
-const ICONS_G: [[&[u8]; 2]; 14] = [
-    [ulib::icon!("cadeia/g0a"), ulib::icon!("cadeia/g0b")],
-    [ulib::icon!("cadeia/g1a"), ulib::icon!("cadeia/g1b")],
-    [ulib::icon!("cadeia/g2a"), ulib::icon!("cadeia/g2b")],
-    [ulib::icon!("cadeia/g3a"), ulib::icon!("cadeia/g3b")],
-    [ulib::icon!("cadeia/g4a"), ulib::icon!("cadeia/g4b")],
-    [ulib::icon!("cadeia/g5a"), ulib::icon!("cadeia/g5b")],
-    [ulib::icon!("cadeia/g6a"), ulib::icon!("cadeia/g6b")],
-    [ulib::icon!("cadeia/g7a"), ulib::icon!("cadeia/g7b")],
-    [ulib::icon!("cadeia/g8a"), ulib::icon!("cadeia/g8b")],
-    [ulib::icon!("cadeia/g9a"), ulib::icon!("cadeia/g9b")],
-    [ulib::icon!("cadeia/g10a"), ulib::icon!("cadeia/g10b")],
-    [ulib::icon!("cadeia/g11a"), ulib::icon!("cadeia/g11b")],
-    [ulib::icon!("cadeia/g12a"), ulib::icon!("cadeia/g12b")],
-    [ulib::icon!("cadeia/g13a"), ulib::icon!("cadeia/g13b")],
+/// Ícones de pedal no D6: [cor da cadeia][plugin][ligado/desligado]. O fundo da tecla inteira é a cor da cadeia
+/// (scripts/make-cadeia-icons.py, gera_plugins); a cor do tipo de plugin fica só na plaquinha do monograma.
+const ICONS_G: [[[&[u8]; 2]; 14]; 8] = [
+    [
+        [ulib::icon!("cadeia/g0ac0"), ulib::icon!("cadeia/g0bc0")],
+        [ulib::icon!("cadeia/g1ac0"), ulib::icon!("cadeia/g1bc0")],
+        [ulib::icon!("cadeia/g2ac0"), ulib::icon!("cadeia/g2bc0")],
+        [ulib::icon!("cadeia/g3ac0"), ulib::icon!("cadeia/g3bc0")],
+        [ulib::icon!("cadeia/g4ac0"), ulib::icon!("cadeia/g4bc0")],
+        [ulib::icon!("cadeia/g5ac0"), ulib::icon!("cadeia/g5bc0")],
+        [ulib::icon!("cadeia/g6ac0"), ulib::icon!("cadeia/g6bc0")],
+        [ulib::icon!("cadeia/g7ac0"), ulib::icon!("cadeia/g7bc0")],
+        [ulib::icon!("cadeia/g8ac0"), ulib::icon!("cadeia/g8bc0")],
+        [ulib::icon!("cadeia/g9ac0"), ulib::icon!("cadeia/g9bc0")],
+        [ulib::icon!("cadeia/g10ac0"), ulib::icon!("cadeia/g10bc0")],
+        [ulib::icon!("cadeia/g11ac0"), ulib::icon!("cadeia/g11bc0")],
+        [ulib::icon!("cadeia/g12ac0"), ulib::icon!("cadeia/g12bc0")],
+        [ulib::icon!("cadeia/g13ac0"), ulib::icon!("cadeia/g13bc0")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac1"), ulib::icon!("cadeia/g0bc1")],
+        [ulib::icon!("cadeia/g1ac1"), ulib::icon!("cadeia/g1bc1")],
+        [ulib::icon!("cadeia/g2ac1"), ulib::icon!("cadeia/g2bc1")],
+        [ulib::icon!("cadeia/g3ac1"), ulib::icon!("cadeia/g3bc1")],
+        [ulib::icon!("cadeia/g4ac1"), ulib::icon!("cadeia/g4bc1")],
+        [ulib::icon!("cadeia/g5ac1"), ulib::icon!("cadeia/g5bc1")],
+        [ulib::icon!("cadeia/g6ac1"), ulib::icon!("cadeia/g6bc1")],
+        [ulib::icon!("cadeia/g7ac1"), ulib::icon!("cadeia/g7bc1")],
+        [ulib::icon!("cadeia/g8ac1"), ulib::icon!("cadeia/g8bc1")],
+        [ulib::icon!("cadeia/g9ac1"), ulib::icon!("cadeia/g9bc1")],
+        [ulib::icon!("cadeia/g10ac1"), ulib::icon!("cadeia/g10bc1")],
+        [ulib::icon!("cadeia/g11ac1"), ulib::icon!("cadeia/g11bc1")],
+        [ulib::icon!("cadeia/g12ac1"), ulib::icon!("cadeia/g12bc1")],
+        [ulib::icon!("cadeia/g13ac1"), ulib::icon!("cadeia/g13bc1")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac2"), ulib::icon!("cadeia/g0bc2")],
+        [ulib::icon!("cadeia/g1ac2"), ulib::icon!("cadeia/g1bc2")],
+        [ulib::icon!("cadeia/g2ac2"), ulib::icon!("cadeia/g2bc2")],
+        [ulib::icon!("cadeia/g3ac2"), ulib::icon!("cadeia/g3bc2")],
+        [ulib::icon!("cadeia/g4ac2"), ulib::icon!("cadeia/g4bc2")],
+        [ulib::icon!("cadeia/g5ac2"), ulib::icon!("cadeia/g5bc2")],
+        [ulib::icon!("cadeia/g6ac2"), ulib::icon!("cadeia/g6bc2")],
+        [ulib::icon!("cadeia/g7ac2"), ulib::icon!("cadeia/g7bc2")],
+        [ulib::icon!("cadeia/g8ac2"), ulib::icon!("cadeia/g8bc2")],
+        [ulib::icon!("cadeia/g9ac2"), ulib::icon!("cadeia/g9bc2")],
+        [ulib::icon!("cadeia/g10ac2"), ulib::icon!("cadeia/g10bc2")],
+        [ulib::icon!("cadeia/g11ac2"), ulib::icon!("cadeia/g11bc2")],
+        [ulib::icon!("cadeia/g12ac2"), ulib::icon!("cadeia/g12bc2")],
+        [ulib::icon!("cadeia/g13ac2"), ulib::icon!("cadeia/g13bc2")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac3"), ulib::icon!("cadeia/g0bc3")],
+        [ulib::icon!("cadeia/g1ac3"), ulib::icon!("cadeia/g1bc3")],
+        [ulib::icon!("cadeia/g2ac3"), ulib::icon!("cadeia/g2bc3")],
+        [ulib::icon!("cadeia/g3ac3"), ulib::icon!("cadeia/g3bc3")],
+        [ulib::icon!("cadeia/g4ac3"), ulib::icon!("cadeia/g4bc3")],
+        [ulib::icon!("cadeia/g5ac3"), ulib::icon!("cadeia/g5bc3")],
+        [ulib::icon!("cadeia/g6ac3"), ulib::icon!("cadeia/g6bc3")],
+        [ulib::icon!("cadeia/g7ac3"), ulib::icon!("cadeia/g7bc3")],
+        [ulib::icon!("cadeia/g8ac3"), ulib::icon!("cadeia/g8bc3")],
+        [ulib::icon!("cadeia/g9ac3"), ulib::icon!("cadeia/g9bc3")],
+        [ulib::icon!("cadeia/g10ac3"), ulib::icon!("cadeia/g10bc3")],
+        [ulib::icon!("cadeia/g11ac3"), ulib::icon!("cadeia/g11bc3")],
+        [ulib::icon!("cadeia/g12ac3"), ulib::icon!("cadeia/g12bc3")],
+        [ulib::icon!("cadeia/g13ac3"), ulib::icon!("cadeia/g13bc3")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac4"), ulib::icon!("cadeia/g0bc4")],
+        [ulib::icon!("cadeia/g1ac4"), ulib::icon!("cadeia/g1bc4")],
+        [ulib::icon!("cadeia/g2ac4"), ulib::icon!("cadeia/g2bc4")],
+        [ulib::icon!("cadeia/g3ac4"), ulib::icon!("cadeia/g3bc4")],
+        [ulib::icon!("cadeia/g4ac4"), ulib::icon!("cadeia/g4bc4")],
+        [ulib::icon!("cadeia/g5ac4"), ulib::icon!("cadeia/g5bc4")],
+        [ulib::icon!("cadeia/g6ac4"), ulib::icon!("cadeia/g6bc4")],
+        [ulib::icon!("cadeia/g7ac4"), ulib::icon!("cadeia/g7bc4")],
+        [ulib::icon!("cadeia/g8ac4"), ulib::icon!("cadeia/g8bc4")],
+        [ulib::icon!("cadeia/g9ac4"), ulib::icon!("cadeia/g9bc4")],
+        [ulib::icon!("cadeia/g10ac4"), ulib::icon!("cadeia/g10bc4")],
+        [ulib::icon!("cadeia/g11ac4"), ulib::icon!("cadeia/g11bc4")],
+        [ulib::icon!("cadeia/g12ac4"), ulib::icon!("cadeia/g12bc4")],
+        [ulib::icon!("cadeia/g13ac4"), ulib::icon!("cadeia/g13bc4")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac5"), ulib::icon!("cadeia/g0bc5")],
+        [ulib::icon!("cadeia/g1ac5"), ulib::icon!("cadeia/g1bc5")],
+        [ulib::icon!("cadeia/g2ac5"), ulib::icon!("cadeia/g2bc5")],
+        [ulib::icon!("cadeia/g3ac5"), ulib::icon!("cadeia/g3bc5")],
+        [ulib::icon!("cadeia/g4ac5"), ulib::icon!("cadeia/g4bc5")],
+        [ulib::icon!("cadeia/g5ac5"), ulib::icon!("cadeia/g5bc5")],
+        [ulib::icon!("cadeia/g6ac5"), ulib::icon!("cadeia/g6bc5")],
+        [ulib::icon!("cadeia/g7ac5"), ulib::icon!("cadeia/g7bc5")],
+        [ulib::icon!("cadeia/g8ac5"), ulib::icon!("cadeia/g8bc5")],
+        [ulib::icon!("cadeia/g9ac5"), ulib::icon!("cadeia/g9bc5")],
+        [ulib::icon!("cadeia/g10ac5"), ulib::icon!("cadeia/g10bc5")],
+        [ulib::icon!("cadeia/g11ac5"), ulib::icon!("cadeia/g11bc5")],
+        [ulib::icon!("cadeia/g12ac5"), ulib::icon!("cadeia/g12bc5")],
+        [ulib::icon!("cadeia/g13ac5"), ulib::icon!("cadeia/g13bc5")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac6"), ulib::icon!("cadeia/g0bc6")],
+        [ulib::icon!("cadeia/g1ac6"), ulib::icon!("cadeia/g1bc6")],
+        [ulib::icon!("cadeia/g2ac6"), ulib::icon!("cadeia/g2bc6")],
+        [ulib::icon!("cadeia/g3ac6"), ulib::icon!("cadeia/g3bc6")],
+        [ulib::icon!("cadeia/g4ac6"), ulib::icon!("cadeia/g4bc6")],
+        [ulib::icon!("cadeia/g5ac6"), ulib::icon!("cadeia/g5bc6")],
+        [ulib::icon!("cadeia/g6ac6"), ulib::icon!("cadeia/g6bc6")],
+        [ulib::icon!("cadeia/g7ac6"), ulib::icon!("cadeia/g7bc6")],
+        [ulib::icon!("cadeia/g8ac6"), ulib::icon!("cadeia/g8bc6")],
+        [ulib::icon!("cadeia/g9ac6"), ulib::icon!("cadeia/g9bc6")],
+        [ulib::icon!("cadeia/g10ac6"), ulib::icon!("cadeia/g10bc6")],
+        [ulib::icon!("cadeia/g11ac6"), ulib::icon!("cadeia/g11bc6")],
+        [ulib::icon!("cadeia/g12ac6"), ulib::icon!("cadeia/g12bc6")],
+        [ulib::icon!("cadeia/g13ac6"), ulib::icon!("cadeia/g13bc6")],
+    ],
+    [
+        [ulib::icon!("cadeia/g0ac7"), ulib::icon!("cadeia/g0bc7")],
+        [ulib::icon!("cadeia/g1ac7"), ulib::icon!("cadeia/g1bc7")],
+        [ulib::icon!("cadeia/g2ac7"), ulib::icon!("cadeia/g2bc7")],
+        [ulib::icon!("cadeia/g3ac7"), ulib::icon!("cadeia/g3bc7")],
+        [ulib::icon!("cadeia/g4ac7"), ulib::icon!("cadeia/g4bc7")],
+        [ulib::icon!("cadeia/g5ac7"), ulib::icon!("cadeia/g5bc7")],
+        [ulib::icon!("cadeia/g6ac7"), ulib::icon!("cadeia/g6bc7")],
+        [ulib::icon!("cadeia/g7ac7"), ulib::icon!("cadeia/g7bc7")],
+        [ulib::icon!("cadeia/g8ac7"), ulib::icon!("cadeia/g8bc7")],
+        [ulib::icon!("cadeia/g9ac7"), ulib::icon!("cadeia/g9bc7")],
+        [ulib::icon!("cadeia/g10ac7"), ulib::icon!("cadeia/g10bc7")],
+        [ulib::icon!("cadeia/g11ac7"), ulib::icon!("cadeia/g11bc7")],
+        [ulib::icon!("cadeia/g12ac7"), ulib::icon!("cadeia/g12bc7")],
+        [ulib::icon!("cadeia/g13ac7"), ulib::icon!("cadeia/g13bc7")],
+    ],
 ];
 const ICON_VOLTA: &[u8] = ulib::icon!("cadeia/v0");
 const ICON_ANTERIOR: &[u8] = ulib::icon!("cadeia/v1");
@@ -1311,7 +1427,8 @@ impl Cadeia {
                         }
                     }
                     let k = self.cadeia_do_no(self.cur);
-                    l[8] = t(CAD_TXT[k.min(8)], CORES_CADEIA[self.cor_idx(k)].1, Base::Nada, Sym::Nada, self.cor_cadeia(k));
+                    let kn = (k + 1) % self.cadeias().len().max(1); // aperte: vai para a próxima cadeia (circular), na cor dela
+                    l[8] = t("Cadeia próxima", CORES_CADEIA[self.cor_idx(kn)].1, Base::Nada, Sym::Dir, self.cor_cadeia(kn));
                     l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
@@ -1584,8 +1701,8 @@ impl Cadeia {
             // fundo de cada cadeia na cor dela, atrás da fileira (rótulo + pedais)
             let mut sb = ui::Sup { b: g.buffer(), w, h };
             for k in 0..ncad {
-                let ck = self.cor_cadeia(k);
-                sb.painel(12, topo(k) - marca - 2, w - 24, marca + ph + 6, 12, ck, ck, if k == kcur { 52 } else { 30 });
+                let (ft, fb) = fundo_cadeia(self.cor_cadeia(k), k == kcur);
+                sb.painel(12, topo(k) - marca - 2, w - 24, marca + ph + 6, 12, ft, fb, 255);
             }
         }
         for (k, &(a, bfim)) in cads.iter().enumerate() {
@@ -1802,7 +1919,6 @@ impl Cadeia {
             pw = pw.min(140);
         }
         let cap = (((xb - xa + gaph) / (pw + gaph)) as usize).max(1);
-        let trilho = 0x2B2F36;
         let jy0 = y0 + 6 + 4 + ph * 30 / 100;
         let ent_x = 26 + 46;
         let sai_x = w - 26 - 46;
@@ -1813,12 +1929,12 @@ impl Cadeia {
             let ry = y0 + 6 + k as i32 * (rowh + gapv);
             let ty = ry + 4;
             let jy = ty + ph * 30 / 100;
-            g.fill_rect(xa - 12, ry, xb - xa + 24, ph + 14, mistura(trilho, self.cor_cadeia(k), if k == kcur { 90 } else { 60 }));
+            g.fill_rect(xa - 12, ry, xb - xa + 24, ph + 14, fundo_cadeia(self.cor_cadeia(k), k == kcur).0);
             g.line(xa - 12, ry, xb + 11, ry, 0x40454E);
             if ncad > 1 {
                 let mut lt = Text::<24>::new();
                 let _ = write!(lt, "CADEIA {}", k + 1);
-                g.text(20, jy + 22, 1, lt.as_str(), self.cor_cadeia(k), TRANSPARENT);
+                g.text(20, jy + 22, 1, lt.as_str(), 0xFFFFFF, TRANSPARENT);
                 if k == kcur {
                     g.rect(xa - 13, ry - 1, xb - xa + 26, ph + 16, 0xFFD54A);
                 }
@@ -2349,11 +2465,13 @@ impl Cadeia {
                 for (j, &pos) in SLOTS3.iter().enumerate() {
                     if let Some(&ix) = v.get(self.grupo * N3 + j) {
                         if let Item::St(st, off) = &self.boards[self.b].items[ix] {
-                            self.icons3.push((pos, ICONS_G[plug_idx(st)][*off as usize]));
+                            self.icons3.push((pos, ICONS_G[self.cor_idx(self.cadeia_do_no(ix + 2))][plug_idx(st)][*off as usize]));
                         }
                     }
                 }
-                self.icons3.push((8, ICONS_COR[self.cor_idx(self.cadeia_do_no(self.cur))]));
+                // fundo na cor da cadeia que fica ativa ao apertar (a próxima, circular)
+                let (kc, nc) = (self.cadeia_do_no(self.cur), self.cadeias().len());
+                self.icons3.push((8, ICONS_COR[self.cor_idx((kc + 1) % nc.max(1))]));
             }
             2 => {
                 // a "Cadeia seguinte" (q12) saiu da tecla 13 para a 5
@@ -2377,7 +2495,7 @@ impl Cadeia {
                 self.icons3.extend(ICONS_P1.iter().map(|&(p, j)| (if p == 12 { 4 } else { p }, j)));
                 self.icons3.push((9, self.icone10()));
                 self.centro = self.centro_atual();
-                let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[(self.centro / 2) as usize][(self.centro % 2) as usize] };
+                let ic = if self.centro < 0 { ICON_SEM_PLUGIN } else { ICONS_G[self.cor_idx(self.cadeia_do_no(self.cur))][(self.centro / 2) as usize][(self.centro % 2) as usize] };
                 self.icons3.push((7, ic));
             }
         }
@@ -4166,8 +4284,12 @@ impl Cadeia {
             let y = y0 + k as i32 * rh;
             fim_y = y + bh;
             // fundo da cadeia na cor dela (mais forte na cadeia atual)
-            let ck = self.cor_cadeia(k);
-            s.painel(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), ck, ck, if k == kcur { 52 } else { 30 });
+            // (faixa cheia e opaca: o fundo inteiro da linha é da cadeia, visível à distância; a atual leva contorno dourado)
+            let (ft, fb) = fundo_cadeia(self.cor_cadeia(k), k == kcur);
+            s.painel(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), ft, fb, 255);
+            if k == kcur && ncad > 1 {
+                s.contorno(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), 2.5 * kf, 0xFFD54A, 255);
+            }
             let mut slots: Vec<usize> = Vec::new();
             slots.push(if k == 0 { 1 } else { a + 1 });
             for i in a..bfim {
@@ -4251,9 +4373,9 @@ impl Cadeia {
                 if j + 1 < fim - ini {
                     let (ax, ay) = ((x + bw + p(5)) as f32, (y + bh / 2) as f32);
                     let bx = ax + (gap - p(10)) as f32;
-                    s.traco(ax, ay, bx, ay, 1.6 * kf, 0x56607A, 255);
-                    s.traco(bx - 4.0 * kf, ay - 4.0 * kf, bx, ay, 1.6 * kf, 0x56607A, 255);
-                    s.traco(bx - 4.0 * kf, ay + 4.0 * kf, bx, ay, 1.6 * kf, 0x56607A, 255);
+                    s.traco(ax, ay, bx, ay, 2.0 * kf, 0x0C1018, 255);
+                    s.traco(bx - 4.0 * kf, ay - 4.0 * kf, bx, ay, 2.0 * kf, 0x0C1018, 255);
+                    s.traco(bx - 4.0 * kf, ay + 4.0 * kf, bx, ay, 2.0 * kf, 0x0C1018, 255);
                 }
             }
             let cy = (y + bh / 2) as f32;
@@ -5534,6 +5656,12 @@ fn mistura(a: u32, b: u32, t: i32) -> u32 {
     let (r1, g1, b1) = canais(a);
     let (r2, g2, b2) = canais(b);
     rgb(r1 + (r2 - r1) * t / 255, g1 + (g2 - g1) * t / 255, b1 + (b2 - b1) * t / 255)
+}
+/// Fundo cheio da faixa de uma cadeia: a cor da cadeia misturada ao escuro (mais viva na cadeia atual). Devolve (topo, base)
+/// do degradê. Os cartões dos pedais continuam escuros por cima, então o texto deles mantém o contraste.
+fn fundo_cadeia(c: u32, atual: bool) -> (u32, u32) {
+    let t = if atual { 175 } else { 140 };
+    (mistura(0x0C1018, c, t), mistura(0x0C1018, c, t - 30))
 }
 fn clareia(c: u32, t: i32) -> u32 {
     mistura(c, 0xFFFFFF, t)
