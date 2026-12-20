@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cadeia LOPS: editor gráfico (rig.txt)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { --bg:#14161a; --pn:#1e2127; --ln:#3a3f49; --tx:#e6e8ec; --mt:#9aa1ad; --ac:#4aa3ff; --ok:#46c97a; --er:#ff5d5d; --wa:#f0b429; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--tx); }
+  header { padding:10px 16px; border-bottom:1px solid var(--ln); display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 6px 0; }
+  main { display:grid; grid-template-columns:210px 1fr; min-height:calc(100vh - 62px); }
+  aside { border-right:1px solid var(--ln); padding:10px; }
+  aside .b { display:flex; gap:4px; margin-bottom:4px; }
+  aside .b button:first-child { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  section { padding:14px 18px; overflow:auto; min-width:0; }
+  button, input, select, textarea { font:inherit; color:var(--tx); background:var(--pn); border:1px solid var(--ln); border-radius:5px; padding:4px 8px; }
+  button { cursor:pointer; } button:hover:not(:disabled) { border-color:var(--ac); } button:disabled { opacity:.4; cursor:default; }
+  button.sel { border-color:var(--ac); background:#1b2a3d; }
+  input[type=number] { width:80px; } input.path { width:190px; }
+  label { color:var(--mt); font-size:12px; display:flex; flex-direction:column; gap:2px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+  .flow { overflow-x:auto; padding:10px 0 16px; }
+  .node { background:var(--pn); border:1px solid var(--ln); border-radius:8px; padding:8px 10px; min-width:170px; display:flex; flex-direction:column; gap:6px; }
+  .node h3 { margin:0; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .node.io { border-color:var(--ac); } .node.nam { border-color:#c07cff; } .node.ir { border-color:#ffa94a; } .node.eq { border-color:var(--ok); }
+  .lane { display:flex; align-items:stretch; padding:10px 12px; border-radius:10px; border:1px solid var(--cor); margin-bottom:8px;
+    background:color-mix(in srgb, var(--cor) 20%, var(--bg)); min-width:max-content; }
+  .lane .tag { align-self:flex-start; margin:0 10px 0 0; font-weight:600; font-size:12px; color:var(--cor); white-space:nowrap; min-width:92px; }
+  .lane .tag small { display:block; color:var(--tx); font-weight:400; opacity:.85; }
+  .lane .node { background:color-mix(in srgb, var(--cor) 8%, var(--pn)); }
+  .arrow { align-self:center; color:var(--mt); padding:0 6px; font-size:20px; }
+  .mini button { padding:0 6px; font-size:12px; }
+  .gate { flex-direction:row; align-items:center; gap:6px; }
+  .gatef { display:flex; flex-wrap:wrap; gap:4px; } .gatef input { width:58px; }
+  .add { display:flex; gap:6px; margin:6px 0 14px; flex-wrap:wrap; }
+  .msg.error { color:var(--er); } .msg.warning { color:var(--wa); } .ok { color:var(--ok); }
+  pre { background:#0d0f12; border:1px solid var(--ln); border-radius:6px; padding:10px; overflow:auto; max-height:340px; }
+  details { margin-top:12px; } summary { cursor:pointer; color:var(--mt); }
+  .cost { height:8px; background:#0d0f12; border-radius:4px; overflow:hidden; border:1px solid var(--ln); width:260px; margin-top:3px; }
+  .cost i { display:block; height:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cadeia LOPS</h1>
+  <label>Pacote<input id="pname" value="meu rig" maxlength="31"></label>
+  <label>Bloco (amostras)<select id="pblock"><option>16</option><option>32</option><option selected>64</option><option>128</option></select></label>
+  <label>Canal de entrada (1–6)<input id="pinput" type="number" min="1" max="6" value="1"></label>
+  <span style="flex:1"></span>
+  <button id="bload">Abrir rig.txt…</button>
+  <button id="bsave">Baixar rig.txt</button>
+  <button id="bcopy">Copiar</button>
+  <input id="file" type="file" accept=".txt" hidden>
+</header>
+<main>
+  <aside>
+    <div id="boards"></div>
+    <button id="badd" style="width:100%;margin-top:6px">+ board</button>
+  </aside>
+  <section>
+    <div class="row">
+      <label>Nome do board<input id="bname" maxlength="31"></label>
+      <label>Custo estimado<span id="costtxt"></span><span class="cost"><i id="costbar"></i></span></label>
+    </div>
+    <div id="flow" class="flow"></div>
+    <div class="add">
+      <button data-add="nam">+ NAM</button>
+      <button data-add="ir">+ IR (caixa/sala)</button>
+      <button data-add="eq">+ EQ</button>
+      <button data-add="ramo" title="nova cadeia em paralelo (linha ramo do rig.txt)">+ cadeia paralela</button>
+    </div>
+    <div id="issues"></div>
+    <details open><summary>rig.txt gerado</summary><pre id="out"></pre></details>
+    <details><summary>Linhas extras (module / midi), copiadas sem alteração</summary>
+      <textarea id="extra" rows="5" style="width:100%" placeholder="midi pc board&#10;midi note 36 next"></textarea>
+    </details>
+  </section>
+</main>
+<script>
+// Contrato: docs/RIG.md e rigpkg/src/lib.rs (KNOWN, check). Só estes plugins e estágios existem no modo LOPS.
+const MAXB = 64, MAXS = 16, MAXN = 31, LIMIT = 1333 * 0.5;
+// Cor de cada cadeia (trilha): mesma paleta CORES_CADEIA do app cadeia do Pi (user/src/bin/cadeia.rs), por ordem da cadeia.
+// A cor existe só na tela do editor: não vai para o rig.txt (a cadeia N sempre tem a cor N, recomeça depois de 8).
+const CORES = [['ardósia', '#8A9BB8'], ['violeta', '#A678F0'], ['ciano', '#2EC4D6'], ['magenta', '#E36BC8'],
+  ['azul', '#5B7CFF'], ['areia', '#C9B28A'], ['rosa', '#F2A7D4'], ['gelo', '#E6ECF5']];
+const corDe = k => CORES[k % CORES.length];
+const EQ = ['hp', 'lp', 'lowshelf', 'highshelf', 'peak'];
+let boards = [], cur = 0;
+
+const newBoard = n => ({ name: n, in_gain: 0, gate: null, stages: [], volume: 0 });
+const newStage = t => t === 'nam' ? { t, model: 'models/modelo.nbn', size: 1 }
+  : t === 'ir' ? { t, ir: 'ir/caixa.nbi', mode: 0, level: 0 }
+    : t === 'ramo' ? { t }
+  : { t: 'eq', kind: 'peak', freq: 800, gain: 3, q: 1 };
+
+const $ = id => document.getElementById(id);
+const num = v => (isFinite(+v) ? +v : 0);
+const pathOk = (p, e) => p && !p.startsWith('/') && !/[\\:]/.test(p) && p.split('/').every(c => c && c !== '.' && c !== '..')
+  && p === p.toLowerCase() && p.endsWith('.' + e);
+const q = s => (/[\s"#]/.test(s) || s === '') ? '"' + s.replace(/"/g, "'") + '"' : s;
+
+function cost(b) {
+  let us = 2 + (b.gate ? 1 : 0);
+  for (const s of b.stages.filter(x => x.t !== 'ramo')) us += s.t === 'eq' ? 1 : s.t === 'ir' ? (s.mode == 1 ? 9 : 10) : (s.size < 0.5 ? 24 : 68);
+  const k = +$('pblock').value; return us * (k <= 16 ? 0.9 : k <= 32 ? 0.85 : 1);
+}
+
+function check() {
+  const out = [], E = m => out.push({ s: 'error', m }), W = m => out.push({ s: 'warning', m });
+  if (!boards.length) E('o pacote não tem nenhum board');
+  if (boards.length > MAXB) E(`${boards.length} boards: o máximo é ${MAXB}`);
+  const inp = num($('pinput').value); if (!(inp >= 1 && inp <= 6) || inp % 1) E('canal de entrada: de 1 a 6');
+  if (!$('pname').value.trim() || $('pname').value.length > MAXN) E(`nome do pacote: de 1 a ${MAXN} caracteres`);
+  boards.forEach(b => {
+    const n = `"${b.name}"`;
+    if (!b.name || b.name.length > MAXN) E(`board ${n}: nome de 1 a ${MAXN} caracteres`);
+    const reais = b.stages.filter(x => x.t !== 'ramo');
+    if (!reais.length) E(`board ${n} sem nenhum estágio`);
+    if (reais.length > MAXS) E(`board ${n}: ${reais.length} estágios (máximo ${MAXS})`);
+    // ramo vazio (no começo, no fim ou dois seguidos) é erro no rigpkg
+    if (b.stages.some((x, i) => x.t === 'ramo' && (i === 0 || i === b.stages.length - 1 || b.stages[i - 1].t === 'ramo')))
+      E(`board ${n}: cadeia paralela vazia (cada cadeia precisa de ao menos um estágio)`);
+    if (Math.abs(b.in_gain) > 60 || Math.abs(b.volume) > 60) E(`board ${n}: ganho de entrada/volume fora de -60 a 60 dB`);
+    b.stages.forEach((s, k) => {
+      const w = `board ${n}, estágio ${k + 1}`;
+      if (s.t === 'ramo') return;
+      if (s.t === 'nam') {
+        if (!pathOk(s.model, 'nbn')) E(`${w} (NAM): modelo precisa ser caminho relativo, minúsculas, .nbn`);
+        if (!(s.size >= 0 && s.size <= 1)) E(`${w} (NAM): size de 0 a 1`);
+      } else if (s.t === 'ir') {
+        if (!pathOk(s.ir, 'nbi')) E(`${w} (IR): arquivo precisa ser caminho relativo, minúsculas, .nbi`);
+        if (!(s.level >= -60 && s.level <= 24)) E(`${w} (IR): level de -60 a 24 dB`);
+      } else if (!(s.freq >= 10 && s.freq <= 20000 && s.q >= 0.1 && s.q <= 20 && s.gain >= -24 && s.gain <= 24))
+        E(`${w} (EQ): freq 10–20000, ganho -24 a 24, Q 0,1 a 20`);
+    });
+    const c = cost(b);
+    if (c > LIMIT) E(`board ${n}: custo estimado ${c.toFixed(0)} µs passa do limite de ${LIMIT.toFixed(0)} µs`);
+    else if (c > LIMIT * 0.7) W(`board ${n}: custo ${c.toFixed(0)} µs, perto do limite`);
+  });
+  return out;
+}
+
+function text() {
+  const L = ['lops-rig 1', `name ${q($('pname').value)}`, 'sample_rate 48000'];
+  if ($('pblock').value !== '64') L.push(`block ${$('pblock').value}`);
+  L.push(`input ${num($('pinput').value)}`);
+  L.push(...$('extra').value.split('\n').map(x => x.trim()).filter(Boolean));
+  for (const b of boards) {
+    L.push('', `board ${q(b.name)}`);
+    if (b.in_gain) L.push(`  in_gain ${b.in_gain}`);
+    if (b.gate) L.push(`  gate ${b.gate.join(' ')}`);
+    for (const s of b.stages) {
+      if (s.t === 'ramo') L.push('  ramo');
+      else if (s.t === 'nam') L.push(`  plugin com.leanos.nam model=${q(s.model)} size=${s.size}`);
+      else if (s.t === 'ir') L.push(`  plugin com.leanos.ir ir=${q(s.ir)} mode=${s.mode} level=${s.level}`);
+      else L.push(`  eq ${s.kind} ${s.freq} ${s.gain} ${s.q}`);
+    }
+    if (b.volume) L.push(`  volume ${b.volume}`);
+    L.push('end');
+  }
+  return L.join('\n') + '\n';
+}
+
+// Leitura de um rig.txt existente (module e midi ficam nas linhas extras).
+function tok(line) { const r = [], re = /"([^"]*)"|(\S+)/g; let m; while ((m = re.exec(line))) { if (m[2] && m[2][0] === '#') break; r.push(m[1] ?? m[2]); } return r; }
+function parse(txt) {
+  const bs = [], extra = []; let b = null, name = 'meu rig', block = '64', input = 1;
+  for (const raw of txt.split(/\r?\n/)) {
+    const t = tok(raw); if (!t.length) continue; const [k, ...a] = t;
+    if (!b) {
+      if (k === 'name') name = a[0] || name; else if (k === 'block') block = a[0]; else if (k === 'input') input = +a[0];
+      else if (k === 'board') { b = newBoard(a[0] || 'board'); bs.push(b); }
+      else if (k === 'module' || k === 'midi') extra.push(raw.trim());
+    } else if (k === 'end') b = null;
+    else if (k === 'in_gain') b.in_gain = +a[0]; else if (k === 'volume') b.volume = +a[0];
+    else if (k === 'gate') b.gate = a.slice(0, 6).map(Number);
+    else if (k === 'ramo') b.stages.push({ t: 'ramo' });
+    else if (k === 'eq') b.stages.push({ t: 'eq', kind: a[0], freq: +a[1], gain: +a[2], q: a[3] === undefined ? 0.707 : +a[3] });
+    else if (k === 'plugin') {
+      const kv = Object.fromEntries(a.slice(1).map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
+      if (a[0] === 'com.leanos.nam') b.stages.push({ t: 'nam', model: kv.model || '', size: kv.size === undefined ? 1 : +kv.size });
+      else if (a[0] === 'com.leanos.ir') b.stages.push({ t: 'ir', ir: kv.ir || '', mode: kv.mode === undefined ? 0 : +kv.mode, level: kv.level === undefined ? 0 : +kv.level });
+    }
+  }
+  return { bs, extra, name, block, input };
+}
+
+// ----- interface
+function field(label, v, set, o = {}) {
+  const l = document.createElement('label'); l.textContent = label;
+  const i = document.createElement('input'); i.value = v;
+  if (o.num) { i.type = 'number'; i.step = o.step || 'any'; } else i.className = 'path';
+  i.oninput = () => { set(o.num ? num(i.value) : i.value); update(); };
+  l.append(i); return l;
+}
+function node(cls, title, kids, ctl) {
+  const n = document.createElement('div'); n.className = 'node ' + cls;
+  const h = document.createElement('h3'); h.append(title); if (ctl) h.append(ctl); n.append(h, ...kids); return n;
+}
+function ctl(b, k) {
+  const m = document.createElement('span'); m.className = 'mini';
+  const mk = (t, f, off) => { const x = document.createElement('button'); x.textContent = t; x.disabled = off; x.onclick = () => { f(); redraw(); }; return x; };
+  m.append(mk('◀', () => { [b.stages[k - 1], b.stages[k]] = [b.stages[k], b.stages[k - 1]]; }, k === 0),
+    mk('▶', () => { [b.stages[k + 1], b.stages[k]] = [b.stages[k], b.stages[k + 1]]; }, k === b.stages.length - 1),
+    mk('✕', () => b.stages.splice(k, 1)));
+  return m;
+}
+const arrow = () => Object.assign(document.createElement('div'), { className: 'arrow', textContent: '→' });
+function select(label, opts, val, set) {
+  const l = document.createElement('label'); l.textContent = label;
+  const s = document.createElement('select'); s.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); s.value = val;
+  s.onchange = () => { set(s.value); update(); }; l.append(s); return l;
+}
+function drawFlow() {
+  const b = boards[cur], f = $('flow'); f.innerHTML = ''; if (!b) return;
+  const gl = document.createElement('label'); gl.className = 'gate';
+  const g = document.createElement('input'); g.type = 'checkbox'; g.checked = !!b.gate;
+  g.onchange = () => { b.gate = g.checked ? [-60, 6, 1, 50, 100, -80] : null; redraw(); };
+  gl.append(g, 'gate');
+  const gf = document.createElement('div'); gf.className = 'gatef';
+  if (b.gate) b.gate.forEach((v, i) => gf.append(field(['abre dB', 'hist dB', 'atq ms', 'hold ms', 'solt ms', 'piso dB'][i], v, x => b.gate[i] = x, { num: 1 })));
+  // Uma faixa (lane) por cadeia, cada uma com a cor da paleta pela ordem; só a primeira tem ENTRADA, só a última tem SAÍDA.
+  let lane = null, ln = -1;
+  const nova = (jun) => {
+    ln++; const [nome, hex] = corDe(ln);
+    lane = document.createElement('div'); lane.className = 'lane'; lane.style.setProperty('--cor', hex);
+    const tag = document.createElement('div'); tag.className = 'tag';
+    tag.innerHTML = `CADEIA ${ln + 1}<small>${nome}</small>`;
+    if (jun !== undefined) {
+      const x = document.createElement('button'); x.textContent = '✕ juntar'; x.title = 'remove esta cadeia paralela (junta os estágios à anterior)';
+      x.onclick = () => { b.stages.splice(jun, 1); redraw(); }; tag.append(x);
+    }
+    lane.append(tag); f.append(lane);
+  };
+  nova();
+  lane.append(node('io', 'ENTRADA', [field('ganho (dB)', b.in_gain, v => b.in_gain = v, { num: 1 }), gl, gf]));
+  b.stages.forEach((s, k) => {
+    if (s.t === 'ramo') { nova(k); lane.append(node('io', 'ENTRADA', [Object.assign(document.createElement('span'), { textContent: 'a mesma da cadeia 1', className: 'ok' })])); return; }
+    lane.append(arrow());
+    let kids, title;
+    if (s.t === 'nam') { title = 'NAM'; kids = [field('modelo (.nbn)', s.model, v => s.model = v), field('size (0 Lite … 1 Full)', s.size, v => s.size = v, { num: 1, step: 0.1 })]; }
+    else if (s.t === 'ir') {
+      title = 'IR';
+      kids = [field('arquivo (.nbi)', s.ir, v => s.ir = v), select('modo', [[0, 'caixa'], [1, 'sala']], s.mode, v => s.mode = +v), field('level (dB)', s.level, v => s.level = v, { num: 1 })];
+    } else {
+      title = 'EQ';
+      kids = [select('tipo', EQ.map(e => [e, e]), s.kind, v => s.kind = v), field('freq (Hz)', s.freq, v => s.freq = v, { num: 1 }), field('ganho (dB)', s.gain, v => s.gain = v, { num: 1 }), field('Q', s.q, v => s.q = v, { num: 1 })];
+    }
+    lane.append(node(s.t, title, kids, ctl(b, k)));
+  });
+  const ult = lane;
+  ult.append(arrow(), node('io', 'SAÍDA', [field('volume (dB)', b.volume, v => b.volume = v, { num: 1 }), ...(ln > 0 ? [Object.assign(document.createElement('span'), { textContent: `soma das ${ln + 1} cadeias ÷ ${ln + 1}`, className: 'ok' })] : [])]));
+}
+function drawList() {
+  const d = $('boards'); d.innerHTML = '';
+  boards.forEach((b, i) => {
+    const r = document.createElement('div'); r.className = 'b';
+    const s = document.createElement('button'); if (i === cur) s.className = 'sel';
+    s.textContent = `${i + 1}. ${b.name || '(sem nome)'}`; s.onclick = () => { cur = i; redraw(); };
+    const x = document.createElement('button'); x.textContent = '✕'; x.title = 'remover board';
+    x.onclick = () => { boards.splice(i, 1); cur = Math.max(0, Math.min(cur, boards.length - 1)); redraw(); };
+    r.append(s, x); d.append(r);
+  });
+}
+// update: atualiza só custo, avisos e texto (não recria os campos que estão sendo digitados).
+function update() {
+  drawList();
+  const b = boards[cur], c = b ? cost(b) : 0;
+  $('costtxt').textContent = `${c.toFixed(0)} µs de ${LIMIT.toFixed(0)} µs (por bloco de 64)`;
+  $('costbar').style.width = Math.min(100, c / LIMIT * 100) + '%';
+  $('costbar').style.background = c > LIMIT ? 'var(--er)' : c > LIMIT * 0.7 ? 'var(--wa)' : 'var(--ok)';
+  const is = check();
+  $('issues').innerHTML = is.length ? is.map(i => `<div class="msg ${i.s}">${i.s === 'error' ? '✖' : '⚠'} ${i.m.replace(/</g, '&lt;')}</div>`).join('') : '<div class="ok">✔ cadeia válida: pronta para baixar</div>';
+  $('out').textContent = text();
+  $('bsave').disabled = is.some(i => i.s === 'error');
+}
+function redraw() { drawFlow(); $('bname').value = boards[cur]?.name ?? ''; update(); }
+
+$('bname').oninput = e => { if (boards[cur]) { boards[cur].name = e.target.value; update(); } };
+for (const id of ['pname', 'pblock', 'pinput', 'extra']) $(id).oninput = $(id).onchange = update;
+$('badd').onclick = () => { boards.push(newBoard('board ' + (boards.length + 1))); cur = boards.length - 1; redraw(); };
+document.querySelectorAll('[data-add]').forEach(x => x.onclick = () => {
+  if (!boards.length) boards.push(newBoard('board 1'));
+  boards[cur].stages.push(newStage(x.dataset.add)); redraw();
+});
+$('bsave').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text()], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'rig.txt'; a.click();
+};
+$('bcopy').onclick = () => navigator.clipboard.writeText(text());
+$('bload').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const p = parse(await f.text());
+  boards = p.bs; cur = 0; $('pname').value = p.name; $('pblock').value = p.block; $('pinput').value = p.input; $('extra').value = p.extra.join('\n');
+  e.target.value = ''; redraw();
+};
+boards = [Object.assign(newBoard('Limpo'), { stages: [newStage('nam'), newStage('ir')] })];
+redraw();
+</script>
+</body>
+</html>
