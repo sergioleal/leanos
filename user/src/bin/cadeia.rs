@@ -748,10 +748,6 @@ const ICONS_CA: [&[u8]; 8] = [
     ulib::icon!("cadeia/ca0"), ulib::icon!("cadeia/ca1"), ulib::icon!("cadeia/ca2"), ulib::icon!("cadeia/ca3"),
     ulib::icon!("cadeia/ca4"), ulib::icon!("cadeia/ca5"), ulib::icon!("cadeia/ca6"), ulib::icon!("cadeia/ca7"),
 ];
-const ICONS_CS: [&[u8]; 8] = [
-    ulib::icon!("cadeia/cs0"), ulib::icon!("cadeia/cs1"), ulib::icon!("cadeia/cs2"), ulib::icon!("cadeia/cs3"),
-    ulib::icon!("cadeia/cs4"), ulib::icon!("cadeia/cs5"), ulib::icon!("cadeia/cs6"), ulib::icon!("cadeia/cs7"),
-];
 const CAD_TXT: [&str; 9] = ["Cadeia 1", "Cadeia 2", "Cadeia 3", "Cadeia 4", "Cadeia 5", "Cadeia 6", "Cadeia 7", "Cadeia 8", "Cadeia 9+"];
 /// Cor da n-ésima cadeia paralela ao carregar (1, 2, ...): 1..7, e recomeça se houver mais de 7.
 fn cor_paralela(n: usize) -> u8 {
@@ -1358,6 +1354,10 @@ impl Cadeia {
     /// Fileira de baixo, igual em todas as telas: 11 Página anterior, 12 Vista (só na página 2, editar), 13 Gravar
     /// (todas; "Gravar N erros" se houver erro), 14 Menu (só na página 2), 15 Próxima página. Nos diálogos, página
     /// anterior/próxima e Gravar fecham o diálogo (como Cancelar) antes de agir.
+    /// Página das cadeias (a 3ª que o usuário vê) sem diálogo aberto: Gravar na tecla 14 e "Cadeia próxima" na 13.
+    fn pag_cadeias(&self) -> bool {
+        self.modo == Modo::Normal && self.pagina == 2 && self.tela_d6() == 0
+    }
     fn fixas(&self) -> Vec<(usize, Tecla, &'static [u8])> {
         let mut v: Vec<(usize, Tecla, &'static [u8])> = Vec::new();
         let proxima = (14, t("Próxima", "página", Base::Pagina, Sym::Nada, NEUTRO), ICON_VOLTA);
@@ -1375,11 +1375,19 @@ impl Cadeia {
             };
             v.push((11, self.tecla_vista(), ic));
         }
+        // na página das cadeias (a 3ª que o usuário vê) Gravar fica na tecla 14 e a 13 é "Cadeia próxima"; nas outras, Gravar = 13
+        let pag_cadeias = self.pag_cadeias();
+        let pos_gravar = if pag_cadeias { 13 } else { 12 };
         let ne = self.n_erros();
         if ne > 0 {
-            v.push((12, t("Gravar", E_TXT[(ne - 1).min(9)], Base::Disco, Sym::Nada, TIRA), E_ICONS[(ne - 1).min(9)]));
+            v.push((pos_gravar, t("Gravar", E_TXT[(ne - 1).min(9)], Base::Disco, Sym::Nada, TIRA), E_ICONS[(ne - 1).min(9)]));
         } else {
-            v.push((12, t("Gravar", "", Base::Disco, Sym::Nada, ARQ), ICON_GRAVAR));
+            v.push((pos_gravar, t("Gravar", "", Base::Disco, Sym::Nada, ARQ), ICON_GRAVAR));
+        }
+        if pag_cadeias && self.cadeias().len() > 1 {
+            let n = self.cadeias().len();
+            let kp = (self.cadeia_do_no(self.cur) + 1) % n;
+            v.push((12, t("Cadeia próxima", CORES_CADEIA[self.cor_idx(kp)].1, Base::Nada, Sym::Dir, self.cor_cadeia(kp)), ICONS_COR[self.cor_idx(kp)]));
         }
         if editar {
             v.push((13, t("Menu", "", Base::Nada, Sym::Nada, NEUTRO), app::ICON_MENU));
@@ -1447,14 +1455,11 @@ impl Cadeia {
                     l
                 } else if self.pagina == 2 {
                     let mut l = PAG2;
-                    l[4] = PAG2[12]; // Cadeia seguinte (saiu da tecla 13)
+                    l[4] = VAZIA; // a "Cadeia seguinte" saiu daqui: agora é a "Cadeia próxima" da tecla 13 (fixas)
                     // anterior/seguinte com o nome (e no D6 a cor) da cadeia de destino
                     let k = self.cadeia_do_no(self.cur);
                     if k > 0 {
                         l[2] = t(CAD_TXT[(k - 1).min(8)], "anterior", Base::Barras, Sym::Cima, self.cor_cadeia(k - 1));
-                    }
-                    if k + 1 < self.cadeias().len() {
-                        l[4] = t(CAD_TXT[(k + 1).min(8)], "seguinte", Base::Barras, Sym::Baixo, self.cor_cadeia(k + 1));
                     }
                     l[9] = self.tecla10();
                     l
@@ -2507,14 +2512,11 @@ impl Cadeia {
             }
             2 => {
                 // a "Cadeia seguinte" (q12) saiu da tecla 13 para a 5
-                self.icons3.extend(ICONS_P2.iter().map(|&(p, j)| (if p == 12 { 4 } else { p }, j)));
+                self.icons3.extend(ICONS_P2.iter().filter(|x| x.0 != 12).map(|&(p, j)| (p, j)));
                 self.icons3.push((9, self.icone10()));
                 let k = self.cadeia_do_no(self.cur);
                 if k > 0 {
                     self.icons3.push((2, ICONS_CA[self.cor_idx(k - 1)]));
-                }
-                if k + 1 < self.cadeias().len() {
-                    self.icons3.push((4, ICONS_CS[self.cor_idx(k + 1)]));
                 }
             }
             4 => {
@@ -3584,7 +3586,7 @@ impl Cadeia {
     /// Caractere de cada tecla (posição 0..14) dos códigos de página 1, 2 e 4 (a 3, liga/desliga, tem tratamento próprio).
     fn tab_pagina(&self) -> [u8; 15] {
         match self.pagina {
-            2 => [b'N', b'{', b'k', b'}', b'j', KEY_DEL, b'[', b'n', b']', 0x05, b'P', 0, b's', 0, b'p'],
+            2 => [b'N', b'{', b'k', b'}', 0, KEY_DEL, b'[', b'n', b']', 0x05, b'P', 0, b's', 0, b'p'],
             4 => [b'x', 0x12, b'm', b'f', 0, b',', b'u', b'b', 0x05, b'.', b'P', 0, b's', 0, b'p'],
             _ => [b'a', b'-', KEY_UP, b'+', KEY_DOWN, b'u', KEY_LEFT, 0, KEY_RIGHT, 0x05, b'P', b'v', b's', 0, b'p'],
         }
@@ -3644,6 +3646,13 @@ impl Cadeia {
                 }
                 11 if self.pagina == 3 => self.troca_cadeia(-1),
                 13 if self.pagina == 3 => self.troca_cadeia(1),
+                12 if self.pag_cadeias() => self.troca_cadeia(1), // página das cadeias: tecla 13 = cadeia próxima
+                13 if self.pag_cadeias() => {
+                    // ...e Gravar passou para a tecla 14
+                    if self.fecha_dialogos() {
+                        self.on_char(b's');
+                    }
+                }
                 11 => self.troca_vista(0),
                 12 => {
                     if self.fecha_dialogos() {
@@ -4370,7 +4379,6 @@ impl Cadeia {
                 // branco grosso). Nada de cinza: o cartão é inequivocamente da cor da cadeia.
                 let cc = if sel { escurece(ck, 45) } else { escurece(ck, 105) };
                 let tx = texto_sobre(cc);
-                let cor = tx;
                 if sel {
                     s.sombra(x, y, bw, bh, r, p(18), p(6), 190);
                     s.painel(x, y, bw, bh, r, cc, cc, 255);
@@ -4388,7 +4396,7 @@ impl Cadeia {
                     // filete da cor da categoria no topo do cartão
                     s.painel(x + r, y + 1, bw - 2 * r, p(3), p(1), cor, cor, 200);
                 }
-                ui.texto(s.b, w, h, x + p(12), y + p(9), Est::Valor, &titulo, if off { mistura(cc, tx, 120) } else { cor }, 1);
+                ui.texto(s.b, w, h, x + p(12), y + p(9), Est::Valor, &titulo, if off { mistura(cc, tx, 120) } else { tx }, 1);
                 let mut sm = Text::<24>::new();
                 if off {
                     ui.texto(s.b, w, h, x + p(12), y + bh - p(22), Est::Rotulo, "DESLIGADO", tx, 1);
