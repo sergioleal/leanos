@@ -1568,7 +1568,7 @@ impl Cadeia {
         // (tamanho, largura, altura, vão, passo da fileira, escala, largura da caixa E/S)
         let gx = ("x", 288, 396, 34, 432, 1.2f32, 84);
         let gr = ("g", 240, 330, 28, 360, 1.0f32, 70);
-        let pq = ("p", 112, 154, 16, 184, 112.0 / 240.0, 49);
+        let pq = ("p", 112, 154, 16, 178, 112.0 / 240.0, 49);
         let cabe = |t: (&str, i32, i32, i32, i32, f32, i32)| {
             let xa = 24 + t.6 + 22;
             let xb = w - 24 - t.6 - 22;
@@ -1576,17 +1576,36 @@ impl Cadeia {
             let marca = if t.0 != "p" { (22.0 * t.5) as i32 } else { 16 };
             4 + (ncad as i32 - 1) * t.4 + marca + t.2 + 4 <= area && por_fila >= 1 && (ncad == 1 || maxn <= por_fila || t.0 == "p")
         };
+        let pq_linhas = |t: (&str, i32, i32, i32, i32, f32, i32)| {
+            let marca = if t.0 != "p" { (22.0 * t.5) as i32 } else { 16 };
+            (area - 4 - marca - t.2 - 4) / t.4 + 1
+        };
         let t = if cabe(gx) && (maxn * (gx.1 + gx.3) - gx.3 <= w - 2 * (24 + gx.6 + 22)) {
             gx
         } else if cabe(gr) && (maxn * (gr.1 + gr.3) - gr.3 <= w - 2 * (24 + gr.6 + 22)) {
             gr
         } else if cabe(pq) {
             pq
+        } else if pq_linhas(pq) >= 2 && pq.1 <= w {
+            pq // não cabem todas as cadeias: mostra uma janela de fileiras (abaixo), em vez de cair na pedaleira simples
         } else {
             self.pedaleira_simples(g, w, h);
             return;
         };
         let (tam, pw, ph, gap, passo, e, cw) = t;
+        // Janela de cadeias: se nem o menor tamanho comporta todas as fileiras, mostra só as que cabem, com a cadeia atual
+        // dentro delas (a vista continua sendo a realista; a simples é outra vista).
+        let marca0 = if tam != "p" { (22.0 * e) as i32 } else { 16 };
+        let linhas_cabem = ((area - 4 - marca0 - ph - 4) / passo + 1).max(1) as usize;
+        let (c0, nvis) = if ncad > linhas_cabem {
+            let n = linhas_cabem;
+            (kcur.saturating_sub(n / 2).min(ncad - n), n)
+        } else {
+            (0, ncad)
+        };
+        let tot_cad = ncad;
+        let cads: Vec<(usize, usize)> = cads[c0..c0 + nvis].to_vec();
+        let (ncad, kcur) = (nvis, kcur - c0);
         // centra a pedaleira na vertical (um terço da folga em cima), em vez de colá-la no cabeçalho
         let usado = 4 + (ncad as i32 - 1) * passo + (22.0 * e) as i32 + ph + (90.0 * e) as i32;
         let y0 = y0 + ((area - usado) / 3).max(0);
@@ -1712,7 +1731,7 @@ impl Cadeia {
             // fundo de cada cadeia na cor dela, atrás da fileira (rótulo + pedais)
             let mut sb = ui::Sup { b: g.buffer(), w, h };
             for k in 0..ncad {
-                let (ft, fb) = fundo_cadeia(self.cor_cadeia(k), k == kcur);
+                let (ft, fb) = fundo_cadeia(self.cor_cadeia(c0 + k), k == kcur);
                 sb.painel(12, topo(k) - marca - 2, w - 24, marca + ph + 6, 12, ft, fb, 255);
             }
         }
@@ -1721,7 +1740,7 @@ impl Cadeia {
             let jy = jy_de(k) as f32;
             if ncad > 1 {
                 let mut nr = Text::<8>::new();
-                let _ = write!(nr, "{}{}", if k == kcur { "rk" } else { "rc" }, k + 1);
+                let _ = write!(nr, "{}{}", if k == kcur { "rk" } else { "rc" }, c0 + k + 1);
                 if let Some(im) = at.pega(nr.as_str()) {
                     poe(g, im, 24, ty + ph - 14);
                 }
@@ -1853,6 +1872,11 @@ impl Cadeia {
                     g.rect(cx - 4 - e2, caixa_y - 4 - e2, cw + 8 + 2 * e2, ch + 8 + 2 * e2, if e2 < 1 { 0xFFFFFF } else { 0xFFD54A });
                 }
             }
+        }
+        if tot_cad > nvis {
+            let mut tx = Text::<48>::new();
+            let _ = write!(tx, "cadeias {} a {} de {}", c0 + 1, c0 + nvis, tot_cad);
+            g.text(w / 2 - 70, self.topo - 8, 1, tx.as_str(), 0xFFFFFF, TRANSPARENT);
         }
         self.atlas = Some(at);
     }
