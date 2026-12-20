@@ -724,14 +724,14 @@ impl Dbg {
 /// (1..7) ao nascer e não muda quando outra cadeia entra ou sai. Nenhuma é o vermelho de erro, o âmbar de "não
 /// gravado"/aviso nem o verde de ligado (cores reservadas). Igual a CORES de scripts/make-cadeia-icons.py.
 const CORES_CADEIA: [(u32, &str); 8] = [
-    (0x8A9BB8, "ardósia"),
-    (0xA678F0, "violeta"),
-    (0x2EC4D6, "ciano"),
-    (0xE36BC8, "magenta"),
-    (0x5B7CFF, "azul"),
-    (0xC9B28A, "areia"),
-    (0xF2A7D4, "rosa"),
-    (0xE6ECF5, "gelo"),
+    (0xC62828, "vermelho"),
+    (0x1565C0, "azul"),
+    (0x2E7D32, "verde"),
+    (0xF9A825, "âmbar"),
+    (0xEF6C00, "laranja"),
+    (0xAD1457, "magenta"),
+    (0x00838F, "ciano"),
+    (0x6A1B9A, "roxo"),
 ];
 /// Teclas de cadeia no D6, no fundo da cor da cadeia (scripts/make-cadeia-icons.py, gera_cores): liga/desliga tecla 9
 /// (cadeia atual; aperte = próxima) e cadeias teclas 3/5 (anterior/seguinte, na cor da cadeia de destino).
@@ -1934,7 +1934,7 @@ impl Cadeia {
             if ncad > 1 {
                 let mut lt = Text::<24>::new();
                 let _ = write!(lt, "CADEIA {}", k + 1);
-                g.text(20, jy + 22, 1, lt.as_str(), 0xFFFFFF, TRANSPARENT);
+                g.text(20, jy + 22, 1, lt.as_str(), texto_sobre(self.cor_cadeia(k)), TRANSPARENT);
                 if k == kcur {
                     g.rect(xa - 13, ry - 1, xb - xa + 26, ph + 16, 0xFFD54A);
                 }
@@ -4285,10 +4285,12 @@ impl Cadeia {
             fim_y = y + bh;
             // fundo da cadeia na cor dela (mais forte na cadeia atual)
             // (faixa cheia e opaca: o fundo inteiro da linha é da cadeia, visível à distância; a atual leva contorno dourado)
-            let (ft, fb) = fundo_cadeia(self.cor_cadeia(k), k == kcur);
+            let ck = self.cor_cadeia(k);
+            let (ft, fb) = fundo_cadeia(ck, k == kcur);
+            let tx_faixa = texto_sobre(ck);
             s.painel(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), ft, fb, 255);
             if k == kcur && ncad > 1 {
-                s.contorno(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), 2.5 * kf, 0xFFD54A, 255);
+                s.contorno(p(12), y - p(5), w - p(24), bh + p(10), r + p(3), 3.0 * kf, if lum(ck) > 150 { 0x10131A } else { 0xFFD54A }, 255);
             }
             let mut slots: Vec<usize> = Vec::new();
             slots.push(if k == 0 { 1 } else { a + 1 });
@@ -4331,26 +4333,32 @@ impl Cadeia {
                         }
                     }
                 };
+                // cartão no TOM da cadeia (mais escuro que a faixa; o selecionado, menos escuro e com contorno
+                // branco grosso). Nada de cinza: o cartão é inequivocamente da cor da cadeia.
+                let cc = if sel { escurece(ck, 45) } else { escurece(ck, 105) };
+                let tx = texto_sobre(cc);
+                let cor = tx;
                 if sel {
                     s.sombra(x, y, bw, bh, r, p(18), p(6), 190);
-                    
-                    s.painel(x, y, bw, bh, r, 0x22345A, 0x172540, 255);
-                    s.contorno(x - 1, y - 1, bw + 2, bh + 2, r + 1, 2.0 * kf, ui::AC, 255);
+                    s.painel(x, y, bw, bh, r, cc, cc, 255);
+                    s.contorno(x - 1, y - 1, bw + 2, bh + 2, r + 1, 3.0 * kf, 0xFFFFFF, 255);
                     let cx = (x + bw / 2) as f32;
                     let ty = (y - p(5)) as f32;
-                    s.traco(cx - 6.0 * kf, ty - 5.0 * kf, cx, ty, 2.0 * kf, ui::AC, 255);
-                    s.traco(cx, ty, cx + 6.0 * kf, ty - 5.0 * kf, 2.0 * kf, ui::AC, 255);
+                    s.traco(cx - 6.0 * kf, ty - 5.0 * kf, cx, ty, 2.0 * kf, tx_faixa, 255);
+                    s.traco(cx, ty, cx + 6.0 * kf, ty - 5.0 * kf, 2.0 * kf, tx_faixa, 255);
                 } else {
-                    s.cartao(x, y, bw, bh, r, false);
+                    s.sombra(x, y, bw, bh, r, r + 6, 4, 120);
+                    s.painel(x, y, bw, bh, r, cc, cc, 255);
+                    s.contorno(x, y, bw, bh, r, 1.0, escurece(ck, 160), 255);
                 }
                 if eh_plug && !off {
                     // filete da cor da categoria no topo do cartão
                     s.painel(x + r, y + 1, bw - 2 * r, p(3), p(1), cor, cor, 200);
                 }
-                ui.texto(s.b, w, h, x + p(12), y + p(9), Est::Valor, &titulo, if off { ui::T3 } else if sel { ui::T1 } else { cor }, 1);
+                ui.texto(s.b, w, h, x + p(12), y + p(9), Est::Valor, &titulo, if off { mistura(cc, tx, 120) } else { cor }, 1);
                 let mut sm = Text::<24>::new();
                 if off {
-                    ui.texto(s.b, w, h, x + p(12), y + bh - p(22), Est::Rotulo, "DESLIGADO", ui::ERRO, 1);
+                    ui.texto(s.b, w, h, x + p(12), y + bh - p(22), Est::Rotulo, "DESLIGADO", tx, 1);
                 } else {
                     if eh_saida && k + 1 < ncad {
                         sm.push_str("soma");
@@ -4358,7 +4366,7 @@ impl Cadeia {
                         self.resumo(no, &mut sm);
                     }
                     let t = corta(ui, Est::Corpo, sm.as_str(), bw - p(if eh_plug { 60 } else { 20 }));
-                    ui.texto(s.b, w, h, x + p(12), y + bh - p(26), Est::Corpo, &t, if sel { ui::T1 } else { ui::T2 }, 0);
+                    ui.texto(s.b, w, h, x + p(12), y + bh - p(26), Est::Corpo, &t, tx, 0);
                 }
                 if eh_plug {
                     let (lx, ly) = ((x + bw - p(16)) as f32, (y + p(17)) as f32);
@@ -4373,9 +4381,9 @@ impl Cadeia {
                 if j + 1 < fim - ini {
                     let (ax, ay) = ((x + bw + p(5)) as f32, (y + bh / 2) as f32);
                     let bx = ax + (gap - p(10)) as f32;
-                    s.traco(ax, ay, bx, ay, 2.0 * kf, 0x0C1018, 255);
-                    s.traco(bx - 4.0 * kf, ay - 4.0 * kf, bx, ay, 2.0 * kf, 0x0C1018, 255);
-                    s.traco(bx - 4.0 * kf, ay + 4.0 * kf, bx, ay, 2.0 * kf, 0x0C1018, 255);
+                    s.traco(ax, ay, bx, ay, 2.0 * kf, tx_faixa, 255);
+                    s.traco(bx - 4.0 * kf, ay - 4.0 * kf, bx, ay, 2.0 * kf, tx_faixa, 255);
+                    s.traco(bx - 4.0 * kf, ay + 4.0 * kf, bx, ay, 2.0 * kf, tx_faixa, 255);
                 }
             }
             let cy = (y + bh / 2) as f32;
@@ -5657,11 +5665,19 @@ fn mistura(a: u32, b: u32, t: i32) -> u32 {
     let (r2, g2, b2) = canais(b);
     rgb(r1 + (r2 - r1) * t / 255, g1 + (g2 - g1) * t / 255, b1 + (b2 - b1) * t / 255)
 }
-/// Fundo cheio da faixa de uma cadeia: a cor da cadeia misturada ao escuro (mais viva na cadeia atual). Devolve (topo, base)
-/// do degradê. Os cartões dos pedais continuam escuros por cima, então o texto deles mantém o contraste.
-fn fundo_cadeia(c: u32, atual: bool) -> (u32, u32) {
-    let t = if atual { 175 } else { 140 };
-    (mistura(0x0C1018, c, t), mistura(0x0C1018, c, t - 30))
+/// Fundo da faixa de uma cadeia: a cor da cadeia CHEIA e opaca, sem mistura com o escuro (a atual se distingue pelo contorno).
+/// Devolve (topo, base) do degradê, iguais.
+fn fundo_cadeia(c: u32, _atual: bool) -> (u32, u32) {
+    (c, c)
+}
+/// Luminância aproximada (0..255) de uma cor.
+fn lum(c: u32) -> i32 {
+    let (r, g, b) = canais(c);
+    (r * 299 + g * 587 + b * 114) / 1000
+}
+/// Cor de texto legível sobre o fundo `c`: preto-azulado sobre fundo claro, branco sobre fundo escuro.
+fn texto_sobre(c: u32) -> u32 {
+    if lum(c) > 118 { 0x10131A } else { 0xFFFFFF }
 }
 fn clareia(c: u32, t: i32) -> u32 {
     mistura(c, 0xFFFFFF, t)

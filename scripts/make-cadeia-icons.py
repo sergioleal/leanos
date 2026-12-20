@@ -164,7 +164,13 @@ def linha(d, texto, y, tam, cor=None):
 
 
 # Cor de cada cadeia (igual a CORES_CADEIA de cadeia.rs): fundo das teclas de cadeia no D6.
-CORES = [0x8A9BB8, 0xA678F0, 0x2EC4D6, 0xE36BC8, 0x5B7CFF, 0xC9B28A, 0xF2A7D4, 0xE6ECF5]
+CORES = [0xC62828, 0x1565C0, 0x2E7D32, 0xF9A825, 0xEF6C00, 0xAD1457, 0x00838F, 0x6A1B9A]  # vermelho azul verde ambar laranja magenta ciano roxo
+
+
+def texto_sobre(rgb):
+    # preto-azulado sobre fundo claro, branco sobre fundo escuro (mesma regra de texto_sobre em cadeia.rs)
+    lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) // 1000
+    return ESC if lum > 118 else BRANCO
 
 
 def gera_cores():
@@ -176,18 +182,19 @@ def gera_cores():
                                   (f"cs{i}", "baixo", "Cadeia", "seguinte")):
             im = Image.new("RGB", (100, 100), cor)
             d = ImageDraw.Draw(im)
-            d.rectangle([2, 2, 97, 97], outline=ESC, width=3)
+            tc = texto_sobre(cor)
+            d.rectangle([2, 2, 97, 97], outline=tc, width=3)
             if nome.startswith("cor"):
                 # fundo na cor da cadeia que vai ficar ativa ao apertar (a próxima); seta para a direita
-                d.polygon([(34, 14), (34, 40), (68, 27)], fill=ESC)
+                d.polygon([(34, 14), (34, 40), (68, 27)], fill=tc)
             else:
                 # seta escura (na imagem já girada: para cima = anterior, para baixo = seguinte)
                 if sim == "cima":
-                    d.polygon([(50, 14), (34, 40), (66, 40)], fill=ESC)
+                    d.polygon([(50, 14), (34, 40), (66, 40)], fill=tc)
                 else:
-                    d.polygon([(50, 40), (34, 14), (66, 14)], fill=ESC)
-            linha(d, l1, 52, 18, ESC)
-            linha(d, l2, 73, 18, ESC)
+                    d.polygon([(50, 40), (34, 14), (66, 14)], fill=tc)
+            linha(d, l1, 52, 18, tc)
+            linha(d, l2, 73, 18, tc)
             im.rotate(180).save(OUT / f"{nome}.jpg", quality=92)
 
 
@@ -228,12 +235,13 @@ def gera_plugins():
             for lig in (True, False):
                 # desligado: a mesma cor da cadeia, bem mais escura (ainda reconhecivel) e riscada
                 c = fundo if lig else tuple(int(v * 0.42) for v in fundo)
-                txt = ESC if lig else BRANCO
+                txt = texto_sobre(fundo) if lig else BRANCO
+                borda = texto_sobre(fundo) if lig else (200, 204, 214)
                 im = Image.new("RGB", (100, 100), c)
                 d = ImageDraw.Draw(im)
-                d.rectangle([0, 0, 99, 99], outline=ESC if lig else (200, 204, 214), width=3)
+                d.rectangle([0, 0, 99, 99], outline=borda, width=3)
                 # plaquinha do monograma na cor do tipo de plugin
-                d.rectangle([10, 9, 64, 37], fill=cor if lig else (70, 74, 86), outline=ESC if lig else (200, 204, 214), width=2)
+                d.rectangle([10, 9, 64, 37], fill=cor if lig else (70, 74, 86), outline=borda, width=2)
                 mono = nome.upper() if len(nome) <= 4 else nome[:3].upper()
                 f = font(24 if len(mono) <= 2 else 18)
                 d.text((37 - d.textlength(mono, font=f) / 2, 11 if len(mono) <= 2 else 14), mono, font=f, fill=BRANCO)
@@ -246,7 +254,7 @@ def gera_plugins():
                     d.ellipse([73, 11, 89, 27], fill=(35, 38, 46))
                 linha(d, nome, 41, 15, txt)
                 # chave liga/desliga: botao a direita (ligado) ou a esquerda (desligado)
-                d.rounded_rectangle([20, 59, 80, 77], radius=9, fill=(30, 140, 75) if lig else (58, 63, 76), outline=ESC if lig else (200, 204, 214), width=2)
+                d.rounded_rectangle([20, 59, 80, 77], radius=9, fill=(30, 140, 75) if lig else (58, 63, 76), outline=borda, width=2)
                 if lig:
                     d.ellipse([62, 61, 78, 75], fill=BRANCO)
                 else:
