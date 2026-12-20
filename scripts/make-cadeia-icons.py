@@ -178,7 +178,7 @@ def gera_cores():
     # tecla 3 / 5 = cadeia anterior / seguinte, no fundo da cor da cadeia de destino. Texto escuro (contraste).
     for i, hx in enumerate(CORES):
         cor = ((hx >> 16) & 255, (hx >> 8) & 255, hx & 255)
-        for nome, sim, l1, l2 in ((f"cor{i}", "dir", "Cadeia", "próxima"), (f"ca{i}", "cima", "Cadeia", "anterior"),
+        for nome, sim, l1, l2 in ((f"cor{i}", "dir", "Cadeia", "próxima"), (f"cp{i}", "esq", "Cadeia", "anterior"), (f"ca{i}", "cima", "Cadeia", "anterior"),
                                   (f"cs{i}", "baixo", "Cadeia", "seguinte")):
             im = Image.new("RGB", (100, 100), cor)
             d = ImageDraw.Draw(im)
@@ -187,6 +187,9 @@ def gera_cores():
             if nome.startswith("cor"):
                 # fundo na cor da cadeia que vai ficar ativa ao apertar (a próxima); seta para a direita
                 d.polygon([(34, 14), (34, 40), (68, 27)], fill=tc)
+            elif nome.startswith("cp"):
+                # cadeia anterior: seta para a esquerda (na imagem já girada 180 graus: desenhada espelhada abaixo)
+                d.polygon([(68, 14), (68, 40), (34, 27)], fill=tc)
             else:
                 # seta escura (na imagem já girada: para cima = anterior, para baixo = seguinte)
                 if sim == "cima":

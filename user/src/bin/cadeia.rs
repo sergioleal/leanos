@@ -739,6 +739,11 @@ const ICONS_COR: [&[u8]; 8] = [
     ulib::icon!("cadeia/cor0"), ulib::icon!("cadeia/cor1"), ulib::icon!("cadeia/cor2"), ulib::icon!("cadeia/cor3"),
     ulib::icon!("cadeia/cor4"), ulib::icon!("cadeia/cor5"), ulib::icon!("cadeia/cor6"), ulib::icon!("cadeia/cor7"),
 ];
+/// Página liga/desliga, tecla 12 = "Cadeia anterior" (seta para a esquerda), no fundo da cor da cadeia de destino.
+const ICONS_CP: [&[u8]; 8] = [
+    ulib::icon!("cadeia/cp0"), ulib::icon!("cadeia/cp1"), ulib::icon!("cadeia/cp2"), ulib::icon!("cadeia/cp3"),
+    ulib::icon!("cadeia/cp4"), ulib::icon!("cadeia/cp5"), ulib::icon!("cadeia/cp6"), ulib::icon!("cadeia/cp7"),
+];
 const ICONS_CA: [&[u8]; 8] = [
     ulib::icon!("cadeia/ca0"), ulib::icon!("cadeia/ca1"), ulib::icon!("cadeia/ca2"), ulib::icon!("cadeia/ca3"),
     ulib::icon!("cadeia/ca4"), ulib::icon!("cadeia/ca5"), ulib::icon!("cadeia/ca6"), ulib::icon!("cadeia/ca7"),
@@ -1379,6 +1384,15 @@ impl Cadeia {
         if editar {
             v.push((13, t("Menu", "", Base::Nada, Sym::Nada, NEUTRO), app::ICON_MENU));
         }
+        // página liga/desliga (a 1ª que o usuário vê): tecla 12 = cadeia anterior, tecla 14 = cadeia próxima (circulares),
+        // cada uma na cor da cadeia de destino; só existem com 2 ou mais cadeias
+        if self.modo == Modo::Normal && self.pagina == 3 && self.tela_d6() == 0 && self.cadeias().len() > 1 {
+            let n = self.cadeias().len();
+            let k = self.cadeia_do_no(self.cur);
+            let (ka, kp) = ((k + n - 1) % n, (k + 1) % n);
+            v.push((11, t("Cadeia anterior", CORES_CADEIA[self.cor_idx(ka)].1, Base::Nada, Sym::Esq, self.cor_cadeia(ka)), ICONS_CP[self.cor_idx(ka)]));
+            v.push((13, t("Cadeia próxima", CORES_CADEIA[self.cor_idx(kp)].1, Base::Nada, Sym::Dir, self.cor_cadeia(kp)), ICONS_COR[self.cor_idx(kp)]));
+        }
         v.push(proxima);
         v
     }
@@ -1426,9 +1440,6 @@ impl Cadeia {
                             }
                         }
                     }
-                    let k = self.cadeia_do_no(self.cur);
-                    let kn = (k + 1) % self.cadeias().len().max(1); // aperte: vai para a próxima cadeia (circular), na cor dela
-                    l[8] = t("Cadeia próxima", CORES_CADEIA[self.cor_idx(kn)].1, Base::Nada, Sym::Dir, self.cor_cadeia(kn));
                     l[10] = PAG1[10];
                     l[11] = PAG1[11];
                     l[13] = PAG1[13];
@@ -2469,9 +2480,6 @@ impl Cadeia {
                         }
                     }
                 }
-                // fundo na cor da cadeia que fica ativa ao apertar (a próxima, circular)
-                let (kc, nc) = (self.cadeia_do_no(self.cur), self.cadeias().len());
-                self.icons3.push((8, ICONS_COR[self.cor_idx((kc + 1) % nc.max(1))]));
             }
             2 => {
                 // a "Cadeia seguinte" (q12) saiu da tecla 13 para a 5
@@ -3097,6 +3105,19 @@ impl Cadeia {
         self.row = self.row_inicial();
         self.revalida();
     }
+    /// Página liga/desliga: vai para a cadeia anterior (d = -1) ou próxima (d = 1), circular; o D6 passa a mostrar os pedais dela.
+    fn troca_cadeia(&mut self, d: i32) {
+        let n = self.cadeias().len();
+        if n > 1 {
+            let k = (self.cadeia_do_no(self.cur) + n).wrapping_add_signed(d as isize) % n;
+            self.cur = self.no_da_cadeia(k);
+            self.row = self.row_inicial();
+            self.grupo = 0;
+            let m = format!("Cadeia {} ({})", k + 1, CORES_CADEIA[self.cor_idx(k)].1);
+            self.avisa(&m);
+        }
+        self.envia_icones();
+    }
     fn vai_cadeia(&mut self, d: i32) {
         let c = self.cadeias();
         let k = self.cadeia_do_no(self.cur) as i32 + d;
@@ -3597,6 +3618,8 @@ impl Cadeia {
                         self.on_char(b'P');
                     }
                 }
+                11 if self.pagina == 3 => self.troca_cadeia(-1),
+                13 if self.pagina == 3 => self.troca_cadeia(1),
                 11 => self.troca_vista(0),
                 12 => {
                     if self.fecha_dialogos() {
@@ -3621,20 +3644,6 @@ impl Cadeia {
         }
         if self.modo == Modo::Normal && self.pagina == 3 {
             match pos {
-                8 => {
-                    // próxima cadeia (circular): o D6 passa a mostrar os pedais dela
-                    let n = self.cadeias().len();
-                    if n > 1 {
-                        let k = (self.cadeia_do_no(self.cur) + 1) % n;
-                        self.cur = self.no_da_cadeia(k);
-                        self.row = self.row_inicial();
-                        let m = format!("Cadeia {} ({})", k + 1, CORES_CADEIA[self.cor_idx(k)].1);
-                        self.avisa(&m);
-                    } else {
-                        self.avisa("Só há a cadeia 1 (crie uma paralela na página 3, tecla 8)");
-                    }
-                    self.envia_icones();
-                }
                 _ => {
                     if let Some(j) = SLOTS3.iter().position(|&x| x == pos) {
                         let n = self.grupo * N3 + j;
