@@ -944,6 +944,34 @@ fn resultado(o: &Opts, a: core::fmt::Arguments) {
     guarda_ultimo(o, "RESULTADO update: ", t.as_str());
 }
 
+/// Grava `data` em `path` sem o limite de 60 KiB do `ulib::fs::write` (a syscall recusa mais que isso): no /dados usa o Writer em
+/// pedacos de 32 KiB; fora dele (FAT de boot, ex.: /instalado.txt) grava num temporario do /dados e o kernel copia o arquivo inteiro.
+fn grava_grande(path: &str, data: &[u8]) -> bool {
+    if data.len() <= 60 * 1024 {
+        return ulib::fs::write(path, data);
+    }
+    let destino = if path.starts_with("/dados") { path } else { "/dados/update/grande.tmp" };
+    ulib::fs::mkdir("/dados/update");
+    ulib::fs::remove(destino);
+    let Some(mut w) = ulib::fs::Writer::begin(destino, data.len() as u64) else { return false };
+    for c in data.chunks(32 * 1024) {
+        if !w.write(c) {
+            w.abort();
+            return false;
+        }
+    }
+    if !w.finish() {
+        return false;
+    }
+    if destino == path {
+        return true;
+    }
+    ulib::fs::remove(path);
+    let ok = ulib::fs::copy(destino, path);
+    ulib::fs::remove(destino);
+    ok
+}
+
 fn guarda_ultimo(o: &Opts, prefixo: &str, texto: &str) {
     if o.stage == "-" {
         return;
@@ -1295,9 +1323,11 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     }
     ulib::fs::remove(path(format_args!("{}/manifest.txt", o.stage)).as_str());
     ulib::fs::remove(path(format_args!("{}/manifest.sig", o.stage)).as_str());
-    if !ulib::fs::write(path(format_args!("{}/manifest.txt", o.stage)).as_str(), text.as_bytes())
+    // O manifesto passou de 60 KiB (62.647 bytes no #0369) e `ulib::fs::write` aceita ate 60 KiB por chamada: grava em pedacos.
+    if !grava_grande(path(format_args!("{}/manifest.txt", o.stage)).as_str(), text.as_bytes())
         || !ulib::fs::write(path(format_args!("{}/manifest.sig", o.stage)).as_str(), sig.as_str().as_bytes())
     {
+        flog(format_args!("gravar manifesto no staging FALHOU ({} bytes; espaco/pasta?)", text.len()));
         return Err("nao consegui gravar o manifesto no staging");
     }
     let pronto = path(format_args!("pacote {}\n", m.pacote));
@@ -1812,7 +1842,7 @@ fn instalar_pacote(o: &Opts, m: &Manifest) -> Res<u32> {
     let mut sb = [0u8; 160];
     if let (Some(n), Some(k)) = (ulib::read_file(txt.as_str(), mani_buf()), ulib::read_file(sig.as_str(), &mut sb)) {
         ulib::fs::write("/instalado.sig", &sb[..k]);
-        ulib::fs::write("/instalado.txt", &mani_buf()[..n]);
+        grava_grande("/instalado.txt", &mani_buf()[..n]);
     }
     for e in m.entries() {
         let e = e?;
