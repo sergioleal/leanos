@@ -143,3 +143,21 @@ Teste que decide, sem pacote: (a) no dmesg_boot do boot de 22:15, ler a linha do
 **Limite a registrar (hipótese, a medir em W2):** a barra de CPU conta "fora da thread idle". Uma thread dentro de `net_wait` (WFE dentro da syscall) **continua contando como núcleo ocupado**, mesmo gastando pouca energia. Para a barra cair, a thread precisa **bloquear** (estado dormindo, núcleo no `wfi` do idle), que é o W3. Portanto W1 melhora latência/energia e tira a disputa de trava (`yield_now` bate na trava global do escalonador a cada volta), mas **não zera a barra**. Isso vale para o app inteiro: só o W3 faz o `update` não aparecer nos núcleos.
 
 **No app (sem kernel), enquanto isso:** receber em RAM e gravar depois (§3 opção 1), e dormir 1 tick só onde não há corpo em curso (DHCP, DNS, cabeçalho).
+
+## 10. Segunda medida: #0374 a ~500 KB/s (2026-12-27, relato do usuário)
+
+**Dado (1 amostra, sem log por arquivo):** download do #0374 (`update autoboot`, kernel novo, ~14 MB) "subiu para 500 KB/s", contra 57–141 KB/s no #0373 (foto) e 73–457 KB/s por arquivo no #0316. O app de rede é o mesmo (o #0374 leva `925d37a`, sem o log do `ae11a68`); mudou só o pacote e o momento.
+
+**Não há conclusão com uma amostra.** Hipóteses a separar (nenhuma sustentada ainda):
+
+| # | Hipótese | Sustenta | Refutaria |
+|---|---|---|---|
+| V1 | Variação do momento: hora, tráfego do Worker/CDN ou da rede do usuário | repetir o mesmo pacote em horas diferentes varia muito; no PC o mesmo servidor entrega ~6 MB/s | o mesmo pacote, no mesmo cartão, 3 vezes seguidas, com vazão estável |
+| V2 | Composição do pacote: o #0374 tem poucos arquivos pequenos e um arquivo grande; a média do #0373 foi puxada para baixo pelos 15–20 s fixos de cada arquivo pequeno | #0373: 18 arquivos; #0374: `leanos.img` grande (kernel novo); o custo fixo (H-a1) pesa pouco quando há poucos arquivos | KB/s **do arquivo grande** igual nos dois pacotes (se o `leanos.img` do #0373 também correu a ~500 KB/s, a queda era dos pequenos) |
+| V3 | Ordem: o grande vem primeiro (início rápido) e a média cai depois | no #0373 a média caiu de 141 para 57 KB/s ao longo do tempo | KB/s por arquivo na ordem do download, no log |
+| V4 | Carga de CPU/gravação diferente (menos arquivos = menos gravações pequenas no exFAT) | só o log de CPU/perfil mostra | `perfil` e `cpu` por arquivo |
+| V5 | O pacote tinha quase tudo em cache local (menos a baixar) e a conta de KB/s mudou | relato fala em KB/s da tela do app | `faltam N arquivos`, bytes a baixar e KB/s por arquivo do diário |
+
+**Isto não derruba nem confirma o W1** (§9): 500 KB/s ainda é ~8× abaixo dos ~6 MB/s do PC e a causa da lentidão (parada por retransmissão, anel de 16 quadros, gravação no laço) continua aberta. Mas **sustenta a cautela**: antes de decidir o W1 (kernel), medir.
+
+**Pedido de amostras (sem mudar o app, só coleta):** num pacote com o `ae11a68` (log por arquivo: conexão, 1º byte, corpo, KB/s, perfil, `cpu`, `ps`): 3 downloads do mesmo pacote em horas diferentes (manhã, tarde, noite), com os dois casos: pacote com kernel novo (arquivo grande) e pacote só de arquivos pequenos. Registrar por download: hora, nº de arquivos, bytes, KB/s do maior arquivo, mediana dos pequenos, tempo de conexão, % dos 4 núcleos. A decisão do W1 só depois de ver V1–V3 separadas.
