@@ -237,3 +237,30 @@ Pedido do usuário: "os testes deveriam fazer registros remotos que você pudess
 **5) Como a gestora lê.** `scripts\cf-log.ps1 -Pacote N` já lista `rodada/nome bytes`; acrescentar o parâmetro `-Status` (GET de `r/<pacote>/<rodada>/status.txt`, mostra a linha e a idade) e `-Seguir` (repete a cada 60 s). Sem chave de escrita; só leitura, como hoje.
 
 **Decisão a aprovar:** (a) escopo do primeiro corte: só `status.txt` + `tbat` nos fins de passo; (b) M1 e planos de latência só enviam no fim de **célula** ou **passo marcado**, nunca dentro; (c) desligado por padrão no cartão de **latência** (`bat=off`), ligado no cartão de cadeia/colheita (a distinção "dois cartões" da memória do projeto). Não altero o #0375.
+
+### 13.1 Ajuste (complemento do usuário): registros progressivos e incrementais
+
+O batimento (`status.txt`, um instantâneo) continua, mas o principal passa a ser um **diário incremental**: o que o teste produz vai chegando **aos pedaços, só o novo**, e eu leio o resultado parcial antes do fim. Só plano; nada implementado; o #0375 não é tocado.
+
+**Diário local.** O shell acrescenta, no **fecho de cada passo/célula** (ponto seguro, `passo_fecha` em `sh.rs`), uma linha de resumo em `/dados/testes/diario.log`: `hhmmss passo i/N <desc> OK|FALHA | chave=valor ...` (as medidas-chave que o passo já imprime: P50/P99, KB/s, N etc.; o que o plano marcar com `tbat chave=valor`). O resumo de cada célula **vai para o arquivo na hora**, mas a rede não é usada nesse momento. Só texto, linha a linha, sem reescrever o que já foi gravado.
+
+**Envio incremental (fatias).** Um cursor local `/dados/testes/diario.cur` guarda `enviado=<bytes já aceitos pelo Worker>` e `seq`. Em ponto seguro (e no máximo 1 vez a cada 30 s, ≤ 150 por pacote), o app lê do diário **só o que passou do cursor** e envia uma fatia `pNNNN.txt` (mesmo regex do Worker; sem mudar o Worker):
+```
+#p 0007 off=1840 len=212 ant=9c41a2d0e7b35f10 sha=5b0e...(16)
+<os 212 bytes novos>
+```
+`ant` = sha16 da fatia anterior, `sha` = sha16 desta; `off/len` = faixa do diário. **Só depois do HTTP 200** o cursor avança (grava `enviado` e `seq`). Isso dá:
+- **Detecção de lacuna:** `seq` contíguo + `off` de cada fatia = `off + len` da anterior + a cadeia `ant`/`sha`. Falta `p0007`, ou `off` não fecha, ou `ant` não bate = lacuna, apontada pelo número.
+- **Reenvio idempotente:** se o PUT falhar, o cursor não avança; o próximo envio **reaproveita o mesmo `seq` e o mesmo `off`**, com o conteúdo possivelmente maior (inclui o que chegou desde então). O mesmo nome regravado substitui a fatia, e `sha`/`len` descrevem o conteúdo atual. Um PUT repetido com o mesmo corpo dá o mesmo resultado.
+- **Tamanho mínimo:** a fatia é só o novo (tipicamente 100–600 B); teto de 8 KiB por fatia (o resto fica para a próxima).
+
+**Fim do plano.** O `testes.sh`, ao terminar, grava a fatia final e `fim.txt`: `total=<bytes do diário> sha=<sha16 do diário inteiro> fatias=<n> resultado=<RESULTADO plano ...>`. Depois disso o `update coletar` de hoje continua enviando os arquivos completos (resultado.txt etc.); o diário parcial e o arquivo final se conferem.
+
+**Como o `cf-log` remonta o parcial** (extensão do `scripts\cf-log.ps1`, só leitura): `-Pacote N -Parcial` lista as `pNNNN.txt`, ordena pelo número, confere `seq` contíguo, `off+len` e a cadeia `ant`/`sha` e escreve `out\testes\cf\<N>\r<rodada>\diario.log` (o que chegou, na ordem). Saídas:
+- `PLANO INCOMPLETO` (padrão) enquanto **não existir `fim.txt`** ou a soma das fatias não igualar `total` com o `sha` do diário inteiro;
+- `LACUNA: falta p0007` (ou `off` inconsistente) quando a sequência quebra, com a última linha **válida** mostrada mesmo assim (o parcial até a lacuna continua útil);
+- `SEM SINAL ha N min` (idade do `status.txt`/última fatia) para parada ou queda;
+- `COMPLETO` só com `fim.txt` + faixa fechada + sha igual; aí marca o diário como definitivo e o compara com o `resultado.txt` do `coletar`.
+`-Seguir` repete a cada 60 s e mostra **só as linhas novas** do diário (a partir do último `off` lido).
+
+**Mantido.** Envio só em pontos seguros (fim de passo/célula), nunca no meio de uma medida; sem gravar disco **no envio** (a gravação local do diário é no fecho do passo, já fora da medida); prazo de 5 s e **uma tentativa** (falha = pula; o cursor guarda o que falta); desligável (`tbat off`, `bat=off`, ou sem `/retorno.key`); cota: ≤ 150 PUTs por pacote (fatias + `status.txt`), acima disso só falhas e a última fatia; sem kernel, sem mudança no Worker (nomes `pNNNN.txt`, `fim.txt`, `status.txt` já passam no regex), mais o aumento do total do pacote: 150 fatias × ≤ 8 KiB < 3 MiB. Perguntas ao usuário: o diário parcial é suficiente ou o `resultado.txt` inteiro também deve ir por fatias (arquivos > 64 KiB)?
