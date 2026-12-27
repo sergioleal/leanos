@@ -67,7 +67,10 @@ const NSR_IDLE: u32 = 1 << 2; // gerenciamento (MDIO) ocioso
 const DMACFG_TXPBMS: u32 = 1 << 10;
 const DMACFG_ADDR64: u32 = 1 << 30;
 
-const RX_BUFS: usize = 16;
+/// Anel de RX: 16 buffers transbordava no #0376 (RSR 0x7 = overrun; docs/UPDATE_VAZAO.md 15, H1). 64 se o pool de DMA (2 MiB, compartilhado
+/// com o USB) tiver >= 160 KiB livres na abertura, senao os 16 de antes (nunca esgota o pool).
+const RX_BUFS_MIN: usize = 16;
+const RX_BUFS_MAX: usize = 64;
 const TX_BUFS: usize = 8;
 const BUF: usize = 2048;
 const DESC: usize = 16; // descritor de 64 bits
@@ -98,6 +101,7 @@ pub struct Rp1Gem {
     tx_ring: usize,
     tx_bufs: usize,
     rx_idx: usize,
+    rx_n: usize,
     tx_idx: usize,
     since_us: u64,
     last_poll_us: u64,
@@ -126,6 +130,7 @@ pub fn probe() -> Option<Rp1Gem> {
         tx_ring: 0,
         tx_bufs: 0,
         rx_idx: 0,
+        rx_n: RX_BUFS_MIN,
         tx_idx: 0,
         since_us: 0,
         last_poll_us: 0,
@@ -269,14 +274,17 @@ impl Rp1Gem {
         w(DMACFG, (24 << 16) | (3 << 8) | DMACFG_TXPBMS | DMACFG_ADDR64 | 16);
 
         // Filas de descritores e buffers (memória sem cache do pool de DMA).
-        self.rx_ring = dma::alloc(RX_BUFS * DESC, 64);
+        let (usado, total, _) = dma::stats();
+        self.rx_n = if total.saturating_sub(usado) >= 160 * 1024 { RX_BUFS_MAX } else { RX_BUFS_MIN };
+        let rx_n = self.rx_n;
+        self.rx_ring = dma::alloc(rx_n * DESC, 64);
         self.tx_ring = dma::alloc(TX_BUFS * DESC, 64);
-        self.rx_bufs = dma::alloc(RX_BUFS * BUF, 4096);
+        self.rx_bufs = dma::alloc(rx_n * BUF, 4096);
         self.tx_bufs = dma::alloc(TX_BUFS * BUF, 4096);
-        for i in 0..RX_BUFS {
+        for i in 0..rx_n {
             let b = bus(self.rx_bufs + i * BUF);
             let d = self.rx_ring + i * DESC;
-            wr(d, (b as u32 & !3) | if i == RX_BUFS - 1 { 2 } else { 0 }); // bit 1 = WRAP; bit 0 = USED (0: da GEM)
+            wr(d, (b as u32 & !3) | if i == rx_n - 1 { 2 } else { 0 }); // bit 1 = WRAP; bit 0 = USED (0: da GEM)
             wr(d + 4, 0);
             wr(d + 8, (b >> 32) as u32);
             wr(d + 12, 0);
@@ -398,10 +406,11 @@ impl Nic for Rp1Gem {
         }
         if self.state == State::Up || self.state == State::Linking {
             s.push_str(&format!(
-                "eth.trafego=rx {} tx {} (fila cheia {}) TSR {:#x} RSR {:#x} NSR {:#x}\n",
+                "eth.trafego=rx {} tx {} (fila cheia {}) anel RX {} TSR {:#x} RSR {:#x} NSR {:#x}\n",
                 self.rx_frames,
                 self.tx_frames,
                 self.tx_full,
+                self.rx_n,
                 r(TSR),
                 r(RSR),
                 r(NSR)
@@ -433,7 +442,7 @@ impl Nic for Rp1Gem {
         dsb();
         wr(d, w0 & !1);
         dsb();
-        self.rx_idx = (self.rx_idx + 1) % RX_BUFS;
+        self.rx_idx = (self.rx_idx + 1) % self.rx_n;
         if ok && n > 0 {
             self.rx_frames += 1;
             Some(n)
