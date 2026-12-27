@@ -1035,13 +1035,15 @@ fn sys_nic(f: &TrapFrame) -> u64 {
             None => ERR,
         },
         3 => {
+            // buffer estatico (docs/UPDATE_VAZAO.md, 12): antes era `vec![0u8; len]` a CADA chamada, mesmo sem quadro (heap + zeragem + libera
+            // por volta do laco de rede do app). A ordem de travas e sempre RX_TMP -> NIC; o copy_out e so um memcpy de <= 1536 B ja validado.
+            static RX_TMP: crate::sync::SpinLock<[u8; 2048]> = crate::sync::SpinLock::new([0; 2048]);
             let len = (x[2] as usize).min(2048);
-            let mut buf = alloc::vec![0u8; len];
-            match net::recv(pid, &mut buf) {
+            RX_TMP.lock(|buf| match net::recv(pid, &mut buf[..len]) {
                 Some(Some(n)) => copy_out(f, &buf[..n], x[1] as usize, len),
                 Some(None) => 0,
                 None => ERR,
-            }
+            })
         }
         4 => {
             let (p, l) = (x[1] as usize, (x[2] as usize).min(2048));
