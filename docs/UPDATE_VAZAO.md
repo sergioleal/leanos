@@ -98,3 +98,28 @@ Não se prova no QEMU (a conta de CPU do QEMU/TCG não representa o Pi); a medid
 1. Medir 6.1 (item 1 acima, sem código, ou o pacote com o log novo).
 2. Se C2/C3: corrigir o girador/afinidade (decisão do dono do código; **toca o kernel: só com aprovação do usuário**).
 3. Em seguida as opções 1 e 2 do §3 (receber em RAM e gravar depois; janela ≤ anel) e, se H1 for provada, a 7.
+
+## 7. Adendo 2026-12-27 (tarde): espera ativa do app e o que `sleep` custaria
+
+Pedido: trocar `net.poll()` + `yield_now()` por espera que não consome CPU e tirar hash/gravação do laço de recepção.
+- **`sleep` não serve para o laço de recepção.** O `sleep` do kernel dorme em ticks de 10 ms (100 Hz, mínimo 1 tick). A placa tem anel de 16 quadros × 2 KiB (≈ 0,25 ms de linha cheia a 1 Gb/s): dormir 10 ms perde quadros e a vazão cai. Uma espera curta só serve **entre** pedidos (depois do fim de um arquivo), não durante o corpo.
+- **O `yield_now` de uma thread só não "consome outros núcleos"**: ele ocupa o núcleo dela (100 % de 1 núcleo). O que sobra dos 334 % da foto continua sem dono (§6.1) e só a medida diz. Não mexer no laço antes dela.
+- **Espera sem CPU de verdade = interrupção da placa + syscall bloqueante** (`net_wait(timeout)`): **toca o kernel/driver; só com aprovação do usuário**. Só no app (sem kernel) o que cabe é (i) receber em RAM e gravar depois (tira hash/gravação do laço, §3 opção 1) e (ii) dormir 1 tick só nas esperas sem corpo em andamento (DHCP, DNS, aguardar cabeçalho). Ganho de (ii): reduz CPU, não vazão.
+- Medir uma variável por vez (KB/s e % por núcleo, via o log novo): linha de base → (i) → (ii).
+
+## 8. Bug "entrou no teste do #0371 em vez do #0373" (2026-12-27)
+
+**Leitura do código (hipótese principal, sustentada pelo código, falta a confirmação nos logs do Pi):** o boot de 22:15 já era o **kernel do #0373 em tryboot**, mas os arquivos ainda eram os do #0371.
+1. O A/B grava só o **kernel** no slot B e reinicia em tryboot (`instalar_i`). Os demais arquivos (`bin/`, `testes.sh`, `init.sh`, **`/pacote.txt`**) só são trocados **depois** da confirmação, pelo `finalizar` do `update ab-boot`, que o kernel roda **em segundo plano** (`src/main.rs:158-164`, "atualizacao pendente: update ab-boot em segundo plano"). Com os 18 arquivos / 10 MB lentos de gravar, isso leva minutos.
+2. O `/init.sh` do boot lê o `/pacote.txt` (`init.sh:54-56`), **sem esperar o `/pendente.txt` sumir**. Lê o do #0371, acha "plano do 371 ainda não rodou" e roda o plano do #0371, no kernel do #0373, enquanto o `finalizar` troca os arquivos por baixo. É a H2 da gestora (a H3 é a mesma corrida vista de outro lado).
+3. Os marcadores que a gestora citou **não** indicam falha: `rede_etapa 280780 ms etapa: instalacao` é o último marcador do app antes do `reboot_tryboot` (a instalação do #0373 no boot do #0371); como o app reiniciava sem escrever `fim`, o boot seguinte dizia "BOOT ANTERIOR NAO TERMINOU". **Era alarme falso do meu diagnóstico** (corrigido neste commit: `rastro_fim(true)` antes do reinício).
+
+| # | Hipótese | Sustenta | Refutaria (log que já existe no retorno) |
+|---|---|---|---|
+| B1 (principal) | Kernel #0373 em tryboot + arquivos #0371 (corrida init.sh × finalizar) | dmesg_boot com `Tryboot : sim` e `leanos_slot=b` (ou commit do kernel `d0b381c`); autorun.log às 22:15:34 antes do `resultado ... INSTALADO` do #0373 | dmesg_boot com `Tryboot : nao`/slot a e commit `3d464e6`: então foi H1 |
+| B2 (H1) | O kernel novo não confirmou, volta automática ao #0371 | `update_falha.log`/resultado com `VOLTOU: o kernel do pacote #0373 ... nao confirmou`; `pendente.txt` apagado | a linha acima ausente e `Tryboot: sim` |
+| B3 (H4) | #0373 baixado mas `pacote.txt`/slot não trocou | `pacote.txt` ainda 0371 **depois** de um boot normal seguinte, sem `pendente.txt` | `pacote.txt` = 0373 no boot seguinte |
+
+Teste que decide, sem pacote: (a) no dmesg_boot do boot de 22:15, ler a linha do banner (commit/versão do kernel), `Tryboot` e `Bootargs`; (b) ver o `/instalado.txt`/`pacote.txt` e o resultado do update **no boot seguinte** (se for 0373 e sem `VOLTOU`, é B1).
+
+**Correção proposta (só `init.sh`/app, sem tocar A/B nem assinatura):** enquanto existir `/pendente.txt` o autorun **não lê o `/pacote.txt` nem roda o plano**; espera (até ~600 s, com 1 linha de progresso) o `ab-boot` terminar e, ao sumir o pendente, **reinicia normal** (`reboot`), de modo que o plano rode já com kernel e arquivos do mesmo pacote. Custo: um reinício a mais (~30 s). Alternativa sem reinício: depois de esperar, reexecutar o `init.sh` novo (mais frágil: o script é trocado enquanto roda). Recomendo a primeira.

@@ -2118,6 +2118,7 @@ fn instalar_i(o: &Opts) -> Res<()> {
     eco!("OK kernel do pacote #{:04} gravado e conferido no slot {} ({} bytes); reiniciando em 5 s com tryboot", m.pacote, alvo.letra(), k.size);
     resultado(o, format_args!("pacote #{:04}: kernel novo no slot {}; reiniciando em tryboot (se nao confirmar, volta sozinho ao anterior)", m.pacote, alvo.letra()));
     ulib::sleep(5000);
+    rastro_fim(true); // o reinicio em tryboot e o fim normal desta etapa: sem isto o boot seguinte acusava "BOOT ANTERIOR NAO TERMINOU"
     ulib::reboot_tryboot();
 }
 
