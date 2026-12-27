@@ -161,3 +161,12 @@ Teste que decide, sem pacote: (a) no dmesg_boot do boot de 22:15, ler a linha do
 **Isto não derruba nem confirma o W1** (§9): 500 KB/s ainda é ~8× abaixo dos ~6 MB/s do PC e a causa da lentidão (parada por retransmissão, anel de 16 quadros, gravação no laço) continua aberta. Mas **sustenta a cautela**: antes de decidir o W1 (kernel), medir.
 
 **Pedido de amostras (sem mudar o app, só coleta):** num pacote com o `ae11a68` (log por arquivo: conexão, 1º byte, corpo, KB/s, perfil, `cpu`, `ps`): 3 downloads do mesmo pacote em horas diferentes (manhã, tarde, noite), com os dois casos: pacote com kernel novo (arquivo grande) e pacote só de arquivos pequenos. Registrar por download: hora, nº de arquivos, bytes, KB/s do maior arquivo, mediana dos pequenos, tempo de conexão, % dos 4 núcleos. A decisão do W1 só depois de ver V1–V3 separadas.
+
+## 11. Correção de premissa: topologia da rede (2026-12-27)
+
+Segundo o usuário (via gestora), o **PC e o Pi estão ligados por Ethernet no mesmo switch**; o roteador Wi-Fi é só a saída para a internet (o PC não está no Wi-Fi). Um comunicado anterior dizia "mesmo wifi do Pi": **está superado**.
+
+Efeito na análise:
+- A linha de base do PC (`leanos.img` 8.117 KB em 1,4 s ≈ 5.970 KB/s; blobs pequenos 21–54 ms; as minhas medidas do §1: 6–7 MB/s, TTFB 0,06–0,13 s) vem de uma máquina **cabeada, no mesmo switch e no mesmo caminho até o Worker** que o Pi. A comparação PC × Pi passa a valer com mais força: o caminho (switch, roteador, internet, Cloudflare) entrega ~60× mais rápido do que o Pi recebe (57–141 KB/s no #0373; ~500 KB/s no #0374).
+- Isso **reforça** que o gargalo está no receptor (pilha smoltcp, anel/driver da GEM, laço do app, gravação no SD), não no canal. As hipóteses H1–H5 (§2), C1–C5 (§6.1) e a-b (§6.2) continuam as mesmas; V1 (variação de rede do usuário) perde peso, mas não some: o Pi pode estar atrás de um trecho diferente (porta do switch, negociação).
+- Observação que a medida já cobre: o link do Pi negocia 1000 Mb/s full (`rede_diag`, DHCP em <1 s no #0316; no #0373 o DHCP levou 10,9 s, o que merece nota à parte). Não há dado de perda de pacotes no cabo; o `RSR`/contagem de quadros do §2 (H1) é o que distingue perda no anel do Pi de perda na rede.
