@@ -170,3 +170,41 @@ Efeito na análise:
 - A linha de base do PC (`leanos.img` 8.117 KB em 1,4 s ≈ 5.970 KB/s; blobs pequenos 21–54 ms; as minhas medidas do §1: 6–7 MB/s, TTFB 0,06–0,13 s) vem de uma máquina **cabeada, no mesmo switch e no mesmo caminho até o Worker** que o Pi. A comparação PC × Pi passa a valer com mais força: o caminho (switch, roteador, internet, Cloudflare) entrega ~60× mais rápido do que o Pi recebe (57–141 KB/s no #0373; ~500 KB/s no #0374).
 - Isso **reforça** que o gargalo está no receptor (pilha smoltcp, anel/driver da GEM, laço do app, gravação no SD), não no canal. As hipóteses H1–H5 (§2), C1–C5 (§6.1) e a-b (§6.2) continuam as mesmas; V1 (variação de rede do usuário) perde peso, mas não some: o Pi pode estar atrás de um trecho diferente (porta do switch, negociação).
 - Observação que a medida já cobre: o link do Pi negocia 1000 Mb/s full (`rede_diag`, DHCP em <1 s no #0316; no #0373 o DHCP levou 10,9 s, o que merece nota à parte). Não há dado de perda de pacotes no cabo; o `RSR`/contagem de quadros do §2 (H1) é o que distingue perda no anel do Pi de perda na rede.
+
+## 12. Proposta independente: `net_wait` (para aprovação; NÃO implementado)
+
+**Resumo para o usuário (5 linhas):** hoje o app `update` espera a rede girando (`poll` + `yield_now`), 100 % de um núcleo, e cada volta ainda aloca 2 KiB no kernel. Proponho **uma** syscall nova, `net_wait(prazo)`, que dorme em WFE até chegar um quadro (ou o prazo vencer) e trocar o `yield_now` por ela nos laços de espera de rede. É uma mudança **isolada**: não mexe no escalonador, nos timers, nem no K1/regime único, e não mistura WFE de outro assunto. Só vale se a medida (linha de base com o `ae11a68`) mostrar que a espera custa vazão ou CPU; senão, não se faz.
+
+**1) Justificativa.** Diretriz do usuário: WFE/SEV substitui espera ativa sempre que possível. Hoje o app e o kernel de rede giram: custo de CPU, disputa pela trava global do escalonador (`yield_now`) e uma alocação de heap por volta. Falta medir quanto disso limita os KB/s (hipóteses H1–H3 do §2).
+
+**2) Código atual.**
+
+| Onde | O quê |
+|---|---|
+| `user/src/bin/update.rs:325-337` (`wait`), `:473`, `:538`, `:2157`, `:2198` | laços `net.poll()` → confere → `ulib::yield_now()` (DHCP/DNS/conexão, aguardar cabeçalho, receber corpo, enviar pedido, PUT do retorno) |
+| `user/lib/net.rs:163-168` (`Phy::receive`) | cada `poll` chama `sys_recv` (zera um `[u8;1536]` antes) |
+| `src/syscall.rs:1037-1046` (`NIC` op 3) | **aloca `vec![0u8; 2048]` a cada chamada**, mesmo sem quadro, e toma `NIC.lock` |
+| `src/net/mod.rs:87-92` (`recv`) | `NIC.lock` → `nic.recv` |
+| `src/net/rp1_gem.rs:413-443` (`recv`) | lê o descritor `rx_idx`; bit 0 do `w0` = "da CPU"; copia e devolve o descritor; **anel de 16 buffers de 2 KiB** (`:70-72`); sem IRQ da GEM, sem `sev` |
+
+**3) Alteração proposta.**
+- **Syscall:** `NIC` op 7 `net_wait(prazo_us)` (mesma família da op 3). No kernel: `NIC.lock` só para achar o descritor, **solta a trava**, e laço `confere w0&1 do descritor rx_idx → wfe → reconfere`, prazo em ticks do contador (`timer::counter`), evento periódico do timer (~4,7 µs) como rede de segurança, mesmo protocolo de `usb_audio.rs esp_espera` (o evento nunca substitui a conferência; nunca dorme sem prazo). Devolve 1 se há quadro, 0 se venceu o prazo.
+- **Driver:** função de leitura sem efeito colateral `rx_pronto()` em `rp1_gem.rs` (só lê `w0&1` do descritor corrente). **Não** liga IRQ, não muda o anel, não muda `recv`/`send`.
+- **App:** nos laços acima, `yield_now()` → `net_wait(100)` (prazo curto de 100 µs, para o `poll` do smoltcp seguir rodando seus relógios). `Net::poll` continua igual.
+- **Fora do escopo desta alteração:** corrigir a alocação por volta (`vec!` do `:1039`); é um ajuste separado de uma linha (buffer estático), a medir à parte (uma variável por vez).
+
+**4) Problema operacional que resolve (a medir; sem número ainda).** A medir com o log `ae11a68`: KB/s por arquivo, `% dos núcleos 0/1/2/3` por segundo, `ps` (quem gasta CPU). Custo para outros testes: enquanto o `update` roda (4 min no #0373) ele ocupa um núcleo a 100 % e a barra mostra 78–100 % em 4 núcleos (origem dos 3 outros ainda desconhecida, §6.1), o que **suja qualquer teste de latência/áudio rodado junto** e compete pela trava do escalonador. Dados atuais: #0373 57–141 KB/s, #0374 ~500 KB/s, PC cabeado ~6 MB/s no mesmo caminho.
+
+**5) Impacto esperado (hipótese).** Menos disputa de trava e de heap por volta; vazão igual ou melhor se o anel estava transbordando por causa do tempo gasto fora do `poll` (H1/H2). **A barra de CPU não deve cair a zero**: a thread continua "ocupada" dentro da syscall (só o bloqueio real, W3, faz o núcleo ir ao `wfi`).
+
+**6) Riscos.**
+
+| Risco | Mitigação |
+|---|---|
+| Kernel/driver: mexe só no `net` e na tabela de syscalls (op nova); leitura do descritor sem efeito | função só-leitura; sem IRQ novo |
+| Perder o acordar (quadro chega entre conferir e `wfe`) | o evento do timer (~4,7 µs) e o prazo de 100 µs; o contador é a verdade |
+| Escalonador: a thread fica em syscall longa (até 100 µs) com IRQ do tick ativa; não cede o núcleo | prazo curto; nenhuma mudança de escalonador; o tick a preempta como a qualquer syscall |
+| `wfe` no EL1 já provado no áudio (núcleo 2); aqui é o núcleo do app, que também roda o tick | usa o mesmo código-base testado (`esp_espera`) |
+| Regressão de vazão se `wfe` atrasar o `poll` | critério abaixo; reverte trocando de volta `net_wait` → `yield_now` |
+
+**7) Critérios de validação (uma variável por vez, mesmo pacote, mesmo cartão, mesma hora).** Linha de base: 3 downloads do mesmo pacote com `yield_now`. Depois: 3 com `net_wait`. Comparar: KB/s do arquivo grande e mediana dos pequenos, `% dos 4 núcleos`, tempo total. Aceite: KB/s não cai (≥ linha de base − variação observada), CPU dos núcleos de fora não sobe e o `ps` não mostra thread nova girando. Reprova: queda de vazão, ou travada em `net_wait` (prazo estourando sempre). Testes obrigatórios antes de gravar: build, `qemu-rede-graciosa-test`, `qemu-range-test`, `qemu-manifesto-grande-test` (o QEMU não mede vazão real; a medida é no Pi).
