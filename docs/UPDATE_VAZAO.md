@@ -264,3 +264,7 @@ O batimento (`status.txt`, um instantâneo) continua, mas o principal passa a se
 `-Seguir` repete a cada 60 s e mostra **só as linhas novas** do diário (a partir do último `off` lido).
 
 **Mantido.** Envio só em pontos seguros (fim de passo/célula), nunca no meio de uma medida; sem gravar disco **no envio** (a gravação local do diário é no fecho do passo, já fora da medida); prazo de 5 s e **uma tentativa** (falha = pula; o cursor guarda o que falta); desligável (`tbat off`, `bat=off`, ou sem `/retorno.key`); cota: ≤ 150 PUTs por pacote (fatias + `status.txt`), acima disso só falhas e a última fatia; sem kernel, sem mudança no Worker (nomes `pNNNN.txt`, `fim.txt`, `status.txt` já passam no regex), mais o aumento do total do pacote: 150 fatias × ≤ 8 KiB < 3 MiB. Perguntas ao usuário: o diário parcial é suficiente ou o `resultado.txt` inteiro também deve ir por fatias (arquivos > 64 KiB)?
+
+### 13.2 Decisao do usuario (2026-12-27)
+
+So o diario por fatias acompanha o teste; `resultado.txt` e demais arquivos completos seguem chegando so ao fim, pelo `update coletar`, como hoje (sem fatiar arquivos > 64 KiB). Implementacao aguarda aprovacao explicita do usuario.
