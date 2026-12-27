@@ -337,6 +337,16 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
     }
 }
 
+/// Poe no `update_falha.log` os contadores da placa (linha `eth.trafego`: quadros rx/tx, fila de TX cheia, TSR/RSR/NSR; RSR 0x4 = overrun do
+/// anel de RX, 0x1 = sem buffer) no momento da falha, para separar perda no Pi de perda na rede.
+fn flog_trafego(net: &mut Net) {
+    let mut ib = [0u8; 1400];
+    let txt = net.info(&mut ib);
+    for l in txt.lines().filter(|l| l.starts_with("eth.trafego")) {
+        flog(format_args!("placa na falha: {l}"));
+    }
+}
+
 fn connect(net: &mut Net, url: &str) -> Res<Server> {
     let (host, port, prefix) = parse_url(url)?;
     let t_rede = uptime_ms();
@@ -366,20 +376,53 @@ fn connect(net: &mut Net, url: &str) -> Res<Server> {
         Some(ip) => ip,
         None => {
             passo("DNS");
-            let q = net.dns_start(host.as_str()).ok_or("nao foi possivel iniciar o DNS")?;
-            let mut res = Dns::Pending;
-            wait(net, 8000, |n| {
-                res = n.dns_result(q);
-                res != Dns::Pending
-            });
-            match res {
-                Dns::Ip(ip) => {
-                    flog(format_args!("DNS: resolvido {}.{}.{}.{} em {} ms", ip[0], ip[1], ip[2], ip[3], uptime_ms() - t_rede));
+            // ate 3 consultas de 8 s (o roteador do usuario deu `DNS FALHOU` logo depois de um DHCP de 11 s, #0377); se as 3 falharem, usa o
+            // ultimo IP que resolveu (/dados/update/dns-cache.txt: `host a.b.c.d`), que o mesmo servidor tinha na ultima vez que funcionou.
+            let mut achou: Option<[u8; 4]> = None;
+            for tent in 1..=3 {
+                let Some(q) = net.dns_start(host.as_str()) else {
+                    flog(format_args!("DNS: nao iniciou a consulta (tentativa {tent})"));
+                    continue;
+                };
+                let mut res = Dns::Pending;
+                wait(net, 8000, |n| {
+                    res = n.dns_result(q);
+                    res != Dns::Pending
+                });
+                match res {
+                    Dns::Ip(ip) => {
+                        flog(format_args!("DNS: resolvido {}.{}.{}.{} em {} ms (tentativa {tent})", ip[0], ip[1], ip[2], ip[3], uptime_ms() - t_rede));
+                        achou = Some(ip);
+                        break;
+                    }
+                    _ => {
+                        flog(format_args!("DNS: tentativa {tent} de 3 NAO resolveu ({}) apos {} ms", if res == Dns::Failed { "falha do resolvedor" } else { "sem resposta no prazo" }, uptime_ms() - t_rede));
+                        flog_trafego(net);
+                        eco!("AVISO DNS: tentativa {tent} de 3 nao resolveu");
+                    }
+                }
+            }
+            let mut cb = [0u8; 120];
+            match achou {
+                Some(ip) => {
+                    ulib::fs::mkdir("/dados/update");
+                    let t = path(format_args!("{} {}.{}.{}.{}\n", host.as_str(), ip[0], ip[1], ip[2], ip[3]));
+                    ulib::fs::write("/dados/update/dns-cache.txt", t.as_str().as_bytes());
                     ip
                 }
-                _ => {
-                    flog(format_args!("DNS: NAO resolveu o servidor ({}) apos {} ms", if res == Dns::Failed { "falha do resolvedor" } else { "sem resposta no prazo" }, uptime_ms() - t_rede));
-                    return Err("o DNS nao resolveu o servidor");
+                None => {
+                    let c = ulib::read_file("/dados/update/dns-cache.txt", &mut cb).and_then(|n| core::str::from_utf8(&cb[..n]).ok()).and_then(|t| {
+                        let mut it = t.split_whitespace();
+                        (it.next() == Some(host.as_str())).then(|| it.next().and_then(parse_ipv4)).flatten()
+                    });
+                    match c {
+                        Some(ip) => {
+                            flog(format_args!("DNS: falhou 3 vezes; usando o ultimo IP conhecido {}.{}.{}.{} (dns-cache.txt)", ip[0], ip[1], ip[2], ip[3]));
+                            eco!("AVISO DNS falhou 3 vezes: usando o ultimo IP conhecido {}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
+                            ip
+                        }
+                        None => return Err("o DNS nao resolveu o servidor (3 tentativas, sem IP guardado)"),
+                    }
                 }
             }
         }
@@ -406,6 +449,9 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
                 tent + 1,
                 uptime_ms() - t_t
             )),
+        }
+        if r1.is_err() {
+            flog_trafego(net);
         }
         match r1 {
             Err("sem resposta HTTP do servidor") if tent < 2 && !prazo_estourou() => {

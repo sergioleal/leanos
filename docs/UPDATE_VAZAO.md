@@ -309,3 +309,14 @@ Validacao: `scripts\qemu-batimento-test.ps1` (QEMU virt + Worker falso: 3 fatias
 - **`update vazao [n=10] [alvo=bin/update]`:** teste `rede_vazao` repetivel: baixa `n` vezes o mesmo blob do manifesto assinado so em RAM (sem gravar), conferindo o SHA, e loga por download KB/s, conexao, 1o byte e corpo (mais o log por nucleo do `ae11a68`); fecha com mediana, quartis, min/max e `RESULTADO rede_vazao OK|FALHA`. Criterio: **mediana >= 500 KB/s e 0 falha em n/n**.
 - Provado no QEMU: `qemu-retry-test.ps1` (servidor fica mudo 40 s no meio do 1o arquivo: o update diz `parou de enviar (30 s)`, refaz e fecha com o pacote conferido) e `qemu-vazao-test.ps1`.
 - **Ficou de fora (kernel, uma variavel por pacote, em branches proprias):** `claude/net-wait` (espera em WFE), `claude/net-recv-buf` (buffer estatico no `recv`), `claude/net-rx128` (anel RX 16 -> 64, so se o pool de DMA tiver folga).
+
+### 15.2 #0377 (foto, 13:0x): DHCP 0,96 s e depois 11,2 s, `DNS FALHOU`, stall no corpo em outro arquivo
+Dado: 1a tentativa DHCP 959 ms, 4/9 arquivos a 112 KB/s e `FALHA bin/sh: parou de enviar (15 s)`; 2a tentativa DHCP 11.216 ms e `DNS FALHOU`. O PC cabeado no mesmo switch vai bem. Hipoteses (nao ha causa confirmada):
+
+| H | Hipotese | Teste |
+|---|---|---|
+| R1 | Perda/estagnacao entre o Pi e o roteador/switch (ou DHCP/DNS relay intermitente no roteador wifi) | rodar `update vazao n=10` e ver falhas ao longo do tempo; ver o `placa na falha:` do `update_falha.log` (RSR 0x4 = overrun no Pi; RSR limpo com falha = perda fora do Pi) |
+| R2 | O anel RX do Pi transborda (RSR 0x7 no #0376) | branch `claude/net-rx128` (anel 64): se for R2 some o stall |
+| R3 | Troca de DHCP lento / DNS falho = o roteador demora a responder apos o Pi ficar parado (cache/ARP/ofertas) | log de tempo por etapa em `rede_etapa.txt`; repetir logo apos o boot x depois de minutos |
+
+Implementado (user space, `claude/update-retry`): **DNS com ate 3 consultas de 8 s** e, se as 3 falharem, o **ultimo IP que resolveu** (`/dados/update/dns-cache.txt`, escrito em todo sucesso; sem cache = erro como antes); e, a cada falha de GET ou de DNS, o `update_falha.log` ganha `placa na falha: eth.trafego=...` (quadros rx/tx, fila de TX, TSR/RSR/NSR). Contadores finos da GEM (descartes/overrun por contador) exigiriam mudanca de kernel e ficam de fora. Provado no QEMU: retry e vazao seguem passando (o DNS so roda com nome; o QEMU usa IP literal, o ramo do DNS so o Pi exerce).
