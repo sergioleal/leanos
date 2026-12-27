@@ -208,3 +208,32 @@ Efeito na análise:
 | Regressão de vazão se `wfe` atrasar o `poll` | critério abaixo; reverte trocando de volta `net_wait` → `yield_now` |
 
 **7) Critérios de validação (uma variável por vez, mesmo pacote, mesmo cartão, mesma hora).** Linha de base: 3 downloads do mesmo pacote com `yield_now`. Depois: 3 com `net_wait`. Comparar: KB/s do arquivo grande e mediana dos pequenos, `% dos 4 núcleos`, tempo total. Aceite: KB/s não cai (≥ linha de base − variação observada), CPU dos núcleos de fora não sobe e o `ps` não mostra thread nova girando. Reprova: queda de vazão, ou travada em `net_wait` (prazo estourando sempre). Testes obrigatórios antes de gravar: build, `qemu-rede-graciosa-test`, `qemu-range-test`, `qemu-manifesto-grande-test` (o QEMU não mede vazão real; a medida é no Pi).
+
+## 13. Plano: batimento remoto de progresso dos testes (2026-12-27; só plano, nada implementado)
+
+Pedido do usuário: "os testes deveriam fazer registros remotos que você pudesse acompanhar". Escopo: só infraestrutura de coleta; nada no caminho IO → cadeia → IO.
+
+**Resumo (5 linhas):** hoje o retorno só envia ao **fim** do plano (`update coletar` no fim do `/testes.sh`) e a gestora fica cega durante os ~71 min do M1. Proposta: um arquivo minúsculo `status.txt` (≈200 B), **regravado no mesmo nome** no Worker de retorno, enviado só em **pontos seguros** (fim de cada passo, entre células), **nunca no meio de uma medida**, desligável por plano. Roda no user space (shell/`update`), **sem código de kernel e sem mudar o Worker**. Leitura: `cf-log -Pacote N -Status` (GET de um arquivo).
+
+**1) O que existe hoje.**
+- `update coletar` (`/testes.sh`, `timeout 90 update coletar prazo=60`, só com `/retorno.key`) varre `/dados/testes` + `/dados/update`, só `.txt`/`.log` filtrados, e faz um PUT por arquivo (HTTP puro, HMAC `x-sig` sobre `caminho\nsha256`). Blocos `b0001..` pelo `update retorno`. Chega **depois** do plano (ou no boot seguinte).
+- Worker `cloud/retorno/src/index.js`: ≤ 64 KiB por arquivo, 3 MiB por pacote, nome `[a-z0-9_.-]{1,48}.(txt|log)` (`:16`; **`status.txt` já é aceito**), rodada de 1–2 dígitos, regravar o mesmo nome **substitui** (`:89`) e não soma ao total do pacote (`:83-86`). **Cada PUT custa 2 gravações no KV** (contador do dia + arquivo; o plano gratuito do KV tem 1000 gravações/dia) e `CAP_DIA = 1000` PUTs/dia (`wrangler.toml:16`): na prática ~500 PUTs/dia antes de o KV recusar. Atenção: o batimento divide essa cota com a coleta final (até 40 arquivos).
+- Progresso já existe no Pi: `ulib::quiet_steps(i, n)` e o passo `n/N` + uptime (`sh.rs:2396-2410`), `console::step_status`.
+
+**2) O batimento.** Uma linha: `pacote #0375 | plano custo_m1 | passo 7/42 "descricao" | uptime 00:41:12 | OK(falhas 0) | temp 58,2 C clock 2400 MHz | seq 14`. Fonte: o shell já conhece plano, `tp_i/tp_n`, falhas (`tfail_all`) e uptime; temperatura e clock vêm de `ulib::stats::read()` (uma syscall barata, já usada). Mesmo nome sempre (`status.txt`), mais um `status.log` opcional de poucas linhas (últimas 20) para ver a trajetória. Em caso de FALHA de passo, envia na hora (ponto seguro: o passo já terminou).
+
+**3) Riscos e como evitar** (hipóteses até medir; o objetivo é **não** perturbar medidas de latência/M1):
+
+| Risco | Evitar |
+|---|---|
+| Rede/CPU do envio dentro de uma medida (a thread de rede roda no user space e o `net.poll`/`yield` ocupa núcleo, §6) | Só envia no **fim do passo/célula**, com o relógio da medida já fechado; nunca por temporizador |
+| Ruído térmico/SD: abrir a rede, gravar arquivo temporário | Envio **sem gravar disco** (corpo montado em RAM) e sem hash de arquivo; tamanho ≤ 300 B; um PUT, sem retentativas longas (prazo 5 s, 1 tentativa; falha = pula, nunca atrasa o plano) |
+| Núcleo/momento: a rede do batimento disputa com a cadeia/áudio | Entre células, no núcleo do shell (0/1); o plano M1 **declara** os pontos seguros (`tbat`) em vez de enviar em todo `tstep`; plano pode ligar/desligar (`tbat off`, ou ausência de `/retorno.key`/`bat=off` no `/update.cfg`) |
+| Cota do KV | Máximo 1 envio/30 s e ≤ 150 envios por pacote (contador no shell); acima disso só envia FALHA e o último passo |
+| A rede não está de pé durante o plano (a rede abre só no `update`) | O envio abre/fecha a rede por conta própria **entre** células; se DHCP/ARP passar de 5 s, desiste e anota `bat_falhou` no log local (`status` volta no `coletar` final). Alternativa: só enviar nos passos já marcados "sem medida" (preparação, resumo) |
+
+**4) Onde cabe.** User space: um subcomando `update batimento "<linha>"` (reaproveita `retorno_put_id`, `prazo=5`) e um comando do shell `tbat` chamado pelos scripts de plano (`testes.sh`) nos pontos seguros; `/retorno.key` e `retorno_url` já estão no cartão. **Não exige kernel** (a leitura de temperatura/clock usa a syscall `stats` existente) **nem mudança no Worker** (nome já aceito). Se o plano M1 é um plano `.sh` à parte, só ganha as linhas `tbat`.
+
+**5) Como a gestora lê.** `scripts\cf-log.ps1 -Pacote N` já lista `rodada/nome bytes`; acrescentar o parâmetro `-Status` (GET de `r/<pacote>/<rodada>/status.txt`, mostra a linha e a idade) e `-Seguir` (repete a cada 60 s). Sem chave de escrita; só leitura, como hoje.
+
+**Decisão a aprovar:** (a) escopo do primeiro corte: só `status.txt` + `tbat` nos fins de passo; (b) M1 e planos de latência só enviam no fim de **célula** ou **passo marcado**, nunca dentro; (c) desligado por padrão no cartão de **latência** (`bat=off`), ligado no cartão de cadeia/colheita (a distinção "dois cartões" da memória do projeto). Não altero o #0375.
