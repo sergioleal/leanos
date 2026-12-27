@@ -651,10 +651,32 @@ fn main() {
     if autorun && fs::stat("/pendente.txt").is_some() {
         log("autorun: /pendente.txt existe (atualizacao A/B em curso): espero o ab-boot terminar (ate 600 s)");
         tp!("atualizacao em curso: autorun espera o ab-boot (ate 600 s)");
-        let mut s = 0u32;
+        let t0 = ulib::uptime_ms();
+        let mut s = 0u64;
+        let mut tecla = false;
+        let mut dito = u64::MAX;
         while s < 600 && fs::stat("/pendente.txt").is_some() {
-            ulib::sleep(1000);
-            s += 1;
+            // qualquer tecla (inclusive Ctrl+C) sai da espera e devolve o shell; a cada 5 s a tela diz que esta esperando
+            if s / 5 != dito {
+                dito = s / 5;
+                tp!("aguardando o ab-boot terminar ({} s de ate 600; qualquer tecla ou Ctrl+C devolve o shell)", s);
+            }
+            for _ in 0..10 {
+                if ulib::try_getchar().is_some() {
+                    tecla = true;
+                    break;
+                }
+                ulib::sleep(100);
+            }
+            if tecla {
+                break;
+            }
+            s = (ulib::uptime_ms() - t0) / 1000;
+        }
+        if tecla {
+            log(fmt!(200, "autorun: espera do ab-boot interrompida por tecla aos {} s: devolvo o shell (o ab-boot segue em segundo plano)", s).s());
+            tp!("espera interrompida: shell liberado (o ab-boot segue em segundo plano)");
+            return;
         }
         if fs::stat("/pendente.txt").is_some() {
             log("autorun: NAO roda: /pendente.txt continua depois de 600 s (o proximo boot decide)");
