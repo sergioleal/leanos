@@ -410,6 +410,11 @@ impl Nic for Rp1Gem {
         s
     }
 
+    fn rx_pronto(&self) -> bool {
+        // o descritor corrente e da CPU (bit 0 do w0) = chegou quadro; so leitura
+        self.state == State::Up && rd(self.rx_ring + self.rx_idx * DESC) & 1 != 0
+    }
+
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize> {
         self.poll_link();
         if self.state != State::Up {

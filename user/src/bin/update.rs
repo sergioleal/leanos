@@ -292,6 +292,14 @@ fn passo_atual() -> &'static str {
 fn prazo_define(seg: u64) {
     PRAZO_FIM.store(uptime_ms() + seg * 1000, core::sync::atomic::Ordering::Relaxed);
 }
+/// Espera de rede (docs/UPDATE_VAZAO.md, 12): `net_wait` dorme em WFE no kernel ate chegar quadro ou 100 us; kernel sem a chamada
+/// (pacote novo num kernel antigo) ou erro = `yield_now`, como antes.
+fn rede_espera() {
+    if ulib::net::sys_wait(100).is_none() {
+        ulib::yield_now();
+    }
+}
+
 fn prazo_estourou() -> bool {
     let f = PRAZO_FIM.load(core::sync::atomic::Ordering::Relaxed);
     f != 0 && uptime_ms() >= f
@@ -333,7 +341,7 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
         if uptime_ms() - t0 >= max_ms {
             return false;
         }
-        ulib::yield_now();
+        rede_espera();
     }
 }
 
@@ -470,7 +478,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                rede_espera();
             }
         }
     }
@@ -535,7 +543,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                rede_espera();
             }
         }
         if let Some(h) = &head {
@@ -2154,7 +2162,7 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                     if prazo_estourou() {
                         return Err(PRAZO_ESGOTADO);
                     }
-                    ulib::yield_now();
+                    rede_espera();
                 }
             }
         }
@@ -2195,7 +2203,7 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                rede_espera();
             }
         }
     }

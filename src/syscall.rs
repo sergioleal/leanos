@@ -1053,6 +1053,8 @@ fn sys_nic(f: &TrapFrame) -> u64 {
         }
         5 => net::rp1_read(x[1] as usize).map_or(ERR, |v| v as u64),
         6 => if net::rp1_write(x[1] as usize, x[2] as u32) { 0 } else { ERR },
+        // net_wait(prazo_us): espera em WFE por quadro (1) ou prazo (0); ERR se nao e o dono
+        7 => net::rx_espera(pid, x[1] as u64),
         _ => ERR,
     }
 }

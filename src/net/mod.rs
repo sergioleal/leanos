@@ -91,6 +91,36 @@ pub fn recv(pid: u64, buf: &mut [u8]) -> Option<Option<usize>> {
     })
 }
 
+/// `net_wait(prazo_us)` (docs/UPDATE_VAZAO.md, 12): espera ate chegar quadro ou vencer o prazo (<= 1 ms), dormindo em WFE em vez de
+/// girar. Devolve 1 = ha quadro, 0 = prazo, `u64::MAX` = `pid` nao e o dono da placa. NAO recebe nem muda o anel: a leitura do quadro
+/// continua no `recv`. Solta a trava da placa entre as conferencias. O evento periodico do timer (~4,7 us, igual ao `esp_espera` do audio)
+/// e a rede de seguranca: o WFE nunca dorme sem acordar; a verdade e sempre o descritor + o contador.
+pub fn rx_espera(pid: u64, prazo_us: u64) -> u64 {
+    let f = crate::arch::timer::frequency().max(1);
+    let prazo = prazo_us.min(1000) * f / 1_000_000;
+    let t0 = crate::arch::timer::counter();
+    loop {
+        match NIC.lock(|s| s.as_ref().filter(|s| s.owner == pid).map(|s| s.nic.rx_pronto())) {
+            None => return u64::MAX,
+            Some(true) => return 1,
+            Some(false) => {}
+        }
+        if crate::arch::timer::counter().wrapping_sub(t0) >= prazo {
+            return 0;
+        }
+        // garante o evento do timer no nucleo ONDE a thread esta agora (pode ter migrado); so liga, nunca desliga (so afeta quem usa WFE)
+        unsafe {
+            let mut k: u64;
+            core::arch::asm!("mrs {k}, cntkctl_el1", k = out(reg) k, options(nomem, nostack));
+            if k & 4 == 0 {
+                k = (k & !0xFC) | (7 << 4) | 4;
+                core::arch::asm!("msr cntkctl_el1, {k}", "isb", k = in(reg) k, options(nomem, nostack));
+            }
+            core::arch::asm!("wfe", options(nomem, nostack));
+        }
+    }
+}
+
 pub fn send(pid: u64, frame: &[u8]) -> bool {
     NIC.lock(|s| s.as_mut().filter(|s| s.owner == pid).is_some_and(|s| s.nic.send(frame)))
 }

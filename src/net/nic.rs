@@ -17,6 +17,11 @@ pub trait Nic: Send {
     }
     /// Copia o próximo quadro recebido para `buf`; `None` se não há nenhum.
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize>;
+    /// Ha quadro esperando? So LEITURA, sem efeito colateral (nao devolve descritor, nao mexe no link). Usado por `net_wait`.
+    /// Padrao `true`: um driver que nao sabe dizer faz o `net_wait` voltar na hora (vira um `yield`, comportamento antigo).
+    fn rx_pronto(&self) -> bool {
+        true
+    }
     /// Transmite um quadro. Retorna false se a placa não pôde aceitar (fila cheia).
     fn send(&mut self, frame: &[u8]) -> bool;
 }

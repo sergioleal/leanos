@@ -90,6 +90,14 @@ pub fn sys_recv(buf: &mut [u8]) -> Option<usize> {
     (r != ERR).then_some(r as usize)
 }
 
+/// `net_wait`: espera ate `prazo_us` (<= 1000) por um quadro, dormindo em WFE no kernel. `Some(true)` = ha quadro, `Some(false)` = prazo;
+/// `None` = o kernel nao tem a chamada (kernel antigo) ou este processo nao e o dono: quem chama cai no `yield_now` de antes.
+#[doc(hidden)]
+pub fn sys_wait(prazo_us: u64) -> Option<bool> {
+    let r = syscall6(sys::NIC, 7, prazo_us, 0, 0, 0, 0);
+    (r != ERR).then_some(r != 0)
+}
+
 #[doc(hidden)]
 pub fn sys_send(frame: &[u8]) -> bool {
     syscall6(sys::NIC, 4, frame.as_ptr() as u64, frame.len() as u64, 0, 0, 0) != ERR
