@@ -320,3 +320,12 @@ Dado: 1a tentativa DHCP 959 ms, 4/9 arquivos a 112 KB/s e `FALHA bin/sh: parou d
 | R3 | Troca de DHCP lento / DNS falho = o roteador demora a responder apos o Pi ficar parado (cache/ARP/ofertas) | log de tempo por etapa em `rede_etapa.txt`; repetir logo apos o boot x depois de minutos |
 
 Implementado (user space, `claude/update-retry`): **DNS com ate 3 consultas de 8 s** e, se as 3 falharem, o **ultimo IP que resolveu** (`/dados/update/dns-cache.txt`, escrito em todo sucesso; sem cache = erro como antes); e, a cada falha de GET ou de DNS, o `update_falha.log` ganha `placa na falha: eth.trafego=...` (quadros rx/tx, fila de TX, TSR/RSR/NSR). Contadores finos da GEM (descartes/overrun por contador) exigiriam mudanca de kernel e ficam de fora. Provado no QEMU: retry e vazao seguem passando (o DNS so roda com nome; o QEMU usa IP literal, o ramo do DNS so o Pi exerce).
+
+## 16. Espera ativa do update trocada por sleep de 1 tick (2026-12-27)
+
+Observacao do usuario no #0381: "o update acaba quando surge a barra do topo". Hipotese H1: o laco de rede (net.poll + yield_now) mantem uma thread Ready no
+nucleo 0 o tempo todo, entao a idle nao roda e a barra some; sustenta: a barra volta so quando o update termina; refutaria: barra ainda ausente com o sleep.
+Mudanca (user space, so `update.rs`): os 5 `yield_now` dos lacos sem dado/quadro (wait, envio e leitura do GET, envio e leitura do PUT) viraram `ocioso()` =
+`ulib::sleep(1)` (1 tick = 10 ms). Com dado o laco nao chega la. Risco/H2: acordar so a cada 10 ms limita a vazao pelo anel RX (16 quadros ~ 2,4 MB/s; 64 no net-rx128) e
+soma ate 10 ms por espera de ACK; sustenta: vazao cair com a barra aparecendo; teste: `update vazao n=10` antes/depois (criterio mediana >= 500 KB/s, 0 falha) e a CPU por
+nucleo do perfil (linha `cpu` do log). Resultado esperado: CPU do nucleo do update cai de ~100% para baixa, a barra anda durante o download. WFE/SEV (branch net-wait) fica separado.

@@ -322,6 +322,13 @@ fn tela_gracioso(gracioso: bool) {
     }
 }
 
+/// Laco de rede sem dado nem quadro: dorme 1 tick (10 ms) em vez de yield_now, para a thread sair da fila de Ready e a idle
+/// do nucleo rodar (antes a espera ativa mantinha o nucleo a 100% durante o download inteiro). Com dado, o laco nem chega aqui.
+/// A thread so acorda no tick; o anel RX (16 a 64 quadros) cobre 10 ms ate ~2,4 MB/s.
+fn ocioso() {
+    ulib::sleep(1);
+}
+
 fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> bool {
     let t0 = uptime_ms();
     let max_ms = prazo_resta(max_ms);
@@ -333,7 +340,7 @@ fn wait(net: &mut Net, max_ms: u64, mut done: impl FnMut(&mut Net) -> bool) -> b
         if uptime_ms() - t0 >= max_ms {
             return false;
         }
-        ulib::yield_now();
+        ocioso();
     }
 }
 
@@ -524,7 +531,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                ocioso();
             }
         }
     }
@@ -589,7 +596,7 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                ocioso();
             }
         }
         if let Some(h) = &head {
@@ -2304,7 +2311,7 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                     if prazo_estourou() {
                         return Err(PRAZO_ESGOTADO);
                     }
-                    ulib::yield_now();
+                    ocioso();
                 }
             }
         }
@@ -2345,7 +2352,7 @@ fn http_req(net: &mut Net, s: &Server, metodo: &str, rel: &str, sig: &str, corpo
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
                 }
-                ulib::yield_now();
+                ocioso();
             }
         }
     }
