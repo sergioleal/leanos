@@ -71,6 +71,7 @@ test -d /dados/testes_arq/pteste2/parc && test -d /dados/testes_arq/pteste2/ok &
 test -d /dados/testes/parc || echo ==ARQ2_SAIU==
 test -f /dados/testes/ok/resultado.txt && echo ==ARQ2_ATUAL==
 echo "==ARQLOG== [$(grep -c 'arquivo: ' /dados/testes/autorun.log)] [$(grep -c 'mesmo pacote' /dados/testes/autorun.log.ant)]"
+echo "==DIARIO== [$(grep -c 'inicio do plano' /dados/testes/diario.log)] [$(grep -c 'sessao 1/1 ok fechou' /dados/testes/diario.log)] [$(grep -c 'RESULTADO plano OK' /dados/testes/diario.log)]"
 '@)
 # /init.sh do TESTE (o do pacote e o x_init.sh, chamado no fim de cada fase): monta a arvore e escolhe a fase pelo /dados/q_boot1
 $init = @'
@@ -197,6 +198,7 @@ Confere 'plano so de comentarios (pacote novo, 13:00): ERRO e NAO grava o marcad
 # o limite de 1024 B ficou no sd-stage (o eachline do sh le ate 1023); aqui so confere que a recusa continua no script (NAO roda o sd-stage)
 Confere 'sd-stage ainda recusa lista >= 1024 B (checagem presente no script; estatica, nada e gravado)' ((Get-Content (Join-Path $PSScriptRoot 'sd-stage.ps1') -Raw) -match 'if \(\$listaTam -ge 1024\) \{ throw')
 # arquivo dos pacotes anteriores (gestora 2026-12-07 10:39): pacote novo move o que sobrou para /dados/testes_arq/p<numero anterior>
+Confere 'diario do batimento (/dados/testes/diario.log): uma linha de inicio, a sessao fechada e o RESULTADO do plano' ($s2 -match '==DIARIO== \[1\] \[1\] \[1\]')
 Confere 'pacote novo (TESTE2): a sessao sh do TESTE foi para /dados/testes_arq/pteste' ($s2 -match '==ARQ1_SH==' -and $s2 -match '==ARQ1_SAIU==')
 Confere 'pacote novo: o log e o env do boot ficam em /dados/testes' ($s2 -match '==ARQ1_FICA==')
 Confere 'pacote novo (TESTE3): parc e ok do TESTE2 em /dados/testes_arq/pteste2; o ok do TESTE3 ficou em /dados/testes' ($s2 -match '==ARQ2_OK==' -and $s2 -match '==ARQ2_SAIU==' -and $s2 -match '==ARQ2_ATUAL==')

@@ -76,7 +76,7 @@ class H(BaseHTTPRequestHandler):
             ARQ[(pac, rod, nome)] = corpo
             primeiro = nome not in VISTO
             VISTO.add(nome)
-        if nome == "colheita-02.txt" and primeiro:
+        if nome in ("colheita-02.txt", "p0002.txt") and primeiro:
             sys.stdout.write("  (teste) gravado e conexao fechada SEM resposta\n")
             self.close_connection = True
             self.connection.shutdown(2)

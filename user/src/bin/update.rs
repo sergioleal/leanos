@@ -2641,6 +2641,123 @@ fn retorno_enviar_lista(lista: &Text<32000>, pacote: u32, rod: u64, limite_ms: u
     }
 }
 
+/// `update batimento [fim=RESULTADO]` (docs/UPDATE_VAZAO.md, 13.1): envia o NOVO do diario de progresso dos testes
+/// (/dados/testes/diario.log) ao Worker de retorno, em fatias `pNNNN.txt` de ate 8 KiB, so quando o `testes` chama (ponto seguro: fim de
+/// sessao ou do plano). Cada fatia leva `#p NNNN off= len= ant=<sha16 da fatia anterior> sha=<sha16 desta>`. O cursor
+/// (/dados/testes/diario.cur: `off seq ant ultimo_ms`) so avanca depois do HTTP 200; falha = a proxima chamada refaz a MESMA fatia (mesmo
+/// seq e off; o conteudo pode ter crescido) e o Worker regrava o nome: idempotente. Com `fim=` manda tambem `fim.txt`
+/// (`total= sha= fatias= resultado=`), que o `cf-log -Parcial` usa para dizer COMPLETO. Desligado: sem retorno=on, sem /retorno.key, sem
+/// placa, ou `bat=off` no /update.cfg. No maximo 1 envio a cada 30 s (fora o fim) e 150 fatias por pacote. Nunca atrapalha o teste.
+const BAT_FATIA: usize = 8192;
+const BAT_MAX_FATIAS: u32 = 150;
+static mut BAT_B: [u8; 56000 + 64] = [0; 56000 + 64];
+static mut BAT_S: [u8; BAT_FATIA + 256] = [0; BAT_FATIA + 256];
+
+fn batimento(args: &str) {
+    if cfg_valor("bat").as_str() == "off" {
+        return;
+    }
+    let fim = args.split_whitespace().find_map(|t| t.strip_prefix("fim="));
+    // `demo` (QEMU sem disco): diario sintetico de 19200 bytes, cursor so na memoria, Worker falso do PC (chave= retorno_url=), pacote 0
+    let demo = args.split_whitespace().any(|t| t == "demo");
+    let (pacote, rod) = if demo { (0u32, 1u64) } else { match retorno_prepara(false) { Some(x) => x, None => return } };
+    let total = if demo { 19200 } else { ulib::fs::stat("/dados/testes/diario.log").map(|x| x.0 as usize).unwrap_or(0) };
+    if total == 0 {
+        return;
+    }
+    // cursor: off seq ant ultimo_ms
+    let mut cb = [0u8; 96];
+    let cur = if demo { "" } else { ulib::read_file("/dados/testes/diario.cur", &mut cb).and_then(|n| core::str::from_utf8(&cb[..n]).ok()).unwrap_or("") };
+    let mut it = cur.split_whitespace();
+    let mut off = it.next().and_then(|x| x.parse::<usize>().ok()).unwrap_or(0);
+    let mut seq = it.next().and_then(|x| x.parse::<u32>().ok()).unwrap_or(1).max(1);
+    let mut ant = [b'0'; 16];
+    if let Some(a) = it.next().filter(|a| a.len() == 16) {
+        ant.copy_from_slice(a.as_bytes());
+    }
+    let ult = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let agora = ulib::uptime_ms();
+    if off > total {
+        off = 0; // diario recomecou (plano novo)
+        seq = 1;
+        ant = [b'0'; 16];
+    }
+    if fim.is_none() && ult <= agora && agora - ult < 30_000 {
+        return;
+    }
+    if off >= total && fim.is_none() {
+        return;
+    }
+    let mut url = cfg_valor("retorno_url");
+    let mut kb = [0u8; 80];
+    let mut kn = ulib::read_file("/retorno.key", &mut kb).unwrap_or(0);
+    if demo {
+        let arg = |k: &str| args.split_whitespace().find_map(|t| t.strip_prefix(k)).unwrap_or("");
+        url = Text::<160>::from_str(arg("retorno_url="));
+        kn = arg("chave=").len().min(80);
+        kb[..kn].copy_from_slice(&arg("chave=").as_bytes()[..kn]);
+    }
+    let chave = core::str::from_utf8(&kb[..kn]).unwrap_or("").trim().as_bytes();
+    #[allow(static_mut_refs)]
+    let bs = unsafe { &mut BAT_S };
+    let r: Res<()> = Net::open().and_then(|mut net| {
+        let srv = connect(&mut net, url.as_str())?;
+        let mut feitas = 0;
+        while off < total && seq <= BAT_MAX_FATIAS && feitas < 8 {
+            let mut dados = [0u8; BAT_FATIA];
+            let n = if demo { coleta_demo("diario.log", off, total, &mut dados) } else { ulib::fs::read_at("/dados/testes/diario.log", off as u64, &mut dados).unwrap_or(0) };
+            if n == 0 {
+                break;
+            }
+            let len = dados[..n].iter().rposition(|&b| b == b'\n').map(|i| i + 1).unwrap_or(0);
+            if len == 0 {
+                break; // linha ainda incompleta
+            }
+            let mut hs = [0u8; 64];
+            let sha = updcore::hex_encode(&updcore::sha256(&dados[..len]), &mut hs);
+            let cab = path(format_args!("#p {seq:04} off={off} len={len} ant={} sha={}\n", core::str::from_utf8(&ant).unwrap_or(""), &sha[..16]));
+            let cb = cab.as_str().as_bytes();
+            bs[..cb.len()].copy_from_slice(cb);
+            bs[cb.len()..cb.len() + len].copy_from_slice(&dados[..len]);
+            let id = path(format_args!("{pacote:04}/{rod}/p{seq:04}.txt"));
+            retorno_put_id(&mut net, &srv, chave, id.as_str(), &bs[..cb.len() + len])?;
+            // 200: o cursor avanca (e so agora)
+            ant.copy_from_slice(&sha.as_bytes()[..16]);
+            off += len;
+            seq += 1;
+            feitas += 1;
+            if !demo {
+                let c = path(format_args!("{off} {seq} {} {}", core::str::from_utf8(&ant).unwrap_or(""), ulib::uptime_ms()));
+                ulib::fs::write("/dados/testes/diario.cur", c.as_str().as_bytes());
+            }
+        }
+        if let Some(res) = fim {
+            if off >= total {
+                #[allow(static_mut_refs)]
+                let bb = unsafe { &mut BAT_B };
+                let n = if demo { coleta_demo("diario.log", 0, total, &mut bb[..56000]) } else { ulib::read_file("/dados/testes/diario.log", &mut bb[..56000]).unwrap_or(0) };
+                let mut hs = [0u8; 64];
+                let sha = updcore::hex_encode(&updcore::sha256(&bb[..n]), &mut hs);
+                let corpo = path(format_args!("total={n} sha={} fatias={} resultado={res}\n", &sha[..16], seq - 1));
+                let id = path(format_args!("{pacote:04}/{rod}/fim.txt"));
+                retorno_put_id(&mut net, &srv, chave, id.as_str(), corpo.as_str().as_bytes())?;
+            }
+        }
+        Ok(())
+    });
+    if let Err(e) = r {
+        prog(format_args!("batimento: {e} (cursor mantido; o teste nao depende disso)"));
+        eco!("[batimento] nao enviado: {e} (cursor mantido; o teste nao depende disso)");
+    }
+    if demo {
+        eco!("[batimento] demo: {} de {} bytes enviados em {} fatia(s){}", off, total, seq - 1, if off >= total && fim.is_some() { ", fim.txt enviado" } else { "" });
+        return;
+    }
+    // marca a hora da tentativa (limite de 30 s) sem mexer no resto do cursor
+    let c = path(format_args!("{off} {seq} {} {}", core::str::from_utf8(&ant).unwrap_or(""), ulib::uptime_ms()));
+    ulib::fs::write("/dados/testes/diario.cur", c.as_str().as_bytes());
+}
+
 // ------------------------------------------------------------------ coleta remota dos resultados de `testes` (sem cartao)
 const RETORNO_URL_PADRAO: &str = "leanos-retorno.sergio-leal.workers.dev";
 /// Tamanho maximo de um pacote de coleta enviado (o Worker aceita ate 64 KiB por arquivo).
@@ -3434,6 +3551,10 @@ fn main() {
         } else if t == "forcar" {
             o.forcar = true;
         }
+    }
+    if cmd == "batimento" {
+        batimento(args);
+        return;
     }
     if cmd == "coletar" {
         coletar(args);

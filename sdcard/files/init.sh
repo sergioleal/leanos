@@ -44,6 +44,8 @@ test -d /dados && test $TA_APP -eq 1 && test $TA_X -lt 2 && echo "$(date) init: 
 # --- ponte (so com TA_FB=1): a logica de antes, com o eachline do sh (plano ate 1023 bytes)
 unset A B F I K L N V V2 W X TS_AB TS_ANT TS_CUT TS_DIR TS_LIM TS_LIMITE TS_MOTIVO TS_NOME TS_OK TS_RC TS_UNICA TS_V TS_N TS_N_ARGS TS_R TS_RESTO TS_ST
 unset TA_GO TA_P TA_L TA_K TA_M TA_W TA_E TA_X TA_X_ARGS TA_R
+test -f /pendente.txt && TA_FB=0
+test -f /pendente.txt && test -d /dados/testes && echo "$(date) init: NAO roda a ponte: /pendente.txt existe (atualizacao A/B em curso)" >> /dados/testes/autorun.log
 TA_GO=$TA_FB
 test -d /dados || echo "ERRO: /dados nao montou (particao DADOS): os testes nao rodam. Shell livre."
 test -d /dados || TA_GO=0

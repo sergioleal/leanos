@@ -2347,6 +2347,7 @@ impl Shell {
                 ulib::redirect::mute(false);
                 ulib::quiet(false);
                 ulib::logln!("{}", l.as_str());
+                ulib::util::diario(l.as_str());
                 self.tp_n = 0;
                 self.tp_i = 0;
                 self.tp_parcial = false;
@@ -2407,6 +2408,10 @@ impl Shell {
             // uptime hh:mm:ss na frente (pedido do usuario 2026-12-05 18:25: ver ha quanto tempo esta parado)
             println!("{} {}/{} {}", Hms(ulib::uptime_ms()), self.tp_i, self.tp_n, desc);
             ulib::redirect::mute(mudo);
+            // diario de progresso (batimento remoto: so grava no disco local, nunca usa a rede aqui)
+            let mut dl = Text::<200>::new();
+            let _ = core::fmt::Write::write_fmt(&mut dl, format_args!("{}/{} {}", self.tp_i, self.tp_n, desc));
+            ulib::util::diario(dl.as_str());
         }
     }
 

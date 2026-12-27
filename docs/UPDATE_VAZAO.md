@@ -268,3 +268,19 @@ O batimento (`status.txt`, um instantâneo) continua, mas o principal passa a se
 ### 13.2 Decisao do usuario (2026-12-27)
 
 So o diario por fatias acompanha o teste; `resultado.txt` e demais arquivos completos seguem chegando so ao fim, pelo `update coletar`, como hoje (sem fatiar arquivos > 64 KiB). Implementacao aguarda aprovacao explicita do usuario.
+
+## 14. Implementado (2026-12-27): batimento do diario e espera do `/pendente.txt` (user space; kernel intocado)
+
+| Item | O que mudou | Onde |
+|---|---|---|
+| Diario local | `ulib::util::diario(texto)` acrescenta `HH:MM:SS texto` a `/dados/testes/diario.log` (le, acrescenta, regrava; teto 56000 B; sem rede) | `user/src/util.rs` |
+| Linhas do diario | cada `n/N descricao` de passo (`passo_abre` do sh) e o `RESULTADO plano ...` do `tfim` | `user/src/bin/sh.rs` |
+| Linhas do plano | `inicio do plano`, `sessao n/N nome fechou` e `RESULTADO plano ...` (o diario recomeca a cada plano) | `user/src/bin/testes.rs` |
+| Envio | `update batimento [fim=RES]`: fatias `pNNNN.txt` <= 8 KiB (`#p seq off len ant sha`), cursor `diario.cur` so avanca com HTTP 200, reenvio idempotente, `fim.txt`; no maximo 1 envio/30 s e 150 fatias; `bat=off` desliga | `user/src/bin/update.rs` |
+| Ponto seguro | o `testes` chama o `update batimento` (prazo 20 s, 60 s no fim) so entre sessoes e no fim do plano; qualquer erro vira linha no `autorun.log` | `user/src/bin/testes.rs` |
+| PC | `cf-log.ps1 -Pacote N -Parcial [-Rodada R] [-Seguir]`: remonta `diario.log`, confere sequencia/off/cadeia `ant`/SHA e o `fim.txt`; `COMPLETO`, `LACUNA: falta pNNNN`, `PLANO INCOMPLETO`, `SEM SINAL ha N min` (so com `-Seguir`) | `scripts/cf-log.ps1` |
+| Init (B1) | o `testes autorun` espera ate 600 s enquanto existir `/pendente.txt` (ab-boot em curso) e, quando some, reinicia normal para rodar com os arquivos novos; estourou = nao roda; a ponte do `init.sh` tambem nao roda com `/pendente.txt` | `user/src/bin/testes.rs`, `sdcard/files/init.sh` |
+
+Limites assumidos: o diario so cobre os passos do `tstep`/`tabre` do sh e as sessoes do `testes` (os passos publicados por filhos via `ulib::passo` nao entram, para nao pesar 60 KiB de buffer em todo app). Plano que passar de 56000 B de diario perde as linhas excedentes (o `fim.txt` registra o total real do arquivo). Um segundo plano no mesmo boot reaproveita os nomes `pNNNN` da mesma rodada: o `cf-log` acusa LACUNA/cadeia se sobrar fatia antiga.
+
+Validacao: `scripts\qemu-batimento-test.ps1` (QEMU virt + Worker falso: 3 fatias de um diario sintetico, a `p0002` com a resposta perdida e reenviada, `fim.txt`, remontagem COMPLETO / LACUNA / PLANO INCOMPLETO) e `scripts\qemu-autorun-test.ps1` (QEMU raspi4b com disco: o `diario.log` nasce com inicio, sessao e RESULTADO). O QEMU nao tem disco e rede juntos: o envio real do diario em `/dados` so se prova no Pi. A espera do `/pendente.txt` (600 s) tambem so no Pi (no QEMU o `/pendente.txt` so some com o ab-boot).

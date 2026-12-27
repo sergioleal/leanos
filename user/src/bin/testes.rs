@@ -47,7 +47,7 @@ const LOG_ARQ: &str = "/dados/testes/autorun.log";
 /// Pasta do arquivo: FORA de /dados/testes (o testes-colher so copia \testes); nada e apagado, tudo continua no cartao.
 const ARQ_DIR: &str = "/dados/testes_arq";
 /// O que fica sempre em /dados/testes: log e marcador do autorun e o que o /init.sh DESTE boot ja gravou antes de chamar o app.
-const FICA: [&str; 6] = ["autorun.log", "autorun.log.ant", "autorun.txt", "autorun_env.txt", "dmesg_boot.txt", "autorun_sh_estado.bin"];
+const FICA: [&str; 8] = ["autorun.log", "autorun.log.ant", "autorun.txt", "autorun_env.txt", "dmesg_boot.txt", "autorun_sh_estado.bin", "diario.log", "diario.cur"];
 const ARQ_PROF: usize = 6; // profundidade maxima de pastas na copia de reserva
 static mut LST: [[u8; 16384]; ARQ_PROF + 1] = [[0; 16384]; ARQ_PROF + 1];
 static mut ARQ_LOGS: usize = 0;
@@ -392,6 +392,30 @@ fn envia_retorno() {
     log(fmt!(120, "retorno: update retorno terminou (codigo {rc})").s());
 }
 
+/// Batimento remoto (docs/UPDATE_VAZAO.md, 13.1): ponto seguro (fim de sessao ou do plano). `update batimento [fim=RESULTADO]` envia ao
+/// Worker so o NOVO do diario (/dados/testes/diario.log) em fatias; prazo curto, uma tentativa, qualquer erro so vira linha no log.
+/// Desligado sem retorno=on, sem /retorno.key ou com bat=off no /update.cfg (o proprio update decide e sai em silencio).
+fn batimento(fim: &str) {
+    if fs::stat("/bin/update").is_none() || fs::stat("/retorno.key").is_none() {
+        return;
+    }
+    let args = if fim.is_empty() { fmt!(80, "batimento") } else { fmt!(80, "batimento fim={}", fim) };
+    let Some(pid) = ulib::spawn("/bin/update", args.s()) else { return };
+    let limite = ulib::uptime_ms() + if fim.is_empty() { 20_000 } else { 60_000 };
+    loop {
+        if ulib::util::try_wait(pid).is_some() {
+            return;
+        }
+        if ulib::uptime_ms() > limite {
+            ulib::kill(pid);
+            let _ = ulib::wait(pid);
+            log("batimento: passou do prazo, cortado (o teste nao depende disso)");
+            return;
+        }
+        ulib::sleep(20);
+    }
+}
+
 /// resumo.txt: pacote, hora, plano e uma linha por sessao do plano com resultado (igual ao resumo.sh).
 fn resumo(plano: &str, extra: &str) {
     let mut b = SBuf { b: unsafe { &mut *(&raw mut RSM) }, n: 0 };
@@ -621,6 +645,25 @@ fn main() {
         ulib::exit(2);
     }
 
+    // ---- atualizacao A/B em curso (docs/UPDATE_VAZAO.md, 8): enquanto existir /pendente.txt o `ab-boot` ainda troca os arquivos
+    // (o /pacote.txt e o ultimo); ler o pacote agora daria o pacote ANTERIOR. Espera ate 600 s; terminou = reinicia normal (o novo
+    // boot roda o autorun com os arquivos novos); estourou = nao roda (codigo 0: sem fallback), o proximo boot decide.
+    if autorun && fs::stat("/pendente.txt").is_some() {
+        log("autorun: /pendente.txt existe (atualizacao A/B em curso): espero o ab-boot terminar (ate 600 s)");
+        tp!("atualizacao em curso: autorun espera o ab-boot (ate 600 s)");
+        let mut s = 0u32;
+        while s < 600 && fs::stat("/pendente.txt").is_some() {
+            ulib::sleep(1000);
+            s += 1;
+        }
+        if fs::stat("/pendente.txt").is_some() {
+            log("autorun: NAO roda: /pendente.txt continua depois de 600 s (o proximo boot decide)");
+            return;
+        }
+        log(fmt!(200, "autorun: /pendente.txt sumiu em {} s: reinicio normal para rodar com os arquivos novos", s).s());
+        ulib::reboot();
+    }
+
     // ---- decisao do autorun (mesmas regras do /init.sh: nunca repete por duvida)
     let chave = {
         let p = le("/pacote.txt").unwrap_or("");
@@ -711,6 +754,10 @@ fn main() {
         let c = fmt!(600, "{} | {} | sessoes: {}\n", agora().s(), pacote().s(), nomes.s());
         fs::write("/dados/testes/colheita.txt", &c.b[..c.n]);
     }
+    // diario do batimento: um novo por plano (o anterior some; o cursor volta ao zero)
+    fs::remove("/dados/testes/diario.log");
+    fs::remove("/dados/testes/diario.cur");
+    ulib::util::diario(fmt!(160, "inicio do plano: pacote [{}], {} sessao(oes)", pacote().s(), total).s());
     resumo(plano, "");
     ulib::quiet(true);
     ulib::quiet_steps(0, total as u32);
@@ -719,6 +766,8 @@ fn main() {
         let Some(p) = parse_linha(l) else { continue };
         let v = roda_sessao(&p, feitas + 1, total);
         feitas += 1;
+        ulib::util::diario(fmt!(160, "sessao {}/{} {} fechou", feitas, total, p.sessao).s());
+        batimento("");
         match v {
             Veredito::Ok => {}
             Veredito::Parcial => parciais += 1,
@@ -731,6 +780,8 @@ fn main() {
     let veredito = if falhas > 0 { "FALHA" } else if parciais > 0 { "PARCIAL" } else { "OK" };
     tp!("RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total);
     log(fmt!(300, "fim do plano: {} (rodadas {} de {}; falhas {}; parciais {})", veredito, feitas, total, falhas, parciais).s());
+    ulib::util::diario(fmt!(160, "RESULTADO plano {} {}/{}", veredito, feitas - falhas - parciais, total).s());
+    batimento(veredito);
     envia_retorno();
     if unsafe { ERRO_EXEC } {
         log("ERRO DE EXECUCAO: o sh nao iniciou numa sessao; marcador NAO gravado (codigo 2: o /init.sh cai na ponte source /testes.sh)");

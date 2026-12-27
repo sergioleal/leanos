@@ -43,3 +43,39 @@ pub fn tick_freq() -> u64 {
     unsafe { asm!("mrs {}, cntfrq_el0", out(reg) f, options(nomem, nostack)) };
     f
 }
+
+/// Diario de progresso dos testes (docs/UPDATE_VAZAO.md, 13.1): `/dados/testes/diario.log`, uma linha `HH:MM:SS texto` por
+/// passo/sessao/fim, em ordem. O FAT do kernel nao tem append: le o arquivo, acrescenta e regrava (limite 56000 bytes; passou, a linha
+/// e descartada). So acontece com /dados/testes montada; nunca imprime nem atrapalha o teste. O `update batimento` envia o novo em fatias.
+pub fn diario(texto: &str) {
+    const MAX: usize = 56000;
+    static mut BUF: [u8; MAX + 400] = [0; MAX + 400];
+    if crate::fs::stat("/dados/testes").is_none() {
+        return;
+    }
+    #[allow(static_mut_refs)]
+    let buf = unsafe { &mut BUF };
+    let mut n = crate::read_file("/dados/testes/diario.log", &mut buf[..MAX]).unwrap_or(0);
+    let s = crate::uptime_ms() / 1000;
+    let mut l = [0u8; 300];
+    let mut k = 0usize;
+    for b in [
+        b'0' + (s / 36000 % 10) as u8, b'0' + (s / 3600 % 10) as u8, b':', b'0' + (s / 600 % 6) as u8, b'0' + (s / 60 % 10) as u8, b':',
+        b'0' + (s / 10 % 6) as u8, b'0' + (s % 10) as u8, b' ',
+    ] {
+        l[k] = b;
+        k += 1;
+    }
+    for &b in texto.as_bytes().iter().take(280) {
+        l[k] = if b < b' ' { b' ' } else { b };
+        k += 1;
+    }
+    l[k] = b'\n';
+    k += 1;
+    if n + k > MAX {
+        return;
+    }
+    buf[n..n + k].copy_from_slice(&l[..k]);
+    n += k;
+    crate::fs::write("/dados/testes/diario.log", &buf[..n]);
+}
