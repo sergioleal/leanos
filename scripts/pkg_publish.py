@@ -186,6 +186,23 @@ def verify(d):
     sys.exit(1 if ruins else 0)
 
 
+PARTE_TAM = int(os.environ.get("LEANOS_PARTE_TAM", 1 << 20))  # o Worker de arquivos estaticos ignora Range: arquivos grandes tambem vao em partes blobs/<sha>.pNNN (iguais ao PARTE_TAM do update.rs)
+
+
+def partes(p, tam):
+    """Gera (sufixo, bytes) das partes de 1 MiB de um blob maior que 1 MiB."""
+    if tam <= PARTE_TAM:
+        return
+    with open(p, "rb") as f:
+        k = 0
+        while True:
+            d = f.read(PARTE_TAM)
+            if not d:
+                break
+            yield f".p{k:03d}", d
+            k += 1
+
+
 def export_local(a):
     import shutil
     num, arqs, texto, sig = build(Path(a.out))
@@ -193,6 +210,8 @@ def export_local(a):
     (www / "blobs").mkdir(parents=True, exist_ok=True)
     for rel, p, tam, h in arqs:
         shutil.copyfile(p, www / "blobs" / h)
+        for suf, d in partes(p, tam):
+            (www / "blobs" / (h + suf)).write_bytes(d)
     for pref in (f"pkg/{num:04d}", "latest"):
         (www / pref).mkdir(parents=True, exist_ok=True)
         (www / pref / "manifest.txt").write_bytes(texto)
@@ -208,7 +227,7 @@ def export_local(a):
             if l.startswith("arquivo "):
                 vivos.add(l.split(" ")[1])
     for b in (www / "blobs").iterdir():
-        if b.name not in vivos:
+        if b.name.split(".")[0] not in vivos:
             b.unlink()
     print(f"exportado em {www} (guardados os {keep} pacotes mais novos; {len(vivos)} blobs)")
 
@@ -264,6 +283,8 @@ def publish(a):
     for rel, p, tam, h in arqs:
         if not r2.existe("blobs/" + h):
             r2.put("blobs/" + h, p.read_bytes())
+            for suf, d in partes(p, tam):
+                r2.put("blobs/" + h + suf, d)
             novos += 1
             print("  enviado", rel)
     print(f"blobs: {novos} novos, {len(arqs) - novos} ja estavam no bucket")

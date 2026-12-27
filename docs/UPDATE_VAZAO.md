@@ -371,3 +371,14 @@ Ordem sugerida: A1, A2, A3, A1', depois B1..B3, B1' (a repeticao A1'/B1' mede a 
 - H5 a Quantum (interrupcoes/xHCI ou a thread de audio) tira tempo do nucleo da rede: sustenta = A3 pior que A2 pior que A1; teste = o proprio gradiente.
 
 **Decisao a partir do resultado.** RSR 0x4 presente -> net-rx128 sozinho como proximo pacote. RSR limpo e Quantum pior -> o problema e de escalonamento/CPU, fora desta frente (outra sessao). Nenhum dos dois -> investigar fora do Pi.
+
+## 18. Orcamento do autoboot e kernel em partes de 1 MiB (2026-12-27, branch claude/autoboot-orcamento)
+
+Dado: o `timeout 150 update autoboot` do `testes.sh` cortava o app aos 150 s, mas o orcamento do app e 60 s de rede + 480 s de download (renovado a cada arquivo). O Worker
+(arquivos estaticos) responde 200 a Range, entao o `leanos.img` (~8,5 MiB) baixava inteiro de novo a cada boot; a 7-50 KB/s nao cabe em 150 s (precisa de >= 57 KB/s).
+Hipotese H1 (sustenta: log do #0383 para em "baixando leanos.img" e recomeca; refutaria: staging com o leanos.img completo apos o corte; teste: `update vazao` + ver o staging).
+Mudancas (so user space e scripts): (1) `timeout 600 update autoboot` (cobre 60+480 s + instalacao); (2) `scripts/pkg_publish.py` publica TAMBEM `blobs/<sha>.pNNN` (partes de 1 MiB)
+para todo blob > 1 MiB (export e R2; a poda mantem as partes dos blobs vivos); (3) `update.rs`: sem Range (200), tenta as partes (GET simples, mesmos segmentos `.sNNN` retomaveis) e,
+se der 404, volta ao arquivo inteiro. Cada parte que conclui renova o orcamento; um corte deixa o staging mais perto do fim e o proximo boot continua da primeira parte que falta.
+**O PC precisa:** nada alem do fluxo de sempre (`pkg-atualizar.ps1` publica as partes sozinho); o proximo pacote publicado ja leva as partes. Pacotes antigos (sem partes) seguem funcionando (404 -> inteiro).
+QEMU: `qemu-range-test.ps1` com 3 casos (com Range; sem Range e sem partes; sem Range com partes de 2048 B). Nao provado no QEMU: gravacao/montagem no /dados do Pi.

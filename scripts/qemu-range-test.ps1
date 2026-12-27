@@ -1,6 +1,7 @@
 # Prova no QEMU virt do download em SEGMENTOS (HTTP Range) do `update` (pacote de teste com 2 arquivos de 5000 bytes, seg=2048):
 #   1) servidor COM Range (206): o pacote baixa em segmentos e o SHA-256 do todo confere;
-#   2) servidor SEM Range (responde 200): o update cai no download inteiro e termina igual.
+#   2) servidor SEM Range (responde 200) e SEM partes publicadas (404): o update cai no download inteiro e termina igual;
+#   3) servidor SEM Range mas com as PARTES blobs/<sha>.pNNN publicadas (pkg_publish.py; aqui de 2048 B): baixa por GETs simples das partes.
 # Sem disco no QEMU a gravacao/montagem dos segmentos (Writer) so o Pi prova; aqui vale o protocolo e o hash dos segmentos.
 #   .\scripts\qemu-range-test.ps1 [-Seconds 40]
 param([int]$Seconds = 40)
@@ -23,6 +24,11 @@ $b = New-Object byte[] 5000; $rng.NextBytes($b)
 [IO.File]::WriteAllBytes("$sd\leanos.img", $b)
 & python $py --sdroot $sd export --www $www --out $outp | Out-Null
 if ($LASTEXITCODE -ne 0) { $mx.ReleaseMutex(); throw 'falha ao exportar o pacote de teste' }
+$www2 = Join-Path $tmp 'www2'
+$env:LEANOS_PARTE_TAM = '2048'
+& python $py --sdroot $sd export --www $www2 --out (Join-Path $tmp 'pkg2') | Out-Null
+Remove-Item Env:\LEANOS_PARTE_TAM -ErrorAction SilentlyContinue
+if ($LASTEXITCODE -ne 0) { $mx.ReleaseMutex(); throw 'falha ao exportar o pacote com partes' }
 $srvpy = Join-Path $tmp 'srv.py'
 @'
 import http.server, os, re, sys
@@ -43,9 +49,9 @@ class H(http.server.SimpleHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", 8093), H).serve_forever()
 '@ | Set-Content -Encoding ASCII $srvpy
 $bad = 0
-foreach ($c in @(@{ t = 'servidor COM Range'; modo = 'range' }, @{ t = 'servidor SEM Range'; modo = 'inteiro' })) {
-    $log = Join-Path $tmp ("srv-$($c.modo).log")
-    $server = Start-Process python -ArgumentList @('-I', "`"$srvpy`"", "`"$www`"", $c.modo) -PassThru -WindowStyle Hidden -RedirectStandardError $log
+foreach ($c in @(@{ t = 'servidor COM Range'; modo = 'range'; www = $www; id = 'range' }, @{ t = 'servidor SEM Range e SEM partes'; modo = 'inteiro'; www = $www; id = 'inteiro' }, @{ t = 'servidor SEM Range, COM partes'; modo = 'inteiro'; www = $www2; id = 'partes' })) {
+    $log = Join-Path $tmp ("srv-$($c.id).log")
+    $server = Start-Process python -ArgumentList @('-I', "`"$srvpy`"", "`"$($c.www)`"", $c.modo) -PassThru -WindowStyle Hidden -RedirectStandardError $log
     try {
         Start-Sleep -Seconds 1
         Write-Host "== $($c.t)"
@@ -56,7 +62,9 @@ foreach ($c in @(@{ t = 'servidor COM Range'; modo = 'range' }, @{ t = 'servidor
         foreach ($p in @('FALHA', 'nao confere', 'panic')) { if ($serial.Contains($p)) { Write-Host "  PROIBIDO  $p"; $bad++ } }
         $n206 = ([regex]::Matches($slog, 'RANGE206')).Count
         if ($c.modo -eq 'range') { if ($n206 -ge 3) { Write-Host "  ok     $n206 pedidos Range atendidos (206)" } else { Write-Host "  FALTA  pedidos Range (vistos $n206)"; $bad++ } }
-        else { if ($n206 -eq 0) { Write-Host '  ok     sem Range: caiu no download inteiro' } else { Write-Host '  PROIBIDO  Range atendido'; $bad++ } }
+        else { if ($n206 -eq 0) { Write-Host '  ok     sem Range: nenhum 206' } else { Write-Host '  PROIBIDO  Range atendido'; $bad++ } }
+        if ($c.id -eq 'partes') { if ($serial -match 'em partes de 1 MiB' -and $slog -match '\.p000') { Write-Host '  ok     baixou pelas partes .pNNN' } else { Write-Host '  FALTA  download pelas partes .pNNN'; $bad++ } }
+        if ($c.id -eq 'inteiro') { if ($serial -match 'servidor sem as partes') { Write-Host '  ok     sem partes (404): voltou ao arquivo inteiro' } else { Write-Host '  FALTA  aviso servidor sem as partes'; $bad++ } }
     } finally { & taskkill /T /F /PID $server.Id 2>&1 | Out-Null }
 }
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

@@ -749,6 +749,11 @@ struct Plan {
 static SEG_TAM: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(1 << 20);
 static SEM_RANGE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static mut RANGE_REQ: Option<(u64, u64)> = None;
+/// Servidor sem Range (o Worker de arquivos estaticos responde 200): o pacote publica os arquivos grandes TAMBEM em partes de 1 MiB
+/// `blobs/<sha>.pNNN` (scripts/pkg_publish.py). Modo partes: cada segmento e um GET simples dessa parte (sem Range). `SEM_PARTES`: o
+/// servidor nao tem as partes (404): volta ao arquivo inteiro.
+static MODO_PARTES: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static SEM_PARTES: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 const ERR_SEM_RANGE: &str = "o servidor nao entende Range (respondeu 200)";
 /// Perfil por segundo do arquivo em curso: bytes recebidos e ms gastos gravando no /dados (uma linha no diario ao fim do arquivo).
 static mut PERFIL: [(u32, u32); 48] = [(0, 0); 48];
@@ -822,7 +827,8 @@ fn perfil_despeja(rotulo: &str) {
 }
 
 fn baixar_segmentado(net: &mut Net, s: &Server, e: &Entry, rel: &str, dest: &str, grava: bool) -> Res<()> {
-    let seg = SEG_TAM.load(core::sync::atomic::Ordering::Relaxed).max(1024);
+    let partes = MODO_PARTES.load(core::sync::atomic::Ordering::Relaxed);
+    let seg = SEG_TAM.load(core::sync::atomic::Ordering::Relaxed).max(1024); // em modo partes tem de ser o tamanho que o pkg_publish usou (1 MiB)
     let n = e.size.div_ceil(seg);
     let mut h = Sha256::new(); // so no dry-run (sem disco): confere a soma dos segmentos
     perfil_zera();
@@ -838,8 +844,11 @@ fn baixar_segmentado(net: &mut Net, s: &Server, e: &Entry, rel: &str, dest: &str
             ulib::fs::remove(sp.as_str());
         }
         let mut w = if grava { Some(ulib::fs::Writer::begin(sp.as_str(), len).ok_or("nao consegui criar o segmento (pasta/espaco?)")?) } else { None };
-        unsafe { RANGE_REQ = Some((a, b)) };
-        let got = get(net, s, rel, |c| {
+        if !partes {
+            unsafe { RANGE_REQ = Some((a, b)) };
+        }
+        let rel_seg = if partes { path(format_args!("{rel}.p{k:03}")) } else { path(format_args!("{rel}")) };
+        let got = get(net, s, rel_seg.as_str(), |c| {
             if !grava {
                 h.update(c);
             }
@@ -1382,7 +1391,9 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
             reusados += 1;
             return Ok(()); // ja baixado antes (retomada)
         }
-        if e.size > SEG_TAM.load(core::sync::atomic::Ordering::Relaxed) && !SEM_RANGE.load(core::sync::atomic::Ordering::Relaxed) {
+        let sem_range = SEM_RANGE.load(core::sync::atomic::Ordering::Relaxed);
+        let partes_ok = sem_range && !SEM_PARTES.load(core::sync::atomic::Ordering::Relaxed);
+        if (!sem_range || partes_ok) && e.size > SEG_TAM.load(core::sync::atomic::Ordering::Relaxed) {
             let t_seg = uptime_ms();
             let rel_g = path(format_args!("blobs/{}", hx.as_str()));
             match baixar_segmentado(net, &s, e, rel_g.as_str(), dest.as_str(), grava) {
@@ -1395,7 +1406,30 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
                 }
                 Err(ERR_SEM_RANGE) => {
                     SEM_RANGE.store(true, core::sync::atomic::Ordering::Relaxed);
-                    prog(format_args!("servidor sem Range: baixando arquivos grandes de uma vez"));
+                    MODO_PARTES.store(true, core::sync::atomic::Ordering::Relaxed);
+                    prog(format_args!("servidor sem Range: tentando as partes de 1 MiB (blobs/<sha>.pNNN)"));
+                    eco!("INFO servidor sem Range: tentando as partes de 1 MiB (blobs/<sha>.pNNN)");
+                    let t_seg = uptime_ms();
+                    match baixar_segmentado(net, &s, e, rel_g.as_str(), dest.as_str(), grava) {
+                        Ok(()) => {
+                            baixados += 1;
+                            bytes_baixados += e.size;
+                            DL_FEITO_ARQ.store(baixados, core::sync::atomic::Ordering::Relaxed);
+                            prog(format_args!("baixado {} em partes de 1 MiB em {} ms ({} baixados, {} bytes no total)", e.path, uptime_ms() - t_seg, baixados, bytes_baixados));
+                            eco!("INFO baixado {} em partes de 1 MiB em {} ms", e.path, uptime_ms() - t_seg);
+                            return Ok(());
+                        }
+                        Err(er) if er.contains("404") => {
+                            SEM_PARTES.store(true, core::sync::atomic::Ordering::Relaxed);
+                            MODO_PARTES.store(false, core::sync::atomic::Ordering::Relaxed);
+                            prog(format_args!("servidor sem as partes: baixando arquivos grandes de uma vez"));
+                            eco!("INFO servidor sem as partes: baixando arquivos grandes de uma vez");
+                        }
+                        Err(er) => {
+                            ulib::logln!("FALHA {}: {}", e.path, er);
+                            return Err(er);
+                        }
+                    }
                 }
                 Err(er) => {
                     ulib::logln!("FALHA {}: {}", e.path, er);

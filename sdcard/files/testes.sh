@@ -8,7 +8,8 @@ test -d /dados || exit 1
 test -d /dados/testes || mkdir /dados/testes
 # Atualizacao remota automatica (docs/UPDATE.md): so com `auto=on` no /update.cfg do cartao. Se o canal de teste tem pacote MAIOR, instala e
 # REINICIA (o boot novo roda o autorun do pacote novo); sem pacote novo segue o plano. Pacote ja tentado e nao confirmado nao se repete.
-test -f /bin/update && timeout 150 update autoboot
+# timeout 600 = orcamento do app (60 s de rede + 480 s de download, renovado a cada arquivo, + instalacao): com 150 o sh matava o app no meio do leanos.img.
+test -f /bin/update && timeout 600 update autoboot
 # Tela: so "n/N descricao" por passo e a linha final (docs/TESTES.md, "Tela"). O resto vai para os arquivos em /dados/testes.
 tconta
 tquiet on
