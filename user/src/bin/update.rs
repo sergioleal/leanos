@@ -692,10 +692,17 @@ const ERR_SEM_RANGE: &str = "o servidor nao entende Range (respondeu 200)";
 /// Perfil por segundo do arquivo em curso: bytes recebidos e ms gastos gravando no /dados (uma linha no diario ao fim do arquivo).
 static mut PERFIL: [(u32, u32); 48] = [(0, 0); 48];
 static mut PERFIL_T0: u64 = 0;
+/// Uso de CPU de cada nucleo (%) no segundo anterior a cada amostra do perfil (mesma conta da barra do kernel: 100 - ocioso) e o
+/// ultimo par (uptime, ticks ociosos) lido; serve para saber se o download ocupa so 1 nucleo ou os 4 (analise da vazao, 2026-12-27).
+static mut PERFIL_CPU: [[u8; 4]; 48] = [[0; 4]; 48];
+static mut CPU_ANT: (u64, [u64; 4]) = (0, [0; 4]);
+static mut CPU_PS_FEITO: bool = false;
 fn perfil_zera() {
     unsafe {
         PERFIL = [(0, 0); 48];
+        PERFIL_CPU = [[0; 4]; 48];
         PERFIL_T0 = uptime_ms();
+        CPU_ANT = (0, [0; 4]);
     }
 }
 fn perfil_amostra(bytes: usize, wr_ms: u64) {
@@ -703,6 +710,19 @@ fn perfil_amostra(bytes: usize, wr_ms: u64) {
         let i = (((uptime_ms() - PERFIL_T0) / 1000) as usize).min(47);
         PERFIL[i].0 += bytes as u32;
         PERFIL[i].1 += wr_ms as u32;
+        if let Some(st) = ulib::stats::read() {
+            let ant = CPU_ANT;
+            if ant.0 != 0 && st.uptime_ms > ant.0 + 900 {
+                let dms = st.uptime_ms - ant.0;
+                for c in 0..4 {
+                    let ocioso = (st.idle[c].saturating_sub(ant.1[c])) * 1000 / st.tick_hz;
+                    PERFIL_CPU[i][c] = 100u64.saturating_sub(ocioso * 100 / dms.max(1)).min(100) as u8;
+                }
+                CPU_ANT = (st.uptime_ms, st.idle);
+            } else if ant.0 == 0 {
+                CPU_ANT = (st.uptime_ms, st.idle);
+            }
+        }
     }
 }
 fn perfil_despeja(rotulo: &str) {
@@ -717,6 +737,27 @@ fn perfil_despeja(rotulo: &str) {
         }
     }
     prog(format_args!("{}", t.as_str()));
+    let mut c = Text::<500>::new();
+    let _ = write!(c, "cpu {rotulo} (s: % dos nucleos 0/1/2/3):");
+    unsafe {
+        #[allow(static_mut_refs)]
+        let pc = &PERFIL_CPU;
+        let ult = pc.iter().rposition(|x| x.iter().any(|&v| v != 0)).unwrap_or(0);
+        for (i, x) in pc.iter().enumerate().take(ult + 1).take(40) {
+            let _ = write!(c, " {i}:{}/{}/{}/{}", x[0], x[1], x[2], x[3]);
+        }
+        // uma vez por execucao: quem sao as threads, em que nucleo rodaram e quanta CPU gastaram (o mesmo do comando ps)
+        if !CPU_PS_FEITO {
+            CPU_PS_FEITO = true;
+            prog(format_args!("{}", c.as_str()));
+            let mut buf = [0u8; 1024];
+            for l in ulib::ps(&mut buf).lines() {
+                prog(format_args!("ps: {l}"));
+            }
+            return;
+        }
+    }
+    prog(format_args!("{}", c.as_str()));
 }
 
 fn baixar_segmentado(net: &mut Net, s: &Server, e: &Entry, rel: &str, dest: &str, grava: bool) -> Res<()> {

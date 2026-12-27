@@ -57,3 +57,44 @@ Não há evidência de que o `smoltcp` em si, o HTTP/1.0 ou o handshake por arqu
 1. Pacote de medida (só log): M1 + M2 + M3, no mesmo pacote de teste, com os números por arquivo no `update_falha.log`/progresso. Resultado decide a ordem 1, 2 ou 7.
 2. Se H1/H2 se confirmarem: opção 1 + 2 (app) e, com aprovação, a 7.
 3. Em paralelo, no PC: opção 3 (partes de 1 MiB no publicador) e medir quanto do `leanos.img` muda entre builds consecutivos (opção 4), sem nenhum pacote.
+
+## 6. Adendo 2026-12-27: foto do #0371→#0373, CPU nos 4 núcleos e custo por arquivo
+
+Dados da foto (gestora): 18 arquivos / 10.374 KB; plano "20174 ms"; real >3 min; taxa 141 → 57 KB/s; arquivos de poucos KB levam 15 a 20 s cada; barra de CPU 78/100/78/78 %, `threads 5` (menu ocioso: 0/0/0/0 %, `threads 4`); DHCP 10,9 s. Baseline no PC: `leanos.img` a ~6 MB/s, arquivo pequeno em ~40 ms.
+
+### 6.1 CPU 78–100 % nos 4 núcleos (prioridade)
+
+**O que o código diz (lido, não medido):**
+- A barra faz `100 − ticks_do_idle×100/100` por núcleo (`src/main.rs update_status_bar`). O idle de cada núcleo é um `wfi` (`smp.rs secondary_main`, `main.rs`): ocioso de verdade, não espera ativa.
+- O tick é contado na thread que **está rodando no instante do tick** (`task::on_tick`, 100 Hz por núcleo). Um núcleo sem tick (`timer::tick_off`, usado no núcleo 3 pela thread de áudio em baixa latência) **não acumula ticks ociosos e aparece como 100 %**, mesmo parado.
+- O app `update` é **uma** thread; o laço `net.poll()` + `yield_now` ocupa **1** núcleo. `yield_now` com uma só thread pronta devolve a mesma thread no mesmo núcleo (`switch` cai em `eligible(cur)`), então não espalha a carga. `ulib::wait` do pai dorme 20 ms entre consultas (não gira). `threads 5` = as 4 de antes + o update.
+- Logo, **a leitura do código explica no máximo 1 núcleo ocupado**. Os outros 3 não têm dono identificado.
+
+| # | Hipótese | Sustenta | Refutaria / teste que decide |
+|---|---|---|---|
+| C1 | Artefato de contagem: núcleos sem tick (ou com IRQ mascarada por muito tempo) leem 100 % sem trabalho | núcleo 1 a 100 % exato, os outros em 78 % | `info` (ticks e IRQs por núcleo) antes e durante: núcleo cujo contador de ticks **não anda** = artefato |
+| C2 | Thread do kernel gira com o update ligado (`usb`/`audio`/outra): a thread de áudio gira em laço ocupado **só** com `low_latency()` e fluxo ativo (`ACTIVE`); `MIDI 1` na foto mostra aparelho presente | `ps` mostra CPU(s) crescendo numa thread `[k]` | `ps` duas vezes com 10 s: quem cresce ~10 s por 10 s é o girador, e a coluna CORE diz onde |
+| C3 | Carga espalhada: duas ou mais threads prontas que cedem a vez (`update` + outra) migram entre núcleos a cada tick (afinidade só "suave") | `ps` com CPU dividida em vários núcleos | mesma medida; somar CPU(s) por thread ≈ 3,3 s/s mostra se é uma thread espalhada ou várias |
+| C4 | Interrupção em excesso (GEM/USB) por núcleo | IRQs por núcleo altas no `info` | `info` antes/depois |
+| C5 | Disputa da trava global do escalonador (todo tick de todo núcleo e todo `yield`) | só se C2/C3 mostrarem muita troca | contagem de trocas; baixo prazo de verificação |
+
+**Medida pedida sem tocar no produto — duas formas:**
+1. **Sem código (já existe):** no cartão com o app atual, rodar `update autoboot &` seguido de `ps; info; sleep 10; ps; info` no shell e fotografar. `ps` dá, por thread, estado, núcleo e CPU(s); `info` dá ticks/IRQs por núcleo.
+2. **Com o novo log do app (este commit, só diagnóstico):** a cada arquivo baixado o diário traz `cpu <arquivo> (s: % dos nucleos 0/1/2/3)` por segundo e, **uma vez por execução**, as linhas `ps:` (thread, núcleo, CPU). Aparece no `rede_diag`/`progresso` e volta pelo retorno.
+
+Não se prova no QEMU (a conta de CPU do QEMU/TCG não representa o Pi); a medida é no Pi.
+
+### 6.2 As quatro perguntas da gestora
+
+**(a) Custo fixo por arquivo pequeno (15–20 s).** Não há nada no PC parecido (40 ms). O app termina o corpo quando recebe `Content-Length` (não espera o FIM da conexão), então o tempo está **antes** (conexão/pedido/cabeçalho) ou **depois** (fechar o socket, abrir o seguinte). Hipóteses: **H-a1** perda do SYN/SYN-ACK com retransmissão do TCP em 1, 2, 4, 8 s (soma 15 s, a ordem de grandeza observada); sustenta: a faixa 15–20 s por arquivo; refutaria: `conexao` (ms) já anotada por arquivo no diário < 1 s. **H-a2** porta local reaproveitada enquanto o servidor ainda guarda a conexão anterior (TIME-WAIT) e ignora o SYN; teste: a mesma medida mais a porta local de cada tentativa. **H-a3** o `poll` do app não roda durante a gravação do arquivo anterior no exFAT. Teste decisivo: o diário já traz, por arquivo, conexão, 1º byte e corpo (`56df5c1`); ler esses três números dos arquivos pequenos separa as três.
+
+**(b) Média cai com o tempo (141 → 57 KB/s).** O que mudou ao longo do download: tamanho do `/dados` (pasta de staging com mais arquivos), SD mais "sujo" (gravação cada vez mais lenta), retransmissões acumuladas. Hipóteses: **H-b1** a gravação no SD fica mais lenta (fragmentação/limpeza de bloco): `ms gravando` por segundo cresce no `perfil`; **H-b2** o anel de recepção (16 quadros) transborda mais quando a gravação demora mais (H1/H2 do §2). Não há segmentação Range em produção (o Worker não atende Range), então segmentos não explicam a queda.
+
+**(c) A CPU alta interfere?** Só interferiria se um girador ocupasse o mesmo núcleo do app ou o do driver. Depende de 6.1; hoje **não há evidência de interferência**, só de uso alto sem dono. A medida de C2/C3 responde.
+
+**(d) Prazo "plano em N ms" mal calibrado.** O plano assume ~500 KB/s (10.374 KB → 20 s); a vazão real foi 57–141 KB/s (cerca de 3 min). Proposta: o plano usa a vazão **medida** (a do primeiro arquivo, com piso de 50 KB/s) em vez de constante, e a tela mostra "estimativa" só depois do primeiro arquivo. É só texto; não muda o comportamento (o prazo real de download é o orçamento próprio de 480 s por arquivo).
+
+### 6.3 Ordem proposta (nenhuma altera rede ou kernel antes da medida)
+1. Medir 6.1 (item 1 acima, sem código, ou o pacote com o log novo).
+2. Se C2/C3: corrigir o girador/afinidade (decisão do dono do código; **toca o kernel: só com aprovação do usuário**).
+3. Em seguida as opções 1 e 2 do §3 (receber em RAM e gravar depois; janela ≤ anel) e, se H1 for provada, a 7.
