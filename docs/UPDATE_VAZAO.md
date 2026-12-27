@@ -329,3 +329,45 @@ Mudanca (user space, so `update.rs`): os 5 `yield_now` dos lacos sem dado/quadro
 `ulib::sleep(1)` (1 tick = 10 ms). Com dado o laco nao chega la. Risco/H2: acordar so a cada 10 ms limita a vazao pelo anel RX (16 quadros ~ 2,4 MB/s; 64 no net-rx128) e
 soma ate 10 ms por espera de ACK; sustenta: vazao cair com a barra aparecendo; teste: `update vazao n=10` antes/depois (criterio mediana >= 500 KB/s, 0 falha) e a CPU por
 nucleo do perfil (linha `cpu` do log). Resultado esperado: CPU do nucleo do update cai de ~100% para baixa, a barra anda durante o download. WFE/SEV (branch net-wait) fica separado.
+
+## 17. Plano de medicao `update vazao n=10` (2026-12-27, so plano; sem pacote)
+
+Dado do usuario (N=1 cada): 5 KB/s com Quantum conectada, 52 KB/s sem. Um N=1 nao separa nada; este plano repete com n=10 e uma variavel por rodada.
+
+**Regras.** Mesmo cartao, mesma hora (rodadas intercaladas, nao em blocos longos), mesmo alvo (`alvo=bin/update`), mesma rede. Uma variavel por rodada. Nao misturar rede, escalonador e audio.
+Nao aumentar o anel RX (net-rx128) sem evidencia de overrun (RSR 0x4 em `placa na falha:` ou no `eth.trafego`). Anotar xHCI/porta da Quantum (usb0/usb1, posicao).
+
+**Matriz (A = pacote com 1a63332, sem sleep; B = pacote com b7a0345, sleep 1 tick).**
+
+| Rodada | Pacote | Quantum | Fluxo de audio | Variavel |
+|---|---|---|---|---|
+| A1 | A | desconectada | - | linha de base |
+| A2 | A | plugada | parado | presenca do dispositivo |
+| A3 | A | plugada | ativo | carga de audio |
+| B1 | B | desconectada | - | sleep |
+| B2 | B | plugada | parado | sleep + dispositivo |
+| B3 | B | plugada | ativo | sleep + audio |
+
+Ordem sugerida: A1, A2, A3, A1', depois B1..B3, B1' (a repeticao A1'/B1' mede a deriva da rede no tempo). O pacote B so entra depois de A concluido (pacotes separados).
+
+**Por rodada, registrar (tabela com unidade e N):** mediana, quartis, min, max (KB/s, n=10); falhas/10; `conexao`, `1o byte`, `corpo` medianos (ms); CPU por nucleo (%) do perfil; RSR/TSR e quadros rx/tx de `eth.trafego`; linhas `placa na falha:` e `fase=`/`recebidos` do `update_falha.log`.
+
+**Validacao separada em seis itens (barra andando NAO basta):**
+
+| Item | Medida | Aprova |
+|---|---|---|
+| Responsividade da barra | barra do topo anda durante o download; CPU do nucleo do update | so informativa |
+| Vazao | mediana e quartis de KB/s | mediana >= 500 KB/s |
+| Integridade | SHA-256 de cada download | 10/10 conferem |
+| Conclusao | `rede_vazao OK`, 0 falha, sem retry | n/n |
+| Convivencia com a Quantum | A2/A3 contra A1; B2/B3 contra B1 | sem perda de vazao relevante |
+| Preservacao do audio | com fluxo ativo: erros/xruns do audio durante o `vazao` (relatorio do teste de audio existente) | 0 a mais que sem `vazao` |
+
+**Hipoteses (nunca "confirmado"):**
+- H1 overrun do anel RX: sustenta = RSR 0x4 e vazao que sobe sem a Quantum; refutaria = RSR limpo com vazao baixa; teste = A1 contra A3 com o RSR.
+- H2 espera ativa disputa CPU: sustenta = CPU do update alta e B melhor que A; refutaria = CPU baixa e vazao igual; teste = A contra B nas mesmas condicoes.
+- H3 sleep de 10 ms atrapalha: sustenta = B pior que A sem Quantum, com RSR 0x4; refutaria = B >= A; teste = A1 contra B1.
+- H4 perda fora do Pi: sustenta = RSR limpo, vazao igual com e sem Quantum, PC no mesmo switch ~6 MB/s; teste = A1 e B1 no mesmo horario do `vazao` do PC.
+- H5 a Quantum (interrupcoes/xHCI ou a thread de audio) tira tempo do nucleo da rede: sustenta = A3 pior que A2 pior que A1; teste = o proprio gradiente.
+
+**Decisao a partir do resultado.** RSR 0x4 presente -> net-rx128 sozinho como proximo pacote. RSR limpo e Quantum pior -> o problema e de escalonamento/CPU, fora desta frente (outra sessao). Nenhum dos dois -> investigar fora do Pi.
