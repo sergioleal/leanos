@@ -123,3 +123,23 @@ Pedido: trocar `net.poll()` + `yield_now()` por espera que não consome CPU e ti
 Teste que decide, sem pacote: (a) no dmesg_boot do boot de 22:15, ler a linha do banner (commit/versão do kernel), `Tryboot` e `Bootargs`; (b) ver o `/instalado.txt`/`pacote.txt` e o resultado do update **no boot seguinte** (se for 0373 e sem `VOLTOU`, é B1).
 
 **Correção proposta (só `init.sh`/app, sem tocar A/B nem assinatura):** enquanto existir `/pendente.txt` o autorun **não lê o `/pacote.txt` nem roda o plano**; espera (até ~600 s, com 1 linha de progresso) o `ab-boot` terminar e, ao sumir o pendente, **reinicia normal** (`reboot`), de modo que o plano rode já com kernel e arquivos do mesmo pacote. Custo: um reinício a mais (~30 s). Alternativa sem reinício: depois de esperar, reexecutar o `init.sh` novo (mais frágil: o script é trocado enquanto roda). Recomendo a primeira.
+
+## 9. Diretriz do usuário: WFE/SEV no lugar da espera ativa (2026-12-27)
+
+**O que já existe e o que impede usar no app:**
+- O kernel já usa WFE/SEV em espera medida (`usb_audio.rs esp_espera`: confere o contador, `wfe`, reconfere; o SEV nunca substitui o contador; rede de segurança = evento do timer genérico a cada ~4,7 µs, prazo próprio). Microbenchmark isolado em `drivers/wfe_iso.rs` (`docs/PLANO_WFE_ISOLADO.md`).
+- **`wfe` em EL0 é interceptado** (`SCTLR_EL1.nTWE = 0`, `boot.s`): o app `update` (usuário) **não pode** executar WFE. Só dentro do kernel, por syscall.
+- **A placa não gera evento de RX**: a GEM do RP1 não tem IRQ ligada no driver e nenhum código dá `sev` quando um quadro chega. Sem ele, só o evento periódico do timer acorda o `wfe`.
+
+**Proposta (toca o kernel: precisa de aprovação do usuário; escalonador e timers intactos):**
+
+| Passo | O quê | Onde | Observação |
+|---|---|---|---|
+| W0 | Medir a linha de base (KB/s, % por núcleo, `ps`) com o log novo `ae11a68` | só app | sem mudança |
+| W1 | Syscall `net_wait(timeout_us)`: laço `confere descritor RX da GEM → wfe → reconfere`, prazo em ticks do contador, evento do timer como rede de segurança (mesmo protocolo do `esp_espera`); o app troca `yield_now()` por ela nos laços de espera de rede (`update.rs` ~328/397/485/649/2122) | kernel (driver de rede + syscall) | acorda em ≤ ~5 µs, muito menos que o anel (~250 µs); nunca dorme sem prazo |
+| W2 | Meça: KB/s e % por núcleo antes/depois, uma variável por vez | Pi | critério de aceite: KB/s não cai e os núcleos de fora do download param de subir |
+| W3 (opcional, depois) | IRQ da GEM acordando uma thread bloqueada (o núcleo vai ao `wfi` do idle) | kernel/driver | só se W2 mostrar que W1 não basta |
+
+**Limite a registrar (hipótese, a medir em W2):** a barra de CPU conta "fora da thread idle". Uma thread dentro de `net_wait` (WFE dentro da syscall) **continua contando como núcleo ocupado**, mesmo gastando pouca energia. Para a barra cair, a thread precisa **bloquear** (estado dormindo, núcleo no `wfi` do idle), que é o W3. Portanto W1 melhora latência/energia e tira a disputa de trava (`yield_now` bate na trava global do escalonador a cada volta), mas **não zera a barra**. Isso vale para o app inteiro: só o W3 faz o `update` não aparecer nos núcleos.
+
+**No app (sem kernel), enquanto isso:** receber em RAM e gravar depois (§3 opção 1), e dormir 1 tick só onde não há corpo em curso (DHCP, DNS, cabeçalho).
