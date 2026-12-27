@@ -418,6 +418,14 @@ fn get(net: &mut Net, s: &Server, rel: &str, mut body: impl FnMut(&[u8]) -> bool
     }
 }
 
+/// Erros de rede em que refazer o arquivo inteiro faz sentido (o resto, como SHA diferente ou disco, nao melhora tentando de novo).
+/// Tempo sem NENHUM byte do servidor antes de desistir de um GET (era 15 s; o Pi viu 'parou de enviar' com ~13 KB/s no #0376).
+const INATIVO_MS: u64 = 30_000;
+
+fn retentavel(er: &str) -> bool {
+    er.contains("parou de enviar") || er.contains("TCP nao abriu") || er.contains("sem resposta HTTP")
+}
+
 fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]) -> bool) -> Res<u64> {
     let t_ini = uptime_ms();
     unsafe {
@@ -529,8 +537,8 @@ fn get_uma_vez(net: &mut Net, s: &Server, rel: &str, body: &mut impl FnMut(&[u8]
                 if !st.may_recv() && !st.can_recv() {
                     break;
                 }
-                if uptime_ms() - last > 15_000 {
-                    return Err("o servidor parou de enviar (15 s)");
+                if uptime_ms() - last > INATIVO_MS {
+                    return Err("o servidor parou de enviar (30 s)");
                 }
                 if prazo_estourou() {
                     return Err(PRAZO_ESGOTADO);
@@ -1166,6 +1174,83 @@ fn stats() -> &'static mut Stats {
     unsafe { &mut STATS }
 }
 
+/// `update vazao [n=10] [alvo=bin/update] [url=...]`: teste repetivel de REDE (docs/UPDATE_VAZAO.md, 15). Baixa `n` vezes o MESMO blob do
+/// manifesto assinado (so em RAM, sem gravar nada: mede rede + smoltcp + hash, sem o disco), cada vez numa conexao nova, e dá por
+/// download: KB/s, tempo de conexao, ate o 1o byte, corpo; no fim mediana/quartis/min/max, falhas e o veredito
+/// (criterio: mediana >= 500 KB/s e nenhuma falha). O log `perfil` (ae11a68) leva o % dos 4 nucleos por segundo de cada download.
+fn vazao(o: &Opts, args: &str) {
+    let arg = |k: &str| args.split_whitespace().find_map(|t| t.strip_prefix(k));
+    let n = arg("n=").and_then(|v| v.parse::<usize>().ok()).unwrap_or(10).clamp(1, 30);
+    let alvo = arg("alvo=").unwrap_or("bin/update");
+    let r = Net::open().and_then(|mut net| {
+        let t_c = uptime_ms();
+        let s = connect(&mut net, o.url.as_str())?;
+        let dhcp_dns_ms = uptime_ms() - t_c;
+        let mut sig = Text::<160>::new();
+        let nm = fetch_manifest(&mut net, &s, o.pub_hex, &mut sig)?;
+        let text = core::str::from_utf8(&mani_buf()[..nm]).map_err(|_| "manifesto nao e texto")?;
+        let mut sha = Text::<80>::new();
+        let mut tam = 0u64;
+        for l in text.lines() {
+            let mut it = l.split(' ');
+            if it.next() == Some("arquivo") {
+                let (h, sz, p) = (it.next().unwrap_or(""), it.next().unwrap_or("0"), it.next().unwrap_or(""));
+                if p == alvo {
+                    sha.push_str(h);
+                    tam = sz.parse().unwrap_or(0);
+                }
+            }
+        }
+        if sha.as_str().is_empty() || tam == 0 {
+            return Err("vazao: o alvo nao esta no manifesto (alvo=caminho)");
+        }
+        let rel = path(format_args!("blobs/{}", sha.as_str()));
+        eco!("vazao: alvo {alvo} ({tam} B), {n} downloads; rede+DNS {dhcp_dns_ms} ms");
+        let mut kbs = [0u64; 30];
+        let mut falhas = 0usize;
+        let mut ok = 0usize;
+        for i in 0..n {
+            let st0 = *stats();
+            let t0 = uptime_ms();
+            let mut h = Sha256::new();
+            perfil_zera();
+            let got = get(&mut net, &s, rel.as_str(), |c| {
+                h.update(c);
+                perfil_amostra(c.len(), 0);
+                true
+            });
+            let dt = (uptime_ms() - t0).max(1);
+            perfil_despeja(alvo);
+            let st1 = *stats();
+            let mut hs = [0u8; 64];
+            match got {
+                Ok(t) if t == tam && hex_encode(&h.finish(), &mut hs) == sha.as_str() => {
+                    kbs[ok] = tam * 1000 / 1024 / dt;
+                    eco!("vazao {}/{n}: {} KB/s ({tam} B em {dt} ms); conexao {} ms, 1o byte {} ms, corpo {} ms", i + 1, kbs[ok], st1.conn_ms - st0.conn_ms, st1.ttfb_ms - st0.ttfb_ms, st1.corpo_ms - st0.corpo_ms);
+                    ok += 1;
+                }
+                Ok(t) => {
+                    falhas += 1;
+                    eco!("vazao {}/{n}: FALHA tamanho/SHA ({t} B de {tam})", i + 1);
+                }
+                Err(e) => {
+                    falhas += 1;
+                    eco!("vazao {}/{n}: FALHA {e} apos {dt} ms", i + 1);
+                }
+            }
+        }
+        let v = &mut kbs[..ok];
+        v.sort_unstable();
+        let (med, q1, q3, mn, mx) = if ok > 0 { (v[ok / 2], v[ok / 4], v[(ok * 3 / 4).min(ok - 1)], v[0], v[ok - 1]) } else { (0, 0, 0, 0, 0) };
+        let bom = falhas == 0 && med >= 500;
+        resultado(o, format_args!("rede_vazao {}: n={n} ok={ok} falhas={falhas}; mediana {med} KB/s, quartis {q1}-{q3}, min {mn}, max {mx} (alvo {alvo}, {tam} B; criterio: mediana >= 500 KB/s e 0 falha em {n}/{n})", if bom { "OK" } else { "FALHA" }));
+        Ok(())
+    });
+    if let Err(e) = r {
+        resultado(o, format_args!("rede_vazao FALHA: {e}"));
+    }
+}
+
 fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
     let t_conn = uptime_ms();
     let s = connect(net, o.url.as_str())?;
@@ -1267,31 +1352,50 @@ fn run_net(cmd: &str, o: &Opts, net: &mut Net) -> Res<()> {
         }
         let n_ind = DL_FEITO_ARQ.load(core::sync::atomic::Ordering::Relaxed) + 1;
         let n_tot = DL_ARQ.load(core::sync::atomic::Ordering::Relaxed);
-        let mut w = if grava {
-            ulib::fs::remove(dest.as_str());
-            Some(ulib::fs::Writer::begin(dest.as_str(), e.size).ok_or_else(|| {
-                flog(format_args!("blob {n_ind}/{n_tot} {}: gravar em staging FALHOU (nao criou o arquivo de {} B: pasta/espaco?)", e.path, e.size));
-                "nao consegui criar o arquivo de staging (pasta/espaco?)"
-            })?)
-        } else {
-            None
-        };
-        let mut h = Sha256::new();
+        // Ate 3 tentativas do ARQUIVO inteiro (o Worker nao serve Range): servidor que para de enviar, conexao que nao abre ou fecha sem
+        // cabecalho nao derrubam a instalacao na 1a; cada tentativa recomeca o arquivo do zero (escrita e hash novos) e espera 2 s.
         let rel = path(format_args!("blobs/{}", hx.as_str()));
-        if e.size >= 65536 {
-            prog(format_args!("baixando {} ({} bytes)", e.path, e.size));
-        }
         let t_arq = uptime_ms();
         let st0 = *stats();
-        flog(format_args!("blob {n_ind}/{n_tot} {} ({} B): baixando", e.path, e.size));
-        perfil_zera();
-        let got = get(net, &s, rel.as_str(), |c| {
-            h.update(c);
-            let t = uptime_ms();
-            let ok = w.as_mut().is_none_or(|w| w.write(c));
-            perfil_amostra(c.len(), uptime_ms() - t);
-            ok
-        });
+        let mut tent_arq = 0u32;
+        let (mut w, got, mut h) = loop {
+            let mut w = if grava {
+                ulib::fs::remove(dest.as_str());
+                Some(ulib::fs::Writer::begin(dest.as_str(), e.size).ok_or_else(|| {
+                    flog(format_args!("blob {n_ind}/{n_tot} {}: gravar em staging FALHOU (nao criou o arquivo de {} B: pasta/espaco?)", e.path, e.size));
+                    "nao consegui criar o arquivo de staging (pasta/espaco?)"
+                })?)
+            } else {
+                None
+            };
+            let mut h = Sha256::new();
+            if e.size >= 65536 {
+                prog(format_args!("baixando {} ({} bytes){}", e.path, e.size, if tent_arq > 0 { " [nova tentativa]" } else { "" }));
+            }
+            flog(format_args!("blob {n_ind}/{n_tot} {} ({} B): baixando (tentativa {} de 3)", e.path, e.size, tent_arq + 1));
+            perfil_zera();
+            let got = get(net, &s, rel.as_str(), |c| {
+                h.update(c);
+                let t = uptime_ms();
+                let ok = w.as_mut().is_none_or(|w| w.write(c));
+                perfil_amostra(c.len(), uptime_ms() - t);
+                ok
+            });
+            if let Err(er) = &got {
+                if tent_arq < 2 && retentavel(er) && !prazo_estourou() {
+                    if let Some(w) = w.take() {
+                        w.abort();
+                    }
+                    tent_arq += 1;
+                    flog(format_args!("blob {n_ind}/{n_tot} {}: {er}; nova tentativa {} de 3 em 2 s", e.path, tent_arq + 1));
+                    prog(format_args!("{}: {er}; nova tentativa {} de 3", e.path, tent_arq + 1));
+                    eco!("AVISO {}: {er}; nova tentativa {} de 3", e.path, tent_arq + 1);
+                    ulib::sleep(2000);
+                    continue;
+                }
+            }
+            break (w, got, h);
+        };
         if e.size >= 65536 {
             perfil_despeja(e.path);
         }
@@ -3551,6 +3655,13 @@ fn main() {
         } else if t == "forcar" {
             o.forcar = true;
         }
+    }
+    if cmd == "vazao" {
+        if o.url.as_str().is_empty() {
+            o.url.push_str(cfg_valor("url").as_str());
+        }
+        vazao(&o, args);
+        return;
     }
     if cmd == "batimento" {
         batimento(args);

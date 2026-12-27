@@ -22,6 +22,7 @@ demo_update_range = []  # `update auto stage=- seg=2048`: baixa em segmentos HTT
 demo_update_lento = []  # `update auto gracioso prazo=10` contra um servidor que aceita e nunca responde (8092): tem de terminar em ~10 s, codigo 0
 demo_update_coletar_lento = []  # idem com `coletar demo ... prazo=10`
 demo_update_auto_em_dia = []  # idem com instalado=900: tem de terminar "em dia", codigo 0
+demo_update_vazao = []  # roda `update vazao n=3` (QEMU virt, servidor no PC: scripts/qemu-vazao-test.ps1)
 demo_update_batimento = []  # roda `update batimento demo` (QEMU virt: fatias do diario sintetico a um Worker falso do PC, scripts/qemu-batimento-test.ps1)
 demo_update_coletar = []  # roda `update coletar demo` (QEMU virt: manda a coleta sintetica a um Worker falso do PC, scripts/qemu-update-test.ps1)
 demo_update_tryboot = []  # roda `update tryboot-teste` (QEMU virt: sem FAT/DADOS tem de falhar limpo, sem reiniciar)
